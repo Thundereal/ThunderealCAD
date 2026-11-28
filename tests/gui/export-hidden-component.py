@@ -43,6 +43,26 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 state = {"done": False}
 
 
+_MADE_TEMP = []
+
+
+def made_temp(*args, **kwargs):
+    """tempfile.mkdtemp(), the folder removed as the script finishes
+    (remove_made_temp()): left in the run's temporary folder otherwise, by
+    every run (dell's guarded ctest run, 2026-11-29)"""
+    path = tempfile.mkdtemp(*args, **kwargs)
+    _MADE_TEMP.append(path)
+    return path
+
+
+def remove_made_temp():
+    import shutil
+
+    for path in _MADE_TEMP:
+        shutil.rmtree(path, ignore_errors=True)
+    del _MADE_TEMP[:]
+
+
 def note(msg):
     with open(RESULT, "a") as f:
         f.write(str(msg) + "\n")
@@ -117,6 +137,7 @@ def finish():
     state["done"] = True
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
+    remove_made_temp()
     note("DONE")
     QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
 
@@ -129,7 +150,7 @@ def run():
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Import").SetBool(
             "ExportHiddenObject", True
         )
-        tmp = tempfile.mkdtemp(prefix="fc_export_hidden_")
+        tmp = made_temp(prefix="fc_export_hidden_")
 
         doc, part = part_doc()
         back = read_back(export("plain", part, tmp)[0])

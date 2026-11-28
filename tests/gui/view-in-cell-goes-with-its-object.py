@@ -45,6 +45,26 @@ STEPS = []
 STATE = {}
 
 
+_MADE_TEMP = []
+
+
+def made_temp(*args, **kwargs):
+    """tempfile.mkdtemp(), the folder removed as the script finishes
+    (remove_made_temp()): left in the run's temporary folder otherwise, by
+    every run (dell's guarded ctest run, 2026-11-29)"""
+    path = tempfile.mkdtemp(*args, **kwargs)
+    _MADE_TEMP.append(path)
+    return path
+
+
+def remove_made_temp():
+    import shutil
+
+    for path in _MADE_TEMP:
+        shutil.rmtree(path, ignore_errors=True)
+    del _MADE_TEMP[:]
+
+
 def note(msg):
     with open(RESULT, "a") as f:
         f.write(str(msg) + "\n")
@@ -285,7 +305,7 @@ def before_exit():
           sorted(cells()) == ["3D", "Page"], cells())
     # saved, so that leaving with it open has nothing to lose; the page being
     # shown marks the document again, and sweep() below answers the question
-    path = os.path.join(tempfile.mkdtemp(prefix="fc_view_in_cell_"), name + ".FCStd")
+    path = os.path.join(made_temp(prefix="fc_view_in_cell_"), name + ".FCStd")
     doc.saveAs(path)
     check("exit: the document is saved and its page still in a cell",
           sorted(cells()) == ["3D", "Page"], cells())
@@ -304,6 +324,7 @@ def sweep():
 
 
 def finish():
+    remove_made_temp()
     note("DONE")
     timer = QtCore.QTimer(FreeCADGui.getMainWindow())
     timer.timeout.connect(sweep)

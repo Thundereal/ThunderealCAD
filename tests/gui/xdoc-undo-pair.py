@@ -35,6 +35,26 @@ FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool(
     "AutoSaveEnabled", False)
 
 
+_MADE_TEMP = []
+
+
+def made_temp(*args, **kwargs):
+    """tempfile.mkdtemp(), the folder removed as the script finishes
+    (remove_made_temp()): left in the run's temporary folder otherwise, by
+    every run (dell's guarded ctest run, 2026-11-29)"""
+    path = tempfile.mkdtemp(*args, **kwargs)
+    _MADE_TEMP.append(path)
+    return path
+
+
+def remove_made_temp():
+    import shutil
+
+    for path in _MADE_TEMP:
+        shutil.rmtree(path, ignore_errors=True)
+    del _MADE_TEMP[:]
+
+
 def note(msg):
     with open(RESULT, "a") as f:
         f.write(str(msg) + "\n")
@@ -59,7 +79,7 @@ class Copy:
 def setup():
     for name in list(FreeCAD.listDocuments()):
         FreeCAD.closeDocument(name)
-    d = tempfile.mkdtemp()
+    d = made_temp()
     b = FreeCAD.newDocument("PairB")
     b.UndoMode = 1
     b.addObject("Part::Box", "Box")
@@ -186,6 +206,7 @@ def run():
     # Closed here: a modified one would ask to be saved at the quit
     for name in list(FreeCAD.listDocuments()):
         FreeCAD.closeDocument(name)
+    remove_made_temp()
     note("DONE")
     QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
 

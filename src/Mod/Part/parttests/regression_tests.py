@@ -7,6 +7,13 @@ import unittest
 
 from parttests.occt_fork import frozen, needsOCCTFork, needsOCCTFunction, refusals
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-parttest-")
+tearDownModule = _temp.remove
+
 class RegressionTests(unittest.TestCase):
 
     def test_issue_4456(self):
@@ -1625,7 +1632,7 @@ class RegressionTests(unittest.TestCase):
         import FreeCAD
 
         doc = FreeCAD.newDocument("ShapeMaterialType")
-        path = os.path.join(tempfile.mkdtemp(), "shape_material_type.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "shape_material_type.FCStd")
         try:
             obj = doc.addObject("Part::Feature", "Box")
             obj.Shape = Part.makeBox(1, 1, 1)

@@ -24,6 +24,13 @@ import zipfile
 import FreeCAD
 import Part
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-parttest-")
+tearDownModule = _temp.remove
+
 
 def pending(doc):
     return sorted(o.Name for o in doc.Objects if "MigrationPending" in o.State)
@@ -44,7 +51,7 @@ def versions(path):
 
 class MigrationVersionTest(unittest.TestCase):
     def setUp(self):
-        self.dir = tempfile.mkdtemp(prefix="migration")
+        self.dir = _temp.mkdtemp(prefix="migration")
         doc = FreeCAD.newDocument("Migration")
         doc.SaveSchemaVersion = 4  # each object's shape element of its own
         doc.BlobCompression = "Deflate"

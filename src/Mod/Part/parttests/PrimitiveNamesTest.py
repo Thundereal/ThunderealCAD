@@ -12,6 +12,13 @@ import unittest
 
 import FreeCAD as App
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-parttest-")
+tearDownModule = _temp.remove
+
 
 def names(obj, kind):
     shape = obj.Shape
@@ -237,7 +244,7 @@ class PrimitiveNamesTest(unittest.TestCase):
         ):
             obj = self.make(kind, **values)
             made[obj.Name] = every(obj)
-        path = os.path.join(tempfile.mkdtemp(prefix="fc-prim-"), "names.FCStd")
+        path = os.path.join(_temp.mkdtemp(prefix="fc-prim-"), "names.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

@@ -14,6 +14,13 @@ import unittest
 import FreeCAD as App
 import Part
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-parttest-")
+tearDownModule = _temp.remove
+
 RED = (1.0, 0.0, 0.0, 1.0)
 GREEN = (0.0, 1.0, 0.0, 1.0)
 BLUE = (0.0, 0.0, 1.0, 1.0)
@@ -121,7 +128,7 @@ class ElementAppearanceMadeTest(unittest.TestCase):
         self.cut.ElementAppearance["Face1"] = GREEN
         was = [tuple(round(v, 3) for v in m.DiffuseColor) for m in drawn(self.cut)]
         self.assertIn(GREEN, was)
-        folder = tempfile.mkdtemp(prefix="fc-ea-")
+        folder = _temp.mkdtemp(prefix="fc-ea-")
         path = os.path.join(folder, "made.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
@@ -289,7 +296,7 @@ class ElementAppearanceNamesTest(unittest.TestCase):
         self.box.ShapeColor = RED[:3]
         self.box.Transparency = 30
         self.box.LineColor = BLUE[:3]
-        folder = tempfile.mkdtemp(prefix="fc-ea-")
+        folder = _temp.mkdtemp(prefix="fc-ea-")
         path = os.path.join(folder, "names.FCStd")
         self.doc.saveAs(path)
         with zipfile.ZipFile(path) as z:
@@ -490,7 +497,7 @@ class ElementAppearanceLinkTest(unittest.TestCase):
 
         self.give(RED)
         self.link.ElementAppearance["Face6"] = BLUE
-        folder = tempfile.mkdtemp(prefix="fc-ea-")
+        folder = _temp.mkdtemp(prefix="fc-ea-")
         path = os.path.join(folder, "link.FCStd")
         self.doc.saveAs(path)
         with zipfile.ZipFile(path) as z:
@@ -542,7 +549,7 @@ class ElementAppearanceLinkTest(unittest.TestCase):
         self.assertEqual(rgb(link.ShapeAppearance.Base.DiffuseColor), BLUE[:3])
         # In the file whatever its schema: at 5 no name is written, and the
         # look was in nothing else
-        folder = tempfile.mkdtemp(prefix="fc-ea-")
+        folder = _temp.mkdtemp(prefix="fc-ea-")
         paths = []
         for schema in (5, 4):
             self.doc.SaveSchemaVersion = schema
@@ -614,7 +621,7 @@ class ElementAppearanceFileTest(unittest.TestCase):
     def through(self, objs, name):
         import Import
 
-        path = os.path.join(tempfile.mkdtemp(prefix="fc-ea-"), name)
+        path = os.path.join(_temp.mkdtemp(prefix="fc-ea-"), name)
         Import.export(objs, path)
         self.read = App.newDocument("ElementAppearanceRead")
         Import.insert(path, self.read.Name)
@@ -699,7 +706,7 @@ class ElementAppearanceMergeTest(unittest.TestCase):
         self.bare.Shape = Part.makeBox(10, 10, 10)
         self.doc.recompute()
         self.doc.commitTransaction()
-        self.doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-ea-merge-"), "merge.FCStd"))
+        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-ea-merge-"), "merge.FCStd"))
 
     def tearDown(self):
         App.closeDocument(self.doc.Name)
@@ -837,7 +844,7 @@ class ElementAppearanceLinkMergeTest(unittest.TestCase):
         self.part.Placement.Base = App.Vector(0, 0, 20)
         self.doc.recompute()
         self.doc.commitTransaction()
-        self.doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-ea-lmerge-"), "merge.FCStd"))
+        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-ea-lmerge-"), "merge.FCStd"))
         self.at = "main"
 
     def tearDown(self):

@@ -10,11 +10,18 @@ import shutil
 import tempfile
 import unittest
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-parttest-")
+tearDownModule = _temp.remove
+
 class TopoShapeListTest(unittest.TestCase):
     def setUp(self):
         """Creates a document and a FeaturePython that has a PropertyTopoShapeList property"""
         print("TopoShapeListTest - setting up")
-        TempPath = tempfile.gettempdir()
+        TempPath = _temp.folder()
         self.fileName = TempPath + os.sep + "TopoShapeListTest.FCStd"
         self.objName = "TestObject"
         App.newDocument("TopoShapeList")
@@ -68,7 +75,7 @@ class TopoShapeListTest(unittest.TestCase):
         which only the archive form writes, threw, and left the property
         empty -- so every shape in the list was silently lost.
         """
-        tmp = tempfile.mkdtemp(prefix="TopoShapeListDir_")
+        tmp = _temp.mkdtemp(prefix="TopoShapeListDir_")
         try:
             project = os.path.join(tmp, "project")
             os.makedirs(project)

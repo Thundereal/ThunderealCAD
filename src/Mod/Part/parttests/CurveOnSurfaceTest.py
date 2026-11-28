@@ -12,6 +12,13 @@ import unittest
 import FreeCAD as App
 import Part
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-parttest-")
+tearDownModule = _temp.remove
+
 V = App.Vector
 V2 = App.Base.Vector2d
 
@@ -113,7 +120,7 @@ class CurveOnSurfaceTest(unittest.TestCase):
             obj = doc.addObject("App::FeaturePython", "Holder")
             obj.addProperty("Part::PropertyGeometryList", "Geo")
             obj.Geo = [helix()]
-            path = os.path.join(tempfile.mkdtemp(), "curveonsurface.FCStd")
+            path = os.path.join(_temp.mkdtemp(), "curveonsurface.FCStd")
             doc.saveAs(path)
             App.closeDocument(doc.Name)
             doc = App.openDocument(path)

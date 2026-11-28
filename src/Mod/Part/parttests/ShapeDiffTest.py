@@ -13,6 +13,13 @@ import unittest
 import FreeCAD as App
 import Part
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-parttest-")
+tearDownModule = _temp.remove
+
 
 class ShapeDiffTest(unittest.TestCase):
     def setUp(self):
@@ -190,7 +197,7 @@ class ShapeAtAStateTest(unittest.TestCase):
         self.cut.Base, self.cut.Tool = self.box, self.cyl
         self.doc.recompute()
         self.doc.commitTransaction()
-        self.doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-sd-state-"), "state.FCStd"))
+        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-sd-state-"), "state.FCStd"))
 
     def tearDown(self):
         App.closeDocument(self.doc.Name)
@@ -410,7 +417,7 @@ class KeptShapesTest(unittest.TestCase):
         cut.Base, cut.Tool = box, cyl
         self.doc.recompute()
         self.doc.commitTransaction()
-        self.path = os.path.join(tempfile.mkdtemp(prefix="fc-sd-kept-"), "kept.FCStd")
+        self.path = os.path.join(_temp.mkdtemp(prefix="fc-sd-kept-"), "kept.FCStd")
         self.doc.saveAs(self.path)
         self.shapes = {}
         for height in (12, 14, 16, 18):
@@ -593,7 +600,7 @@ class MergedResultTest(unittest.TestCase):
         self.cut.Base, self.cut.Tool = self.box, self.cyl
         self.doc.recompute()
         self.doc.commitTransaction()
-        self.doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-sd-result-"), "result.FCStd"))
+        self.doc.saveAs(os.path.join(_temp.mkdtemp(prefix="fc-sd-result-"), "result.FCStd"))
         self.results = []
 
     def tearDown(self):

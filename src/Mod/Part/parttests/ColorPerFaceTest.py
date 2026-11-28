@@ -10,9 +10,16 @@ import tempfile
 import unittest
 from pivy import coin
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-parttest-")
+tearDownModule = _temp.remove
+
 class ColorPerFaceTest(unittest.TestCase):
     def setUp(self):
-        TempPath = tempfile.gettempdir()
+        TempPath = _temp.folder()
         self.fileName = TempPath + os.sep + "ColorPerFaceTest.FCStd"
         self.doc = App.newDocument()
 

@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <set>
 #include <string>
 
@@ -68,6 +69,9 @@ TEST(TempFileName, aFreshNameEveryTimeBesideTensOfThousandsOfOldOnes)
                   false)
             << "an old-style name: " << name;
     }
+    // said, so that a run shows the number it is judged by (g1pro)
+    std::cout << "TempFileName: 200 names beside " << old << " old ones took " << tries
+              << " tries\n";
     EXPECT_EQ(tries, 200);
 }
 

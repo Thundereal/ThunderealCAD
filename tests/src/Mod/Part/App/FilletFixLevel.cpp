@@ -27,6 +27,12 @@ protected:
     {
         createTestDoc();
     }
+
+    // Closed, its transient folder with it (g1pro, 2026-11-29: left)
+    void TearDown() override
+    {
+        App::GetApplication().closeDocument(_docName.c_str());
+    }
 };
 
 TEST_F(FilletFixLevelTest, recomputePutsTheLevelBack)

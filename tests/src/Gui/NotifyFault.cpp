@@ -124,4 +124,9 @@ TEST(NotifyFault, nativeFaultInAnEventHandlerEndsTheProcessOnTheRecord)
     EXPECT_NE(text.find("native exception 0xc0000005"), std::string::npos) << text;
     EXPECT_NE(text.find("writing 0x0"), std::string::npos) << text;
     EXPECT_NE(text.find("receiver QTimer"), std::string::npos) << text;
+    // The log is kept where the test failed, the evidence; passed, it goes
+    // (g1pro, 2026-11-29: NotifyFault_tests_run/ left in the temp folder)
+    if (!::testing::Test::HasFailure()) {
+        QDir(QString::fromStdString(logDirectory())).removeRecursively();
+    }
 }

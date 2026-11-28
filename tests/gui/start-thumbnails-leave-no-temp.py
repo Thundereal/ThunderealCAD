@@ -31,9 +31,12 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 # Base::FileInfo::getTempFileName()'s names: mkstemp's "fileXXXXXX", and on
-# Windows GetTempFileNameW's, the prefix "FCTempFile" cut to three letters and
-# a hex number ("FCT1A2B.tmp")
-NAME = re.compile(r"^(file[A-Za-z0-9]{6}|FCT[0-9A-Fa-f]{1,4}\.tmp)$")
+# Windows its own, the prefix whole, the pid and a 64-bit random number
+# ("FCTempFile1234-0123456789abcdef.tmp", 2026-11-29) -- and the names
+# GetTempFileNameW gave before it, the prefix cut to three letters and a hex
+# number ("FCT1A2B.tmp"), which an older build may still have left
+NAME = re.compile(
+    r"^(file[A-Za-z0-9]{6}|FCTempFile[0-9]+-[0-9a-f]{16}\.tmp|FCT[0-9A-Fa-f]{1,4}\.tmp)$")
 
 state = {"done": False}
 

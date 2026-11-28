@@ -121,13 +121,28 @@ class TempGuard:
                 open_dirs.add(os.path.realpath(doc.TransientDir))
             except Exception:
                 pass
+        # Kept by design, and only then: the mesh service keeps its helpers'
+        # folder, with their logs, once a helper of this process has died
+        # (ServiceWorkers stop()) -- MeshServiceTest kills one on purpose --
+        # and the next process to start workers removes it, its process gone
+        # (WorkerPool::privateDirectory's sweep)
+        kept_prefix = None
+        try:
+            Part = sys.modules.get("Part")  # loaded by the run, or no service
+            if Part is not None and Part.meshServiceInfo().get("Died", 0) > 0:
+                kept_prefix = "ThunderealService-%d-helpers-" % os.getpid()
+        except Exception:
+            pass
         left = []
         still_open = 0
+        kept = []
         for root, names in self.before.items():
             for name in sorted(set(os.listdir(root)) - names):
                 path = os.path.join(root, name)
                 if os.path.realpath(path) in open_dirs:
                     still_open += 1
+                elif kept_prefix and name.startswith(kept_prefix):
+                    kept.append(path)
                 else:
                     left.append(path)
         print("TEMP GUARD (%s): %d new entries in %s" % (
@@ -135,6 +150,9 @@ class TempGuard:
         if still_open:
             print("TEMP GUARD: %d more, transient folders of documents still open"
                   " -- removed when they close" % still_open)
+        for path in kept:
+            print("TEMP GUARD kept by design (a mesh service helper died; its logs):"
+                  " %s" % path)
         for path in left:
             print("TEMP GUARD left: %s" % path)
         if left and self.mode == "fail":

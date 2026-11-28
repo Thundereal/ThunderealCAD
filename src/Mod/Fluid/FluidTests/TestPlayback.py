@@ -198,6 +198,27 @@ class TestFlowDoubts(unittest.TestCase):
         # a laminar flow has no wall model to be out of range
         self.assertEqual(FluidPlayback.doubts(self.results(WallUnits=(1.0, 2.0, 1.5))), [])
 
+    def test_wall_layers_are_held_to_their_own_range(self):
+        # layers at the walls put the first cell under a wall unit: that is
+        # what they are for, and nothing is said of it -- the faces they
+        # did not reach (the most) neither
+        layered = self.results(
+            Turbulence="KOmegaSST",
+            Reynolds=3.0e4,
+            WallUnits=(0.1, 74.0, 0.6),
+            WallLayers=17,
+            FirstLayer=2.0e-6,
+        )
+        self.assertEqual(FluidPlayback.doubts(layered), [])
+        # over a wall unit in the mean the layers are too thick for the flow
+        # there was: the friction was 3% to 5% under at one
+        thick = dict(layered, WallUnits=(0.5, 74.0, 2.5))
+        (found,) = FluidPlayback.doubts(thick)
+        self.assertIn("2.5", found)
+        self.assertIn("layers", found)
+        # and the wall model's range is not theirs
+        self.assertEqual(FluidPlayback.doubts(dict(layered, WallUnits=(0.1, 2.0, 0.9))), [])
+
 
 class TestColors(unittest.TestCase):
     """A field's values as colours: blue the least, red the most."""

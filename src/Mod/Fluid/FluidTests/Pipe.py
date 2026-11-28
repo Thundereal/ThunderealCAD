@@ -332,6 +332,56 @@ class Pipe:
         finally:
             App.closeDocument(doc.Name)
 
+    def test_layers_at_the_walls_mend_a_pipe_too_fine_for_the_wall_model(self):
+        """Water at 1 m/s along the pipe made 300 long, a Reynolds number of
+        10000, on 1 mm cells: their first cells are some 20 wall units from
+        the wall, under the wall model's range, and the friction was 11.6%
+        under Haaland's (docs/FluidSimulation.md sec 14.6). With layers at
+        the walls it is within 5% (sec 14.15)."""
+        doc = App.newDocument("FluidLayeredPipe")
+        try:
+            speed = 1.0  # m/s
+            study, _inlet, _outlet = pipeStudy(doc, 300.0, speed * 1000.0, 1000.0, 1.0e-3)
+            study.Turbulence = "k-omega SST"
+            study.WallLayers = True
+            study.Resolution = 1.0
+            # the pressures have their last value by some 200 steps; the
+            # residuals of this one do not all fall to the solver's mark
+            study.Iterations = 400
+            FluidPlayback.addMonitor(study, "Pressure", App.Vector(150, 0, 0))
+            FluidPlayback.addMonitor(study, "Pressure", App.Vector(270, 0, 0))
+            study.Backend = self.BACKEND
+            doc.recompute()
+            model = study.buildModel()
+            # sized for the inlet's flow: the first a third of a wall unit,
+            # as many as reach half a cell
+            reynolds = model["Inlets"][0]["Reynolds"]
+            self.assertAlmostEqual(reynolds / 10000.0, 1.0, delta=0.01)
+            factor = (-1.8 * math.log10(6.9 / reynolds)) ** -2
+            unit = 1.0e-6 / (speed * math.sqrt(factor / 8.0))
+            self.assertAlmostEqual(model["FirstLayer"] / (0.3 * unit), 1.0, delta=1e-6)
+            self.assertGreater(model["WallLayers"], 10)
+
+            self.assertEqual(study.run(), 0, study.Status)
+            results = study.getResults()
+            self.assertEqual(results["WallLayers"], model["WallLayers"])
+            self.assertAlmostEqual(results["FirstLayer"], model["FirstLayer"])
+            into, out = results["Openings"]
+            mean = out["Flow"][-1] / (math.pi * (RADIUS * 1e-3) ** 2)
+            self.assertAlmostEqual(mean / speed, 1.0, delta=0.02)
+            before, after = (monitor["Values"][-1] for monitor in results["Monitors"])
+            width = 2.0 * RADIUS * 1e-3
+            found = (before - after) * width / 0.12 * 2.0 / (1000.0 * mean**2)
+            haaland = (-1.8 * math.log10(6.9 / (1000.0 * mean * width / 1.0e-3))) ** -2
+            self.assertAlmostEqual(found / haaland, 1.0, delta=0.05)
+            # the first cells under a wall unit in the mean, where the layers
+            # meant them; the panel has nothing against the flow
+            least, most, middling = results["WallUnits"]
+            self.assertLess(middling, FluidPlayback.LAYERS_UNDER)
+            self.assertEqual(FluidPlayback.flowDoubts(results), [])
+        finally:
+            App.closeDocument(doc.Name)
+
     def test_the_results_are_kept_with_the_document(self):
         self.study.Iterations = 40
         # no solver named: the first that runs a steady flow

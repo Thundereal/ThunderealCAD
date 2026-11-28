@@ -33,6 +33,7 @@
 #include <Mod/Part/App/PartFeature.h>
 #include <Mod/Part/App/TopoShape.h>
 
+#include "Solver/OpenFoamCase.h"
 #include "Solver/Registry.h"
 #include "Solver/WallExchange.h"
 #include "Study.h"
@@ -430,6 +431,11 @@ Study::Study()
                       "eddies had by their mean effect (Menter's k-omega SST model, the "
                       "walls by wall functions)");
     Turbulence.setEnums(TurbulenceEnums);
+    ADD_PROPERTY_TYPE(WallLayers, (false), "Study", App::Prop_None,
+                      "A turbulent steady flow's: layers of thin cells at the walls, the "
+                      "first a third of a wall unit thick, so that the flow at the wall is "
+                      "resolved rather than taken by wall functions -- for walls whose cells "
+                      "are too fine for those. The run is some ten times longer");
     ADD_PROPERTY_TYPE(TimeEnd, (1.0), "Study", App::Prop_None, "How long the run is");
     ADD_PROPERTY_TYPE(OutputInterval, (1.0e-2), "Study", App::Prop_None,
                       "The time between the frames the run keeps");
@@ -543,6 +549,7 @@ Solver::Model Study::buildModel() const
     model.iterations = static_cast<int>(Iterations.getValue());
     model.turbulence = Analysis.getValue() == 1 && Turbulence.getValue() == 1 ? Solver::Turbulence::KOmegaSST
                                                             : Solver::Turbulence::Laminar;
+    model.wallLayers = model.turbulence != Solver::Turbulence::Laminar && WallLayers.getValue();
     // The one face a link names, where it stands.
     const auto faceOf = [](const App::DocumentObject* asker, const App::PropertyLinkSub& link) {
         auto* owner = link.getValue();
@@ -1087,6 +1094,10 @@ Solver::Status Study::start(std::string& why)
     run->index.steady = run->model.analysis == Solver::Analysis::Steady;
     if (run->model.turbulence == Solver::Turbulence::KOmegaSST) {
         run->index.turbulence = "KOmegaSST";
+        const Solver::OpenFoam::WallLayers layers =
+            Solver::OpenFoam::wallLayers(run->model, run->model.resolution);
+        run->index.wallLayers = layers.count;
+        run->index.firstLayer = layers.first;
     }
     if (steadyRun) {
         for (std::size_t i = 0; i < run->model.inlets.size(); ++i) {

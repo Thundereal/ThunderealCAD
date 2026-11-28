@@ -506,6 +506,69 @@ TEST(OpenFoamCase, filesOfATurbulentFlow)
     EXPECT_TRUE(has(made.files["system/controlDict"], "type yPlus;"));
 }
 
+TEST(OpenFoamCase, layersOfCellsAtTheWalls)
+{
+    Model model = ductModel();
+    model.turbulence = Turbulence::KOmegaSST;
+    model.inlets[0].speed = 3.0;
+    model.inlets[0].material = {1000.0, 1.0e-3};
+    Case made;
+    std::string why;
+    // not asked for: the mesher lays none, and holds the cells it makes to
+    // what it always did
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    const std::string plain = made.files["system/snappyHexMeshDict"];
+    EXPECT_TRUE(has(plain, "addLayers false;"));
+    EXPECT_TRUE(has(plain, "minTwist 0.02;"));
+    EXPECT_EQ(wallLayers(model, 0.001).count, 0);
+
+    // asked for: the first a third of a wall unit thick, the wall unit
+    // from the friction Haaland's factor gives the inlet's Reynolds number,
+    // each 1.3 times the one before, as many as reach half a cell
+    model.wallLayers = true;
+    const double width = std::sqrt(4.0 * 1.0e-4 / std::numbers::pi);
+    const double reynolds = 1000.0 * 3.0 * width / 1.0e-3;
+    const double factor = std::pow(-1.8 * std::log10(6.9 / reynolds), -2.0);
+    const double friction = 3.0 * std::sqrt(factor / 8.0);
+    const double first = 0.3 * 1.0e-6 / friction;
+    const WallLayers layers = wallLayers(model, 0.001);
+    EXPECT_NEAR(layers.first, first, 1e-6 * first);
+    const auto reach = [&](int count) { return first * (std::pow(1.3, count) - 1.0) / 0.3; };
+    EXPECT_GE(reach(layers.count), 0.5e-3);
+    EXPECT_LT(reach(layers.count - 1), 0.5e-3);
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    const std::string snappy = made.files["system/snappyHexMeshDict"];
+    EXPECT_TRUE(has(snappy, "addLayers true;"));
+    EXPECT_TRUE(has(snappy, "relativeSizes false;"));
+    EXPECT_TRUE(has(snappy, "wall { nSurfaceLayers " + std::to_string(layers.count) + "; }"));
+    EXPECT_TRUE(has(snappy, "expansionRatio 1.3;"));
+    const auto at = snappy.find("firstLayerThickness ");
+    ASSERT_NE(at, std::string::npos);
+    EXPECT_NEAR(std::stod(snappy.substr(at + 20)), first, 1e-6 * first);
+    // a layer that thin under a cell is a face a twisted cell's quality
+    // check refuses: measured, a pipe at Reynolds 100000 took a fifth of
+    // the layers asked under 0.02
+    EXPECT_TRUE(has(snappy, "minTwist 0.001;"));
+    // the wall a force is asked of is a wall too
+    model.walls.push_back({"Floor", boxSurface({0.0, 0.0, -0.001}, {0.1, 0.01, 0.0}), {}, {}});
+    Monitor drag {"Drag", MonitorKind::Force, {}};
+    drag.wall = 0;
+    drag.direction = {1.0, 0.0, 0.0};
+    model.monitors.push_back(drag);
+    model.domain.patches[0] = model.domain.patches[1] = forcedPatch(model, 0);
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["system/snappyHexMeshDict"],
+                    "forced0 { nSurfaceLayers " + std::to_string(layers.count) + "; }"));
+
+    // a laminar flow's wall is resolved as it is; a flow that comes in at
+    // no speed has no wall unit to size them by
+    model.turbulence = Turbulence::Laminar;
+    EXPECT_EQ(wallLayers(model, 0.001).count, 0);
+    model.turbulence = Turbulence::KOmegaSST;
+    model.inlets[0].speed = 0.0;
+    EXPECT_EQ(wallLayers(model, 0.001).count, 0);
+}
+
 TEST(OpenFoamCase, theWallUnitsReadBack)
 {
     const std::string text = "# y+ ()\n# Time \tpatch \tmin \tmax \taverage\n"

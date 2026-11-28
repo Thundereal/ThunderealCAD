@@ -95,6 +95,11 @@ struct ResultsIndex
     // (Solver::reynolds); 0 in results made before it was kept.
     double reynolds = 0.0;
     std::array<double, 3> wallUnits {};
+    // Of a turbulent steady flow whose walls were given layers of cells
+    // (Solver::OpenFoam::wallLayers): how many, and the first's thickness,
+    // m; 0 when they were not.
+    int wallLayers = 0;
+    double firstLayer = 0.0;
     // Of a flow through time: two a frame, the step the solver was taking
     // and the step cells all of the model's resolution would let it take,
     // s (Solver::Frame); none when the solver did not say.

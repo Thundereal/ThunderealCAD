@@ -351,6 +351,13 @@ TEST(FluidModel, aSteadyFlowsParts)
     other = steady;
     other.turbulence = Turbulence::KOmegaSST;
     EXPECT_NE(first, signature(other));
+    // layers at the walls are a turbulent flow's, and tell only there
+    const auto turbulent = signature(other);
+    other.wallLayers = true;
+    EXPECT_NE(turbulent, signature(other));
+    other = steady;
+    other.wallLayers = true;
+    EXPECT_EQ(first, signature(other));
     other = steady;
     other.outlets.push_back({"Outlet", {}, 0.0});
     const auto withOutlet = signature(other);
@@ -685,6 +692,8 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
     index.openings = {{"Doc#Inlet", false}, {"Doc#Outlet", true}};
     index.turbulence = "KOmegaSST";
     index.reynolds = 30000.0;
+    index.wallLayers = 17;
+    index.firstLayer = 2.0e-6;
     {
         Fluid::ArchiveWriter writer(path);
         for (int k = 0; k < 2; ++k) {
@@ -735,6 +744,8 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
         EXPECT_EQ(read.turbulence, "KOmegaSST");
         EXPECT_EQ(read.reynolds, 30000.0);
         EXPECT_EQ(read.wallUnits, (std::array<double, 3> {12.0, 79.0, 53.0}));
+        EXPECT_EQ(read.wallLayers, 17);
+        EXPECT_EQ(read.firstLayer, 2.0e-6);
     }
     Base::FileInfo(path).deleteFile();
     // results of a free surface say nothing of it

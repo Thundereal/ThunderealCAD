@@ -165,6 +165,10 @@ struct Model
     // How many steps the flow is given to settle in, at most.
     int iterations = 2000;
     Turbulence turbulence = Turbulence::Laminar;
+    // Of a turbulent steady flow: layers of thin cells at the walls, the
+    // wall's own layer resolved down to it rather than taken by a wall
+    // function (docs/FluidSimulation.md sec 14.15).
+    bool wallLayers = false;
     Space space;
     Vec3 gravity {0.0, 0.0, -9.80665};  // m/s^2
     double timeEnd = 1.0;               // s

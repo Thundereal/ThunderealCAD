@@ -169,6 +169,10 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
         // a laminar flow's number is what it was before there was a choice
         if (model.turbulence != Turbulence::Laminar) {
             hash.integer(static_cast<int>(model.turbulence));
+            // and a turbulent one's with no layers at its walls
+            if (model.wallLayers) {
+                hash.integer(1);
+            }
         }
     }
     hash.vec(model.space.min);

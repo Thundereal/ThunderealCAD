@@ -423,6 +423,10 @@ void ArchiveWriter::close(ResultsIndex index)
     if (index.reynolds > 0.0) {
         out["reynolds"] = index.reynolds;
     }
+    if (index.wallLayers > 0) {
+        out["wallLayers"] = index.wallLayers;
+        out["firstLayer"] = index.firstLayer;
+    }
     index.wallUnits = d->wallUnits;
     if (index.wallUnits[1] > 0.0) {
         out["wallUnits"] = index.wallUnits;
@@ -564,6 +568,8 @@ ArchiveReader::ArchiveReader(const std::string& path)
         d->index.settled = index.value("settled", false);
         d->index.turbulence = index.value("turbulence", std::string());
         d->index.reynolds = index.value("reynolds", 0.0);
+        d->index.wallLayers = index.value("wallLayers", 0);
+        d->index.firstLayer = index.value("firstLayer", 0.0);
         d->index.wallUnits = index.value("wallUnits", std::array<double, 3> {});
         d->index.steps = index.value("steps", std::vector<double>());
         if (!d->index.steps.empty() && d->index.steps.size() != d->index.times.size() * 2) {

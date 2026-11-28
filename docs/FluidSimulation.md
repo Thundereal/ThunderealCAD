@@ -2156,7 +2156,7 @@ showed 50 kPa lost run in layers and 38 kPa run turbulent, neither
 settled. The sentences now say the pressures are not the flow's own, and
 no direction.
 
-Open: layers of cells at the walls; a rough wall; the eddies that come
+Open: layers of cells at the walls (built since, sec 14.15); a rough wall; the eddies that come
 in at an inlet as the user gives them; other models; the Reynolds number
 of a flow that is not a pipe's -- 2300 is a pipe's, and an opening's
 width is not always what the flow is as wide as.
@@ -2257,6 +2257,8 @@ So an automatic mode cannot be built on this yet, and it is not built.
 The warning of sec 14.6 stands: it speaks against the cases that are
 off. What would be worth trying next is a mesh made for its walls
 (sec 5.4's second route) rather than layers pushed into a snapped one.
+(Tried, sec 14.15: that route lost more; the snapped mesh's own layers
+held once sized in metres, the first at a third of a wall unit.)
 
 ### 14.9 A step down in a channel's floor, against Armaly (2026-11-27)
 
@@ -2715,3 +2717,107 @@ OpenFOAM refuse the force under a free surface by its case.
 Open: the torque, and the pressure's and the friction's shares (the
 solver writes both); a chart of a monitor in the panel; the force under
 a free surface; a coefficient worked out by the study.
+
+### 14.15 Layers of cells at the walls, sized by the flow (2026-11-29)
+
+Sec 14.8 tried layers and built none: no setting held across the cases.
+Taken up again by the route it named, a mesh made for its walls, and
+then back to the snapped one; the pipe of sec 14.6 throughout (10 mm
+across, water), the friction factor against Haaland's.
+
+**What k-omega SST says on a perfect mesh.** The pipe as an
+axisymmetric wedge from blockMesh, 800 mm long, 80 cells across the
+radius graded to 5 um at the wall (0.4 wall units): at Reynolds 30000,
+60 to 80 widths in, 0.02328 against Haaland's 0.02332, 0.1% under. The
+model is right; whatever is off is the mesh. The same wedge says how far
+a short pipe is from its own flow: 0.0225 at 10 to 20 widths in, 0.0230
+at 20 to 40 -- the 300 mm pipe of the tests costs some 2%.
+
+**The first cell is what matters.** The wedge with 12 to 30 layers and
+a core of 1, 0.5 or 0.33 mm, every other choice held:
+
+| Reynolds | First layer | Wall units, its centre | Growth, layers | Off |
+|---|---|---|---|---|
+| 30000 | 10 um | ~1 | 1.1 to 1.3, 12 to 30; core 0.17 to 1 mm (6 runs) | -3.7% to -6.9% |
+| 30000 | 2 um | ~0.2 | 1.3, 18 | +0.2% |
+| 30000 | 50 um | ~4 | 1.15, 12 | +4.0% |
+| 10000 | 4.8 um | ~0.15 | 1.3, 15 | +2.7% |
+| 10000 | 12 um | ~0.4 | 1.3, 12 | -0.1% |
+| 100000 | 0.64 um | ~0.15 | 1.3, 22 | -0.9% |
+| 100000 | 1.6 um | ~0.4 | 1.3, 19 | -3.4% |
+
+The core's size moved it by 1.5 points, growth and the stack's depth by
+less. A first layer of a third of a wall unit, by its thickness, is
+within 3% from 10000 to 100000; at one wall unit it is 3% to 5% under.
+Sec 14.8's runs had their first cells at 1 to 30 wall units, the range
+this says is worst, and its thinnest was still about one.
+
+**A mesh made for its walls: Netgen, tried and not taken.** Netgen is in
+the environment (6.2.2602, already FEM's), meshes the solid itself, and
+lays prism layers on a tetrahedral mesh (`BoundaryLayerParameters`).
+Its own OpenFOAM export crashes on prisms and its Gmsh export writes to
+a micron, so the meshes went through a polyMesh writer of my own (faces
+turned by the geometry). The pipe 300 mm, Reynolds 30000:
+
+| Netgen mesh | Cells | Off (by the wall's shear) | Run |
+|---|---|---|---|
+| 1 mm tets, 6 layers from 50 um | 207 k | -8.5% | 134 s |
+| 1 mm tets, 12 layers from 10 um | 340 k | -16% | 239 s |
+| the same, as its dual (`polyDualMesh`) | 150 k | -20% | 85 s |
+| 0.5 mm tets, 12 layers from 10 um | 1.7 M | -14% | 2219 s |
+| 1 mm tets, 18 layers from 2 um | 470 k | -11% | 3998 s, not settled |
+| 12 layers from 10 um, least-squares gradients | 340 k | -12%, pressure not settled | 3656 s |
+
+Hexes with the same layers were 7 to 10 points nearer and ran 15 to 60
+times faster. Not taken. `refineWallLayer`, which halves the cells at a
+wall again and again, left four cells inside out at the pipe's ends of
+the snapped mesh: not taken either.
+
+**Built: snappyHexMesh's own layers, sized in metres by the flow.** The
+snapped mesh as before, its layers asked for by thickness rather than
+as shares of the cell, which is what sec 14.8 did not try. On 1 mm cells
+at Reynolds 30000 17 layers from 2 um went on over the wall (15.9 on
+average, 95.5% of the wall faces under 3 wall units; the rest are at
+the pipe's ends). At 100000 they did not until the twist check was held
+looser (4.8 of 21 layers at `minTwist 0.02`, 19.1 at 0.001: a layer a
+thousandth of its cell thick makes a twisted face of a snapped cell).
+
+| Reynolds | 1 mm, no layers (sec 14.6) | Layers by the rule | Steps, run |
+|---|---|---|---|
+| 10000 | -11.6% | -0.5% | settled by 200; residuals stall, 3000 in 1142 s |
+| 30000 | -2.6% | -1.5% | 191, 153 s (13 s without) |
+| 100000 | +1.6% | -0.5% | 217, 234 s |
+
+The pressure's loss; by the wall's shear stress each is 1 to 3 points
+lower, nearer the wedge's short pipe. On 0.5 mm cells at 30000: -4.9%,
+783 s.
+
+- **The study**: `WallLayers`, for a turbulent steady flow, off by
+  default -- older files and the validations run as they did. The
+  panel's "Layers of cells at the walls", under "Flow", for a turbulent
+  one. The model's `wallLayers`; a turbulent model's signature changes
+  with it, a laminar one's does not.
+- **Sizing** (`OpenFoam::wallLayers`): from the inlet of the greatest
+  Reynolds number, the friction velocity u sqrt(f / 8) with Haaland's f,
+  the first layer 0.3 nu / that; each 1.3 times the one before, as many
+  as reach half a cell, at most 30. On every wall patch, the one a force
+  is asked of too. With layers, and only then, the mesher's checks are
+  held looser: `minTwist 0.001`, `minVol 1e-18`, `minDeterminant 1e-6`.
+- **The results** keep how many layers and the first's thickness
+  (`WallLayers`, `FirstLayer`; `buildModel()` has them too). The panel's
+  doubts: with layers the wall model's range is not asked; their first
+  cells over one wall unit in the mean are said (a faster flow inside
+  than at the inlet needs them thinner).
+
+Tests: `OpenFoamCase.layersOfCellsAtTheWalls`;
+`FluidModel.signatureFollowsTheModel`, `aFieldOnFacesAndTheOpenings`
+(kept and read back); `TestFlowDoubts.test_wall_layers_are_held_to_their_own_range`;
+`TestOpenFoamPipe.test_layers_at_the_walls_mend_a_pipe_too_fine_for_the_wall_model`
+(Reynolds 10000 on 1 mm, to 5%, 400 steps).
+
+Open: the run at 10000 whose omega residual stalls at 1.6e-4 while the
+pressures stand still from step 200 -- the panel says it did not settle;
+the faces at an opening's rim that get no layers; a flow whose fastest
+part is not its inlet's (the layers are sized by the inlet); layers for
+a flow through time; the backward-facing step of sec 14.9 turbulent
+with layers, against Armaly; a wedge-made reference in the suite.

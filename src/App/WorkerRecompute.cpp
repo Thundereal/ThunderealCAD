@@ -3115,6 +3115,8 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
     };
     std::string reason;
     if (!WorkerPool::supported(&reason)) {
+        // no pool made to say it (sec 89)
+        WorkerPool::signalUnavailable(reason);
         return refuse(reason);
     }
     if (doc.testStatus(Document::Recomputing) || doc.isPerformingTransaction()) {

@@ -46,6 +46,26 @@ asked = queue.Queue()
 client_done = threading.Event()
 
 
+_MADE_TEMP = []
+
+
+def made_temp(*args, **kwargs):
+    """tempfile.mkdtemp(), the folder removed as the script finishes
+    (remove_made_temp()): left in the run's temporary folder otherwise, by
+    every run (dell's guarded ctest run, 2026-11-29)"""
+    path = tempfile.mkdtemp(*args, **kwargs)
+    _MADE_TEMP.append(path)
+    return path
+
+
+def remove_made_temp():
+    import shutil
+
+    for path in _MADE_TEMP:
+        shutil.rmtree(path, ignore_errors=True)
+    del _MADE_TEMP[:]
+
+
 def note(msg):
     with open(RESULT, "a") as f:
         f.write(str(msg) + "\n")
@@ -287,7 +307,7 @@ def build():
         box = doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-serve-consent-"), "c.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-serve-consent-"), "c.FCStd"))
         port = free_port()
         if not check("the document is served with no window",
                      FreeCADGui.serveDocument(doc, port), "port %d" % port):
@@ -318,6 +338,7 @@ def finish():
         FreeCAD.closeDocument(name)
     FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
         "TransactionLog", state.get("log", 2))
+    remove_made_temp()
     note("DONE")
     QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
 

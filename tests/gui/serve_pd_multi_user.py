@@ -53,6 +53,26 @@ DOCP.SetBool("AutoSaveEnabled", False)
 state = {"done": False}
 
 
+_MADE_TEMP = []
+
+
+def made_temp(*args, **kwargs):
+    """tempfile.mkdtemp(), the folder removed as the script finishes
+    (remove_made_temp()): left in the run's temporary folder otherwise, by
+    every run (dell's guarded ctest run, 2026-11-29)"""
+    path = tempfile.mkdtemp(*args, **kwargs)
+    _MADE_TEMP.append(path)
+    return path
+
+
+def remove_made_temp():
+    import shutil
+
+    for path in _MADE_TEMP:
+        shutil.rmtree(path, ignore_errors=True)
+    del _MADE_TEMP[:]
+
+
 def note(msg):
     with open(RESULT, "a") as f:
         f.write(str(msg) + "\n")
@@ -263,7 +283,7 @@ def run(preview):
         pad2.Length = 5
         doc.recompute()
         doc.UndoMode = 1
-        doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-pd-multi-"), "m.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-pd-multi-"), "m.FCStd"))
         doc.clearUndos()
         settle(1000)
         check("the body as built (%s)" % tag, solid(doc) == expect(15, 5), solid(doc))
@@ -405,6 +425,7 @@ def finish():
     DOCP.SetInt("TransactionLog", state.get("log", 2))
     PART.RemBool("PreviewOnEdit")
     VIEW.RemBool("PerViewEdit")
+    remove_made_temp()
     note("DONE")
     QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
 

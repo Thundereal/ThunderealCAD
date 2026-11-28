@@ -410,7 +410,19 @@ private:
     /// The menu button's place in a view with no widget (viewerMenuButton())
     std::array<int, 3> viewerButton {0, 0, 0};
     QPointer<QuantitySpinBox> dragBox;
+    /** The last working state, SIGNED as the drag goes from its start:
+     * negative where the drag had turned the feature. The value and the
+     * turn are restored together on a failed recompute (entry 191): a
+     * length given back without its turn was a shape that never recomputed
+     * as working (2026-11-29)
+     */
     double dragGood = 0.0;
+    /// Whether the drag has turned the feature now, kept from its last move
+    /// -- the gizmo forgets it as the drag ends, before the last recompute
+    bool dragTurned = false;
+    /// The handle of the drag whose state may still be put back, its turn
+    /// with it: the drag's, kept until its last recompute has come
+    Gizmo* dragTurnHandle = nullptr;
     bool dragSettling = false;
     /** The side of dragGood a value failed on in this drag, +1 above, -1
      * below, 0 none: the drag is held at dragGood while the pointer stays

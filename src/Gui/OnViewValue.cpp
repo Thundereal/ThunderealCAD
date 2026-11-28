@@ -387,12 +387,15 @@ void OnViewValueSet::dragRecomputed(bool failed)
     QPointer<QuantitySpinBox> box = dragBox;
     if (!box) {
         dragBox = nullptr;
+        dragTurnHandle = nullptr;
         dragSettling = false;
         return;
     }
-    const bool atGood = std::abs(box->rawValue() - dragGood) < 1e-12;
+    // The state now, signed as the drag goes: the turn is part of it
+    const double now = dragTurned ? -box->rawValue() : box->rawValue();
+    const bool atGood = std::abs(now - dragGood) < 1e-12;
     if (!failed) {
-        dragGood = box->rawValue();
+        dragGood = now;
     }
     else if (!atGood) {
         Base::Console().Log("On-view drag: %s failed, back to %g\n",
@@ -404,21 +407,40 @@ void OnViewValueSet::dragRecomputed(bool failed)
         // entry 191 (the user's own words: back to the last working value,
         // the whole drag one transaction)
         if (dragHandle) {
-            dragHoldSide = box->rawValue() > dragGood ? 1 : -1;
+            dragHoldSide = now > dragGood ? 1 : -1;
         }
-        box->setValue(dragGood);
+        // The last working STATE: its turn too. A failing value just past
+        // the start (a Pad's 0.0 turned) given back its length alone was
+        // that length the other way round, a shape that never recomputed
+        // as working (notes' call, 2026-11-29)
+        const bool goodTurned = dragGood < 0.0;
+        if (goodTurned != dragTurned && dragTurnHandle && dragTurnHandle->toggleTurn()) {
+            dragTurned = goodTurned;
+        }
+        box->setValue(std::abs(dragGood));
         // still settling: the write back's own recompute comes next
         return;
     }
     if (dragSettling) {
         dragSettling = false;
         dragBox = nullptr;
+        dragTurnHandle = nullptr;
     }
 }
 
 double OnViewValueSet::heldDragValue(Gizmo* handle, double value)
 {
     if (handle != dragHandle || dragHoldSide == 0) {
+        return value;
+    }
+    // Over the start, the turn other than the last working state's: not
+    // held, tried -- a value that failed at the start (a Pad's 0.0) says
+    // nothing of the other way, which the pointer has reached; a turned
+    // value that fails too goes back to the last working state again, its
+    // turn with it (dragRecomputed()). A drag that never turns is held as
+    // before
+    if ((value < 0.0) != (dragGood < 0.0)) {
+        dragHoldSide = 0;
         return value;
     }
     // still past the last working value, on the side that failed: held
@@ -611,12 +633,20 @@ void OnViewValueSet::setupHandle(int index, Gizmo* handle)
                 // recompute in the drag goes back to the last that did
                 // (featureRecomputed())
                 self->dragBox = index < self->count() ? self->entries[index]->box : nullptr;
+                // signed from the drag's start, which is not turned
                 self->dragGood = self->dragBox ? self->dragBox->rawValue() : 0.0;
+                self->dragTurned = false;
+                self->dragTurnHandle = handle;
                 self->dragSettling = false;
                 self->dragHoldSide = 0;
                 Q_EMIT self->stepBegun();
                 break;
             case Gizmo::DragEvent::Moved:
+                // the turn this move left, for a failed recompute's write
+                // back after the drag has ended too
+                if (handle == self->dragHandle) {
+                    self->dragTurned = handle->isTurnedInDrag();
+                }
                 // its label and tool tip follow it -- read from the box,
                 // whose signal a delayed update holds back in the drag
                 if (index < self->count()) {
@@ -649,6 +679,7 @@ void OnViewValueSet::setupHandle(int index, Gizmo* handle)
                 self->dragSettling = event == Gizmo::DragEvent::Finished && self->dragBox;
                 if (!self->dragSettling) {
                     self->dragBox = nullptr;
+                    self->dragTurnHandle = nullptr;
                 }
                 Q_EMIT self->stepEnded(event == Gizmo::DragEvent::Cancelled);
                 break;
@@ -718,6 +749,9 @@ void OnViewValueSet::clearHandles(int index)
         }
         if (handle == dragPrevHandle) {
             dragPrevHandle = nullptr;
+        }
+        if (handle == dragTurnHandle) {
+            dragTurnHandle = nullptr;
         }
         handle->setReleaseCallback(nullptr);
         handle->setMenu(nullptr);

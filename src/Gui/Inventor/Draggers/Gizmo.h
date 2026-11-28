@@ -221,11 +221,15 @@ public:
     {
         return dragging && !dragCancelled;
     }
-    /** What a drag writes, given the value the pointer gives (in the box's
-     * range, after a reverse): what \a filter returns is written and the
-     * handle drawn at it. OnViewValueSet holds a drag at its last working
-     * value with it while the pointer is past one that failed
-     * (docs/HandsOnQueue.md entry 191).
+    /** What a drag writes, given the value the pointer gives: SIGNED, as
+     * travelled from the start, negative once past it -- before the turn
+     * is taken from it and before the box's range -- so that what \a filter
+     * returns carries the turn with it: a negative one turns the feature
+     * (reverseIfPast()), a positive one does not. OnViewValueSet holds a
+     * drag at its last working state with it while the pointer is past one
+     * that failed, the value and the turn together (docs/HandsOnQueue.md
+     * entry 191; a held length given back without its turn was a shape
+     * that never recomputed as working, 2026-11-29).
      */
     using ValueFilter = std::function<double(double)>;
     void setValueFilter(ValueFilter filter)
@@ -260,6 +264,13 @@ public:
     {
         return dragging && reversedInDrag;
     }
+    /** The feature turned the other way, as a drag past the start turns it,
+     * for a turn to be given back: the hold putting back the last working
+     * state (OnViewValueSet). In a drag the turn is the drag's own, and the
+     * handle stays where it is; outside one \a replace puts it where the
+     * feature now has it. False where the feature cannot turn now.
+     */
+    bool toggleTurn();
     //@}
 
 protected:

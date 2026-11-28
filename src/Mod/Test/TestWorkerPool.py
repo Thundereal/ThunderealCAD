@@ -2436,6 +2436,47 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertAlmostEqual(info["SplitStartWeighed"], measured, places=6, msg=info)
         self.assertEqual((left.Result, right.Result), (28, 28))
 
+    def testASplitWhoseWorkerComesUpLateIsNotCounted(self):
+        """The late start, on purpose: a split that pays for a worker to be
+        started, the started worker's first ready delayed past the first
+        part's 2 s job (Workers/DelayFirstReadySeconds, a test's, read by
+        the worker from its own copy of the settings). The split is decided
+        over two workers and a worker is started for it; the first part's
+        worker takes the second part after its own, the parts run one after
+        the other, and the split is not counted (WorkerRecompute, "ran one
+        part after another"); the results right. Met before only on a loaded
+        box (dwin, b8), never in a test. The setting goes again in the
+        cleanup; the suite is run with a FREECAD_USER_HOME of its own, as
+        every setting a test makes would be saved into the user's otherwise"""
+        base, left, right, tails = self.splitChains()
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        base.Input = 2
+        info = self.byWorker()
+        self.assertEqual((info["Split"], info["SplitWorkers"]), (1, 2), info)
+        split = info["Split"]
+        self.addCleanup(group.RemFloat, "SplitSeconds")
+        self.addCleanup(group.RemFloat, "WeighStartSeconds")
+        self.addCleanup(group.RemFloat, "DelayFirstReadySeconds")
+        # one standing, room for another
+        self.pool.stop("one worker standing")
+        group.SetFloat("SplitSeconds", 1e6)
+        base.Input = 3
+        self.byWorker()
+        # a split that pays for a start (given, as the other test's), and
+        # the started worker up only after the first part is done
+        group.SetFloat("WeighStartSeconds", 1e-3)
+        group.SetFloat("SplitSeconds", 0.05)
+        group.SetFloat("DelayFirstReadySeconds", 4.0)
+        spawned = self.pool.info()["Spawned"]
+        base.Input = 5
+        info = self.byWorker()
+        self.assertEqual(info["SplitWorkers"], 2, info)
+        self.assertEqual(len(info["SplitObjects"]), 2, info)
+        self.assertGreater(self.pool.info()["Spawned"], spawned, self.pool.info())
+        self.assertEqual(info["Split"], split, info)
+        self.assertEqual(left.MadeBy, right.MadeBy)
+        self.assertEqual((left.Result, right.Result), (20, 20))
+
     def testAHalfAnEditDropsIsNotMadeHere(self):
         """An edit of Right while both halves are with their workers drops
         the second half's job: the first half is put in, and Right and its

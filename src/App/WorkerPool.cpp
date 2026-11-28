@@ -50,6 +50,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <deque>
@@ -4205,6 +4206,8 @@ int WorkerPool::serve()
     send(socket, json {{"type", "hello"},
                        {"token", token.toStdString()},
                        {"pid", static_cast<long>(QCoreApplication::applicationPid())}});
+    // Workers/DelayFirstReadySeconds (below): only this process's first
+    bool firstReady = true;
     // The sandbox's guest booted beside the copy's open rather than by the
     // first expression of the first job, which waited 1.7 s for it on the
     // mini (docs/WorkerProcess.md sec 66, 67): nothing where expressions are
@@ -4623,6 +4626,26 @@ int WorkerPool::serve()
                         : fromFile;
                 }
                 attachViewStandIns(*doc, views, viewFile);
+                // Workers/DelayFirstReadySeconds, a test's: this process's
+                // first ready said that much later, a slow start on demand
+                // (a split's late-start path, TestWorkerPool). Read from
+                // this worker's own copied user.cfg, never the pool's
+                // process; not a number or not above 0, none; at most 30 s,
+                // so that a stray value cannot hang a pool's start. Every
+                // worker process's first ready, a standby's too -- which a
+                // standby sends as it is set up ahead of need, so a pool
+                // that takes one standing meets no delay
+                if (firstReady) {
+                    firstReady = false;
+                    const double delay =
+                        GetApplication()
+                            .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
+                            ->GetFloat("DelayFirstReadySeconds", 0.0);
+                    if (std::isfinite(delay) && delay > 0.0) {
+                        std::this_thread::sleep_for(
+                            std::chrono::duration<double>(std::min(delay, 30.0)));
+                    }
+                }
                 json ready {{"type", "ready"},
                             {"resident", residentBytes()},
                             {"seconds", now() - began}};

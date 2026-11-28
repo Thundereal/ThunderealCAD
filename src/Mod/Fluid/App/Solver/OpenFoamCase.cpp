@@ -441,7 +441,9 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     auto& files = made.files;
     files["system/blockMeshDict"] = blockMeshDict(around, made.cells);
     std::ostringstream snappy;
-    snappy << "castellatedMesh true;\nsnap true;\naddLayers false;\ngeometry\n{\n";
+    const WallLayers layers = wallLayers(model, cell);
+    snappy << "castellatedMesh true;\nsnap true;\naddLayers "
+           << (layers.count > 0 ? "true" : "false") << ";\ngeometry\n{\n";
     const std::vector<double> areas =
         patchAreas(model.domain, static_cast<std::size_t>(forcedPatch(model, forced.size())));
     for (const auto& patch : patches) {
@@ -478,16 +480,39 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
               "snapControls\n{\n    nSmoothPatch 3;\n    tolerance 2.0;\n    nSolveIter 30;\n"
               "    nRelaxIter 5;\n    nFeatureSnapIter 10;\n    implicitFeatureSnap true;\n"
               "    explicitFeatureSnap false;\n    multiRegionFeatureSnap true;\n}\n"
-              "addLayersControls\n{\n    relativeSizes true;\n    layers {}\n"
-              "    expansionRatio 1.0;\n    finalLayerThickness 0.3;\n    minThickness 0.1;\n"
-              "    nGrow 0;\n    featureAngle 60;\n    nRelaxIter 3;\n"
+              "addLayersControls\n{\n";
+    if (layers.count > 0) {
+        // Sized in metres, not as shares of the cell: the first is far
+        // thinner than any share the mesher takes well, and each wall's
+        // patch gets them -- the one a force is asked of too
+        snappy << "    relativeSizes false;\n    layers\n    {\n";
+        for (const auto& patch : patches) {
+            if (patch.wall) {
+                snappy << "        " << patch.name << " { nSurfaceLayers " << layers.count
+                       << "; }\n";
+            }
+        }
+        snappy << "    }\n    expansionRatio 1.3;\n    firstLayerThickness " << num(layers.first)
+               << ";\n    minThickness " << num(0.1 * layers.first) << ";\n";
+    }
+    else {
+        snappy << "    relativeSizes true;\n    layers {}\n"
+                  "    expansionRatio 1.0;\n    finalLayerThickness 0.3;\n    minThickness 0.1;\n";
+    }
+    // A layer a thousandth of its cell thick is a face the twist check of a
+    // snapped cell refuses at 0.02, and a cell under the volume check's
+    // floor: they are held looser only when layers are asked for
+    const bool thin = layers.count > 0;
+    snappy << "    nGrow 0;\n    featureAngle 60;\n    nRelaxIter 3;\n"
               "    nSmoothSurfaceNormals 1;\n    nSmoothNormals 3;\n    nSmoothThickness 10;\n"
               "    maxFaceThicknessRatio 0.5;\n    maxThicknessToMedialRatio 0.3;\n"
               "    minMedialAxisAngle 90;\n    nBufferCellsNoExtrude 0;\n    nLayerIter 50;\n}\n"
               "meshQualityControls\n{\n    maxNonOrtho 65;\n    maxBoundarySkewness 20;\n"
-              "    maxInternalSkewness 4;\n    maxConcave 80;\n    minVol 1e-13;\n"
-              "    minTetQuality 1e-15;\n    minArea -1;\n    minTwist 0.02;\n"
-              "    minDeterminant 0.001;\n    minFaceWeight 0.05;\n    minVolRatio 0.01;\n"
+              "    maxInternalSkewness 4;\n    maxConcave 80;\n    minVol "
+           << (thin ? "1e-18" : "1e-13")
+           << ";\n    minTetQuality 1e-15;\n    minArea -1;\n    minTwist "
+           << (thin ? "0.001" : "0.02") << ";\n    minDeterminant " << (thin ? "1e-06" : "0.001")
+           << ";\n    minFaceWeight 0.05;\n    minVolRatio 0.01;\n"
               "    minTriangleTwist -1;\n    nSmoothScale 4;\n    errorReduction 0.75;\n}\n"
               "mergeTolerance 1e-6;\n";
     files["system/snappyHexMeshDict"] = dictionary("snappyHexMeshDict", snappy.str());
@@ -690,6 +715,46 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     return true;
 }
 }  // namespace
+
+// The first layer at a third of a wall unit: measured on a pipe meshed
+// perfectly, k-omega SST came within 3% of Haaland's from Reynolds 10000 to
+// 100000 with its first cell there, and 3% to 5% under with it at one wall
+// unit; between 1 and 30 is the worst of all (docs/FluidSimulation.md sec
+// 14.15). Growth 1.3 and the stack's depth moved it under a point.
+Fluid::Solver::OpenFoam::WallLayers Fluid::Solver::OpenFoam::wallLayers(const Model& model,
+                                                                        double cell)
+{
+    WallLayers layers;
+    if (!model.wallLayers || model.turbulence == Turbulence::Laminar || !(cell > 0.0)) {
+        return layers;
+    }
+    double most = 0.0;
+    std::size_t which = model.inlets.size();
+    for (std::size_t i = 0; i < model.inlets.size(); ++i) {
+        const double number = reynolds(model, i);
+        if (number > most) {
+            most = number;
+            which = i;
+        }
+    }
+    // Haaland's needs a turbulent pipe's number to mean anything
+    if (which == model.inlets.size() || most < 100.0) {
+        return layers;
+    }
+    const Inlet& inlet = model.inlets[which];
+    const double factor = std::pow(-1.8 * std::log10(6.9 / most), -2.0);
+    const double friction = inlet.speed * std::sqrt(factor / 8.0);
+    const double kinematic = inlet.material.viscosity / inlet.material.density;
+    layers.first = 0.3 * kinematic / friction;
+    double reach = 0.0;
+    double thickness = layers.first;
+    while (reach < 0.5 * cell && layers.count < 30) {
+        reach += thickness;
+        thickness *= 1.3;
+        ++layers.count;
+    }
+    return layers;
+}
 
 std::string Fluid::Solver::OpenFoam::openingName(const Model& model, std::size_t opening)
 {

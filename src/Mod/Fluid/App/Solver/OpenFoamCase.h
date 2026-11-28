@@ -61,6 +61,20 @@ struct Case
 // its pressures are over the density, as the solver has them.
 FluidExport bool makeCase(const Model& model, const CaseOptions& options, Case& made, std::string& why);
 
+// The layers of cells a turbulent steady flow's mesh has at its walls when
+// the model asks for them (docs/FluidSimulation.md sec 14.15), on a
+// background cell that wide, m: the first a third of a wall unit thick, the
+// wall unit from the friction Haaland's factor gives the inlet of the
+// greatest Reynolds number, each 1.3 times the one before, as many as reach
+// half a cell, at most 30. A count of 0 when there are none: not asked,
+// laminar, or no inlet a flow comes in at.
+struct WallLayers
+{
+    double first = 0.0;  // m
+    int count = 0;
+};
+FluidExport WallLayers wallLayers(const Model& model, double cell);
+
 // The check an install is put to (docs/FluidSimulation.md sec 14.2): a
 // laminar flow along a square duct 10 mm across and 100 long, laid along
 // one of the model's axes -- 0 x, 1 y, 2 z -- with the pressure probed at

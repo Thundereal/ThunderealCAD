@@ -551,6 +551,20 @@ class TaskFluidStudy:
         self.turbulence.addItem(translate("Fluid", "Turbulent (k-omega SST)"), "k-omega SST")
         self.turbulence.setCurrentIndex(max(self.turbulence.findData(study.Turbulence), 0))
         settings.addRow(translate("Fluid", "Flow"), self.turbulence)
+        self.wallLayers = QtWidgets.QCheckBox(translate("Fluid", "Layers of cells at the walls"))
+        self.wallLayers.setToolTip(
+            translate(
+                "Fluid",
+                "Of a turbulent flow: thin cells at the walls, the first a third of a "
+                "wall unit thick, sized by the inlet's flow, so the flow at the wall is "
+                "resolved rather than taken by wall functions. For walls whose cells "
+                "the panel says are too fine for those. The run takes some ten times "
+                "longer.",
+            )
+        )
+        self.wallLayers.setChecked(bool(study.WallLayers))
+        settings.addRow("", self.wallLayers)
+        self.turbulence.currentIndexChanged.connect(self.showKind)
         self.mechanism = QtWidgets.QComboBox()
         self.mechanism.setToolTip(
             translate(
@@ -761,6 +775,10 @@ class TaskFluidStudy:
         self.settings.setRowVisible(self.mechanism, free and self.mechanism.count() > 1)
         self.settings.setRowVisible(self.iterations, steady)
         self.settings.setRowVisible(self.turbulence, steady)
+        self.settings.setRowVisible(
+            self.wallLayers,
+            steady and self.turbulence.currentData() != "Laminar",
+        )
 
     def fillBackends(self, chosen):
         """The solvers as they are on this machine now, that one chosen."""
@@ -815,6 +833,8 @@ class TaskFluidStudy:
         study.Iterations = self.iterations.value()
         if study.Turbulence != self.turbulence.currentData():
             study.Turbulence = self.turbulence.currentData()
+        if study.WallLayers != self.wallLayers.isChecked():
+            study.WallLayers = self.wallLayers.isChecked()
         study.Backend = self.backend.currentData() or ""
         study.Resolution = self.resolution.value()
         study.TimeEnd = self.timeEnd.value()

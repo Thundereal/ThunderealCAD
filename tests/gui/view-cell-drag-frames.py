@@ -420,6 +420,16 @@ def run():
         mw = FreeCADGui.getMainWindow()
         mw.showNormal()
         mw.resize(1400, 900)
+        # The height the scenarios need is made, as scripts/gui-test-profile.py
+        # makes the view's: the bottom docks (the Python console) lowered as
+        # far as they go. The toolbars wrap into four rows on this window
+        # (the fourth, Measure, alone), which left the cell 445 high under
+        # Xvfb, short of the 460 below
+        bottom = [d for d in mw.findChildren(QtWidgets.QDockWidget)
+                  if d.isVisible() and not d.isFloating()
+                  and mw.dockWidgetArea(d) == QtCore.Qt.BottomDockWidgetArea]
+        if bottom:
+            mw.resizeDocks(bottom, [1] * len(bottom), QtCore.Qt.Vertical)
         doc = FreeCAD.newDocument(DOC)
         doc.addObject("Part::Box", "Box")
         doc.addObject("Spreadsheet::Sheet", "Numbers")

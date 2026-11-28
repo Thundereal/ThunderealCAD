@@ -2237,6 +2237,13 @@ fc_add_gui_test(GuiViewsByWorker_tests_run views-by-worker.py
 fc_add_gui_test(GuiWorkersUnavailableSaid_tests_run workers-unavailable-said.py
                 --timeout 300)
 
+# Std_Export writes a STEP file in a worker by default, the design as it was
+# asked for, and here when ExportCommand is off, its colours the worker's
+# (docs/WorkerProcess.md sec 24). Written with the export, never registered
+# until sec 89's run found it.
+fc_add_gui_test(GuiExportByWorker_tests_run export-by-worker.py
+                --timeout 300)
+
 # A slice of a progressive load is not charged for the frame drawn inside
 # it, and grows with what the event loop costs (docs/DocumentLoad.md sec
 # 18.16). Both drains worked a fixed budget and then gave the thread back

@@ -73,6 +73,7 @@
 #include <GeomAPI_ProjectPointOnSurf.hxx>
 #include <Precision.hxx>
 #include <GProp_GProps.hxx>
+#include <GeomConvert.hxx>
 #include <Geom_BSplineCurve.hxx>
 #include <Geom_SurfaceOfLinearExtrusion.hxx>
 #include <Geom_TrimmedCurve.hxx>
@@ -102,6 +103,8 @@
 #include <gp_Lin.hxx>
 #include <gp_Vec.hxx>
 
+#include <map>
+
 #include <Base/Exception.h>
 
 #include "Flat.h"
@@ -130,8 +133,90 @@ struct Mapper
     /// once, so they meet on it
     mutable TopTools_DataMapOfShapeShape done;
 
+    /// Each folded vertex mapped so far, by element: the same vertex is the
+    /// same TopoDS_Vertex (its TShape and location, IsSame), not one at the
+    /// same coordinates
+    mutable std::map<int, TopTools_DataMapOfShapeShape> vertices;
+
+    /** A folded vertex of an element, mapped once: the edges that meet at it
+     * folded meet at it flat, on the one vertex. Vertices of the folded shape
+     * that are apart, however near (a corner relief's, cut by a boolean, at
+     * 5e-6), stay apart; where they are to coincide flat across a face's
+     * outline it is the sewing's to join them, within its own tolerance.
+     */
+    TopoDS_Vertex vertex(int element, const TopoDS_Vertex& v) const
+    {
+        TopTools_DataMapOfShapeShape& mapped = vertices[element];
+        const TopoDS_Shape key = v.Oriented(TopAbs_FORWARD);
+        if (!mapped.IsBound(key)) {
+            mapped.Bind(key,
+                        BRepBuilderAPI_MakeVertex(map(element, BRep_Tool::Pnt(v))).Vertex());
+        }
+        return TopoDS::Vertex(mapped(key));
+    }
+
+    /** \a e, an edge mapped from \a folded, ending on \a folded's vertices
+     * mapped once (vertex()). Each edge was mapped from its own curve's ends,
+     * and where a vertex's tolerance is wider than the gap between those ends
+     * (a corner relief's, 5e-6) two edges meeting there ended apart flat;
+     * joined within that tolerance after, which way the outline closed was
+     * decided by the last bits of the folded shape, one platform's way or
+     * another's (testSolidOutside: a self-intersecting outline on Windows
+     * alone). Now the curve's ends are put on the shared vertices: a line
+     * between them, a B-spline's end poles on them, an arc through them. A
+     * closed edge, or a curve that cannot be so changed, is left as it was.
+     */
+    TopoDS_Edge pinned(int element, const TopoDS_Edge& e, const TopoDS_Edge& folded) const
+    {
+        TopoDS_Vertex fa, fb;
+        TopExp::Vertices(folded, fa, fb);
+        if (fa.IsNull() || fb.IsNull() || fa.IsSame(fb)) {
+            return e;
+        }
+        const TopoDS_Vertex va = vertex(element, fa), vb = vertex(element, fb);
+        const gp_Pnt a = BRep_Tool::Pnt(va), b = BRep_Tool::Pnt(vb);
+        if (a.Distance(b) <= Precision::Confusion()) {
+            return e;
+        }
+        double f, l;
+        const Handle(Geom_Curve) c = BRep_Tool::Curve(e, f, l);
+        if (c.IsNull()) {
+            return e;
+        }
+        BRepAdaptor_Curve adaptor(e);
+        Handle(Geom_Curve) curve;
+        switch (adaptor.GetType()) {
+            case GeomAbs_Line: {
+                BRepBuilderAPI_MakeEdge mk(va, vb);
+                return mk.IsDone() ? mk.Edge() : e;
+            }
+            case GeomAbs_Circle: {
+                GC_MakeArcOfCircle arc(a, adaptor.Value((f + l) / 2), b);
+                if (!arc.IsDone()) {
+                    return e;
+                }
+                curve = arc.Value();
+                break;
+            }
+            default: {
+                Handle(Geom_BSplineCurve) spline =
+                    GeomConvert::CurveToBSplineCurve(new Geom_TrimmedCurve(c, f, l));
+                if (spline.IsNull() || spline->IsPeriodic() || spline->NbPoles() < 2) {
+                    return e;
+                }
+                spline->SetPole(1, a);
+                spline->SetPole(spline->NbPoles(), b);
+                curve = spline;
+                break;
+            }
+        }
+        BRepBuilderAPI_MakeEdge mk(curve, va, vb);
+        return mk.IsDone() ? mk.Edge() : e;
+    }
+
     /// An edge of a bend's face, mapped: exactly on the bend's cylinders,
-    /// else a line where it maps to one, else a B-spline through samples
+    /// else a line where it maps to one, else a B-spline through samples;
+    /// its ends on its vertices mapped once (pinned())
     TopoDS_Edge edge(int element, const TopoDS_Edge& e, const TopoDS_Face& face) const
     {
         const TopoDS_Shape key = e.Oriented(TopAbs_FORWARD);
@@ -149,6 +234,7 @@ struct Mapper
             if (res.IsNull()) {
                 res = sampled(element, TopoDS::Edge(key));
             }
+            res = pinned(element, res, TopoDS::Edge(key));
             done.Bind(key, res);
         }
         res.Orientation(e.Orientation());

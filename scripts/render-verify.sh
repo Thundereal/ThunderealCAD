@@ -136,17 +136,34 @@ rm -f "$ISO/cache/FreeCAD/Cache/FreeCAD_"*.lock 2>/dev/null
 # The run's own temporary folders, as gui-test.sh gives them (dell,
 # 2026-11-29: every capture left xvfb-run.*, a helpers folder, a document's
 # transient folder, a lock file and the single-instance socket in the shared
-# ones, the run ending in a kill). The system's SHORT, under /tmp, linked as
+# ones, the run ending in a kill). The system's SHORT, linked as
 # $ISO/tmp: a local socket's path holds 104 bytes on macOS, 108 on Linux, and
 # $OUT can be deep. FreeCAD's own under $ISO. What is left is listed at the
 # end and removed.
 if [ -L "$ISO/tmp" ]; then
     old=$(readlink "$ISO/tmp")
-    case "$old" in /tmp/fcrv.*) rm -rf "$old" ;; esac
+    case "$old" in */fcrv.*) rm -rf "$old" ;; esac
 fi
 rm -rf "$ISO/tmp" "$ISO/fctemp"
-RUNTMP=$(mktemp -d /tmp/fcrv.XXXXXX) || { echo "CAPTURE FAILED: no temporary folder"; exit 2; }
+# IN THE CALLER'S TEMPORARY FOLDER, as gui-test.sh: never another file
+# system than the one the caller named (dell's /tmp is a tmpfs; the user
+# ordered its runs onto /var/tmp, 2026-11-28). Only a base too long itself
+# for a socket name falls back to /tmp; past the limit the run fails.
+case "$(uname -s)" in Darwin) SUN_PATH=104 ;; *) SUN_PATH=108 ;; esac
+BASE=${TMPDIR:-/tmp}
+BASE=${BASE%/}
+if [ $(( ${#BASE} + 13 + 64 )) -ge "$SUN_PATH" ]; then
+    BASE=/tmp
+fi
+RUNTMP=$(mktemp -d "$BASE/fcrv.XXXXXX") || { echo "CAPTURE FAILED: no temporary folder"; exit 2; }
 ln -s "$RUNTMP" "$ISO/tmp"
+echo "render-verify: the run's temporary folder $RUNTMP"
+if [ $(( ${#RUNTMP} + 1 + 64 )) -ge "$SUN_PATH" ]; then
+    echo "CAPTURE FAILED: the run's temporary folder $RUNTMP is too long for a local socket's" \
+         "path ($SUN_PATH bytes with its name)"
+    rm -rf "$RUNTMP" "$ISO/tmp"
+    exit 2
+fi
 mkdir -p "$ISO/fctemp"
 RESULT="$OUT/result.txt"
 : > "$RESULT"

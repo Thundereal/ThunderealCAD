@@ -31,6 +31,8 @@
 #include <chrono>
 #include <codecvt>
 #include <cstring>
+#include <random>
+#include <cstdint>
 #include <locale>
 #include <mutex>
 #include <thread>
@@ -219,44 +221,56 @@ std::string FileInfo::getTempFileName(const char* FileName, const char* Path)
     // FIXME: To avoid race conditions we should rather return a file pointer
     // than a file name.
 #ifdef FC_OS_WIN32
-    wchar_t buf[MAX_PATH + 2];
-
-    // Path where the file is located
-    std::wstring path;
-    if (Path) {
-        path = ConvertToWideString(std::string(Path));
+    // Its own name, made here: the prefix, this process's id and a 64-bit
+    // random number, created with CREATE_NEW and tried again only where that
+    // name is taken. Not GetTempFileNameW: it cut the prefix to three letters
+    // and numbered the names FCT1..FCTFFFF, one folder's 65535 per prefix,
+    // and gave up long before the folder was full -- with 46,615 old
+    // FCT*.tmp in g1pro's %TEMP% (leaked Start page thumbnails, before
+    // e47739037c) about two calls in ten failed, and since c74ce92e1d a
+    // failure is an exception in whatever asked (2026-11-29)
+    std::wstring path = Path ? ConvertToWideString(std::string(Path))
+                             : ConvertToWideString(getTempPath());
+    if (!path.empty() && path.back() != L'\\' && path.back() != L'/') {
+        path += L'\\';
     }
-    else {
-        path = ConvertToWideString(getTempPath());
-    }
-
-    // File name in the path
-    std::wstring file;
-    if (FileName) {
-        file = ConvertToWideString(std::string(FileName));
-    }
-    else {
-        file = L"FCTempFile";
-    }
-
-
-    // this already creates the file -- or fails, returning 0: the folder
-    // missing or not writable, or every name of the prefix taken (65535 per
-    // prefix and folder, FCT1..FCTFFFF, and nothing cleans the folder for
-    // us). On the full folder buf holds the last name it tried, an EXISTING
-    // file (error 80, ERROR_FILE_EXISTS): going on would delete that file
-    // and hand its name out
-    if (GetTempFileNameW(path.c_str(), file.c_str(), 0, buf) == 0) {
+    const std::wstring prefix =
+        FileName ? ConvertToWideString(std::string(FileName)) : std::wstring(L"FCTempFile");
+    static thread_local std::mt19937_64 draws(
+        std::random_device {}() ^ (static_cast<std::uint64_t>(GetCurrentProcessId()) << 32)
+        ^ static_cast<std::uint64_t>(
+            std::chrono::steady_clock::now().time_since_epoch().count()));
+    constexpr int mostTries = 100;
+    for (int tries = 1; tries <= mostTries; ++tries) {
+        wchar_t tail[48];
+        swprintf(tail, sizeof(tail) / sizeof(tail[0]), L"%lu-%016llx.tmp",
+                 static_cast<unsigned long>(GetCurrentProcessId()),
+                 static_cast<unsigned long long>(draws()));
+        const std::wstring name = path + prefix + tail;
+        HANDLE made = CreateFileW(name.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW,
+                                  FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (made != INVALID_HANDLE_VALUE) {
+            CloseHandle(made);
+            // a name, not a file, as it always was here: what made it to
+            // hold the name goes again
+            DeleteFileW(name.c_str());
+            tempFileNameTries() = tries;
+            return ConvertFromWideString(name);
+        }
         const unsigned long error = GetLastError();
-        THROWM(Base::FileException,
-               ("No temporary file name: GetTempFileNameW failed, error "
-                + std::to_string(error))
-                   .c_str(),
-               ConvertFromWideString(path).c_str())
+        if (error != ERROR_FILE_EXISTS && error != ERROR_ALREADY_EXISTS) {
+            tempFileNameTries() = tries;
+            THROWM(Base::FileException,
+                   ("No temporary file name: CreateFileW failed, error "
+                    + std::to_string(error))
+                       .c_str(),
+                   ConvertFromWideString(path).c_str())
+        }
     }
-    DeleteFileW(buf);
-
-    return std::string(ConvertFromWideString(std::wstring(buf)));
+    tempFileNameTries() = mostTries;
+    THROWM(Base::FileException,
+           ("No temporary file name: " + std::to_string(mostTries) + " names taken").c_str(),
+           ConvertFromWideString(path).c_str())
 #else
     std::string buf;
 
@@ -299,8 +313,20 @@ std::string FileInfo::getTempFileName(const char* FileName, const char* Path)
     std::string str(vec.begin(), vec.end());
     buf.swap(str);
     unlink(buf.c_str());
+    tempFileNameTries() = 1;  // mkstemp's own tries, not counted here
     return buf;
 #endif
+}
+
+int& FileInfo::tempFileNameTries()
+{
+    static thread_local int tries = 0;
+    return tries;
+}
+
+int FileInfo::getTempFileNameTries()
+{
+    return tempFileNameTries();
 }
 
 boost::filesystem::path FileInfo::stringToPath(const std::string& str)

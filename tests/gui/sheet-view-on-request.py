@@ -36,6 +36,26 @@ DOC = "SheetOnRequest"
 Qt = QtCore.Qt
 
 
+_MADE_TEMP = []
+
+
+def made_temp(*args, **kwargs):
+    """tempfile.mkdtemp(), the folder removed as the script finishes
+    (remove_made_temp()): left in the run's temporary folder otherwise, by
+    every run (dell's guarded ctest run, 2026-11-29)"""
+    path = tempfile.mkdtemp(*args, **kwargs)
+    _MADE_TEMP.append(path)
+    return path
+
+
+def remove_made_temp():
+    import shutil
+
+    for path in _MADE_TEMP:
+        shutil.rmtree(path, ignore_errors=True)
+    del _MADE_TEMP[:]
+
+
 def note(msg):
     with open(RESULT, "a") as f:
         f.write(str(msg) + "\n")
@@ -316,7 +336,7 @@ def pick_scenario(driver):
 def reopen_scenario():
     name = DOC + "Reopen"
     doc = model(name)
-    path = os.path.join(tempfile.mkdtemp(prefix="fc_sheet_request_"), name + ".FCStd")
+    path = os.path.join(made_temp(prefix="fc_sheet_request_"), name + ".FCStd")
     try:
         FreeCADGui.getDocument(name).getObject("Numbers").doubleClicked()
         settle()
@@ -355,6 +375,7 @@ def run():
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
+        remove_made_temp()
         note("DONE")
         QtCore.QTimer.singleShot(0, FreeCADGui.getMainWindow().close)
 

@@ -5811,3 +5811,86 @@ put-in.
 `testAHatchsFaceIsTheWorkersWherePutIn`, through
 `byWorkerAndAlone()`. The first two also claim that the change
 re-resolved something, so the comparison is not of two unchanged values.
+
+## 89. The sockets are made in a folder of their own (2026-11-29)
+
+The pool (sec 2), its standing worker (sec 69) and the service helpers
+each listen on a `QLocalServer`, and the names they gave it were bare. On
+Unix Qt makes a bare name's socket file in `QDir::tempPath()` -- `$TMPDIR`
+-- and a socket's path is held to `sun_path`: 108 bytes on Linux, 104 on
+macOS, less one for the end. The longest name, `thundereal-service-<pid>-
+<n>-<token>`, is 37 characters with a seven-digit pid, so a temporary
+folder past about 69 characters lost all three: every listen failed with
+"QLocalServer::listen: Name error". The session went on without workers.
+Recomputes, exports and animation frames were done in the process, the
+standing worker never came, the mesh service meshed in the process -- and
+nothing said so but one warning of the mesh service's, naming neither the
+path nor its length. Met under ctest, whose GUI tests ran with a temporary
+folder of their own in the build tree (110 characters and more); a user
+with a long `TMPDIR` would meet it the same way.
+
+What it is now (`App::LocalSockets`):
+- **One folder for the sockets**, chosen once a process and independent of
+  `TMPDIR` and of FreeCAD's temporary path, so that neither moving the
+  temporary path nor a deep `TMPDIR` lengthens a socket's path:
+  - Linux and the BSDs, where `XDG_RUNTIME_DIR` is set: a `thundereal`
+    folder in Qt's `RuntimeLocation` (`/run/user/<uid>/thundereal`), which
+    is the user's own, in memory, and cleared at logout, so a stale socket
+    does not outlive the session;
+  - otherwise, on macOS (whose `RuntimeLocation` is a folder under
+    `~/Library`, growing with the user's name), and as the fallback when
+    the first cannot be had or is too long: `/tmp/thundereal-<uid>`.
+  - Either is made 0700 and then **refused unless `lstat()` finds a
+    directory, not a symbolic link, owned by this user (the effective
+    uid), with no permission for the group or others**. The fallback is a
+    name anyone can tell beforehand in a folder anyone can write to, so
+    this check is a security property, not tidiness: a folder another user
+    made there, a link to one, or one opened to others is not taken, and
+    the sockets go nowhere rather than there. Nothing is changed in a
+    folder that fails it -- not its mode, not its owner.
+  - A folder too long for the longest name (`longestName()`: a ten-digit
+    pid, a five-digit helper number) is passed over for the next.
+  - Windows: the servers are named pipes, no file and no limit; the names
+    stay bare and none of this applies.
+- **The names are absolute paths** in that folder. A worker and a helper
+  are handed `fullServerName()` in their environment, so nothing on their
+  side changed. The names are made, and read back for the sweep, by one
+  function each (`fileName()`, `parse()`), so the two cannot drift apart.
+- **The sweep moved with them**: at the first call, sockets named as ours
+  whose process is gone -- not alive, not this one, a socket and not a
+  link, at most 200 names looked at -- are removed from the folder, and for
+  a release also from the temporary folder, where builds from before left
+  them. It now takes the pool's and the standing worker's sockets too: each
+  of those was removed by its own name before a listen, and a crashed
+  pool's pid and token never come again, so nothing ever removed one.
+- **A listen that fails says so**, once a process for each kind, as a
+  warning: the path, its length against the limit, Qt's error. The pool's
+  `info()` has `Available`, False when the last start failed for want of
+  workers to be had at all -- off in the preferences, no socket, no process
+  started -- with the reason in `Reason`; a document's own refusal leaves
+  it True. `WorkerPool::signalUnavailable(reason)` is sent then -- and by
+  a recompute, an export or an animation's frames that find workers off
+  before they make a pool -- and the GUI says it once a session in the
+  status bar, one sentence for every reason:
+  "Worker processes are not available, so their work is done in this
+  process: <reason>". A session silently without workers was the defect;
+  the length of a path is only its commonest cause.
+
+**Known and separate:** the GUI's single-instance server
+(`GuiApplication.cpp`, "is one already running") still has a bare name,
+the executable's, and so lives in `$TMPDIR`. It is short and never too
+long; but two instances started with different `TMPDIR`s do not find each
+other, and a GUI killed leaves its file. Moving it would change what two
+instances do, which nobody asked for; it stays where it is.
+
+Tests: `LocalSocketsTest.*` (C++; the former `ServiceSockets` cases on the
+shared names, the pool's and the standing worker's sockets swept, the
+folder refused when open to others, a link or another user's, the runtime
+folder preferred and the fallback taking over when it is not ours or too
+long, a server name an absolute path that fits);
+`TestWorkerPool.testWorkersComeUpUnderATemporaryFolderTooLongForASocket`
+(a process with a 120-character `TMPDIR`: the pool's worker, the standing
+worker and a mesh helper all come up, and none of their sockets is in
+it); `testAPoolThatCannotHaveWorkersSaysSoAndWhy`; and
+`MeshServiceTest.testAHelpersMeetingSocketGoesOnceItIsMet`, which looks
+for the helper's socket in `FreeCAD._socketDirectory()` now.

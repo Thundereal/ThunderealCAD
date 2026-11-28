@@ -76,7 +76,7 @@ def run():
         pad.Profile = m.rectangle(body, "Sketch1", 0, 0, 10, 0)
         pad.Length = 15
         doc.recompute()
-        doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-panel-pic-"), "p.FCStd"))
+        doc.saveAs(os.path.join(m.made_temp(prefix="fc-panel-pic-"), "p.FCStd"))
         settle(1000)
 
         port = m.free_port()

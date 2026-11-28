@@ -54,6 +54,26 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 
 
+_MADE_TEMP = []
+
+
+def made_temp(*args, **kwargs):
+    """tempfile.mkdtemp(), the folder removed as the script finishes
+    (remove_made_temp()): left in the run's temporary folder otherwise, by
+    every run (dell's guarded ctest run, 2026-11-29)"""
+    path = tempfile.mkdtemp(*args, **kwargs)
+    _MADE_TEMP.append(path)
+    return path
+
+
+def remove_made_temp():
+    import shutil
+
+    for path in _MADE_TEMP:
+        shutil.rmtree(path, ignore_errors=True)
+    del _MADE_TEMP[:]
+
+
 def note(msg):
     with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
@@ -352,7 +372,7 @@ def run():
         # is all that could mark the document modified
         anim.setInterp("Post.Height", 0.0, "Linear")
         # Saved through the Gui document: App's save leaves its flag alone
-        doc.saveAs(os.path.join(tempfile.mkdtemp(), "timeline.FCStd"))
+        doc.saveAs(os.path.join(made_temp(), "timeline.FCStd"))
         Gui.ActiveDocument.save()
         pump(0.5)
         check("saved: not modified", not Gui.ActiveDocument.Modified)
@@ -610,6 +630,7 @@ def run():
         App.closeDocument(doc.Name)
     except Exception:
         note("ABORT\n" + traceback.format_exc())
+    remove_made_temp()
     note("DONE")
     QtCore.QTimer.singleShot(200, QtWidgets.QApplication.quit)
 

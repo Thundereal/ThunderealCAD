@@ -32,6 +32,26 @@ FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool(
     "AutoSaveEnabled", False)
 
 
+_MADE_TEMP = []
+
+
+def made_temp(*args, **kwargs):
+    """tempfile.mkdtemp(), the folder removed as the script finishes
+    (remove_made_temp()): left in the run's temporary folder otherwise, by
+    every run (dell's guarded ctest run, 2026-11-29)"""
+    path = tempfile.mkdtemp(*args, **kwargs)
+    _MADE_TEMP.append(path)
+    return path
+
+
+def remove_made_temp():
+    import shutil
+
+    for path in _MADE_TEMP:
+        shutil.rmtree(path, ignore_errors=True)
+    del _MADE_TEMP[:]
+
+
 def note(msg):
     with open(RESULT, "a") as f:
         f.write(str(msg) + "\n")
@@ -173,7 +193,7 @@ def run():
     check("redo puts back the lines of scale 2 with nothing to recompute",
           hatch.TrimmedLines == after and not names, "%s %s" % (hatch.TrimmedLines, names))
 
-    path = os.path.join(tempfile.mkdtemp(prefix="td-hatch-"), "hatch.FCStd")
+    path = os.path.join(made_temp(prefix="td-hatch-"), "hatch.FCStd")
     doc.saveAs(path)
     FreeCAD.closeDocument(doc.Name)
     settle(seconds=0.5)
@@ -195,6 +215,7 @@ def main():
         run()
     except Exception:
         note("FAIL exception\n" + traceback.format_exc())
+    remove_made_temp()
     note("DONE")
     QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
 

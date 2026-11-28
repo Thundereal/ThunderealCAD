@@ -28,6 +28,18 @@ tearDownModule = _temp.remove
 MODULE = "TestWorkerPool"
 
 
+def _consoleExe():
+    """The console program beside this build: named after the running one,
+    which a branded build renames (ThunderealCmd), else FreeCADCmd"""
+    ext = ".exe" if sys.platform == "win32" else ""
+    base = os.path.splitext(os.path.basename(sys.executable))[0]
+    for name in (base if base.endswith("Cmd") else base + "Cmd", "FreeCADCmd"):
+        exe = os.path.join(App.getHomePath(), "bin", name + ext)
+        if os.path.isfile(exe):
+            return exe
+    return None
+
+
 def _echo(doc, inputs, out):
     return {"Echo": inputs, "Pid": os.getpid(), "Document": doc.Name if doc else ""}
 
@@ -554,8 +566,14 @@ class TestWorkerPool(unittest.TestCase):
             self.assertTrue(out["Up"], out)
             self.assertEqual(out["Boots"], 1, out)
             waited[boot] = out["Waited"]
-        self.assertLess(waited[True], 0.3, waited)
+        # The relation that matters, not a clock's: the guest already up is
+        # much quicker to its first job than one booted for it -- a third of
+        # the boot at most. On a box where every file open is slow an
+        # absolute 0.3 s failed (dwin, Windows, the runtime profile:
+        # {True: 0.359, False: 2.350}); the boot taking longer than that is
+        # the premise, and a slow box only adds to it
         self.assertGreater(waited[False], 0.3, waited)
+        self.assertLess(waited[True], waited[False] / 3.0, waited)
 
     def standing(self, guest=False):
         """The standing worker (docs/WorkerProcess.md sec 69), once it said
@@ -567,10 +585,117 @@ class TestWorkerPool(unittest.TestCase):
             self.assertFalse(self.waitFor(lambda: False, 4))
         return self.pool.standby()
 
+    def coldGuestBoot(self):
+        """What a first job waits for a guest booted for it: a new worker
+        with Workers/BootSandbox off, the setting put back after"""
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        self.addCleanup(group.RemBool, "BootSandbox")
+        group.SetBool("BootSandbox", False)
+        self.pool.stop("a worker that boots its guest for its job")
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        job = self.submit("test.guest")
+        self.assertTrue(self.pool.wait(120), self.pool.info())
+        out = self.pool.result(job)["Output"]
+        group.RemBool("BootSandbox")
+        self.assertTrue(out["Up"], out)
+        return out["Waited"]
+
     def newWorker(self):
         """The pool's workers ended: the next job meets a new one"""
         self.pool.stop("a new worker for the next job")
         self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+
+    def testWorkersComeUpUnderATemporaryFolderTooLongForASocket(self):
+        """The pool's workers, its standing worker and a mesh helper all
+        come up in a process whose TMPDIR is 120 characters deep, past what
+        a socket's path holds (sun_path, 108 bytes on Linux): their sockets
+        are made in a folder of their own, never the temporary folder
+        (docs/WorkerProcess.md sec 89). Before, every listen failed there
+        ("QLocalServer::listen: Name error"), the work was done in the
+        process, and nothing said so -- what a GUI test under ctest's deep
+        output folders met. A process of its own, for a TMPDIR of its own
+        from the start"""
+        import json
+        import shutil
+        import subprocess
+
+        exe = _consoleExe()
+        if not exe:
+            self.skipTest("no FreeCADCmd beside this build")
+        base = tempfile.mkdtemp(prefix="fc-deep-")
+        self.addCleanup(shutil.rmtree, base, True)
+        deep = os.path.join(base, "d" * max(1, 120 - len(base) - 1))
+        os.makedirs(deep)
+        script = os.path.join(base, "deep.py")
+        with open(script, "w") as f:
+            f.write(
+                "import json, os, tempfile, time\n"
+                "import FreeCAD as App\n"
+                "import Part\n"
+                "out = {'Temp': tempfile.gettempdir()}\n"
+                "doc = App.newDocument('DeepTemp')\n"
+                "doc.addObject('App::FeatureTest', 'Feature')\n"
+                "doc.recompute()\n"
+                "pool = App.workerPool(doc)\n"
+                "out['Started'] = pool.start()\n"
+                "out['Echo'] = None\n"
+                "if out['Started']:\n"
+                "    job = pool.submit('test.echo', {'x': 1}, module='TestWorkerPool')\n"
+                "    if job > 0 and pool.wait(120):\n"
+                "        out['Echo'] = pool.result(job)['Output']\n"
+                "end = time.time() + 30\n"
+                "while time.time() < end and not pool.standby()['Connected']:\n"
+                "    pool.poll(50)\n"
+                "out['Standby'] = pool.standby()['Connected']\n"
+                "info = pool.info()\n"
+                "out['Reason'] = info['Reason']\n"
+                "out['Available'] = info.get('Available')\n"
+                "before = Part.meshServiceInfo()['Worker']\n"
+                "Part.meshShape(Part.makeBox(1, 2, 3), 0.1, 0.5, 'worker')\n"
+                "out['Meshed'] = Part.meshServiceInfo()['Worker'] - before\n"
+                "print('RESULT ' + json.dumps(out), flush=True)\n"
+                "pool.stop('done')\n"
+                "App.closeDocument(doc.Name)\n"
+            )
+        env = dict(os.environ, TMPDIR=deep, FREECAD_USER_TEMP=deep)
+        done = subprocess.run([exe, script], capture_output=True, timeout=600, env=env)
+        text = done.stdout.decode("utf-8", "replace")
+        lines = [l for l in text.splitlines() if l.startswith("RESULT ")]
+        self.assertTrue(lines, (done.returncode, text[-2000:], done.stderr[-2000:]))
+        out = json.loads(lines[-1][len("RESULT ") :])
+        # the process did run under the deep folder
+        self.assertEqual(os.path.realpath(out["Temp"]), os.path.realpath(deep), out)
+        self.assertGreater(len(out["Temp"]), 107, out)
+        self.assertTrue(out["Started"], out)
+        self.assertEqual(out["Echo"]["Echo"], {"x": 1}, out)
+        self.assertNotEqual(out["Echo"]["Pid"], os.getpid(), out)
+        self.assertTrue(out["Standby"], out)
+        self.assertEqual(out["Meshed"], 1, out)
+        self.assertNotIn("Name error", out["Reason"], out)
+        # and none of their sockets is in it
+        left = [n for n in os.listdir(deep) if n.startswith("thundereal-")]
+        self.assertEqual(left, [], left)
+
+    def testAPoolThatCannotHaveWorkersSaysSoAndWhy(self):
+        """A pool with no workers to be had reports itself unavailable, with
+        the reason, rather than being simply absent: Available False in its
+        info, the reason in Reason (docs/WorkerProcess.md sec 89). Workers
+        off in the preferences is one such reason; no socket to meet them
+        at, no process started are the others. A document's own refusal --
+        no copy to be had of it -- leaves the pool available"""
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        self.assertTrue(self.pool.info()["Available"], self.pool.info())
+        self.pool.stop("off next")
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetInt("Workers", 0)
+        self.assertFalse(self.pool.start())
+        info = self.pool.info()
+        self.assertFalse(info["Available"], info)
+        self.assertIn("workers are off", info["Reason"], info)
+        # back on: available again at the next start
+        group.SetInt("Workers", 2)
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        self.assertTrue(self.pool.info()["Available"], self.pool.info())
 
     def testAStandingWorkerIsTakenForTheNextJob(self):
         """Once a pool's worker is up another is started, standing for the
@@ -594,9 +719,18 @@ class TestWorkerPool(unittest.TestCase):
         self.assertEqual(self.pool.standby()["HandedOver"], standing["HandedOver"] + 1)
         if guest:
             self.assertTrue(booted["Output"]["Up"], booted)
-            self.assertLess(booted["Output"]["Waited"], 0.3, booted)
         # and another stands for the one after
         self.assertNotEqual(self.standing()["Pid"], standing["Pid"])
+        if guest:
+            # Its guest was up: much quicker to the job than one booted for
+            # it, measured here on this box -- a third of a cold boot at
+            # most. Not an absolute 0.3 s, wrong twice on a box where every
+            # file open is slow (dwin, Windows; notes' call, 2026-11-29).
+            # Measured last, so that no worker started without its guest
+            # can be the one standing above
+            cold = self.coldGuestBoot()
+            self.assertGreater(cold, 0.3, cold)
+            self.assertLess(booted["Output"]["Waited"], cold / 3.0, (booted, cold))
 
     def testATakenWorkerHasThePoolsSettings(self):
         """Started before them, it has the settings the pool's copy was
@@ -2442,6 +2576,47 @@ class TestWorkerRecompute(unittest.TestCase):
         info = self.byWorker()
         self.assertAlmostEqual(info["SplitStartWeighed"], measured, places=6, msg=info)
         self.assertEqual((left.Result, right.Result), (28, 28))
+
+    def testASplitWhoseWorkerComesUpLateIsNotCounted(self):
+        """The late start, on purpose: a split that pays for a worker to be
+        started, the started worker's first ready delayed past the first
+        part's 2 s job (Workers/DelayFirstReadySeconds, a test's, read by
+        the worker from its own copy of the settings). The split is decided
+        over two workers and a worker is started for it; the first part's
+        worker takes the second part after its own, the parts run one after
+        the other, and the split is not counted (WorkerRecompute, "ran one
+        part after another"); the results right. Met before only on a loaded
+        box (dwin, b8), never in a test. The setting goes again in the
+        cleanup; the suite is run with a FREECAD_USER_HOME of its own, as
+        every setting a test makes would be saved into the user's otherwise"""
+        base, left, right, tails = self.splitChains()
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        base.Input = 2
+        info = self.byWorker()
+        self.assertEqual((info["Split"], info["SplitWorkers"]), (1, 2), info)
+        split = info["Split"]
+        self.addCleanup(group.RemFloat, "SplitSeconds")
+        self.addCleanup(group.RemFloat, "WeighStartSeconds")
+        self.addCleanup(group.RemFloat, "DelayFirstReadySeconds")
+        # one standing, room for another
+        self.pool.stop("one worker standing")
+        group.SetFloat("SplitSeconds", 1e6)
+        base.Input = 3
+        self.byWorker()
+        # a split that pays for a start (given, as the other test's), and
+        # the started worker up only after the first part is done
+        group.SetFloat("WeighStartSeconds", 1e-3)
+        group.SetFloat("SplitSeconds", 0.05)
+        group.SetFloat("DelayFirstReadySeconds", 4.0)
+        spawned = self.pool.info()["Spawned"]
+        base.Input = 5
+        info = self.byWorker()
+        self.assertEqual(info["SplitWorkers"], 2, info)
+        self.assertEqual(len(info["SplitObjects"]), 2, info)
+        self.assertGreater(self.pool.info()["Spawned"], spawned, self.pool.info())
+        self.assertEqual(info["Split"], split, info)
+        self.assertEqual(left.MadeBy, right.MadeBy)
+        self.assertEqual((left.Result, right.Result), (20, 20))
 
     def testAHalfAnEditDropsIsNotMadeHere(self):
         """An edit of Right while both halves are with their workers drops

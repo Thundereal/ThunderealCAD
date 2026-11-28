@@ -84,6 +84,7 @@
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
 #include <Base/Parameter.h>
+#include <Base/Sequencer.h>
 #include <Base/Stream.h>
 #include <Base/Tools.h>
 #include <Base/QtTools.h>
@@ -100,6 +101,7 @@
 #include "Application.h"
 #include "WorkerRecomputeGui.h"
 #include <App/WorkerRecompute.h>
+#include <App/WorkerPool.h>
 #include "WorkerExportGui.h"
 #include "GeneralParams.h"
 #include "AutoSaver.h"
@@ -531,6 +533,32 @@ void Application::initStyleParameterManager()
     Base::registerServiceImplementation(d->styleParameterManager);
 }
 
+namespace
+{
+/// `text` in the status bar once the work it is said of is over: that work
+/// is done here now and shows its progress there, and the progress bar
+/// clears the status message as it goes, 200 ms after its last stop
+/// (ProgressBar.cpp) -- a message said before that is gone at once. So:
+/// when no progress runs, and then past that grace period. Shown anyway
+/// after about 30 s of progress
+void sayOnceSettled(const QString& text, int tries = 0)
+{
+    auto mw = getMainWindow();
+    if (!mw) {
+        return;
+    }
+    if (tries < 120 && Base::SequencerManager::activeCount() > 0) {
+        QTimer::singleShot(250, mw, [text, tries]() { sayOnceSettled(text, tries + 1); });
+        return;
+    }
+    QTimer::singleShot(400, mw, [text]() {
+        if (auto mw = getMainWindow()) {
+            mw->showMessage(text, 15000);
+        }
+    });
+}
+}  // namespace
+
 Application::Application(bool GUIenabled)
 {
     //App::GetApplication().Attach(this);
@@ -538,6 +566,24 @@ Application::Application(bool GUIenabled)
     // recompute expected to be long goes to a worker (docs/WorkerProcess.md
     // sec 28)
     App::WorkerRecompute::trackTimes();
+    // A session without worker processes -- no socket to meet them at, no
+    // process started, off in the preferences -- said once: what would have
+    // gone to them is done here, slower, and nothing else tells the user
+    // (docs/WorkerProcess.md sec 89). One sentence for every reason
+    static fastsignals::scoped_connection workersUnavailable =
+        App::WorkerPool::signalUnavailable.connect([](const std::string& reason) {
+            static bool said = false;
+            auto mw = getMainWindow();
+            if (said || !mw) {
+                return;
+            }
+            said = true;
+            const QString text =
+                QObject::tr("Worker processes are not available, so their work is done in "
+                            "this process: %1")
+                    .arg(QString::fromStdString(reason));
+            sayOnceSettled(text);
+        });
     // The active 3D view, for a worker's execute that reads it: Draft's
     // get_normal turns a plane's normal toward the camera (docs/WorkerProcess.md
     // sec 73). What gui_utils.get_3d_view() would find: the main window's

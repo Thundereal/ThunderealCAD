@@ -300,10 +300,27 @@ def add_step(delay_ms, fn, auto=True):
     _steps.append((delay_ms, fn, auto))
 
 
+def end_cleanly():
+    """FreeCAD ended as a user's session ends, not by os._exit(), which
+    skipped every cleanup: the documents' transient folders, the lock file,
+    the mesh helpers' folder and the single-instance socket were left in the
+    run's temporary folders, 4 a capture (dell, Linux, 2026-11-29). Every
+    document closed without a prompt, then the main window -- the services
+    stop at the application's aboutToQuit. os._exit() stays the fallback, 10
+    s on, for a close that does not come"""
+    QtCore.QTimer.singleShot(10000, lambda: os._exit(0))
+    for name in list(FreeCAD.listDocuments().keys()):
+        try:
+            FreeCAD.closeDocument(name)
+        except Exception:
+            pass
+    FreeCADGui.getMainWindow().close()
+
+
 def run_next():
     if _state["i"] >= len(_steps):
         note("DONE")
-        QtCore.QTimer.singleShot(500, lambda: os._exit(0))
+        QtCore.QTimer.singleShot(500, end_cleanly)
         return
     delay, fn, auto = _steps[_state["i"]]
     _state["i"] += 1

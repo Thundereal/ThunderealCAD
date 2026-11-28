@@ -16,8 +16,18 @@ Now while a handle is dragged the error is written but the pop held
 (Gui::DragInProgress); once the drag has ended the pop comes if the edited
 object is still in error.
 
+The Pad's failing value is a RANGE here, not that zero: a pad tapered -30
+deg on its 10 mm square fails for every length past 5 cot 30 = 8.66 mm
+("makeOffset2D: offset result has no wires"), and its arrow is dragged up
+from 5 to 12, every move past 8.66 a failing one. The zero is a single
+value a move writes only if its pixel lands within half the panel's decimal
+of it, and Windows' did not (dwin's trace, 2026-11-29: 0.1 written where the
+mini's pixel wrote 0.0) -- the leg had nothing to fail there. What it tests
+does not need the zero; the drag through it, and the turn, stay with
+drag-measures-the-pointer and pad-drag-reverse.
+
 Claims:
-  - a Pad dragged through its failing zero, the Report view tabbed behind
+  - a tapered Pad dragged into the lengths it fails at, the Report view tabbed behind
     the Python console, and again with it hidden: the view's size and
     place the same at every move; the error written in the Report view;
     the length arrow shown and the stop-sign cursor up at the failing move
@@ -27,6 +37,7 @@ Claims:
     working edges dragged: no pop during the drag, the view the same; after
     the release, the error standing, the Report view popped.
 """
+import math
 import os
 import time
 import traceback
@@ -45,6 +56,10 @@ except ImportError:
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "DragKeepsTheView"
+# The pad's taper, and the length past which it fails: its 10 mm square
+# narrows to nothing at 5 cot 30 deg
+TAPER = -30.0
+FAILS_PAST = 5.0 / math.tan(math.radians(30.0))
 
 state = {"done": False}
 
@@ -108,6 +123,26 @@ def dragger_at(x, y):
     path = picked.getPath()
     return any(path.getNode(i).getTypeId().getName().getString().endswith("LinearDraggerContainer")
                for i in range(path.getLength()))
+
+
+def length_arrow_shown():
+    """Whether a length arrow is shown: a linear dragger of the edit's,
+    visible. Asked of the gizmo rather than picked at pixels: on the tapered
+    pad the arrow stands on a small top face, and a pick along the axis
+    missed it where it was drawn (the mini, 2026-11-29)"""
+    from pivy import coin
+
+    root = view().getViewer().getSoRenderManager().getSceneGraph()
+    search = coin.SoSearchAction()
+    search.setType(coin.SoType.fromName("SoLinearDraggerContainer"))
+    search.setInterest(coin.SoSearchAction.ALL)
+    search.setSearchingAll(True)
+    search.apply(root)
+    for path in search.getPaths():
+        value = path.getTail().getField("visible").get()
+        if (value.getString() if hasattr(value, "getString") else str(value)) in ("TRUE", "1"):
+            return True
+    return False
 
 
 def arrow_on_axis(z_from, z_to):
@@ -213,6 +248,7 @@ def pad_leg(how):
     pad = body.newObject("PartDesign::Pad", "Pad")
     pad.Profile = sk
     pad.Length = 5
+    pad.TaperAngle = TAPER
     doc.recompute()
     FreeCADGui.SendMsgToActiveView("ViewFit")
     FreeCADGui.activeDocument().activeView().viewIsometric()
@@ -224,7 +260,12 @@ def pad_leg(how):
     FreeCADGui.SendMsgToActiveView("ViewFit")
     pump(40)
     set_report(how)
-    what = "a Pad, the Report view %s" % ("behind the console" if how == "behind" else "hidden")
+    # room above the pad for the drag up to 12 and its arrow: fitted to the
+    # pad of 5, the arrow at the failing lengths was past the view's top
+    view().getCameraNode().scaleHeight(1.8)
+    pump(20)
+    what = "a tapered Pad, the Report view %s" % (
+        "behind the console" if how == "behind" else "hidden")
     arrow = arrow_on_axis(5.5, 15.0)
     if not check("%s: the length arrow is found" % what, arrow is not None):
         return
@@ -243,21 +284,22 @@ def pad_leg(how):
         pump(5)
         q = p
         places.append(view_place())
-        for k in range(1, 21):
-            x, y = view().getPointOnViewport(FreeCAD.Vector(5, 5, z0 - 0.5 * k))
+        for k in range(1, 15):
+            x, y = view().getPointOnViewport(FreeCAD.Vector(5, 5, z0 + 0.5 * k))
             q = to_window(x, y)
             before = failures.count
             QtTest.QTest.mouseMove(win, q)
             pump(8)
-            if k == 10 and failures.count == before:
-                # at the failing zero (5 - 0.5 * 10): rest for its recompute
+            if rested is None and 5.0 + 0.5 * k > FAILS_PAST and failures.count == before:
+                # the first move past the length the taper allows: rest
+                # there for its recompute, which fails at any length past it
                 rested = failures.rest(before)
             places.append(view_place())
             if at_failure is None and failures.count > before:
                 cursor = QtWidgets.QApplication.overrideCursor()
                 at_failure = {
                     "move": k,
-                    "arrow": arrow_on_axis(-1.0, 8.0) is not None,
+                    "arrow": length_arrow_shown(),
                     "cursor": cursor.shape() if cursor is not None else None,
                     "report up": report_up(),
                 }
@@ -268,12 +310,12 @@ def pad_leg(how):
         FreeCAD.removeDocumentObserver(failures)
     note("INFO %s: the view's size and place %s; at the failing move %s; ended Reversed %s %s"
          % (what, sorted(set(places)), at_failure, pad.Reversed, pad.Length))
-    check("%s: a recompute failed in the drag (rested at the failing zero up to 4 s)" % what,
+    check("%s: a recompute failed in the drag (rested past the taper's bound up to 4 s)" % what,
           failures.count >= 1, (failures.count, rested))
     check("%s: the view's size and place the same at every move" % what,
           len(set(places)) == 1, sorted(set(places)))
     check("%s: the error written in the Report view" % what,
-          "Length too small" in report_text(), report_text()[-200:])
+          "offset result has no wires" in report_text(), report_text()[-200:])
     if at_failure is not None:
         check("%s: the length arrow shown at the failing move" % what, at_failure["arrow"],
               at_failure)

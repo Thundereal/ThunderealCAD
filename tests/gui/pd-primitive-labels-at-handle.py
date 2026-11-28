@@ -173,6 +173,24 @@ def key(k):
 GIZMOS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Gui/Gizmos")
 
 
+def camera_position():
+    return tuple(round(v, 4) for v in view().getCameraNode().position.getValue().getValue())
+
+
+def camera_settled(seconds=5.0):
+    """Whether the camera stops moving within `seconds`: two reads a tick
+    apart that agree"""
+    end = time.monotonic() + seconds
+    last = camera_position()
+    while time.monotonic() < end:
+        pump(3)
+        now = camera_position()
+        if now == last:
+            return True
+        last = now
+    return False
+
+
 def try_feature(obj, name, first, opacity=0, light=False):
     gdoc = FreeCADGui.getDocument(DOC)
     gdoc.setEdit(obj, 0)
@@ -233,6 +251,12 @@ def run():
         view().viewIsometric()
         view().fitAll()
         pump(50)
+        # The camera's move is animated: a fixed pump ended before it landed
+        # in 2 runs of 10 on a loaded Windows box, the view framed mid-way
+        # and every label a few pixels off (dwin, 2026-11-29). Waited for
+        # until two reads a tick apart agree
+        check("the camera settles after the fit", camera_settled(),
+              camera_position())
         GIZMOS.RemInt("OnViewLabelBackgroundOpacity")
         background(0x333333FF)
         try_feature(box, "box", "Length")

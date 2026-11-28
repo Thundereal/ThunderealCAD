@@ -133,6 +133,21 @@ mkdir -p "$ISO/cache" "$ISO/config"
 CACHE="$ISO/cache"
 [ -n "${RV_CACHE:-}" ] && { mkdir -p "$RV_CACHE"; CACHE=$(cd "$RV_CACHE" && pwd); }
 rm -f "$ISO/cache/FreeCAD/Cache/FreeCAD_"*.lock 2>/dev/null
+# The run's own temporary folders, as gui-test.sh gives them (dell,
+# 2026-11-29: every capture left xvfb-run.*, a helpers folder, a document's
+# transient folder, a lock file and the single-instance socket in the shared
+# ones, the run ending in a kill). The system's SHORT, under /tmp, linked as
+# $ISO/tmp: a local socket's path holds 104 bytes on macOS, 108 on Linux, and
+# $OUT can be deep. FreeCAD's own under $ISO. What is left is listed at the
+# end and removed.
+if [ -L "$ISO/tmp" ]; then
+    old=$(readlink "$ISO/tmp")
+    case "$old" in /tmp/fcrv.*) rm -rf "$old" ;; esac
+fi
+rm -rf "$ISO/tmp" "$ISO/fctemp"
+RUNTMP=$(mktemp -d /tmp/fcrv.XXXXXX) || { echo "CAPTURE FAILED: no temporary folder"; exit 2; }
+ln -s "$RUNTMP" "$ISO/tmp"
+mkdir -p "$ISO/fctemp"
 RESULT="$OUT/result.txt"
 : > "$RESULT"
 LOG="$OUT/run.log"
@@ -166,6 +181,7 @@ trap cleanup EXIT
 
 COMMON_ENV=(
     XDG_CACHE_HOME="$CACHE" XDG_CONFIG_HOME="$ISO/config"
+    TMPDIR="$RUNTMP" FREECAD_USER_TEMP="$ISO/fctemp"
     RV_OUT="$OUT" RV_RESULT="$RESULT" RV_SCENE_NAME="$NAME"
     ${CAMS:+RV_CAMERAS="$CAMS"} ${MODES:+RV_MODES="$MODES"}
     ${GOLDEN:+RV_GOLDEN="$GOLDEN"}
@@ -267,7 +283,24 @@ done
 
 echo "---- $RESULT"
 cat "$RESULT"
+# A clean end where it can be had: a scene that closes FreeCAD after DONE
+# takes its documents' folders and its sockets with it, which the kill does
+# not. Up to 15 s for it, then the kill as before.
+for _ in $(seq 15); do
+    alive=0
+    for pid in "${FC_PIDS[@]:-}"; do
+        [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && alive=1
+    done
+    [ "$alive" = 0 ] && break
+    sleep 1
+done
 cleanup; trap - EXIT
+# What the run left in its temporary folders, listed -- the verdict is not
+# changed by it -- and then removed: a killed run cannot remove its own
+left=$(find "$RUNTMP" "$ISO/fctemp" -mindepth 1 -maxdepth 1 2>/dev/null)
+echo "render-verify: temp guard: $(printf '%s' "$left" | grep -c .) left in the run's temporary folders"
+printf '%s\n' "$left" | grep . | head -n 20 | sed 's|^|render-verify: temp left: |'
+rm -rf "$RUNTMP" "$ISO/tmp" "$ISO/fctemp"
 
 if ! grep -q "^DONE$" "$RESULT"; then
     echo "CAPTURE FAILED (no DONE within ${TIMEOUT}s)"; exit 1

@@ -142,10 +142,19 @@ if not defined FC_PYTHON (
 
 rem The temp guard: what the run left in its temporary folders, the system's
 rem and FreeCAD's own. It reports, and does not change the verdict.
+rem Windows' own find.exe, by its full path: started from Git Bash -- as
+rem gui-tests-all.py and the sessions on the Windows boxes start it -- PATH has
+rem Git's usr\bin ahead of System32, and a bare "find" is GNU find, which
+rem takes /c for the C: drive and walks all of it. Every test passed and the
+rem launcher then sat in it until the timeout (g1pro, 2026-11-29: 0/31, all
+rem TIMEOUT, each result.txt PASS ... DONE). The same holds for any tool Git
+rem ships a namesake of (sort, timeout, more, tree, link, expand): this file
+rem calls none of them but find.
+set "FINDEXE=%SystemRoot%\System32\find.exe"
 set "LEFT=0"
-for /f %%n in ('dir /b /a "%OUT%\tmp" 2^>nul ^| find /c /v ""') do set "LEFT=%%n"
+for /f %%n in ('dir /b /a "%OUT%\tmp" 2^>nul ^| "%FINDEXE%" /c /v ""') do set "LEFT=%%n"
 set "LEFTOWN=0"
-for /f %%n in ('dir /b /a "%OUT%\home\temp" 2^>nul ^| find /c /v ""') do set "LEFTOWN=%%n"
+for /f %%n in ('dir /b /a "%OUT%\home\temp" 2^>nul ^| "%FINDEXE%" /c /v ""') do set "LEFTOWN=%%n"
 echo gui-test: temp guard: %LEFT% left in the run's temporary folder, %LEFTOWN% in FreeCAD's own
 for /f "delims=" %%f in ('dir /b /a "%OUT%\tmp" 2^>nul') do echo gui-test: temp left: %OUT%\tmp\%%f
 for /f "delims=" %%f in ('dir /b /a "%OUT%\home\temp" 2^>nul') do echo gui-test: temp left: %OUT%\home\temp\%%f

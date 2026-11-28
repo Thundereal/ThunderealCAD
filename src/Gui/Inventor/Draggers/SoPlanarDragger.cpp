@@ -54,6 +54,7 @@
 
 #include "MainWindow.h"
 #include "SoFCDB.h"
+#include "DragIncrement.h"
 
 #include <Gui/SoTextLabel.h>
 
@@ -321,26 +322,14 @@ SbVec3f SoPlanarDragger::roundTranslation(const SbVec3f& vecIn, float incrementI
     int xCount = 0;
     float xValue = vecIn[0];
 
-    if (fabs(xValue) > (incrementIn / 2.0)) {
-        xCount = static_cast<int>(xValue / incrementIn);
-        float remainder = fmod(xValue, incrementIn);
-        if (remainder >= (incrementIn / 2.0)) {
-            xCount++;
-        }
-    }
+    xCount = nearestIncrementCount(xValue, incrementIn);
 
     translationIncrementXCount.setValue(xCount);
 
     int yCount = 0;
     float yValue = vecIn[1];
 
-    if (fabs(yValue) > (incrementIn / 2.0)) {
-        yCount = static_cast<int>(yValue / incrementIn);
-        float remainder = fmod(yValue, incrementIn);
-        if (remainder >= (incrementIn / 2.0)) {
-            yCount++;
-        }
-    }
+    yCount = nearestIncrementCount(yValue, incrementIn);
 
     translationIncrementYCount.setValue(yCount);
 

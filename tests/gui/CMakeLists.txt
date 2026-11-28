@@ -2264,6 +2264,13 @@ fc_add_gui_test(GuiExportByWorker_tests_run export-by-worker.py
 fc_add_gui_test(GuiSplitSolidTreeItem_tests_run split-solid-tree-item.py
                 --timeout 300)
 
+# A Split's solids in the GUI by events, with the solids depending on the
+# Split: a drag onto another Body refused, the active solid switched, one
+# solid deleted (made again, and no "might break" question) and the Split
+# deleted with its solids.
+fc_add_gui_test(GuiSplitSolidEvents_tests_run split-solid-events.py
+                --timeout 300)
+
 # A slice of a progressive load is not charged for the frame drawn inside
 # it, and grows with what the event loop costs (docs/DocumentLoad.md sec
 # 18.16). Both drains worked a fixed budget and then gave the thread back

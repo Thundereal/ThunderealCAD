@@ -552,6 +552,7 @@ SET(Document_CPP_SRCS
     AnimationPyImp.cpp
     AnimationWorkers.cpp
     WorkerCrash.cpp
+    LocalSockets.cpp
     WorkerPool.cpp
     ServiceWorkers.cpp
     WorkerRecompute.cpp
@@ -647,6 +648,7 @@ SET(Document_HPP_SRCS
     Animation.h
     AnimationWorkers.h
     WorkerCrash.h
+    LocalSockets.h
     WorkerPool.h
     ServiceWorkers.h
     CacheSweep.h

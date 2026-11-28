@@ -2231,6 +2231,12 @@ fc_add_gui_test(GuiDraftBSplineReopen_tests_run draft-bspline-reopen.py
 fc_add_gui_test(GuiViewsByWorker_tests_run views-by-worker.py
                 --timeout 300)
 
+# A session without worker processes says so once, in the status bar
+# (docs/WorkerProcess.md sec 89): Std_Refresh with Workers/Command a program
+# that is not there is done here, as before, and now said, with the reason.
+fc_add_gui_test(GuiWorkersUnavailableSaid_tests_run workers-unavailable-said.py
+                --timeout 300)
+
 # A slice of a progressive load is not charged for the frame drawn inside
 # it, and grows with what the event loop costs (docs/DocumentLoad.md sec
 # 18.16). Both drains worked a fixed budget and then gave the thread back

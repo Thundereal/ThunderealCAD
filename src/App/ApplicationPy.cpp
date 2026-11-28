@@ -54,6 +54,7 @@
 #include "TransactionMeasure.h"
 #include "WorkerPool.h"
 #include "WorkerRecompute.h"
+#include "LocalSockets.h"
 #include "ServiceWorkers.h"
 #include "ExpressionSecurityRuntime.h"
 #include "FileHistory.h"
@@ -97,6 +98,7 @@ namespace {
 PyObject* workerPoolPy(PyObject* self, PyObject* args);
 PyObject* serveWorkerPy(PyObject* self, PyObject* args);
 PyObject* serveServicePy(PyObject* self, PyObject* args);
+PyObject* socketDirectoryPy(PyObject* self, PyObject* args);
 PyObject* workerFakedPy(PyObject* self, PyObject* args);
 PyObject* workerViewWritePy(PyObject* self, PyObject* args);
 PyObject* propertyValuePy(PyObject* self, PyObject* args);
@@ -225,6 +227,10 @@ PyMethodDef Application::Methods[] = {
      "_serveWorker() -> exit code: a worker's loop, run by freecad.worker.serve()"},
     {"_serveService",  (PyCFunction) serveServicePy, METH_VARARGS,
      "_serveService() -> exit code: a service helper's loop (App::ServiceWorkers)"},
+    {"_socketDirectory", (PyCFunction) socketDirectoryPy, METH_VARARGS,
+     "_socketDirectory() -> (folder, why): where the worker pool, its standing worker and\n"
+     "the service helpers make their sockets (App::LocalSockets); folder empty, with why,\n"
+     "when none could be had, and always on Windows (docs/WorkerProcess.md sec 89)"},
     {"_workerFaked",   (PyCFunction) workerFakedPy, METH_VARARGS,
      "_workerFaked(what): in a worker, the object being executed used `what`, which\n"
      "the worker only stands in for (freecad.worker_gui): made by the asking process"},
@@ -884,6 +890,17 @@ PyObject* serveServicePy(PyObject * /*self*/, PyObject *args)
         return nullptr;
     PY_TRY {
         return Py::new_reference_to(Py::Long(ServiceWorkers::serve()));
+    }PY_CATCH;
+}
+
+PyObject* socketDirectoryPy(PyObject * /*self*/, PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    PY_TRY {
+        std::string why;
+        const std::string dir = LocalSockets::directory(&why);
+        return Py::new_reference_to(Py::TupleN(Py::String(dir), Py::String(why)));
     }PY_CATCH;
 }
 }  // namespace

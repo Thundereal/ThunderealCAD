@@ -410,6 +410,8 @@ int Animation::prepareFrames(const std::vector<double>& times, bool force)
     }
     std::string why;
     if (!WorkerPool::supported(&why)) {
+        // no pool made to say it (docs/WorkerProcess.md sec 89)
+        WorkerPool::signalUnavailable(why);
         return refuse(why);
     }
     if (params()->GetInt("CacheDiskLimitMB", 4096) <= 0

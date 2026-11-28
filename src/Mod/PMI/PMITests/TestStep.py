@@ -1028,7 +1028,10 @@ class TestNistSet(Base):
         import locale
 
         before = locale.setlocale(locale.LC_CTYPE)
-        for name in (".1252", "en_US.ISO-8859-1", "en_US.iso88591", "de_DE.ISO-8859-1"):
+        # Each platform's spelling: Windows' code page, glibc's two, macOS's
+        names = (".1252", "en_US.ISO-8859-1", "en_US.iso88591", "en_US.ISO8859-1",
+                 "de_DE.ISO-8859-1")
+        for name in names:
             try:
                 locale.setlocale(locale.LC_CTYPE, name)
                 break

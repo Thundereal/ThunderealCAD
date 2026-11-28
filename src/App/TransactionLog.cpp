@@ -24,6 +24,7 @@
 
 #ifndef _PreComp_
 # include <algorithm>
+# include <atomic>
 # include <chrono>
 # include <cstdlib>
 # include <iterator>
@@ -955,6 +956,86 @@ void TransactionLogCore::run()
         _running = false;
         _done.notify_all();
     }
+}
+
+namespace {
+// The test seams (transactionLogSeam* in TransactionLog.h): idle unless armed.
+std::atomic<int> SeamFailCaptures {0};
+std::atomic<int> SeamThrowJobs {0};
+std::atomic<int64_t> SeamFailKey {0};
+std::mutex SeamKeysMutex;
+std::vector<int64_t> SeamCapturedKeys;
+std::vector<int64_t> SeamFailedKeys;
+
+/// Takes one of `counter`'s armed uses; false when none is left.
+bool seamTake(std::atomic<int>& counter)
+{
+    int n = counter.load();
+    while (n > 0) {
+        if (counter.compare_exchange_weak(n, n - 1))
+            return true;
+    }
+    return false;
+}
+
+/// A worker's capture of the value `key`: recorded while failures are
+/// armed, and failed when one is aimed at it (or at any value).
+bool seamFailCapture(int64_t key)
+{
+    if (SeamFailCaptures.load() <= 0)
+        return false;
+    {
+        std::lock_guard<std::mutex> lock(SeamKeysMutex);
+        if (SeamCapturedKeys.size() < 256)
+            SeamCapturedKeys.push_back(key);
+    }
+    const int64_t aim = SeamFailKey.load();
+    if ((aim != 0 && aim != key) || !seamTake(SeamFailCaptures))
+        return false;
+    std::lock_guard<std::mutex> lock(SeamKeysMutex);
+    SeamFailedKeys.push_back(key);
+    return true;
+}
+
+/// A value job about to write `keys`: thrown when a throw is armed and
+/// aimed at one of them (or at any job).
+bool seamThrowJob(const std::vector<int64_t>& keys)
+{
+    if (SeamThrowJobs.load() <= 0)
+        return false;
+    const int64_t aim = SeamFailKey.load();
+    if (aim != 0 && std::find(keys.begin(), keys.end(), aim) == keys.end())
+        return false;
+    if (!seamTake(SeamThrowJobs))
+        return false;
+    std::lock_guard<std::mutex> lock(SeamKeysMutex);
+    SeamFailedKeys.push_back(aim);
+    return true;
+}
+} // namespace
+
+void App::transactionLogSeamFailCaptures(int count, int64_t key, int throwJobs)
+{
+    {
+        std::lock_guard<std::mutex> lock(SeamKeysMutex);
+        SeamCapturedKeys.clear();
+        SeamFailedKeys.clear();
+    }
+    SeamFailKey = count > 0 || throwJobs > 0 ? key : 0;
+    SeamThrowJobs = std::max(0, throwJobs);
+    SeamFailCaptures = std::max(0, count);
+}
+
+TransactionLogSeam App::transactionLogSeam()
+{
+    TransactionLogSeam s;
+    s.failCapturesLeft = SeamFailCaptures.load();
+    s.throwJobsLeft = SeamThrowJobs.load();
+    s.failKey = SeamFailKey.load();
+    std::lock_guard<std::mutex> lock(SeamKeysMutex);
+    s.capturedKeys = SeamCapturedKeys;
+    s.failedKeys = SeamFailedKeys;
+    return s;
 }
 
 void TransactionLogCore::retire(std::shared_ptr<const Property>&& copy)
@@ -3794,10 +3875,46 @@ void TransactionLog::ValueTask::captureNow(const CaptureConfig& config)
 
 void TransactionLog::writeValues(std::vector<ValueTask>& tasks, std::vector<LogOp>& ops)
 {
+    try {
+        writeTaskValues(tasks, ops);
+    }
+    catch (...) {
+        // Something escaped -- a store or disk error, a blob store that
+        // could not make its files durable. The job wrote some of its values
+        // or none, and its keys still hold the hashes of their values before:
+        // a snapshot claiming one (by key, beginSnapshot) would resolve it to
+        // that older value and be written WRONG, without an error anywhere
+        // (seen 2026-11-28: a version reading 7 where the document had 77).
+        // So no key of this job counts as held any more, whatever it wrote:
+        // each is unrecorded as a failed value is, and the next snapshot
+        // stores the value itself -- slower, never wrong. The caller's job
+        // ends here; the worker's loop reports the error once.
+        std::lock_guard<std::mutex> lock(_unrecordedMutex);
+        for (const auto& task : tasks) {
+            if (!task.key)
+                continue;
+            _c._hashById.erase(task.key);
+            _unrecorded.push_back(task.key);
+        }
+        throw;
+    }
+}
+
+void TransactionLog::writeTaskValues(std::vector<ValueTask>& tasks, std::vector<LogOp>& ops)
+{
     // Captured first, all of them: the rows written below name the blobs
     // the values hold, and a blob's bytes reach the disk before any row
     // naming it commits (docs/FileBlobsManager.md sec 15.8) -- one flush of
     // the blob store for the whole commit, not one per blob.
+    {
+        // A test's fault seam: the whole job thrown before it writes
+        // anything, as a store or disk error does
+        std::vector<int64_t> keys;
+        for (const auto& task : tasks)
+            keys.push_back(task.key);
+        if (seamThrowJob(keys))
+            THROWM(Base::RuntimeError, "transaction value job: a test's fault seam threw")
+    }
     std::vector<CapturedValue> captured(tasks.size());
     std::vector<FileBlobHandle> named;
     for (std::size_t i = 0; i < tasks.size(); ++i) {
@@ -3811,6 +3928,11 @@ void TransactionLog::writeValues(std::vector<ValueTask>& tasks, std::vector<LogO
         // entity of its own, held as long as the value is (sec 23.16).
         CapturedValue& cv = captured[i];
         cv = task.isCaptured ? std::move(task.captured) : captureValue(_config, *task.copy);
+        if (seamFailCapture(task.key)) {
+            // A test's fault seam: as captureValue() says a Save that threw
+            cv = CapturedValue();
+            FC_WARN("transaction value: serialise failed: a test's fault seam");
+        }
         // A shape names its file without noting it (it notes in
         // beforeSave, which a capture does not run): its contentBlob().
         if (auto referrer = task.copy ? dynamic_cast<const BlobReferrerProperty*>(task.copy.get())

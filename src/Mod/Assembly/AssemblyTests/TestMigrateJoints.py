@@ -39,6 +39,13 @@ import UtilsAssembly
 
 from AssemblyTests.TestJoints import JointTestBase, Z, plc
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 FRAME_TOL = 1e-7
 
 
@@ -71,7 +78,7 @@ class TestMigrateJoints(JointTestBase):
         self.fail("no top vertex")
 
     def reopen(self):
-        path = os.path.join(tempfile.mkdtemp(), "Migrate.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "Migrate.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

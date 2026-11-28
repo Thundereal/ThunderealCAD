@@ -41,6 +41,13 @@ from unittest import mock
 
 import FreeCAD as App
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 if App.GuiUp:
     import FreeCADGui as Gui
     from PySide import QtCore, QtGui, QtWidgets
@@ -132,7 +139,7 @@ class TestGuiCommands(unittest.TestCase):
         self.errors = _ConsoleErrors()
         App.Console.AttachObserver(self.errors)
         self.modals = _ModalAnswerer()
-        self.tmpdir = tempfile.mkdtemp(prefix="asmgui")
+        self.tmpdir = _temp.mkdtemp(prefix="asmgui")
 
         self.doc = App.newDocument(self.DOC)
         App.setActiveDocument(self.doc.Name)
@@ -827,7 +834,7 @@ class TestGuiCommands(unittest.TestCase):
         panel = CommandCreateSimulation.TaskAssemblyCreateSimulation(sim)
         Gui.Control.showDialog(panel)
         _process()
-        folder = tempfile.mkdtemp(prefix="GltfPanel")
+        folder = _temp.mkdtemp(prefix="GltfPanel")
         try:
             chosen = (os.path.join(folder, "run"), "Animated glTF, binary (*.glb)")
             with mock.patch.object(
@@ -1427,7 +1434,7 @@ class TestGuiCommands(unittest.TestCase):
 
         assembly = panel.assembly
         panel.assembly = Results()
-        path = os.path.join(tempfile.mkdtemp(prefix="asm_gaps_"), "gaps.csv")
+        path = os.path.join(_temp.mkdtemp(prefix="asm_gaps_"), "gaps.csv")
         try:
             panel.fillResults()
             self.assertEqual(panel.resultCurves(), ([("", [None, 2.5, 3.5, None])], "MPa"))
@@ -1518,7 +1525,7 @@ class TestGuiCommands(unittest.TestCase):
         times, shown = self.impact_times(), []
         assembly = panel.assembly
         panel.assembly = self.impact_run(times, shown)
-        folder = tempfile.mkdtemp(prefix="VideoBox")
+        folder = _temp.mkdtemp(prefix="VideoBox")
         # The save's progress, left to run
         self.modals.expect.append(
             (lambda w: isinstance(w, QtWidgets.QProgressDialog), lambda w: None)
@@ -1609,7 +1616,7 @@ class TestGuiCommands(unittest.TestCase):
         times, shown = self.impact_times(), []
         assembly = panel.assembly
         panel.assembly = self.impact_run(times, shown)
-        folder = tempfile.mkdtemp(prefix="VideoBack")
+        folder = _temp.mkdtemp(prefix="VideoBack")
         self.modals.expect.append(
             (lambda w: isinstance(w, QtWidgets.QProgressDialog), lambda w: None)
         )

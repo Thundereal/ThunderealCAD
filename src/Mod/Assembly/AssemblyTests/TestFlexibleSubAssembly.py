@@ -40,6 +40,13 @@ import FreeCAD as App
 
 import JointObject
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 
 def plc(x=0, y=0, z=0, rot=0):
     return App.Placement(App.Vector(x, y, z), App.Rotation(App.Vector(0, 0, 1), rot))
@@ -140,7 +147,7 @@ class TestFlexibleSubAssembly(unittest.TestCase):
         self.assertSubIntact()
 
     def testSavedAndRestored(self):
-        path = os.path.join(tempfile.mkdtemp(), "FlexibleSubAssembly.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "FlexibleSubAssembly.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

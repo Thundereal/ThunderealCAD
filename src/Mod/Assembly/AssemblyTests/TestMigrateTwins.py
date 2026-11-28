@@ -43,6 +43,13 @@ import UtilsAssembly
 
 from AssemblyTests.TestJoints import JointTestBase, Z, plc
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 
 class TestMigrateTwins(JointTestBase):
     def setUp(self):
@@ -58,7 +65,7 @@ class TestMigrateTwins(JointTestBase):
     # ------------------------------------------------------------ helpers
 
     def reopen(self):
-        path = os.path.join(tempfile.mkdtemp(), "MigrateTwins.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "MigrateTwins.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)
@@ -271,7 +278,7 @@ class TestMigrateTwins(JointTestBase):
         sim.TimeEnd = 2.5
         sim.FramesPerSecond = 12
         name = sim.Name
-        path = os.path.join(tempfile.mkdtemp(), "UpstreamNames.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "UpstreamNames.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
 

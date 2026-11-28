@@ -38,6 +38,13 @@ import FreeCAD as App
 
 import CommandCreateSpring
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 
 def plc(x=0, y=0, z=0):
     return App.Placement(App.Vector(x, y, z), App.Rotation())
@@ -239,7 +246,7 @@ class TestSpringEnds(EndsBase):
         spring.setEnd(1, self.base, "Face6")
         self.doc.recompute()
         name = spring.Name
-        tmp = tempfile.mkdtemp(prefix="springends")
+        tmp = _temp.mkdtemp(prefix="springends")
         try:
             path = os.path.join(tmp, "SpringEnds.FCStd")
             self.doc.saveAs(path)
@@ -370,7 +377,7 @@ class TestSpringEndOnAnUnloadedChild(unittest.TestCase):
     joint's side does (TestUnloadedChild)"""
 
     def setUp(self):
-        self.tmp = tempfile.mkdtemp(prefix="springunloaded")
+        self.tmp = _temp.mkdtemp(prefix="springunloaded")
         self.childPath = os.path.join(self.tmp, "SpringChild.FCStd")
         self.parentPath = os.path.join(self.tmp, "SpringParent.FCStd")
         child = App.newDocument("SpringChild")

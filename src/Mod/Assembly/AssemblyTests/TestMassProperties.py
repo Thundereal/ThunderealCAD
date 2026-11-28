@@ -11,6 +11,13 @@ import JointObject
 import Materials
 import Part
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 PARAMS = "User parameter:BaseApp/Preferences/Mod/Assembly"
 ALUMINUM = 2.7e-6  # kg/mm^3
 
@@ -253,7 +260,7 @@ class TestMassProperties(unittest.TestCase):
         given = self.override(cube, "Mass")
         given.Mass = "3 kg"
         before, _ = self.props()
-        path = os.path.join(tempfile.mkdtemp(), "MassOverride.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "MassOverride.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

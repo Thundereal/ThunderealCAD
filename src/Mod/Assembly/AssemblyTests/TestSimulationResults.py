@@ -15,6 +15,13 @@ import zipfile
 import FreeCAD as App
 import JointObject
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 
 def plc(x=0.0, y=0.0, z=0.0, axis=None, angle=0.0):
     rot = App.Rotation(axis, angle) if axis is not None else App.Rotation()
@@ -67,7 +74,7 @@ class TestSimulationResults(unittest.TestCase):
         self.params = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Assembly")
         self._solveInCreation = self.params.GetBool("SolveInJointCreation", True)
         self.params.SetBool("SolveInJointCreation", False)
-        self.folder = tempfile.mkdtemp(prefix="SimulationResults")
+        self.folder = _temp.mkdtemp(prefix="SimulationResults")
         self.doc = App.newDocument("TestSimulationResults")
         self.assembly = self.doc.addObject("Assembly::AssemblyObject", "Assembly")
         self.joints = self.assembly.getGroup("Joints", True)

@@ -37,6 +37,13 @@ import Part
 
 from AssemblyTests.TestJoints import JointTestBase, X, Z, zaxis, xaxis, plc, TOL
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 
 class TestElementJoint(JointTestBase):
     def setUp(self):
@@ -404,7 +411,7 @@ class TestElementJoint(JointTestBase):
         self.doc.recompute()
         frames = [joint.getFrame(1), joint.getFrame(2)]
         name = joint.Name
-        old = os.path.join(tempfile.mkdtemp(), "Old")
+        old = os.path.join(_temp.mkdtemp(), "Old")
         os.makedirs(old)
         self.doc.saveAs(old)
         App.closeDocument(self.doc.Name)
@@ -450,7 +457,7 @@ class TestElementJoint(JointTestBase):
         joint = self.assembly.makeJoint("Revolute", (a, "Face6"), (b, "Face5"))
         self.solve()
         name = joint.Name
-        path = os.path.join(tempfile.mkdtemp(), "ElementJoint.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "ElementJoint.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

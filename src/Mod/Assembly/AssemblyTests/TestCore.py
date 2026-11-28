@@ -32,6 +32,13 @@ import unittest
 import UtilsAssembly
 import JointObject
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 
 def _msg(text, end="\n"):
     """Write messages to the console including the line ending."""
@@ -699,7 +706,7 @@ class TestSolverBackend(AssemblyTestBase):
         # Chrono's own JSON archive of its system.
         params = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Assembly")
         saved = params.GetString("SolverBackend", "")
-        tmp = tempfile.mkdtemp(prefix="fc_solver_chrono_")
+        tmp = _temp.mkdtemp(prefix="fc_solver_chrono_")
         path = os.path.join(tmp, "chrono.json")
         try:
             params.SetString("SolverBackend", "Chrono")
@@ -732,7 +739,7 @@ class TestSolverBackend(AssemblyTestBase):
             self.assertLess(residuals[joint.Name], 1e-9, name)
             statuses[name] = self.assembly.getSolveStatus()
         self.assertEqual(statuses["Ondsel"], statuses["Chrono"])
-        tmp = tempfile.mkdtemp(prefix="fc_solver_chrono_")
+        tmp = _temp.mkdtemp(prefix="fc_solver_chrono_")
         path = os.path.join(tmp, "chrono.json")
         try:
             self.assembly.exportAsASMT(path)
@@ -746,7 +753,7 @@ class TestSolverBackend(AssemblyTestBase):
     def test_property_is_saved(self):
         self.make_pair()
         self.assembly.SolverBackend = "Ondsel"
-        path = os.path.join(tempfile.mkdtemp(prefix="fc_solver_backend_"), "backend.FCStd")
+        path = os.path.join(_temp.mkdtemp(prefix="fc_solver_backend_"), "backend.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

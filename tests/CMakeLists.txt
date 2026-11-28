@@ -113,11 +113,20 @@ include_directories(BEFORE SYSTEM
 
 foreach (exe ${TestExecutables})
     add_executable(${exe})
-    # FC_TEST_TEMP_GUARD: what the tests leave in the temporary folders
-    target_sources(${exe} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/TempGuard.cpp)
 endforeach()
 
 add_subdirectory(lib)
+
+# FC_TEST_TEMP_GUARD: what the tests leave in the temporary folders. Compiled
+# into every executable that links gtest_main -- the focused suites made in
+# tests/src as much as the TestExecutables above: given to those alone, the
+# fifty others wrote to the real temporary folder unwatched (g1pro's Windows
+# run, 2026-11-29: blobs/, tex*.tmp.bin, NotifyFault_tests_run/). No library
+# links gtest_main, so no executable compiles it twice.
+# BUILD_INTERFACE: googletest exports its targets, and an exported interface
+# may not name a file of the source tree.
+target_sources(gtest_main INTERFACE
+               $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/TempGuard.cpp>)
 add_subdirectory(src)
 
 target_include_directories(Tests_run PUBLIC

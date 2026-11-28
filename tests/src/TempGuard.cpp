@@ -1,19 +1,23 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 // The temp guard of the C++ tests: FC_TEST_TEMP_GUARD set to "report" gives the
-// process a temporary folder of its own -- fc-guard-<pid> in the one it was
-// given, TMPDIR (TEMP and TMP on Windows) and FREECAD_USER_TEMP pointed there
+// process a temporary folder of its own -- fc-guard-<pid>-<token> in the one it
+// was given, TMPDIR (TEMP and TMP on Windows) and FREECAD_USER_TEMP pointed there
 // before any test runs -- and lists what is left in it when the tests are
 // done; "fail" also fails the run naming it. An empty folder is removed. Unset,
 // nothing is changed. A folder per process because ctest runs each test as a
 // process of its own, several at a time: a shared folder would put one test's
-// leftovers on another's account.
+// leftovers on another's account. Made new, never found: Windows hands a pid
+// out again inside one ctest run, and a folder named by the pid alone was
+// then an earlier process's, its leftovers reported by the later one (g1pro,
+// 2026-11-29: one file reported by four tests).
 
 #include "gtest/gtest.h"
 
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <random>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -48,16 +52,31 @@ public:
         if (!mode || !*mode) {
             return;
         }
+        // A death test's child (gtest runs the executable again for it, the
+        // "threadsafe" style) is in its parent's folder already: one of its
+        // own would put what it writes where the parent does not look
+        // (NotifyFault reads the child's crash log), and it ends without a
+        // TearDown to report or remove it
+        if (!GTEST_FLAG_GET(internal_run_death_test).empty()) {
+            return;
+        }
         m_mode = mode;
         std::error_code ec;
         const fs::path base = fs::temp_directory_path(ec);
         if (ec) {
             return;
         }
-        m_dir = base / ("fc-guard-" + std::to_string(int(getpid())));
-        fs::create_directories(m_dir, ec);
-        if (ec) {
-            m_dir.clear();
+        std::random_device random;
+        for (int tries = 0; tries < 16 && m_dir.empty(); ++tries) {
+            const fs::path dir =
+                base / ("fc-guard-" + std::to_string(int(getpid())) + "-"
+                        + std::to_string(random() % 1000000000u));
+            // true only for one this call made: one already there is not ours
+            if (fs::create_directory(dir, ec) && !ec) {
+                m_dir = dir;
+            }
+        }
+        if (m_dir.empty()) {
             return;
         }
         const std::string dir = m_dir.string();

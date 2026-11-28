@@ -828,13 +828,15 @@ run only once the three platforms have run it with an empty list).
   A transient folder of a document still open at the end is not counted --
   the document removes it when it closes, the shutdown at the latest -- but
   the number is printed apart (`TEMP GUARD: N more, ...`).
-- C++ (every gtest executable, `tests/src/TempGuard.cpp`): the same variable
-  gives each test process a folder of its own, `fc-guard-<pid>` in the
+- C++ (every gtest executable -- all that link gtest_main -- `tests/src/TempGuard.cpp`): the same variable
+  gives each test process a folder of its own, `fc-guard-<pid>-<token>` in the
   temporary folder it was given, with TMPDIR (TEMP and TMP on Windows) and
   FREECAD_USER_TEMP pointed there before any test runs; what is left in it is
   listed with the tests that ran, and an empty one is removed. A folder per
   process because ctest runs each test as a process of its own, several at
-  once.
+  once. Made new by each process, never found: Windows reuses a pid
+  inside one run, and a folder named by the pid alone put an earlier
+  process's leftovers on a later one's account.
 - GUI (`scripts/gui-test.sh`, `scripts/gui-test.cmd`): always. Each run has
   its own system temporary folder, `<out>/.iso/tmp` (`<out>\tmp` on
   Windows), beside FreeCAD's own under its user home, and the launcher

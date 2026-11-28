@@ -5794,6 +5794,87 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertIsNot(opened, doc)
         self.assertEqual(opened.getObject("Obj7").Integer, 78)
 
+    def testAProcessEndingOnAnErrorKeepsWhatItsLogHadQueued(self):
+        # A FreeCADCmd whose -c code raises ends in MainCmd's exit(1) with
+        # its documents open: their TransientDirs stay, and a recovery replays
+        # the log in them over the newest version. What the log's worker still
+        # had queued -- a committed transaction -- was left to the exit
+        # handlers (liveLogs), and on Windows those run after every other
+        # thread is gone: it was dropped, and the recovery handed back the
+        # document as it was opened (Obj7.Integer 7). Now it is written before
+        # exit(1), while the worker lives. The worker is held here so that the
+        # queue is still full when the code raises; no snapshot is taken, as a
+        # snapshot flushes, which lets the hold go. On Linux and macOS the
+        # worker is still alive when the exit handlers run, which wrote the
+        # queue there before this fix too -- the test passes there before and
+        # after, and fails before it on Windows only.
+        import shutil
+        import subprocess
+
+        exe = consoleExe()
+        if not exe:
+            self.skipTest("no FreeCADCmd beside this build")
+        path = os.path.join(self.dir, "endedonanerror.FCStd")
+        out = os.path.join(self.dir, "endedonanerror.txt")
+        script = os.path.join(self.dir, "endedonanerror.py")
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(
+                "import FreeCAD\n"
+                "doc = FreeCAD.newDocument('EndedOnAnError')\n"
+                "for i in range(20):\n"
+                "    doc.addObject('App::FeatureTest', 'Obj%%d' %% i).Integer = i\n"
+                "doc.recompute()\n"
+                "doc.saveAs(%r)\n"
+                "FreeCAD.closeDocument(doc.Name)\n"
+                "doc = FreeCAD.openDocument(%r)\n"
+                "doc.UndoMode = 1\n"
+                "doc.getTransactionVersions()\n"
+                "FreeCAD.transactionLogTestSeam(hold=True, reset=True)\n"
+                "doc.openTransaction('set')\n"
+                "doc.getObject('Obj7').Integer = 77\n"
+                "doc.commitTransaction()\n"
+                "with open(%r, 'w') as f:\n"
+                "    f.write(doc.TransientDir)\n"
+                "raise RuntimeError('a script error, the document open')\n" % (path, path, out)
+            )
+        code = "exec(open(%r).read())" % script
+        done = subprocess.run([exe, "-c", code], capture_output=True, timeout=300)
+        self.assertNotEqual(done.returncode, 0, done.stdout[-2000:])
+        with open(out, encoding="utf-8") as f:
+            transient = f.read().strip()
+        try:
+            self.assertTrue(os.path.isdir(transient), transient)
+            recovered = self.track(FreeCAD.recoverDocument(transient))
+            self.assertEqual(recovered.getObject("Obj7").Integer, 77)
+        finally:
+            shutil.rmtree(transient, ignore_errors=True)
+
+    def testAFlushAtTheEndGivesUpOnAWriterThatCannotFinish(self):
+        # The flush before a process ends is bounded: a writer that cannot
+        # finish (the store's file gone, a full disk) does not hold up a
+        # process that is ending because something is broken. A sticky hold
+        # stands for it: the flush gives up after its limit and says how
+        # many writes it left; let go, the worker writes them.
+        import time
+
+        doc = self._reopened("FlushGivesUp", 20)
+        try:
+            FreeCAD.transactionLogTestSeam(hold=True, sticky=True, reset=True)
+            doc.openTransaction("set")
+            doc.getObject("Obj7").Integer = 77
+            doc.commitTransaction()
+            start = time.time()
+            left = FreeCAD.transactionLogFlushLiveLogs(0.5)
+            took = time.time() - start
+            seam = FreeCAD.transactionLogTestSeam()
+        finally:
+            FreeCAD.transactionLogTestSeam(hold=False)
+        self.assertGreater(left, 0)
+        self.assertLess(took, 10.0)
+        self.assertTrue(seam["held"] and seam["sticky"], seam)
+        self.assertEqual(seam["flushesWhileHeld"], 0, seam)
+        self.assertEqual(FreeCAD.transactionLogFlushLiveLogs(60), 0)
+
     def testAVersionIsWrittenInOneTransaction(self):
         # The first snapshot after an open stores every property value the
         # log does not hold yet, one entity each -- ~48.7k for MiSTer_binary's

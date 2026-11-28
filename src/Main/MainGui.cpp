@@ -52,6 +52,7 @@
 
 // FreeCAD header
 #include <App/Application.h>
+#include <App/TransactionLog.h>
 #include <Base/ConsoleObserver.h>
 #include <Base/Interpreter.h>
 #include <Base/Parameter.h>
@@ -316,19 +317,26 @@ int main( int argc, char ** argv )
         } else
             App::Application::runApplication();
     }
+    // Each of these ends the process with documents perhaps open: what their
+    // transaction logs still have queued is written first, while the
+    // writers live (a recovery reads the logs; TransactionLog.h)
     catch (const Base::SystemExitException& e) {
+        App::TransactionLog::flushLiveLogs();
         exit(e.getExitCode());
     }
     catch (const Base::Exception& e) {
         e.ReportException();
+        App::TransactionLog::flushLiveLogs();
         exit(1);
     }
     catch (const std::exception& e) {
         Base::Console().Error("Application unexpectedly terminated: %s\n", e.what());
+        App::TransactionLog::flushLiveLogs();
         exit(1);
     }
     catch (...) {
         Base::Console().Error("Application unexpectedly terminated\n");
+        App::TransactionLog::flushLiveLogs();
         exit(1);
     }
 

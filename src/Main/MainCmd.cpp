@@ -45,6 +45,7 @@
 
 // FreeCAD doc header
 #include <App/Application.h>
+#include <App/TransactionLog.h>
 
 #include "Identity.h"
 
@@ -142,11 +143,15 @@ int main( int argc, char ** argv )
         exitCode = e.getExitCode();
     }
     catch (const Base::Exception& e) {
+        // Code given with -c that raised ends here, documents open: what
+        // their logs still have queued written first (a recovery reads them)
         e.ReportException();
+        App::TransactionLog::flushLiveLogs();
         exit(1);
     }
     catch (...) {
         Console().Error("Application unexpectedly terminated\n");
+        App::TransactionLog::flushLiveLogs();
         exit(1);
     }
 

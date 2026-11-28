@@ -1101,6 +1101,24 @@ written against pictures without it, and a multisampled view answers
 The golden render scenes (`scripts/render-test-scene.py`,
 `render-test-chess.py`) say the same for themselves.
 
+**No animated camera (2026-11-29).** The profile also pins
+`View/UseNavigationAnimations` = false, unless the test's profile has the
+key. A camera move -- `viewIsometric()`, `fitAll()`, `ViewFit` -- is
+animated by default, and a test that pumped a fixed number of turns after
+one sometimes read the view before it landed: pd-primitive-labels-at-handle
+framed off its place in 2 runs of 10 on a loaded Windows box (dwin). 169
+scripts moved the camera with the animation on, 125 of them reading pixels
+or positions after. THE COST: the GUI suite no longer exercises an animated
+camera move anywhere but where a script turns it on itself (clock-step). A
+run on a copy of the reporter's own profile -- gui-test.cmd's `GT_CLONE`;
+gui-test.sh has no clone mode -- does not run this profile at all
+(`GT_NO_PROFILE`), so it keeps the animation as the user has it, in line with
+`docs/SmokeTesting.md`'s point that a normalised profile is one of the
+reasons a test misses what the user sees; the pin also stands down under
+`GT_CLONE`, in case the profile is ever run there by another route. Each run says which in
+run.log: `gui-test-profile: camera animation off` (or "as the cloned
+profile has it", or "as the test's profile has it").
+
 **Mesa's shader cache is shared by every run (2026-10-25).** The rest of
 the isolated configuration is per work directory, and the Mesa cache used
 to be too -- so a directory's first run had llvmpipe compile every bgfx

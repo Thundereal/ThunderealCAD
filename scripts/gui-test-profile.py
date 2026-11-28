@@ -19,6 +19,21 @@ they all move.
     every platform. It is also the setting's default; said here so a
     changed default does not move the tests.
 
+  - View/UseNavigationAnimations = false. A camera move -- viewIsometric(),
+    fitAll(), ViewFit -- is animated by default, and a test that pumped a
+    fixed number of turns after it sometimes read the view mid-way on a
+    loaded box: pd-primitive-labels-at-handle framed off its place in 2 runs
+    of 10 on Windows (dwin, 2026-11-29). 169 scripts moved the camera with
+    the animation on, 125 of them reading pixels or positions after. The
+    cost, said plainly: the GUI suite no longer exercises an animated camera
+    move anywhere but where a script turns it on itself (clock-step). A
+    run on a copy of the reporter's own profile -- gui-test.cmd's GT_CLONE;
+    gui-test.sh has no clone mode -- does not run this profile at all
+    (GT_NO_PROFILE), so there the animation is as the user has it; the pin
+    also stands down under GT_CLONE, in case the profile is ever run there
+    by another route. A run says which in run.log ("gui-test-profile:
+    camera animation off").
+
   - FONTCONFIG_FILE is taken out of the environment. scripts/gui-test.sh
     states FreeCAD's font with it, and Qt has read it by now; a browser a test
     starts is not FreeCAD and keeps the box's own fonts.
@@ -52,6 +67,18 @@ if "AntiAliasing" not in _view.GetInts():
 _dialog = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Dialog")
 if "DontUseNativeColorDialog" not in _dialog.GetBools():
     _dialog.SetBool("DontUseNativeColorDialog", True)
+
+if os.environ.get("GT_CLONE"):
+    # a run on a copy of the reporter's own profile: the camera as they have
+    # it (gui-test.cmd skips this profile there anyway, GT_NO_PROFILE)
+    FreeCAD.Console.PrintMessage("gui-test-profile: camera animation as the cloned profile has it\n")
+elif "UseNavigationAnimations" not in _view.GetBools():
+    _view.SetBool("UseNavigationAnimations", False)
+    FreeCAD.Console.PrintMessage("gui-test-profile: camera animation off\n")
+else:
+    FreeCAD.Console.PrintMessage(
+        "gui-test-profile: camera animation as the test's profile has it (%s)\n"
+        % _view.GetBool("UseNavigationAnimations"))
 
 
 # the view's minimum, MDIView::minimumSizeHint()

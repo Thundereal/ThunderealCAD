@@ -20,6 +20,7 @@
 
 #include <gtest/gtest.h>
 
+#include <filesystem>
 #include <fstream>
 #include <limits>
 #include <memory>
@@ -269,12 +270,34 @@ void expectEntriesQ8(const App::PropertyAppearanceList& prop,
     }
 }
 
+/// The files writeTempFile() made, removed after each test (the temp
+/// census, 2026-11-28, found them left)
+std::vector<std::string>& madeFiles()
+{
+    static std::vector<std::string> files;
+    return files;
+}
+
 class PropertyAppearanceListTest: public ::testing::Test
 {
 protected:
     void SetUp() override
     {
         tests::initApplication();
+    }
+
+    void TearDown() override
+    {
+        std::error_code ec;
+        for (const auto& path : madeFiles()) {
+            std::filesystem::remove(std::filesystem::u8path(path), ec);
+        }
+        madeFiles().clear();
+        // The documentless store's folder, <temp>/blobs, once its content
+        // has gone with the test's properties: one for every process, and an
+        // empty directory is all remove() takes, so another's files keep it
+        std::filesystem::remove(
+            std::filesystem::u8path(Base::FileInfo::getTempPath() + "blobs"), ec);
     }
 };
 
@@ -2100,6 +2123,7 @@ std::string writeTempFile(const std::string& content)
     std::ofstream out(path, std::ios::binary);
     out << content;
     out.close();
+    madeFiles().push_back(path);
     return path;
 }
 

@@ -4,6 +4,7 @@ SET(Test_SRCS
     Init.py
     BaseTests.py
     Document.py
+    TempFolders.py
     TestAnimation.py
     TestWorkerPool.py
     WorkerGuiProbe.py

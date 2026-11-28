@@ -25,11 +25,11 @@ import unittest
 
 import FreeCAD
 
-from PartDesignTests.TempFolders import TempFolders
+from TempFolders import TempFolders
 
 # What the tests save goes into folders of this module's own, removed after
-# its tests (the temp census, 2026-11-28; TempFolders.py)
-_temp = TempFolders()
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-pdtest-")
 tearDownModule = _temp.remove
 
 class TestChamfer(unittest.TestCase):

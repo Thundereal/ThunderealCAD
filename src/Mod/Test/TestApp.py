@@ -112,6 +112,14 @@ class TempGuard:
     def check(self, result):
         if not self.mode:
             return
+        # What a test left to its finalizers first -- a TemporaryDirectory or
+        # a NamedTemporaryFile whose object is collected late removes its
+        # path then -- so that the list does not flap: such an entry was
+        # listed and gone by the time anyone looked (g1pro, Windows,
+        # 2026-11-29: tmpio_dtbsh)
+        import gc
+
+        gc.collect()
         # A document still open keeps its transient folder until it closes,
         # which at the latest the shutdown does: not left behind, counted
         # apart

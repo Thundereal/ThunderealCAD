@@ -388,6 +388,35 @@ class TestSheetMetalConvert(unittest.TestCase):
             self.assertAlmostEqual(getattr(box, k), v, places=6, msg=k)
         self.checkFlat(convert, 40 - 2 * 1 + 2 * (BA + 9), 20 - 2 * 1 + 2 * (BA + 9), bends=4)
 
+    def testSolidOutsideNudged(self):
+        """The outside tray placed a hair off the origin, 1e-11 along each
+        axis either way and some combinations: its flat valid every time, the
+        same size. The corner reliefs' vertices, cut by a boolean, sit at
+        5e-6, and their last bits move with the placement; the flat's
+        outlines joined the edges meeting there within that tolerance, and
+        which way they closed went with those bits -- 6 of these 13 flats had
+        a self-intersecting outline on Windows, testSolidOutside's own on
+        Windows alone. The edges now meet on their vertices mapped once"""
+        d = 1e-11
+        nudges = [V(0, 0, 0)]
+        for axis in range(3):
+            for sign in (1, -1):
+                v = [0, 0, 0]
+                v[axis] = sign * d
+                nudges.append(V(*v))
+        nudges += [V(sx * d, sy * d, 0) for sx in (1, -1) for sy in (1, -1)]
+        nudges += [V(d, d, d), V(-d, -d, -d)]
+        for k, at in enumerate(nudges):
+            if k:
+                # each in a document of its own
+                SheetMetalNames.close(self, self.Doc)
+                self.Doc = FreeCAD.newDocument("PartDesignTestSheetMetalConvert")
+            with self.subTest(at=at):
+                convert = self.tray(at=at, Side="Outside")
+                self.checkValid(convert)
+                self.checkFlat(convert, 40 - 2 * 1 + 2 * (BA + 9), 20 - 2 * 1 + 2 * (BA + 9),
+                               bends=4)
+
     def testSolidOutsideAsInside(self):
         """Thickened outside, the tray is the one a box a thickness larger
         every way it was thickened makes inside -- its corner reliefs the

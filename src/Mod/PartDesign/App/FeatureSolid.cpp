@@ -38,7 +38,8 @@ Solid::Solid()
 {
     ADD_PROPERTY_TYPE(Active,(false),0,App::Prop_None,"Make this solid active in the parent split feature");
     ADD_PROPERTY_TYPE(Parent,(0),0,(App::PropertyType)(App::Prop_Hidden|App::Prop_ReadOnly),0);
-    Parent.setScope(App::LinkScope::Hidden);
+    // Seen by the dependency graph: the solid follows the Split that makes
+    // it (see Split's Solids)
     Placement.setStatus(App::Property::Hidden,true);
     Placement.setStatus(App::Property::Immutable,true);
 }

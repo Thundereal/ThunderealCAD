@@ -41,6 +41,7 @@ set(PartDesign_TestScripts
     PartDesignTests/TestBaseFeature.py
     PartDesignTests/TestBodyMaterial.py
     PartDesignTests/TestSolidBody.py
+    PartDesignTests/TestSplit.py
     PartDesignTests/TestAuxGroup.py
     PartDesignTests/TestBodyElement.py
     PartDesignTests/TestSolidBodyGui.py

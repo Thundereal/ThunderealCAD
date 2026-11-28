@@ -838,8 +838,12 @@ run only once the three platforms have run it with an empty list).
   inside one run, and a folder named by the pid alone put an earlier
   process's leftovers on a later one's account.
 - GUI (`scripts/gui-test.sh`, `scripts/gui-test.cmd`): always. Each run has
-  its own system temporary folder, `<out>/.iso/tmp` (`<out>\tmp` on
-  Windows), beside FreeCAD's own under its user home, and the launcher
+  its own system temporary folder -- a short `/tmp/fcgt.XXXXXX`, linked as
+  `<out>/.iso/tmp` (a local socket's path holds 104 bytes on macOS, 108 on
+  Linux, and under ctest `<out>` is deep: every worker's and service's listen
+  failed there, and the launcher now fails a run whose folder would not
+  leave room); `<out>\tmp` on Windows, whose named pipes have no such
+  limit -- beside FreeCAD's own under its user home, and the launcher
   prints `gui-test: temp guard: N left ...` and the entries after the run.
   The verdict does not change.
 

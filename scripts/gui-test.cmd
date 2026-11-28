@@ -91,6 +91,11 @@ set "GT_RESULT=%OUT%\result.txt"
 set "GT_SCRIPT=%SCRIPT%"
 set "GT_PROFILE=%~dp0gui-test-profile.py"
 set "FREECAD_USER_HOME=%OUT%\home"
+rem FreeCAD's own temporary folder set here too, not inherited: with
+rem FREECAD_USER_TEMP from the caller FreeCAD took that as its temporary and
+rem cache folder while the guard watched %OUT%\home\temp (dell, 2026-11-29)
+if not exist "%OUT%\home\temp" mkdir "%OUT%\home\temp"
+set "FREECAD_USER_TEMP=%OUT%\home\temp"
 rem The system's temporary folder too, the run's own: what the test leaves
 rem there is listed after the run (the temp guard, below) rather than lost in
 rem the shared one (8 Start page thumbnails a launch, 2026-11-28).

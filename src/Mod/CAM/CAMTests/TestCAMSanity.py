@@ -47,7 +47,10 @@ class TestCAMSanity(PathTestBase):
         self.temp_file = tempfile.NamedTemporaryFile()
 
     def tearDown(self):
-        pass
+        # closed, and so removed: the test case holds it for the whole run
+        # otherwise, and its 0-byte tmpXXXX stayed in the temporary folder
+        # (dell's guarded run, 2026-11-29)
+        self.temp_file.close()
 
     def test00(self):
         """Test no output location"""

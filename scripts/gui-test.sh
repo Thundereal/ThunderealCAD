@@ -118,9 +118,38 @@ mkdir -p "$ISO/home"
 # there is listed after the run (the temp guard, below) rather than lost in
 # the shared one, where a run's leftovers used to pile up unseen (8 Start
 # page thumbnails a launch, 2026-11-28).
+# SHORT, under /tmp, and linked as $ISO/tmp for the guard to find: Qt puts
+# a local server's socket in the temporary folder, and a Unix socket's path
+# holds 104 bytes on macOS, 108 on Linux. Under ctest $ISO is deep
+# (.../Testing/gui/<Test>_tests_run/.iso), the socket's path passed that,
+# and every listen failed -- the worker pool's, the standby's, the service
+# helpers' -- the mesh service falling back to meshing in-process, so most
+# tests passed quietly and the ones that need workers failed (dell, Linux,
+# 2026-11-29: GuiAnimationWorkers, GuiBuiltinsByWorker,
+# GuiPerViewShownEviction). The last run's, if kept, goes first.
+if [ -L "$ISO/tmp" ]; then
+    old=$(readlink "$ISO/tmp")
+    case "$old" in /tmp/fcgt.*) rm -rf "$old" ;; esac
+fi
 rm -rf "$ISO/tmp"
-mkdir -p "$ISO/tmp"
-HOME_ENV=(FREECAD_USER_HOME="$ISO/home" TMPDIR="$ISO/tmp")
+RUNTMP=$(mktemp -d /tmp/fcgt.XXXXXX) || { echo "GUI TEST FAILED: no temporary folder"; exit 2; }
+ln -s "$RUNTMP" "$ISO/tmp"
+# The longest name a socket gets there (thundereal-service-<pid>-<n>-<8 hex>
+# and the pool's own are under 48), with room: past the platform's limit the
+# run fails here, with the reason, not three tests later
+case "$(uname -s)" in Darwin) SUN_PATH=104 ;; *) SUN_PATH=108 ;; esac
+if [ $(( ${#RUNTMP} + 1 + 64 )) -ge "$SUN_PATH" ]; then
+    echo "GUI TEST FAILED: the run's temporary folder $RUNTMP is too long for a local socket's" \
+         "path ($SUN_PATH bytes with its name)"
+    rm -rf "$RUNTMP" "$ISO/tmp"
+    exit 2
+fi
+# FreeCAD's own temporary folder set here too, not left to what the caller's
+# environment says: with FREECAD_USER_TEMP inherited, FreeCAD took that as its
+# temporary and cache folder while the guard watched $ISO/home/temp (dell,
+# a ctest root's, 2026-11-29: MaterialIcons/ landed there)
+mkdir -p "$ISO/home/temp"
+HOME_ENV=(FREECAD_USER_HOME="$ISO/home" FREECAD_USER_TEMP="$ISO/home/temp" TMPDIR="$RUNTMP")
 # What a browser test's driver wrote in an earlier run: appended to, so a
 # second run read the first's phases and sampled the host at the wrong times.
 rm -f "$OUT/phases.txt"
@@ -225,11 +254,16 @@ echo "---- exit status $status"
 # The temp guard: what the run left in its temporary folders, FreeCAD's
 # own and the system's. It reports, and does not change the verdict.
 temp_left() {
-    find "$ISO/tmp" "$ISO/home/temp" -mindepth 1 -maxdepth 1 2>/dev/null
+    find "$RUNTMP" "$ISO/home/temp" -mindepth 1 -maxdepth 1 2>/dev/null
 }
 left=$(temp_left | wc -l | tr -d ' ')
 echo "gui-test: temp guard: $left left in the run's temporary folders"
 temp_left | head -n 20 | sed 's|^|gui-test: temp left: |'
+# Empty, it goes with its link; what is left stays for a look, until this
+# output folder's next run
+if [ -z "$(ls -A "$RUNTMP" 2>/dev/null)" ]; then
+    rm -rf "$RUNTMP" "$ISO/tmp"
+fi
 
 if ! grep -q "^DONE$" "$RESULT"; then
     if [ "$status" = 124 ] || [ "$status" = 137 ]; then

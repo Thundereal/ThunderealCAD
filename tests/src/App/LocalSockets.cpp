@@ -139,7 +139,8 @@ TEST_F(LocalSocketsTest, onlyOurSocketsAreTouched)
     ASSERT_TRUE(plantSocket(other));
     const fs::path nearly = dir / ("thundereal-service-" + std::to_string(gone) + "-0-NOTHEX12");
     ASSERT_TRUE(plantSocket(nearly));
-    const fs::path both = dir / ("thundereal-service-" + std::to_string(gone) + "-standby-0123abcd");
+    const fs::path both =
+        dir / ("thundereal-service-" + std::to_string(gone) + "-standby-0123abcd");
     ASSERT_TRUE(plantSocket(both));
     // a link named as one, to a socket of a dead pid: the link is kept
     const fs::path target = dir / "target";
@@ -168,9 +169,10 @@ TEST_F(LocalSocketsTest, theNamesAreReadBackAsMade)
 {
     Kind kind = Kind::Pool;
     long pid = 0;
-    EXPECT_TRUE(LocalSockets::parse(LocalSockets::fileName(Kind::Service, 4194304, 12, "abcdef0123"),
-                                    &kind,
-                                    &pid));
+    EXPECT_TRUE(
+        LocalSockets::parse(LocalSockets::fileName(Kind::Service, 4194304, 12, "abcdef0123"),
+                            &kind,
+                            &pid));
     EXPECT_EQ(kind, Kind::Service);
     EXPECT_EQ(pid, 4194304);
     EXPECT_TRUE(
@@ -192,7 +194,9 @@ TEST_F(LocalSocketsTest, aFolderIsTakenOnlyWhenItIsThisUsersAlone)
     std::string why;
     const fs::path mine = dir / "mine";
     EXPECT_TRUE(LocalSockets::usableDirectory(mine.string(), true, why)) << why;
-    struct stat st {};
+    struct stat st
+    {
+    };
     ASSERT_EQ(::lstat(mine.c_str(), &st), 0);
     EXPECT_EQ(st.st_mode & 0777, 0700u);
     // made already: taken as it is
@@ -242,8 +246,7 @@ TEST_F(LocalSocketsTest, theRuntimeFolderIsPreferredAndTheFallbackTakesOver)
     ASSERT_EQ(::mkdir(runtime2.c_str(), 0700), 0);
     ASSERT_EQ(::mkdir((runtime2 / "thundereal").c_str(), 0755), 0);
     ASSERT_EQ(::chmod((runtime2 / "thundereal").c_str(), 0755), 0);
-    EXPECT_EQ(LocalSockets::choose(runtime2.string(), fallback.string(), &why),
-              fallback.string());
+    EXPECT_EQ(LocalSockets::choose(runtime2.string(), fallback.string(), &why), fallback.string());
 
     // too long for a socket in it, as a deep TMPDIR is: the fallback
     const std::string deep = dir.string() + "/" + std::string(120, 'd');

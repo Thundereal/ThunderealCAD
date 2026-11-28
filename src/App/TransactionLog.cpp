@@ -502,9 +502,18 @@ void TransactionLog::dropUnrecorded()
 Base::PropertySink* TransactionLog::beginSnapshot(bool compose)
 {
     resolvePending();
-    // What the worker could not write is not recorded: the queue drained,
-    // so every copy posted so far has said.
-    flush();
+    // What the worker could not write is not recorded -- as far as it has
+    // said so far. No flush: the worker's queue may hold the last version's
+    // whole write (~48.7k entities for MiSTer_binary's first snapshot), and
+    // a snapshot waited for all of it on the main thread. Nothing here needs
+    // it written: a claimed part is resolved on the worker, from _hashById,
+    // when this version is written, after everything queued before it. A
+    // value whose write fails meanwhile -- or whose whole job throws -- is
+    // not held by then (writeValues), so that version fails as a whole
+    // ("claimed but not held": one transaction, rolled back; its row in the
+    // chain says the error) and the next snapshot, told by then, stores the
+    // value as a part (docs/TransactionLogJournal.md sec 23.3). Never a
+    // version written with an older value.
     dropUnrecorded();
     _misses.clear();
     _verify = DocumentParams::getTransactionLogVerify();
@@ -1036,6 +1045,7 @@ namespace {
 std::atomic<int> SeamFailCaptures {0};
 std::atomic<int> SeamThrowJobs {0};
 std::atomic<int64_t> SeamFailKey {0};
+std::atomic<int> SeamSkipCaptures {0};
 std::mutex SeamKeysMutex;
 std::vector<int64_t> SeamCapturedKeys;
 std::vector<int64_t> SeamFailedKeys;
@@ -1052,7 +1062,8 @@ bool seamTake(std::atomic<int>& counter)
 }
 
 /// A worker's capture of the value `key`: recorded while failures are
-/// armed, and failed when one is aimed at it (or at any value).
+/// armed, and failed when one is aimed at it (or at any value) and the
+/// captures to let through first are used up.
 bool seamFailCapture(int64_t key)
 {
     if (SeamFailCaptures.load() <= 0)
@@ -1063,7 +1074,9 @@ bool seamFailCapture(int64_t key)
             SeamCapturedKeys.push_back(key);
     }
     const int64_t aim = SeamFailKey.load();
-    if ((aim != 0 && aim != key) || !seamTake(SeamFailCaptures))
+    if (aim != 0 && aim != key)
+        return false;
+    if (seamTake(SeamSkipCaptures) || !seamTake(SeamFailCaptures))
         return false;
     std::lock_guard<std::mutex> lock(SeamKeysMutex);
     SeamFailedKeys.push_back(key);
@@ -1087,7 +1100,7 @@ bool seamThrowJob(const std::vector<int64_t>& keys)
 }
 } // namespace
 
-void App::transactionLogSeamFailCaptures(int count, int64_t key, int throwJobs)
+void App::transactionLogSeamFailCaptures(int count, int64_t key, int throwJobs, int skip)
 {
     {
         std::lock_guard<std::mutex> lock(SeamKeysMutex);
@@ -1096,6 +1109,7 @@ void App::transactionLogSeamFailCaptures(int count, int64_t key, int throwJobs)
     }
     SeamFailKey = count > 0 || throwJobs > 0 ? key : 0;
     SeamThrowJobs = std::max(0, throwJobs);
+    SeamSkipCaptures = count > 0 ? std::max(0, skip) : 0;
     SeamFailCaptures = std::max(0, count);
 }
 
@@ -1113,6 +1127,7 @@ TransactionLogSeam App::transactionLogSeam(bool reset)
     s.held = SeamHold.load();
     s.sticky = SeamHoldSticky.load();
     s.flushesWhileHeld = reset ? SeamFlushesWhileHeld.exchange(0) : SeamFlushesWhileHeld.load();
+    s.skipCapturesLeft = SeamSkipCaptures.load();
     s.failCapturesLeft = SeamFailCaptures.load();
     s.throwJobsLeft = SeamThrowJobs.load();
     s.failKey = SeamFailKey.load();
@@ -4068,6 +4083,19 @@ void TransactionLog::writeTaskValues(std::vector<ValueTask>& tasks, std::vector<
             // The value never reached the log: not held by hash, and the
             // next snapshot stores it as a part (unrecorded on the main
             // thread, where _recorded lives).
+            //
+            // This erase -- with writeValues' own for a job that throws --
+            // is what makes a snapshot's claim by key safe without waiting
+            // for the queue (beginSnapshot): a claimed part carries no
+            // identity of the value it means (its Segment has the key alone,
+            // no hash, no sequence), and the version resolves it to whatever
+            // _hashById holds for the key when it is written, after every
+            // job queued before it. A key's last write in a job is its after
+            // value (the op's before comes first; a later commit's before is
+            // the earlier after, reused by hash). So a failed write is either
+            // followed by a good one that sets the key, or leaves it erased
+            // here: the claiming version then fails whole ("claimed but not
+            // held") and is never written with an older value.
             _c._hashById.erase(task.key);
             std::lock_guard<std::mutex> lock(_unrecordedMutex);
             _unrecorded.push_back(task.key);

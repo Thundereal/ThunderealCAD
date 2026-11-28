@@ -12,6 +12,13 @@ import FreeCAD as App
 import Part
 from FreeCAD import Vector as V
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 
 def spline(doc, name, *pts):
     c = Part.BSplineCurve()
@@ -348,7 +355,7 @@ class TestSurfaceFeatures(unittest.TestCase):
         feats = (g, f, s, e)
         self.recompute(*feats)
         before = {o.Name: (o.Shape.Area, o.Shape.ElementMapSize) for o in feats}
-        path = os.path.join(tempfile.mkdtemp(), "surface.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "surface.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

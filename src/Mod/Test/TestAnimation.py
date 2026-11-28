@@ -21,6 +21,13 @@ import unittest
 
 import FreeCAD as App
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 
 class TestAnimation(unittest.TestCase):
     def setUp(self):
@@ -50,8 +57,11 @@ class TestAnimation(unittest.TestCase):
                 pass
 
     def tempFile(self):
-        fd, name = tempfile.mkstemp(suffix=".FCStd")
-        os.close(fd)
+        # A name in a folder of its own, no file there yet: saved over the
+        # empty file mkstemp() made, the save kept that as a backup beside it,
+        # tmpXXXX.<stamp>.FCBak, which nothing removed (the temp census,
+        # 2026-11-28)
+        name = os.path.join(_temp.mkdtemp(), "anim.FCStd")
         self.files.append(name)
         return name
 
@@ -708,7 +718,7 @@ class TestAnimation(unittest.TestCase):
         from freecad import animationgltf
 
         box, cyl, _still = self.gltfScene()
-        folder = tempfile.mkdtemp(prefix="AnimGltf")
+        folder = _temp.mkdtemp(prefix="AnimGltf")
         name = os.path.join(folder, "anim.gltf")
         self.files += [name, os.path.join(folder, "anim.bin")]
         done = animationgltf.exportGltf(self.anim, name)
@@ -761,7 +771,7 @@ class TestAnimation(unittest.TestCase):
         the accessor reader"""
         from freecad import animationgltf
 
-        folder = tempfile.mkdtemp(prefix="AnimGltf")
+        folder = _temp.mkdtemp(prefix="AnimGltf")
         path = os.path.join(folder, name + ".gltf")
         self.files += [path, os.path.join(folder, name + ".bin")]
         done = animationgltf.exportGltf(self.anim, path)
@@ -837,7 +847,7 @@ class TestAnimation(unittest.TestCase):
         self.anim.addKey("Box.Placement", 0.0, App.Placement(App.Vector(0, 0, 20), App.Rotation()))
         self.assertAlmostEqual(self.anim.Time.Value, 0.0)
         self.assertFalse(self.anim.Active)
-        folder = tempfile.mkdtemp(prefix="AnimGltf")
+        folder = _temp.mkdtemp(prefix="AnimGltf")
         name = os.path.join(folder, "first.gltf")
         self.files += [name, os.path.join(folder, "first.bin")]
         animationgltf.exportGltf(self.anim, name)
@@ -932,7 +942,7 @@ class TestAnimation(unittest.TestCase):
         self.anim.addKey("Box.Height", 0.0, 10, interp="Constant")
         self.anim.addKey("Box.Height", 0.5, 30, interp="Constant")
         self.anim.addKey("Box.Height", 1.0, 10)
-        folder = tempfile.mkdtemp(prefix="AnimGltf")
+        folder = _temp.mkdtemp(prefix="AnimGltf")
         name = os.path.join(folder, "rebuilt.gltf")
         self.files += [name, os.path.join(folder, "rebuilt.bin")]
         done = animationgltf.exportGltf(self.anim, name)
@@ -976,7 +986,7 @@ class TestAnimation(unittest.TestCase):
         self.anim.addKey("Box.Height", 0.0, 10)
         self.anim.addKey("Box.Height", 0.5, 20)
         self.anim.addKey("Box.Height", 1.0, 10)
-        folder = tempfile.mkdtemp(prefix="AnimGltf")
+        folder = _temp.mkdtemp(prefix="AnimGltf")
         name = os.path.join(folder, "heights.glb")
         self.files.append(name)
         done = animationgltf.exportGltf(self.anim, name)
@@ -993,7 +1003,7 @@ class TestAnimation(unittest.TestCase):
         self.anim.addKey("Box.Height", 0.0, 10)
         self.anim.addKey("Box.Height", 1.0, 10)
         self.anim.Recompute = "Full"
-        folder = tempfile.mkdtemp(prefix="AnimGltf")
+        folder = _temp.mkdtemp(prefix="AnimGltf")
         name = os.path.join(folder, "same.glb")
         self.files.append(name)
         done = animationgltf.exportGltf(self.anim, name)
@@ -1606,7 +1616,7 @@ class TestAnimation(unittest.TestCase):
         self.assertGreaterEqual(cache["Loaded"], len(times) - 2)
         # A save writes the design, and keeps the workers' frames: they name
         # their strings in tables of their own, not the file's
-        path = os.path.join(tempfile.gettempdir(), "TestAnimationWorkers.FCStd")
+        path = os.path.join(_temp.folder(), "TestAnimationWorkers.FCStd")
         self.files.append(path)
         self.doc.saveAs(path)
         self.assertEqual(len(self.anim.cacheInfo()["Times"]), len(times))
@@ -1686,7 +1696,7 @@ class TestAnimation(unittest.TestCase):
             self.assertEqual(self.frameFacts(cut), facts, t)
         # And they are the file's: saved, and back as they were
         self.anim.stop()
-        path = os.path.join(tempfile.gettempdir(), "TestAnimationWorkerIds.FCStd")
+        path = os.path.join(_temp.folder(), "TestAnimationWorkerIds.FCStd")
         self.files.append(path)
         self.doc.saveAs(path)
         cutName = cut.Name
@@ -1775,7 +1785,7 @@ class TestAnimation(unittest.TestCase):
         the pictures are tests/gui/animation-workers.py's"""
         _box, cut = self.workerScene()
         self.anim.activate()
-        tables = tempfile.mkdtemp(prefix="TestAnimationTables")
+        tables = _temp.mkdtemp(prefix="TestAnimationTables")
         self.addCleanup(shutil.rmtree, tables, True)
         sizes = {}
         for kind, display in (("plain", {}), ("meshed", {"Cut": "mesh 0.5 28.5"}),

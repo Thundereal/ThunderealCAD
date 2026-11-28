@@ -32,6 +32,13 @@ import unittest
 
 import FreeCAD
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-tdtest-")
+tearDownModule = _temp.remove
+
 
 class ReferenceCentreTest(unittest.TestCase):
     def setUp(self):
@@ -190,7 +197,7 @@ class ReferenceCentreTest(unittest.TestCase):
         self.assertNotIn("Touched", h.State, "the tag touches nothing")
         self.assertNotIn("Touched", dim.State)
         self.assertEqual(self.doc.recompute(), 0, "nothing more to recompute")
-        path = os.path.join(tempfile.mkdtemp(), "ReferenceCentre.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "ReferenceCentre.FCStd")
         self.doc.saveAs(path)
         FreeCAD.closeDocument(self.doc.Name)
         self.doc = FreeCAD.openDocument(path)

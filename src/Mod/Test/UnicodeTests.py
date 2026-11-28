@@ -26,6 +26,13 @@
 
 import FreeCAD, os, unittest, tempfile
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 
 # ---------------------------------------------------------------------------
 # define the functions to test the FreeCAD Document code
@@ -51,7 +58,7 @@ class DocumentSaveRestoreCases(unittest.TestCase):
         self.Doc = FreeCAD.newDocument("SaveRestoreTests")
         L1 = self.Doc.addObject("App::FeatureTest", "Label_1")
         L1.Label = "हिन्दी"
-        self.TempPath = tempfile.gettempdir()
+        self.TempPath = _temp.folder()
         FreeCAD.Console.PrintLog("  Using temp path: " + self.TempPath + "\n")
 
     def testSaveAndRestore(self):

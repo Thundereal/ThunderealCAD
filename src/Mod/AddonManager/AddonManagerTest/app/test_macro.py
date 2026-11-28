@@ -176,6 +176,12 @@ static char * blarg_xpm[] = {
 
                 outfile.write(line)
             outfile.close()
+            # removed after the test, whoever reads it: left otherwise by
+            # every test that takes the file itself (the temp census,
+            # 2026-11-29)
+            self.addCleanup(
+                lambda path=outfile.name: os.path.exists(path) and os.unlink(path)
+            )
             return outfile.name
 
     def generate_macro(self, replacements: Dict[str, str] = {}) -> Macro:

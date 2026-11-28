@@ -29,6 +29,13 @@ import unittest
 import FreeCAD
 from FreeCAD import Base
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 
 class ProgressTestCase(unittest.TestCase):
     """FreeCAD.getProgress(): the snapshot of running progress sequences."""
@@ -257,7 +264,7 @@ class ParameterTestCase(unittest.TestCase):
         Temp.SetInt("ExTest", 4711)
         Temp.SetString("ExTest", "4711")
         Temp.SetBool("ExTest", 1)
-        TempPath = tempfile.gettempdir() + os.sep + "ExportTest.FCExport"
+        TempPath = _temp.folder() + os.sep + "ExportTest.FCExport"
 
         self.TestPar.Export(TempPath)
         Temp = self.TestPar.GetGroup("ImportTest")

@@ -43,6 +43,13 @@ import unittest
 
 import FreeCAD
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 # Every extension method appends (tag, hook, detail) here; a case reads it back.
 CALLS = []
 
@@ -152,7 +159,7 @@ class ViewProviderChainCases(unittest.TestCase):
         del CALLS[:]
 
     def tempfile(self, name):
-        directory = tempfile.mkdtemp()
+        directory = _temp.mkdtemp()
         self.tempdirs.append(directory)
         return os.path.join(directory, name)
 

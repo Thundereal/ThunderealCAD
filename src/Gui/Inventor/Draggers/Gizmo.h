@@ -85,6 +85,7 @@ public:
         // forgets it
         *alive = false;
         dropTip();
+        leaveDragScope();
     }
     virtual SoInteractionKit* initDragger() = 0;
     virtual void uninitDragger() = 0;
@@ -220,6 +221,21 @@ public:
     {
         return dragging && !dragCancelled;
     }
+    /** What a drag writes, given the value the pointer gives: SIGNED, as
+     * travelled from the start, negative once past it -- before the turn
+     * is taken from it and before the box's range -- so that what \a filter
+     * returns carries the turn with it: a negative one turns the feature
+     * (reverseIfPast()), a positive one does not. OnViewValueSet holds a
+     * drag at its last working state with it while the pointer is past one
+     * that failed, the value and the turn together (docs/HandsOnQueue.md
+     * entry 191; a held length given back without its turn was a shape
+     * that never recomputed as working, 2026-11-29).
+     */
+    using ValueFilter = std::function<double(double)>;
+    void setValueFilter(ValueFilter filter)
+    {
+        valueFilter = std::move(filter);
+    }
     /// The value back to where the drag began; the rest of the drag changes
     /// nothing
     virtual void cancelDrag() {}
@@ -248,6 +264,13 @@ public:
     {
         return dragging && reversedInDrag;
     }
+    /** The feature turned the other way, as a drag past the start turns it,
+     * for a turn to be given back: the hold putting back the last working
+     * state (OnViewValueSet). In a drag the turn is the drag's own, and the
+     * handle stays where it is; outside one \a replace puts it where the
+     * feature now has it. False where the feature cannot turn now.
+     */
+    bool toggleTurn();
     //@}
 
 protected:
@@ -293,6 +316,15 @@ protected:
     void dropViewHint();
 
     DragCallback dragCallback;
+    ValueFilter valueFilter;
+    /** The drag's scope (Gui::DragInProgress): entered as a drag begins,
+     * left once as it ends or the handle goes while dragged. What must not
+     * move the view under the pointer -- the Report view's pop -- waits
+     * for it to end.
+     */
+    void enterDragScope();
+    void leaveDragScope();
+    bool inDragScope = false;
     bool dragging = false;
     bool dragCancelled = false;
     void notifyDrag(DragEvent event)
@@ -382,6 +414,29 @@ public:
     void setColor(const std::optional<Base::Color>& color) override;
 
 private:
+    /** The pointer measured on the arrow's line as it stood at the drag's
+     * start, in world coordinates -- not in the dragger's own frame, which
+     * moves with the translation written into it. A drag writes that
+     * translation itself (the value, reversed past the start, clamped,
+     * held) and so does a value written back into the box under it
+     * (docs/HandsOnQueue.md entry 191); measured in the dragger's frame,
+     * each such write moved what the following moves were measured from,
+     * and where a drag ended turned on how long its recomputes took.
+     */
+    struct DragFrame
+    {
+        SbVec3f start;
+        SbVec3f axis;
+        /// world length of the dragger's unit along the axis
+        float unit = 0.0F;
+        bool valid = false;
+    } dragFrame;
+    void startDragFrame();
+    /// The pointer's increments from the drag's start on that line, in the
+    /// dragger's own rounding (SoLinearDragger::roundTranslation); none
+    /// without a frame
+    std::optional<int> pointerIncrements();
+
     bool preselected = false;
     SoLinearDragger* dragger = nullptr;
     SoLinearDraggerContainer* draggerContainer = nullptr;
@@ -455,6 +510,25 @@ public:
     void setPreselected(bool preselected) override;
 
 private:
+    /** The pointer measured about the axis as it stood at the drag's start,
+     * in world coordinates, as a linear handle's (LinearGizmo::dragFrame):
+     * the dragger's own frame turns with the rotation written into it, the
+     * angle reversed past the start, clamped, held, or written back under
+     * it (docs/HandsOnQueue.md entries 170, 191)
+     */
+    struct DragFrame
+    {
+        SbVec3f center;
+        SbVec3f axis;
+        /// the starting point's direction from the axis, in its plane
+        SbVec3f start;
+        bool valid = false;
+    } dragFrame;
+    void startDragFrame();
+    /// The pointer's increments from the drag's start about that axis, in
+    /// the dragger's own rounding (SoRotationDragger::roundIncrement)
+    std::optional<int> pointerIncrements();
+
     bool preselected = false;
     SoRotationDragger* dragger = nullptr;
     SoRotationDraggerContainer* draggerContainer = nullptr;

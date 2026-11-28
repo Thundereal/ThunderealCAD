@@ -22,6 +22,7 @@
 # ***************************************************************************/
 
 import FreeCAD, os, unittest, tempfile
+import shutil
 import math
 
 # ---------------------------------------------------------------------------
@@ -3618,6 +3619,108 @@ class ElementAppearanceCases(unittest.TestCase):
             pass
 
 
+class SaveBackupPolicyCases(unittest.TestCase):
+    """A save keeps the file it writes, whatever the backup settings.
+
+    With "Create backup files" off and the default .FCBak naming, every save
+    wrote the project and then deleted it (BackupPolicy::applyTimeStamp, a
+    second "no backup" deletion after the rename, from 6a0a2ad81a of
+    2026-07-27): the save reported success and there was no file; the next
+    save failed. Each setting below: saveAs to a new path, then two saves
+    over it -- the file there after each, opening with the value last saved,
+    and the backups the setting asks for (none when off, one when on)."""
+
+    def setUp(self):
+        self.param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+        kept = {}
+        for name, default in (("CreateBackupFiles", True), ("UseFCBakExtension", True)):
+            kept[name] = self.param.GetBool(name, default)
+        count = self.param.GetInt("CountBackupFiles", 1)
+
+        def restore():
+            for name, value in kept.items():
+                self.param.SetBool(name, value)
+            self.param.SetInt("CountBackupFiles", count)
+
+        self.addCleanup(restore)
+        self.param.SetInt("CountBackupFiles", 1)
+        self.dir = tempfile.mkdtemp(prefix="fc-backups-")
+        self.addCleanup(shutil.rmtree, self.dir, True)
+        self.docs = []
+        self.addCleanup(self.closeAll)
+
+    def closeAll(self):
+        for name in self.docs:
+            if name in FreeCAD.listDocuments():
+                FreeCAD.closeDocument(name)
+
+    def valueIn(self, path):
+        """The test object's value in the file at `path`, opened from a copy"""
+        copy = os.path.join(self.dir, "opened-%d.FCStd" % len(self.docs))
+        if os.path.isdir(path):
+            shutil.copytree(path, copy)
+        else:
+            shutil.copyfile(path, copy)
+        doc = FreeCAD.openDocument(copy)
+        self.docs.append(doc.Name)
+        value = doc.getObject("Obj").Integer
+        FreeCAD.closeDocument(doc.Name)
+        return value
+
+    def backups(self, path):
+        folder, name = os.path.split(path)
+        stem = os.path.splitext(name)[0]
+        return sorted(f for f in os.listdir(folder)
+                      if f != name and (f.startswith(stem + ".") and f.endswith(".FCBak")
+                                        or (f.startswith(name) and f[len(name):].isdigit())))
+
+    def check(self, create, fcbak):
+        self.param.SetBool("CreateBackupFiles", create)
+        self.param.SetBool("UseFCBakExtension", fcbak)
+        what = "backups %s, %s naming" % ("on" if create else "off",
+                                          ".FCBak" if fcbak else "numbered")
+        doc = FreeCAD.newDocument("Backups")
+        self.docs.append(doc.Name)
+        obj = doc.addObject("App::FeatureTest", "Obj")
+        path = os.path.join(self.dir, "%s-%s.FCStd" % (create, fcbak))
+        for i, save in enumerate((lambda: doc.saveAs(path), doc.save, doc.save)):
+            obj.Integer = 10 + i
+            doc.recompute()
+            save()
+            self.assertTrue(os.path.isfile(path), "%s: save %d left no file" % (what, i + 1))
+            self.assertEqual(self.valueIn(path), 10 + i, "%s: save %d" % (what, i + 1))
+        self.assertEqual(len(self.backups(path)), 1 if create else 0,
+                         "%s: %s" % (what, self.backups(path)))
+
+    def testBackupsOffFCBakNaming(self):
+        self.check(False, True)
+
+    def testBackupsOffNumberedNaming(self):
+        self.check(False, False)
+
+    def testBackupsOnFCBakNaming(self):
+        self.check(True, True)
+
+    def testBackupsOnNumberedNaming(self):
+        self.check(True, False)
+
+    def testAFolderProjectWithBackupsOff(self):
+        self.param.SetBool("CreateBackupFiles", False)
+        self.param.SetBool("UseFCBakExtension", True)
+        doc = FreeCAD.newDocument("BackupsFolder")
+        self.docs.append(doc.Name)
+        obj = doc.addObject("App::FeatureTest", "Obj")
+        path = os.path.join(self.dir, "folder")
+        os.makedirs(path)
+        for i, save in enumerate((lambda: doc.saveAs(path), doc.save, doc.save)):
+            obj.Integer = 20 + i
+            doc.recompute()
+            save()
+            self.assertTrue(os.path.isfile(os.path.join(path, "Document.xml")),
+                            "save %d: %s" % (i + 1, os.listdir(self.dir)))
+            self.assertEqual(self.valueIn(path), 20 + i, "save %d" % (i + 1))
+
+
 class TransactionBranchCases(unittest.TestCase):
     # Branches of the transaction log in a file (docs/TransactionLogJournal.md
     # sec 17, 26): the branch travels with the embedded history, and a file
@@ -5596,6 +5699,106 @@ class TransactionBranchCases(unittest.TestCase):
             doc.commitTransaction()
         for i in range(steps + 1):
             doc.undo()
+
+    def _reopened(self, name, n):
+        doc = self.track(FreeCAD.newDocument(name))
+        for i in range(n):
+            obj = doc.addObject("App::FeatureTest", "Obj%d" % i)
+            obj.Integer = i
+        doc.recompute()
+        path = os.path.join(self.dir, name + ".FCStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+        doc.getTransactionVersions()  # the open's own write done
+        return doc
+
+    def _snapshotAfterAThrownJob(self, name, values):
+        """Obj7.Integer committed as each of `values`, the first commit's
+        value job made to throw before it writes anything (as a store or
+        disk error does), then a snapshot; a change after it so that its
+        version opens as a document of its own (the tip is the live one).
+        Returns the document, the snapshot's number and the value it took."""
+        doc = self._reopened(name, 20)
+        obj = doc.getObject("Obj7")
+        held = doc.snapshotTransactionLog()   # Obj7.Integer = 7 now held by the log
+        self.assertIn(held, [v["num"] for v in doc.getTransactionVersions()])
+        try:
+            FreeCAD.transactionLogTestSeam(failCaptures=0, throwJobs=1, failObject=obj,
+                                           failProperty="Integer")
+            for value in values:
+                doc.openTransaction("set %d" % value)
+                obj.Integer = value
+                doc.commitTransaction()
+            doc.getTransactionVersions()      # every job run, the first thrown
+            seam = FreeCAD.transactionLogTestSeam()
+        finally:
+            FreeCAD.transactionLogTestSeam(failCaptures=0)
+        self.assertEqual(seam["throwJobsLeft"], 0, seam)
+        self.assertEqual(seam["failed"], [doc.Name + "#Obj7.Integer"], seam)
+        snap = doc.snapshotTransactionLog()
+        value = obj.Integer
+        self.assertIn(snap, [v["num"] for v in doc.getTransactionVersions()])
+        doc.openTransaction("after")
+        obj.Integer = 100
+        doc.commitTransaction()
+        doc.getTransactionVersions()
+        return doc, snap, value
+
+    def testAVersionAfterAThrownValueJobHoldsTheValue(self):
+        # A value job that throws (a store or disk error) wrote none of its
+        # values. The log held them all the same: each key kept the hash of
+        # its value before, and the next snapshot claimed it by key -- its
+        # version read 7 where the document had 77 at that snapshot, with no
+        # error anywhere (2026-11-28, Windows, on main). Now a job that
+        # throws leaves none of its keys held: the snapshot stores them.
+        doc, snap, value = self._snapshotAfterAThrownJob("ThrownJob", [77])
+        self.assertEqual(value, 77)
+        opened = self.track(doc.openTransactionVersion(snap, False))
+        self.assertIsNot(opened, doc)
+        self.assertEqual(opened.getObject("Obj7").Integer, 77)
+
+    def testAVersionAfterAThrownJobAndAGoodOneHoldsTheGoodValue(self):
+        # The first commit's job thrown, the second's good: the second's
+        # before value is captured afresh (the first's after is no hash to
+        # reuse), its after is held, and the snapshot reads 78.
+        doc, snap, value = self._snapshotAfterAThrownJob("ThrownThenGood", [77, 78])
+        self.assertEqual(value, 78)
+        opened = self.track(doc.openTransactionVersion(snap, False))
+        self.assertIsNot(opened, doc)
+        self.assertEqual(opened.getObject("Obj7").Integer, 78)
+
+    def testAVersionIsWrittenInOneTransaction(self):
+        # The first snapshot after an open stores every property value the
+        # log does not hold yet, one entity each -- ~48.7k for MiSTer_binary's
+        # 18199 objects (2026-11-28). Each was its own SQL transaction: a
+        # locked write each and a WAL checkpoint every 1 MB, and a version
+        # half written after a crash. Now the version is one transaction, so
+        # its commits do not grow with the document.
+        n = 400
+        doc = self.track(FreeCAD.newDocument("OneTransaction"))
+        for i in range(n):
+            obj = doc.addObject("App::FeatureTest", "Obj%d" % i)
+            obj.Integer = i
+            obj.String = "value %d" % i
+        doc.recompute()
+        path = os.path.join(self.dir, "onetransaction.FCStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        before = len(doc.getTransactionVersions())  # waits for the open's own write
+        FreeCAD.transactionStoreCommits(True)
+        num = doc.snapshotTransactionLog()
+        self.assertGreater(num, 0)
+        versions = doc.getTransactionVersions()  # waits for the snapshot's write
+        commits = FreeCAD.transactionStoreCommits()
+        self.assertEqual(len(versions), before + 1)
+        self.assertIn(num, [v["num"] for v in versions])
+        # One for the version; a handful is room for a statement of its own
+        # outside it (a meta row) -- never one per object or per value.
+        self.assertLessEqual(commits, 5, "a version's write took %d commits for %d objects"
+                             % (commits, n))
 
     def testASquashStartsWhereItsRowsDo(self):
         # Sec 16.7, 31.13: a version taken at no row -- the file as found --

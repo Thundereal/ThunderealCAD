@@ -354,6 +354,23 @@ fc_add_gui_test(GuiOnViewLabelOverGeometry_tests_run onview-label-over-geometry.
 # keeps its value beside a missing edge; a selected handle lights on hover.
 fc_add_gui_test(GuiFilletDragBesideMissingEdge_tests_run fillet-drag-beside-missing-edge.py
                 --timeout 200)
+# A handle's drag is measured on its line (or about its axis) as it stood at
+# the drag's start: a recompute failing under it, the value written back
+# (entry 191) and the turn past the start (entry 170) no longer move what
+# the pointer is measured from. A Pad at two recompute speeds, a Revolution.
+fc_add_gui_test(GuiDragMeasuresThePointer_tests_run drag-measures-the-pointer.py
+                --timeout 500)
+# Entry 191: a drag into a radius that fails holds at the last that worked,
+# quick or slow -- not back to the drag's start, one failure -- and follows
+# the pointer again when it comes back.
+fc_add_gui_test(GuiFilletDragHoldsLastWorking_tests_run fillet-drag-holds-last-working.py
+                --timeout 300)
+# Entry 143 (the stop-sign cursor is a failing drag's signal): a recompute
+# failing under a handle's drag writes to the Report view but does not pop it
+# -- the pop took room from the 3D view and moved the model under the
+# pointer; it comes after the release if the error stands.
+fc_add_gui_test(GuiDragKeepsTheView_tests_run drag-keeps-the-view.py
+                --timeout 500)
 
 # Entry 202, the hands-on of 2026-10-21: the Group column second, the modes'
 # tool tips, group colours (automatic, picked, kept in GroupColors), a double
@@ -1234,6 +1251,13 @@ fc_add_gui_test(GuiSketchDragAutoConstraint_tests_run
 fc_add_gui_test(GuiSketchUndoDuringDrag_tests_run
                 sketch-undo-during-drag.py
                 --timeout 300)
+# Leaving a sketch's edit, a preselection standing and a toolbar the leaving
+# shows taking the pointer's Enter: the overlay drops the preselection into
+# an edit whose view had already gone (getEditZDir), a SIGSEGV. A second view
+# joined to the edit and closed leaves the first one listening.
+fc_add_gui_test(GuiSketchLeaveEditToolbarEnter_tests_run
+                sketch-leave-edit-toolbar-enter.py
+                --timeout 300)
 
 # What a box selection in a sketch edit leaves behind: construction lines
 # still drawn as such (upstream 9bff63e38d), and no context menu from the
@@ -1461,6 +1485,15 @@ fc_add_gui_test(GuiLinkSelectableShared_tests_run
 # showed macOS's native panel, which no test can answer.
 fc_add_gui_test(GuiColourDialogPreference_tests_run
                 colour-dialog-preference.py
+                --timeout 300)
+
+# A non-convex face through the render cache: the triangles Coin's
+# tesselator cuts it into are numbered from their own first vertex, so a
+# vertex's number can lie outside its face; the vertex cache read the
+# point detail there anyway (an access violation by chance, Assembly
+# TestGuiCommands 2026-11-28). Counted, and taken as no point detail.
+fc_add_gui_test(GuiRenderCacheTessellatedFace_tests_run
+                render-cache-tessellated-face.py
                 --timeout 300)
 
 # An instanced Part object draws a uniform face colour list at the
@@ -2960,4 +2993,9 @@ fc_add_gui_test(GuiTaskViewNoRestyle_tests_run task-view-no-restyle.py --timeout
 # A workbench switch, and so a sketch's edit, leaves no widgets behind: the
 # menus of the last switch are deleted, not only taken out (SmokeTesting step 1).
 fc_add_gui_test(GuiWorkbenchSwitchNoWidgetLeak_tests_run workbench-switch-no-widget-leak.py
+                --timeout 300)
+# The Start page reads a recent file's thumbnail into memory: it used to
+# extract it to a temporary file and leave it there, one per recent file each
+# time the list was loaded (253,820 of them in one /tmp).
+fc_add_gui_test(GuiStartThumbnailsLeaveNoTemp_tests_run start-thumbnails-leave-no-temp.py
                 --timeout 300)

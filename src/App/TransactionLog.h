@@ -670,8 +670,11 @@ private:
     int64_t snapshot(const char* kind, const std::string& path, const Captures& entries,
                      const Blobs& blobs, int schema);
     /// Serialise each task's copy and write what it fills and resolves.
-    /// Worker thread.
+    /// Worker thread. Should anything escape, none of the tasks' values
+    /// counts as held (see the .cpp) and the exception is rethrown.
     void writeValues(std::vector<ValueTask>& tasks, std::vector<LogOp>& ops);
+    /// writeValues without that rule.
+    void writeTaskValues(std::vector<ValueTask>& tasks, std::vector<LogOp>& ops);
     /// Take the pending entry of `key` into `task`, if there is one.
     void takePending(int64_t key, ValueTask& task);
     /// Queue a job for the worker, in order.
@@ -794,6 +797,11 @@ public:
                       TransactionLog::Blobs& blobs, int schema, const std::string& escaped,
                       size_t nblobs, long keep, std::vector<std::pair<long, long>> strings,
                       bool marked);
+    /// writeVersion()'s writes, inside the one store transaction it opens.
+    void writeVersionBody(LogVersion& v, LogTransaction& t,
+                          const TransactionLog::Captures& entries, TransactionLog::Blobs& blobs,
+                          int schema, const std::string& escaped, size_t nblobs, long keep,
+                          std::vector<std::pair<long, long>> strings, bool marked);
     /// `text` as the body of a JSON string.
     static std::string escapeJson(const std::string& text);
     /// The ids a version recorded with no marks keeps: every one the file's
@@ -1106,6 +1114,34 @@ AppExport TrimPlan planTrim(TransactionStore& store, const LogBranch& branch,
                             const LogVersion& keep, bool bridge);
 /// Carry `plan` out; `name` is the branch's, for the bridge row.
 AppExport void applyTrim(TransactionStore& store, TrimPlan& plan, const std::string& name);
+
+/** Test seams of the logs' workers (FreeCAD.transactionLogTestSeam()), for
+ * what a test cannot otherwise make happen on time on every box. They do
+ * nothing unless a test arms them, and they disarm when their count is used.
+ *
+ * A capture made to fail is a value the worker writes failing as a Save
+ * that threw does: the value never reaches the log. A job made to throw is
+ * a whole value job of the worker throwing before it writes anything, as a
+ * store or disk error does. Either can be aimed at one value, by its key.
+ */
+struct TransactionLogSeam
+{
+    int failCapturesLeft {0};
+    int throwJobsLeft {0};
+    /// The value the seams are aimed at (Property::getID()), 0 for any.
+    int64_t failKey {0};
+    /// The values a worker captured since the seams were armed, in order
+    /// (at most 256), and the one each failure was taken by.
+    std::vector<int64_t> capturedKeys;
+    std::vector<int64_t> failedKeys;
+};
+/// Arm `count` failed captures and `throwJobs` thrown value jobs, for the
+/// values whose key is `key` (Property::getID() of the live property, the key
+/// a commit's value task carries), or for any value when `key` is 0. Arming
+/// clears capturedKeys and failedKeys.
+AppExport void transactionLogSeamFailCaptures(int count, int64_t key = 0, int throwJobs = 0);
+/// The seams as they stand.
+AppExport TransactionLogSeam transactionLogSeam();
 
 } // namespace App
 

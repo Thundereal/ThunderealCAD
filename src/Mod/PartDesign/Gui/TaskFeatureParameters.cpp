@@ -40,6 +40,7 @@
 #include <Gui/Application.h>
 #include <Gui/CommandT.h>
 #include <Gui/Document.h>
+#include <Gui/DragInProgress.h>
 #include <Gui/Inventor/Draggers/Gizmo.h>
 #include <Gui/MainWindow.h>
 #include <Gui/OnViewValue.h>
@@ -335,7 +336,16 @@ void TaskFeatureParameters::recomputeFeature(bool delay)
         auto feat = Base::freecad_dynamic_cast<PartDesign::Feature>(vp->getObject());
         if (feat && feat->isRecomputePaused())
             interval /= 3;
-        updateViewTimer->start(interval);
+        // A handle's drag (a held step, the left button down) recomputes at
+        // least once an interval: the timer running is left to fire, not
+        // started again by each move. Otherwise a quick drag recomputed only
+        // once the pointer stopped, and a value failing there went back to
+        // the last that recomputed -- the drag's start (entry 191; the Mac
+        // mini's quick drags)
+        const bool dragging = heldSteps > 0
+            && (QApplication::mouseButtons() & Qt::LeftButton);
+        if (!(dragging && updateViewTimer->isActive()))
+            updateViewTimer->start(interval);
     } else {
         {
             Gui::WaitCursor cursor;
@@ -350,8 +360,12 @@ void TaskFeatureParameters::recomputeFeature(bool delay)
         // inside the drag's step (the user, 2026-10-19). Failed for what
         // the drag changes: a dress-up with a missing edge stays in error
         // while every drag of a working edge works (the user, 2026-10-20)
-        if (App::DocumentObject* obj = vp ? vp->getObject() : nullptr)
+        if (App::DocumentObject* obj = vp ? vp->getObject() : nullptr) {
             Gui::OnViewValueSet::featureRecomputed(obj->getDocument(), isDragFailing());
+            // whether a Report view pop held through a drag is let go: the
+            // feature still in error once the drag has ended
+            Gui::DragInProgress::recomputed(obj->isError());
+        }
     }
 }
 

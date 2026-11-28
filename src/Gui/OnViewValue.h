@@ -348,6 +348,9 @@ private:
                        const QString& text);
     /// featureRecomputed() for this set's drag
     void dragRecomputed(bool failed);
+    /// What the drag of \a handle writes for \a value: the last working
+    /// value while the pointer is past one that failed (dragHoldSide)
+    double heldDragValue(Gizmo* handle, double value);
     /// The view, or null once it is gone: a panel can outlive its view -- a
     /// closed document takes its views before the panel's deferred delete
     ViewerContext* liveView() const;
@@ -407,8 +410,25 @@ private:
     /// The menu button's place in a view with no widget (viewerMenuButton())
     std::array<int, 3> viewerButton {0, 0, 0};
     QPointer<QuantitySpinBox> dragBox;
+    /** The last working state, SIGNED as the drag goes from its start:
+     * negative where the drag had turned the feature. The value and the
+     * turn are restored together on a failed recompute (entry 191): a
+     * length given back without its turn was a shape that never recomputed
+     * as working (2026-11-29)
+     */
     double dragGood = 0.0;
+    /// Whether the drag has turned the feature now, kept from its last move
+    /// -- the gizmo forgets it as the drag ends, before the last recompute
+    bool dragTurned = false;
+    /// The handle of the drag whose state may still be put back, its turn
+    /// with it: the drag's, kept until its last recompute has come
+    Gizmo* dragTurnHandle = nullptr;
     bool dragSettling = false;
+    /** The side of dragGood a value failed on in this drag, +1 above, -1
+     * below, 0 none: the drag is held at dragGood while the pointer stays
+     * on that side, and follows again once it comes back (heldDragValue())
+     */
+    int dragHoldSide = 0;
     /// The value whose handle the pointer is over, -1 for none: its handles
     /// and its group's lit as a shape under the pointer is (entry 144)
     int preselected = -1;

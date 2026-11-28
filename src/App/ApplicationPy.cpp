@@ -50,6 +50,7 @@
 #include "DocumentObjectPy.h"
 #include "ParamRegistry.h"
 #include "Property.h"
+#include "TransactionLog.h"
 #include "TransactionMeasure.h"
 #include "WorkerPool.h"
 #include "WorkerRecompute.h"
@@ -57,6 +58,7 @@
 #include "ExpressionSecurityRuntime.h"
 #include "FileHistory.h"
 #include "LibraryPaths.h"
+#include "TransactionStore.h"
 
 
 //using Base::GetConsole;
@@ -80,6 +82,8 @@ static PyObject *applyLibraryPathsPy(PyObject *self, PyObject *args);
 static PyObject *sCloseReleasedVersions(PyObject *self, PyObject *args);
 static PyObject *sDumpSWIG(PyObject *self, PyObject *args);
 static PyObject *sMarkTransactionMeasure(PyObject *self, PyObject *args);
+static PyObject *sTransactionStoreCommits(PyObject *self, PyObject *args);
+static PyObject *sTransactionLogTestSeam(PyObject *self, PyObject *args, PyObject *kwd);
 static PyObject *sOpenFileVersion(PyObject *self, PyObject *args);
 static PyObject *sPopSaveTrigger(PyObject *self, PyObject *args);
 static PyObject *sPushSaveTrigger(PyObject *self, PyObject *args);
@@ -295,6 +299,21 @@ PyMethodDef Application::Methods[] = {
      "stopTransactionMeasure() -- stop measuring transaction commits"},
     {"markTransactionMeasure", (PyCFunction) sMarkTransactionMeasure, METH_VARARGS,
      "markTransactionMeasure(label) -- write a marker row into the measurement CSV"},
+    {"transactionStoreCommits", (PyCFunction) sTransactionStoreCommits, METH_VARARGS,
+     "transactionStoreCommits(reset=False) -> int -- SQL transactions committed\n\n"
+     "Every transaction the transaction logs' SQLite stores of this process have\n"
+     "committed, explicit or a single statement's own; reset sets the count to zero\n"
+     "after reading it. For tests: what a write costs in commits, whatever the disk."},
+    {"transactionLogTestSeam", (PyCFunction)(void (*)(void)) sTransactionLogTestSeam,
+     METH_VARARGS | METH_KEYWORDS,
+     "transactionLogTestSeam(failCaptures=None, failObject=None, failProperty=None,\n"
+     "                       throwJobs=0) -> dict\n\n"
+     "Test seams of the transaction logs' workers; they do nothing unless armed.\n"
+     "failCaptures=n: the next n values a worker writes fail as a Save that threw\n"
+     "does. throwJobs=n: the next n value jobs throw before they write anything, as\n"
+     "a store or disk error does. Both only for failObject's failProperty when given.\n"
+     "Arming with failCaptures (0 disarms) clears the lists. Returns failCapturesLeft,\n"
+     "throwJobsLeft, failKey, and the captured and failed values by name."},
     {"isRestoring", (PyCFunction) Application::sIsRestoring, METH_VARARGS,
      "isRestoring() -> Bool -- Test if the application is opening some document"},
     {"dumpSWIG", (PyCFunction) sDumpSWIG, METH_VARARGS,
@@ -462,6 +481,83 @@ static PyObject* sMarkTransactionMeasure(PyObject * /*self*/, PyObject *args)
         return nullptr;
     TransactionMeasure::mark(label);
     Py_Return;
+}
+
+static PyObject* sTransactionStoreCommits(PyObject * /*self*/, PyObject *args)
+{
+    PyObject *reset = Py_False;
+    if (!PyArg_ParseTuple(args, "|O!", &PyBool_Type, &reset))
+        return nullptr;
+    return Py::new_reference_to(
+        Py::Long(static_cast<long long>(TransactionStore::sqlCommits(Base::asBoolean(reset)))));
+}
+
+/// "Doc#Obj.Prop" of the live property whose getID() is `key`, in any open
+/// document; the key itself where none is (a value of a removed object).
+static std::string seamKeyName(int64_t key)
+{
+    for (auto* doc : GetApplication().getDocuments()) {
+        for (auto* obj : doc->getObjects()) {
+            std::vector<Property*> props;
+            obj->getPropertyList(props);
+            for (auto* prop : props) {
+                if (static_cast<int64_t>(prop->getID()) == key)
+                    return std::string(doc->getName()) + "#" + obj->getNameInDocument() + "."
+                        + prop->getName();
+            }
+        }
+        std::vector<Property*> props;
+        doc->getPropertyList(props);
+        for (auto* prop : props) {
+            if (static_cast<int64_t>(prop->getID()) == key)
+                return std::string(doc->getName()) + "." + prop->getName();
+        }
+    }
+    return std::to_string(key);
+}
+
+static PyObject* sTransactionLogTestSeam(PyObject * /*self*/, PyObject *args, PyObject *kwd)
+{
+    static const std::array<const char *, 5> kwlist {"failCaptures", "failObject",
+                                                     "failProperty", "throwJobs", nullptr};
+    int failCaptures = -1;
+    PyObject *failObject = Py_None;
+    const char *failProperty = nullptr;
+    int throwJobs = 0;
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "|iOsi", kwlist, &failCaptures,
+                                             &failObject, &failProperty, &throwJobs))
+        return nullptr;
+    try {
+        if (failCaptures >= 0 || throwJobs > 0) {
+            // Aimed at one value: the live property's id, the key its
+            // commit's value task carries
+            int64_t key = 0;
+            if (failObject != Py_None || failProperty) {
+                if (!PyObject_TypeCheck(failObject, &DocumentObjectPy::Type) || !failProperty)
+                    THROWM(Base::TypeError, "failObject takes a document object, with failProperty")
+                auto* obj = static_cast<DocumentObjectPy*>(failObject)->getDocumentObjectPtr();
+                Property* prop = obj ? obj->getPropertyByName(failProperty) : nullptr;
+                if (!prop)
+                    THROWM(Base::ValueError, std::string("no property ") + failProperty)
+                key = static_cast<int64_t>(prop->getID());
+            }
+            transactionLogSeamFailCaptures(std::max(0, failCaptures), key, throwJobs);
+        }
+        const TransactionLogSeam s = transactionLogSeam();
+        Py::Dict res;
+        res.setItem("failCapturesLeft", Py::Long(s.failCapturesLeft));
+        res.setItem("throwJobsLeft", Py::Long(s.throwJobsLeft));
+        res.setItem("failKey", Py::String(s.failKey ? seamKeyName(s.failKey) : std::string()));
+        Py::List captured;
+        for (int64_t k : s.capturedKeys)
+            captured.append(Py::String(seamKeyName(k)));
+        res.setItem("captured", captured);
+        Py::List failed;
+        for (int64_t k : s.failedKeys)
+            failed.append(Py::String(seamKeyName(k)));
+        res.setItem("failed", failed);
+        return Py::new_reference_to(res);
+    } PY_CATCH;
 }
 
 PyObject* Application::sIsRestoring(PyObject * /*self*/, PyObject *args) {

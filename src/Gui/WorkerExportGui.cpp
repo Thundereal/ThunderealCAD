@@ -224,7 +224,13 @@ bool Gui::exportByWorkers(App::Document& doc, const std::vector<App::DocumentObj
         return false;
     }
     const std::string runner = workerModule(module, file);
-    if (runner.empty() || !App::WorkerPool::supported()) {
+    if (runner.empty()) {
+        return false;
+    }
+    std::string off;
+    if (!App::WorkerPool::supported(&off)) {
+        // no pool made to say it (docs/WorkerProcess.md sec 89)
+        App::WorkerPool::signalUnavailable(off);
         return false;
     }
     nlohmann::json names = nlohmann::json::array();

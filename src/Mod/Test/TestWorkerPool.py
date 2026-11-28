@@ -21,6 +21,18 @@ from freecad import worker
 MODULE = "TestWorkerPool"
 
 
+def _consoleExe():
+    """The console program beside this build: named after the running one,
+    which a branded build renames (ThunderealCmd), else FreeCADCmd"""
+    ext = ".exe" if sys.platform == "win32" else ""
+    base = os.path.splitext(os.path.basename(sys.executable))[0]
+    for name in (base if base.endswith("Cmd") else base + "Cmd", "FreeCADCmd"):
+        exe = os.path.join(App.getHomePath(), "bin", name + ext)
+        if os.path.isfile(exe):
+            return exe
+    return None
+
+
 def _echo(doc, inputs, out):
     return {"Echo": inputs, "Pid": os.getpid(), "Document": doc.Name if doc else ""}
 
@@ -564,6 +576,98 @@ class TestWorkerPool(unittest.TestCase):
         """The pool's workers ended: the next job meets a new one"""
         self.pool.stop("a new worker for the next job")
         self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+
+    def testWorkersComeUpUnderATemporaryFolderTooLongForASocket(self):
+        """The pool's workers, its standing worker and a mesh helper all
+        come up in a process whose TMPDIR is 120 characters deep, past what
+        a socket's path holds (sun_path, 108 bytes on Linux): their sockets
+        are made in a folder of their own, never the temporary folder
+        (docs/WorkerProcess.md sec 89). Before, every listen failed there
+        ("QLocalServer::listen: Name error"), the work was done in the
+        process, and nothing said so -- what a GUI test under ctest's deep
+        output folders met. A process of its own, for a TMPDIR of its own
+        from the start"""
+        import json
+        import shutil
+        import subprocess
+
+        exe = _consoleExe()
+        if not exe:
+            self.skipTest("no FreeCADCmd beside this build")
+        base = tempfile.mkdtemp(prefix="fc-deep-")
+        self.addCleanup(shutil.rmtree, base, True)
+        deep = os.path.join(base, "d" * max(1, 120 - len(base) - 1))
+        os.makedirs(deep)
+        script = os.path.join(base, "deep.py")
+        with open(script, "w") as f:
+            f.write(
+                "import json, os, tempfile, time\n"
+                "import FreeCAD as App\n"
+                "import Part\n"
+                "out = {'Temp': tempfile.gettempdir()}\n"
+                "doc = App.newDocument('DeepTemp')\n"
+                "doc.addObject('App::FeatureTest', 'Feature')\n"
+                "doc.recompute()\n"
+                "pool = App.workerPool(doc)\n"
+                "out['Started'] = pool.start()\n"
+                "out['Echo'] = None\n"
+                "if out['Started']:\n"
+                "    job = pool.submit('test.echo', {'x': 1}, module='TestWorkerPool')\n"
+                "    if job > 0 and pool.wait(120):\n"
+                "        out['Echo'] = pool.result(job)['Output']\n"
+                "end = time.time() + 30\n"
+                "while time.time() < end and not pool.standby()['Connected']:\n"
+                "    pool.poll(50)\n"
+                "out['Standby'] = pool.standby()['Connected']\n"
+                "info = pool.info()\n"
+                "out['Reason'] = info['Reason']\n"
+                "out['Available'] = info.get('Available')\n"
+                "before = Part.meshServiceInfo()['Worker']\n"
+                "Part.meshShape(Part.makeBox(1, 2, 3), 0.1, 0.5, 'worker')\n"
+                "out['Meshed'] = Part.meshServiceInfo()['Worker'] - before\n"
+                "print('RESULT ' + json.dumps(out), flush=True)\n"
+                "pool.stop('done')\n"
+                "App.closeDocument(doc.Name)\n"
+            )
+        env = dict(os.environ, TMPDIR=deep, FREECAD_USER_TEMP=deep)
+        done = subprocess.run([exe, script], capture_output=True, timeout=600, env=env)
+        text = done.stdout.decode("utf-8", "replace")
+        lines = [l for l in text.splitlines() if l.startswith("RESULT ")]
+        self.assertTrue(lines, (done.returncode, text[-2000:], done.stderr[-2000:]))
+        out = json.loads(lines[-1][len("RESULT "):])
+        # the process did run under the deep folder
+        self.assertEqual(os.path.realpath(out["Temp"]), os.path.realpath(deep), out)
+        self.assertGreater(len(out["Temp"]), 107, out)
+        self.assertTrue(out["Started"], out)
+        self.assertEqual(out["Echo"]["Echo"], {"x": 1}, out)
+        self.assertNotEqual(out["Echo"]["Pid"], os.getpid(), out)
+        self.assertTrue(out["Standby"], out)
+        self.assertEqual(out["Meshed"], 1, out)
+        self.assertNotIn("Name error", out["Reason"], out)
+        # and none of their sockets is in it
+        left = [n for n in os.listdir(deep) if n.startswith("thundereal-")]
+        self.assertEqual(left, [], left)
+
+    def testAPoolThatCannotHaveWorkersSaysSoAndWhy(self):
+        """A pool with no workers to be had reports itself unavailable, with
+        the reason, rather than being simply absent: Available False in its
+        info, the reason in Reason (docs/WorkerProcess.md sec 89). Workers
+        off in the preferences is one such reason; no socket to meet them
+        at, no process started are the others. A document's own refusal --
+        no copy to be had of it -- leaves the pool available"""
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        self.assertTrue(self.pool.info()["Available"], self.pool.info())
+        self.pool.stop("off next")
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetInt("Workers", 0)
+        self.assertFalse(self.pool.start())
+        info = self.pool.info()
+        self.assertFalse(info["Available"], info)
+        self.assertIn("workers are off", info["Reason"], info)
+        # back on: available again at the next start
+        group.SetInt("Workers", 2)
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        self.assertTrue(self.pool.info()["Available"], self.pool.info())
 
     def testAStandingWorkerIsTakenForTheNextJob(self):
         """Once a pool's worker is up another is started, standing for the

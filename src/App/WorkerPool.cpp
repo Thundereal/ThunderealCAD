@@ -115,6 +115,7 @@
 #include "TransactionLog.h"
 #include "TransactionStore.h"
 #include "TransactionValue.h"
+#include "LocalSockets.h"
 #include "WorkerPool.h"
 #include "WriteScope.h"
 
@@ -124,6 +125,7 @@ using namespace App;
 using json = nlohmann::json;
 
 fastsignals::signal<void(const WorkerPool&)> WorkerPool::signalChanged;
+fastsignals::signal<void(const std::string&)> WorkerPool::signalUnavailable;
 
 namespace
 {
@@ -906,12 +908,25 @@ private:
         server = std::make_unique<QLocalServer>();
         server->setSocketOptions(QLocalServer::UserAccessOption);
         token = randomToken();
-        const QString name = QStringLiteral("thundereal-%1-standby-%2")
-                                 .arg(QCoreApplication::applicationPid())
-                                 .arg(QString::fromStdString(token.substr(0, 8)));
+        // In the sockets' own folder, by its path (docs/WorkerProcess.md sec 89)
+        std::string path;
+        std::string why;
+        if (!LocalSockets::serverName(LocalSockets::Kind::Standby,
+                                      static_cast<long>(QCoreApplication::applicationPid()),
+                                      0,
+                                      token,
+                                      path,
+                                      why)) {
+            LocalSockets::sayCannotListen(LocalSockets::Kind::Standby, why);
+            server.reset();
+            return false;
+        }
+        const QString name = QString::fromStdString(path);
         QLocalServer::removeServer(name);
         if (!server->listen(name)) {
-            FC_LOG("cannot listen for a standing worker: " << server->errorString().toStdString());
+            LocalSockets::sayCannotListen(
+                LocalSockets::Kind::Standby,
+                LocalSockets::cannotListen(path, server->errorString().toStdString()));
             server.reset();
             return false;
         }
@@ -1323,6 +1338,9 @@ struct WorkerPool::Private
     long done = 0;
     long failed = 0;
     std::string reason;
+    /// The last start() failed for want of workers to be had at all -- no
+    /// socket, no process -- not for the document (Info::available)
+    bool unavailable = false;
     bool copying = false;
     int depth = 0;
     double lastClaim = -1e9;
@@ -1447,13 +1465,30 @@ bool WorkerPool::Private::listen()
     server->setSocketOptions(QLocalServer::UserAccessOption);
     token = randomToken();
     static int serial = 0;
-    const QString name = QStringLiteral("thundereal-%1-%2-%3")
-                             .arg(QCoreApplication::applicationPid())
-                             .arg(++serial)
-                             .arg(QString::fromStdString(token.substr(0, 8)));
+    // In the sockets' own folder, by its path, never the temporary folder:
+    // a long TMPDIR there left a session with no workers and nothing said
+    // (docs/WorkerProcess.md sec 89)
+    std::string path;
+    std::string why;
+    if (!LocalSockets::serverName(LocalSockets::Kind::Pool,
+                                  static_cast<long>(QCoreApplication::applicationPid()),
+                                  ++serial,
+                                  token,
+                                  path,
+                                  why)) {
+        reason = "cannot listen for workers: " + why;
+        unavailable = true;
+        LocalSockets::sayCannotListen(LocalSockets::Kind::Pool, why);
+        server.reset();
+        return false;
+    }
+    const QString name = QString::fromStdString(path);
     QLocalServer::removeServer(name);
     if (!server->listen(name)) {
-        reason = "cannot listen for workers: " + server->errorString().toStdString();
+        why = LocalSockets::cannotListen(path, server->errorString().toStdString());
+        reason = "cannot listen for workers: " + why;
+        unavailable = true;
+        LocalSockets::sayCannotListen(LocalSockets::Kind::Pool, why);
         server.reset();
         return false;
     }
@@ -1517,6 +1552,7 @@ bool WorkerPool::Private::takeCopy()
     program = workerProgram();
     if (program.empty()) {
         reason = "no console program found to run the workers";
+        unavailable = true;
         return false;
     }
     if (doc.getDependentDocuments(false).size() > 1) {
@@ -2187,6 +2223,7 @@ bool WorkerPool::Private::spawn()
     process->start(QString::fromStdString(program), args);
     if (!process->waitForStarted(10000)) {
         reason = "cannot start " + program;
+        unavailable = true;
         QObject::disconnect(process.get(), nullptr, &context, nullptr);
         return false;
     }
@@ -3429,8 +3466,18 @@ std::size_t WorkerPool::residentBytes()
 bool WorkerPool::start()
 {
     Private::Depth guard(*d, true);
-    if (!supported(&d->reason)) {
+    d->unavailable = false;
+    // No worker for anything -- off, no program, no socket, no process --
+    // which the work done here instead says to nobody (sec 89)
+    auto unavailable = [this]() {
+        if (d->unavailable) {
+            signalUnavailable(d->reason);
+        }
         return false;
+    };
+    if (!supported(&d->reason)) {
+        d->unavailable = true;
+        return unavailable();
     }
     d->limit = workerLimit();
     if (!d->takeCopy()) {
@@ -3440,11 +3487,11 @@ bool WorkerPool::start()
             const std::string why = d->reason;
             stop(why);
         }
-        return false;
+        return unavailable();
     }
     if (d->procs.empty() && !d->spawn()) {
         d->dropCopy();
-        return false;
+        return unavailable();
     }
     return true;
 }
@@ -4007,6 +4054,7 @@ WorkerPool::Info WorkerPool::info() const
     info.done = d->done;
     info.failed = d->failed;
     info.reason = d->reason;
+    info.available = !d->unavailable;
     info.directory = d->root;
     info.copy = d->dir;
     info.version = d->version;
@@ -5069,6 +5117,7 @@ public:
         dict.setItem("Done", Py::Long(i.done));
         dict.setItem("Failed", Py::Long(i.failed));
         dict.setItem("Reason", Py::String(i.reason));
+        dict.setItem("Available", Py::Boolean(i.available));
         dict.setItem("Directory", Py::String(i.directory));
         dict.setItem("Copy", Py::String(i.copy));
         dict.setItem("Version", Py::Long(static_cast<long>(i.version)));

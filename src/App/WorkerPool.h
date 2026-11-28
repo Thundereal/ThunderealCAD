@@ -209,6 +209,11 @@ public:
         long done = 0;
         long failed = 0;
         std::string reason;  ///< why the pool last stopped or did not start
+        /// False when the last start() failed for want of workers to be had
+        /// at all -- off in the preferences, no socket to meet them at, no
+        /// process started -- not for the document; `reason` says why
+        /// (docs/WorkerProcess.md sec 89)
+        bool available = true;
         /// The pool's, for as long as it lives: the workers' logs, the
         /// files of their results, the blobs put out, and the copies
         std::string directory;
@@ -368,6 +373,11 @@ public:
 
     /// Changed: a worker came or went, a job was taken or finished
     static fastsignals::signal<void(const WorkerPool&)> signalChanged;
+    /// No workers to be had, with the reason: a start() that failed with
+    /// Info::available false, or a client that found workers off before it
+    /// made a pool. The work asked for is done in this process instead, and
+    /// the GUI says so (docs/WorkerProcess.md sec 89)
+    static fastsignals::signal<void(const std::string&)> signalUnavailable;
 
     // --- the worker's side
 

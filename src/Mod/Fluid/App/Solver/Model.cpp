@@ -209,6 +209,23 @@ bool Fluid::Solver::anySlide(const Model& model)
         != model.domain.patches.end();
 }
 
+std::vector<int> Fluid::Solver::forcedWalls(const Model& model)
+{
+    std::vector<int> walls;
+    for (const auto& monitor : model.monitors) {
+        if (monitor.kind == MonitorKind::Force
+            && std::ranges::find(walls, monitor.wall) == walls.end()) {
+            walls.push_back(monitor.wall);
+        }
+    }
+    return walls;
+}
+
+int Fluid::Solver::forcedPatch(const Model& model, std::size_t which)
+{
+    return slidePatch(model) + 1 + static_cast<int>(which);
+}
+
 double Fluid::Solver::widthOf(const Model& model, std::size_t inlet)
 {
     if (inlet >= model.inlets.size()) {

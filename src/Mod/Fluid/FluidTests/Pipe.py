@@ -132,6 +132,45 @@ class Pipe:
         points, triangles, values = frames.field(0)
         self.assertEqual(float(abs(values).max()), 0.0)
 
+    def test_the_fluid_drags_the_pipe_by_the_pressure_it_loses(self):
+        found = backendNamed(self.BACKEND)
+        if not found["Forces"]:
+            self.skipTest(f"{self.BACKEND} reports no force on a part")
+        tube = self.doc.getObject("Tube")
+        along = FluidPlayback.addForceMonitor(self.study, tube, App.Vector(1, 0, 0))
+        across = FluidPlayback.addForceMonitor(self.study, tube, App.Vector(0, 0, 1))
+        self.doc.recompute()
+        # all the fluid touches of the tube is the wall the force is on
+        domain = self.study.buildModel()["Domain"]
+        wall = 2.0 * math.pi * RADIUS * LENGTH * 1.0e-6
+        self.assertEqual(len(domain["Forced"]), 1)
+        self.assertAlmostEqual(domain["Forced"][0] / wall, 1.0, delta=2e-3)
+        self.assertAlmostEqual(domain["Areas"][0], 0.0, delta=1e-9)
+        self.assertEqual(self.study.run(), 0, self.study.Status)
+        results = self.study.getResults()
+        monitors = {monitor["Object"]: monitor for monitor in results["Monitors"]}
+        self.assertEqual(len(monitors), 4)
+        self.assertEqual((monitors[along]["Kind"], monitors[along]["Unit"]), ("Force", "N"))
+        # a value a step of the solver, with the pressures'
+        self.assertEqual(len(monitors[along]["Values"]), len(results["MonitorTimes"]))
+        self.assertEqual(len(monitors[self.before]["Values"]), len(results["MonitorTimes"]))
+        # the pipe holds the fluid back with what pushes it on: the
+        # pressure it loses over its face, less what the fluid's own
+        # motion takes -- it comes in at one speed all over and leaves
+        # fastest at the middle, with a third more momentum
+        into, out = results["Openings"]
+        face = math.pi * (RADIUS * 1e-3) ** 2
+        lost = (into["Pressure"][-1] - out["Pressure"][-1]) * face
+        taken = DENSITY * (SPEED * 1e-3) ** 2 * face / 3.0
+        drag = monitors[along]["Values"][-1]
+        self.assertAlmostEqual(drag / (lost - taken), 1.0, delta=0.015)
+        # and nothing across it
+        self.assertLess(abs(monitors[across]["Values"][-1]), 1e-4 * drag)
+        # the pressures are what they were without the force asked
+        lost = monitors[self.before]["Values"][-1] - monitors[self.after]["Values"][-1]
+        closed = 8.0 * VISCOSITY * 0.05 * out["Flow"][-1] / (math.pi * (RADIUS * 1e-3) ** 4)
+        self.assertAlmostEqual(lost / closed, 1.0, delta=0.01)
+
     def test_the_flow_inside_is_poiseuilles(self):
         import numpy
 
@@ -245,6 +284,9 @@ class Pipe:
             study.Resolution = 1.0
             FluidPlayback.addMonitor(study, "Pressure", App.Vector(150, 0, 0))
             FluidPlayback.addMonitor(study, "Pressure", App.Vector(270, 0, 0))
+            pushed = backendNamed(self.BACKEND)["Forces"]
+            if pushed:
+                FluidPlayback.addForceMonitor(study, doc.getObject("Tube"), App.Vector(1, 0, 0))
             study.Backend = self.BACKEND
             doc.recompute()
             model = study.buildModel()
@@ -262,7 +304,7 @@ class Pipe:
             # at the flow there was: the mean speed along the pipe
             mean = flow / (math.pi * (RADIUS * 1e-3) ** 2)
             self.assertAlmostEqual(mean / speed, 1.0, delta=0.02)
-            before, after = (monitor["Values"][-1] for monitor in results["Monitors"])
+            before, after = (monitor["Values"][-1] for monitor in results["Monitors"][:2])
             width = 2.0 * RADIUS * 1e-3
             factor = (before - after) * width / 0.12 * 2.0 / (1000.0 * mean**2)
             reynolds = 1000.0 * mean * width / 1.0e-3
@@ -275,6 +317,16 @@ class Pipe:
             self.assertLess(middling, most)
             self.assertGreater(middling, FluidPlayback.WALL_UNITS_FROM)
             self.assertEqual(FluidPlayback.doubts(results), [])
+            if pushed:
+                # the fluid drags the pipe by the pressure it loses, less
+                # the little its motion takes as it fills out: 0.94 of it
+                # here. The wall the force is on is a patch of its own,
+                # and the wall units above are still the wall's.
+                face = math.pi * (RADIUS * 1e-3) ** 2
+                lost = (into["Pressure"][-1] - out["Pressure"][-1]) * face
+                drag = results["Monitors"][2]["Values"][-1]
+                self.assertGreater(drag / lost, 0.90)
+                self.assertLess(drag / lost, 1.0)
             # in layers it would have lost 64 / Re, a third of it
             self.assertGreater(factor, 2.5 * 64.0 / reynolds)
         finally:

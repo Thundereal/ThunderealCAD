@@ -348,10 +348,6 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             why = "a steady flow has no surface to take the height of: " + monitor.source;
             return false;
         }
-        if (monitor.kind == MonitorKind::Force) {
-            why = "the force on a part is not reported of a steady flow yet: " + monitor.source;
-            return false;
-        }
     }
     // The background mesh: the fluid's box in whole cells, as near the
     // resolution as fit it, and a little over a cell and a half about it.
@@ -416,32 +412,65 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         return false;
     }
     const std::size_t openings = model.inlets.size() + model.outlets.size();
-    std::vector<std::string> patches {"wall"};
+    // Each patch of the mesh: its name, which of the domain's it is, and
+    // whether the fluid holds to it
+    struct Patch
+    {
+        std::string name;
+        int of = 0;
+        bool wall = false;
+    };
+    std::vector<Patch> patches {{"wall", 0, true}};
     for (std::size_t k = 0; k < openings; ++k) {
-        patches.push_back(openingName(model, k));
+        patches.push_back({openingName(model, k), static_cast<int>(k) + 1, false});
     }
     // what the fluid slides along, after the openings as its patch is
     const bool slides = anySlide(model);
     if (slides) {
-        patches.emplace_back(slideName);
+        patches.push_back({slideName, slidePatch(model), false});
+    }
+    // The walls a force is asked of, each a patch of its own: the solver
+    // sums the fluid's push and drag over a patch
+    const std::vector<int> forced = forcedWalls(model);
+    made.forces.clear();
+    made.wallAreas.clear();
+    for (std::size_t j = 0; j < forced.size(); ++j) {
+        patches.push_back({"forced" + std::to_string(j), forcedPatch(model, j), true});
+        made.forces.push_back("force" + std::to_string(j));
     }
     auto& files = made.files;
     files["system/blockMeshDict"] = blockMeshDict(around, made.cells);
     std::ostringstream snappy;
     snappy << "castellatedMesh true;\nsnap true;\naddLayers false;\ngeometry\n{\n";
-    for (std::size_t k = 0; k < patches.size(); ++k) {
-        const std::string& name = patches[k];
-        files["constant/triSurface/" + name + ".stl"] =
-            stlOf(patchOf(model.domain, static_cast<int>(k)), name);
+    const std::vector<double> areas =
+        patchAreas(model.domain, static_cast<std::size_t>(forcedPatch(model, forced.size())));
+    for (const auto& patch : patches) {
+        const std::string& name = patch.name;
+        const Surface piece = patchOf(model.domain, patch.of);
+        if (patch.wall) {
+            if (piece.triangles.empty() && patch.of != 0) {
+                for (const auto& monitor : model.monitors) {
+                    if (monitor.kind == MonitorKind::Force
+                        && monitor.wall == forced[static_cast<std::size_t>(
+                               patch.of - forcedPatch(model, 0))]) {
+                        why = "the fluid touches nothing of the part a force is asked on: "
+                            + monitor.source;
+                    }
+                }
+                return false;
+            }
+            made.wallAreas[name] = areas[static_cast<std::size_t>(patch.of)];
+        }
+        files["constant/triSurface/" + name + ".stl"] = stlOf(piece, name);
         snappy << "    " << name << " { type triSurfaceMesh; file \"" << name << ".stl\"; }\n";
     }
     snappy << "}\ncastellatedMeshControls\n{\n"
               "    maxLocalCells 4000000;\n    maxGlobalCells 16000000;\n"
               "    minRefinementCells 0;\n    nCellsBetweenLevels 2;\n    features ();\n"
               "    refinementSurfaces\n    {\n";
-    for (std::size_t k = 0; k < patches.size(); ++k) {
-        snappy << "        " << patches[k] << " { level (0 0); patchInfo { type "
-               << (k == 0 ? "wall" : "patch") << "; } }\n";
+    for (const auto& patch : patches) {
+        snappy << "        " << patch.name << " { level (0 0); patchInfo { type "
+               << (patch.wall ? "wall" : "patch") << "; } }\n";
     }
     snappy << "    }\n    resolveFeatureAngle 30;\n    refinementRegions {}\n    locationInMesh "
            << vec(made.inside)
@@ -499,30 +528,46 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                "        formatOptions { vtk { format ascii; legacy true; } }\n"
                "        fields (p);\n        interpolationScheme cellPoint;\n"
                "        surfaces\n        {\n";
-    for (const auto& name : patches) {
-        control << "            " << name << " { type patch; patches (" << name
+    for (const auto& patch : patches) {
+        control << "            " << patch.name << " { type patch; patches (" << patch.name
                 << "); interpolate true; }\n";
     }
     control << "        }\n    }\n";
-    for (std::size_t k = 1; k < patches.size(); ++k) {
+    for (const auto& patch : patches) {
+        if (patch.wall) {
+            continue;
+        }
         for (const char* what : {"P", "Q"}) {
-            control << "    " << patches[k] << what
+            control << "    " << patch.name << what
                     << "\n    {\n        type surfaceFieldValue;\n"
                        "        libs (fieldFunctionObjects);\n"
                     << each << "        fields (" << (*what == 'P' ? "p" : "phi")
                     << ");\n        operation " << (*what == 'P' ? "areaAverage" : "sum")
-                    << ";\n        regionType patch;\n        name " << patches[k]
+                    << ";\n        regionType patch;\n        name " << patch.name
                     << ";\n        writeFields no;\n    }\n";
         }
     }
     std::string probes;
     for (const auto& monitor : model.monitors) {
-        probes += " " + vec(monitor.point);
+        if (monitor.kind == MonitorKind::Pressure) {
+            probes += " " + vec(monitor.point);
+        }
     }
     if (!probes.empty()) {
         control << "    pressure\n    {\n        type probes;\n        libs (sampling);\n"
                 << each << "        fields (p);\n        probeLocations (" << probes
                 << " );\n    }\n";
+    }
+    // The fluid's force on each wall one is asked of, at every step: its
+    // push and its drag summed over the wall's patch. The solver's
+    // pressure is over the density, so it is told the density to give
+    // newtons.
+    for (std::size_t j = 0; j < forced.size(); ++j) {
+        control << "    " << made.forces[j]
+                << "\n    {\n        type forces;\n        libs (forces);\n"
+                << each << "        patches (forced" << j
+                << ");\n        rho rhoInf;\n        rhoInf " << num(liquid.density)
+                << ";\n        CofR (0 0 0);\n        log no;\n    }\n";
     }
     // The fluid inside, each cell's own value at its centre: once, of a
     // steady flow as it is left; with every frame of one through time
@@ -782,6 +827,13 @@ bool Fluid::Solver::OpenFoam::makeCase(const Model& model,
     if (fillsItsSpace(model)) {
         return steadyCase(model, options, made, why);
     }
+    for (const auto& monitor : model.monitors) {
+        if (monitor.kind == MonitorKind::Force) {
+            why = "the force on a part is not reported of a fluid under a free surface: "
+                + monitor.source;
+            return false;
+        }
+    }
     if (model.resolution <= 0.0 || model.outputInterval <= 0.0 || model.timeEnd <= 0.0) {
         why = "the resolution, the output interval and the end time must be positive";
         return false;
@@ -986,6 +1038,52 @@ bool Fluid::Solver::OpenFoam::readFieldVtk(const std::string& text,
     // a number cut short reads as a shorter number: the file is whole only
     // when its last line is
     return !text.empty() && text.back() == '\n';
+}
+
+double Fluid::Solver::OpenFoam::forceAlong(const std::vector<double>& row, const Vec3& direction)
+{
+    if (row.size() < 4) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    return row[1] * direction[0] + row[2] * direction[1] + row[3] * direction[2];
+}
+
+bool Fluid::Solver::OpenFoam::readWallUnits(const std::string& text,
+                                            const std::map<std::string, double>& areas,
+                                            std::array<double, 3>& units)
+{
+    // each piece's last row
+    std::map<std::string, std::array<double, 3>> last;
+    std::istringstream in(text);
+    std::string line;
+    while (std::getline(in, line)) {
+        std::istringstream row(line);
+        double step = 0.0;
+        std::string patch;
+        std::array<double, 3> read {};
+        if ((row >> step >> patch >> read[0] >> read[1] >> read[2]) && areas.contains(patch)
+            && std::isfinite(read[0]) && std::isfinite(read[1]) && std::isfinite(read[2])) {
+            last[patch] = read;
+        }
+    }
+    double area = 0.0;
+    std::array<double, 3> all {std::numeric_limits<double>::infinity(), 0.0, 0.0};
+    for (const auto& [patch, read] : last) {
+        const double share = areas.at(patch);
+        if (!(share > 0.0)) {
+            continue;
+        }
+        all[0] = std::min(all[0], read[0]);
+        all[1] = std::max(all[1], read[1]);
+        all[2] += share * read[2];
+        area += share;
+    }
+    if (!(area > 0.0)) {
+        return false;
+    }
+    all[2] /= area;
+    units = all;
+    return true;
 }
 
 bool Fluid::Solver::OpenFoam::readWallUnits(const std::string& text, std::array<double, 3>& units)

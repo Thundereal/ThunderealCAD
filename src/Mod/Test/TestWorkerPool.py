@@ -566,6 +566,21 @@ class TestWorkerPool(unittest.TestCase):
             self.assertFalse(self.waitFor(lambda: False, 4))
         return self.pool.standby()
 
+    def coldGuestBoot(self):
+        """What a first job waits for a guest booted for it: a new worker
+        with Workers/BootSandbox off, the setting put back after"""
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        self.addCleanup(group.RemBool, "BootSandbox")
+        group.SetBool("BootSandbox", False)
+        self.pool.stop("a worker that boots its guest for its job")
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        job = self.submit("test.guest")
+        self.assertTrue(self.pool.wait(120), self.pool.info())
+        out = self.pool.result(job)["Output"]
+        group.RemBool("BootSandbox")
+        self.assertTrue(out["Up"], out)
+        return out["Waited"]
+
     def newWorker(self):
         """The pool's workers ended: the next job meets a new one"""
         self.pool.stop("a new worker for the next job")
@@ -593,9 +608,18 @@ class TestWorkerPool(unittest.TestCase):
         self.assertEqual(self.pool.standby()["HandedOver"], standing["HandedOver"] + 1)
         if guest:
             self.assertTrue(booted["Output"]["Up"], booted)
-            self.assertLess(booted["Output"]["Waited"], 0.3, booted)
         # and another stands for the one after
         self.assertNotEqual(self.standing()["Pid"], standing["Pid"])
+        if guest:
+            # Its guest was up: much quicker to the job than one booted for
+            # it, measured here on this box -- a third of a cold boot at
+            # most. Not an absolute 0.3 s, wrong twice on a box where every
+            # file open is slow (dwin, Windows; notes' call, 2026-11-29).
+            # Measured last, so that no worker started without its guest
+            # can be the one standing above
+            cold = self.coldGuestBoot()
+            self.assertGreater(cold, 0.3, cold)
+            self.assertLess(booted["Output"]["Waited"], cold / 3.0, (booted, cold))
 
     def testATakenWorkerHasThePoolsSettings(self):
         """Started before them, it has the settings the pool's copy was

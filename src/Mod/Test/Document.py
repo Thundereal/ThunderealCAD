@@ -5725,6 +5725,75 @@ class TransactionBranchCases(unittest.TestCase):
         for i in range(steps + 1):
             doc.undo()
 
+    def _reopened(self, name, n):
+        doc = self.track(FreeCAD.newDocument(name))
+        for i in range(n):
+            obj = doc.addObject("App::FeatureTest", "Obj%d" % i)
+            obj.Integer = i
+        doc.recompute()
+        path = os.path.join(self.dir, name + ".FCStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(path))
+        doc.UndoMode = 1
+        doc.getTransactionVersions()  # the open's own write done
+        return doc
+
+    def _snapshotAfterAThrownJob(self, name, values):
+        """Obj7.Integer committed as each of `values`, the first commit's
+        value job made to throw before it writes anything (as a store or
+        disk error does), then a snapshot; a change after it so that its
+        version opens as a document of its own (the tip is the live one).
+        Returns the document, the snapshot's number and the value it took."""
+        doc = self._reopened(name, 20)
+        obj = doc.getObject("Obj7")
+        held = doc.snapshotTransactionLog()   # Obj7.Integer = 7 now held by the log
+        self.assertIn(held, [v["num"] for v in doc.getTransactionVersions()])
+        try:
+            FreeCAD.transactionLogTestSeam(failCaptures=0, throwJobs=1, failObject=obj,
+                                           failProperty="Integer")
+            for value in values:
+                doc.openTransaction("set %d" % value)
+                obj.Integer = value
+                doc.commitTransaction()
+            doc.getTransactionVersions()      # every job run, the first thrown
+            seam = FreeCAD.transactionLogTestSeam()
+        finally:
+            FreeCAD.transactionLogTestSeam(failCaptures=0)
+        self.assertEqual(seam["throwJobsLeft"], 0, seam)
+        self.assertEqual(seam["failed"], [doc.Name + "#Obj7.Integer"], seam)
+        snap = doc.snapshotTransactionLog()
+        value = obj.Integer
+        self.assertIn(snap, [v["num"] for v in doc.getTransactionVersions()])
+        doc.openTransaction("after")
+        obj.Integer = 100
+        doc.commitTransaction()
+        doc.getTransactionVersions()
+        return doc, snap, value
+
+    def testAVersionAfterAThrownValueJobHoldsTheValue(self):
+        # A value job that throws (a store or disk error) wrote none of its
+        # values. The log held them all the same: each key kept the hash of
+        # its value before, and the next snapshot claimed it by key -- its
+        # version read 7 where the document had 77 at that snapshot, with no
+        # error anywhere (2026-11-28, Windows, on main). Now a job that
+        # throws leaves none of its keys held: the snapshot stores them.
+        doc, snap, value = self._snapshotAfterAThrownJob("ThrownJob", [77])
+        self.assertEqual(value, 77)
+        opened = self.track(doc.openTransactionVersion(snap, False))
+        self.assertIsNot(opened, doc)
+        self.assertEqual(opened.getObject("Obj7").Integer, 77)
+
+    def testAVersionAfterAThrownJobAndAGoodOneHoldsTheGoodValue(self):
+        # The first commit's job thrown, the second's good: the second's
+        # before value is captured afresh (the first's after is no hash to
+        # reuse), its after is held, and the snapshot reads 78.
+        doc, snap, value = self._snapshotAfterAThrownJob("ThrownThenGood", [77, 78])
+        self.assertEqual(value, 78)
+        opened = self.track(doc.openTransactionVersion(snap, False))
+        self.assertIsNot(opened, doc)
+        self.assertEqual(opened.getObject("Obj7").Integer, 78)
+
     def testAVersionIsWrittenInOneTransaction(self):
         # The first snapshot after an open stores every property value the
         # log does not hold yet, one entity each -- ~48.7k for MiSTer_binary's

@@ -41,6 +41,7 @@
 #include <Gui/Utilities.h>
 
 #include "SoLinearDraggerGeometry.h"
+#include "DragIncrement.h"
 
 using namespace Gui;
 
@@ -324,13 +325,7 @@ SbVec3f SoLinearDragger::roundTranslation(const SbVec3f& vecIn, float incrementI
     int yCount = 0;
     float yValue = vecIn[1];
 
-    if (fabs(yValue) > (incrementIn / 2.0)) {
-        yCount = static_cast<int>(yValue / incrementIn);
-        float remainder = fmod(yValue, incrementIn);
-        if (remainder >= (incrementIn / 2.0)) {
-            yCount++;
-        }
-    }
+    yCount = nearestIncrementCount(yValue, incrementIn);
 
     translationIncrementCount.setValue(yCount);
 

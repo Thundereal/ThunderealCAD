@@ -354,6 +354,23 @@ fc_add_gui_test(GuiOnViewLabelOverGeometry_tests_run onview-label-over-geometry.
 # keeps its value beside a missing edge; a selected handle lights on hover.
 fc_add_gui_test(GuiFilletDragBesideMissingEdge_tests_run fillet-drag-beside-missing-edge.py
                 --timeout 200)
+# A handle's drag is measured on its line (or about its axis) as it stood at
+# the drag's start: a recompute failing under it, the value written back
+# (entry 191) and the turn past the start (entry 170) no longer move what
+# the pointer is measured from. A Pad at two recompute speeds, a Revolution.
+fc_add_gui_test(GuiDragMeasuresThePointer_tests_run drag-measures-the-pointer.py
+                --timeout 500)
+# Entry 191: a drag into a radius that fails holds at the last that worked,
+# quick or slow -- not back to the drag's start, one failure -- and follows
+# the pointer again when it comes back.
+fc_add_gui_test(GuiFilletDragHoldsLastWorking_tests_run fillet-drag-holds-last-working.py
+                --timeout 300)
+# Entry 143 (the stop-sign cursor is a failing drag's signal): a recompute
+# failing under a handle's drag writes to the Report view but does not pop it
+# -- the pop took room from the 3D view and moved the model under the
+# pointer; it comes after the release if the error stands.
+fc_add_gui_test(GuiDragKeepsTheView_tests_run drag-keeps-the-view.py
+                --timeout 500)
 
 # Entry 202, the hands-on of 2026-10-21: the Group column second, the modes'
 # tool tips, group colours (automatic, picked, kept in GroupColors), a double

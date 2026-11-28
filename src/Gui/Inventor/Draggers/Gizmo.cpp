@@ -83,7 +83,9 @@
 #include "SoLinearDragger.h"
 #include "SoLinearDraggerGeometry.h"
 #include "SoRotationDragger.h"
+#include <Gui/DragInProgress.h>
 #include "SoRotationDraggerGeometry.h"
+#include "DragIncrement.h"
 
 using namespace Gui;
 
@@ -155,6 +157,22 @@ void Gizmo::setDraggerPlacement(const Base::Vector3d& pos, const Base::Vector3d&
     setDraggerPlacement(Base::convertTo<SbVec3f>(pos), Base::convertTo<SbVec3f>(dir));
 }
 
+void Gizmo::enterDragScope()
+{
+    if (!inDragScope) {
+        inDragScope = true;
+        DragInProgress::begin();
+    }
+}
+
+void Gizmo::leaveDragScope()
+{
+    if (inDragScope) {
+        inDragScope = false;
+        DragInProgress::end();
+    }
+}
+
 double Gizmo::reverseIfPast(double value)
 {
     if (!reverseCallback) {
@@ -166,6 +184,20 @@ double Gizmo::reverseIfPast(double value)
         reversedInDrag = past;
     }
     return reversedInDrag ? -value : value;
+}
+
+bool Gizmo::toggleTurn()
+{
+    if (!reverseCallback || !reverseCallback()) {
+        return false;
+    }
+    if (dragging) {
+        reversedInDrag = !reversedInDrag;
+    }
+    else if (replaceCallback) {
+        replaceCallback();
+    }
+    return true;
 }
 
 bool Gizmo::endReverse(bool cancelled)
@@ -773,10 +805,58 @@ void LinearGizmo::reverseDir()
 
 double LinearGizmo::getDragLength()
 {
-    double dragLength = dragger->translationIncrementCount.getValue()
-        * dragger->translationIncrement.getValue();
+    // the pointer on the line fixed at the drag's start; the dragger's own
+    // count only outside a drag
+    const std::optional<int> increments = pointerIncrements();
+    const int count = increments ? *increments : dragger->translationIncrementCount.getValue();
+    double dragLength = count * dragger->translationIncrement.getValue();
 
     return (dragLength - addFactor) / multFactor;
+}
+
+void LinearGizmo::startDragFrame()
+{
+    dragFrame.valid = false;
+    if (!dragger) {
+        return;
+    }
+    // The arrow's +y in world coordinates, and the world length of the
+    // dragger's unit along it; the starting point the dragger projected
+    // onto that axis as the drag began (SoLinearDragger::dragStart)
+    SbVec3f axis;
+    dragger->getLocalToWorldMatrix().multDirMatrix(SbVec3f(0.0F, 1.0F, 0.0F), axis);
+    const float unit = axis.length();
+    if (unit <= 0.0F) {
+        return;
+    }
+    dragFrame.axis = axis / unit;
+    dragFrame.unit = unit;
+    dragFrame.start = dragger->getWorldStartingPoint();
+    dragFrame.valid = true;
+}
+
+std::optional<int> LinearGizmo::pointerIncrements()
+{
+    if (!dragFrame.valid || !dragging || !dragger) {
+        return std::nullopt;
+    }
+    const SoEvent* event = dragger->getEvent();
+    if (!event) {
+        return std::nullopt;
+    }
+    // the view the pointer is in now; the line and the unit the drag's start's
+    SbLineProjector projector;
+    projector.setViewVolume(dragger->getViewVolume());
+    projector.setWorkingSpace(SbMatrix::identity());
+    projector.setLine(SbLine(dragFrame.start, dragFrame.start + dragFrame.axis));
+    const SbVec3f hit
+        = projector.project(event->getNormalizedPosition(dragger->getViewportRegion()));
+    const float along = (hit - dragFrame.start).dot(dragFrame.axis) / dragFrame.unit;
+    // the dragger's own rounding (SoLinearDragger::roundTranslation), so a
+    // drag whose writes all agree with the pointer ends where it did
+    const float increment = static_cast<float>(dragger->translationIncrement.getValue())
+        / dragger->autoScaleResult.getValue();
+    return nearestIncrementCount(along, increment);
 }
 
 void LinearGizmo::setDragLength(double dragLength)
@@ -879,8 +959,10 @@ void LinearGizmo::setHiddenInView(bool hidden)
 void LinearGizmo::draggingStarted()
 {
     initialValue = property->value().getValue();
+    startDragFrame();
     hasDragged = false;
     dragging = true;
+    enterDragScope();
     dragCancelled = false;
     reversedInDrag = false;
     pressedOn();
@@ -896,6 +978,7 @@ void LinearGizmo::draggingFinished()
 {
     if (dragCancelled) {
         dragging = false;
+        leaveDragScope();
         // put back at the cancel already; nothing to commit or activate
         dragCancelled = false;
         if (isDelayedUpdateEnabled()) {
@@ -909,6 +992,7 @@ void LinearGizmo::draggingFinished()
         setDragLength(property->value().getValue());
     }
     dragging = false;
+    leaveDragScope();
     if (isDelayedUpdateEnabled()) {
         property->blockSignals(false);
         property->valueChanged(property->value().getValue());
@@ -974,6 +1058,10 @@ void LinearGizmo::draggingContinued()
         value = snapToStep(value, baseStep * getCoarseLinearSnapMultiplier());
     }
 
+    // Held (OnViewValueSet), signed: the turn goes with the value
+    if (valueFilter) {
+        value = valueFilter(value);
+    }
     // Back past the start: the feature turns, and the value grows again
     value = reverseIfPast(value);
     value = std::clamp(value, property->minimum(), property->maximum());
@@ -1202,10 +1290,73 @@ void RotationGizmo::placeBelowLinearGizmo(LinearGizmo* gizmo)
 
 double RotationGizmo::getRotAngle()
 {
-    double rotAngle = dragger->rotationIncrementCount.getValue()
-        * dragger->rotationIncrement.getValue();
+    // the pointer about the axis fixed at the drag's start; the dragger's
+    // own count only outside a drag
+    const std::optional<int> increments = pointerIncrements();
+    const int count = increments ? *increments : dragger->rotationIncrementCount.getValue();
+    double rotAngle = count * dragger->rotationIncrement.getValue();
 
     return (rotAngle - addFactor) / multFactor;
+}
+
+void RotationGizmo::startDragFrame()
+{
+    dragFrame.valid = false;
+    if (!dragger) {
+        return;
+    }
+    // The dragger's centre and +z in world coordinates, and where the drag
+    // began from the axis (SoRotationDragger::dragStart put its starting
+    // point in the plane)
+    const SbMatrix toWorld = dragger->getLocalToWorldMatrix();
+    SbVec3f center;
+    toWorld.multVecMatrix(SbVec3f(0.0F, 0.0F, 0.0F), center);
+    SbVec3f axis;
+    toWorld.multDirMatrix(SbVec3f(0.0F, 0.0F, 1.0F), axis);
+    if (axis.normalize() <= 0.0F) {
+        return;
+    }
+    SbVec3f start = dragger->getWorldStartingPoint() - center;
+    start -= axis * start.dot(axis);
+    if (start.normalize() <= 0.0F) {
+        return;
+    }
+    dragFrame.center = center;
+    dragFrame.axis = axis;
+    dragFrame.start = start;
+    dragFrame.valid = true;
+}
+
+std::optional<int> RotationGizmo::pointerIncrements()
+{
+    if (!dragFrame.valid || !dragging || !dragger) {
+        return std::nullopt;
+    }
+    const SoEvent* event = dragger->getEvent();
+    if (!event) {
+        return std::nullopt;
+    }
+    // the view the pointer is in now; the plane the drag's start's
+    SbPlaneProjector projector;
+    projector.setViewVolume(dragger->getViewVolume());
+    projector.setWorkingSpace(SbMatrix::identity());
+    projector.setPlane(SbPlane(dragFrame.axis, dragFrame.center));
+    SbVec3f hit;
+    if (!projector.tryProject(event->getNormalizedPosition(dragger->getViewportRegion()), 0.0F,
+                              hit)) {
+        return std::nullopt;
+    }
+    SbVec3f now = hit - dragFrame.center;
+    now -= dragFrame.axis * now.dot(dragFrame.axis);
+    if (now.normalize() <= 0.0F) {
+        return std::nullopt;
+    }
+    // signed about the axis, as the dragger's own (its local +z)
+    const float radians = std::atan2(dragFrame.start.cross(now).dot(dragFrame.axis),
+                                     dragFrame.start.dot(now));
+    // the dragger's own rounding (SoRotationDragger::roundIncrement)
+    const auto increment = static_cast<float>(dragger->rotationIncrement.getValue());
+    return nearestIncrementCount(radians, increment);
 }
 
 void RotationGizmo::setRotAngle(double angle)
@@ -1228,9 +1379,11 @@ SoRotationDraggerContainer* RotationGizmo::getDraggerContainer()
 void RotationGizmo::draggingStarted()
 {
     initialValue = property->value().getValue();
+    startDragFrame();
     lastDragOffset = 0.0;
     hasDragged = false;
     dragging = true;
+    enterDragScope();
     dragCancelled = false;
     reversedInDrag = false;
     pressedOn();
@@ -1246,6 +1399,7 @@ void RotationGizmo::draggingFinished()
 {
     if (dragCancelled) {
         dragging = false;
+        leaveDragScope();
         dragCancelled = false;
         if (isDelayedUpdateEnabled()) {
             property->blockSignals(false);
@@ -1258,6 +1412,7 @@ void RotationGizmo::draggingFinished()
         setRotAngle(property->value().getValue());
     }
     dragging = false;
+    leaveDragScope();
     if (isDelayedUpdateEnabled()) {
         property->blockSignals(false);
         property->valueChanged(property->value().getValue());
@@ -1319,6 +1474,10 @@ void RotationGizmo::draggingContinued()
         value = snapToStep(value, getCoarseRotationSnapMultiplier());
     }
 
+    // Held (OnViewValueSet), signed: the turn goes with the angle
+    if (valueFilter) {
+        value = valueFilter(value);
+    }
     // Back past the start: the feature turns, and the angle grows again
     value = reverseIfPast(value);
     value = clampDragAngle(value, property->minimum(), property->maximum(), period);

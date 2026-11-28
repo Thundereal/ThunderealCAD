@@ -439,9 +439,29 @@ def run():
         # under xvfb on Linux. The scenarios want less than either: the nested
         # gesture puts two cells of the 200 minimum one over the other, 403
         # with the border, in a cell the first refusal's report has made shorter
-        if not check("one cell, at least 900 x 460, to start from",
-                     area() is not None and len(cells()) == 1
-                     and rects()[0].width() >= 900 and rects()[0].height() >= 460,
+        def roomy():
+            return (area() is not None and len(cells()) == 1
+                    and rects()[0].width() >= 900 and rects()[0].height() >= 460)
+
+        if area() is not None and len(cells()) == 1 and not roomy():
+            # Short still: the window as tall as the screen gives it (the Mac
+            # mini's 720-high screen gave a 1280x635 window, a cell of 311)
+            screen = mw.screen().availableGeometry()
+            mw.resize(max(1400, mw.width()), screen.height())
+            settle(1.0)
+            if bottom:
+                mw.resizeDocks(bottom, [1] * len(bottom), QtCore.Qt.Vertical)
+                settle(0.5)
+        if area() is not None and len(cells()) == 1 and not roomy():
+            # The 460 is real (above): on a screen that cannot give it the
+            # scenarios do not run, and say why -- a skip, not a failure
+            got = rects()[0]
+            note("SKIP the screen gives a cell of %d x %d (screen %d x %d); the nested "
+                 "frames need 900 x 460" % (got.width(), got.height(),
+                                             mw.screen().availableGeometry().width(),
+                                             mw.screen().availableGeometry().height()))
+            return
+        if not check("one cell, at least 900 x 460, to start from", roomy(),
                      show(rects()) if area() else None):
             return
         default_scenario()

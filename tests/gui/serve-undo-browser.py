@@ -55,6 +55,26 @@ TOKENS = {"alice": "undo-browser-alice", "bob": "undo-browser-bob"}
 state = {"done": False}
 
 
+_MADE_TEMP = []
+
+
+def made_temp(*args, **kwargs):
+    """tempfile.mkdtemp(), the folder removed as the script finishes
+    (remove_made_temp()): left in the run's temporary folder otherwise, by
+    every run that drives the browser (the mini's browser run, 2026-11-30)"""
+    path = tempfile.mkdtemp(*args, **kwargs)
+    _MADE_TEMP.append(path)
+    return path
+
+
+def remove_made_temp():
+    import shutil
+
+    for path in _MADE_TEMP:
+        shutil.rmtree(path, ignore_errors=True)
+    del _MADE_TEMP[:]
+
+
 def note(msg):
     with open(RESULT, "a") as f:
         f.write(str(msg) + "\n")
@@ -187,7 +207,7 @@ def build():
         doc.addObject("Part::Box", "Box")
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-undo-browser-"), "u.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-undo-browser-"), "u.FCStd"))
         port = free_port()
         if not check("the document is served headless", FreeCADGui.serveDocument(doc, port)):
             return finish()
@@ -274,6 +294,7 @@ def finish():
     if "log" in state:
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
             "TransactionLog", state["log"])
+    remove_made_temp()
     note("DONE")
     QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
 

@@ -2352,8 +2352,18 @@ class TestWorkerRecompute(unittest.TestCase):
         Both ways are tried with a start given (Workers/WeighStartSeconds, a
         test's) rather than the one this box measured: a loaded box's later
         starts ran past a margin read from its first, and the verdict
-        flipped (dwin, the runtime profile, "Split 1 != 2"). That the split
-        weighs the measured start when none is given is checked last."""
+        flipped (dwin, the runtime profile, "Split 1 != 2"). And by margins
+        no box's timing reaches: the saving the split weighs is what the
+        pool estimates at that recompute, from the objects' measured times,
+        not the one measured first, and a loaded box's longer times move it
+        past a margin of a share of the first. Not paid: a start of 1e6 s.
+        Paid: a start
+        of 1e-3 s against a saving of at least the shorter chain's 1.5 s
+        sleep. What is asserted of the paid one is the split decided and a
+        worker started for it -- not that the worker came up in time, a real
+        start against a real 2 s job (dwin, b8: "Split 1 != 2", the parts
+        run one after the other). That the split weighs the measured start
+        when none is given is checked last."""
         base, left, right, tails = self.splitChains()
         group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
         # what the split saves, measured with two standing
@@ -2361,7 +2371,8 @@ class TestWorkerRecompute(unittest.TestCase):
         info = self.byWorker()
         self.assertEqual((info["Split"], info["SplitWorkers"]), (1, 2), info)
         self.assertEqual(info["SplitStartWeighed"], 0.0, info)
-        saving = info["SplitSaving"]
+        # the premise of the margins below: the shorter chain's sleep saved
+        self.assertGreater(info["SplitSaving"], 1.0, info)
         split = info["Split"]
 
         def one_standing(value):
@@ -2376,12 +2387,11 @@ class TestWorkerRecompute(unittest.TestCase):
         self.addCleanup(group.RemFloat, "SplitSeconds")
         self.addCleanup(group.RemFloat, "WeighStartSeconds")
         one_standing(3)
-        # a start given: a share of the saving, so both ways below hold by a
-        # margin of the saving's own size, whatever this box's starts take
-        start = saving * 0.3
+        # it saves enough to split, not enough to pay a worker's start: one
+        # no saving pays
+        start = 1e6
         group.SetFloat("WeighStartSeconds", start)
-        # it saves enough to split, not enough to pay a worker's start
-        group.SetFloat("SplitSeconds", saving - start / 2)
+        group.SetFloat("SplitSeconds", 0.05)
         base.Input = 4
         info = self.byWorker()
         self.assertEqual(info["SplitWorkers"], 1, info)
@@ -2389,14 +2399,32 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertAlmostEqual(info["SplitStartWeighed"], start, places=6, msg=info)
         self.assertEqual(left.MadeBy, right.MadeBy)
         self.assertEqual((left.Result, right.Result), (16, 16))
-        # it saves enough to pay it: split, the pool growing for it
-        group.SetFloat("SplitSeconds", max(0.05, (saving - start) / 2))
+        # it saves enough to pay it: split, the pool growing for it -- a
+        # start any saving pays (the chains sleep 2.0 and 1.5 s)
+        start = 1e-3
+        group.SetFloat("WeighStartSeconds", start)
+        spawned = self.pool.info()["Spawned"]
         base.Input = 5
         info = self.byWorker()
+        self.assertGreater(info["SplitSaving"], 1.0, info)
+        self.assertAlmostEqual(info["SplitStartWeighed"], start, places=6, msg=info)
+        # The verdict: split over a second worker, and one started for it
         self.assertEqual(info["SplitWorkers"], 2, info)
-        self.assertEqual(info["Split"], split + 1, info)
-        self.assertNotEqual(left.MadeBy, right.MadeBy)
+        self.assertEqual(len(info["SplitObjects"]), 2, info)
+        self.assertGreater(self.pool.info()["Spawned"], spawned, self.pool.info())
         self.assertEqual((left.Result, right.Result), (20, 20))
+        # Whether that worker came up before the first part's 2 s were done
+        # is this box's: late, the first part's worker took the second part
+        # after it, the parts ran one after the other, and the split is not
+        # counted (WorkerRecompute, "ran one part after another") -- dwin,
+        # b8, a loaded run: SplitWorkers 2, the second part queued 2.07 s,
+        # Split not counted. Asserted only where they ran side by side.
+        if info["Split"] == split + 1:
+            self.assertNotEqual(left.MadeBy, right.MadeBy)
+        else:
+            self.assertEqual(info["Split"], split, info)
+            print("the started worker came up after the first part was done: the parts "
+                  "ran one after the other, the split not counted (this box's timing)")
         # none given: the start weighed is the one the pool measured (the
         # verdict not asserted -- it is this box's)
         group.RemFloat("WeighStartSeconds")

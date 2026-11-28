@@ -641,7 +641,7 @@ class TestWorkerPool(unittest.TestCase):
         text = done.stdout.decode("utf-8", "replace")
         lines = [l for l in text.splitlines() if l.startswith("RESULT ")]
         self.assertTrue(lines, (done.returncode, text[-2000:], done.stderr[-2000:]))
-        out = json.loads(lines[-1][len("RESULT "):])
+        out = json.loads(lines[-1][len("RESULT ") :])
         # the process did run under the deep folder
         self.assertEqual(os.path.realpath(out["Temp"]), os.path.realpath(deep), out)
         self.assertGreater(len(out["Temp"]), 107, out)

@@ -554,8 +554,14 @@ class TestWorkerPool(unittest.TestCase):
             self.assertTrue(out["Up"], out)
             self.assertEqual(out["Boots"], 1, out)
             waited[boot] = out["Waited"]
-        self.assertLess(waited[True], 0.3, waited)
+        # The relation that matters, not a clock's: the guest already up is
+        # much quicker to its first job than one booted for it -- a third of
+        # the boot at most. On a box where every file open is slow an
+        # absolute 0.3 s failed (dwin, Windows, the runtime profile:
+        # {True: 0.359, False: 2.350}); the boot taking longer than that is
+        # the premise, and a slow box only adds to it
         self.assertGreater(waited[False], 0.3, waited)
+        self.assertLess(waited[True], waited[False] / 3.0, waited)
 
     def standing(self, guest=False):
         """The standing worker (docs/WorkerProcess.md sec 69), once it said

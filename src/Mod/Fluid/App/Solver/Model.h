@@ -197,6 +197,15 @@ FluidExport int slidePatch(const Model& model);
 // Whether the domain has any.
 FluidExport bool anySlide(const Model& model);
 
+// The walls a force is asked of, each once, in the order its monitors
+// first ask, as their places in the model's walls.
+FluidExport std::vector<int> forcedWalls(const Model& model);
+
+// The patch of the domain's triangles that are of one of them, by its
+// place in forcedWalls: they follow the patch the fluid slides along. A
+// wall no force is asked of stays in patch 0 with the rest.
+FluidExport int forcedPatch(const Model& model, std::size_t which);
+
 // The walls that move in a run, the fluid's own and the driven ones, as
 // their places in the model's walls.
 FluidExport std::vector<std::size_t> freeWalls(const Model& model);

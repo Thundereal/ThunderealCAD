@@ -564,6 +564,7 @@ Solver::Model Study::buildModel() const
         const App::DocumentObject* part;
     };
     std::vector<Asked> forces;
+    const int pushedMark = 1 << 20;
     Base::BoundBox3d space;
     double smallest = 0.0;
     for (auto* wall : Walls.getValues()) {
@@ -738,6 +739,18 @@ Solver::Model Study::buildModel() const
             }
         }
         std::vector<bool> slidOnto(slid.size(), false);
+        // The walls a force is asked of: the space's faces that are theirs
+        // are marked with the wall's place over this, and given their
+        // patches once the monitors know their walls
+        std::vector<std::size_t> pushed;
+        for (const auto& asked : forces) {
+            for (std::size_t k = 0; k < walls.size(); ++k) {
+                if (walls[k].source == asked.part
+                    && std::ranges::find(pushed, k) == pushed.end()) {
+                    pushed.push_back(k);
+                }
+            }
+        }
         for (int pass = 0; pass < 2; ++pass) {
             const double deflection = deflectionOf(smallestOf(spaces));
             model.domain = Solver::Surface {};
@@ -766,6 +779,7 @@ Solver::Model Study::buildModel() const
                             break;
                         }
                     }
+                    bool isSlid = false;
                     for (std::size_t k = 0; k < slid.size() && !isCrossed; ++k) {
                         BRepExtrema_DistShapeShape gap(probe, slid[k]);
                         if (gap.IsDone() && gap.Value() < 1.0e-6) {
@@ -773,6 +787,18 @@ Solver::Model Study::buildModel() const
                                 surfaces[i].patches[t] = static_cast<int>(crossed.size()) + 1;
                             }
                             slidOnto[k] = true;
+                            isSlid = true;
+                            break;
+                        }
+                    }
+                    // the point is of a flat piece of the face: on a round
+                    // wall it is off the wall by what the pieces are
+                    for (std::size_t k = 0; k < pushed.size() && !isCrossed && !isSlid; ++k) {
+                        BRepExtrema_DistShapeShape gap(probe, walls[pushed[k]].shape.getShape());
+                        if (gap.IsDone() && gap.Value() < 1.5 * deflection + 1.0e-6) {
+                            for (std::size_t t = from; t < surfaces[i].triangles.size(); ++t) {
+                                surfaces[i].patches[t] = pushedMark + static_cast<int>(pushed[k]);
+                            }
                             break;
                         }
                     }
@@ -849,6 +875,19 @@ Solver::Model Study::buildModel() const
             if (monitor.source == sourceOf(asked.source, getDocument())) {
                 monitor.wall = found;
             }
+        }
+    }
+    // the faces marked as a pushed wall's, to that wall's patch: after the
+    // openings' and the slid faces', as Solver::forcedPatch has them once
+    // the model has its openings
+    const std::vector<int> forced = Solver::forcedWalls(model);
+    const int afterSlides = static_cast<int>(inlets.size() + outlets.size()) + 2;
+    for (auto& patch : model.domain.patches) {
+        if (patch >= pushedMark) {
+            const auto which = std::ranges::find(forced, patch - pushedMark) - forced.begin();
+            patch = static_cast<std::size_t>(which) < forced.size()
+                ? afterSlides + static_cast<int>(which)
+                : 0;
         }
     }
     for (const auto& fed : inlets) {

@@ -489,23 +489,56 @@ private:
         }
     }
 
-    // A steady flow's pressure monitors, a row a step: the solver's
-    // pressure is over the density.
+    // The monitors of a fluid filling its space, a row a step of the
+    // solver: the pressures -- the solver's are over the density -- and
+    // the forces on the walls asked of, each along its monitor's way. The
+    // tables are written together, so their rows go together; the last is
+    // left while the solver runs -- it may be half written.
     void emitProbes(FrameSink& sink, bool finished)
     {
         if (model.monitors.empty()) {
             return;
         }
-        const auto rows = OpenFoam::readTable(readFile(folder / "postProcessing/pressure/0/p"));
-        const std::size_t ready = finished || rows.empty() ? rows.size() : rows.size() - 1;
+        bool anyPressure = false;
+        for (const auto& monitor : model.monitors) {
+            anyPressure = anyPressure || monitor.kind == MonitorKind::Pressure;
+        }
+        std::vector<std::vector<double>> pressures;
+        if (anyPressure) {
+            pressures = OpenFoam::readTable(readFile(folder / "postProcessing/pressure/0/p"));
+        }
+        std::vector<std::vector<std::vector<double>>> forces;
+        for (const auto& name : made.forces) {
+            forces.push_back(OpenFoam::readTable(
+                readFile(folder / "postProcessing" / name / "0" / "force.dat")));
+        }
+        std::size_t rows = anyPressure ? pressures.size() : forces.front().size();
+        for (const auto& table : forces) {
+            rows = std::min(rows, table.size());
+        }
+        if (!finished && rows > 0) {
+            --rows;
+        }
+        const std::vector<int> forced = forcedWalls(model);
         const double nan = std::numeric_limits<double>::quiet_NaN();
-        for (; sampled < ready; ++sampled) {
-            const auto& row = rows[sampled];
+        for (; sampled < rows; ++sampled) {
             std::vector<double> values;
-            for (std::size_t m = 0; m < model.monitors.size(); ++m) {
-                values.push_back(m + 1 < row.size() ? row[m + 1] * liquid.density : nan);
+            std::size_t p = 0;
+            for (const auto& monitor : model.monitors) {
+                if (monitor.kind == MonitorKind::Pressure) {
+                    const auto& row = pressures[sampled];
+                    const std::size_t column = 1 + p++;
+                    values.push_back(column < row.size() ? row[column] * liquid.density : nan);
+                    continue;
+                }
+                const auto which = static_cast<std::size_t>(
+                    std::ranges::find(forced, monitor.wall) - forced.begin());
+                values.push_back(which < forces.size()
+                                     ? OpenFoam::forceAlong(forces[which][sampled],
+                                                            monitor.direction)
+                                     : nan);
             }
-            sink.sample(row.front(), values);
+            sink.sample((anyPressure ? pressures : forces.front())[sampled].front(), values);
         }
     }
 
@@ -596,6 +629,7 @@ private:
                 takeInside(frame, {});
                 OpenFoam::readWallUnits(
                     readFile(folder / "postProcessing" / "yPlus" / "0" / "yPlus.dat"),
+                    made.wallAreas,
                     frame.wallUnits);
             }
             sink.frame(frame);
@@ -778,6 +812,8 @@ Capabilities OpenFoamBackend::capabilities() const
     can.freeSurface = true;
     can.steady = true;
     can.unsteady = true;
+    // of a fluid filling its space; under a free surface the case says no
+    can.forces = true;
     can.inProcess = false;
     return can;
 }

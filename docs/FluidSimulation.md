@@ -2633,3 +2633,85 @@ wall is cut wherever the grid falls on it; the faces between cells, with
 every case measured again, would be the cleaner mesh. The step's warning
 stays for meshes this does not reach: a small cell at a slanted or round
 wall.
+
+### 14.14 The fluid's force on a part of a filled space (2026-11-28)
+
+A Force Monitor (sec 12.8) was the particle solver's alone; a steady
+flow's case refused it. Now a fluid filling its space, steady or through
+time, reports it on OpenFOAM.
+
+How:
+
+- **The part's wall is a patch of its own.** The solver sums a force
+  over a patch, and all the walls were one. `Study::buildModel` marks
+  the space's faces that lie on a part a force is asked of -- neither an
+  opening's nor slid along -- and gives them the patch
+  `Solver::forcedPatch(model, j)`, after the slid faces', for the j-th
+  of `Solver::forcedWalls(model)` (each wall once, as first asked). A
+  face is told to be the part's by a point of its largest flat piece
+  being on the part: on a round wall that point is off it by what the
+  pieces are, so the test allows one and a half of that.
+- **The case** (`OpenFoamCase.cpp`) writes each as `forced<j>.stl`, a
+  wall for the mesher and the fields (their walls are every patch not
+  named), and a `forces` function object `force<j>` at every step, told
+  the density: the solver's pressure is over it, and the table
+  (`postProcessing/force<j>/0/force.dat`) is then in newtons.
+  `Case::forces` names them.
+- **The backend** takes a row a step from each table with the pressure
+  probes' and gives a monitor the force along its direction
+  (`OpenFoam::forceAlong`). A steady flow's values are a step each; the
+  last is the settled one.
+- **The wall units** of a turbulent flow (sec 14.6) are now of a wall in
+  pieces: the least, the most, and the mean by each piece's area
+  (`Case::wallAreas`, `readWallUnits` with them).
+- `Capabilities::forces` is the backend's, not an analysis's: under a
+  free surface the case says "the force on a part is not reported of a
+  fluid under a free surface". A part the fluid touches nothing of is
+  refused too.
+- `buildModel()["Domain"]["Forced"]` has what the fluid touches of each
+  such wall, m^2; `["Areas"][0]` is the rest of the walls.
+
+Measured:
+
+- **The pipe of sec 14.4** (Reynolds 10): the fluid drags it by the
+  pressure it loses over its face, less a third of rho U^2 over the face
+  that its motion takes going from one speed all over to a parabola:
+  0.02633 N. The monitor on the tube: 0.02648 N, 0.5% over. Across the
+  pipe 3e-10 N.
+- **The turbulent pipe of sec 14.6** (Reynolds 30000): 0.2415 N, 0.94 of
+  the pressure lost over the face (0.2562 N); the rest is what a
+  turbulent profile's momentum takes, some 2% of rho U^2 over the face
+  (0.014 N). Its friction factor is 0.984 of Haaland's and its wall
+  units (25 to 80, mean 53) as before the wall was in pieces.
+- **The cylinder of sec 14.11** (Reynolds 100, 1 mm cells), over 1/2 rho
+  U^2 and the cylinder's face:
+
+| Channel | Drag, mean | Its waver | Lift, each way | Strouhal number, lift | from the fluid behind |
+|---|---|---|---|---|---|
+| 80 high, 40 before, 100 s | 1.56 | 0.04 | 0.44 | 0.179 (6 periods) | 0.179 |
+| 160 high, 80 before, 160 s | 1.42 | 0.03 | 0.41 | 0.168 (10 periods) | 0.168 |
+
+  The lift's period is the eddies'; the drag wavers at half that period
+  (2.85 s against 5.60) once settled -- at 64 s, where the test ends, it
+  does not yet, and the test does not ask it. The long channel's 0.168
+  is of 160 s; sec 14.13's 0.166 was of 100 s and 7 periods.
+- **Against others' computations** of an open stream at this Reynolds
+  number -- Braza 1.364 and 0.25 each way, Liu 1.35 and 0.339, Ding
+  1.325 and 0.28, Strouhal 0.16 to 0.165, as tabled in arXiv 2010.01702
+  by a search's account, none of them read -- the long channel is 4 to
+  7% over in drag and a fifth to two thirds over in lift. Not run: finer
+  cells, to see whether the lift comes down; the cylinder is 10 cells
+  across and cut by a square grid.
+
+Tests: `OpenFoamCase.theForceOnAPartOfAFilledSpace`,
+`theForcesReadBack`, `theWallUnitsOfAWallInPieces`;
+`TestOpenFoamPipe.test_the_fluid_drags_the_pipe_by_the_pressure_it_loses`
+(to 1.5%); the turbulent pipe's test asks 0.90 to 1.0 of the pressure
+lost; `TestOpenFoamShedding` asks a drag coefficient of 1.4 to 1.65, a
+lift over 0.3 each way about nothing, and the lift's period within 5% of
+the eddies'; `TestInlets.test_a_backend_that_has_none_says_so` now has
+OpenFOAM refuse the force under a free surface by its case.
+
+Open: the torque, and the pressure's and the friction's shares (the
+solver writes both); a chart of a monitor in the panel; the force under
+a free surface; a coefficient worked out by the study.

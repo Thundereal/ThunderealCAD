@@ -524,6 +524,132 @@ TEST(OpenFoamCase, theWallUnitsReadBack)
     EXPECT_EQ(kept, (std::array<double, 3> {1.0, 2.0, 3.0}));
 }
 
+TEST(OpenFoamCase, theWallUnitsOfAWallInPieces)
+{
+    // a wall a force is asked of is a patch of its own: the wall units are
+    // of all the wall, each piece counted by its area
+    const std::string text = "# y+ ()\n# Time \tpatch \tmin \tmax \taverage\n"
+                             "90 \twall\t1 \t2 \t1.5\n90 \tforced0\t1 \t2 \t1.5\n"
+                             "184 \tinlet0\t1 \t2 \t1.5\n"
+                             "184 \twall\t10 \t100 \t40\n"
+                             "184 \tforced0\t5 \t60 \t20\n";
+    std::array<double, 3> units {};
+    ASSERT_TRUE(readWallUnits(text, {{"wall", 3.0}, {"forced0", 1.0}}, units));
+    EXPECT_NEAR(units[0], 5.0, 1e-12);
+    EXPECT_NEAR(units[1], 100.0, 1e-12);
+    EXPECT_NEAR(units[2], 35.0, 1e-12);
+    // a piece the table has nothing of is left out
+    ASSERT_TRUE(readWallUnits(text, {{"wall", 3.0}, {"forced1", 1.0}}, units));
+    EXPECT_NEAR(units[2], 40.0, 1e-12);
+    std::array<double, 3> kept {1.0, 2.0, 3.0};
+    EXPECT_FALSE(readWallUnits(text, {{"forced1", 1.0}}, kept));
+    EXPECT_EQ(kept, (std::array<double, 3> {1.0, 2.0, 3.0}));
+}
+
+TEST(OpenFoamCase, theForceOnAPartOfAFilledSpace)
+{
+    Model model = ductModel();
+    model.walls.push_back({"Duct", boxSurface({0.0, 0.0, -0.001}, {0.1, 0.01, 0.0}), {}, {}});
+    model.walls.push_back({"Lid", boxSurface({0.0, 0.0, 0.01}, {0.1, 0.01, 0.011}), {}, {}});
+    EXPECT_TRUE(forcedWalls(model).empty());
+    Monitor drag {"Drag", MonitorKind::Force, {}};
+    drag.wall = 1;
+    drag.direction = {1.0, 0.0, 0.0};
+    Monitor lift = drag;
+    lift.source = "Lift";
+    lift.direction = {0.0, 0.0, 1.0};
+    Monitor other = drag;
+    other.source = "Other";
+    other.wall = 0;
+    // between the pressures: the monitors keep their order
+    model.monitors.insert(model.monitors.begin() + 1, drag);
+    model.monitors.push_back(lift);
+    model.monitors.push_back(other);
+    // the walls a force is asked of, each once, as first asked
+    EXPECT_EQ(forcedWalls(model), (std::vector<int> {1, 0}));
+    // their patches follow the one the fluid slides along
+    EXPECT_EQ(forcedPatch(model, 0), slidePatch(model) + 1);
+    EXPECT_EQ(forcedPatch(model, 1), slidePatch(model) + 2);
+    // the space's floor (z 0) is the duct's, its roof the lid's
+    model.domain.patches[0] = model.domain.patches[1] = forcedPatch(model, 1);
+    model.domain.patches[2] = model.domain.patches[3] = forcedPatch(model, 0);
+    Case made;
+    std::string why;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_EQ(made.forces, (std::vector<std::string> {"force0", "force1"}));
+    for (const char* name : {"wall", "forced0", "forced1", "inlet0", "outlet0"}) {
+        EXPECT_TRUE(made.files.contains(std::string("constant/triSurface/") + name + ".stl"))
+            << name;
+    }
+    // each a wall the mesher draws onto, and the fluid holds to
+    const std::string& snappy = made.files["system/snappyHexMeshDict"];
+    EXPECT_TRUE(has(snappy, "forced0 { level (0 0); patchInfo { type wall; } }"));
+    EXPECT_TRUE(has(snappy, "forced1 { level (0 0); patchInfo { type wall; } }"));
+    EXPECT_TRUE(has(snappy, "inlet0 { level (0 0); patchInfo { type patch; } }"));
+    EXPECT_TRUE(has(made.files["0/U"], "\".*\" { type noSlip; }"));
+    const std::string& control = made.files["system/controlDict"];
+    // the force at every step, in newtons: the solver's pressure is over
+    // the density
+    EXPECT_TRUE(has(control,
+                    "    force0\n    {\n        type forces;\n        libs (forces);\n"
+                    "        writeControl timeStep;\n        writeInterval 1;\n"
+                    "        patches (forced0);\n        rho rhoInf;\n        rhoInf 1000;\n"
+                    "        CofR (0 0 0);\n        log no;\n    }\n"));
+    EXPECT_TRUE(has(control, "        patches (forced1);\n"));
+    EXPECT_FALSE(has(control, "force2"));
+    // its pressure drawn with the rest, and no opening's tables of it
+    EXPECT_TRUE(has(control, "forced0 { type patch; patches (forced0); interpolate true; }"));
+    EXPECT_FALSE(has(control, "forced0P"));
+    EXPECT_FALSE(has(control, "forced0Q"));
+    // the pressure's points are the pressure monitors' alone
+    EXPECT_TRUE(has(control, "probeLocations ( (0.04 0.005 0.005) (0.09 0.005 0.005) );"));
+    // what each piece of the wall is of it
+    ASSERT_EQ(made.wallAreas.size(), 3U);
+    EXPECT_NEAR(made.wallAreas["wall"], 0.002, 1e-12);
+    EXPECT_NEAR(made.wallAreas["forced0"], 0.001, 1e-12);
+    EXPECT_NEAR(made.wallAreas["forced1"], 0.001, 1e-12);
+
+    // a part the fluid touches nothing of
+    model.domain.patches[0] = model.domain.patches[1] = 0;
+    EXPECT_FALSE(makeCase(model, {}, made, why));
+    EXPECT_TRUE(has(why, "touches nothing of"));
+    EXPECT_TRUE(has(why, "Other"));
+
+    // with none asked, the case is as it was
+    ASSERT_TRUE(makeCase(ductModel(), {}, made, why)) << why;
+    EXPECT_TRUE(made.forces.empty());
+    EXPECT_FALSE(has(made.files["system/controlDict"], "type forces;"));
+    EXPECT_EQ(made.wallAreas.size(), 1U);
+
+    // under a free surface it is not reported yet
+    Model dam = damModel();
+    Monitor push {"Push", MonitorKind::Force, {}};
+    push.wall = 0;
+    push.direction = {0.0, 0.0, -1.0};
+    dam.monitors.push_back(push);
+    EXPECT_FALSE(makeCase(dam, {}, made, why));
+    EXPECT_TRUE(has(why, "force"));
+}
+
+TEST(OpenFoamCase, theForcesReadBack)
+{
+    // as the solver writes them: the time, the force, and what of it is
+    // the pressure's and the friction's
+    const std::string text =
+        "# Force\n# CofR                : (0 0 0)\n#\n"
+        "# Time            \ttotal_x         \ttotal_y         \ttotal_z         "
+        "\tpressure_x      \tpressure_y      \tpressure_z      "
+        "\tviscous_x       \tviscous_y       \tviscous_z       \n"
+        "1               \t3.0e-01\t-4.0e-01\t1.2e+00\t1e-01\t0\t1\t2e-01\t-4e-01\t2e-01\n"
+        "2               \t6.0e-01\t-8.0e-01\t2.4e+00\t1e-01\t0\t1\t2e-01\t-4e-01\t2e-01\n";
+    const auto rows = readTable(text);
+    ASSERT_EQ(rows.size(), 2U);
+    EXPECT_NEAR(forceAlong(rows[0], {1.0, 0.0, 0.0}), 0.3, 1e-12);
+    EXPECT_NEAR(forceAlong(rows[1], {0.0, 0.6, 0.8}), -0.48 + 1.92, 1e-12);
+    // a row cut short
+    EXPECT_TRUE(std::isnan(forceAlong({1.0, 0.3, -0.4}, {1.0, 0.0, 0.0})));
+}
+
 TEST(OpenFoamCase, whatCannotBeASteadyFlow)
 {
     Case made;

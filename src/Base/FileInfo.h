@@ -186,6 +186,10 @@ public:
     //@{
     /// Get a unique File Name in the given or (if 0) in the temp path
     static std::string getTempFileName(const char* FileName = nullptr, const char* path = nullptr);
+    /// How many names this thread's last getTempFileName() call tried before
+    /// one was free: on Windows the names it made itself; elsewhere 1, as
+    /// mkstemp counts its own. For tests
+    static int getTempFileNameTries();
     /// Get the path to the dir which is considered to temp files
     static const std::string& getTempPath();
     /// Convert from filesystem path to string
@@ -197,6 +201,9 @@ public:
 private:
     std::string FileName;
     bool AutoDelete{false};
+
+private:
+    static int& tempFileNameTries();
 };
 
 }  // namespace Base

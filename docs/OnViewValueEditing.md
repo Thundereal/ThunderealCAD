@@ -1031,6 +1031,31 @@ refusal is gone. Seen in fillet-undo-steps-in-view.py: a drag 1 -> 0.5,
 then one far past zero -- "0.00 mm failed, back to 0.5" in the log three
 times, the radius 0.5, the fillet valid, the drag one undo step.
 
+WITH ITS TURN (notes' call, 2026-11-29): what goes back is the last
+working STATE, the value and the turn together. A drag past a value's
+start turns the feature (entry 170, `Gizmo::reverseIfPast`), and a Pad's
+arrow walked a pixel at a time over its start wrote 0.0 turned; the
+failure gave back the last working length, 0.1, and left the turn on --
+0.1 the other way, a shape that had never recomputed as working (valid
+there by luck; on a feature whose two ways differ it need not be). The
+set keeps the last working state signed as the drag goes, negative where
+the drag had turned the feature, and the gizmo's value filter (the hold,
+`heldDragValue`) is handed the signed value before the turn is taken from
+it. A failed recompute puts the turn back (`Gizmo::toggleTurn`) with the
+length. No gizmo writes more than its value and that turn per move
+(checked: Pad/Pocket, Revolution/Groove, Hole, Helix, Draft, Thickness
+have the turn; the dress-ups and the rest write their value only).
+
+What the user sees at a failing zero: the pad held at 0.1 the way it was,
+the stop-sign cursor (entry 143); the pointer on into the turned lengths
+and the turn is taken where they work. A move over the start ends the
+hold -- the value there is a new one, the other way, and is tried; if it
+fails too it goes back again, turn and all. A drag that never turns is
+held as before, while the pointer stays past the value that failed.
+Tested: `drag-measures-the-pointer.py`, "a Pad walked a pixel at a time
+over its start" (the coarse snap off for it: snapped to 0.5 a turned -0.0
+is written 0, unturned).
+
 ### 9.6 Order of work
 
 1. See it: a served fillet edit in Chrome on this box, dragged with the

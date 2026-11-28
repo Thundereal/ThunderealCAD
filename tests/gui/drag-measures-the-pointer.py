@@ -214,10 +214,19 @@ def one_speed(sides):
         failed = 0
         zeros = 0
         writes = []
+        # the last working state, and what it was when a recompute failed
+        good = None
+        at_failure = None
 
         def slotRecomputedObject(self, obj):
-            if obj.Name == "Pad" and not obj.isValid():
+            if obj.Name != "Pad":
+                return
+            if not obj.isValid():
                 Watch.failed += 1
+                if Watch.at_failure is None:
+                    Watch.at_failure = Watch.good
+            else:
+                Watch.good = (obj.Reversed, round(obj.Length.Value, 6))
 
         def slotChangedObject(self, obj, prop):
             if obj.Name == "Pad" and prop == "Length" and obj.Length.Value == 0.0:
@@ -248,6 +257,16 @@ def one_speed(sides):
             if crossed is None and want <= 0.0:
                 crossed = k
                 rested = rest_for_failure(watch)
+                if rested:
+                    # The write back of the failed recompute and its own
+                    # recompute: the pad back at its last working STATE, the
+                    # turn with the length (notes' call, 2026-11-29: the hold
+                    # gave the length back turned, a shape never working)
+                    pump(40)
+                    held = (pad.Reversed, round(pad.Length.Value, 6))
+                    check("%s: at the failing value, held at the last working state, "
+                          "its turn too" % what, held == Watch.at_failure,
+                          ("held", held, "last working", Watch.at_failure))
             if crossed is not None and k == crossed + 1:
                 # The move after the failing one: the pad may still be at the
                 # last working value it went back to (entry 191), its turn
@@ -275,6 +294,10 @@ def one_speed(sides):
          % (what, pad.Reversed, pad.Length.Value, Watch.failed))
     crossing_checks(what, rested, Watch.failed, Watch.zeros, pad.Reversed, pad.Length.Value,
                     STEP * MOVES - START, 0.051)
+    # past the failing value the drag goes on into the lengths that work
+    # turned, and takes the turn
+    check("%s: past the failing value, the turn taken where the turned lengths work" % what,
+          pad.Reversed and pad.isValid(), (pad.Reversed, pad.Length.Value, pad.State))
     check("%s: the move after the crossing did not jump out past the pointer" % what,
           not jumped, jumped)
     check("%s: from the next move on every move wrote the value the pointer is at" % what,
@@ -282,6 +305,154 @@ def one_speed(sides):
     check("%s: it ended Reversed, at the pointer's length 5" % what,
           bool(pad.Reversed) and abs(pad.Length.Value - 5.0) < 0.051,
           (pad.Reversed, pad.Length.Value))
+    gdoc.resetEdit()
+    pump(40)
+    FreeCAD.closeDocument(DOC)
+    pump(20)
+
+
+def zoom_onto_axis(px_per_mm=22.0, centre=(5.0, 5.0, 2.0)):
+    """The view zoomed in on the pad's axis, a millimetre of it at least
+    `px_per_mm` pixels: a pixel a twentieth of a millimetre or so, finer
+    than the 0.1 steps a drag writes here, so a walk a pixel at a time
+    over the start meets each of its values (the mini, 2026-11-29).
+    The drag's 10 mm still fit the view."""
+    from pivy import coin
+
+    a = view().getPointOnViewport(FreeCAD.Vector(5, 5, 0))
+    b = view().getPointOnViewport(FreeCAD.Vector(5, 5, 1))
+    have = math.hypot(b[0] - a[0], b[1] - a[1])
+    cam = view().getCameraNode()
+    if have > 0 and have < px_per_mm:
+        cam.scaleHeight(have / px_per_mm)
+    # centred on the axis, the camera looking where it did
+    way = cam.orientation.getValue().multVec(coin.SbVec3f(0, 0, -1))
+    far = cam.focalDistance.getValue()
+    cam.position.setValue(centre[0] - way[0] * far, centre[1] - way[1] * far,
+                          centre[2] - way[2] * far)
+    pump(30)
+
+
+def turn_held_at_the_start():
+    """The trace's case (the mini, 2026-11-29): a Pad's arrow walked a pixel
+    at a time over its start, the drag writing 0.1 steps -- the pixel just
+    past it writes 0.0 TURNED, which fails. The hold gave back the last
+    working length and left the turn on: 0.1 turned, a shape that never
+    recomputed as working. Now the last working state comes back whole --
+    0.1, not turned -- and the drag, over the start, takes the turn where
+    the turned lengths work.
+
+    The coarse snap off for it (Gui/Gizmos EnableCoarseSnap, put back after):
+    snapped to 0.5 a turned -0.0 is written 0, unturned, and the turn's
+    restore is not met."""
+    gizmos = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Gui/Gizmos")
+    coarse = gizmos.GetBool("EnableCoarseSnap", True)
+    gizmos.SetBool("EnableCoarseSnap", False)
+    try:
+        _turn_held_at_the_start()
+    finally:
+        gizmos.SetBool("EnableCoarseSnap", coarse)
+
+
+def _turn_held_at_the_start():
+    doc = FreeCAD.newDocument(DOC)
+    body = doc.addObject("PartDesign::Body", "Body")
+    sk = body.newObject("Sketcher::SketchObject", "Sketch")
+    pts = [FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(10, 0, 0),
+           FreeCAD.Vector(10, 10, 0), FreeCAD.Vector(0, 10, 0)]
+    sk.addGeometry([Part.LineSegment(pts[i], pts[(i + 1) % 4]) for i in range(4)], False)
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sk
+    pad.Length = START
+    doc.recompute()
+    FreeCADGui.SendMsgToActiveView("ViewFit")
+    FreeCADGui.activeDocument().activeView().viewIsometric()
+    FreeCADGui.SendMsgToActiveView("ViewFit")
+    pump()
+    gdoc = FreeCADGui.getDocument(DOC)
+    gdoc.setEdit(pad, 0)
+    pump(100)
+    FreeCADGui.SendMsgToActiveView("ViewFit")
+    pump(40)
+    zoom_onto_axis()
+    what = "a Pad walked a pixel at a time over its start"
+    arrow = arrow_pixel()
+    if not check("%s: the length arrow is found" % what, arrow is not None):
+        return
+
+    class Watch:
+        good = None
+        at_failure = None
+        failed_turned = None
+
+        def slotRecomputedObject(self, obj):
+            if obj.Name != "Pad":
+                return
+            if not obj.isValid():
+                if Watch.at_failure is None:
+                    Watch.at_failure = Watch.good
+                    Watch.failed_turned = (obj.Reversed, round(obj.Length.Value, 6))
+            else:
+                Watch.good = (obj.Reversed, round(obj.Length.Value, 6))
+
+    watch = Watch()
+    FreeCAD.addDocumentObserver(watch)
+    z0 = axis_point_under(arrow)
+    win = mw().windowHandle()
+    held = None
+    try:
+        p = to_window(*arrow)
+        QtTest.QTest.mouseMove(win, p)
+        pump(5)
+        QtTest.QTest.mousePress(win, Qt.LeftButton, Qt.NoModifier, p)
+        pump(5)
+        q = p
+        # quickly to 0.4 above the start
+        for k in range(1, 6):
+            x, y = view().getPointOnViewport(FreeCAD.Vector(5, 5, z0 - (START - 0.4) * k / 5.0))
+            q = to_window(x, y)
+            QtTest.QTest.mouseMove(win, q)
+            pump(12)
+        # then a pixel at a time down the axis's way on the screen
+        a = view().getPointOnViewport(FreeCAD.Vector(5, 5, 0))
+        b = view().getPointOnViewport(FreeCAD.Vector(5, 5, -1))
+        dx, dy = b[0] - a[0], -(b[1] - a[1])  # window y grows down
+        n = max(abs(dx), abs(dy))
+        ux, uy = int(round(dx / n)), int(round(dy / n))
+        for _ in range(40):
+            q = QtCore.QPoint(q.x() + ux, q.y() + uy)
+            QtTest.QTest.mouseMove(win, q)
+            pump(15)
+            if Watch.at_failure is not None:
+                break
+        if Watch.at_failure is not None:
+            # the write back and its recompute
+            pump(60)
+            held = (pad.Reversed, round(pad.Length.Value, 6))
+        # on into the lengths that work turned
+        for k in range(1, 6):
+            q = QtCore.QPoint(q.x() + ux * 6, q.y() + uy * 6)
+            QtTest.QTest.mouseMove(win, q)
+            pump(15)
+        pump(60)
+        QtTest.QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, q)
+        pump(100)
+    finally:
+        FreeCAD.removeDocumentObserver(watch)
+    note("INFO %s: the failing write %s; the last working state then %s; held %s; ended %s"
+         % (what, Watch.failed_turned, Watch.at_failure, held,
+            (pad.Reversed, round(pad.Length.Value, 3))))
+    if not check("%s: a recompute failed at the start" % what, Watch.at_failure is not None):
+        gdoc.resetEdit()
+        FreeCAD.closeDocument(DOC)
+        return
+    if not (Watch.failed_turned and Watch.failed_turned[0]):
+        note("INFO %s: the failing write was not turned on this box: the turn's "
+             "restore not exercised, the length's only" % what)
+    check("%s: held at the last working state, its turn too" % what,
+          held == Watch.at_failure, ("held", held, "last working", Watch.at_failure))
+    check("%s: further on, the turn taken where the turned lengths work" % what,
+          pad.Reversed and pad.isValid(), (pad.Reversed, pad.Length.Value, pad.State))
     gdoc.resetEdit()
     pump(40)
     FreeCAD.closeDocument(DOC)
@@ -427,6 +598,7 @@ def run():
         mw().activateWindow()
         for sides in (4, 600):
             one_speed(sides)
+        turn_held_at_the_start()
         one_rotation()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

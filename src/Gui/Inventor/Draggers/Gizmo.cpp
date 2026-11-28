@@ -186,6 +186,20 @@ double Gizmo::reverseIfPast(double value)
     return reversedInDrag ? -value : value;
 }
 
+bool Gizmo::toggleTurn()
+{
+    if (!reverseCallback || !reverseCallback()) {
+        return false;
+    }
+    if (dragging) {
+        reversedInDrag = !reversedInDrag;
+    }
+    else if (replaceCallback) {
+        replaceCallback();
+    }
+    return true;
+}
+
 bool Gizmo::endReverse(bool cancelled)
 {
     const bool turned = reversedInDrag;
@@ -1044,12 +1058,13 @@ void LinearGizmo::draggingContinued()
         value = snapToStep(value, baseStep * getCoarseLinearSnapMultiplier());
     }
 
-    // Back past the start: the feature turns, and the value grows again
-    value = reverseIfPast(value);
-    value = std::clamp(value, property->minimum(), property->maximum());
+    // Held (OnViewValueSet), signed: the turn goes with the value
     if (valueFilter) {
         value = valueFilter(value);
     }
+    // Back past the start: the feature turns, and the value grows again
+    value = reverseIfPast(value);
+    value = std::clamp(value, property->minimum(), property->maximum());
 
     property->setValue(value);
     // the arrow where the pointer is, behind its start once turned
@@ -1459,12 +1474,13 @@ void RotationGizmo::draggingContinued()
         value = snapToStep(value, getCoarseRotationSnapMultiplier());
     }
 
-    // Back past the start: the feature turns, and the angle grows again
-    value = reverseIfPast(value);
-    value = clampDragAngle(value, property->minimum(), property->maximum(), period);
+    // Held (OnViewValueSet), signed: the turn goes with the angle
     if (valueFilter) {
         value = valueFilter(value);
     }
+    // Back past the start: the feature turns, and the angle grows again
+    value = reverseIfPast(value);
+    value = clampDragAngle(value, property->minimum(), property->maximum(), period);
 
     property->setValue(value);
     // the arc where the pointer is, behind its start once turned

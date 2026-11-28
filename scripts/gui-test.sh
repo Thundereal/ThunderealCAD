@@ -305,4 +305,12 @@ if [ "$status" != 0 ]; then
     tail -n 40 "$LOG"
     exit 1
 fi
+# A skip: SKIP lines and nothing else -- the test said why it could not run
+# (no browser, a screen too short) and claimed nothing. Exit 77, which ctest
+# counts as skipped (SKIP_RETURN_CODE, fc_add_gui_test), not as a pass. A
+# result with a SKIP beside PASS lines is a pass: a part of it was skipped
+if grep -q "^SKIP" "$RESULT" && ! grep -q "^PASS" "$RESULT"; then
+    echo "GUI TEST SKIPPED: $(grep -m1 "^SKIP" "$RESULT" | cut -c6-)"
+    exit 77
+fi
 echo "GUI TEST OK"

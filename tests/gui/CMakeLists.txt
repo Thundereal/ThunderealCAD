@@ -48,9 +48,12 @@ function(fc_add_gui_test name script)
             set(_limit ${_asked})
         endif()
     endif()
+    # A test that ends with SKIP lines and nothing else -- it said why it
+    # could not run -- is counted as skipped, not passed (gui-test.sh exits 77)
     set_tests_properties(${name} PROPERTIES
         ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR}"
-        TIMEOUT ${_limit})
+        TIMEOUT ${_limit}
+        SKIP_RETURN_CODE 77)
 endfunction()
 
 # The live-import nested-loop crash (docs/DocumentLoad.md sec 15.2): a

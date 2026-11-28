@@ -170,6 +170,13 @@ type "%GT_RESULT%"
 findstr /b /c:"FAIL" /c:"ABORT" "%GT_RESULT%" > nul && goto :failed
 findstr /b /c:"DONE" "%GT_RESULT%" > nul || goto :no_done
 if not "%RC%"=="0" echo gui-test: the process exited %RC% after DONE
+rem A skip: SKIP lines and nothing else (no PASS; a FAIL went to :failed
+rem above). Exit 77, as gui-test.sh, which ctest counts as skipped
+findstr /b /c:"SKIP" "%GT_RESULT%" > nul || goto :passed
+findstr /b /c:"PASS" "%GT_RESULT%" > nul && goto :passed
+echo gui-test: SKIP, see %GT_RESULT%
+exit /b 77
+:passed
 echo gui-test: PASS
 exit /b 0
 

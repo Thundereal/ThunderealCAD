@@ -103,9 +103,31 @@ A sixth, the same day: **a browser test's `phases.txt` was appended to and never
 cleared**, so a SECOND run in the same work directory read the first's phases,
 sampled the host at the wrong moments and failed 14 of 45 checks of
 `GuiServeLogActsBrowser` with no defect behind them. `scripts/gui-test.sh` clears it
-with the result file. A browser test SKIPS and passes with no `PUPPETEER_PATH`,
-`CHROME` or `build/wasm`, in a few seconds: a green one on a box without them says
-nothing.
+with the result file. A browser test SKIPS with no `PUPPETEER_PATH`, `CHROME` or
+`build/wasm`, in a few seconds, and is counted as skipped, not passed (below).
+
+**A GUI test's skip (2026-11-29).** A test that cannot run where it is -- no
+browser, a screen too short for its gestures -- writes `SKIP <the reason>` to its
+result file and claims nothing. `scripts/gui-test.sh` and `scripts/gui-test.cmd`
+then end with exit code 77 ("GUI TEST SKIPPED: <the reason>"), which ctest counts
+as skipped (`SKIP_RETURN_CODE 77`, set by `fc_add_gui_test`), and
+`scripts/gui-test-suite.py` counts apart, neither a pass nor a failure. Only SKIP
+lines and nothing else is a skip: a result with a SKIP beside PASS lines (one leg
+of a test skipped, the rest run) is a pass, and one with a FAIL or an ABORT a
+failure, as before. The SKIP line has to say why: a skip without its reason is a
+test nobody can act on.
+
+Until this, the 8 registered browser tests reported Passed on a box without the
+browser tooling, having run nothing; now a full ctest there counts them skipped,
+8 fewer passes and 8 more skips. The rule stands that a box installs what a test
+needs rather than skipping it, so a skip is a box's stated gap, not a habit.
+Which boxes have the tooling, as of 2026-11-29:
+- dell (Linux): installed (`PUPPETEER_PATH`, Chrome for Testing, emsdk's node), but
+  Chrome does not start under `.conda/limited.sh`'s 24 GB `ulimit -v` (SIGTRAP at
+  launch), the cap every heavy run here goes through: run capped, every browser
+  test fails at launch; uncapped is the user's to decide. A ctest run without
+  `PUPPETEER_PATH` in its environment skips them.
+- the Mac mini, the Windows boxes: not yet recorded here.
 
 **Read the python total as a checksum on the build, not just on the code.**
 A short count means a module is missing rather than a test failing, and the

@@ -122,6 +122,13 @@ class Shedding:
         import numpy
 
         study, speed = sheddingStudy(self.doc)
+        # the fluid's force on the cylinder -- all it touches of the block
+        # that it does not slide along -- with the stream and across it
+        pushed = backendNamed(self.BACKEND).get("Forces")
+        if pushed:
+            block = self.doc.getObject("Block")
+            FluidPlayback.addForceMonitor(study, block, App.Vector(1, 0, 0))
+            FluidPlayback.addForceMonitor(study, block, App.Vector(0, 0, 1))
         study.Backend = self.BACKEND
         study.TimeEnd = 64.0
         study.OutputInterval = 0.5
@@ -166,6 +173,30 @@ class Shedding:
         strouhal = WIDTH * 1.0e-3 / (period * speed * 1.0e-3)
         self.assertGreater(strouhal, 0.16)
         self.assertLess(strouhal, 0.20)
+
+        if pushed:
+            # the cylinder's round face, 3 deep
+            (round_,) = model["Domain"]["Forced"]
+            self.assertAlmostEqual(round_ * 1.0e6, numpy.pi * WIDTH * 3.0, delta=0.1)
+            at = numpy.array(results["MonitorTimes"])
+            drag, lift = (numpy.array(monitor["Values"]) for monitor in results["Monitors"])
+            # a value a step of the solver: many between two frames
+            self.assertGreater(len(at), 4 * len(frames))
+            # over the stream's pressure on the cylinder's face: the drag
+            # coefficient, 1.52 here where a stream without walls has
+            # some 1.35, and the lift's, swinging 0.42 each way about
+            # nothing
+            unit = 0.5 * 1000.0 * (speed * 1.0e-3) ** 2 * (WIDTH * 1.0e-3) * 3.0e-3
+            settled = at > 44.0
+            self.assertGreater(drag[settled].mean() / unit, 1.4)
+            self.assertLess(drag[settled].mean() / unit, 1.65)
+            self.assertGreater(lift[settled].max() / unit, 0.3)
+            self.assertLess(lift[settled].min() / unit, -0.3)
+            self.assertLess(abs(lift[settled].mean()) / unit, 0.1)
+            # the lift turns as often as the eddies leave
+            turns = risings(at[settled], lift[settled])
+            self.assertGreaterEqual(len(turns), 3, turns)
+            self.assertAlmostEqual(float(numpy.diff(turns).mean()) / period, 1.0, delta=0.05)
 
         # the solver's steps are kept with the frames: as long as cells of
         # 1 mm and the fastest fluid allow, or nearly, and nothing is said

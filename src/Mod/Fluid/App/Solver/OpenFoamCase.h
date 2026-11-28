@@ -41,6 +41,12 @@ struct Case
     // A point of the fluid that is in no cell's face: where the mesher is
     // told the mesh is.
     Vec3 inside {0.0, 0.0, 0.0};
+    // Of a fluid filling its space: the tables of the fluid's force on the
+    // walls one is asked of, one a wall as forcedWalls has them
+    // (postProcessing/<name>/0/force.dat), and the area of each piece of
+    // the wall by its patch's name, m^2.
+    std::vector<std::string> forces;
+    std::map<std::string, double> wallAreas;
 };
 
 // The case of a model. why says what is wrong when it returns false: no
@@ -97,6 +103,16 @@ FluidExport bool readInside(const std::string& text, Frame& frame);
 // the first cell's centre is from the wall, in the wall's own units (y+).
 // false when the table has no such row.
 FluidExport bool readWallUnits(const std::string& text, std::array<double, 3>& units);
+
+// The same of a wall in pieces, each a patch of that name and area: the
+// least, the most, and the mean by area, of the pieces the table has.
+FluidExport bool readWallUnits(const std::string& text,
+                               const std::map<std::string, double>& areas,
+                               std::array<double, 3>& units);
+
+// A row of a force table -- the time, then the force's three parts, N --
+// taken along a unit vector. NaN of a row cut short.
+FluidExport double forceAlong(const std::vector<double>& row, const Vec3& direction);
 
 // The name of a steady case's patch for an opening: the model's inlets
 // first, then its outlets.

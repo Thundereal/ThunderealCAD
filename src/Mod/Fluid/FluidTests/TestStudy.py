@@ -643,7 +643,9 @@ class TestInlets(unittest.TestCase):
     def test_a_backend_that_has_none_says_so(self):
         backends = {b["Name"]: b for b in FluidApp.getBackends()}
         self.assertFalse(backends["OpenFOAM"]["Inlets"])
-        self.assertFalse(backends["OpenFOAM"]["Forces"])
+        # of a fluid filling its space only: under a free surface the
+        # case is refused
+        self.assertTrue(backends["OpenFOAM"]["Forces"])
         self.assertTrue(backends["FreeFall"]["Inlets"])
         self.assertTrue(backends["FreeFall"]["Forces"])
         if not backends["OpenFOAM"]["Available"]:
@@ -658,7 +660,7 @@ class TestInlets(unittest.TestCase):
         self.study.Group = [fluid, self.force]
         self.doc.recompute()
         self.assertEqual(self.study.run(), -2)
-        self.assertIn("cannot report the force", self.study.Status)
+        self.assertIn("is not reported of a fluid under a free surface", self.study.Status)
 
 
 class TestSteady(unittest.TestCase):

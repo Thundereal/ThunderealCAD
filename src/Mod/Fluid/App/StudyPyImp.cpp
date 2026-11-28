@@ -156,13 +156,21 @@ PyObject* StudyPy::buildModel(PyObject* args) const
                            Py::Long(static_cast<long>(model.domain.triangles.size())));
             domain.setItem("Volume", Py::Float(Solver::volumeOf(model.domain)));
             const std::size_t crossed = 1 + model.inlets.size() + model.outlets.size();
-            const auto areas = Solver::patchAreas(model.domain, crossed + 1);
+            const std::size_t pushed = Solver::forcedWalls(model).size();
+            const auto areas = Solver::patchAreas(model.domain, crossed + 1 + pushed);
             Py::Tuple each(static_cast<int>(crossed));
             for (std::size_t i = 0; i < crossed; ++i) {
                 each.setItem(i, Py::Float(areas[i]));
             }
             domain.setItem("Areas", each);
             domain.setItem("Slides", Py::Float(areas[crossed]));
+            // what the fluid touches of each wall a force is asked of, as
+            // Solver::forcedWalls has them; the rest of the walls is Areas[0]
+            Py::Tuple forced(static_cast<int>(pushed));
+            for (std::size_t i = 0; i < pushed; ++i) {
+                forced.setItem(i, Py::Float(areas[crossed + 1 + i]));
+            }
+            domain.setItem("Forced", forced);
             ret.setItem("Domain", domain);
         }
         return Py::new_reference_to(ret);

@@ -162,8 +162,14 @@ def run():
         pump(20)
         g, blue = colours(view, "front-picked.png")
         # Its own highlight is the model's (green, seen edge on): the
-        # callouts stay as they were
-        check("a face with nothing on it lights nothing", blue >= blue0 - 20,
+        # callouts stay as they were -- none dimmed or turned green. The
+        # highlight's line along the front may cover a little of their blue,
+        # by how wide a platform draws it: a margin of the picture's own
+        # blue, not a count of pixels -- 20 was 0.9% of it on Windows (14
+        # lost) and too tight on macOS, whose picture is half again as large
+        # and whose line is wider (78 of 2350 lost). A face that does light a
+        # callout takes half its blue or more (the bottom face's below)
+        check("a face with nothing on it lights nothing", blue >= blue0 * 0.95,
               "blue %d of %d" % (blue, blue0))
         Gui.Selection.clearSelection()
         pump(10)

@@ -28,7 +28,12 @@ then. Claims, each speed:
     none comes. The throttle recomputes a drag once an interval
     (EditRecomputeWait), not at each value; a box whose moves pass the
     failing value inside one interval never recomputed it (Windows,
-    2026-11-28), and the claims below would then test nothing;
+    2026-11-28), and the claims below would then test nothing. A box whose
+    pixels step over the failing 0 altogether -- a move writes it only
+    within half the panel's decimal of it, and Windows' did not (dwin's
+    trace, 2026-11-29) -- has no failure to observe: there the claim says
+    so and asserts what it can, the drag ending turned at the pointer's
+    value. A 0 written and no failing recompute after it still FAILs;
   - the move after the crossing does not jump out past the pointer
     (before: it wrote 7.0 or 7.5, the pad jumping out the old way for a
     moment, where the pointer said 0.5 the new way) -- it may still be at
@@ -90,6 +95,24 @@ def rest_for_failure(watch, seconds=4.0):
     while watch.failed < 1 and time.monotonic() < end:
         pump(2)
     return watch.failed >= 1
+
+
+def crossing_checks(what, rested, failed, zeros, turned, end, want_end, tolerance):
+    """The crossing's verdict, named for what this box could show. A failing
+    recompute seen at the crossing is the claim. A box whose pixels stepped
+    over the failing 0 -- a move writes it only within half the panel's
+    decimal of it, and Windows' pixel did not (dwin's trace, 2026-11-29) --
+    has no failure to see: then only what it can, the drag ended turned at
+    the pointer's value. A 0 written and no failing recompute after it is a
+    failure still: the recompute that should run did not"""
+    if rested or zeros > 0:
+        check("%s: a failing recompute observed at the crossing (rested for it up to 4 s)"
+              % what, bool(rested), (rested, failed, "zeros written", zeros))
+        return
+    note("INFO %s: no move wrote the failing 0 on this box (its pixels stepped over it): "
+         "no failure to observe; asserting the end and the turn instead" % what)
+    check("%s: the drag ended turned at the pointer's value" % what,
+          turned and abs(end - want_end) <= tolerance, (turned, round(end, 3), want_end))
 
 
 def mw():
@@ -189,11 +212,16 @@ def one_speed(sides):
 
     class Watch:
         failed = 0
+        zeros = 0
         writes = []
 
         def slotRecomputedObject(self, obj):
             if obj.Name == "Pad" and not obj.isValid():
                 Watch.failed += 1
+
+        def slotChangedObject(self, obj, prop):
+            if obj.Name == "Pad" and prop == "Length" and obj.Length.Value == 0.0:
+                Watch.zeros += 1
 
     watch = Watch()
     FreeCAD.addDocumentObserver(watch)
@@ -245,8 +273,8 @@ def one_speed(sides):
         FreeCAD.removeDocumentObserver(watch)
     note("INFO %s: ended Reversed %s, Length %.3f; %d failed recompute(s)"
          % (what, pad.Reversed, pad.Length.Value, Watch.failed))
-    check("%s: a failing recompute observed at the crossing (rested for it up to 4 s)" % what,
-          bool(rested), (rested, Watch.failed))
+    crossing_checks(what, rested, Watch.failed, Watch.zeros, pad.Reversed, pad.Length.Value,
+                    STEP * MOVES - START, 0.051)
     check("%s: the move after the crossing did not jump out past the pointer" % what,
           not jumped, jumped)
     check("%s: from the next move on every move wrote the value the pointer is at" % what,
@@ -325,10 +353,15 @@ def one_rotation():
 
     class Watch:
         failed = 0
+        zeros = 0
 
         def slotRecomputedObject(self, obj):
             if obj.Name == "Revolution" and not obj.isValid():
                 Watch.failed += 1
+
+        def slotChangedObject(self, obj, prop):
+            if obj.Name == "Revolution" and prop == "Angle" and obj.Angle.Value == 0.0:
+                Watch.zeros += 1
 
     watch = Watch()
     FreeCAD.addDocumentObserver(watch)
@@ -372,8 +405,8 @@ def one_rotation():
         FreeCAD.removeDocumentObserver(watch)
     note("INFO %s: ended Reversed %s, Angle %.2f; %d failed recompute(s)"
          % (what, rev.Reversed, rev.Angle.Value, Watch.failed))
-    check("%s: a failing recompute observed at the crossing (rested for it up to 4 s)" % what,
-          bool(rested), (rested, Watch.failed))
+    crossing_checks(what, rested, Watch.failed, Watch.zeros, rev.Reversed, rev.Angle.Value,
+                    5.0 * 18 - 60.0, 0.51)
     check("%s: the move after the crossing did not jump out past the pointer" % what,
           not jumped, jumped)
     check("%s: from the next move on every move wrote the angle the pointer is at" % what,

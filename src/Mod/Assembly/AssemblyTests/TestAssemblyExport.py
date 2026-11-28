@@ -39,6 +39,13 @@ import Part
 
 import JointObject
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 
 def plc(x=0, y=0, z=0):
     return App.Placement(App.Vector(x, y, z), App.Rotation())
@@ -49,7 +56,7 @@ class TestAssemblyExport(unittest.TestCase):
         self.params = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Assembly")
         self._solveInCreation = self.params.GetBool("SolveInJointCreation", True)
         self.params.SetBool("SolveInJointCreation", False)
-        self.tmp = tempfile.mkdtemp(prefix="asmexport")
+        self.tmp = _temp.mkdtemp(prefix="asmexport")
         self.doc = App.newDocument("AsmExport")
         self.assembly = self.doc.addObject("Assembly::AssemblyObject", "Assembly")
         self.a = self.assembly.newObject("Part::Box", "A")

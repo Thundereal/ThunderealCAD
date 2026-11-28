@@ -8,9 +8,11 @@
 
 #include <algorithm>
 #include <functional>
+#include <iostream>
 #include <iterator>
 #include <map>
 #include <set>
+#include <vector>
 #include <sqlite3.h>
 #include <zipios++/zipfile.h>
 
@@ -118,6 +120,42 @@ protected:
         App::GetApplication().closeDocument(_docName.c_str());
         App::DocumentParams::setTransactionLog(_mode);
         App::DocumentParams::setTransactionLogCoalesceSeconds(_coalesce);
+        // What a case handed over (removeAtEnd()), now that nothing holds it
+        for (const auto& path : _removeAtEnd) {
+            std::error_code gone;
+            const auto where = std::filesystem::u8path(path);
+            std::filesystem::remove_all(where, gone);
+            // Something still holding it is a finding, not a leftover to
+            // shrug at: on Windows txnlog-crashed-wal stayed after
+            // aRecoveryThatCannotTakeTheWalLeavesTheLogWhole (g1pro,
+            // 2026-11-29) -- said with what is left, for the next run to
+            // name what holds it
+            if (std::filesystem::exists(where)) {
+                std::string left;
+                std::error_code walk;
+                for (auto it = std::filesystem::recursive_directory_iterator(where, walk);
+                     !walk && it != std::filesystem::recursive_directory_iterator();
+                     it.increment(walk)) {
+                    left += " " + it->path().lexically_relative(where).generic_string();
+                }
+                std::cerr << "TransactionLogTest: " << path << " not removed ("
+                          << gone.message() << "); left:" << left << "\n";
+            }
+        }
+        // A case that saves over a file it saved before leaves the old one as
+        // a backup beside it, txnlog-<name>.<stamp>.FCBak, in the temporary
+        // folder: removed here, this file's own names only (the temp census,
+        // 2026-11-28). The saves keep their backups as a user's do --
+        // turning them off is not this fixture's to do.
+        std::error_code ec;
+        const std::filesystem::path temp(Base::FileInfo::getTempPath());
+        for (const auto& entry : std::filesystem::directory_iterator(temp, ec)) {
+            const std::string name = entry.path().filename().string();
+            if (name.rfind("txnlog-", 0) == 0 && entry.path().extension() == ".FCBak") {
+                std::error_code gone;
+                std::filesystem::remove(entry.path(), gone);
+            }
+        }
     }
 
     App::Document* doc() { return _doc; }
@@ -173,6 +211,16 @@ protected:
         return h;
     }
 
+    /// A file the case saved, removed by TearDown once the fixture's document
+    /// is closed and the case's own readers are gone: the case removing it
+    /// itself held it open still -- the document saved there, a ZipFile read
+    /// from it -- which Windows refuses ("Permission denied", g1pro,
+    /// 2026-11-29: txnlog-open, -composed and -save left).
+    void removeAtEnd(const std::string& path)
+    {
+        _removeAtEnd.push_back(path);
+    }
+
     /// Close the fixture's document and give it a fresh one, for a case that
     /// needs the document gone in the middle.
     void closeAndRenew()
@@ -187,6 +235,7 @@ private:
     long _coalesce {0};
     std::string _docName;
     App::Document* _doc {};
+    std::vector<std::string> _removeAtEnd;
 };
 
 TEST_F(TransactionLogTest, createSetRemoveAreLogged)
@@ -995,7 +1044,7 @@ TEST_F(TransactionLogTest, saveRecordAndVersion)
     store.truncate(save.seq);
     EXPECT_TRUE(store.hasEntity(manifest[0].hash));
 
-    Base::FileInfo(path).deleteFile();
+    removeAtEnd(path);
 }
 
 TEST_F(TransactionLogTest, historyInitialisedFromFile)
@@ -1069,8 +1118,8 @@ TEST_F(TransactionLogTest, historyInitialisedFromFile)
         App::GetApplication().closeDocument(opened->getName());
     }
 
-    Base::FileInfo(path).deleteFile();
-    Base::FileInfo(copy).deleteFile();
+    removeAtEnd(path);
+    removeAtEnd(copy);
 }
 
 TEST_F(TransactionLogTest, snapshotAndCadence)
@@ -1885,7 +1934,7 @@ TEST_F(TransactionLogTest, composedSnapshotIsTheFile)
     EXPECT_NE(composed.fragment.find("<Integer value=\"12\"/>"), std::string::npos);
     EXPECT_EQ(composed.fragment.find("<Integer value=\"13\"/>"), std::string::npos);
 
-    Base::FileInfo(path).deleteFile();
+    removeAtEnd(path);
 }
 
 namespace {
@@ -3452,6 +3501,9 @@ TEST_F(TransactionLogTest, aRecoveryThatCannotTakeTheWalLeavesTheLogWhole)
     ASSERT_TRUE(robj);
     EXPECT_EQ(robj->Integer.getValue(), 7);
     App::GetApplication().closeDocument(again->getName());
+    // The crashed session's folder this case made: nothing of it is used
+    // once the recovery has taken it over (g1pro, 2026-11-29: left)
+    removeAtEnd(crashed);
 }
 
 namespace

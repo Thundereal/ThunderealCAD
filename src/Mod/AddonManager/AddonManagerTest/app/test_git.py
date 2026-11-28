@@ -70,8 +70,18 @@ class TestGit(unittest.TestCase):
     def tearDown(self):
         """Clean up after the test"""
         os.chdir(self.cwd)
-        # self._rmdir(self.test_dir)
-        os.rename(self.test_dir, self.test_dir + ".old." + str(time.time()))
+        # Removed, read-only git objects too (_rmdir), and the
+        # FreeCADTesting/AddonManagerTests folders above it once empty:
+        # renamed aside to Git.old.<time> before, a folder left in the
+        # temporary folder by every run (the temp census, 2026-11-29)
+        self._rmdir(self.test_dir)
+        parent = os.path.dirname(self.test_dir)
+        for _ in range(2):
+            try:
+                os.rmdir(parent)
+            except OSError:
+                break
+            parent = os.path.dirname(parent)
 
     def test_clone(self):
         """Test git clone"""

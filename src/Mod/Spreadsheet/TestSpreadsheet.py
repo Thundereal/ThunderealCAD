@@ -31,6 +31,13 @@ import tempfile
 from FreeCAD import Base
 from FreeCAD import Units
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 v = Base.Vector
 
 # ----------------------------------------------------------------------------------
@@ -41,7 +48,7 @@ v = Base.Vector
 class SpreadsheetCases(unittest.TestCase):
     def setUp(self):
         self.doc = FreeCAD.newDocument()
-        self.TempPath = tempfile.gettempdir()
+        self.TempPath = _temp.folder()
         FreeCAD.Console.PrintLog("  Using temp path: " + self.TempPath + "\n")
 
     def testAggregates(self):

@@ -41,6 +41,13 @@ import FreeCAD as App
 
 import AssemblyImportAsm3
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 Z = App.Vector(0, 0, 1)
 
 
@@ -468,7 +475,7 @@ class TestImportAsm3(unittest.TestCase):
         self.constraint(a, 35, "A.Face6", "B.Face5")
         self.constraint(a, 0, "A.Face1")
         self.convert()
-        path = os.path.join(tempfile.mkdtemp(), "ImportAsm3.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "ImportAsm3.FCStd")
         self.doc.saveAs(path)
         exe = sys.executable
         if "cmd" not in os.path.basename(exe).lower():
@@ -493,7 +500,7 @@ class TestImportAsm3(unittest.TestCase):
     @unittest.skipUnless(os.environ.get("ASM3_SAMPLE_DIR"), "the essais_asm3 sample is not given")
     def testSample(self):
         src = os.environ["ASM3_SAMPLE_DIR"]
-        folder = os.path.join(tempfile.mkdtemp(), "essais_asm3")
+        folder = os.path.join(_temp.mkdtemp(), "essais_asm3")
         shutil.copytree(src, folder)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(os.path.join(folder, "asm3_essai_methodo.FCStd"))

@@ -8,6 +8,13 @@ import unittest
 import FreeCAD as App
 import JointObject
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 # The complete elliptic integral of the first kind at k = sin(45 deg): a
 # pendulum released from horizontal takes sqrt(I / (m g d)) times it to swing
 # down to the bottom
@@ -622,7 +629,7 @@ class TestDynamics(unittest.TestCase):
         from femtools import ccxtools
 
         solver = [o for o in analysis.Group if o.TypeId == "Fem::FemSolverObjectPython"][0]
-        work = tempfile.mkdtemp(prefix="asm_loadsfem_")
+        work = _temp.mkdtemp(prefix="asm_loadsfem_")
         try:
             fea = ccxtools.FemToolsCcx(analysis, solver, test_mode=True)
             fea.update_objects()
@@ -803,7 +810,7 @@ class TestDynamics(unittest.TestCase):
         mesh = [o for o in analysis.Group if o.TypeId == "Fem::FemMeshShapeNetgenObject"][0]
         material = [o for o in analysis.Group if o.Name.startswith("LoadsMaterial")][0]
         self.doc.recompute()
-        work = tempfile.mkdtemp(prefix="heldmodes_")
+        work = _temp.mkdtemp(prefix="heldmodes_")
         try:
             fea = ccxtools.FemToolsCcx(analysis, solver, test_mode=True)
             fea.update_objects()
@@ -878,7 +885,7 @@ class TestDynamics(unittest.TestCase):
         solver.AnalysisType = "frequency"
         solver.EigenmodesCount = 8 + len(free)
         self.doc.recompute()
-        work = tempfile.mkdtemp(prefix="heldfree_")
+        work = _temp.mkdtemp(prefix="heldfree_")
         try:
             fea = ccxtools.FemToolsCcx(analysis, solver, test_mode=True)
             fea.update_objects()
@@ -1427,7 +1434,7 @@ class TestDynamics(unittest.TestCase):
         results = self.assembly.getSimulationResults()
         forces = self.channel("Revolute", "Force")
         torques = self.channel("Revolute", "Torque")
-        path = os.path.join(tempfile.mkdtemp(), "results.csv")
+        path = os.path.join(_temp.mkdtemp(), "results.csv")
         self.assertTrue(Sim.exportResultsCsv(self.assembly, path))
         with open(path, newline="", encoding="utf-8") as f:
             rows = list(csv.reader(f))

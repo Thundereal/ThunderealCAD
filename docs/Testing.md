@@ -816,6 +816,52 @@ link dies on `CVT1100: duplicate resource`. Listing the `.manifest` as a
 The Linux run had none of these, which was the point: they were the first
 thing this suite had ever said about the Windows file layer.
 
+### What a run leaves in the temporary folders (the temp guard)
+
+A test that makes a temporary file or folder removes it; a run that does not
+is found by the temp guard, in report mode for now (2026-11-28; it fails a
+run only once the three platforms have run it with an empty list).
+
+- Python (`TestApp.TestText`, so `FreeCADCmd -t ...`): `FC_TEST_TEMP_GUARD=report`
+  lists every entry new in FreeCAD's temporary path and the system's after
+  the run (`TEMP GUARD left: <path>`); `=fail` also fails the run naming them.
+  A transient folder of a document still open at the end is not counted --
+  the document removes it when it closes, the shutdown at the latest -- but
+  the number is printed apart (`TEMP GUARD: N more, ...`).
+- C++ (every gtest executable -- all that link gtest_main -- `tests/src/TempGuard.cpp`): the same variable
+  gives each test process a folder of its own, `fc-guard-<pid>-<4 hex digits>` in the
+  temporary folder it was given, with TMPDIR (TEMP and TMP on Windows) and
+  FREECAD_USER_TEMP pointed there before any test runs; what is left in it is
+  listed with the tests that ran, and an empty one is removed. A folder per
+  process because ctest runs each test as a process of its own, several at
+  once. Made new by each process, never found: Windows reuses a pid
+  inside one run, and a folder named by the pid alone put an earlier
+  process's leftovers on a later one's account.
+- GUI (`scripts/gui-test.sh`, `scripts/gui-test.cmd`): always. Each run has
+  its own system temporary folder -- a short `fcgt.XXXXXX` in the caller's
+  TMPDIR (never another file system than the one the caller named; `/tmp`
+  only when that base is itself too long for a socket), linked as
+  `<out>/.iso/tmp` (a local socket's path holds 104 bytes on macOS, 108 on
+  Linux, and under ctest `<out>` is deep: every worker's and service's listen
+  failed there, and the launcher now fails a run whose folder would not
+  leave room); `<out>\tmp` on Windows, whose named pipes have no such
+  limit -- beside FreeCAD's own under its user home, and the launcher
+  prints `gui-test: temp guard: N left ...` and the entries after the run.
+  The verdict does not change.
+
+Run it against temporary folders of the run's own -- TMPDIR (TEMP on
+Windows) and FREECAD_USER_TEMP pointed at an empty folder -- since what the
+system or another process writes in a shared one is counted too:
+
+    R=$(mktemp -d ~/fc-guard-run.XXXX)
+    TMPDIR=$R/ FREECAD_USER_TEMP=$R FC_TEST_TEMP_GUARD=report ./bin/FreeCADCmd -t 0
+
+On Windows keep that root SHORT (a few folders from the drive): the
+transaction log's paths under a deep one pass MAX_PATH, and ten
+TransactionLogTest cases then miscount -- with a 142-character root to the
+guard folder they failed, with a short one they pass (g1pro, 2026-11-29;
+the product side open). The guard's own folder name is kept short for it.
+
 ## 2. Why ctest says 522 and the binaries add up to 1389
 
 Both numbers are right; they count different things.

@@ -10,6 +10,7 @@
  * says so rather than handing back a path that cannot be opened.
  */
 
+#include <filesystem>
 #include <gtest/gtest.h>
 
 #include <fstream>
@@ -89,6 +90,12 @@ protected:
             }
         }
         _scratch.clear();
+        // The documentless store's folder, <temp>/blobs, once empty: one for
+        // every process, and an empty directory is all remove() takes, so
+        // another's files keep it (the temp census, 2026-11-29)
+        std::error_code ec;
+        std::filesystem::remove(
+            std::filesystem::u8path(Base::FileInfo::getTempPath() + "blobs"), ec);
     }
 
     /// A scratch file holding \a content, cleaned up with the test.

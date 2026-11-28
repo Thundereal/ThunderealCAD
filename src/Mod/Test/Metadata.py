@@ -28,6 +28,13 @@ import os
 import codecs
 import tempfile
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 
 class TestMetadata(unittest.TestCase):
     def setUp(self):
@@ -121,7 +128,7 @@ class TestMetadata(unittest.TestCase):
     def test_file_path(self):
         # Issue 7112
         try:
-            filename = os.path.join(tempfile.gettempdir(), b"H\xc3\xa5vard.xml".decode("utf-8"))
+            filename = os.path.join(_temp.folder(), b"H\xc3\xa5vard.xml".decode("utf-8"))
             xmlfile = codecs.open(filename, mode="w", encoding="utf-8")
             xmlfile.write(
                 r"""<?xml version="1.0" encoding="UTF-8" standalone="no" ?>

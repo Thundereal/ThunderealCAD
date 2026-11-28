@@ -37,6 +37,13 @@ import unittest
 import FreeCAD
 import Part
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-parttest-")
+tearDownModule = _temp.remove
+
 
 class ElementTest(unittest.TestCase):
     def setUp(self):
@@ -182,7 +189,7 @@ class ElementTest(unittest.TestCase):
         part, box = self.makePart("Part", (1, 0, 0))
         Part.makeElement(part, box, "Face6", "Top")
         self.doc.recompute()
-        path = os.path.join(tempfile.mkdtemp(), "Elements.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "Elements.FCStd")
         self.doc.saveAs(path)
         FreeCAD.closeDocument(self.doc.Name)
         self.doc = FreeCAD.openDocument(path)

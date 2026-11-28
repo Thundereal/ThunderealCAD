@@ -16,6 +16,13 @@ import Part
 
 import TestSketcherApp
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 V = App.Vector
 
 # Every feature of the workbench
@@ -144,7 +151,7 @@ class TestBody(unittest.TestCase):
 
     def testSavedAndReopened(self):
         body, net, pad, _ = self.network()
-        path = os.path.join(tempfile.gettempdir(), "SurfaceBody.FCStd")
+        path = os.path.join(_temp.folder(), "SurfaceBody.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

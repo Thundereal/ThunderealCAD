@@ -25,6 +25,13 @@ import FreeCAD
 import SandboxProgramFixtures as Fixtures
 from FeaturePythonChain import CALLS, FeatureProxy, assertSameBreps, hooks, recordingDecline
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 BRACKETS = (
     "k = 3\n"
     "def triple(x):\n"
@@ -202,7 +209,7 @@ class SandboxProgramLibraryCases(unittest.TestCase):
         self.makeLibrary()
         self.makeConsumer("import brackets\nbrackets.triple(4)")
         self.doc.recompute()
-        directory = tempfile.mkdtemp()
+        directory = _temp.mkdtemp()
         self.tempdirs.append(directory)
         path = os.path.join(directory, "library.FCStd")
         self.doc.saveAs(path)
@@ -246,7 +253,7 @@ class SandboxProgramLinkedCases(unittest.TestCase):
     """
 
     def setUp(self):
-        self.directory = tempfile.mkdtemp()
+        self.directory = _temp.mkdtemp()
         self.source = FreeCAD.newDocument("LibSource")
         self.lib = self.source.addObject("App::ExpressionLibrary", "Lib")
         self.lib.Module = "brackets"
@@ -638,7 +645,7 @@ class SandboxProgramFixtureCases(unittest.TestCase):
             import Spreadsheet  # noqa: F401
         except ImportError:
             self.skipTest("the Part and Spreadsheet modules are needed")
-        self.directory = tempfile.mkdtemp()
+        self.directory = _temp.mkdtemp()
         for name in Fixtures.FILES:
             shutil.copy(os.path.join(Fixtures.fixtureDirectory(), name), self.directory)
         self.params = ParamGuard()

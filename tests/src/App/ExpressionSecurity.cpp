@@ -401,26 +401,30 @@ TEST(ExpressionSecurity, auditLogAppends)
     const std::string path = testing::TempDir() + "/fc_expr_audit_test.log";
     std::remove(path.c_str());
 
-    AuditLog log(path);
-    const std::string principal = "document:sha256:" + std::string(64, 'd');
-    ASSERT_TRUE(log.append(principal, Permission::DocForeign, "Other",
-                           Decision::Deny, "headless"));
-    ASSERT_TRUE(log.append("session", Permission::HostImport, "Part",
-                           Decision::Allow));
+    // In a scope: the log and the reader closed before the file is removed,
+    // which Windows refuses while they hold it (g1pro, 2026-11-29: left)
+    {
+        AuditLog log(path);
+        const std::string principal = "document:sha256:" + std::string(64, 'd');
+        ASSERT_TRUE(log.append(principal, Permission::DocForeign, "Other",
+                               Decision::Deny, "headless"));
+        ASSERT_TRUE(log.append("session", Permission::HostImport, "Part",
+                               Decision::Allow));
 
-    std::ifstream in(path.c_str());
-    std::string line1, line2, extra;
-    ASSERT_TRUE(std::getline(in, line1));
-    ASSERT_TRUE(std::getline(in, line2));
-    EXPECT_FALSE(std::getline(in, extra));
+        std::ifstream in(path.c_str());
+        std::string line1, line2, extra;
+        ASSERT_TRUE(std::getline(in, line1));
+        ASSERT_TRUE(std::getline(in, line2));
+        EXPECT_FALSE(std::getline(in, extra));
 
-    // One JSON object per line carrying the decision tuple.
-    EXPECT_NE(line1.find("\"decision\":\"deny\""), std::string::npos);
-    EXPECT_NE(line1.find("\"permission\":\"doc.foreign\""), std::string::npos);
-    EXPECT_NE(line1.find("\"context\":\"headless\""), std::string::npos);
-    EXPECT_NE(line1.find(principal), std::string::npos);
-    EXPECT_NE(line2.find("\"decision\":\"allow\""), std::string::npos);
-    EXPECT_NE(line2.find("\"target\":\"Part\""), std::string::npos);
+        // One JSON object per line carrying the decision tuple.
+        EXPECT_NE(line1.find("\"decision\":\"deny\""), std::string::npos);
+        EXPECT_NE(line1.find("\"permission\":\"doc.foreign\""), std::string::npos);
+        EXPECT_NE(line1.find("\"context\":\"headless\""), std::string::npos);
+        EXPECT_NE(line1.find(principal), std::string::npos);
+        EXPECT_NE(line2.find("\"decision\":\"allow\""), std::string::npos);
+        EXPECT_NE(line2.find("\"target\":\"Part\""), std::string::npos);
+    }
     std::remove(path.c_str());
 }
 

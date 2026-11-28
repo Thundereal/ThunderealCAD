@@ -37,6 +37,13 @@ import FreeCAD as App
 
 import AssemblyAsm3Bundle
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 PACKAGE = AssemblyAsm3Bundle.PACKAGE
 
 
@@ -71,7 +78,7 @@ class TestAsm3Bundle(unittest.TestCase):
         exe = os.path.basename(sys.executable).lower()
         if "cmd" not in exe:
             self.skipTest("needs the console executable to start a fresh session")
-        script = os.path.join(tempfile.mkdtemp(), "probe.py")
+        script = os.path.join(_temp.mkdtemp(), "probe.py")
         with open(script, "w") as f:
             f.write(
                 "import sys\n"
@@ -88,7 +95,7 @@ class TestAsm3Bundle(unittest.TestCase):
         doc = App.newDocument("Asm3Bundle")
         group = doc.addObject("App::DocumentObjectGroupPython", "Group")
         AsmPlainGroup(group, None)
-        path = os.path.join(tempfile.mkdtemp(), "Asm3Bundle.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "Asm3Bundle.FCStd")
         doc.saveAs(path)
         App.closeDocument(doc.Name)
 

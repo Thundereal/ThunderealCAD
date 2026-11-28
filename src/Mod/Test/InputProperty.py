@@ -28,9 +28,16 @@ is enforced: a write during execute() that actually changes the value is a hard
 recompute error. See docs/InputProperties.md.
 """
 
+import os
 import unittest
 
 import FreeCAD
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
 
 
 class Writer:
@@ -136,7 +143,7 @@ class InputPropertyCases(unittest.TestCase):
         self.Doc.recompute()
         obj.setPropertyStatus("Plain", ["ReadOnly"])
 
-        tempFile = FreeCAD.getTempPath() + "InputPropertyTest.FCStd"
+        tempFile = os.path.join(_temp.folder(), "InputPropertyTest.FCStd")
         self.Doc.saveAs(tempFile)
         FreeCAD.closeDocument("InputPropertyTest")
         self.Doc = FreeCAD.openDocument(tempFile)
@@ -337,7 +344,7 @@ class InputStratumCases(unittest.TestCase):
         child.setExpression("Length", "Cont.Length")
         self.Doc.recompute()
 
-        tempFile = FreeCAD.getTempPath() + "InputStratumTest.FCStd"
+        tempFile = os.path.join(_temp.folder(), "InputStratumTest.FCStd")
         self.Doc.saveAs(tempFile)
         FreeCAD.closeDocument("InputStratumTest")
         self.Doc = FreeCAD.openDocument(tempFile)

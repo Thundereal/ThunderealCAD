@@ -38,6 +38,13 @@ import FreeCAD as App
 
 import JointObject
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 
 def plc(x=0, y=0, z=0):
     return App.Placement(App.Vector(x, y, z), App.Rotation())
@@ -48,7 +55,7 @@ class TestUnloadedChild(unittest.TestCase):
         self.params = App.ParamGet("User parameter:BaseApp/Preferences/Mod/Assembly")
         self._solveInCreation = self.params.GetBool("SolveInJointCreation", True)
         self.params.SetBool("SolveInJointCreation", False)
-        self.tmp = tempfile.mkdtemp(prefix="asmunloaded")
+        self.tmp = _temp.mkdtemp(prefix="asmunloaded")
         self.childPath = os.path.join(self.tmp, "UnloadedChild.FCStd")
         self.parentPath = os.path.join(self.tmp, "UnloadedParent.FCStd")
         self.build()

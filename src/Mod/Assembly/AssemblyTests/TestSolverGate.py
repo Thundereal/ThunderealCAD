@@ -141,6 +141,15 @@ import UtilsAssembly
 from AssemblyTests.TestJoints import JointTestBase, plc, Z
 from AssemblyTests.TestCamJoint import CamMechanism, ROLLER
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py). Not the
+# canonical text a failed digest check writes to the temporary folder: that
+# is kept for a diff.
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 PREFS = "User parameter:BaseApp/Preferences/Mod/Assembly"
 TOL = 1e-9
 REFERENCE_NAME = "SolverGateReference.json"
@@ -386,7 +395,7 @@ class SolverGateBase(JointTestBase):
         )
         # The gate decides when to solve.
         self.p.SetBool("SolveOnRecompute", False)
-        self.tmp = tempfile.mkdtemp(prefix="fc_solver_gate_")
+        self.tmp = _temp.mkdtemp(prefix="fc_solver_gate_")
         self.dump_file = os.path.join(self.tmp, "dump.asmt")
         self.p.SetString("SolverDumpFile", self.dump_file)
         self.reset_hooks = []

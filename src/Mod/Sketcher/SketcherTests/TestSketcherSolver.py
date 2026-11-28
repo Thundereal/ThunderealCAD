@@ -30,6 +30,13 @@ import ArchiveMembers
 import FreeCAD, Part, Sketcher
 from Part import Precision
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-sketchtest-")
+tearDownModule = _temp.remove
+
 App = FreeCAD
 
 xy_normal = FreeCAD.Vector(0, 0, 1)
@@ -948,7 +955,7 @@ class TestSketcherSolver(unittest.TestCase):
         expected = App.Vector(sketch.Geometry[circle].Center)
 
         # Name the file after the document so that reopening it keeps the name tearDown expects.
-        path = os.path.join(tempfile.mkdtemp(), self.Doc.Name + ".FCStd")
+        path = os.path.join(_temp.mkdtemp(), self.Doc.Name + ".FCStd")
         self.Doc.saveAs(path)
         FreeCAD.closeDocument(self.Doc.Name)
         makeDocumentLookLegacy(path)
@@ -1077,7 +1084,7 @@ class TestSketcherSolver(unittest.TestCase):
             self.Doc.recompute()
 
             # Act: Save and reload the file
-            filename = tempfile.gettempdir() + os.sep + self.Doc.Name + ".FCStd"
+            filename = _temp.folder() + os.sep + self.Doc.Name + ".FCStd"
             self.Doc.saveAs(filename)
             FreeCAD.closeDocument(self.Doc.Name)
             self.Doc = FreeCAD.openDocument(filename)
@@ -1126,7 +1133,7 @@ class TestSketcherSolver(unittest.TestCase):
             self.assertEqual(len(extRefsAll), 3)
             self.assertEqual(root.tag, "all")
             # Act
-            filename = tempfile.gettempdir() + os.sep + self.Doc.Name + ".FCStd"
+            filename = _temp.folder() + os.sep + self.Doc.Name + ".FCStd"
             self.Doc.saveAs(filename)
             FreeCAD.closeDocument(self.Doc.Name)
             self.Doc = FreeCAD.openDocument(filename)

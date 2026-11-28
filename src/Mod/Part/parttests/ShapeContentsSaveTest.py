@@ -12,11 +12,18 @@ import unittest
 import FreeCAD as App
 import Part
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-parttest-")
+tearDownModule = _temp.remove
+
 
 class ShapeContentsSaveTest(unittest.TestCase):
     def setUp(self):
         self.doc = App.newDocument("ShapeContentsSave")
-        self.dir = tempfile.mkdtemp(prefix="shapecontents")
+        self.dir = _temp.mkdtemp(prefix="shapecontents")
 
     def tearDown(self):
         for name in list(App.listDocuments()):

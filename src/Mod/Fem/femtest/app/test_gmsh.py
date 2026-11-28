@@ -26,6 +26,8 @@ __url__ = "https://www.freecad.org"
 import unittest
 import importlib
 import shutil
+import tempfile
+import os
 from itertools import product
 from os.path import join
 
@@ -77,6 +79,8 @@ class TestGMSHBase(unittest.TestCase):
 
     # ********************************************************************************************
     def setUp(self):
+        # a solver's or mesher's working folder made in the run: removed after it
+        testtools.remove_new_fem_work_dirs(self)
         self.document = FreeCAD.newDocument(self.__class__.__name__)
 
     # ********************************************************************************************
@@ -97,6 +101,12 @@ class TestGMSHBase(unittest.TestCase):
 
     def load_and_run_example_file(self, name):
         # opens and runs example file to process for testing
+        # The example saves itself into <temp>/FEM_examples (femexamples
+        # manager.run_analysis): removed after the test where the test made
+        # it (g1pro, Windows, 2026-11-29: FEM_examples left)
+        examples = join(tempfile.gettempdir(), "FEM_examples")
+        if not os.path.exists(examples):
+            self.addCleanup(shutil.rmtree, examples, True)
         self.doc = manager.run_example(name, run_solver=True, doc=self.document)
 
         if FreeCAD.GuiUp:

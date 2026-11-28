@@ -38,6 +38,13 @@ import UtilsAssembly
 
 from AssemblyTests.TestJoints import JointTestBase, Z, plc
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 TOL = 1e-9
 
 
@@ -46,7 +53,7 @@ def saveInGui(doc):
     Modified flag alone"""
     import FreeCADGui as Gui
 
-    doc.saveAs(os.path.join(tempfile.mkdtemp(), doc.Name + ".FCStd"))
+    doc.saveAs(os.path.join(_temp.mkdtemp(), doc.Name + ".FCStd"))
     Gui.setActiveDocument(doc.Name)
     Gui.runCommand("Std_Save")
 
@@ -466,7 +473,7 @@ class TestExplodedViewShown(PlacementAsserts, JointTestBase):
         b, view = self.twoSteps()
         self.settle()
         view.pose()
-        path = os.path.join(tempfile.mkdtemp(), "Posed.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "Posed.FCStd")
         self.doc.saveAs(path)
         # Still on show after the save
         self.assertPlc(b.Placement, plc(50, 0, 20))
@@ -762,7 +769,7 @@ class TestExplodeTrack(PlacementAsserts, JointTestBase):
         anim.addKey(self.path, 0, 0, interp="Linear")
         anim.addKey(self.path, 2, 2, interp="Linear")
         self.settle()
-        folder = tempfile.mkdtemp(prefix="ExplodeGltf")
+        folder = _temp.mkdtemp(prefix="ExplodeGltf")
         path = os.path.join(folder, "explode.gltf")
         done = animationgltf.exportGltf(anim, path)
         self.assertEqual(done["Frames"], 5)
@@ -1018,7 +1025,7 @@ class TestExplodedViewDrawn(PlacementAsserts, JointTestBase):
         """The groups of the page's SVG that stroke in the steps' green"""
         import re
 
-        path = os.path.join(tempfile.mkdtemp(), "exploded.svg")
+        path = os.path.join(_temp.mkdtemp(), "exploded.svg")
         TechDrawGui.exportPageAsSvg(page, path)
         svg = open(path, encoding="utf-8").read()
         return [g for g in re.findall(r"<g [^>]*>", svg) if 'stroke="#00c800"' in g]
@@ -1028,7 +1035,7 @@ class TestExplodedViewDrawn(PlacementAsserts, JointTestBase):
         or None where it cannot draw"""
         from PIL import Image
 
-        path = os.path.join(tempfile.mkdtemp(), "exploded.png")
+        path = os.path.join(_temp.mkdtemp(), "exploded.png")
         try:
             TechDrawGui.renderPageVg(page, path, 1400, 1000)
         except Exception:

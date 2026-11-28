@@ -12,6 +12,13 @@ import MeshEnums
 from FreeCAD import Base
 import time, tempfile, math
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 # http://python-kurs.eu/threads.php
 try:
     import _thread as thread
@@ -568,7 +575,7 @@ class LoadMeshInThreadsCases(unittest.TestCase):
 
     def testLoadMesh(self):
         mesh = Mesh.createSphere(10.0, 100)  # a fine sphere
-        name = tempfile.gettempdir() + os.sep + "mesh.stl"
+        name = _temp.folder() + os.sep + "mesh.stl"
         mesh.write(name)
         # FreeCAD.Console.PrintMessage("Write mesh to %s\n"%(name))
         # lock=thread.allocate_lock()
@@ -749,7 +756,7 @@ class MeshProperty(unittest.TestCase):
         mesh.addProperty("Mesh::PropertyMaterial", "Material")
         mesh.Material = material
 
-        TempPath = tempfile.gettempdir()
+        TempPath = _temp.folder()
         SaveName = TempPath + os.sep + "mesh_with_material.FCStd"
         self.doc.saveAs(SaveName)
         FreeCAD.closeDocument(self.doc.Name)

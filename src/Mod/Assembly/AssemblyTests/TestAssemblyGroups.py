@@ -39,6 +39,13 @@ import UtilsAssembly
 
 from AssemblyTests.TestJoints import JointTestBase, Z, plc
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 
 class TestAssemblyGroups(JointTestBase):
     def setUp(self):
@@ -49,7 +56,7 @@ class TestAssemblyGroups(JointTestBase):
         self.jointgroup = self.assembly.getGroup("Joints", True)
 
     def reopen(self):
-        path = os.path.join(tempfile.mkdtemp(), "AssemblyGroups.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "AssemblyGroups.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

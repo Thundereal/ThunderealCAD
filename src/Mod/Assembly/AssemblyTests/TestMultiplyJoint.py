@@ -39,6 +39,13 @@ import Part
 
 import JointObject
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-asmtest-")
+tearDownModule = _temp.remove
+
 HOLES = ((10, 10), (50, 10), (10, 50), (50, 50))
 
 
@@ -308,7 +315,7 @@ class TestMultiplyJoint(unittest.TestCase):
         self.multiplied(plate, array)
         self.assertEqual(self.assembly.solve(), 0)
         seated = self.seated(array)
-        path = os.path.join(tempfile.mkdtemp(), "MultiplyJoint.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "MultiplyJoint.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

@@ -38,7 +38,26 @@ public:
     {
         if (!_path.empty()) {
             std::error_code ec;
+#ifdef _WIN32
+            // In the long-path form: a test may make entries past the 260
+            // characters Windows stops at (FileWriterTest.entryPathPastMaxPath),
+            // which the plain form cannot reach to remove (g1pro, 2026-11-29)
+            std::filesystem::path full = std::filesystem::absolute(_path, ec);
+            if (!ec) {
+                full.make_preferred();
+                std::wstring text = full.wstring();
+                if (text.rfind(L"\\\\?\\", 0) != 0) {
+                    text = (text.rfind(L"\\\\", 0) == 0 ? L"\\\\?\\UNC\\" + text.substr(2)
+                                                        : L"\\\\?\\" + text);
+                }
+                std::filesystem::remove_all(std::filesystem::path(text), ec);
+            }
+            if (ec || std::filesystem::exists(_path)) {
+                std::filesystem::remove_all(_path, ec);
+            }
+#else
             std::filesystem::remove_all(_path, ec);
+#endif
         }
     }
 

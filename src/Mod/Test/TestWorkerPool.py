@@ -18,6 +18,13 @@ import unittest
 import FreeCAD as App
 from freecad import worker
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 MODULE = "TestWorkerPool"
 
 
@@ -863,7 +870,7 @@ class TestWorkerPool(unittest.TestCase):
         before = set(info["Pids"])
         self.assertTrue(before, info)
         was = self.doc.TransientDir
-        folder = tempfile.mkdtemp(prefix="fc-firstsave-")
+        folder = _temp.mkdtemp(prefix="fc-firstsave-")
         self.addCleanup(shutil.rmtree, folder, True)
         self.doc.saveAs(os.path.join(folder, "first.FCStd"))
         self.assertNotEqual(self.doc.TransientDir, was)
@@ -887,7 +894,7 @@ class TestWorkerPool(unittest.TestCase):
         (docs/WorkerProcess.md sec 21)"""
         import shutil
 
-        folder = tempfile.mkdtemp(prefix="fc-reuse-")
+        folder = _temp.mkdtemp(prefix="fc-reuse-")
         self.addCleanup(shutil.rmtree, folder, True)
         self.doc.saveAs(os.path.join(folder, "reuse.FCStd"))
         versions = len(self.doc.getTransactionVersions())
@@ -1894,7 +1901,7 @@ class TestWorkerRecompute(unittest.TestCase):
         self.doc.recompute()
         self.assertEqual(ref.S[1], ["?" + name])
         # Kept for the reference: written out by a save
-        folder = tempfile.mkdtemp(prefix="retained")
+        folder = _temp.mkdtemp(prefix="retained")
         self.addCleanup(shutil.rmtree, folder, True)
         self.doc.saveAs(os.path.join(folder, "retained.FCStd"))
         self.assertEqual(kept(cut), ["_BaseShape1", "_BaseShapeRefs"])
@@ -1929,7 +1936,7 @@ class TestWorkerRecompute(unittest.TestCase):
         cut = doc.addObject("Part::Cut", "Cut")
         cut.Base, cut.Tool = a, b
         doc.recompute()
-        folder = tempfile.mkdtemp(prefix="counted")
+        folder = _temp.mkdtemp(prefix="counted")
         self.addCleanup(shutil.rmtree, folder, True)
         path = os.path.join(folder, "counted.FCStd")
         doc.saveAs(path)
@@ -2037,7 +2044,7 @@ class TestWorkerRecompute(unittest.TestCase):
         document as it is now and recomputed by this process alone"""
         import shutil
 
-        folder = tempfile.mkdtemp(prefix="fc-twin-")
+        folder = _temp.mkdtemp(prefix="fc-twin-")
         self.addCleanup(shutil.rmtree, folder, True)
         path = os.path.join(folder, "twin.FCStd")
         self.doc.saveAs(path)
@@ -2722,7 +2729,7 @@ class TestWorkerRecompute(unittest.TestCase):
         # Found by geometry alone, not by the names its elements carry
         dim.SavedNames = ["", ""]
         # Read from a file, as a worker reads the files of a version
-        path = os.path.join(tempfile.mkdtemp(prefix="fc-dims-"), "dims.FCStd")
+        path = os.path.join(_temp.mkdtemp(prefix="fc-dims-"), "dims.FCStd")
         self.addCleanup(shutil.rmtree, os.path.dirname(path), True)
         self.doc.saveAs(path)
         name = self.doc.Name
@@ -2776,7 +2783,7 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertAlmostEqual(dim.getRawValue(), 10.0)
         if names is not None:
             dim.SavedNames = names
-        path = os.path.join(tempfile.mkdtemp(prefix="fc-dimnames-"), "dims.FCStd")
+        path = os.path.join(_temp.mkdtemp(prefix="fc-dimnames-"), "dims.FCStd")
         self.addCleanup(shutil.rmtree, os.path.dirname(path), True)
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
@@ -3109,7 +3116,7 @@ class TestWorkerRecompute(unittest.TestCase):
         sec 30)"""
         import shutil
 
-        folder = tempfile.mkdtemp(prefix="fc-times-")
+        folder = _temp.mkdtemp(prefix="fc-times-")
         self.addCleanup(shutil.rmtree, folder, True)
         slow = self.counted("Slow", Sleep=0.4, Input=1)
         after = self.counted("After")
@@ -3893,7 +3900,7 @@ class TestWorkerExport(unittest.TestCase):
         group.SetInt("Workers", 1)
         self.addCleanup(group.RemInt, "Workers")
         self.pool = App.workerPool(self.doc)
-        self.dir = tempfile.mkdtemp(prefix="fc-wexport-")
+        self.dir = _temp.mkdtemp(prefix="fc-wexport-")
 
     def tearDown(self):
         App.closeDocument(self.doc.Name)

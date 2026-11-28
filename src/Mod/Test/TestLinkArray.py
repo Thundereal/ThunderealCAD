@@ -13,6 +13,13 @@ import unittest
 
 import FreeCAD as App
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-test-")
+tearDownModule = _temp.remove
+
 
 def placements(array):
     if array.ShowElement:
@@ -292,8 +299,8 @@ class TestLinkArray(unittest.TestCase):
         self.doc.recompute()
         # not a TemporaryDirectory: the reopened document is still open when
         # it would be removed
-        src = os.path.join(tempfile.gettempdir(), "freecad_link_array_clamp.FCStd")
-        dst = os.path.join(tempfile.gettempdir(), "freecad_link_array_clamped.FCStd")
+        src = os.path.join(_temp.folder(), "freecad_link_array_clamp.FCStd")
+        dst = os.path.join(_temp.folder(), "freecad_link_array_clamped.FCStd")
         self.doc.saveAs(src)
         App.closeDocument(self.doc.Name)
         with zipfile.ZipFile(src) as zi, zipfile.ZipFile(dst, "w") as zo:

@@ -110,6 +110,10 @@ def run_one(args, name, script, timeout, mode, desktop):
     verdict = {
         "name": name, "mode": mode, "rc": rc, "seconds": round(time.time() - started),
         "passed": rc == 0 and not fails and any(l.startswith("DONE") for l in result),
+        # SKIP lines and nothing else: gui-test.cmd's exit 77. Counted apart,
+        # neither a pass nor a failure
+        "skipped": (rc == 77 and not fails and any(l.startswith("DONE") for l in result)
+                    and not any(l.startswith("PASS") for l in result)),
         "fails": fails[:5], "tail": tail if rc != 0 else "",
     }
     os.makedirs(out, exist_ok=True)
@@ -173,7 +177,10 @@ def summarise(args, tests, modes):
             continue
         row = {"name": name, "script": script}
         for m in modes:
-            row[m] = v[m]["passed"]
+            # a skip fails nothing: it counts with the passes in the tables,
+            # and apart in its own line
+            row[m] = v[m]["passed"] or v[m].get("skipped", False)
+            row[m + "_skipped"] = v[m].get("skipped", False)
         if "clone" in modes and "normal" in modes:
             base = set(v["normal"]["checks"])
             # a key the clone run wrote and the normal run wrote too (added on the
@@ -197,6 +204,9 @@ def summarise(args, tests, modes):
     lines = ["# GUI suite: %s" % ", ".join(modes), ""]
     lines.append("%d tests with a verdict in every mode, of %d registered." % (
         len(rows), len(tests)))
+    skipped = count(lambda r: any(r[m + "_skipped"] for m in modes))
+    lines.append("%d skipped in some mode (SKIP and nothing else; each says why in its "
+                 "result.txt): %s" % (len(skipped), ", ".join(r["name"] for r in skipped) or "none"))
     pinned = read(os.path.join(args.out, "profile", "pinned.txt"))
     if "clone" in modes and pinned:
         lines.append("The clone's LogLevels taken out, as the test profile has none: %s." %
@@ -301,7 +311,8 @@ def main():
                     v = load(args, name, mode)
                     print("%4d/%d %-6s %-60s %s" % (
                         done[0], len(work), mode, name,
-                        "PASS" if v and v["passed"] else "FAIL"), flush=True)
+                        "PASS" if v and v["passed"] else
+                        "SKIP" if v and v.get("skipped") else "FAIL"), flush=True)
 
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
             list(pool.map(job, work))

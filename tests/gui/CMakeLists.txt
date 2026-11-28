@@ -2244,6 +2244,13 @@ fc_add_gui_test(GuiWorkersUnavailableSaid_tests_run workers-unavailable-said.py
 fc_add_gui_test(GuiExportByWorker_tests_run export-by-worker.py
                 --timeout 300)
 
+# A PartDesign::Split's solid, named through the Body (Body.Split_i1.), is
+# found under its Split in the tree: the case the Split's dependency
+# direction was turned for (8ce366738c). The tree also looks at who claims
+# the solid, not only at the solid's in-list.
+fc_add_gui_test(GuiSplitSolidTreeItem_tests_run split-solid-tree-item.py
+                --timeout 300)
+
 # A slice of a progressive load is not charged for the frame drawn inside
 # it, and grows with what the event loop costs (docs/DocumentLoad.md sec
 # 18.16). Both drains worked a fixed budget and then gave the thread back

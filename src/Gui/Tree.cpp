@@ -7758,9 +7758,30 @@ DocumentObjectItem *DocumentItem::findItem(
     // children may be in more than one hierarchy down.
     if (auto groupExp = obj->getLinkedObject()->getExtensionByType<App::GeoFeatureGroupExtension>(true)) {
         auto linked = obj->getLinkedObject();
-        auto inlist = subObj->getInListEx(true, [linked,groupExp](App::DocumentObject *obj) {
+        auto skipped = [linked,groupExp](App::DocumentObject *obj) {
             return obj == linked || !groupExp->Group.find(obj->getNameInDocument());
-        });
+        };
+        auto inlist = subObj->getInListEx(true, skipped);
+        // And the parents that claim it in the tree, whatever links them: a
+        // PartDesign::Split shows its solids under it without its solids
+        // depending on it (or it on them, once its Solids link is hidden
+        // from the graph so that the solids can follow the Split). The
+        // in-list alone found the Split only through that link
+        // (8ce366738c). Up the claimers, as the in-list goes up the links
+        std::vector<App::DocumentObject*> pending{subObj};
+        while (!pending.empty()) {
+            auto current = pending.back();
+            pending.pop_back();
+            auto vp = Base::freecad_dynamic_cast<ViewProviderDocumentObject>(
+                Application::Instance->getViewProvider(current));
+            if (!vp)
+                continue;
+            for (auto parent : vp->claimedBy()) {
+                if (!parent || skipped(parent) || !inlist.insert(parent).second)
+                    continue;
+                pending.push_back(parent);
+            }
+        }
         auto res = findItemInList(inlist, item, subObj, nextsub, sync, select);
         if (res)
             return res;

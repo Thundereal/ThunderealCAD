@@ -31,6 +31,16 @@ target_include_directories(GLErrorName_tests_run PRIVATE
 target_link_libraries(GLErrorName_tests_run gtest_main)
 add_test(NAME GLErrorName_tests_run COMMAND GLErrorName_tests_run)
 
+# The one rule a dragger rounds its travel to its increment by (header only)
+add_executable(DragIncrement_tests_run
+               ${CMAKE_CURRENT_SOURCE_DIR}/DragIncrement.cpp)
+target_include_directories(DragIncrement_tests_run PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_BINARY_DIR}/src)
+target_link_libraries(DragIncrement_tests_run gtest_main)
+add_test(NAME DragIncrement_tests_run COMMAND DragIncrement_tests_run)
+
 # Qt tests
 setup_qt_test(QuantitySpinBox)
 

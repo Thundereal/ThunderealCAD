@@ -1283,6 +1283,7 @@ SET(Inventor_SRCS
     Inventor/So3DAnnotation.h
     Inventor/SoToggleSwitch.h
     Inventor/SoToggleMarker.h
+    Inventor/Draggers/DragIncrement.h
     Inventor/Draggers/Gizmo.h
     Inventor/Draggers/GizmoStyleParameters.h
     Inventor/Draggers/SoLinearDragger.h

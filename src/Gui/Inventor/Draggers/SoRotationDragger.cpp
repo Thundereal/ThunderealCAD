@@ -41,6 +41,7 @@
 #include <Gui/Utilities.h>
 
 #include "SoRotationDraggerGeometry.h"
+#include "DragIncrement.h"
 
 using namespace Gui;
 
@@ -303,13 +304,7 @@ int SoRotationDragger::roundIncrement(const float& radiansIn)
     int rCount = 0;
 
     auto increment = static_cast<float>(rotationIncrement.getValue());
-    if (fabs(radiansIn) > (increment / 2.0)) {
-        rCount = static_cast<int>(radiansIn / increment);
-        float remainder = fmod(radiansIn, increment);
-        if (remainder >= (increment / 2.0)) {
-            rCount++;
-        }
-    }
+    rCount = nearestIncrementCount(radiansIn, increment);
 
     return rCount;
 }

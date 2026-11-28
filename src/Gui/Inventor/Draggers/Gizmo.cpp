@@ -85,6 +85,7 @@
 #include "SoRotationDragger.h"
 #include <Gui/DragInProgress.h>
 #include "SoRotationDraggerGeometry.h"
+#include "DragIncrement.h"
 
 using namespace Gui;
 
@@ -841,15 +842,7 @@ std::optional<int> LinearGizmo::pointerIncrements()
     // drag whose writes all agree with the pointer ends where it did
     const float increment = static_cast<float>(dragger->translationIncrement.getValue())
         / dragger->autoScaleResult.getValue();
-    int count = 0;
-    if (increment > 0.0F && std::fabs(along) > increment / 2.0F) {
-        count = static_cast<int>(along / increment);
-        const float remainder = std::fmod(along, increment);
-        if (remainder >= increment / 2.0F) {
-            count++;
-        }
-    }
-    return count;
+    return nearestIncrementCount(along, increment);
 }
 
 void LinearGizmo::setDragLength(double dragLength)
@@ -1348,15 +1341,7 @@ std::optional<int> RotationGizmo::pointerIncrements()
                                      dragFrame.start.dot(now));
     // the dragger's own rounding (SoRotationDragger::roundIncrement)
     const auto increment = static_cast<float>(dragger->rotationIncrement.getValue());
-    int count = 0;
-    if (increment > 0.0F && std::fabs(radians) > increment / 2.0F) {
-        count = static_cast<int>(radians / increment);
-        const float remainder = std::fmod(radians, increment);
-        if (remainder >= increment / 2.0F) {
-            count++;
-        }
-    }
-    return count;
+    return nearestIncrementCount(radians, increment);
 }
 
 void RotationGizmo::setRotAngle(double angle)

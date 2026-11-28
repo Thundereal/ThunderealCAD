@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <iostream>
 #include <iterator>
 #include <map>
 #include <set>
@@ -122,7 +123,24 @@ protected:
         // What a case handed over (removeAtEnd()), now that nothing holds it
         for (const auto& path : _removeAtEnd) {
             std::error_code gone;
-            std::filesystem::remove_all(std::filesystem::u8path(path), gone);
+            const auto where = std::filesystem::u8path(path);
+            std::filesystem::remove_all(where, gone);
+            // Something still holding it is a finding, not a leftover to
+            // shrug at: on Windows txnlog-crashed-wal stayed after
+            // aRecoveryThatCannotTakeTheWalLeavesTheLogWhole (g1pro,
+            // 2026-11-29) -- said with what is left, for the next run to
+            // name what holds it
+            if (std::filesystem::exists(where)) {
+                std::string left;
+                std::error_code walk;
+                for (auto it = std::filesystem::recursive_directory_iterator(where, walk);
+                     !walk && it != std::filesystem::recursive_directory_iterator();
+                     it.increment(walk)) {
+                    left += " " + it->path().lexically_relative(where).generic_string();
+                }
+                std::cerr << "TransactionLogTest: " << path << " not removed ("
+                          << gone.message() << "); left:" << left << "\n";
+            }
         }
         // A case that saves over a file it saved before leaves the old one as
         // a backup beside it, txnlog-<name>.<stamp>.FCBak, in the temporary

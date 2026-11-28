@@ -14,6 +14,7 @@
 
 #include "gtest/gtest.h"
 
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -66,11 +67,16 @@ public:
         if (ec) {
             return;
         }
+        // Short: a deep temporary root plus a long name passed MAX_PATH for
+        // the transaction log's paths on Windows, and ten of its cases
+        // miscounted (g1pro, 2026-11-29). Four hex digits are enough, a
+        // name being taken only when this call made it
         std::random_device random;
-        for (int tries = 0; tries < 16 && m_dir.empty(); ++tries) {
+        for (int tries = 0; tries < 64 && m_dir.empty(); ++tries) {
+            char token[8];
+            std::snprintf(token, sizeof(token), "%04x", unsigned(random() & 0xffffu));
             const fs::path dir =
-                base / ("fc-guard-" + std::to_string(int(getpid())) + "-"
-                        + std::to_string(random() % 1000000000u));
+                base / ("fc-guard-" + std::to_string(int(getpid())) + "-" + token);
             // true only for one this call made: one already there is not ours
             if (fs::create_directory(dir, ec) && !ec) {
                 m_dir = dir;

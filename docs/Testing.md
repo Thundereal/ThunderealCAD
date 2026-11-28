@@ -829,7 +829,7 @@ run only once the three platforms have run it with an empty list).
   the document removes it when it closes, the shutdown at the latest -- but
   the number is printed apart (`TEMP GUARD: N more, ...`).
 - C++ (every gtest executable -- all that link gtest_main -- `tests/src/TempGuard.cpp`): the same variable
-  gives each test process a folder of its own, `fc-guard-<pid>-<token>` in the
+  gives each test process a folder of its own, `fc-guard-<pid>-<4 hex digits>` in the
   temporary folder it was given, with TMPDIR (TEMP and TMP on Windows) and
   FREECAD_USER_TEMP pointed there before any test runs; what is left in it is
   listed with the tests that ran, and an empty one is removed. A folder per
@@ -849,6 +849,12 @@ system or another process writes in a shared one is counted too:
 
     R=$(mktemp -d ~/fc-guard-run.XXXX)
     TMPDIR=$R/ FREECAD_USER_TEMP=$R FC_TEST_TEMP_GUARD=report ./bin/FreeCADCmd -t 0
+
+On Windows keep that root SHORT (a few folders from the drive): the
+transaction log's paths under a deep one pass MAX_PATH, and ten
+TransactionLogTest cases then miscount -- with a 142-character root to the
+guard folder they failed, with a short one they pass (g1pro, 2026-11-29;
+the product side open). The guard's own folder name is kept short for it.
 
 ## 2. Why ctest says 522 and the binaries add up to 1389
 

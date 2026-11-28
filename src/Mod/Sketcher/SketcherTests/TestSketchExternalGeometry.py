@@ -13,6 +13,13 @@ import FreeCAD as App
 import Sketcher
 from FreeCAD import Vector
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-sketchtest-")
+tearDownModule = _temp.remove
+
 
 def externals(sketch):
     """(id, RefElement, geometry) of every external geometry with a reference."""
@@ -81,7 +88,7 @@ class TestSketchExternalGeometry(unittest.TestCase):
     def testNamesSurviveSaveAndLoad(self):
         cyl, sketch = self.sideSketchOnCylinder()
         before = sorted((id, name) for id, name, _ in externals(sketch))
-        filename = os.path.join(tempfile.gettempdir(), "TestSketchExternalGeometry.FCStd")
+        filename = os.path.join(_temp.folder(), "TestSketchExternalGeometry.FCStd")
         self.doc.saveAs(filename)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(filename)
@@ -309,7 +316,7 @@ class TestSketchExternalGeometry(unittest.TestCase):
         import re
         from SketcherTests.TestSketchExternalTypes import rewriteSketches
 
-        tmp = tempfile.mkdtemp()
+        tmp = _temp.mkdtemp()
         saved, forged = os.path.join(tmp, "saved.FCStd"), os.path.join(tmp, "forged.FCStd")
         self.doc.saveAs(saved)
         App.closeDocument(self.doc.Name)

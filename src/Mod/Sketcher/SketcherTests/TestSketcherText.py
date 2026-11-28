@@ -15,6 +15,13 @@ import FreeCAD
 import Part
 import Sketcher
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-sketchtest-")
+tearDownModule = _temp.remove
+
 App = FreeCAD
 
 
@@ -116,7 +123,7 @@ class TestSketcherText(unittest.TestCase):
         self.Doc.recompute()
         count = self.sketch.GeometryCount
 
-        path = os.path.join(tempfile.gettempdir(), "SketcherTextTest.FCStd")
+        path = os.path.join(_temp.folder(), "SketcherTextTest.FCStd")
         self.Doc.saveAs(path)
         App.closeDocument(self.Doc.Name)
         self.Doc = App.openDocument(path)

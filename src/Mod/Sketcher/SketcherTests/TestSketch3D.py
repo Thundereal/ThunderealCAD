@@ -12,6 +12,13 @@ import FreeCAD as App
 import Part
 import Sketcher
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-sketchtest-")
+tearDownModule = _temp.remove
+
 V = App.Vector
 
 
@@ -256,7 +263,7 @@ class TestSketch3D(unittest.TestCase):
         self.doc.recompute()
         sk.addExternal(box, "Vertex8")
         self.doc.recompute()
-        path = os.path.join(tempfile.mkdtemp(), "sketch3d.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "sketch3d.FCStd")
         self.doc.saveAs(path)
         name = self.doc.Name
         App.closeDocument(name)
@@ -287,7 +294,7 @@ class TestSketch3D(unittest.TestCase):
         sk.addConstraint(Sketcher.Constraint("PointOnObject", line, 2, wp))
         self.assertEqual(sk.solve(), 0)
         self.doc.recompute()
-        path = os.path.join(tempfile.mkdtemp(), "workplane.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "workplane.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)
@@ -424,7 +431,7 @@ class TestSketch3D(unittest.TestCase):
         self.doc.recompute()
         g = sk.Geometry[p]
         self.assertAlmostEqual(math.hypot(g.X, g.Y), 9, 9)
-        path = os.path.join(tempfile.mkdtemp(), "curvedface.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "curvedface.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)
@@ -493,7 +500,7 @@ class TestSketch3D(unittest.TestCase):
         self.assertTrue(edges[0].isValid())
         self.assertEqual(type(edges[0].curveOnSurface(0)[1]).__name__, "Cylinder")
 
-        path = os.path.join(tempfile.mkdtemp(), "curveonface.FCStd")
+        path = os.path.join(_temp.mkdtemp(), "curveonface.FCStd")
         self.doc.saveAs(path)
         App.closeDocument(self.doc.Name)
         self.doc = App.openDocument(path)

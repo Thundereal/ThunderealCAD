@@ -21,6 +21,13 @@ import Part
 import Sketcher
 from FreeCAD import Vector
 
+from TempFolders import TempFolders
+
+# What the tests save goes into folders of this module's own, removed after
+# its tests (the temp census, 2026-11-28; Mod/Test/TempFolders.py)
+_temp = TempFolders("fc-sketchtest-")
+tearDownModule = _temp.remove
+
 PROJECTION, INTERSECTION, BOTH = 0, 1, 2
 INTERSECTION_FLAG = 32  # ExternalGeometryExtension::Intersection, as a bit
 CUT_FLAG = 64  # ExternalGeometryExtension::Cut: no file from before it, or upstream's, has it
@@ -175,7 +182,7 @@ class TestSketchExternalTypes(unittest.TestCase):
         Upstream writes schema 4. This fork's own schema leaves a property
         out when it is at its default, so there a missing one says nothing.
         """
-        tmp = tempfile.mkdtemp()
+        tmp = _temp.mkdtemp()
         path = os.path.join(tmp, "saved.FCStd")
         if schema:
             self.doc.SaveSchemaVersion = schema

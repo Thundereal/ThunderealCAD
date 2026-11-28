@@ -307,12 +307,15 @@ PyMethodDef Application::Methods[] = {
     {"transactionLogTestSeam", (PyCFunction)(void (*)(void)) sTransactionLogTestSeam,
      METH_VARARGS | METH_KEYWORDS,
      "transactionLogTestSeam(failCaptures=None, failObject=None, failProperty=None,\n"
-     "                       throwJobs=0) -> dict\n\n"
+     "                       throwJobs=0, hold=None, skipCaptures=0, reset=False) -> dict\n\n"
      "Test seams of the transaction logs' workers; they do nothing unless armed.\n"
      "failCaptures=n: the next n values a worker writes fail as a Save that threw\n"
-     "does. throwJobs=n: the next n value jobs throw before they write anything, as\n"
-     "a store or disk error does. Both only for failObject's failProperty when given.\n"
-     "Arming with failCaptures (0 disarms) clears the lists. Returns failCapturesLeft,\n"
+     "does, after skipCaptures of them went through. throwJobs=n: the next n value\n"
+     "jobs throw before they write anything, as a store or disk error does. Both only\n"
+     "for failObject's failProperty when given. Arming with failCaptures (0 disarms)\n"
+     "clears the lists. hold=True: no worker runs a job until hold=False; a flush that\n"
+     "would wait for a held worker releases it and is counted (flushesWhileHeld; reset\n"
+     "zeroes it). Returns held, flushesWhileHeld, failCapturesLeft, skipCapturesLeft,\n"
      "throwJobsLeft, failKey, and the captured and failed values by name."},
     {"isRestoring", (PyCFunction) Application::sIsRestoring, METH_VARARGS,
      "isRestoring() -> Bool -- Test if the application is opening some document"},
@@ -518,16 +521,23 @@ static std::string seamKeyName(int64_t key)
 
 static PyObject* sTransactionLogTestSeam(PyObject * /*self*/, PyObject *args, PyObject *kwd)
 {
-    static const std::array<const char *, 5> kwlist {"failCaptures", "failObject",
-                                                     "failProperty", "throwJobs", nullptr};
+    static const std::array<const char *, 8> kwlist {"failCaptures", "failObject",
+                                                     "failProperty", "throwJobs", "hold",
+                                                     "skipCaptures", "reset", nullptr};
     int failCaptures = -1;
     PyObject *failObject = Py_None;
     const char *failProperty = nullptr;
     int throwJobs = 0;
-    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "|iOsi", kwlist, &failCaptures,
-                                             &failObject, &failProperty, &throwJobs))
+    PyObject *hold = Py_None;
+    int skipCaptures = 0;
+    PyObject *reset = Py_False;
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "|iOsiOiO!", kwlist, &failCaptures,
+                                             &failObject, &failProperty, &throwJobs, &hold,
+                                             &skipCaptures, &PyBool_Type, &reset))
         return nullptr;
     try {
+        if (hold != Py_None)
+            transactionLogSeamHold(PyObject_IsTrue(hold) != 0);
         if (failCaptures >= 0 || throwJobs > 0) {
             // Aimed at one value: the live property's id, the key its
             // commit's value task carries
@@ -541,11 +551,15 @@ static PyObject* sTransactionLogTestSeam(PyObject * /*self*/, PyObject *args, Py
                     THROWM(Base::ValueError, std::string("no property ") + failProperty)
                 key = static_cast<int64_t>(prop->getID());
             }
-            transactionLogSeamFailCaptures(std::max(0, failCaptures), key, throwJobs);
+            transactionLogSeamFailCaptures(std::max(0, failCaptures), key, throwJobs,
+                                           skipCaptures);
         }
-        const TransactionLogSeam s = transactionLogSeam();
+        const TransactionLogSeam s = transactionLogSeam(Base::asBoolean(reset));
         Py::Dict res;
+        res.setItem("held", Py::Boolean(s.held));
+        res.setItem("flushesWhileHeld", Py::Long(s.flushesWhileHeld));
         res.setItem("failCapturesLeft", Py::Long(s.failCapturesLeft));
+        res.setItem("skipCapturesLeft", Py::Long(s.skipCapturesLeft));
         res.setItem("throwJobsLeft", Py::Long(s.throwJobsLeft));
         res.setItem("failKey", Py::String(s.failKey ? seamKeyName(s.failKey) : std::string()));
         Py::List captured;

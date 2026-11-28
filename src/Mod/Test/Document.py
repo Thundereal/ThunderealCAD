@@ -5794,6 +5794,128 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertIsNot(opened, doc)
         self.assertEqual(opened.getObject("Obj7").Integer, 78)
 
+    def testASnapshotDoesNotWaitForTheLastOnesWrite(self):
+        # A snapshot waited on the main thread for the worker's whole queue
+        # -- after an open, the previous snapshot's ~48.7k entities
+        # (MiSTer_binary, 2026-11-28). It needs none of it written: what it
+        # claims the worker resolves in order when it writes this one. With
+        # the worker held, two snapshots are taken and neither waits.
+        doc = self._reopened("NoWait", 200)
+        FreeCAD.transactionLogTestSeam(hold=True, reset=True)
+        try:
+            first = doc.snapshotTransactionLog()
+            second = doc.snapshotTransactionLog()
+            seam = FreeCAD.transactionLogTestSeam()
+        finally:
+            FreeCAD.transactionLogTestSeam(hold=False)
+        self.assertGreater(first, 0)
+        self.assertGreater(second, first)
+        self.assertTrue(seam["held"], "the worker was let go before both snapshots returned")
+        self.assertEqual(seam["flushesWhileHeld"], 0, "a snapshot waited for the worker")
+        # getTransactionVersions waits for the worker's queue: both are
+        # written now, and each reads back whole -- not merely listed
+        nums = [v["num"] for v in doc.getTransactionVersions()]
+        self.assertIn(first, nums)
+        self.assertIn(second, nums)
+        for num in (first, second):
+            opened = self.track(doc.openTransactionVersion(num, False))
+            self.assertEqual(len(opened.Objects), 200, "version %d" % num)
+            self.assertEqual([opened.getObject("Obj%d" % i).Integer for i in range(200)],
+                             list(range(200)), "version %d" % num)
+
+    def _claimAFailedWrite(self, name, values, skip, fail):
+        """Commit Obj7.Integer = each of `values` while the worker is held, a
+        snapshot claiming Integer, then the worker let go with `fail` of the
+        value's captures made to fail after `skip` went through. Returns the
+        document, the snapshot's number, the versions listed and the seam.
+
+        A commit writes the value of a changed property twice, under the
+        property's one key: its op's BEFORE value, then its AFTER value. A
+        later commit's before is the earlier commit's after, reused by hash
+        and not captured again. So n commits of one property capture it
+        n + 1 times, and the after of the last is the last capture. (The
+        first version of this test failed one capture: it took the before
+        value, the after was written, and nothing it meant to test happened.)
+        """
+        doc = self._reopened(name, 20)
+        obj = doc.getObject("Obj7")
+        held = doc.snapshotTransactionLog()   # every value now held by the log
+        self.assertIn(held, [v["num"] for v in doc.getTransactionVersions()])
+        FreeCAD.transactionLogTestSeam(hold=True, reset=True)
+        try:
+            # Aimed at the one value: another capture cannot take it
+            FreeCAD.transactionLogTestSeam(failCaptures=fail, skipCaptures=skip,
+                                           failObject=obj, failProperty="Integer")
+            for value in values:
+                doc.openTransaction("set %d" % value)
+                obj.Integer = value
+                doc.commitTransaction()       # its writes queued
+            claimed = doc.snapshotTransactionLog()   # claims Integer: not yet told
+            # Let go with the failure still armed, and wait for the queue:
+            # disarming in the same call as the release raced the worker
+            FreeCAD.transactionLogTestSeam(hold=False)
+            versions = [v["num"] for v in doc.getTransactionVersions()]
+            seam = FreeCAD.transactionLogTestSeam()
+        finally:
+            FreeCAD.transactionLogTestSeam(hold=False, failCaptures=0)
+        self.assertGreater(claimed, 0)
+        return doc, claimed, versions, seam
+
+    def _assertFailedWholeThenHealed(self, doc, claimed, versions, value):
+        # Failed whole: one transaction, rolled back, so not listed; its row
+        # says why; asked for, it is not there
+        self.assertNotIn(claimed, versions, "a version claiming an unheld value")
+        rows = [t for t in doc.getTransactionLog() if '"error"' in (t.get("script") or "")]
+        self.assertEqual(len(rows), 1, rows)
+        self.assertIn("claimed but not held", rows[0]["script"])
+        with self.assertRaises(Exception):
+            doc.openTransactionVersion(claimed, False)
+        # The next snapshot, told of the failure, stores the value itself.
+        # A change after it, so that it opens as a document of its own (the
+        # tip is the live document).
+        healed = doc.snapshotTransactionLog()
+        self.assertIn(healed, [v["num"] for v in doc.getTransactionVersions()])
+        obj = doc.getObject("Obj7")
+        doc.openTransaction("after")
+        obj.Integer = 100
+        doc.commitTransaction()
+        doc.getTransactionVersions()
+        opened = self.track(doc.openTransactionVersion(healed, False))
+        self.assertIsNot(opened, doc)
+        self.assertEqual(opened.getObject("Obj7").Integer, value)
+
+    def testASnapshotClaimingAFailedWriteFailsWhole(self):
+        # Without the wait a snapshot may claim a value whose write then
+        # fails: the worker finds it claimed but not held. That version fails
+        # as a whole and reads as not written -- never written with an older
+        # value. The commit's before (7) goes through, its after (77) fails:
+        # the before set the key, the failed after erased it again.
+        doc, claimed, versions, seam = self._claimAFailedWrite("FailedWrite", [77], 1, 1)
+        self.assertEqual(seam["captured"], [doc.Name + "#Obj7.Integer"] * 2, seam)
+        self.assertEqual(seam["failed"], [doc.Name + "#Obj7.Integer"], seam)
+        self.assertEqual(seam["failCapturesLeft"], 0, seam)
+        self.assertEqual(seam["skipCapturesLeft"], 0, seam)
+        self._assertFailedWholeThenHealed(doc, claimed, versions, 77)
+
+    def testASnapshotClaimingTheLastOfThreeWritesFailsWhole(self):
+        # Three commits, 77, 78, 79: four captures (7 before, then each
+        # after). Only the last, 79's after, fails. The claiming version
+        # fails whole -- never written with 78, the value held before it.
+        doc, claimed, versions, seam = self._claimAFailedWrite(
+            "FailedLastWrite", [77, 78, 79], 3, 1)
+        self.assertEqual(seam["captured"], [doc.Name + "#Obj7.Integer"] * 4, seam)
+        self.assertEqual(seam["failed"], [doc.Name + "#Obj7.Integer"], seam)
+        self._assertFailedWholeThenHealed(doc, claimed, versions, 79)
+
+    def testASnapshotClaimingOnlyFailedWritesFailsWhole(self):
+        # Three commits, every capture of the value failing: the same end.
+        # Six captures here, not four: an after that failed is no hash for
+        # the next commit's before to reuse, so that before is captured too.
+        doc, claimed, versions, seam = self._claimAFailedWrite(
+            "FailedAllWrites", [77, 78, 79], 0, 99)
+        self.assertEqual(seam["failed"], [doc.Name + "#Obj7.Integer"] * 6, seam)
+        self._assertFailedWholeThenHealed(doc, claimed, versions, 79)
+
     def testAVersionIsWrittenInOneTransaction(self):
         # The first snapshot after an open stores every property value the
         # log does not hold yet, one entity each -- ~48.7k for MiSTer_binary's

@@ -1122,11 +1122,21 @@ AppExport void applyTrim(TransactionStore& store, TrimPlan& plan, const std::str
  * A capture made to fail is a value the worker writes failing as a Save
  * that threw does: the value never reaches the log. A job made to throw is
  * a whole value job of the worker throwing before it writes anything, as a
- * store or disk error does. Either can be aimed at one value, by its key.
+ * store or disk error does. Either can be aimed at one value, by its key;
+ * failed captures can let a number of the value's captures through first
+ * (a commit writes a value twice: its op's before, then its after).
+ *
+ * A held worker runs no job until released: what is posted queues. A
+ * flush() that would wait for a held worker's queue releases it instead of
+ * waiting for ever, and is counted -- so a test asks "did anything wait"
+ * without a timer.
  */
 struct TransactionLogSeam
 {
+    bool held {false};
+    int flushesWhileHeld {0};
     int failCapturesLeft {0};
+    int skipCapturesLeft {0};
     int throwJobsLeft {0};
     /// The value the seams are aimed at (Property::getID()), 0 for any.
     int64_t failKey {0};
@@ -1135,13 +1145,16 @@ struct TransactionLogSeam
     std::vector<int64_t> capturedKeys;
     std::vector<int64_t> failedKeys;
 };
+AppExport void transactionLogSeamHold(bool hold);
 /// Arm `count` failed captures and `throwJobs` thrown value jobs, for the
 /// values whose key is `key` (Property::getID() of the live property, the key
-/// a commit's value task carries), or for any value when `key` is 0. Arming
+/// a commit's value task carries), or for any value when `key` is 0; the
+/// failed captures only after `skip` captures of it went through. Arming
 /// clears capturedKeys and failedKeys.
-AppExport void transactionLogSeamFailCaptures(int count, int64_t key = 0, int throwJobs = 0);
-/// The seams as they stand.
-AppExport TransactionLogSeam transactionLogSeam();
+AppExport void transactionLogSeamFailCaptures(int count, int64_t key = 0, int throwJobs = 0,
+                                              int skip = 0);
+/// The seams as they stand; `reset` zeroes the count of flushes.
+AppExport TransactionLogSeam transactionLogSeam(bool reset = false);
 
 } // namespace App
 

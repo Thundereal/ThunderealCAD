@@ -1151,6 +1151,10 @@ LAYERED_UNDER = 2300.0
 WALL_UNITS_FROM = 30.0
 # and no more than some 1000: at 1370 the one pipe measured was 6% off.
 WALL_UNITS_TO = 1000.0
+# With layers at the walls the first cell is meant at a third of a wall
+# unit; at one, on a pipe meshed perfectly, the friction was 3% to 5% under
+# (sec 14.15).
+LAYERS_UNDER = 1.0
 
 
 def flowDoubts(results):
@@ -1180,6 +1184,18 @@ def flowDoubts(results):
             ).format(reynolds, LAYERED_UNDER)
         )
     units = results.get("WallUnits")
+    if turbulent and units and results.get("WallLayers"):
+        if units[2] > LAYERS_UNDER:
+            found.append(
+                translate(
+                    "Fluid",
+                    "The layers of cells at the walls are too thick for the flow there "
+                    "was: their first cells are {:.1f} wall units from the wall in the "
+                    "mean, and over {:.0f} the friction can be a twentieth off. They were "
+                    "sized by the inlet's flow; a faster flow inside needs them thinner.",
+                ).format(units[2], LAYERS_UNDER)
+            )
+        return found
     if turbulent and units and units[2] < WALL_UNITS_FROM:
         found.append(
             translate(

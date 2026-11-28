@@ -49,6 +49,7 @@ public:
     App::PropertyInteger Iterations;
     /// A steady flow's: in layers, or turbulent with its eddies modelled
     App::PropertyEnumeration Turbulence;
+    App::PropertyBool WallLayers;
     App::PropertyTime TimeEnd;
     App::PropertyTime OutputInterval;
     /// Gravity, in the document's coordinates, mm/s^2

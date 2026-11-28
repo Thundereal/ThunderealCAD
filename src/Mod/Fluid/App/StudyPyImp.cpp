@@ -12,6 +12,7 @@
 #include "Section.h"
 #include "Tracers.h"
 #include "Solver/Model.h"
+#include "Solver/OpenFoamCase.h"
 
 // inclusion of the generated files (generated out of Study.pyi)
 #include "StudyPy.h"
@@ -142,6 +143,11 @@ PyObject* StudyPy::buildModel(PyObject* args) const
                         Py::String(model.turbulence == Solver::Turbulence::KOmegaSST
                                        ? "KOmegaSST"
                                        : "Laminar"));
+            // the layers its mesh would have at the walls, by its resolution
+            const Solver::OpenFoam::WallLayers layers =
+                Solver::OpenFoam::wallLayers(model, model.resolution);
+            ret.setItem("WallLayers", Py::Long(static_cast<long>(layers.count)));
+            ret.setItem("FirstLayer", Py::Float(layers.first));
             Py::List outlets;
             for (const auto& let : model.outlets) {
                 Py::Dict outlet;
@@ -309,6 +315,8 @@ PyObject* StudyPy::getResults(PyObject* args) const
         ret.setItem("Turbulence",
                     Py::String(index.turbulence.empty() ? "Laminar" : index.turbulence));
         ret.setItem("Reynolds", Py::Float(index.reynolds));
+        ret.setItem("WallLayers", Py::Long(static_cast<long>(index.wallLayers)));
+        ret.setItem("FirstLayer", Py::Float(index.firstLayer));
         Py::List steps;
         for (std::size_t k = 0; k + 1 < index.steps.size(); k += 2) {
             steps.append(Py::TupleN(Py::Float(index.steps[k]), Py::Float(index.steps[k + 1])));

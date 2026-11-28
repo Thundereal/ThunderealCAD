@@ -94,6 +94,18 @@ std::wstring ConvertToWideString(const std::string& string)
     return wideString;
 }
 
+std::size_t FileInfo::shortPathLimit()
+{
+    // RtlAreLongPathsEnabled is what the ordinary calls themselves ask: both
+    // the manifest and the machine's setting (Windows 10 1607 and after; an
+    // older Windows has no long paths at all)
+    using Enabled = BOOLEAN(WINAPI*)();
+    static const auto enabled = reinterpret_cast<Enabled>(
+        reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"),
+                                               "RtlAreLongPathsEnabled")));
+    return enabled && enabled() ? 0 : MAX_PATH - 1;
+}
+
 /// The long-path form of \a path, when the path is long enough to need it.
 ///
 /// Past MAX_PATH the ordinary wide calls need two things to be true at once:
@@ -149,6 +161,11 @@ static std::wstring toLongPath(std::wstring path)
 
     // A UNC path keeps one of its leading separators: \\?\UNC\server\share.
     return unc ? L"\\\\?\\UNC" + path.substr(1) : L"\\\\?\\" + path;
+}
+#else
+std::size_t FileInfo::shortPathLimit()
+{
+    return 0;
 }
 #endif
 

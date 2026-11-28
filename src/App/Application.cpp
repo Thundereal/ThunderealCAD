@@ -3689,6 +3689,26 @@ void Application::initApplication()
     // nothing to recover (docs/WorkerProcess.md sec 49)
     CacheSweep::start();
 
+    // Windows without long paths, and a cache folder deep enough that a
+    // document's transient folder there cannot hold its history: said once,
+    // in the log (a save then says so itself, Document::embedHistory())
+    if (const std::size_t limit = Base::FileInfo::shortPathLimit()) {
+        // A transient folder's name (Thundereal_Doc_<uuid>_<hash>_<pid>) and
+        // the longest file the history makes in it
+        constexpr std::size_t needed = 64 + 54;
+        const std::string cache = getUserCachePath();
+        if (cache.size() + needed > limit) {
+            Base::Console().Warning(
+                "The folder documents keep their working files in, %s (%d characters), is too "
+                "deep for Windows without long paths: their history cannot be saved with them "
+                "once its paths pass %d characters. Turn on long paths (the policy 'Enable Win32 "
+                "long paths') or use a shorter temporary folder (FREECAD_USER_TEMP).\n",
+                cache.c_str(),
+                static_cast<int>(cache.size()),
+                static_cast<int>(limit));
+        }
+    }
+
     // What the service helpers are started by, read on this thread: their
     // calls come on any (docs/WorkerProcess.md sec 77)
     ServiceWorkers::init();

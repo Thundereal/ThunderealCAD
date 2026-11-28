@@ -192,6 +192,14 @@ public:
     static int getTempFileNameTries();
     /// Get the path to the dir which is considered to temp files
     static const std::string& getTempPath();
+    /** The longest path this process reaches with the ordinary file calls,
+     * where that is short enough to matter: on Windows without long paths --
+     * the process not declaring longPathAware (src/Main/res/FreeCAD.manifest),
+     * or the machine's LongPathsEnabled off -- 259, MAX_PATH less its
+     * terminator. 0 elsewhere, and where long paths work. A caller that
+     * cannot use the \\?\ form (toLongPath() here) says what it could not
+     * do by this. */
+    static std::size_t shortPathLimit();
     /// Convert from filesystem path to string
     static std::string pathToString(const boost::filesystem::path& path);
     /// Convert from string to filesystem path

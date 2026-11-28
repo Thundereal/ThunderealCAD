@@ -34,6 +34,7 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "SheetOnRequest"
 Qt = QtCore.Qt
+OPEN_VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/OpenView")
 
 
 _MADE_TEMP = []
@@ -366,6 +367,13 @@ def reopen_scenario():
 def run():
     try:
         import SpreadsheetGui  # noqa: F401
+        # Room for three cells. The case is a sheet's view asked for a cell,
+        # not how small a cell may be: under Xvfb's 1280x1024 (and on the Mac
+        # mini) the view area split once leaves two cells of about 428x543,
+        # and the default minimum of 300 refuses either split of one, so
+        # Numbers went elsewhere and the scenarios had nothing to start from
+        # (a window that only Windows' larger desktop gave). 200 lets both
+        OPEN_VIEW.SetInt("MinimumCellSize", 200)
         driver = MenuDriver()
         click_scenario()
         edit_scenario()
@@ -375,6 +383,7 @@ def run():
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
+        OPEN_VIEW.RemInt("MinimumCellSize")
         remove_made_temp()
         note("DONE")
         QtCore.QTimer.singleShot(0, FreeCADGui.getMainWindow().close)

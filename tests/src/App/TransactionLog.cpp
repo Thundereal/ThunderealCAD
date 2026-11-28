@@ -3455,6 +3455,10 @@ TEST_F(TransactionLogTest, aRecoveryThatCannotTakeTheWalLeavesTheLogWhole)
     const std::string from = doc()->TransientDir.getStrValue() + "/history";
     Base::FileInfo(crashed + "/history").createDirectories();
     Base::FileInfo(crashed + "/blobs").createDirectories();
+    // Handed over as soon as it is made: the skips below leave the case
+    // before its end, and the folder stayed on Windows, where the second
+    // always skips (g1pro, 2026-11-29)
+    removeAtEnd(crashed);
     for (const auto& file : Base::FileInfo(from).getDirectoryContent()) {
         if (file.isFile())
             file.copyTo((crashed + "/history/" + file.fileName()).c_str());
@@ -3501,9 +3505,6 @@ TEST_F(TransactionLogTest, aRecoveryThatCannotTakeTheWalLeavesTheLogWhole)
     ASSERT_TRUE(robj);
     EXPECT_EQ(robj->Integer.getValue(), 7);
     App::GetApplication().closeDocument(again->getName());
-    // The crashed session's folder this case made: nothing of it is used
-    // once the recovery has taken it over (g1pro, 2026-11-29: left)
-    removeAtEnd(crashed);
 }
 
 namespace

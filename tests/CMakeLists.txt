@@ -135,9 +135,12 @@ add_test(NAME ProfileGuardSelfTest_writes_tests_run
          COMMAND ProfileGuardSelfTest_tests_run --gtest_filter=ProfileGuardSelfTest.writesTheWatchedProfile)
 add_test(NAME ProfileGuardSelfTest_leaves_tests_run
          COMMAND ProfileGuardSelfTest_tests_run --gtest_filter=ProfileGuardSelfTest.leavesTheWatchedProfileAlone)
-set_tests_properties(ProfileGuardSelfTest_writes_tests_run ProfileGuardSelfTest_leaves_tests_run
-                     PROPERTIES ENVIRONMENT
-                     "FC_TEST_PROFILE_DIR=${CMAKE_CURRENT_BINARY_DIR}/profile-guard-selftest")
+# A folder each: ctest runs the two at once, and the first writing a folder
+# the second watched failed the second (the mini's integ-1 run, 2026-11-30)
+set_tests_properties(ProfileGuardSelfTest_writes_tests_run PROPERTIES ENVIRONMENT
+                     "FC_TEST_PROFILE_DIR=${CMAKE_CURRENT_BINARY_DIR}/profile-guard-selftest-writes")
+set_tests_properties(ProfileGuardSelfTest_leaves_tests_run PROPERTIES ENVIRONMENT
+                     "FC_TEST_PROFILE_DIR=${CMAKE_CURRENT_BINARY_DIR}/profile-guard-selftest-leaves")
 set_tests_properties(ProfileGuardSelfTest_writes_tests_run PROPERTIES WILL_FAIL TRUE)
 add_subdirectory(src)
 

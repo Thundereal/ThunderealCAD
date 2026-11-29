@@ -24,3 +24,26 @@
 # FreeCAD init script of the TechDraw module
 
 FreeCAD.__unit_test__ += ["TestTechDrawApp"]
+
+
+class _TechDrawPMIWatch:
+    """After a recompute, a page drawn from PMI views whose cameras changed
+    since is marked and said (TechDrawPMI.markOutOfSync); TechDrawPMI is
+    imported only for a document with such a page"""
+
+    def slotRecomputedDocument(self, doc):
+        try:
+            pages = doc.findObjects("TechDraw::DrawPage")
+        except Exception:
+            return
+        for page in pages:
+            if hasattr(page, "PMIOutOfSync") or any(
+                hasattr(v, "PMIView") for v in getattr(page, "Views", [])
+            ):
+                import TechDrawPMI
+
+                TechDrawPMI.markOutOfSync(doc)
+                return
+
+
+FreeCAD.addDocumentObserver(_TechDrawPMIWatch())

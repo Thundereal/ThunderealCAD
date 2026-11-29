@@ -1241,3 +1241,58 @@ def syncViews(views, annotate=True):
                 importAnnotations(dv, replace=True)
             synced[0].Document.recompute()
     return synced, left
+
+
+# A page out of sync, said (docs/GDandT.md sec 10.29): after a recompute a
+# page with drawing views a PMI view's camera no longer matches is marked --
+# `PMIOutOfSync` on it, which its tree icon shows as a page not kept up to
+# date -- and the Report view names each such view once for what changed.
+# Nothing is drawn again but by Sync PMI Views.
+
+_said = {}
+
+
+def markOutOfSync(doc):
+    """Mark each page of \a doc whose views drawn from PMI views no longer
+    look as those do (outOfSync), and say so once per change. Returns the
+    pages marked"""
+    marked = []
+    for page in doc.findObjects("TechDraw::DrawPage"):
+        views = pmiViews([page])
+        if not views and not hasattr(page, "PMIOutOfSync"):
+            continue
+        stale = False
+        for dv in views:
+            try:
+                got = outOfSync(dv)
+            except Exception:
+                continue
+            key = doc.Name + "#" + dv.Name
+            if not got:
+                _said.pop(key, None)
+                continue
+            stale = True
+            what = got if isinstance(got, str) else ", ".join(
+                sorted({prop for _, prop, _ in got}))
+            if _said.get(key) != what:
+                _said[key] = what
+                # One that cannot follow (a section now, or no longer) is
+                # left by Sync PMI Views too
+                cure = ("make its page again" if isinstance(got, str)
+                        else "Sync PMI Views (Page menu) draws it again")
+                App.Console.PrintWarning(
+                    "%s: %s no longer looks as its PMI view %s does (%s); %s\n"
+                    % (page.Label, dv.Label, dv.PMIView.Label, what, cure))
+        if not hasattr(page, "PMIOutOfSync"):
+            if not stale:
+                continue
+            # Not saved, not recomputed for: what the views are now decides it
+            page.addProperty("App::PropertyBool", "PMIOutOfSync", "PMI",
+                             "Its views drawn from PMI views no longer look as those do: "
+                             "Sync PMI Views draws them again", 8 | 16 | 32)
+            page.setEditorMode("PMIOutOfSync", 1)
+        if page.PMIOutOfSync != stale:
+            page.PMIOutOfSync = stale
+        if stale:
+            marked.append(page)
+    return marked

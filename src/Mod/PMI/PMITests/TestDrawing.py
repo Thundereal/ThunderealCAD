@@ -522,6 +522,32 @@ class TestImportModelAnnotations(unittest.TestCase):
         self.assertEqual([TechDrawPMI.outOfSync(v) for v in views], [[], []])
         self.assertEqual(TechDrawPMI.syncViews([page]), ([], []))
 
+    def test_a_page_out_of_sync_says_so(self):
+        """A page from a PMI view whose camera changed after is marked once
+        the document is recomputed -- PMIOutOfSync, which its tree icon shows
+        -- and no longer once synced; nothing is drawn again by itself
+        (docs/GDandT.md sec 10.29: nothing told the user)"""
+        pset = self.doc.getObject("PMI")
+        top = self.doc.addObject("PMI::View", "TopView")
+        pset.addObject(top)
+        top.Standard = "Top"
+        self.doc.getObject("Flatness").Views = [top]
+        self.doc.recompute()
+        page, (dt,) = TechDrawPMI.pageFromViews([top])
+        self.doc.recompute()
+        self.assertFalse(getattr(page, "PMIOutOfSync", False))
+        before = App.Vector(dt.XDirection)
+        top.Camera = App.Placement(top.Camera.Base,
+                                   top.Camera.Rotation.multiply(App.Rotation(V(0, 0, 1), 90)))
+        self.doc.recompute()
+        self.assertTrue(getattr(page, "PMIOutOfSync", False))
+        # Said, not done: the drawing view looks as it did
+        self.assertTrue(dt.XDirection.isEqual(before, 1e-9), dt.XDirection)
+        self.assertEqual(TechDrawPMI.markOutOfSync(self.doc), [page])
+        TechDrawPMI.syncViews([page])
+        self.assertFalse(page.PMIOutOfSync)
+        self.assertEqual(TechDrawPMI.markOutOfSync(self.doc), [])
+
     def test_a_section_follows_its_cut(self):
         """A section from a clipped PMI view follows its clipping plane moved;
         a view whose kind its PMI view no longer is -- a plain one clipped

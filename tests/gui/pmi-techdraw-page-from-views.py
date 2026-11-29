@@ -179,11 +179,21 @@ def sync_command():
     check("the plan's flatness ends on a long edge, across", tip is not None
           and abs(tip[0]) < 1e-6 and abs(abs(tip[1]) - 10) < 1e-6, tip)
     top, front, cut = STATE["pviews"]
+    page = STATE["page"]
+    # The icon as drawn: each change builds a QIcon of its own
+    STATE["icon"] = page.ViewObject.Icon.pixmap(16, 16).toImage()
     top.Camera = FreeCAD.Placement(
         top.Camera.Base, top.Camera.Rotation.multiply(FreeCAD.Rotation(V(0, 0, 1), 90)))
     front.Standard = "Right"
     cut.ClipPlane = FreeCAD.Placement(V(20, 10, 3), FreeCAD.Rotation())
     STATE["doc"].recompute()
+    FreeCADGui.updateGui()
+    # Said, before anything is synced: marked, its tree icon the page's
+    # that is not kept up to date
+    check("the page out of sync is marked, its tree icon another",
+          getattr(page, "PMIOutOfSync", False)
+          and page.ViewObject.Icon.pixmap(16, 16).toImage() != STATE["icon"],
+          getattr(page, "PMIOutOfSync", None))
     FreeCADGui.Selection.clearSelection()
     FreeCADGui.Selection.addSelection(STATE["page"])
     FreeCADGui.updateGui()
@@ -225,6 +235,11 @@ def reimported():
     check("the hole's diameter measures 6 on the turned plan",
           len(dims) == 1 and abs(dims[0].getRawValue() - 6) < 1e-6,
           [d.getRawValue() for d in dims])
+    page = STATE["page"]
+    FreeCADGui.updateGui()
+    check("synced, the mark goes, the icon as it was",
+          not page.PMIOutOfSync and page.ViewObject.Icon.pixmap(16, 16).toImage() == STATE["icon"],
+          page.PMIOutOfSync)
 
 
 def finish():

@@ -171,8 +171,15 @@ void ViewProviderPage::updateData(const App::Property* prop)
         Gui::ViewProviderDocumentObject::updateData(prop);
         return;
     }
-    if (prop == &(page->KeepUpdated)) {
-        if (getDrawPage()->KeepUpdated.getValue()) {
+    // Not kept up to date, or drawn from PMI views whose cameras changed
+    // since (PMIOutOfSync, set after a recompute by TechDrawPMI): either way
+    // what the page shows is behind its sources
+    auto pmiStale = [page]() {
+        auto stale = freecad_cast<App::PropertyBool*>(page->getPropertyByName("PMIOutOfSync"));
+        return stale && stale->getValue();
+    };
+    if (prop == &(page->KeepUpdated) || (prop && prop == page->getPropertyByName("PMIOutOfSync"))) {
+        if (getDrawPage()->KeepUpdated.getValue() && !pmiStale()) {
             sPixmap = "TechDraw_TreePage";
         }
         else {

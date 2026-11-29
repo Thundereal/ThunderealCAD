@@ -1315,7 +1315,7 @@ Chrono::flexibleFrequencies(const Model& model, std::size_t index, std::string* 
     }
     catch (const std::exception& e) {
         if (error) {
-            *error = e.what();
+            *error = Chrono::solveFailure(e);
         }
         return {};
     }

@@ -36,6 +36,7 @@
 // Chrono header is included here: the session keeps its Chrono system behind
 // a pointer, so the rest of the module, and the tests, compile without them.
 
+#include <exception>
 #include <memory>
 #include <string>
 #include <vector>
@@ -49,6 +50,17 @@ namespace Assembly::Solver
 
 namespace Chrono
 {
+
+// What a solve that threw says to the user: its exception's message, and
+// for an allocation that failed what that leaves behind. Eigen 3.5's dense
+// resize frees the old block before it allocates the new one and keeps the
+// stale pointer when that throws (Eigen/src/Core/DenseStorage.h:381), and
+// SparseLU's expand() then takes the stale size for success and copies into
+// the freed block (Eigen/src/SparseLU/SparseLU_Memory.h:59): after a
+// std::bad_alloc in a factorization the process's heap may be corrupt, and
+// the next solve can crash on it. Until that is repaired the user is told
+// so, to save their work and restart.
+AssemblyExport std::string solveFailure(const std::exception& e);
 
 // Why the backend cannot hold this joint, or empty when it can. Decided by
 // the kind and the joint's values alone: since sec 6.17 every kind is held,

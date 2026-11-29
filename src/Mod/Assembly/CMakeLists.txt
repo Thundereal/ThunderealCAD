@@ -78,6 +78,7 @@ SET(AssemblyTests_SRCS
     AssemblyTests/TestMassProperties.py
     AssemblyTests/TestDynamics.py
     AssemblyTests/TestFlexibleBody.py
+    AssemblyTests/TestFlexibleOutOfMemory.py
     AssemblyTests/TestContact.py
     AssemblyTests/TestProfileContact.py
     AssemblyTests/TestJointFriction.py

@@ -74,7 +74,7 @@ class CrashExit(unittest.TestCase):
         env.pop("FREECAD_USER_DATA", None)
         env.pop("FREECAD_USER_TEMP", None)
         if hang:
-            env["FC_CRASH_TEST_HANG"] = "1"
+            env["FC_CRASH_TEST_HANG"] = "1" if hang is True else hang
         else:
             env.pop("FC_CRASH_TEST_HANG", None)
         args = [self.exe,
@@ -118,6 +118,14 @@ class CrashExit(unittest.TestCase):
         code, took, home, out = self.crash("faulthandler._read_null()", hang=True)
         self.assertEqual(code, ACCESS_VIOLATION, "exit code %#x\n%s" % (code, out))
         self.assertLeftItsRecord(home, out, log=False)
+
+    def testAHungExitAfterACrashIsEnded(self):
+        # The handler finishes and the process goes on to its exit, which then
+        # hangs (FC_CRASH_TEST_HANG=exit, right after the exit's bound is
+        # armed): the bound ends it, with the crash's code, the log written.
+        code, took, home, out = self.crash("faulthandler._read_null()", hang="exit")
+        self.assertEqual(code, ACCESS_VIOLATION, "exit code %#x\n%s" % (code, out))
+        self.assertLeftItsRecord(home, out)
 
     def testAHungAbortHandlerIsEnded(self):
         code, took, home, out = self.crash("os.abort()", hang=True)

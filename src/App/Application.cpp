@@ -42,6 +42,9 @@
 # include <Shlobj.h>
 # include <codecvt>
 #endif
+#if defined(_MSC_VER)
+#include <Base/CrashWatchdog.h>
+#endif
 
 #if defined(FC_OS_BSD)
 #include <sys/param.h>
@@ -2220,6 +2223,12 @@ void Application::destruct()
     // workers live: a recovery reads them, and on Windows the exit handlers
     // that would have (liveLogs) run with every other thread gone
     TransactionLog::flushLiveLogs();
+#if defined(_MSC_VER)
+    // After a crash, what is left of this exit has 10 s (Base/CrashWatchdog.h):
+    // armed after the flush above, whose own limit (60 s) is not cut short.
+    // Never after a clean run.
+    Base::CrashWatchdog::exiting();
+#endif
     // The service helpers ended before what they hold of this process goes
     // (in the GUI they were at aboutToQuit)
     ServiceWorkers::stop();
@@ -2349,7 +2358,6 @@ static void freecadNewHandler ()
 
 #include <Base/CrashLog.h>
 #if defined(_MSC_VER)
-#include <Base/CrashWatchdog.h>
 #include <Base/StackWalker.h>
 #endif
 

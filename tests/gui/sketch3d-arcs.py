@@ -164,11 +164,14 @@ def run():
         # the points below take two clicks each (an arc's end is placed at the
         # radius the start click gave, about the centre the first click gave):
         # one and a half of the view's worst pixel in the plane, and never
-        # tighter than 0.3. A view of the default size gives about 0.2 units a
-        # pixel, and 0.3 held; a wide or a small one gives 0.4 to 0.5, and its
-        # misses of 0.2 to 0.5 fell on whichever claim rounded past 0.3 (the
-        # mini at 866x311 and 1280x401, Windows at 1003x300 and 400x319,
-        # 2026-11-30) -- the test's tolerance against the screen, not a pick.
+        # tighter than 0.3. Measured, the region fitted below gives 0.505 units
+        # a pixel in the XY plane at Linux's default 858x601 view (tolerances
+        # 0.76 and 0.076 rad) and 0.884 at the mini's 866x311 (1.33 and 0.133
+        # rad), measured on each box, 2026-11-30. With 0.3 fixed, misses of 0.2
+        # to 0.5 fell on whichever claim rounded past it (the mini at 866x311
+        # and 1280x401, Windows at 1003x300 and 400x319) -- the test's
+        # tolerance against the screen, not a pick. The NOTE line says what a
+        # pass on the view at hand cannot tell.
         px_xy, px_yz = plane_pixels(vp)
         tol_xy, tol_yz = max(0.3, 1.5 * px_xy), max(0.3, 1.5 * px_yz)
         # an angle from clicks a pixel off at radius 10

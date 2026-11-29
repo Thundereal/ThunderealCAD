@@ -5812,6 +5812,40 @@ put-in.
 `byWorkerAndAlone()`. The first two also claim that the change
 re-resolved something, so the comparison is not of two unchanged values.
 
+**The scanner section views (2026-11-29), closed by their cause.** A
+worker-made `SectionView004` of `scanner-migrate.FCStd` found 19 faces
+where this process found 21. The cause was PartDesign's, not the
+worker's: a `PartDesign::Split` writes its solids' shapes in its own
+execute(), while the dependency graph ran the other way -- the Split
+depended on its solids (its `Solids` link), the solids not on it (their
+`Parent` hidden), and execute() purged the solids it had written. Nothing
+ordered the Split before what reads its solids, and after an edit that
+moved the split nothing read them again, in this process as much as in a
+worker. On this file the worker's order put the binder `Reference` before
+the `Split`, so it bound `Split_i1` as the worker had restored it. A second
+defect was the worker's own: a result put in in place of execute() left
+`Split::afterRecompute()` the count of new solids of an earlier execute,
+and it purged the solids the put-in had just touched, so that the binder
+was not put in (4 of 8 objects supplied). Two things made it visible
+rather than merely stale. The restored solid was the same geometry, but
+the store's location canonicalization had factored its locations
+otherwise (20 entries against 32), and the binder's makETransform over
+that chain gave edges 6.26e-13 apart. And the chamfer on the result
+amplified that into a BSpline of degree (1,5) for (1,2), a surface 0.81 mm
+apart beyond its trim, which the section's face finding sees. Fixed on main
+(f6b46a7a0b, from `thundereal/split-dependency`). The solids depend on their Split again
+(the direction 8ce366738c had turned for the tree; the tree now finds a
+solid through who claims it), the Split touches the solids it writes, and
+afterRecompute() clears its count once used. With it the worker's
+`SectionView004` is 21 faces, and the chain from `Boolean` to `Fillet007`
+is bit-identical between the two processes. Tests: `TestSplit`,
+`testABinderOnASplitsSolidIsMadeFromTheSolidTheSplitMade`,
+`GuiSplitSolidTreeItem`, `GuiSplitSolidEvents`. Two traps of the hunt:
+`distToShape` of a shape against itself gives up to 1e-13, so round-off
+is compared by exact curve values; and a Mod's `Init.py` runs in a
+namespace that is cleared after it, so an observer installed there keeps
+everything on its instance.
+
 ## 89. The sockets are made in a folder of their own (2026-11-29)
 
 The pool (sec 2), its standing worker (sec 69) and the service helpers

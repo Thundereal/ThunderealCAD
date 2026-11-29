@@ -140,6 +140,15 @@ public:
     // each frame.
     virtual void energy(const Energy& /*energy*/)
     {}
+    // Of a solver that settles a steady flow: the fields it settles by and
+    // the mark each is held to, once, before the first of their residuals.
+    virtual void residualFields(const std::vector<std::string>& /*fields*/,
+                                const std::vector<double>& /*marks*/)
+    {}
+    // Their residuals at a step, in that order, NaN for one the step did not
+    // solve; as the solver takes its steps.
+    virtual void residuals(double /*step*/, const std::vector<double>& /*values*/)
+    {}
     virtual bool cancelled() const
     {
         return false;

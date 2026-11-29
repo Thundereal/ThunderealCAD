@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstdio>
 #include <limits>
 #include <regex>
@@ -190,6 +191,9 @@ struct ArchiveWriter::Private
     std::vector<double> values;
     std::vector<double> motions;
     std::vector<double> energy;
+    std::vector<std::string> residualFields;
+    std::vector<double> residualMarks;
+    std::vector<double> residuals;
     std::size_t width = 0;
     std::size_t bodies = 0;  // a frame, as the first frame has them
     std::vector<double> flows;
@@ -352,6 +356,26 @@ void ArchiveWriter::energy(const Solver::Energy& energy)
                       energy.exchanged});
 }
 
+void ArchiveWriter::residualFields(const std::vector<std::string>& fields,
+                                   const std::vector<double>& marks)
+{
+    d->residualFields = fields;
+    d->residualMarks = marks;
+    d->residualMarks.resize(fields.size(), std::numeric_limits<double>::quiet_NaN());
+}
+
+void ArchiveWriter::residuals(double step, const std::vector<double>& values)
+{
+    if (d->residualFields.empty()) {
+        return;
+    }
+    d->residuals.push_back(step);
+    for (std::size_t k = 0; k < d->residualFields.size(); ++k) {
+        d->residuals.push_back(k < values.size() ? values[k]
+                                                 : std::numeric_limits<double>::quiet_NaN());
+    }
+}
+
 std::size_t ArchiveWriter::frames() const
 {
     return d->times.size();
@@ -423,6 +447,15 @@ void ArchiveWriter::close(ResultsIndex index)
     if (index.reynolds > 0.0) {
         out["reynolds"] = index.reynolds;
     }
+    if (!d->residualFields.empty()) {
+        out["residualFields"] = d->residualFields;
+        // a mark no field was given is kept as none
+        json marks = json::array();
+        for (double mark : d->residualMarks) {
+            marks.push_back(std::isnan(mark) ? json() : json(mark));
+        }
+        out["residualMarks"] = marks;
+    }
     if (index.wallLayers > 0) {
         out["wallLayers"] = index.wallLayers;
         out["firstLayer"] = index.firstLayer;
@@ -461,6 +494,15 @@ void ArchiveWriter::close(ResultsIndex index)
                  {frames, d->openings, 2},
                  d->flows.data(),
                  d->flows.size() * sizeof(double));
+    }
+    if (!d->residualFields.empty()) {
+        d->zip->putNextEntry("residuals.npy");
+        const std::size_t width = d->residualFields.size() + 1;
+        writeNpy(*d->zip,
+                 "<f8",
+                 {d->residuals.size() / width, width},
+                 d->residuals.data(),
+                 d->residuals.size() * sizeof(double));
     }
     if (!d->energy.empty()) {
         d->zip->putNextEntry("energy.npy");
@@ -570,6 +612,16 @@ ArchiveReader::ArchiveReader(const std::string& path)
         d->index.reynolds = index.value("reynolds", 0.0);
         d->index.wallLayers = index.value("wallLayers", 0);
         d->index.firstLayer = index.value("firstLayer", 0.0);
+        if (index.contains("residualFields")) {
+            d->index.residualFields = index["residualFields"].get<std::vector<std::string>>();
+            for (const auto& mark : index.value("residualMarks", json::array())) {
+                d->index.residualMarks.push_back(
+                    mark.is_number() ? mark.get<double>()
+                                     : std::numeric_limits<double>::quiet_NaN());
+            }
+            d->index.residualMarks.resize(d->index.residualFields.size(),
+                                          std::numeric_limits<double>::quiet_NaN());
+        }
         d->index.wallUnits = index.value("wallUnits", std::array<double, 3> {});
         d->index.steps = index.value("steps", std::vector<double>());
         if (!d->index.steps.empty() && d->index.steps.size() != d->index.times.size() * 2) {
@@ -589,6 +641,13 @@ ArchiveReader::ArchiveReader(const std::string& path)
             d->index.flows = readNpy<double>(*flowsIn, "<f8", shape);
             if (d->index.flows.size() != d->index.times.size() * d->index.openings.size() * 2) {
                 THROWM(Base::RuntimeError, "the fluid results' openings do not match its frames");
+            }
+        }
+        if (auto residualsIn = entry("residuals.npy")) {
+            d->index.residuals = readNpy<double>(*residualsIn, "<f8", shape);
+            if (shape.size() != 2 || shape[1] != d->index.residualFields.size() + 1) {
+                THROWM(Base::RuntimeError,
+                       "the fluid results' residuals do not match their fields");
             }
         }
         if (auto energyIn = entry("energy.npy")) {

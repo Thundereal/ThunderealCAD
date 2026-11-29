@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
@@ -722,11 +723,23 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
             }
             writer.frame(frame);
         }
+        // how far the solver was from settling at each step
+        writer.residualFields({"U", "p"}, {1.0e-8, 1.0e-7});
+        writer.residuals(1.0, {1.0, 0.5});
+        writer.residuals(2.0, {0.25, std::numeric_limits<double>::quiet_NaN()});
         writer.close(index);
     }
     {
         const Fluid::ArchiveReader reader(path);
         const auto& read = reader.index();
+        EXPECT_EQ(read.residualFields, (std::vector<std::string> {"U", "p"}));
+        EXPECT_EQ(read.residualMarks, (std::vector<double> {1.0e-8, 1.0e-7}));
+        // a row a step: the step, then each field's
+        ASSERT_EQ(read.residuals.size(), 6U);
+        EXPECT_EQ(read.residuals[0], 1.0);
+        EXPECT_EQ(read.residuals[2], 0.5);
+        EXPECT_EQ(read.residuals[4], 0.25);
+        EXPECT_TRUE(std::isnan(read.residuals[5]));
         EXPECT_EQ(read.kind, ResultKind::Fields);
         EXPECT_TRUE(read.steady);
         EXPECT_TRUE(read.settled);

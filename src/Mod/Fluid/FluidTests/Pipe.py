@@ -6,6 +6,8 @@
 
 import math
 
+import numpy
+
 import FreeCAD as App
 import Part
 
@@ -333,6 +335,12 @@ class Pipe:
             self.assertLess(middling, most)
             self.assertGreater(middling, FluidPlayback.WALL_UNITS_FROM)
             self.assertEqual(FluidPlayback.doubts(results), [])
+            # it settled by the eddies' fields too, each solved every step
+            fields, marks, rows = FluidPlayback.residualsOf(results["Residuals"])
+            self.assertEqual(fields, ["U", "p", "k", "omega"])
+            self.assertEqual(marks, [1e-6, 1e-5, 1e-6, 1e-6])
+            self.assertFalse(numpy.isnan(rows).any())
+            self.assertTrue((rows[-1, 1:] < marks).all())
             if pushed:
                 # the fluid drags the pipe by the pressure it loses, less
                 # the little its motion takes as it fills out: 0.94 of it

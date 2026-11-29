@@ -2290,6 +2290,12 @@ fc_add_gui_test(GuiSplitSolidEvents_tests_run split-solid-events.py
 fc_add_gui_test(GuiTreeSelectInOne_tests_run tree-select-in-one.py
                 --timeout 300)
 
+# An object shown in several places (a group, and two links to it) is found
+# under the parent its selection names, now that findItem() looks it up
+# among its own items (childItemsOf()) rather than walking the children.
+fc_add_gui_test(GuiTreeFindUnderParent_tests_run tree-find-under-parent.py
+                --timeout 300)
+
 # A slice of a progressive load is not charged for the frame drawn inside
 # it, and grows with what the event loop costs (docs/DocumentLoad.md sec
 # 18.16). Both drains worked a fixed budget and then gave the thread back

@@ -140,6 +140,9 @@ public:
     };
     void selectItems(SelectionReason reason=SR_SELECT);
     void selectInOne(const std::vector<DocumentObjectItem*>& items);
+    void childItemsOf(DocumentObjectItem* parent, App::DocumentObject* obj,
+                      std::vector<DocumentObjectItem*>& out);
+    bool fewerCandidatesThanChildren(DocumentObjectItem* parent, std::size_t candidates) const;
 
     /** Refresh the on-top bookkeeping, and optionally every item's status.
      *
@@ -7659,6 +7662,45 @@ DocumentObjectItem *DocumentItem::findItemByObject(
     return item;
 }
 
+// The children of 'parent' that are items of 'obj', in row order: found through
+// ObjectMap, each object's items, not by walking the parent's children. A group of
+// 10000 made every object found under it a walk of its 10000 children, twice
+// (findItem()'s own loop, then findItemInList()): 0.77 ms an object, a select-all of
+// it quadratic (measured on Linux, 2026-11-29). An object has few items, one per
+// place it shows in the tree; the row order among them, which the walk gave, is
+// kept by their rows (indexFromItem(), which Qt answers from its row cache).
+void DocumentItem::childItemsOf(DocumentObjectItem* parent,
+                                App::DocumentObject* obj,
+                                std::vector<DocumentObjectItem*>& out)
+{
+    out.clear();
+    auto it = ObjectMap.find(obj);
+    if (it == ObjectMap.end()) {
+        return;
+    }
+    for (auto child : it->second->items) {
+        if (child->parent() == parent) {
+            out.push_back(child);
+        }
+    }
+    if (out.size() > 1) {
+        auto tree = getTree();
+        std::sort(out.begin(), out.end(), [tree](DocumentObjectItem* a, DocumentObjectItem* b) {
+            return tree->indexFromItem(a).row() < tree->indexFromItem(b).row();
+        });
+    }
+}
+
+// Whether looking 'candidates' objects up (childItemsOf()) is cheaper than walking
+// 'parent''s children: a deep chain's item has one child, and an in-list of a
+// thousand looked up at each of its thousand levels would be the quadratic this
+// replaces, the other way round
+bool DocumentItem::fewerCandidatesThanChildren(DocumentObjectItem* parent,
+                                               std::size_t candidates) const
+{
+    return candidates < static_cast<std::size_t>(parent->childCount());
+}
+
 DocumentObjectItem *DocumentItem::findItemInList(const std::set<App::DocumentObject*> &inlist, 
                                                  DocumentObjectItem *item,
                                                  App::DocumentObject *subObj,
@@ -7672,11 +7714,7 @@ DocumentObjectItem *DocumentItem::findItemInList(const std::set<App::DocumentObj
         populateItem(item,true);
     }
     DocumentObjectItem *res = nullptr;
-    for (int i=0, count=item->childCount(); i<count; ++i) {
-        auto child = item->child(i);
-        if (child->type() != TreeWidget::ObjectType)
-            continue;
-        auto objitem = static_cast<DocumentObjectItem*>(child);
+    auto visit = [&](DocumentObjectItem* objitem) {
         DocumentObjectItem *tmp = nullptr;
         if (objitem->object()->getObject() == subObj)
             tmp = findItem(sync, objitem, subname, select);
@@ -7685,8 +7723,42 @@ DocumentObjectItem *DocumentItem::findItemInList(const std::set<App::DocumentObj
         if (tmp && !res) {
             res = tmp;
             if (!select)
+                return false;
+        }
+        return true;
+    };
+    if (fewerCandidatesThanChildren(item, inlist.size() + 1)) {
+        // The children that are subObj or in the in-list, in row order, as the walk
+        // below visits them
+        std::vector<DocumentObjectItem*> candidates;
+        std::vector<DocumentObjectItem*> found;
+        childItemsOf(item, subObj, found);
+        candidates.insert(candidates.end(), found.begin(), found.end());
+        for (auto obj : inlist) {
+            if (obj == subObj)
+                continue;
+            childItemsOf(item, obj, found);
+            candidates.insert(candidates.end(), found.begin(), found.end());
+        }
+        if (candidates.size() > 1) {
+            auto tree = getTree();
+            std::sort(candidates.begin(), candidates.end(),
+                      [tree](DocumentObjectItem* a, DocumentObjectItem* b) {
+                          return tree->indexFromItem(a).row() < tree->indexFromItem(b).row();
+                      });
+        }
+        for (auto objitem : candidates) {
+            if (!visit(objitem))
                 break;
         }
+        return res;
+    }
+    for (int i=0, count=item->childCount(); i<count; ++i) {
+        auto child = item->child(i);
+        if (child->type() != TreeWidget::ObjectType)
+            continue;
+        if (!visit(static_cast<DocumentObjectItem*>(child)))
+            break;
     }
     return res;
 }
@@ -7747,14 +7819,26 @@ DocumentObjectItem *DocumentItem::findItem(
         populateItem(item,true);
     }
 
-    for(int i=0,count=item->childCount();i<count;++i) {
-        auto ti = item->child(i);
-        if(!ti || ti->type()!=TreeWidget::ObjectType)
-            continue;
-        auto child = static_cast<DocumentObjectItem*>(ti);
+    // subObj's item among the children: looked up (childItemsOf()), the first in
+    // row order as the walk found it, unless the item has fewer children than
+    // subObj has items
+    auto data = ObjectMap.find(subObj);
+    if (data != ObjectMap.end() && fewerCandidatesThanChildren(item, data->second->items.size())) {
+        std::vector<DocumentObjectItem*> found;
+        childItemsOf(item, subObj, found);
+        if (!found.empty())
+            return findItem(sync, found.front(), nextsub, select);
+    }
+    else {
+        for(int i=0,count=item->childCount();i<count;++i) {
+            auto ti = item->child(i);
+            if(!ti || ti->type()!=TreeWidget::ObjectType)
+                continue;
+            auto child = static_cast<DocumentObjectItem*>(ti);
 
-        if(child->object()->getObject() == subObj)
-            return findItem(sync,child,nextsub,select);
+            if(child->object()->getObject() == subObj)
+                return findItem(sync,child,nextsub,select);
+        }
     }
 
     // The sub object is not found. This could happen for geo group, since its

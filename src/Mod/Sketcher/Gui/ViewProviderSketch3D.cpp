@@ -33,14 +33,17 @@
 
 #include <boost/uuid/uuid.hpp>
 
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QDateTime>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QPlainTextEdit>
 #include <QRegularExpression>
 #include <QPainter>
+#include <QTextEdit>
 #include <QTimer>
 #include <QVBoxLayout>
 
@@ -290,11 +293,29 @@ public:
     {}
 
 protected:
+    // The key that deletes the selection: Delete, and on macOS the key its
+    // keyboard calls delete, Backspace -- with no modifier, and never while a
+    // text field has the focus (it takes Backspace as its own editing key)
+    static bool isDeleteKey(QKeyEvent* key)
+    {
+        if (key->key() == Qt::Key_Delete) {
+            return true;
+        }
+#ifdef FC_OS_MACOSX
+        if (key->key() == Qt::Key_Backspace && key->modifiers() == Qt::NoModifier) {
+            QWidget* focus = QApplication::focusWidget();
+            return !qobject_cast<QLineEdit*>(focus) && !qobject_cast<QAbstractSpinBox*>(focus)
+                && !qobject_cast<QTextEdit*>(focus) && !qobject_cast<QPlainTextEdit*>(focus);
+        }
+#endif
+        return false;
+    }
+
     bool eventFilter(QObject* obj, QEvent* event) override
     {
         if (event->type() == QEvent::ShortcutOverride) {
             auto key = static_cast<QKeyEvent*>(event);
-            if (key->key() == Qt::Key_Delete && !vp->isEditingDatum()
+            if (isDeleteKey(key) && !vp->isEditingDatum()
                 && (!vp->selectedElements().empty() || !vp->selectedConstraints().empty())
                 && vp->activeTool() == ViewProviderSketch3D::Tool::None) {
                 key->accept();

@@ -938,7 +938,13 @@ bool SheetTableView::event(QEvent* event)
             case Qt::Key_Backtab:
                 finishEditWithMove(kevent->key(), kevent->modifiers());
                 return true;
-            // Also handle the delete key here:
+            // Also handle the delete key here (on macOS the key its keyboard
+            // calls delete is Backspace; this is the table's own key press,
+            // not a cell editor's, which has the focus while it edits):
+#ifdef FC_OS_MACOSX
+            case Qt::Key_Backspace:
+                [[fallthrough]];
+#endif
             case Qt::Key_Delete:
                 deleteSelection();
                 return true;

@@ -51,6 +51,7 @@
 #include <Gui/Notifications.h>
 #include <Gui/Selection.h>
 #include <Gui/SelectionObject.h>
+#include <Gui/Tools.h>
 #include <Gui/ViewProvider.h>
 #include <Mod/Sketcher/App/SketchObject.h>
 
@@ -716,7 +717,7 @@ void ConstraintView::populateMenu(QMenu &menu)
     center->setEnabled(item != nullptr);
 
     QAction* remove = menu.addAction(tr("Delete"), this, &ConstraintView::deleteSelectedItems);
-    remove->setShortcut(QKeySequence(QKeySequence::Delete));
+    remove->setShortcut(QKeySequence(Gui::QtTools::deleteKeySequence()));
     remove->setEnabled(!items.isEmpty());
 
     // every constraint of the sketch, and the ones the list shows

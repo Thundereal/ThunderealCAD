@@ -61,6 +61,7 @@
 #include <Gui/MenuManager.h>
 #include <Gui/Notifications.h>
 #include <Gui/Selection.h>
+#include <Gui/Tools.h>
 #include <Gui/ViewProvider.h>
 
 #include <Mod/Sketcher/App/ExternalGeometryFacade.h>
@@ -636,7 +637,7 @@ void ElementView::contextMenuEvent (QContextMenuEvent* event)
     }
 
     QAction* remove = menu.addAction(tr("Delete"), this, &ElementView::deleteSelectedItems);
-    remove->setShortcut(QKeySequence(QKeySequence::Delete));
+    remove->setShortcut(QKeySequence(Gui::QtTools::deleteKeySequence()));
     remove->setEnabled(!items.isEmpty());
 
     menu.menuAction()->setIconVisibleInMenu(true);

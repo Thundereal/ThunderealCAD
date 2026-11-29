@@ -34,6 +34,7 @@
 #endif
 
 #include "Console.h"
+#include "Parameter.h"
 #include "ThreadPool.h"
 
 using namespace Base;
@@ -43,6 +44,10 @@ namespace
 
 void run(const std::function<void()>& task)
 {
+    // No parameter read or written by a task: the parameters are Xerces' DOM,
+    // not safe from two threads; what a task needs is read before it is
+    // posted (ParameterWorkerScope)
+    ParameterWorkerScope scope("ThreadPool");
     try {
         task();
     }

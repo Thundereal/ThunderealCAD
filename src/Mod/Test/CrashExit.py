@@ -93,7 +93,9 @@ class CrashExit(unittest.TestCase):
         out = (done.stdout + done.stderr)[-1500:].decode(errors="replace")
         return done.returncode & 0xFFFFFFFF, took, home, out
 
-    def assertLeftItsRecord(self, home, out):
+    def assertLeftItsRecord(self, home, out, log=True):
+        """crash.dmp, not empty, and -- unless the handler hung on purpose
+        right after the dump, before its log -- a crash-*.log"""
         found = [os.path.relpath(p, home) for p in glob.glob(os.path.join(home, "**", "*"),
                                                               recursive=True)]
         dump = [p for p in found if os.path.basename(p) == "crash.dmp"]
@@ -101,7 +103,8 @@ class CrashExit(unittest.TestCase):
         self.assertGreater(os.path.getsize(os.path.join(home, dump[0])), 0, "crash.dmp empty")
         logs = [p for p in found if os.path.basename(p).startswith("crash-")
                 and p.endswith(".log")]
-        self.assertTrue(logs, "no crash-*.log; the profile has %s\n%s" % (found, out))
+        if log:
+            self.assertTrue(logs, "no crash-*.log; the profile has %s\n%s" % (found, out))
 
     def testAnAccessViolationEnds(self):
         code, took, home, out = self.crash("faulthandler._read_null()")
@@ -114,12 +117,12 @@ class CrashExit(unittest.TestCase):
     def testAHungHandlerIsEnded(self):
         code, took, home, out = self.crash("faulthandler._read_null()", hang=True)
         self.assertEqual(code, ACCESS_VIOLATION, "exit code %#x\n%s" % (code, out))
-        self.assertLeftItsRecord(home, out)
+        self.assertLeftItsRecord(home, out, log=False)
 
     def testAHungAbortHandlerIsEnded(self):
         code, took, home, out = self.crash("os.abort()", hang=True)
         self.assertEqual(code, ABORT_EXIT, "exit code %#x\n%s" % (code, out))
-        self.assertLeftItsRecord(home, out)
+        self.assertLeftItsRecord(home, out, log=False)
 
 
 if __name__ == "__main__":

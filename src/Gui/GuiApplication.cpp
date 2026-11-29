@@ -67,6 +67,7 @@
 #include <App/DocumentParams.h>
 #include <Base/Console.h>
 #include <Base/CrashLog.h>
+#include <Base/CrashWatchdog.h>
 #include <Base/Exception.h>
 #include <Base/Tools.h>
 
@@ -589,6 +590,10 @@ LONG notifyFaultFilter(EXCEPTION_POINTERS* info, QObject* receiver, QEvent* even
     if (!isFatalNativeException(info->ExceptionRecord->ExceptionCode)) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
+    // The dump and the deadline first (Base/CrashWatchdog.h): the record
+    // below allocates and takes the loader lock (GetModuleHandleEx), and the
+    // top-level filter's dump used to come only after it
+    Base::CrashWatchdog::crashed(info, info->ExceptionRecord->ExceptionCode);
     recordNativeFaultGuarded(info->ExceptionRecord, receiver, event);
     if (!IsDebuggerPresent()) {
         // What an unclaimed fault gets: the top-level filter (the crash

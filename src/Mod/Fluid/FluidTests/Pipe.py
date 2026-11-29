@@ -144,6 +144,40 @@ class Pipe:
         points, triangles, values = frames.field(0)
         self.assertEqual(float(abs(values).max()), 0.0)
 
+    def test_openings_picked_by_their_rims_are_closed_by_the_study(self):
+        """The pipe with no lids drawn, its inlet and outlet the bore's
+        round edges at either end (docs/FluidSimulation.md sec 14.19): the
+        study's own lids close it, and it loses what Hagen-Poiseuille says,
+        as with the lids drawn."""
+        tube = self.doc.getObject("Tube")
+
+        def rim(x):
+            for i, edge in enumerate(tube.Shape.Edges):
+                curve = edge.Curve
+                if (
+                    curve.TypeId == "Part::GeomCircle"
+                    and abs(curve.Radius - RADIUS) < 1e-9
+                    and abs(curve.Center.x - x) < 1e-9
+                ):
+                    return "Edge%d" % (i + 1)
+            raise AssertionError("no rim at x %g" % x)
+
+        self.study.Walls = [tube]
+        self.inlet.Face = (tube, [rim(0.0)])
+        self.outlet.Face = (tube, [rim(LENGTH)])
+        self.doc.recompute()
+        self.assertEqual(self.study.run(), 0, self.study.Status)
+        results = self.study.getResults()
+        self.assertTrue(results["Settled"])
+        into, out = results["Openings"]
+        flow = out["Flow"][-1]
+        self.assertAlmostEqual(into["Flow"][-1] / flow, 1.0, delta=1e-4)
+        given = SPEED * 1e-3 * math.pi * (RADIUS * 1e-3) ** 2
+        self.assertAlmostEqual(flow / given, 1.0, delta=0.01)
+        before, after = (monitor["Values"][-1] for monitor in results["Monitors"])
+        closed = 8.0 * VISCOSITY * 0.05 * flow / (math.pi * (RADIUS * 1e-3) ** 4)
+        self.assertAlmostEqual((before - after) / closed, 1.0, delta=0.01)
+
     def test_an_inlet_by_its_flow_rate_lets_in_just_that(self):
         """The same pipe, its inlet given what came in at SPEED over the
         round face (docs/FluidSimulation.md sec 14.18): that much comes in

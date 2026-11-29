@@ -1003,17 +1003,19 @@ the package the warning and a clean configure, with it the module built.
 
 `build/wasm` -- the browser viewer the serve and browser GUI tests load -- is
 a CMake tree of its own (`src/Gui/Renderer/wasm`), and the desktop build does
-not touch it. A box with the browser tooling (node, `puppeteer-core`, a
-Chrome) rebuilds it as part of every build, after the desktop tree, whose
-`shaderc` compiles its shaders:
+not touch it. A box whose browser tests run (node, `puppeteer-core`, a
+Chrome) rebuilds it before every run that includes them, after the desktop
+tree, whose `shaderc` compiles its shaders. A box whose chains skip the
+browser tests (no `PUPPETEER_PATH` in the run) need not pay a WASM build
+after each desktop build -- only before a run where they do run.
 
 After the first configure, the rebuild is one line:
 
-| Box | After the desktop build |
+| Box | Before a run with the browser tests, after the desktop build |
 |---|---|
 | Linux | `source src/App/PyodideHost/guest/emsdk-env.sh && cmake --build build/wasm` |
 | macOS (the mini) | `source ~/works/sw/emsdk/emsdk_env.sh && cmake --build build/wasm` |
-| Windows | `call <emsdk>\emsdk_env.bat`, then `<env>\Library\bin\cmake.exe --build build/wasm` |
+| Windows | in cmd, not PowerShell (emsdk_env.bat sets the cmd that calls it): `call <emsdk>\emsdk_env.bat && .conda\freecad\Library\bin\cmake.exe --build build\wasm` -- neither cmake nor ninja is on PATH outside the env |
 
 The FIRST configure needs three things a bare `cmake --build` assumes: the
 desktop tree's `shaderc` (FCVIEWER_SHADERC, or the essl pack does not

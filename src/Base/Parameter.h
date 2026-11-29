@@ -463,9 +463,29 @@ public:
     void SaveDocument() const;
     //@}
 
+    /** Why the file last loaded could not be read, empty when it was.
+     * A file that exists but could not be opened -- held by another program,
+     * denied -- after about a second of tries leaves the manager not loaded:
+     * it goes on with default settings, the Report view says so, and every
+     * save to that file is refused for the session, which would otherwise
+     * replace the user's settings with the defaults (2026-11-30).
+     */
+    const std::string& NotLoadedReason() const
+    {
+        return _notLoadedWhy;
+    }
+    /// The file the manager could not load, empty when none
+    const std::string& NotLoadedFile() const
+    {
+        return _notLoadedFile;
+    }
+
 private:
     XERCES_CPP_NAMESPACE_QUALIFIER DOMDocument* _pDocument {nullptr};
     ParameterSerializer* paramSerializer {nullptr};
+    /// NotLoadedFile(), NotLoadedReason()
+    std::string _notLoadedFile;
+    std::string _notLoadedWhy;
 
     bool gDoNamespaces;
     bool gDoSchema;

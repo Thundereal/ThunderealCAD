@@ -52,10 +52,21 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <cerrno>
+#include <cstring>
+#include <iterator>
 #include <system_error>
 #include <thread>
+#include <vector>
 #ifdef FC_OS_WIN32
 #include <process.h>
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
 #else
 #include <unistd.h>
 #endif
@@ -1911,6 +1922,8 @@ long processId()
 /// read (an empty configuration, or the part before the damage), as it did;
 /// but the user's bytes stay on disk, where before the next save destroyed
 /// them (2026-11-30).
+std::string stampNow();
+
 void keepUnreadable(const Base::FileInfo& file, const std::string& why)
 {
     namespace fs = std::filesystem;
@@ -1923,16 +1936,7 @@ void keepUnreadable(const Base::FileInfo& file, const std::string& why)
                               why.c_str());
         return;
     }
-    char stamp[32] {};
-    const std::time_t now = std::time(nullptr);
-    std::tm local {};
-#if defined(FC_OS_WIN32)
-    localtime_s(&local, &now);
-#else
-    localtime_r(&now, &local);
-#endif
-    std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &local);
-    std::string suffix = std::string(".unreadable-") + stamp;
+    std::string suffix = std::string(".unreadable-") + stampNow();
     fs::path copy = path;
     copy += suffix;
     for (int n = 1; fs::exists(copy, ec) && n < 100; ++n) {
@@ -1959,20 +1963,320 @@ void keepUnreadable(const Base::FileInfo& file, const std::string& why)
                           kept.c_str());
 }
 
+/// "yyyymmdd-hhmmss", local time: the stamp of the copies kept beside a file
+std::string stampNow()
+{
+    char stamp[32] {};
+    const std::time_t now = std::time(nullptr);
+    std::tm local {};
+#if defined(FC_OS_WIN32)
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &local);
+    return stamp;
+}
+
+#if defined(FC_OS_WIN32)
+std::string windowsError(DWORD err)
+{
+    return std::system_category().message(static_cast<int>(err)) + " (" + std::to_string(err)
+        + ")";
+}
+#endif
+
+/// One read of \a file whole into \a out. On Windows through a handle that
+/// shares reading, writing AND deleting: Xerces' own file input shared no
+/// delete, so a program reading its parameter file kept another from
+/// replacing it -- 8 tries a save under a reader, and 2 saves in 3 given up
+/// (measured 2026-11-30) -- and was itself refused the file while it was
+/// being replaced. Shared so, a reader holds the file it opened while a save
+/// puts the new one in its place.
+bool readShared(const Base::FileInfo& file, std::string& out, std::string& why)
+{
+    out.clear();
+#if defined(FC_OS_WIN32)
+    HANDLE h = CreateFileW(file.toStdWString().c_str(),
+                           GENERIC_READ,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           nullptr,
+                           OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL,
+                           nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        why = windowsError(GetLastError());
+        return false;
+    }
+    char buf[65536];
+    DWORD got = 0;
+    bool ok = true;
+    for (;;) {
+        if (!ReadFile(h, buf, sizeof(buf), &got, nullptr)) {
+            why = windowsError(GetLastError());
+            ok = false;
+            break;
+        }
+        if (got == 0) {
+            break;
+        }
+        out.append(buf, got);
+    }
+    CloseHandle(h);
+    return ok;
+#else
+    errno = 0;
+    std::ifstream in(file.filePath(), std::ios::binary);
+    if (!in) {
+        why = std::strerror(errno ? errno : EIO);
+        return false;
+    }
+    out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    if (in.bad()) {
+        why = "a read error";
+        return false;
+    }
+    return true;
+#endif
+}
+
+/// How long, and how many times, an existing parameter file that cannot be
+/// opened is tried, and a save's rename: about a second, as the save always
+/// tried
+constexpr int fileTries = 10;
+constexpr int fileTryMs = 100;
+
+/// Whether this process may write \a target in place -- what a save in place
+/// would have met, not the owner's mode bit: a file owned by another account
+/// (root's, after one start under sudo) has the bit and is not this
+/// process's to write, yet a rename in the user's own folder would have
+/// replaced it (mini, 2026-11-30).
+bool mayWrite(const std::filesystem::path& target, std::string& why)
+{
+#if defined(FC_OS_WIN32)
+    const DWORD attrs = GetFileAttributesW(target.c_str());
+    if (attrs != INVALID_FILE_ATTRIBUTES && (attrs & FILE_ATTRIBUTE_READONLY)) {
+        why = "it is read-only";
+        return false;
+    }
+    // The ACL decides: an open for writing, closed at once, shared every way
+    // so a reader neither stops it nor is stopped
+    HANDLE h = CreateFileW(target.c_str(),
+                           GENERIC_WRITE,
+                           FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           nullptr,
+                           OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL,
+                           nullptr);
+    if (h == INVALID_HANDLE_VALUE) {
+        const DWORD err = GetLastError();
+        // Held by another program without write sharing is not a denial: the
+        // rename is what has to get past it
+        if (err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION) {
+            return true;
+        }
+        why = windowsError(err);
+        return false;
+    }
+    CloseHandle(h);
+    return true;
+#else
+    if (access(target.c_str(), W_OK) != 0) {
+        why = std::strerror(errno);
+        return false;
+    }
+    return true;
+#endif
+}
+
+/// One rename of \a temp over \a target. On Windows the POSIX-semantics
+/// rename (Windows 10 1607 and later, NTFS): it replaces a target others
+/// hold open with delete sharing, as a reader of ours does, where
+/// MoveFileEx still failed one try in three. Where it is not supported (an
+/// older Windows, FAT, some network volumes) \a posix is cleared and
+/// MoveFileEx is used from then on.
+bool renameOver(const std::filesystem::path& temp,
+                const std::filesystem::path& target,
+                bool& posix,
+                std::string& why)
+{
+#if defined(FC_OS_WIN32)
+    if (posix) {
+        HANDLE h = CreateFileW(temp.c_str(),
+                               DELETE | SYNCHRONIZE,
+                               FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                               nullptr,
+                               OPEN_EXISTING,
+                               FILE_ATTRIBUTE_NORMAL,
+                               nullptr);
+        if (h == INVALID_HANDLE_VALUE) {
+            why = windowsError(GetLastError());
+            return false;
+        }
+        const std::wstring to = target.wstring();
+        const size_t bytes = sizeof(FILE_RENAME_INFO) + to.size() * sizeof(wchar_t);
+        std::vector<char> buf(bytes, 0);
+        auto* info = reinterpret_cast<FILE_RENAME_INFO*>(buf.data());
+        // FILE_RENAME_FLAG_REPLACE_IF_EXISTS | FILE_RENAME_FLAG_POSIX_SEMANTICS,
+        // spelled out: older SDKs name neither
+        info->Flags = 0x1 | 0x2;
+        info->RootDirectory = nullptr;
+        info->FileNameLength = static_cast<DWORD>(to.size() * sizeof(wchar_t));
+        memcpy(info->FileName, to.c_str(), info->FileNameLength);
+        // FileRenameInfoEx, 22
+        const BOOL ok = SetFileInformationByHandle(h,
+                                                   static_cast<FILE_INFO_BY_HANDLE_CLASS>(22),
+                                                   info,
+                                                   static_cast<DWORD>(bytes));
+        const DWORD err = ok ? 0 : GetLastError();
+        CloseHandle(h);
+        if (ok) {
+            return true;
+        }
+        if (err != ERROR_INVALID_PARAMETER && err != ERROR_NOT_SUPPORTED
+            && err != ERROR_INVALID_FUNCTION) {
+            why = windowsError(err);
+            return false;
+        }
+        posix = false;
+    }
+    if (MoveFileExW(temp.c_str(), target.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        return true;
+    }
+    why = windowsError(GetLastError());
+    return false;
+#else
+    (void)posix;
+    std::error_code ec;
+    std::filesystem::rename(temp, target, ec);
+    if (ec) {
+        why = ec.message();
+        return false;
+    }
+    return true;
+#endif
+}
+
+/// The copies "<file>.notsaved-<stamp>" beside \a target, newest first
+std::vector<std::filesystem::path> notSavedCopies(const std::filesystem::path& target)
+{
+    namespace fs = std::filesystem;
+    std::vector<fs::path> out;
+    std::error_code ec;
+    const std::string prefix = target.filename().string() + ".notsaved-";
+    for (fs::directory_iterator it(target.parent_path(), ec), end; !ec && it != end;
+         it.increment(ec)) {
+        const std::string n = it->path().filename().string();
+        if (n.size() > prefix.size() && n.compare(0, prefix.size(), prefix) == 0) {
+            out.push_back(it->path());
+        }
+    }
+    // The stamp sorts as the time does
+    std::sort(out.begin(), out.end(), [](const fs::path& a, const fs::path& b) {
+        return a.filename().string() > b.filename().string();
+    });
+    return out;
+}
+
+/// A save that used all its tries keeps what it wrote: \a temp is renamed
+/// beside \a target as "<file>.notsaved-<stamp>" -- in the same folder, so
+/// this rename cannot meet the lock the other did -- rather than removed.
+/// Most saves happen at exit, when no one reads the Report view: without it
+/// the session's settings were gone with one unread line. Only the newest
+/// three are kept. Returns the copy's path, empty when it could not be kept.
+std::filesystem::path keepNotSaved(const std::filesystem::path& temp,
+                                   const std::filesystem::path& target)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::path copy = target;
+    copy += ".notsaved-" + stampNow();
+    const fs::path base = copy;
+    for (int n = 1; fs::exists(copy, ec) && n < 100; ++n) {
+        copy = base;
+        copy += "-" + std::to_string(n);
+    }
+    ec.clear();
+    fs::rename(temp, copy, ec);
+    if (ec) {
+        fs::remove(temp, ec);
+        return {};
+    }
+    auto copies = notSavedCopies(target);
+    for (size_t i = 3; i < copies.size(); ++i) {
+        fs::remove(copies[i], ec);
+    }
+    return copy;
+}
+
 }  // namespace
 
 int ParameterManager::LoadDocument(const char* sFileName)
 {
+    namespace fs = std::filesystem;
     Base::FileInfo file(sFileName);
     lastLoadError.clear();
+    // Read whole into memory first, through a handle that keeps no one from
+    // replacing the file (readShared), and parsed from there. An existing
+    // file that cannot be opened -- held by another program without
+    // sharing, denied -- is tried again for about a second; if it still
+    // cannot be, it is NOT taken for a missing one: the manager goes on with
+    // default settings, marked not loaded, and every save to that file is
+    // refused for the session (SaveDocument), which would otherwise replace
+    // the user's settings with the defaults (notes, 2026-11-30). A document
+    // is always made then: before, a failed open left none, and every group
+    // asked for after was invalid.
+    std::string bytes;
+    std::string why;
+    bool read = false;
+    int tries = 0;
+    for (;;) {
+        ++tries;
+        read = readShared(file, bytes, why);
+        if (read || tries >= fileTries) {
+            break;
+        }
+        std::error_code ec;
+        if (!fs::exists(toPath(file), ec)) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(fileTryMs));
+    }
+    if (!read) {
+        _notLoadedFile = file.filePath();
+        _notLoadedWhy = why;
+        lastLoadError = why;
+        if (!_pDocument) {
+            CreateDocument();
+        }
+        Base::Console().Error("The parameter file %s could not be opened (%s; %d tries over "
+                              "%.1f s). This session goes on with default settings, and "
+                              "nothing will be saved to that file\n",
+                              file.filePath().c_str(),
+                              why.c_str(),
+                              tries,
+                              (tries - 1) * fileTryMs / 1000.0);
+        return 0;
+    }
+    _notLoadedFile.clear();
+    _notLoadedWhy.clear();
+    // A save that could not replace this file kept what it wrote beside it
+    {
+        const auto copies = notSavedCopies(toPath(file));
+        if (!copies.empty()) {
+            Base::Console().Warning("The parameter file %s has %d copies of settings a save "
+                                    "could not put in its place; the newest is %s\n",
+                                    file.filePath().c_str(),
+                                    static_cast<int>(copies.size()),
+                                    copies.front().filename().string().c_str());
+        }
+    }
     int loaded = 0;
     try {
-#if defined(FC_OS_WIN32)
-        LocalFileInputSource inputSource(
-            reinterpret_cast<const XMLCh*>(file.toStdWString().c_str()));
-#else
-        LocalFileInputSource inputSource(XStr(file.filePath().c_str()).unicodeForm());
-#endif
+        static const char bufId[] = "parameter file";
+        MemBufInputSource inputSource(reinterpret_cast<const XMLByte*>(bytes.data()),
+                                      bytes.size(),
+                                      bufId);
         loaded = LoadDocument(inputSource);
     }
     catch (const Base::Exception& e) {
@@ -1987,6 +2291,11 @@ int ParameterManager::LoadDocument(const char* sFileName)
     }
     if (loaded != 1) {
         keepUnreadable(file, lastLoadError.empty() ? std::string("a parse error") : lastLoadError);
+        // The session goes on with what could be read, or an empty
+        // configuration: never with no document
+        if (!_pDocument) {
+            CreateDocument();
+        }
     }
     return loaded;
 }
@@ -2112,13 +2421,30 @@ void ParameterManager::SaveDocument(const char* sFileName) const
         }
     }
     ec.clear();
+    // A file this manager could not read is not saved over: what it holds
+    // now is the defaults, and the user's settings are still in the file
+    if (!_notLoadedFile.empty()) {
+        std::error_code same;
+        if (_notLoadedFile == path
+            || fs::equivalent(toPath(Base::FileInfo(_notLoadedFile)), target, same)) {
+            Base::Console().Error("The parameter file %s is not saved: it could not be read "
+                                  "when this session started (%s), and saving would replace "
+                                  "the settings in it with the defaults\n",
+                                  name,
+                                  _notLoadedWhy.c_str());
+            return;
+        }
+    }
     const bool existed = fs::exists(target, ec);
     fs::perms perms = fs::perms::unknown;
     if (existed) {
         perms = fs::status(target, ec).permissions();
-        if (!ec && (perms & fs::perms::owner_write) == fs::perms::none) {
-            Base::Console().Error("The parameter file %s is not saved: it may not be written\n",
-                                  name);
+        std::string denied;
+        if (!mayWrite(target, denied)) {
+            Base::Console().Error("The parameter file %s is not saved: it may not be written "
+                                  "(%s)\n",
+                                  name,
+                                  denied.c_str());
             return;
         }
     }
@@ -2152,22 +2478,44 @@ void ParameterManager::SaveDocument(const char* sFileName) const
         fs::permissions(temp, perms, ec);
         ec.clear();
     }
-    for (int tries = 1;; ++tries) {
-        ec.clear();
-        fs::rename(temp, target, ec);
-        if (!ec || tries >= 10) {
+    bool posix = true;
+    std::string why;
+    int tries = 0;
+    const auto start = std::chrono::steady_clock::now();
+    for (;;) {
+        ++tries;
+        if (renameOver(temp, target, posix, why)) {
+            return;
+        }
+        // Each try said at log level: how long saves wait is measured, not
+        // guessed from the wall clock
+        Base::Console().Log("ParameterSave: %s: try %d failed: %s\n", name, tries, why.c_str());
+        if (tries >= fileTries) {
             break;
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        std::this_thread::sleep_for(std::chrono::milliseconds(fileTryMs));
     }
-    if (ec) {
-        std::error_code ignored;
-        fs::remove(temp, ignored);
-        Base::Console().Error("The parameter file %s is not saved: it could not be replaced "
-                              "(%s)\n",
+    const double waited =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    const fs::path kept = keepNotSaved(temp, target);
+    if (kept.empty()) {
+        Base::Console().Error("The parameter file %s is not saved: it could not be replaced in "
+                              "%d tries over %.1f s (%s). The settings of this session are NOT "
+                              "saved\n",
                               name,
-                              ec.message().c_str());
+                              tries,
+                              waited,
+                              why.c_str());
+        return;
     }
+    Base::Console().Error("The parameter file %s is not saved: it could not be replaced in %d "
+                          "tries over %.1f s (%s). The settings of this session are NOT saved "
+                          "in it; they are kept beside it as %s\n",
+                          name,
+                          tries,
+                          waited,
+                          why.c_str(),
+                          kept.filename().string().c_str());
 }
 
 void ParameterManager::SaveDocument(XMLFormatTarget* pFormatTarget) const

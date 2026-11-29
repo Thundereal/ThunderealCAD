@@ -34,12 +34,13 @@ they all move.
     by another route. A run says which in run.log ("gui-test-profile:
     camera animation off").
 
-  - FC_PARAM_WORKER_STRICT=TechDraw. A parameter read or written on a
-    TechDraw projection's worker (its ParameterWorkerScope) throws instead of
-    being only logged: such a read crashed in Xerces
-    (GuiTechDrawDimensionEditEndsGroupEdit, 2026-11-30), and the suite keeps
-    the property once it holds. Other launchers' scopes (ThreadPool) are
-    added to the list once their audit is empty; until then they only log.
+  - FC_PARAM_WORKER_STRICT=TechDraw,ThreadPool. A parameter read or written
+    on a TechDraw projection's worker or a Base::ThreadPool task (their
+    ParameterWorkerScopes) throws instead of being only logged: such a read
+    crashed in Xerces (GuiTechDrawDimensionEditEndsGroupEdit, 2026-11-30),
+    and the suite keeps the property once it holds. ThreadPool joined once
+    its audit was empty (ctest, Python and 212 GUI scripts, 2026-11-30);
+    other launchers are added so.
 
   - FONTCONFIG_FILE is taken out of the environment. scripts/gui-test.sh
     states FreeCAD's font with it, and Qt has read it by now; a browser a test
@@ -66,7 +67,7 @@ import os
 import FreeCAD
 
 os.environ.pop("FONTCONFIG_FILE", None)
-os.environ.setdefault("FC_PARAM_WORKER_STRICT", "TechDraw")
+os.environ.setdefault("FC_PARAM_WORKER_STRICT", "TechDraw,ThreadPool")
 
 _view = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 if "AntiAliasing" not in _view.GetInts():

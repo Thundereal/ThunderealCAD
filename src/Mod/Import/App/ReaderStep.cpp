@@ -133,7 +133,12 @@ struct ReaderStep::Stream
 };
 
 ReaderStep::ReaderStep(const Base::FileInfo& file)  // NOLINT
+    : ReaderStep(file, readPMI())
+{}
+
+ReaderStep::ReaderStep(const Base::FileInfo& file, bool withPMI)  // NOLINT
     : file {file}
+    , withPMI {withPMI}
 {}
 
 ReaderStep::~ReaderStep() = default;
@@ -159,7 +164,7 @@ int ReaderStep::openStream()
     reader.SetNameMode(true);
     reader.SetLayerMode(true);
     reader.SetSHUOMode(true);
-    reader.SetGDTMode(readPMI());
+    reader.SetGDTMode(withPMI);
     if (reader.ReadFile(name8bit.c_str()) != IFSelect_RetDone) {
         stream.reset();
         THROWM(Base::FileException, "Cannot read STEP file", file);
@@ -314,7 +319,7 @@ void ReaderStep::read(Handle(TDocStd_Document) hDoc)  // NOLINT
     aReader.SetNameMode(true);
     aReader.SetLayerMode(true);
     aReader.SetSHUOMode(true);
-    aReader.SetGDTMode(readPMI());
+    aReader.SetGDTMode(withPMI);
     if (aReader.ReadFile(name8bit.c_str()) != IFSelect_RetDone) {
         THROWM(Base::FileException, "Cannot read STEP file", file);
     }

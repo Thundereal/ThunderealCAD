@@ -55,7 +55,12 @@ struct AssemblyNode
 class ImportExport ReaderStep
 {
 public:
+    /// Reads the PMI preference now (readPMI()): on the thread that owns the
+    /// parameters
     explicit ReaderStep(const Base::FileInfo& file);
+    /// With readPMI() as read before: for a reader on a worker thread, which
+    /// reads no parameter (ParameterWorkerScope)
+    ReaderStep(const Base::FileInfo& file, bool withPMI);
     ~ReaderStep();
 
     void read(Handle(TDocStd_Document) hDoc);
@@ -100,6 +105,8 @@ public:
 
 private:
     Base::FileInfo file;
+    /// readPMI() when the reader was made
+    bool withPMI;
     struct Stream;
     std::unique_ptr<Stream> stream;
     std::vector<AssemblyNode> nodes;

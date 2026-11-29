@@ -11,7 +11,8 @@ it came out as three rows at a third of its colour, a pale dash.
 The measurement: the backend's own framebuffer (saveRenderDump, source
 "renderer", read before Coin composites anything), around images of a
 10x2 opaque bar on a transparent ground. Each must cover exactly 10x2
-pixels, every one of them the bar's colour.
+pixels, every one of them the bar's colour. A pixel is the bar's when it
+differs from its own row's ground (the background is a vertical gradient).
 
 Scored against the tree before the fix: 9 of 16 checks failed. Four
 bars covered 10x3 or 11x3 pixels, and all five drew pixels off the
@@ -112,9 +113,14 @@ def measure():
         for (x, y), side in IMAGES:
             vx, vy = view.getPointOnViewport(FreeCAD.Vector(x, y, 0))
             cx, cy = int(vx), int(h - 1 - vy)
-            bg = QtGui.QColor(img.pixel(cx - 12, cy - 12))
             on, off_colour = set(), []
             for yy in range(cy - 12, cy + 13):
+                # The ground of this row: the window's background is a
+                # vertical gradient, which moves 12 or more over the 25
+                # rows here when the view is short (594 px: 2026-11-29), so
+                # one ground for the whole window counted its lower rows as
+                # the bar. Column cx - 12 is outside every image (side 16).
+                bg = QtGui.QColor(img.pixel(cx - 12, yy))
                 for xx in range(cx - 12, cx + 13):
                     c = QtGui.QColor(img.pixel(xx, yy))
                     if (abs(c.red() - bg.red()) + abs(c.green() - bg.green())

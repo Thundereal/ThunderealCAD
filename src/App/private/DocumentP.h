@@ -245,6 +245,14 @@ struct DocumentP
     /// A saveCopy() without history: the copy embeds nothing, and the
     /// History property the live document had is put back afterwards.
     bool savingWithoutHistory {false};
+    /// Said to the user once a session each, not at every save or commit:
+    /// a save whose history could not go into the file, a transaction log
+    /// that cannot open, no transient folder (Document::embedHistory(),
+    /// getTransactionLog(), onChanged(Uid)). Each was a line in the log only;
+    /// the first a save that reported success with its history gone.
+    bool saidHistoryNotSaved {false};
+    bool saidLogNotOpen {false};
+    bool saidNoTransientDir {false};
     /// The schema the file at FileName holds, as read or last written; 0
     /// while there is no such file. A plain save that would raise a file
     /// other builds read into one they do not writes a sibling instead.

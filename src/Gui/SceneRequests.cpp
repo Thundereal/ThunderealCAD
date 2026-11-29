@@ -29,7 +29,9 @@
 # include <map>
 # include <set>
 # include <QCoreApplication>
+# include <QDateTime>
 # include <QDir>
+# include <QDirIterator>
 # include <QFile>
 # include <QFileInfo>
 # include <QRandomGenerator>
@@ -112,20 +114,97 @@ std::map<uint64_t, Staged>& staged()
     return uploads;
 }
 
+/// A folder of another process's under BrowserUploads.pieces whose newest
+/// entry is older than this -- one day -- is removed, with its parts, at this
+/// process's first use. A live server touches its folder with every piece,
+/// and an upload no piece has come for in kStagedIdle (two minutes) has long
+/// been let go by its own process; so a day-old folder is one whose process
+/// ended without removing it (it crashed, or was older than the removal).
+/// By age, not by asking whether that pid lives: the question is answered
+/// per platform, and a pid used again answers yes for some other process.
+constexpr qint64 kStalePiecesSeconds = qint64(24) * 60 * 60;
+
+/// The folder every process's pieces folder is in: under the temp path,
+/// which is the system's (or the user's TempPath), shared by every process.
+QString piecesRoot()
+{
+    return QString::fromStdString(App::Application::getTempPath())
+        + QStringLiteral("BrowserUploads.pieces");
+}
+
+QString ownPiecesName()
+{
+    return QString::number(QCoreApplication::applicationPid());
+}
+
+/// When anything in `dir`, or `dir` itself, was last written.
+QDateTime newestIn(const QString& dir)
+{
+    QDateTime newest = QFileInfo(dir).lastModified();
+    QDirIterator it(dir, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System,
+                    QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        it.next();
+        newest = std::max(newest, it.fileInfo().lastModified());
+    }
+    return newest;
+}
+
+/// Remove the other processes' pieces folders that are older than
+/// kStalePiecesSeconds.
+void sweepStalePieces()
+{
+    const QString own = ownPiecesName();
+    const QDateTime before = QDateTime::currentDateTimeUtc().addSecs(-kStalePiecesSeconds);
+    const QDir root(piecesRoot());
+    for (const QFileInfo& sub :
+         root.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden)) {
+        if (sub.fileName() == own || newestIn(sub.absoluteFilePath()) >= before)
+            continue;
+        FC_LOG("pieces of an earlier process removed, a day old: "
+               << sub.absoluteFilePath().toStdString());
+        QDir(sub.absoluteFilePath()).removeRecursively();
+    }
+}
+
+/// This process's pieces folder goes when no upload of its is arriving, and
+/// the folder of them all with it when nothing else is in it. A plain rmdir
+/// each: it removes only an empty folder, so a file still in it, or another
+/// process's folder beside it, keeps them.
+void tidyPieces()
+{
+    if (!staged().empty())
+        return;
+    QDir root(piecesRoot());
+    if (!root.exists())
+        return;
+    root.rmdir(ownPiecesName());
+    QDir(QString::fromStdString(App::Application::getTempPath()))
+        .rmdir(QStringLiteral("BrowserUploads.pieces"));
+}
+
+void dropAllStaged();
+
 /// Where the pieces are written as they come: this process's own folder,
 /// since the numbers are this process's and the temp path is the system's
 /// -- two serving processes wrote each other's `1.part` (sec 39, G1). What
-/// an earlier process of this id left there is cleared at the first use.
+/// an earlier process of this id left there is cleared at the first use,
+/// and the folders other processes left a day ago or more are removed
+/// (kStalePiecesSeconds); what this process stages is removed by the time
+/// it quits (dropAllStaged()).
 QString piecesDir()
 {
     static bool cleared = false;
-    const QString dir = QString::fromStdString(App::Application::getTempPath())
-        + QStringLiteral("BrowserUploads.pieces/")
-        + QString::number(QCoreApplication::applicationPid());
-    QDir at(dir);
-    if (!cleared && at.exists()) {
-        for (const QString& left : at.entryList({QStringLiteral("*.part")}, QDir::Files))
-            at.remove(left);
+    const QString dir = piecesRoot() + QLatin1Char('/') + ownPiecesName();
+    if (!cleared) {
+        QDir at(dir);
+        if (at.exists()) {
+            for (const QString& left : at.entryList({QStringLiteral("*.part")}, QDir::Files))
+                at.remove(left);
+        }
+        sweepStalePieces();
+        if (QCoreApplication* app = QCoreApplication::instance())
+            QObject::connect(app, &QCoreApplication::aboutToQuit, app, &dropAllStaged);
     }
     cleared = true;
     return QDir().mkpath(dir) ? dir : QString();
@@ -136,7 +215,18 @@ std::map<uint64_t, Staged>::iterator dropStaged(std::map<uint64_t, Staged>::iter
 {
     if (!it->second.path.isEmpty())
         QFile::remove(it->second.path);
-    return staged().erase(it);
+    auto next = staged().erase(it);
+    tidyPieces();
+    return next;
+}
+
+/// Let every upload go: the process is quitting, and a part left in the
+/// temp path would be no process's to remove.
+void dropAllStaged()
+{
+    for (auto it = staged().begin(); it != staged().end();)
+        it = dropStaged(it);
+    tidyPieces();
 }
 
 /// Let go of the uploads no piece has come for in a while: a connection
@@ -193,6 +283,60 @@ QString requestDir()
     const QString dir = QString::fromStdString(App::Application::getTempPath())
         + QStringLiteral("BrowserRequests");
     return QDir().mkpath(dir) ? dir : QString();
+}
+
+/// BrowserRequests goes when this process keeps no request in it -- a
+/// plain rmdir, which removes only an empty folder, so another process's
+/// request, or the copy a bring-in is reading, keeps it.
+void tidyRequestDir()
+{
+    if (registry().empty())
+        QDir(QString::fromStdString(App::Application::getTempPath()))
+            .rmdir(QStringLiteral("BrowserRequests"));
+}
+
+/// Let go of the requests this process keeps for `document` -- every
+/// document's when empty -- and their files. The registry knows a
+/// document by its name, so an entry left after its document closed would
+/// be listed under the next document opened with that name: one person's
+/// sent file offered under a different document. And nothing else would
+/// ever remove its file from the temp path, which is the system's.
+void dropKept(const std::string& document)
+{
+    auto& all = registry();
+    bool dropped = false;
+    for (auto it = all.begin(); it != all.end();) {
+        if (!document.empty() && it->document != document) {
+            ++it;
+            continue;
+        }
+        if (!it->path.isEmpty())
+            QFile::remove(it->path);
+        FC_LOG("request " << it->id << " for " << it->document << " let go, unread: "
+                          << (document.empty() ? "the quit" : "its document closed"));
+        it = all.erase(it);
+        dropped = true;
+    }
+    tidyRequestDir();
+    if (dropped)
+        SceneRequests::signalChanged()();
+}
+
+/// A kept request lasts as long as its document and this process
+/// (dropKept()): connected when the first is kept.
+void watchKept()
+{
+    static bool watching = false;
+    if (watching)
+        return;
+    watching = true;
+    //NOLINTBEGIN
+    static auto deleted = App::GetApplication().signalDeleteDocument.connect(
+        [](const App::Document& doc) { dropKept(doc.getName()); });
+    //NOLINTEND
+    if (QCoreApplication* app = QCoreApplication::instance())
+        QObject::connect(app, &QCoreApplication::aboutToQuit, app,
+                         []() { dropKept(std::string()); });
 }
 
 QJsonObject okReply(const QJsonValue& id)
@@ -282,6 +426,7 @@ bool SceneRequests::drop(uint64_t id, bool keepFile, const std::string& document
     if (!keepFile)
         QFile::remove(it->path);
     all.erase(it);
+    tidyRequestDir();
     signalChanged()();
     return true;
 }
@@ -523,11 +668,19 @@ bool SceneRequests::takeUpload(const QJsonObject& req, uint64_t client, QString&
         error = sceneControlError(id, "TooLarge", QStringLiteral("%1 bytes at most").arg(limit));
         return false;
     }
-    // Handed over: the file is the caller's now, to move or to remove.
+    // Handed over: the file is the caller's now, to move or to remove --
+    // and then doneWithUpload(), which takes the folder away.
     path = up->path;
     size = up->size;
     staged().erase(key);
     return true;
+}
+
+void SceneRequests::doneWithUpload(const QString& path)
+{
+    if (!path.isEmpty())
+        QFile::remove(path);
+    tidyPieces();
 }
 
 void SceneRequests::install()
@@ -725,7 +878,7 @@ void SceneRequests::install()
             }
             const std::shared_ptr<void> done(nullptr, [&pieces](void*) {
                 if (!pieces.isEmpty())
-                    QFile::remove(pieces);
+                    doneWithUpload(pieces);
             });
             if (size == 0)
                 return sceneControlError(id, "BadRequest", QStringLiteral("an empty file"));
@@ -809,6 +962,7 @@ void SceneRequests::install()
             request.time = std::chrono::duration<double>(
                                std::chrono::system_clock::now().time_since_epoch()).count();
             registry().push_back(request);
+            watchKept();
             FC_LOG("request " << request.id << " for " << request.document << ": "
                    << base.toStdString() << ", " << size << " bytes, from "
                    << request.sender.toStdString());

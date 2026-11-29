@@ -143,6 +143,10 @@ GuiExport bool decode(const QJsonObject& req, QByteArray& bytes, QJsonObject& er
  */
 GuiExport bool takeUpload(const QJsonObject& req, uint64_t client, QString& path, qint64& size,
                           QJsonObject& error);
+/// The caller of takeUpload() is done with the file at `path`: it is
+/// removed if it is still there (it was not moved into place), and the
+/// pieces' folder with it when no other upload is arriving.
+GuiExport void doneWithUpload(const QString& path);
 /// The uploads whose pieces are arriving, for a test: how many, and the
 /// bytes come for them together.
 GuiExport int stagedUploads(qint64* bytes = nullptr);

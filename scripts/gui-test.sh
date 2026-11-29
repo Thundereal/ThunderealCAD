@@ -164,6 +164,12 @@ fi
 # a ctest root's, 2026-11-29: MaterialIcons/ landed there)
 mkdir -p "$ISO/home/temp"
 HOME_ENV=(FREECAD_USER_HOME="$ISO/home" FREECAD_USER_TEMP="$ISO/home/temp" TMPDIR="$RUNTMP")
+# And FREECAD_USER_DATA not inherited at all: one set in the caller's shell
+# wins over FREECAD_USER_HOME (Application.cpp, getCustomPaths), and the
+# run would write its data -- the transient folders, a crash log, the macros
+# -- wherever that names, a user's real profile among the places (2026-11-30).
+# With it unset the data folder is the test home.
+unset FREECAD_USER_DATA
 # What a browser test's driver wrote in an earlier run: appended to, so a
 # second run read the first's phases and sampled the host at the wrong times.
 rm -f "$OUT/phases.txt"
@@ -298,5 +304,13 @@ if [ "$status" != 0 ]; then
     echo "---- tail of $LOG"
     tail -n 40 "$LOG"
     exit 1
+fi
+# A skip: SKIP lines and nothing else -- the test said why it could not run
+# (no browser, a screen too short) and claimed nothing. Exit 77, which ctest
+# counts as skipped (SKIP_RETURN_CODE, fc_add_gui_test), not as a pass. A
+# result with a SKIP beside PASS lines is a pass: a part of it was skipped
+if grep -q "^SKIP" "$RESULT" && ! grep -q "^PASS" "$RESULT"; then
+    echo "GUI TEST SKIPPED: $(grep -m1 "^SKIP" "$RESULT" | cut -c6-)"
+    exit 77
 fi
 echo "GUI TEST OK"

@@ -80,6 +80,26 @@ state = {"doc": None, "done": False, "run": None, "t0": clock(), "seen_phases": 
          "samples": {}}
 
 
+_MADE_TEMP = []
+
+
+def made_temp(*args, **kwargs):
+    """tempfile.mkdtemp(), the folder removed as the script finishes
+    (remove_made_temp()): left in the run's temporary folder otherwise, by
+    every run that drives the browser (the mini's browser run, 2026-11-30)"""
+    path = tempfile.mkdtemp(*args, **kwargs)
+    _MADE_TEMP.append(path)
+    return path
+
+
+def remove_made_temp():
+    import shutil
+
+    for path in _MADE_TEMP:
+        shutil.rmtree(path, ignore_errors=True)
+    del _MADE_TEMP[:]
+
+
 def note(msg):
     with open(RESULT, "a") as f:
         f.write(str(msg) + "\n")
@@ -220,7 +240,7 @@ def build():
         cut.Base, cut.Tool = box, cyl
         doc.recompute()
         doc.commitTransaction()
-        doc.saveAs(os.path.join(tempfile.mkdtemp(prefix="fc-log-browser-"), "log.FCStd"))
+        doc.saveAs(os.path.join(made_temp(prefix="fc-log-browser-"), "log.FCStd"))
         doc.openTransaction("taller")
         box.Height = 16
         doc.recompute()
@@ -379,6 +399,7 @@ def finish():
             FreeCAD.closeDocument(name)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    remove_made_temp()
     note("DONE")
     QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
 

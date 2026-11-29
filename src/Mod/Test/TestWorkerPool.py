@@ -2241,6 +2241,60 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(here[("Binder", "Support")], [["Cut", ["Face11"]]])
         self.assertEqual(worker, here)
 
+    def testABinderOnASplitsSolidIsMadeFromTheSolidTheSplitMade(self):
+        """A PartDesign::Split writes its solids' shapes in its own execute()
+        (Split::execute(), child->Shape.setValue()), and a binder on one of
+        them reads it: recomputed by a worker, the binder is made from the
+        solid as the Split made it in that recompute, not from the shape the
+        solid had before. Here the split plane moves, so the stale solid and
+        the fresh one differ in volume (40 against 60): on scanner-migrate a
+        worker ran the Split after the binder (docs/WorkerProcess.md sec 88)"""
+        import Part  # noqa: F401
+
+        body = self.doc.addObject("PartDesign::Body", "Body")
+        box = body.newObject("PartDesign::AdditiveBox", "Block")
+        box.Length = box.Width = box.Height = 10
+        plane = self.doc.addObject("Part::Plane", "Cutter")
+        plane.Length = plane.Width = 20
+        # the YZ plane at x = 4
+        plane.Placement = App.Placement(App.Vector(4, -5, 15), App.Rotation(App.Vector(0, 1, 0), 90))
+        self.doc.recompute()
+        # a tool of the body's own (Tools takes nothing from outside it)
+        tool = body.newObject("PartDesign::SubShapeBinder", "CutterBinder")
+        tool.Support = [(plane, "")]
+        self.doc.recompute()
+        split = body.newObject("PartDesign::Split", "Split")
+        split.Mode = "Split"
+        split.Tools = [tool]
+        self.doc.recompute()
+        solids = split.Solids
+        self.assertEqual(len(solids), 2, solids)
+        piece = solids[1]
+        other = self.doc.addObject("PartDesign::Body", "Other")
+        binder = other.newObject("PartDesign::SubShapeBinder", "Ref")
+        binder.Support = [(piece, "")]
+        self.doc.recompute()
+        before = piece.Shape.Volume
+        self.assertAlmostEqual(binder.Shape.Volume, before, places=6)
+
+        def move(doc):
+            cutter = doc.getObject("Cutter")
+            cutter.Placement = App.Placement(App.Vector(6, -5, 15), cutter.Placement.Rotation)
+            # a placement alone moves the plane without a recompute; its
+            # binder and the Split are to be made again
+            cutter.touch()
+
+        names = [(piece.Name, "Shape"), ("Ref", "Shape")]
+        worker, here = self.byWorkerAndAlone(move, names)
+        made = self.doc.getObject(piece.Name).Shape.Volume
+        self.assertNotAlmostEqual(made, before, places=3, msg="the split did not move")
+        self.assertAlmostEqual(self.doc.getObject("Ref").Shape.Volume, made, places=6,
+                               msg="the binder was made from the solid before the split ran")
+        alone = [d for d in App.listDocuments().values() if d is not self.doc
+                 and d.getObject("Ref") is not None][-1]
+        self.assertAlmostEqual(self.doc.getObject("Ref").Shape.Volume,
+                               alone.getObject("Ref").Shape.Volume, places=6)
+
     def testAFilletsEdgeLinksAreTheWorkersWherePutIn(self):
         """FilletBase::onChanged(Edges/Base) makes EdgeLinks again from
         Edges, also while a worker's result is put in

@@ -48,9 +48,12 @@ function(fc_add_gui_test name script)
             set(_limit ${_asked})
         endif()
     endif()
+    # A test that ends with SKIP lines and nothing else -- it said why it
+    # could not run -- is counted as skipped, not passed (gui-test.sh exits 77)
     set_tests_properties(${name} PROPERTIES
         ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR}"
-        TIMEOUT ${_limit})
+        TIMEOUT ${_limit}
+        SKIP_RETURN_CODE 77)
 endfunction()
 
 # The live-import nested-loop crash (docs/DocumentLoad.md sec 15.2): a
@@ -599,6 +602,16 @@ fc_add_gui_test(GuiServeLogActsBrowser_tests_run serve-log-acts-browser.py
 # the host's copy byte for byte.
 fc_add_gui_test(GuiServeRequestBrowser_tests_run serve-request-browser.py
                 --timeout 600)
+# The folder the pieces are written to does not outlive the upload, and one
+# another process left a day ago is removed (Gui/SceneRequests.cpp,
+# piecesDir()): through the control ops from the host's Python, no browser.
+fc_add_gui_test(GuiServeUploadPiecesFolder_tests_run serve-upload-pieces-folder.py
+                --timeout 240)
+# A request sent to a document that keeps no log goes with the document and at
+# the quit, its file too, and is never listed under another document of the
+# same name (Gui/SceneRequests.cpp): through the control ops, no browser.
+fc_add_gui_test(GuiServeRequestClosedDocument_tests_run serve-request-closed-document.py
+                --timeout 240)
 # What is kept in the file (sec 32.27): values a recompute wrote kept, and
 # let go, by an editor, the host and one who writes the branch.
 fc_add_gui_test(GuiServeLogKept_tests_run serve-log-kept.py
@@ -2242,6 +2255,20 @@ fc_add_gui_test(GuiWorkersUnavailableSaid_tests_run workers-unavailable-said.py
 # (docs/WorkerProcess.md sec 24). Written with the export, never registered
 # until sec 89's run found it.
 fc_add_gui_test(GuiExportByWorker_tests_run export-by-worker.py
+                --timeout 300)
+
+# A PartDesign::Split's solid, named through the Body (Body.Split_i1.), is
+# found under its Split in the tree: the case the Split's dependency
+# direction was turned for (8ce366738c). The tree also looks at who claims
+# the solid, not only at the solid's in-list.
+fc_add_gui_test(GuiSplitSolidTreeItem_tests_run split-solid-tree-item.py
+                --timeout 300)
+
+# A Split's solids in the GUI by events, with the solids depending on the
+# Split: a drag onto another Body refused, the active solid switched, one
+# solid deleted (made again, and no "might break" question) and the Split
+# deleted with its solids.
+fc_add_gui_test(GuiSplitSolidEvents_tests_run split-solid-events.py
                 --timeout 300)
 
 # A slice of a progressive load is not charged for the frame drawn inside

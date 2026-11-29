@@ -15,6 +15,10 @@ if [ "$NAMES_FREEZE" = 0 ]; then
     printf '<?xml version="1.0" encoding="UTF-8" standalone="no" ?>\n<FCParameters><FCParamGroup Name="Root"><FCParamGroup Name="BaseApp"><FCParamGroup Name="Preferences"><FCParamGroup Name="Mod"><FCParamGroup Name="Part"><FCBool Name="ImmutableShapeValues" Value="0"/></FCParamGroup></FCParamGroup></FCParamGroup></FCParamGroup></FCParamGroup></FCParameters>\n' > "$OUT.home/user.cfg"
 fi
 cd "$B" || exit 1
+# The run's home is the whole of its profile only with FREECAD_USER_DATA and
+# FREECAD_USER_TEMP not inherited: either, set in the caller's shell, wins
+# over the home (Application.cpp, getCustomPaths), 2026-11-30.
+unset FREECAD_USER_DATA FREECAD_USER_TEMP
 FREECAD_USER_HOME=$OUT.home NAMES_OUT=$OUT NAMES_ONLY=$2 QT_QPA_PLATFORM=offscreen \
     "$ROOT/.conda/run.sh" ./bin/FreeCADCmd "$HERE/run.py" > "$OUT.log" 2>&1
 echo "exit $?"

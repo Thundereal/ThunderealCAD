@@ -96,6 +96,12 @@ rem FREECAD_USER_TEMP from the caller FreeCAD took that as its temporary and
 rem cache folder while the guard watched %OUT%\home\temp (dell, 2026-11-29)
 if not exist "%OUT%\home\temp" mkdir "%OUT%\home\temp"
 set "FREECAD_USER_TEMP=%OUT%\home\temp"
+rem And FREECAD_USER_DATA not inherited at all: one set in the caller's
+rem environment wins over FREECAD_USER_HOME (Application.cpp, getCustomPaths)
+rem and the run would write its data wherever it names, a user's real
+rem profile in %APPDATA% among the places (2026-11-30). Cleared, the data
+rem folder is the test home.
+set "FREECAD_USER_DATA="
 rem The system's temporary folder too, the run's own: what the test leaves
 rem there is listed after the run (the temp guard, below) rather than lost in
 rem the shared one (8 Start page thumbnails a launch, 2026-11-28).
@@ -164,6 +170,13 @@ type "%GT_RESULT%"
 findstr /b /c:"FAIL" /c:"ABORT" "%GT_RESULT%" > nul && goto :failed
 findstr /b /c:"DONE" "%GT_RESULT%" > nul || goto :no_done
 if not "%RC%"=="0" echo gui-test: the process exited %RC% after DONE
+rem A skip: SKIP lines and nothing else (no PASS; a FAIL went to :failed
+rem above). Exit 77, as gui-test.sh, which ctest counts as skipped
+findstr /b /c:"SKIP" "%GT_RESULT%" > nul || goto :passed
+findstr /b /c:"PASS" "%GT_RESULT%" > nul && goto :passed
+echo gui-test: SKIP, see %GT_RESULT%
+exit /b 77
+:passed
 echo gui-test: PASS
 exit /b 0
 

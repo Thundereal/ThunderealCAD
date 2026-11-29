@@ -594,6 +594,13 @@ public:
     static std::string getUserCachePath();
     static std::string getUserConfigPath();
     static std::string getUserAppDataDir();
+    /// The user data folder this build uses with none of the FREECAD_USER_*
+    /// variables set -- the account's own -- by the same rule the start
+    /// uses; never made. For the C++ tests' rig, which runs its executables
+    /// in a home of their own and still finds what is installed per user
+    /// there (the sandbox runtime). Config()'s ExeName and the like must be
+    /// set first, as init() wants them.
+    static std::string defaultUserAppDataDir();
     static std::string getUserMacroDir();
     static std::string getResourceDir();
     static std::string getLibraryDir();

@@ -61,7 +61,9 @@ public:
     virtual DocumentObject *getSubObject(const char *subname, PyObject **pyObj=0, 
             Base::Matrix4D *mat=0, bool transform=true, int depth=0) const override;
 
-    bool isToolAllowed(App::DocumentObject *, bool inside=false) const;
+    /// Whether `obj` can be a tool of this Split; `why` says why not
+    bool isToolAllowed(App::DocumentObject *obj, bool inside=false,
+                       std::string *why=nullptr) const;
 
     void updateActiveSolid(Solid *);
 

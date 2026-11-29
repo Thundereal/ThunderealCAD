@@ -52,6 +52,10 @@ set(CMAKE_AUTOMOC ON)
 function(setup_qt_test)
     foreach(_testname ${ARGN})
         add_executable(${_testname}_Tests_run ${_testname}.cpp)
+        if(MSVC)
+            target_sources(${_testname}_Tests_run PRIVATE
+                ${CMAKE_SOURCE_DIR}/src/Main/res/FreeCAD.manifest)
+        endif()
         add_test(NAME ${_testname}_Tests_run COMMAND ${_testname}_Tests_run)
 
         if(NOT BUILD_DYNAMIC_LINK_PYTHON)
@@ -115,6 +119,19 @@ foreach (exe ${TestExecutables})
     add_executable(${exe})
 endforeach()
 
+# The application's longPathAware manifest (src/Main/res/FreeCAD.manifest,
+# src/Main/CMakeLists.txt): the tests run as the program runs. Without it a
+# path past MAX_PATH failed here where the program reached it -- ten
+# TransactionLog cases with the temp folder deep -- and the tests measured a
+# limit users with long paths on do not have. NoLongPaths_tests_run below is
+# the one without it, on purpose.
+if(MSVC)
+    set(FC_TEST_MANIFEST ${CMAKE_SOURCE_DIR}/src/Main/res/FreeCAD.manifest)
+    foreach (exe ${TestExecutables})
+        target_sources(${exe} PRIVATE ${FC_TEST_MANIFEST})
+    endforeach()
+endif()
+
 add_subdirectory(lib)
 
 # FC_TEST_TEMP_GUARD: what the tests leave in the temporary folders. Compiled
@@ -127,6 +144,21 @@ add_subdirectory(lib)
 # may not name a file of the source tree.
 target_sources(gtest_main INTERFACE
                $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/TempGuard.cpp>)
+# The guard's profile check, tested on a folder of the build tree: the run
+# that writes it must fail (WILL_FAIL), the one that does not must pass.
+add_executable(ProfileGuardSelfTest_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/src/ProfileGuardSelfTest.cpp)
+target_link_libraries(ProfileGuardSelfTest_tests_run gtest_main)
+add_test(NAME ProfileGuardSelfTest_writes_tests_run
+         COMMAND ProfileGuardSelfTest_tests_run --gtest_filter=ProfileGuardSelfTest.writesTheWatchedProfile)
+add_test(NAME ProfileGuardSelfTest_leaves_tests_run
+         COMMAND ProfileGuardSelfTest_tests_run --gtest_filter=ProfileGuardSelfTest.leavesTheWatchedProfileAlone)
+# A folder each: ctest runs the two at once, and the first writing a folder
+# the second watched failed the second (the mini's integ-1 run, 2026-11-30)
+set_tests_properties(ProfileGuardSelfTest_writes_tests_run PROPERTIES ENVIRONMENT
+                     "FC_TEST_PROFILE_DIR=${CMAKE_CURRENT_BINARY_DIR}/profile-guard-selftest-writes")
+set_tests_properties(ProfileGuardSelfTest_leaves_tests_run PROPERTIES ENVIRONMENT
+                     "FC_TEST_PROFILE_DIR=${CMAKE_CURRENT_BINARY_DIR}/profile-guard-selftest-leaves")
+set_tests_properties(ProfileGuardSelfTest_writes_tests_run PROPERTIES WILL_FAIL TRUE)
 add_subdirectory(src)
 
 target_include_directories(Tests_run PUBLIC
@@ -142,6 +174,20 @@ target_link_libraries(Tests_run
     ${Google_Tests_LIBS}
     FreeCADApp
 )
+
+# A save where the history cannot be written, the test of what the user is
+# told then (tests/src/App/NoLongPaths.cpp). Without the longPathAware
+# manifest, so that on Windows a deep temp folder fails whatever the
+# machine's LongPathsEnabled says; elsewhere the test takes the history
+# folder's write permission away instead.
+add_executable(NoLongPaths_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/src/App/NoLongPaths.cpp)
+target_include_directories(NoLongPaths_tests_run PUBLIC
+    ${CMAKE_SOURCE_DIR}/src/3rdParty/json/single_include
+    ${Python3_INCLUDE_DIRS}
+    ${XercesC_INCLUDE_DIRS}
+)
+target_link_libraries(NoLongPaths_tests_run gtest_main ${Google_Tests_LIBS} FreeCADApp)
+add_test(NAME NoLongPaths_tests_run COMMAND NoLongPaths_tests_run)
 
 set(FC_TESTS_CARRY_DLL_PATH OFF)
 if(WIN32 AND CMAKE_VERSION VERSION_GREATER_EQUAL 3.29)

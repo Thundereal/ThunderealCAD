@@ -103,9 +103,31 @@ A sixth, the same day: **a browser test's `phases.txt` was appended to and never
 cleared**, so a SECOND run in the same work directory read the first's phases,
 sampled the host at the wrong moments and failed 14 of 45 checks of
 `GuiServeLogActsBrowser` with no defect behind them. `scripts/gui-test.sh` clears it
-with the result file. A browser test SKIPS and passes with no `PUPPETEER_PATH`,
-`CHROME` or `build/wasm`, in a few seconds: a green one on a box without them says
-nothing.
+with the result file. A browser test SKIPS with no `PUPPETEER_PATH`, `CHROME` or
+`build/wasm`, in a few seconds, and is counted as skipped, not passed (below).
+
+**A GUI test's skip (2026-11-29).** A test that cannot run where it is -- no
+browser, a screen too short for its gestures -- writes `SKIP <the reason>` to its
+result file and claims nothing. `scripts/gui-test.sh` and `scripts/gui-test.cmd`
+then end with exit code 77 ("GUI TEST SKIPPED: <the reason>"), which ctest counts
+as skipped (`SKIP_RETURN_CODE 77`, set by `fc_add_gui_test`), and
+`scripts/gui-test-suite.py` counts apart, neither a pass nor a failure. Only SKIP
+lines and nothing else is a skip: a result with a SKIP beside PASS lines (one leg
+of a test skipped, the rest run) is a pass, and one with a FAIL or an ABORT a
+failure, as before. The SKIP line has to say why: a skip without its reason is a
+test nobody can act on.
+
+Until this, the 8 registered browser tests reported Passed on a box without the
+browser tooling, having run nothing; now a full ctest there counts them skipped,
+8 fewer passes and 8 more skips. The rule stands that a box installs what a test
+needs rather than skipping it, so a skip is a box's stated gap, not a habit.
+Which boxes have the tooling, as of 2026-11-29:
+- dell (Linux): installed (`PUPPETEER_PATH`, Chrome for Testing, emsdk's node), but
+  Chrome does not start under `.conda/limited.sh`'s 24 GB `ulimit -v` (SIGTRAP at
+  launch), the cap every heavy run here goes through: run capped, every browser
+  test fails at launch; uncapped is the user's to decide. A ctest run without
+  `PUPPETEER_PATH` in its environment skips them.
+- the Mac mini, the Windows boxes: not yet recorded here.
 
 **Read the python total as a checksum on the build, not just on the code.**
 A short count means a module is missing rather than a test failing, and the
@@ -862,6 +884,37 @@ TransactionLogTest cases then miscount -- with a 142-character root to the
 guard folder they failed, with a short one they pass (g1pro, 2026-11-29;
 the product side open). The guard's own folder name is kept short for it.
 
+**The account's own profile is not the C++ tests' (2026-11-30).** Every gtest
+executable that started the Application read and wrote the default
+user.cfg and system.cfg (g1pro: `ctest -R ^Document` moved
+`%APPDATA%\Thundereal\user.cfg`), and put the sandbox's audit log and a
+Material folder in the default user data. Now `tests/src/TempGuard.cpp`,
+in every executable and whatever `FC_TEST_TEMP_GUARD` says:
+- with no FREECAD_USER_HOME given, gives the process a home of its own,
+  `fc-home-<pid>-<4 hex digits>` in the temporary folder it was given,
+  removed at the end; `FC_TEST_OWN_HOME=1` says so, and
+  `tests::initApplication()` then names the sandbox runtime of the account's
+  own data folder in `FCX_PYODIDE_USER` (runtime and packages together;
+  `App::Application::defaultUserAppDataDir()` finds the folder by the
+  program's own rule), so the sandbox suites still find it. A home a
+  wrapper gives is used as it is, and an `FCX_PYODIDE_USER` the caller sets
+  is kept;
+- reads the default user.cfg and system.cfg -- as the program finds them
+  with no variable set: `~/Library/Preferences/<App>` on macOS (the
+  account's home, not HOME), `$XDG_CONFIG_HOME` or `~/.config/<App>`,
+  `%APPDATA%\<App>` by the shell's folder, not the variable -- at the start
+  and at the end, and fails the executable aloud on any difference
+  (`PROFILE GUARD: the tests wrote the account's own ...`). A FreeCAD of the
+  user's saving its preferences while a test runs would trip it too; the
+  message names the file. `ProfileGuardSelfTest_writes` / `_leaves` test
+  the check on a folder of the build tree (`FC_TEST_PROFILE_DIR`), the first
+  with WILL_FAIL.
+
+On the mini a full ctest with no FREECAD_USER_HOME left the real
+preferences and data folder unchanged (195 entries hashed before and
+after), no `fc-home-*` behind, and the sandbox suites' counts as with a
+home given.
+
 ## 2. Why ctest says 522 and the binaries add up to 1389
 
 Both numbers are right; they count different things.
@@ -1100,6 +1153,47 @@ written against pictures without it, and a multisampled view answers
 `geometryPixels` -1. A test about multisampling sets the value itself.
 The golden render scenes (`scripts/render-test-scene.py`,
 `render-test-chess.py`) say the same for themselves.
+
+**No animated camera (2026-11-29).** The profile also pins
+`View/UseNavigationAnimations` = false, unless the test's profile has the
+key. A camera move -- `viewIsometric()`, `fitAll()`, `ViewFit` -- is
+animated by default, and a test that pumped a fixed number of turns after
+one sometimes read the view before it landed: pd-primitive-labels-at-handle
+framed off its place in 2 runs of 10 on a loaded Windows box (dwin). 169
+scripts moved the camera with the animation on, 125 of them reading pixels
+or positions after. THE COST: the GUI suite no longer exercises an animated
+camera move anywhere but where a script turns it on itself (clock-step). A
+run on a copy of the reporter's own profile -- gui-test.cmd's `GT_CLONE`;
+gui-test.sh has no clone mode -- does not run this profile at all
+(`GT_NO_PROFILE`), so it keeps the animation as the user has it, in line with
+`docs/SmokeTesting.md`'s point that a normalised profile is one of the
+reasons a test misses what the user sees; the pin also stands down under
+`GT_CLONE`, in case the profile is ever run there by another route. Each run says which in
+run.log: `gui-test-profile: camera animation off` (or "as the cloned
+profile has it", or "as the test's profile has it").
+
+The pin's claim -- no test passes without it and fails with it -- was
+proven on macOS (102 exposed scripts, both ways) and Linux (all 441, both
+ways), and BROKE on the third platform (dwin, Windows, 2026-11-30):
+live-import-nested-loop's nested loop IS the import's animated fit, and its
+docstring said the animation was "left ON" while the script set nothing --
+under the pin the fit was instant, no loop ran, and it failed 2 of 2; on
+Linux and macOS it passed both ways by the timing of the tree's tick. Two
+platforms passing is not the proof; a script that RELIES on the animation
+says so in its text and must set the key itself (the pin leaves a key a
+test sets alone: the profile runs first, the test's write comes after and
+wins, and View3DSettings applies it to the views open and to every view
+made after). To find the next one by reading: grep tests/gui for
+"animat" near "fit", "navigation animation", startAnimation, and for a
+wait described as the fit's; on 2026-11-30 that gave live-import-nested-loop
+(fixed: it sets the key and asserts the view animates), view-selection-point
+(sets it both ways itself), sketch-dimension-label-offset (waits the
+animation OUT, which the pin only helps) and clock-step and
+view-animation-background-timer (set it on themselves). drag-keeps-the-view
+failed 3 of 6 on Windows with the pin and passed 3 of 3 without; nothing in
+its stop-sign path reads the animation, and it now records what decided the
+missing cursor (the left button as Qt has it, the Pad's error) for the
+reruns to say.
 
 **Mesa's shader cache is shared by every run (2026-10-25).** The rest of
 the isolated configuration is per work directory, and the Mesa cache used

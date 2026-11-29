@@ -291,7 +291,14 @@ Application::Application(std::map<std::string,std::string> &mConfig)
     mpcPramManager["System parameter"] = _pcSysParamMngr;
     mpcPramManager["User parameter"] = _pcUserParamMngr;
 
-    RefreshParameterSet();
+    // Not saved first (savefirst false): the user's and the system's files
+    // were read a moment ago, and saving them here rewrote both at every
+    // start -- GUI, console, a test executable -- whether or not anything
+    // had changed: on whatever paths the start had, a profile it was not
+    // meant to touch among them, and over a file another program was in the
+    // middle of saving (2026-11-30). A change is saved where it always was,
+    // at the exit and by the preferences.
+    RefreshParameterSet(false);
     setupPythonTypes();
 }
 
@@ -3682,6 +3689,26 @@ void Application::initApplication()
     // nothing to recover (docs/WorkerProcess.md sec 49)
     CacheSweep::start();
 
+    // Windows without long paths, and a cache folder deep enough that a
+    // document's transient folder there cannot hold its history: said once,
+    // in the log (a save then says so itself, Document::embedHistory())
+    if (const std::size_t limit = Base::FileInfo::shortPathLimit()) {
+        // A transient folder's name (Thundereal_Doc_<uuid>_<hash>_<pid>) and
+        // the longest file the history makes in it
+        constexpr std::size_t needed = 64 + 54;
+        const std::string cache = getUserCachePath();
+        if (cache.size() + needed > limit) {
+            Base::Console().Warning(
+                "The folder documents keep their working files in, %s (%d characters), is too "
+                "deep for Windows without long paths: their history cannot be saved with them "
+                "once its paths pass %d characters. Turn on long paths (the policy 'Enable Win32 "
+                "long paths') or use a shorter temporary folder (FREECAD_USER_TEMP).\n",
+                cache.c_str(),
+                static_cast<int>(cache.size()),
+                static_cast<int>(limit));
+        }
+    }
+
     // What the service helpers are started by, read on this thread: their
     // calls come on any (docs/WorkerProcess.md sec 77)
     ServiceWorkers::init();
@@ -4177,20 +4204,30 @@ std::tuple<QString, QString, QString> getCustomPaths()
     QString userData = env.value(QStringLiteral("FREECAD_USER_DATA"));
     QString userTemp = env.value(QStringLiteral("FREECAD_USER_TEMP"));
 
-    auto toNativePath = [](QString& path) {
-        if (!path.isEmpty()) {
-            QDir dir(path);
-            if (dir.exists())
-                path = QDir::toNativeSeparators(dir.canonicalPath());
-            else
-                path.clear();
+    // A variable that is set says where the user's files are to be kept --
+    // FREECAD_USER_HOME above all is set to say "not my real profile". A
+    // folder it names that does not exist yet is made; one that cannot be
+    // made ends the start, the error naming the variable and the path. Until
+    // 2026-11-30 such a path was cleared without a word, and the run read and
+    // wrote the real profile: a typo, or a folder not made yet, was enough.
+    // An empty variable is "not set".
+    auto toNativePath = [](QString& path, const char* name) {
+        if (path.isEmpty()) {
+            return;
         }
+        if (!QDir(path).exists() && !QDir().mkpath(path)) {
+            FC_THROWM(Base::FileSystemError,
+                      name << " names " << QDir::toNativeSeparators(path).toStdString()
+                           << ", which does not exist and cannot be made: refusing to fall "
+                              "back to the default profile");
+        }
+        path = QDir::toNativeSeparators(QDir(path).canonicalPath());
     };
 
     // verify env. variables
-    toNativePath(userHome);
-    toNativePath(userData);
-    toNativePath(userTemp);
+    toNativePath(userHome, "FREECAD_USER_HOME");
+    toNativePath(userData, "FREECAD_USER_DATA");
+    toNativePath(userTemp, "FREECAD_USER_TEMP");
 
     // if FREECAD_USER_HOME is set but not FREECAD_USER_DATA
     if (!userHome.isEmpty() && userData.isEmpty()) {
@@ -4425,6 +4462,21 @@ void migrateUserFiles(std::map<std::string, std::string>& mConfig,
     }
     mConfig["UserFilesMigrated"] = said.str();
 }
+}
+
+std::string Application::defaultUserAppDataDir()
+{
+    std::vector<std::string> subdirs;
+    QString dataHome;
+    if (mConfig.count("KeepDeprecatedPaths") > 0) {
+        dataHome = findUserHomePath(QString());
+        getOldDataLocation(mConfig, subdirs);
+    }
+    else {
+        dataHome = std::get<1>(getStandardPaths());
+        getSubDirectories(mConfig, subdirs);
+    }
+    return Base::FileInfo::pathToString(findPath(dataHome, QString(), subdirs, false)) + PATHSEP;
 }
 
 void Application::ExtractUserPath()

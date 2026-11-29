@@ -65,7 +65,12 @@ Split::Split()
 
     ADD_PROPERTY_TYPE(Solids, (), "Part Design",
             (App::PropertyType)(App::Prop_Hidden|App::Prop_ReadOnly), "List of solids");
-    // Solids.setScope(App::LinkScope::Hidden);
+    // Hidden from the dependency graph: the solids depend on the Split
+    // (their Parent), not the Split on them, so that what reads a solid
+    // follows the Split that makes it. The tree finds a solid under its
+    // Split through who claims it (DocumentItem::findItem), which is why
+    // 8ce366738c had turned this the other way
+    Solids.setScope(App::LinkScope::Hidden);
 
     ADD_PROPERTY_TYPE(_Version,(0),"Part Design",(App::PropertyType)(App::Prop_Hidden), 0);
 }
@@ -205,7 +210,9 @@ App::DocumentObjectExecReturn *Split::execute(void)
         }
         child->Parent.setValue(this);
         child->Shape.setValue(solids[i]);
-        child->purgeTouched();
+        // Touched, not purged: what reads the solid is to be made again from
+        // it, after this Split (the solid depends on it through Parent)
+        child->touch();
     }
     if(activeShapes.empty()) {
         activeShapes.push_back(solids[0]);
@@ -234,6 +241,11 @@ void Split::afterRecompute() {
         for(std::size_t i=count-newSolidCount;i<count;++i)
             solids[i]->purgeTouched();
     }
+    // Once: a recompute that does not run execute() -- a worker's result
+    // put in in its place -- left the count of the last one, and purged the
+    // solids that result had just touched, so that nothing reading them was
+    // made again
+    newSolidCount = 0;
 }
 
 void Split::updateActiveSolid(Solid *caller) {
@@ -300,19 +312,30 @@ bool Split::isElementGenerated(const TopoShape &shape, const Data::MappedName &n
     return res;
 }
 
-bool Split::isToolAllowed(App::DocumentObject *obj, bool inside) const {
+bool Split::isToolAllowed(App::DocumentObject *obj, bool inside, std::string *why) const {
+    auto refuse = [&](const char *reason) {
+        if (why)
+            *why = reason;
+        return false;
+    };
     if(obj->isDerivedFrom(PartDesign::Solid::getClassTypeId()))
-        return false;
+        return refuse("a solid a Split made is not a tool");
     if(!inside && Tools.find(obj->getNameInDocument()))
-        return false;
+        return refuse("it is a tool already");
+    // What depends on this Split -- one of its own solids, through what is
+    // made of it -- would be made from the Split it makes: a cycle
+    if(obj == this || obj->isInOutListRecursive(const_cast<Split*>(this)))
+        return refuse("it depends on this Split, through one of its solids: a cycle");
     auto body = Body::findBodyOf(obj);
     if(!body)
-        return false;
+        return refuse("it is in no body");
     if(body != Body::findBodyOf(obj))
-        return false;
+        return refuse("it is in another body");
     if(!body->isSolidFeature(obj))
         return true;
-    return !body->isSibling(this,obj);
+    if(body->isSibling(this,obj))
+        return refuse("it is a solid feature of the same body");
+    return true;
 }
 
 void Split::onChanged(const App::Property* prop) {
@@ -322,7 +345,15 @@ void Split::onChanged(const App::Property* prop) {
                 Base::ObjectStatusLocker<App::Property::Status, App::Property>
                     guard(App::Property::User3, &Tools);
                 Tools.removeIf([=](App::DocumentObject *obj){
-                    return !this->isToolAllowed(obj,true);
+                    std::string why;
+                    if (this->isToolAllowed(obj, true, &why))
+                        return false;
+                    // Said, not only dropped: a tool that went without a word
+                    // looked like a Split that ignored it
+                    Base::Console().Warning("%s: %s is not taken as a tool: %s\n",
+                                            getFullName().c_str(), obj->getFullName().c_str(),
+                                            why.c_str());
+                    return true;
                 });
             }
         }

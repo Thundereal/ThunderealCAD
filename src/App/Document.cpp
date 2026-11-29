@@ -3302,6 +3302,36 @@ void Document::setTransientDir(const std::string& dir)
     TransientDir.setValue(dir);
 }
 
+namespace
+{
+/// The longest path the transaction log makes under a document's transient
+/// folder: the copy a save embeds, `/history/embed-<save uuid>.db`, and the
+/// log's own `/history/log.db-shm`; and what CreateDirectoryW keeps free in a
+/// folder it makes (an 8.3 name).
+constexpr std::size_t embedTail = 54;
+constexpr std::size_t logTail = 19;
+constexpr std::size_t folderTail = 12;
+
+/// Why a file under \a dir could not be made, in plain words, where the cause
+/// is the folder's depth: a path past what this process reaches on Windows
+/// without long paths (Base::FileInfo::shortPathLimit()). Empty where it is
+/// not that.
+std::string tooDeep(const std::string& dir, std::size_t tail)
+{
+    const std::size_t limit = Base::FileInfo::shortPathLimit();
+    if (!limit || dir.size() + tail <= limit) {
+        return {};
+    }
+    std::ostringstream s;
+    s << "the folder FreeCAD keeps it in while it is open, " << dir
+      << ", is too deep for Windows: the files there need paths longer than " << limit
+      << " characters, which Windows allows only with long paths turned on (the policy"
+         " 'Enable Win32 long paths', LongPathsEnabled in the registry), or from a"
+         " shorter temporary folder (FREECAD_USER_TEMP)";
+    return s.str();
+}
+}  // namespace
+
 void Document::onChanged(const Property* prop)
 {
     signalChanged(*this, *prop);
@@ -3390,10 +3420,25 @@ void Document::onChanged(const Property* prop)
                 }
             }
             else {
-                if (!TransDirNew.createDirectories())
+                if (!TransDirNew.createDirectories()) {
                     Base::Console().Warning("Failed to create '%s'\n", new_dir.c_str());
-                else
+                    if (!d->saidNoTransientDir) {
+                        d->saidNoTransientDir = true;
+                        std::string why = tooDeep(new_dir, folderTail);
+                        if (why.empty()) {
+                            why = "'" + new_dir + "' cannot be made";
+                        }
+                        Base::Console().userWarning(
+                            Label.getValue(),
+                            "'%s' has no folder of its own while it is open: %s. Its history "
+                            "is not kept, nor anything it would store there.\n",
+                            Label.getValue(),
+                            why.c_str());
+                    }
+                }
+                else {
                     setTransientDir(new_dir);
+                }
             }
         }
         // when reloading an existing document the transient directory doesn't change
@@ -8320,6 +8365,24 @@ void Document::embedHistory(bool archive, Base::FileWriter* folder)
     }
     catch (Base::Exception& e) {
         FC_ERR("embedding the history of " << getName() << " failed: " << e.what());
+        // The save goes on and is a save: the model is in the file. What is
+        // not is its history, which a line in the log alone left the user to
+        // find out when it was gone (a temp folder too deep for Windows:
+        // every save, silently). Said once a session.
+        if (!d->saidHistoryNotSaved) {
+            d->saidHistoryNotSaved = true;
+            std::string why = tooDeep(TransientDir.getStrValue(), embedTail);
+            if (why.empty()) {
+                why = e.what();
+            }
+            Base::Console().userWarning(
+                Label.getValue(),
+                "'%s' was saved, but its history (its versions and the steps it records) could "
+                "not be written into the file: %s. The document itself is saved; its history "
+                "will be missing when it is opened again.\n",
+                Label.getValue(),
+                why.c_str());
+        }
     }
 }
 
@@ -18462,7 +18525,24 @@ TransactionLog* Document::getTransactionLog() const
             d->transactionLog->noteIdentity();
         }
         catch (Base::Exception& e) {
+            // Asked again at every commit: said once a session, to the log
+            // and to the user, not at each
+            if (d->saidLogNotOpen) {
+                FC_LOG("cannot open the transaction log of " << getName() << ": " << e.what());
+                return nullptr;
+            }
+            d->saidLogNotOpen = true;
             FC_ERR("cannot open the transaction log of " << getName() << ": " << e.what());
+            std::string why = tooDeep(TransientDir.getStrValue(), logTail);
+            if (why.empty()) {
+                why = e.what();
+            }
+            Base::Console().userWarning(
+                Label.getValue(),
+                "'%s' keeps no history while it is open: its transaction log cannot be opened: "
+                "%s. The document works and saves as before, without its history.\n",
+                Label.getValue(),
+                why.c_str());
             return nullptr;
         }
     }

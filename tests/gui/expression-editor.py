@@ -163,11 +163,21 @@ def finish():
     QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
 
 
+OPEN_VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/OpenView")
+
+
 def run():
+    # Room for the editor's cell beside the spreadsheet's. The case is where
+    # the editor is placed, not how small a cell may be: under Xvfb's
+    # 1280x1024 the spreadsheet's cell is about 427x569, which the default
+    # minimum of 300 refuses to split either way ("is not split top and
+    # bottom" in the run's log), so the editor could not split it
+    OPEN_VIEW.SetInt("MinimumCellSize", 200)
     try:
         steps()
     except Exception:
         note("ABORT:\n" + traceback.format_exc())
+    OPEN_VIEW.RemInt("MinimumCellSize")
     finish()
 
 

@@ -28,6 +28,7 @@ SET(Test_SRCS
     unittestgui.py
     testmakeWireString.py
     TestPythonSyntax.py
+    UserPaths.py
     SandboxPyodide.py
     SandboxGui.py
     SandboxWidgets.py

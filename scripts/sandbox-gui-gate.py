@@ -150,6 +150,12 @@ def relaunch():
     home = tempfile.mkdtemp(prefix="sandbox-gui-gate-home-")
     env = dict(os.environ)
     env["FREECAD_USER_HOME"] = home
+    # The fresh home is the whole of the profile only with FREECAD_USER_DATA
+    # and FREECAD_USER_TEMP not inherited: either wins over the home
+    # (Application.cpp, getCustomPaths) and sends the run's files wherever
+    # it names (2026-11-30). Unset, both follow the home.
+    env.pop("FREECAD_USER_DATA", None)
+    env.pop("FREECAD_USER_TEMP", None)
     env["SANDBOX_GUI_GATE_FRESH"] = "1"
     if not env.get("FCX_PYODIDE"):
         # the newest of the runtimes, by version: "314.0.6", not the

@@ -376,6 +376,19 @@ void ArchiveWriter::residuals(double step, const std::vector<double>& values)
     }
 }
 
+std::vector<Solver::OpeningFlow> ArchiveWriter::lastOpenings() const
+{
+    std::vector<Solver::OpeningFlow> last;
+    if (d->openings == 0 || d->flows.size() < 2 * d->openings) {
+        return last;
+    }
+    const std::size_t from = d->flows.size() - 2 * d->openings;
+    for (std::size_t k = 0; k < d->openings; ++k) {
+        last.push_back({d->flows[from + 2 * k], d->flows[from + 2 * k + 1]});
+    }
+    return last;
+}
+
 std::size_t ArchiveWriter::frames() const
 {
     return d->times.size();

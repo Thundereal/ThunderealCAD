@@ -16,6 +16,7 @@ import FreeCAD as App
 import Part
 
 import FluidApp
+import FluidPlayback
 
 G = 9.80665  # m/s^2
 
@@ -781,6 +782,33 @@ class TestSteady(unittest.TestCase):
         self.outlet.Face = (self.tube, [self.roundFace(self.tube, 5)])
         with self.assertRaisesRegex(ValueError, "is not flat"):
             self.study.buildModel()
+
+    def test_an_inlet_by_its_flow_rate_or_its_pressure(self):
+        """docs/FluidSimulation.md sec 14.18: each kind needs its own value
+        over nothing; a pressure is a filled space's alone."""
+        self.study.Group = [self.inlet, self.outlet]
+        self.inlet.Given = "Flow rate"
+        with self.assertRaisesRegex(ValueError, "has no flow rate"):
+            self.study.buildModel()
+        self.inlet.FlowRate = App.Units.Quantity(1000.0, "mm^3/s")
+        (fed,) = self.study.buildModel()["Inlets"]
+        self.assertEqual(fed["Given"], "FlowRate")
+        self.assertAlmostEqual(fed["FlowRate"], 1e-6, delta=1e-18)
+        self.inlet.Given = "Pressure"
+        with self.assertRaisesRegex(ValueError, "has no pressure"):
+            self.study.buildModel()
+        self.inlet.Pressure = App.Units.Quantity(200.0, "Pa")
+        (fed,) = self.study.buildModel()["Inlets"]
+        self.assertEqual((fed["Given"], fed["Pressure"]), ("Pressure", 200.0))
+        self.study.Analysis = "Free surface"
+        self.study.Group = [self.inlet]
+        with self.assertRaisesRegex(ValueError, "fills its space"):
+            self.study.buildModel()
+        # one of the three, given once
+        with self.assertRaisesRegex(ValueError, "one of"):
+            FluidPlayback.addInlet(self.study, self.first, "Face1", 10.0, flowRate=5.0)
+        with self.assertRaisesRegex(ValueError, "one of"):
+            FluidPlayback.addInlet(self.study, self.first, "Face1")
 
     @staticmethod
     def roundFace(obj, radius):

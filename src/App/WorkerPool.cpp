@@ -105,6 +105,10 @@
 #include "DocumentObjectPy.h"
 #include "ExpressionEvaluator.h"
 #include "ExpressionSecurityRuntime.h"
+#include "SandboxParams.h"
+#ifdef FC_EXPR_IMAGE_HOST
+#include "ExpressionImageHost.h"
+#endif
 #include "FileBlobManager.h"
 #include "FileHistory.h"
 #include "PropertyPythonObject.h"
@@ -4278,7 +4282,16 @@ int WorkerPool::serve()
         }
     } boot;
     if (params()->GetBool("BootSandbox", true)) {
+#ifdef FC_EXPR_IMAGE_HOST
+        // Made here, on this thread: their first use reads the sandbox's
+        // parameters (SandboxParams' copy, the host's budget), and the
+        // parameters are Xerces' DOM, not safe from two threads. Booted on
+        // the thread below, they read none (ParameterWorkerScope)
+        (void)SandboxParams::getEvaluate();
+        (void)ExpressionSandbox::ImageHost::instance();
+#endif
         boot.thread = std::thread([] {
+            ParameterWorkerScope scope("WorkerPoolBoot");
             try {
                 ExpressionSandbox::evaluationRouted();
             }

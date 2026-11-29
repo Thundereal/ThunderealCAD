@@ -34,7 +34,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 import Part
-from PySide import QtCore, QtGui
+from PySide import QtCore, QtGui, QtWidgets
 
 V = FreeCAD.Vector
 OUT = os.environ["GT_OUT"]
@@ -234,9 +234,50 @@ def seam(name, tangent, stripes):
         differ, len(sure), 100.0 * share, d)
 
 
+# The height of 3D view the claims need (the room rule of
+# view-cell-drag-frames): the sphere, framed alone, is about 0.56 of the
+# view's height, and 16 stripes on it need it about 240 px tall to resolve --
+# the shader fades stripes finer than the pixel grid to grey, by design. On the
+# mini (2026-11-30) the claims failed at 866x311, held at 1280x429 and sat on
+# the seam's 15% at 1280x422; 480 keeps them off that edge.
+NEED_H = 480
+
+
+def room():
+    """A 3D view NEED_H tall: the bottom docks lowered, then hidden (this test
+    reads none of them); when the screen still cannot give it, a SKIP line
+    with the measured size and the need. True when it has the room."""
+    mw = FreeCADGui.getMainWindow()
+    view = state["view"]
+
+    def tall():
+        return view.getSize()[1] >= NEED_H
+
+    bottom = [d for d in mw.findChildren(QtWidgets.QDockWidget)
+              if d.isVisible() and not d.isFloating()
+              and mw.dockWidgetArea(d) == QtCore.Qt.BottomDockWidgetArea]
+    if not tall() and bottom:
+        mw.resizeDocks(bottom, [1] * len(bottom), QtCore.Qt.Vertical)
+        settle(0.5)
+    if not tall() and bottom:
+        for dock in bottom:
+            dock.hide()
+        settle(0.5)
+    if tall():
+        return True
+    w, h = view.getSize()
+    screen = mw.screen().availableGeometry()
+    note("SKIP the screen gives a 3D view of %d x %d (screen %d x %d); the stripes "
+         "need a view %d tall to resolve" % (w, h, screen.width(), screen.height(), NEED_H))
+    return False
+
+
 def measure():
     try:
         view = state["view"]
+        if not room():
+            finish()
+            return
         try:
             view.Render_MatcapPreset = "Zebra"
             preset, detail = True, ""

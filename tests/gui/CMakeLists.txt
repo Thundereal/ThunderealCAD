@@ -599,6 +599,11 @@ fc_add_gui_test(GuiServeLogActsBrowser_tests_run serve-log-acts-browser.py
 # the host's copy byte for byte.
 fc_add_gui_test(GuiServeRequestBrowser_tests_run serve-request-browser.py
                 --timeout 600)
+# A request sent to a document that keeps no log goes with the document and at
+# the quit, its file too, and is never listed under another document of the
+# same name (Gui/SceneRequests.cpp): through the control ops, no browser.
+fc_add_gui_test(GuiServeRequestClosedDocument_tests_run serve-request-closed-document.py
+                --timeout 240)
 # What is kept in the file (sec 32.27): values a recompute wrote kept, and
 # let go, by an editor, the host and one who writes the branch.
 fc_add_gui_test(GuiServeLogKept_tests_run serve-log-kept.py

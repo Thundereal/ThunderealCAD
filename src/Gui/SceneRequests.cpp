@@ -195,6 +195,60 @@ QString requestDir()
     return QDir().mkpath(dir) ? dir : QString();
 }
 
+/// BrowserRequests goes when this process keeps no request in it -- a
+/// plain rmdir, which removes only an empty folder, so another process's
+/// request, or the copy a bring-in is reading, keeps it.
+void tidyRequestDir()
+{
+    if (registry().empty())
+        QDir(QString::fromStdString(App::Application::getTempPath()))
+            .rmdir(QStringLiteral("BrowserRequests"));
+}
+
+/// Let go of the requests this process keeps for `document` -- every
+/// document's when empty -- and their files. The registry knows a
+/// document by its name, so an entry left after its document closed would
+/// be listed under the next document opened with that name: one person's
+/// sent file offered under a different document. And nothing else would
+/// ever remove its file from the temp path, which is the system's.
+void dropKept(const std::string& document)
+{
+    auto& all = registry();
+    bool dropped = false;
+    for (auto it = all.begin(); it != all.end();) {
+        if (!document.empty() && it->document != document) {
+            ++it;
+            continue;
+        }
+        if (!it->path.isEmpty())
+            QFile::remove(it->path);
+        FC_LOG("request " << it->id << " for " << it->document << " let go, unread: "
+                          << (document.empty() ? "the quit" : "its document closed"));
+        it = all.erase(it);
+        dropped = true;
+    }
+    tidyRequestDir();
+    if (dropped)
+        SceneRequests::signalChanged()();
+}
+
+/// A kept request lasts as long as its document and this process
+/// (dropKept()): connected when the first is kept.
+void watchKept()
+{
+    static bool watching = false;
+    if (watching)
+        return;
+    watching = true;
+    //NOLINTBEGIN
+    static auto deleted = App::GetApplication().signalDeleteDocument.connect(
+        [](const App::Document& doc) { dropKept(doc.getName()); });
+    //NOLINTEND
+    if (QCoreApplication* app = QCoreApplication::instance())
+        QObject::connect(app, &QCoreApplication::aboutToQuit, app,
+                         []() { dropKept(std::string()); });
+}
+
 QJsonObject okReply(const QJsonValue& id)
 {
     QJsonObject reply;
@@ -282,6 +336,7 @@ bool SceneRequests::drop(uint64_t id, bool keepFile, const std::string& document
     if (!keepFile)
         QFile::remove(it->path);
     all.erase(it);
+    tidyRequestDir();
     signalChanged()();
     return true;
 }
@@ -809,6 +864,7 @@ void SceneRequests::install()
             request.time = std::chrono::duration<double>(
                                std::chrono::system_clock::now().time_since_epoch()).count();
             registry().push_back(request);
+            watchKept();
             FC_LOG("request " << request.id << " for " << request.document << ": "
                    << base.toStdString() << ", " << size << " bytes, from "
                    << request.sender.toStdString());

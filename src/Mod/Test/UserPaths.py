@@ -216,3 +216,102 @@ class UserPathCases(unittest.TestCase):
         os.makedirs(home)
         paths = self.report(FREECAD_USER_HOME=home, FREECAD_USER_DATA="")
         self.assertTrue(inside(paths["data"], home), (paths["data"], home))
+
+
+OWN = (
+    "import FreeCAD, hashlib, json, os\n"
+    "def stamp(p):\n"
+    "    with open(p, 'rb') as f:\n"
+    "        return [hashlib.sha256(f.read()).hexdigest(), os.stat(p).st_mtime_ns]\n"
+    "with open(%r, 'w') as f:\n"
+    "    json.dump([stamp(FreeCAD.ConfigGet('UserParameter')),\n"
+    "               stamp(FreeCAD.ConfigGet('SystemParameter'))], f)\n"
+    "os._exit(0)\n"
+)
+
+
+class ParameterFileCases(unittest.TestCase):
+    """A start reads its parameter files and does not write them; a normal
+    end still saves (App/Application.cpp, the constructor's
+    RefreshParameterSet(false), 2026-11-30). On scratch files named by -u and
+    -s, with DATA and TEMP of the scratch root: no default profile."""
+
+    def setUp(self):
+        self.exe = consoleExe()
+        if not self.exe:
+            self.fail("no console program beside this build")
+        self.root = tempfile.mkdtemp(prefix="fc-paramfiles-")
+        home = os.path.join(self.root, "home")
+        os.makedirs(home)
+        self.env = {
+            k: v
+            for k, v in os.environ.items()
+            if k not in ("FREECAD_USER_HOME", "FREECAD_USER_DATA", "FREECAD_USER_TEMP")
+        }
+        self.env["FREECAD_USER_HOME"] = home
+        self.user = os.path.join(self.root, "user.cfg")
+        self.system = os.path.join(self.root, "system.cfg")
+        self.real = realDefaults()
+        self.realBefore = [stamp(p) for p in self.real]
+        # Made by a normal end, which saves them
+        done = self.start("import FreeCAD\n")
+        self.assertEqual(done.returncode, 0, (done.stdout[-2000:], done.stderr[-2000:]))
+        self.assertTrue(os.path.isfile(self.user) and os.path.isfile(self.system))
+
+    def tearDown(self):
+        for path in (self.user, self.system):
+            if os.path.exists(path):
+                os.chmod(path, 0o644)
+        shutil.rmtree(self.root, ignore_errors=True)
+        self.assertEqual(
+            [stamp(p) for p in self.real],
+            self.realBefore,
+            "THE ACCOUNT'S OWN DEFAULT PROFILE WAS WRITTEN: %s" % self.real,
+        )
+
+    def start(self, code):
+        return subprocess.run(
+            [self.exe, "-u", self.user, "-s", self.system, "-c", code],
+            env=self.env,
+            capture_output=True,
+            timeout=300,
+        )
+
+    def files(self):
+        out = []
+        for path in (self.user, self.system):
+            with open(path, "rb") as f:
+                import hashlib
+
+                out.append([hashlib.sha256(f.read()).hexdigest(), os.stat(path).st_mtime_ns])
+        return out
+
+    def testAStartDoesNotWriteItsParameterFiles(self):
+        before = self.files()
+        seen = os.path.join(self.root, "seen.json")
+        done = self.start(OWN % seen)
+        self.assertEqual(done.returncode, 0, (done.stdout[-2000:], done.stderr[-2000:]))
+        with open(seen) as f:
+            inside = json.load(f)
+        self.assertEqual(inside, before, "the files changed during the start")
+        self.assertEqual(self.files(), before, "the files changed by the time the start ended")
+
+    def testANormalEndStillSaves(self):
+        before = self.files()
+        done = self.start(
+            "import FreeCAD\nFreeCAD.ParamGet('User parameter:Test').SetInt('X', 3)\n"
+        )
+        self.assertEqual(done.returncode, 0, (done.stdout[-2000:], done.stderr[-2000:]))
+        after = self.files()
+        self.assertNotEqual(after[0], before[0], "the user parameters were not saved at the end")
+        with open(self.user, "rb") as f:
+            self.assertIn(b'Name="X"', f.read())
+
+    def testAStartOnReadOnlyFilesSaysNothing(self):
+        for path in (self.user, self.system):
+            os.chmod(path, 0o444)
+        done = self.start("import os\nos._exit(0)\n")
+        said = (done.stdout + done.stderr).decode("utf-8", "replace")
+        self.assertEqual(done.returncode, 0, said[-2000:])
+        self.assertNotIn("parameter file", said.lower(), said[-2000:])
+        self.assertNotIn("error", said.lower(), said[-2000:])

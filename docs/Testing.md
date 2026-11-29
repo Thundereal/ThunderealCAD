@@ -154,6 +154,19 @@ serve-undo 8, split-view 44):
 Each driver launches the browser headless with no profile folder named, so it
 gets a throwaway one.
 
+**A browser test under a deep work directory (Windows, 2026-11-29).** puppeteer
+makes the browser's profile in the temporary folder, and `scripts/gui-test.cmd`
+points TEMP at `<outdir>\tmp`. Under a deep `<outdir>` the profile's IndexedDB
+files passed 260 characters; the store then failed to open (Edge) or never
+answered (Chrome for Testing), and the browser viewer drew nothing for 30 s --
+read first as a SwiftShader fault, which it was not: the two browsers report the
+same renderer. Node now gets a short temporary folder of the box's own
+(`scripts/gui-test-node-tmp.js`, through NODE_OPTIONS; removed when node exits),
+everything else keeps `<outdir>\tmp`, and the launcher warns when `<outdir>` is
+over 119 characters, since a test writes up to about 140 below it. The viewer no
+longer waits on a broken store either: it opens it once at start and goes to the
+network on an error or after 3 s (`startStoreProbe`, `src/Gui/Renderer/wasm/main.cpp`).
+
 **Read the python total as a checksum on the build, not just on the code.**
 A short count means a module is missing rather than a test failing, and the
 run still says OK, so nothing draws attention to it. Two seen so far:

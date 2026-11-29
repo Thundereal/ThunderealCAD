@@ -369,6 +369,12 @@ TEST(FluidModel, aSteadyFlowsParts)
         given.inlets[0].by = InletBy::Pressure;
         EXPECT_NE(byRate, signature(given));
     }
+    // cells coarser far from the walls
+    {
+        Model coarse = steady;
+        coarse.farResolution = 4.0 * coarse.resolution;
+        EXPECT_NE(first, signature(coarse));
+    }
     // layers at the walls are a turbulent flow's, and tell only there
     const auto turbulent = signature(other);
     other.wallLayers = true;

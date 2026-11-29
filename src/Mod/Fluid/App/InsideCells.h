@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <unordered_map>
 #include <vector>
 
@@ -95,7 +96,7 @@ public:
     // wall. With too few cells for a fit, their mean by nearness; with none
     // that near, the nearest in the cubes about. false when no cell is in
     // the cubes about the point: it is out of the fluid.
-    bool valueAt(const V3& where, std::array<double, 4>& value) const
+    bool valueAt(const V3& where, std::array<double, 4>& value, int* used = nullptr) const
     {
         // one side and a half: some fourteen cells of a mesh of that side,
         // where one side has four, too few to fit a plane through
@@ -127,6 +128,9 @@ public:
             if (away < span) {
                 const double weight = std::pow((span - away) / (span * away), 2);
                 weights += weight;
+                if (used) {
+                    ++*used;
+                }
                 const V3 centre = at(c);
                 const std::array<double, 4> term {1.0,
                                                   (centre[0] - where[0]) / side,
@@ -203,6 +207,41 @@ public:
 
 private:
     std::unordered_map<std::uint64_t, std::vector<std::int32_t>> cells;
+};
+
+// The cells about a point asked in cubes of the walls' cells, and where
+// those have none near, in cubes of the far cells' (docs/FluidSimulation.md
+// sec 14.20): a free stream's cells are coarse far from the walls, and
+// cubes that large near the walls would each hold hundreds of cells.
+class CellLookup
+{
+public:
+    CellLookup(const std::vector<float>& inside, double reach, double farReach)
+        : fine(inside, reach)
+    {
+        if (farReach > reach) {
+            far = std::make_unique<Cubes>(inside, farReach);
+        }
+    }
+
+    // Of the walls' cells where four or more are near -- among them; else
+    // of the far cells: one far cell's centre within the walls' reach is no
+    // cut through the far cells, and would show as a square of its own
+    bool valueAt(const V3& where, std::array<double, 4>& value) const
+    {
+        if (!far) {
+            return fine.valueAt(where, value);
+        }
+        int used = 0;
+        if (fine.valueAt(where, value, &used) && used >= 4) {
+            return true;
+        }
+        return far->valueAt(where, value);
+    }
+
+private:
+    Cubes fine;
+    std::unique_ptr<Cubes> far;
 };
 
 }  // namespace Fluid::detail

@@ -74,6 +74,9 @@ struct ResultsIndex
     Solver::ResultKind kind = Solver::ResultKind::Particles;
     std::uint64_t signature = 0;
     double spacing = 0.0;  // between particles at rest, mm; 0 when not kept
+    // of a fluid that fills its space, its cells far from the walls, mm, when
+    // coarser than the walls' (spacing): a free stream's (sec 14.20); 0 else
+    double farSpacing = 0.0;
     std::vector<ArchivedMonitor> monitors;
     std::vector<std::string> bodies;  // the walls the fluid moved, as the model names them
     std::vector<double> times;    // the frames', s

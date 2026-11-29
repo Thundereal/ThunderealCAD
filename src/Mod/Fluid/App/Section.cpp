@@ -12,6 +12,7 @@ using namespace Fluid;
 
 namespace
 {
+using Fluid::detail::CellLookup;
 using Fluid::detail::Cubes;
 using Fluid::detail::V3;
 
@@ -41,7 +42,8 @@ Section Fluid::cut(const ArchivedFrame& frame,
                    const std::array<double, 3>& base,
                    const std::array<double, 3>& normal,
                    double step,
-                   double reach)
+                   double reach,
+                   double farReach)
 {
     Section section;
     section.step = step;
@@ -160,7 +162,7 @@ Section Fluid::cut(const ArchivedFrame& frame,
             crossings[at].push_back(piece.from[0] + along * (piece.to[0] - piece.from[0]));
         }
     }
-    const Cubes cubes(frame.inside, reach);
+    const CellLookup cubes(frame.inside, reach, farReach);
     std::vector<std::int32_t> placed(countA * countB, -1);
     for (std::size_t j = 0; j < countB; ++j) {
         auto& row = crossings[j];

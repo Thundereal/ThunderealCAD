@@ -150,6 +150,12 @@ public:
      * Classic's disabled colours are black at about a quarter, which the
      * contrast of the colour alone took for black on the blue, 12, where
      * what was drawn read at 1.8.
+     *
+     * A row taken to the Normal group keeps looking unavailable: its colour
+     * goes on at 60% where that still reads at 3 or more (else whole), and
+     * its icon stays the Disabled one (paint(), QIcon::Disabled) -- "a
+     * command that is only inactive is listed greyed", docs/HandsOnQueue.md
+     * entry 62.
      */
     static QColor selectedTextColor(QStyle *style, const QStyleOptionViewItem &opt,
                                     const QWidget *widget, QPalette::ColorGroup cg)
@@ -178,11 +184,15 @@ public:
         QColor best = onHighlighted < readable && reads(ordinary) > onHighlighted
             ? ordinary : highlighted;
         if (reads(best) < readable && cg != QPalette::Normal) {
+            QColor normal = best;
             for (QColor other : {opt.palette.color(QPalette::Normal, QPalette::HighlightedText),
                                  opt.palette.color(QPalette::Normal, QPalette::Text)}) {
-                if (reads(other) > reads(best))
-                    best = other;
+                if (reads(other) > reads(normal))
+                    normal = other;
             }
+            QColor dimmed = normal;
+            dimmed.setAlphaF(normal.alphaF() * 0.6);
+            best = reads(dimmed) >= readable ? dimmed : normal;
         }
         return best;
     }

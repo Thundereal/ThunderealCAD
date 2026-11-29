@@ -2057,8 +2057,9 @@ compares; it took our curves for none.
   only a label hidden whole), and a hidden PMI its graphic's occurrences: NIST's counts
   (`test_what_the_file_hides_is_hidden`). SFA ignores invisibility (dwin): its counts are as
   they were, its transparency note stays. A container in a one-shape App::Part (CTC-02's group
-  of its two surfaces) is one shape with it: CTC-02 is one product now, as NIST's. Open: part
-  of one object hidden (STC-09's shells, in one compound with others) is shown.
+  of its two surfaces) is one shape with it: CTC-02 is one product now, as NIST's. Part of
+  one object hidden (STC-09's shells, in one compound with others): closed since -- the members
+  read as an object each, those hidden hidden, in a container written as one shape again (below).
 - **SFA p19 (dwin).** Every SFA message equal to NIST's in all 17 files; invisibility moves
   no count. The one difference left, FTC-09's 'contains Assemblies': NIST's file is four free
   products, no assembly; read, they were an App::Part, written an assembly of them. The
@@ -2143,12 +2144,22 @@ compares; it took our curves for none.
   one). The PMI on them refers to the members it is on, the first its object, the others
   beside it; the part of a member without a solid is the one its container is in. Written,
   the members hidden are NIST's, curves and surface models (`test_what_the_file_hides_is_hidden`,
-  now on FTC-10 and CTC-04 too; NIST styles a hidden curve itself, OCCT the set it is in). Not
-  done: members of a curve set hidden alone (STC-06's 12, FTC-10's two axis lines), each a
-  supplemental item; STC-09 -e3's hidden points (curve sets of a point each) are read hidden
-  but not written so -- OCCT writes a part's points as one set; so is the layer each of
-  those sets is on ('64'), which lands on its point (`test_part_layers_as_the_file_has_them`
-  skips -e3; the set's -e4 has no such points).
+  now on FTC-10 and CTC-04 too; NIST styles a hidden curve itself, OCCT the set it is in). FTC-10's
+  two axis lines (sets of one line each, hidden by their members' styles) are read hidden and
+  written so: the reader hides a supplemental curve set whose every member is hidden.
+  Open, as of 2026-11-29 (the release's known limits):
+  - a supplemental curve set with only SOME members hidden (STC-06's 12) is read and written
+    with all its members shown; the file's hidden state for those members is lost, and nothing
+    reports it -- carrying it needs the reader to keep which members, the writer to style them,
+    and PMIStep to split the set (after the release);
+  - hidden points are read hidden but written shown -- CTC-02 -e2's 76 (its INVISIBILITY lists
+    them, CARTESIAN_POINTs, beside its surfaces and curves) and STC-09 -e3's curve sets of a
+    point each: OCCT writes a part's points as one set, with no item to hide each by (honouring
+    it is a writer change in the fork, a known limit for now). Said now: the export
+    warns "N hidden points written shown" naming the container (ExportOCAF2;
+    `ExportMarksTest.hiddenPointsOfOneShapeAreSaidWrittenShown`). So is the layer each of those
+    sets is on ('64'), which lands on its point (`test_part_layers_as_the_file_has_them` skips
+    -e3; the set's -e4 has no such points).
   Which supplemental items a saved view shows: STC-06's twelve views each map, beside the
   part, a shape representation 'supplemental geometry' of some of the items, described
   'supplemental geometry subset' (a description attribute), as a mapped item of the camera

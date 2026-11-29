@@ -1126,6 +1126,10 @@ TDF_Label ExportOCAF2::exportObject(App::DocumentObject* parentObj,
                 XCAFDoc_ShapeTool::GetReferredShape(label, shapeL);
             }
             std::size_t i = 0;
+            // Hidden members that are points only (NIST CTC-02 -e2's 76 points, STC-09 -e3's
+            // curve sets of one point each): the STEP writer puts a part's points in one set of its own, with no item
+            // to hide each by, so they are written shown -- said, not lost silently
+            int hiddenPoints = 0;
             for (TopoDS_Iterator it(aShapeTool->GetShape(shapeL), false, false);
                  it.More() && i < within.size();
                  it.Next(), ++i) {
@@ -1141,6 +1145,11 @@ TDF_Label ExportOCAF2::exportObject(App::DocumentObject* parentObj,
                 // invisibility; NIST STC-08's surface beside its solid)
                 if (!withinShown[i]) {
                     aColorTool->SetVisibility(sub, Standard_False);
+                    if (!TopExp_Explorer(it.Value(), TopAbs_EDGE).More()) {
+                        for (TopExp_Explorer v(it.Value(), TopAbs_VERTEX); v.More(); v.Next()) {
+                            ++hiddenPoints;
+                        }
+                    }
                 }
                 // Its layers, and its elements', as the file had them (NIST STC-06's trimmed
                 // curves): sub-shapes of the shape, where the writer finds them
@@ -1174,6 +1183,12 @@ TDF_Label ExportOCAF2::exportObject(App::DocumentObject* parentObj,
                         }
                     }
                 }
+            }
+            if (hiddenPoints) {
+                FC_WARN(obj->getFullName()
+                        << ": " << hiddenPoints << " hidden points written shown -- STEP has no "
+                        << "item to hide a part's points by one by one (the writer puts them in "
+                        << "one set of its own)");
             }
         }
         for (auto child : within) {

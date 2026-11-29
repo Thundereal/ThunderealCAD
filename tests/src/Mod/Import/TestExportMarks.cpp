@@ -10,7 +10,18 @@
 #include <App/Part.h>
 #include <Base/Exception.h>
 #include <Base/Interpreter.h>
+#include <Base/Console.h>
 #include <Mod/Import/App/ExportOCAF2.h>
+#include <Mod/Part/App/PartFeature.h>
+
+#include <BRepBuilderAPI_MakeEdge.hxx>
+#include <BRepBuilderAPI_MakeVertex.hxx>
+#include <BRep_Builder.hxx>
+#include <TopoDS_Compound.hxx>
+#include <TopoDS_Edge.hxx>
+#include <TopoDS_Shape.hxx>
+#include <TopoDS_Vertex.hxx>
+#include <gp_Pnt.hxx>
 
 #include <TDF_ChildIterator.hxx>
 #include <TDocStd_Document.hxx>
@@ -187,4 +198,86 @@ TEST_F(ExportMarksTest, nothingToExportIsAnError)
     part->addObject(box);
     box->Visibility.setValue(false);
     EXPECT_THROW(invisibleCount(part, false), Base::RuntimeError);
+}
+
+namespace
+{
+/// The warnings sent while it is attached
+struct Warned: Base::ILogger
+{
+    std::vector<std::string> lines;
+    Warned()
+    {
+        Base::Console().AttachObserver(this);
+    }
+    ~Warned() override
+    {
+        Base::Console().DetachObserver(this);
+    }
+    void SendLog(const std::string& /*notifiername*/,
+                 const std::string& msg,
+                 Base::LogStyle level,
+                 Base::IntendedRecipient /*recipient*/,
+                 Base::ContentType /*content*/) override
+    {
+        if (level == Base::LogStyle::Warning) {
+            lines.push_back(msg);
+        }
+    }
+    const char* Name() override
+    {
+        return "ExportMarksWarned";
+    }
+    int about(const std::string& text) const
+    {
+        int n = 0;
+        for (auto& l : lines) {
+            n += l.find(text) != std::string::npos ? 1 : 0;
+        }
+        return n;
+    }
+};
+}  // namespace
+
+// A container written as one shape (ExportAsOneShape: NIST STC-09's compound of
+// its solid, shells and curves, read back as an object each) whose hidden
+// member is points only: the writer puts a part's points in one set of its own,
+// with no item to hide each by, so they go out shown. Said in the export's
+// warnings, never lost silently; nothing said where nothing is lost.
+TEST_F(ExportMarksTest, hiddenPointsOfOneShapeAreSaidWrittenShown)
+{
+    auto part = static_cast<App::Part*>(_doc->addObject("App::Part", "Product"));
+    part->addDynamicProperty("App::PropertyBool", Import::ExportOCAF2::OneShapeProperty);
+    static_cast<App::PropertyBool*>(
+        part->getPropertyByName(Import::ExportOCAF2::OneShapeProperty))
+        ->setValue(true);
+    part->addObject(addBox("Box"));
+    auto points = static_cast<Part::Feature*>(_doc->addObject("Part::Feature", "Points"));
+    // Two points in one member: the count is of points, not of members
+    TopoDS_Compound two;
+    BRep_Builder builder;
+    builder.MakeCompound(two);
+    builder.Add(two, BRepBuilderAPI_MakeVertex(gp_Pnt(30, 0, 0)).Vertex());
+    builder.Add(two, BRepBuilderAPI_MakeVertex(gp_Pnt(40, 0, 0)).Vertex());
+    points->Shape.setValue(two);
+    part->addObject(points);
+    auto curve = static_cast<Part::Feature*>(_doc->addObject("Part::Feature", "Curve"));
+    curve->Shape.setValue(
+        TopoDS_Shape(BRepBuilderAPI_MakeEdge(gp_Pnt(0, 30, 0), gp_Pnt(10, 30, 0)).Edge()));
+    part->addObject(curve);
+
+    {
+        // Points shown, the curve hidden: a curve is hidden as itself, so nothing is lost
+        curve->Visibility.setValue(false);
+        Warned warned;
+        invisibleCount(part);
+        EXPECT_EQ(warned.about("hidden points written shown"), 0);
+    }
+    {
+        points->Visibility.setValue(false);
+        Warned warned;
+        invisibleCount(part);
+        EXPECT_EQ(warned.about("2 hidden points written shown"), 1);
+        EXPECT_EQ(warned.about("Product"), 1) << "the container not named";
+    }
 }

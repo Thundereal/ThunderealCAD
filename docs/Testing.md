@@ -862,6 +862,37 @@ TransactionLogTest cases then miscount -- with a 142-character root to the
 guard folder they failed, with a short one they pass (g1pro, 2026-11-29;
 the product side open). The guard's own folder name is kept short for it.
 
+**The account's own profile is not the C++ tests' (2026-11-30).** Every gtest
+executable that started the Application read and wrote the default
+user.cfg and system.cfg (g1pro: `ctest -R ^Document` moved
+`%APPDATA%\Thundereal\user.cfg`), and put the sandbox's audit log and a
+Material folder in the default user data. Now `tests/src/TempGuard.cpp`,
+in every executable and whatever `FC_TEST_TEMP_GUARD` says:
+- with no FREECAD_USER_HOME given, gives the process a home of its own,
+  `fc-home-<pid>-<4 hex digits>` in the temporary folder it was given,
+  removed at the end; `FC_TEST_OWN_HOME=1` says so, and
+  `tests::initApplication()` then names the sandbox runtime of the account's
+  own data folder in `FCX_PYODIDE_USER` (runtime and packages together;
+  `App::Application::defaultUserAppDataDir()` finds the folder by the
+  program's own rule), so the sandbox suites still find it. A home a
+  wrapper gives is used as it is, and an `FCX_PYODIDE_USER` the caller sets
+  is kept;
+- reads the default user.cfg and system.cfg -- as the program finds them
+  with no variable set: `~/Library/Preferences/<App>` on macOS (the
+  account's home, not HOME), `$XDG_CONFIG_HOME` or `~/.config/<App>`,
+  `%APPDATA%\<App>` by the shell's folder, not the variable -- at the start
+  and at the end, and fails the executable aloud on any difference
+  (`PROFILE GUARD: the tests wrote the account's own ...`). A FreeCAD of the
+  user's saving its preferences while a test runs would trip it too; the
+  message names the file. `ProfileGuardSelfTest_writes` / `_leaves` test
+  the check on a folder of the build tree (`FC_TEST_PROFILE_DIR`), the first
+  with WILL_FAIL.
+
+On the mini a full ctest with no FREECAD_USER_HOME left the real
+preferences and data folder unchanged (195 entries hashed before and
+after), no `fc-home-*` behind, and the sandbox suites' counts as with a
+home given.
+
 ## 2. Why ctest says 522 and the binaries add up to 1389
 
 Both numbers are right; they count different things.

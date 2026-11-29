@@ -127,6 +127,18 @@ add_subdirectory(lib)
 # may not name a file of the source tree.
 target_sources(gtest_main INTERFACE
                $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/TempGuard.cpp>)
+# The guard's profile check, tested on a folder of the build tree: the run
+# that writes it must fail (WILL_FAIL), the one that does not must pass.
+add_executable(ProfileGuardSelfTest_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/src/ProfileGuardSelfTest.cpp)
+target_link_libraries(ProfileGuardSelfTest_tests_run gtest_main)
+add_test(NAME ProfileGuardSelfTest_writes_tests_run
+         COMMAND ProfileGuardSelfTest_tests_run --gtest_filter=ProfileGuardSelfTest.writesTheWatchedProfile)
+add_test(NAME ProfileGuardSelfTest_leaves_tests_run
+         COMMAND ProfileGuardSelfTest_tests_run --gtest_filter=ProfileGuardSelfTest.leavesTheWatchedProfileAlone)
+set_tests_properties(ProfileGuardSelfTest_writes_tests_run ProfileGuardSelfTest_leaves_tests_run
+                     PROPERTIES ENVIRONMENT
+                     "FC_TEST_PROFILE_DIR=${CMAKE_CURRENT_BINARY_DIR}/profile-guard-selftest")
+set_tests_properties(ProfileGuardSelfTest_writes_tests_run PROPERTIES WILL_FAIL TRUE)
 add_subdirectory(src)
 
 target_include_directories(Tests_run PUBLIC

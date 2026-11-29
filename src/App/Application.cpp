@@ -4427,6 +4427,21 @@ void migrateUserFiles(std::map<std::string, std::string>& mConfig,
 }
 }
 
+std::string Application::defaultUserAppDataDir()
+{
+    std::vector<std::string> subdirs;
+    QString dataHome;
+    if (mConfig.count("KeepDeprecatedPaths") > 0) {
+        dataHome = findUserHomePath(QString());
+        getOldDataLocation(mConfig, subdirs);
+    }
+    else {
+        dataHome = std::get<1>(getStandardPaths());
+        getSubDirectories(mConfig, subdirs);
+    }
+    return Base::FileInfo::pathToString(findPath(dataHome, QString(), subdirs, false)) + PATHSEP;
+}
+
 void Application::ExtractUserPath()
 {
     bool keepDeprecatedPaths = mConfig.count("KeepDeprecatedPaths") > 0;

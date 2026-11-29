@@ -1263,6 +1263,140 @@ def stepDoubts(results):
     ]
 
 
+class Settling:
+    """How far one field of a steady flow's solver was from settling at its
+    last step: its name, its residual then and the mark it is held to; and
+    from the last quarter of the steps how many it took to fall tenfold and
+    how many more would take it to its mark at that rate -- None for both
+    when there were too few steps to say. stalled: it fell too slowly to
+    reach its mark in ten times the steps it had, or not at all."""
+
+    def __init__(self, name, value, mark, tenfold=None, more=None, stalled=False):
+        self.name = name
+        self.value = value
+        self.mark = mark
+        self.tenfold = tenfold
+        self.more = more
+        self.stalled = stalled
+
+
+# Fewer steps than these say nothing of a trend.
+SETTLING_STEPS = 20
+
+
+def residualsOf(found):
+    """getResiduals()'s, or the results' Residuals, as (fields, marks, rows):
+    rows (n, 1 + fields) float64, the step and then each field's."""
+    import numpy
+
+    if not found or not found.get("Fields"):
+        return [], [], numpy.zeros((0, 1))
+    fields = list(found["Fields"])
+    rows = numpy.frombuffer(found["Rows"], dtype=numpy.float64).reshape(-1, len(fields) + 1)
+    return fields, list(found["Marks"]), rows
+
+
+def settling(found):
+    """Each field of the residuals (residualsOf()) that was over its mark at
+    the last step, as a Settling, in the fields' order."""
+    import math
+
+    import numpy
+
+    fields, marks, rows = residualsOf(found)
+    if not len(rows):
+        return []
+    run = float(rows[-1, 0])
+    out = []
+    for k, (name, mark) in enumerate(zip(fields, marks)):
+        values = rows[:, k + 1]
+        kept = ~numpy.isnan(values) & (values > 0.0)
+        if mark is None or not kept.any():
+            continue
+        steps, values = rows[kept, 0], values[kept]
+        value = float(values[-1])
+        if value <= mark:
+            continue
+        field = Settling(name, value, mark)
+        if len(steps) >= SETTLING_STEPS:
+            last = steps >= steps[-1] - 0.25 * (steps[-1] - steps[0])
+            if last.sum() < SETTLING_STEPS // 2:
+                last[-(SETTLING_STEPS // 2) :] = True
+            # decades a step, by the least squares through log10 of them
+            slope = float(numpy.polyfit(steps[last], numpy.log10(values[last]), 1)[0])
+            if slope < 0.0:
+                field.tenfold = -1.0 / slope
+                field.more = math.log10(value / mark) * field.tenfold
+            if field.more is None or field.more > 10.0 * run:
+                field.more = None
+                field.stalled = True
+        out.append(field)
+    return out
+
+
+def settlingDoubt(results):
+    """What the panel says of a steady flow that had not settled."""
+    import math
+
+    times = results.get("Times") or [0.0]
+    said = translate("Fluid", "The flow had not settled in the {:.0f} steps it was given.").format(
+        times[-1]
+    )
+    fields = settling(results.get("Residuals"))
+    if not fields:
+        return (
+            said
+            + " "
+            + translate(
+                "Fluid",
+                "The pressures and what goes through the openings may still be on their way. "
+                "Give it more steps; a flow that never settles may be one that does not stay "
+                "steady.",
+            )
+        )
+    parts = [said]
+    for field in fields:
+        if field.stalled:
+            parts.append(
+                translate(
+                    "Fluid", "{} stopped falling at {:.2g}, short of the {:.0e} it is held to."
+                ).format(field.name, field.value, field.mark)
+            )
+        elif field.tenfold is not None:
+            parts.append(
+                translate(
+                    "Fluid",
+                    "{} is at {:.2g}, held to {:.0e}, and falls tenfold in some {:.0f} steps.",
+                ).format(field.name, field.value, field.mark, round(field.tenfold, -1))
+            )
+        else:
+            parts.append(
+                translate("Fluid", "{} is at {:.2g}, held to {:.0e}.").format(
+                    field.name, field.value, field.mark
+                )
+            )
+    if any(field.stalled for field in fields):
+        parts.append(
+            translate(
+                "Fluid",
+                "More steps will not settle it. If the pressures and forces had stopped "
+                "moving (the monitors), the flow is as steady as it gets on these cells; if "
+                "they swing, it may be one that does not stay steady.",
+            )
+        )
+    elif all(field.more is not None for field in fields):
+        more = max(field.more for field in fields)
+        total = int(math.ceil((times[-1] + more) / 500.0) * 500)
+        parts.append(
+            translate(
+                "Fluid", "Some {:.0f} more steps should settle it: give it {} in all."
+            ).format(max(round(more, -2), 100.0), total)
+        )
+    else:
+        parts.append(translate("Fluid", "Give it more steps."))
+    return " ".join(parts)
+
+
 def doubts(results):
     """What a run's own account of its energy has against its results, each
     a sentence for the user; none when it has nothing, or kept no account.
@@ -1271,16 +1405,7 @@ def doubts(results):
     results = results or {}
     found = []
     if results.get("Steady") and not results.get("Settled"):
-        times = results.get("Times") or [0.0]
-        found.append(
-            translate(
-                "Fluid",
-                "The flow had not settled in the {:.0f} steps it was given: the "
-                "pressures and what goes through the openings may still be on their "
-                "way. Give it more steps; a flow that never settles may be one that "
-                "does not stay steady.",
-            ).format(times[-1])
-        )
+        found.append(settlingDoubt(results))
     found.extend(flowDoubts(results))
     found.extend(stepDoubts(results))
     energy = results.get("Energy")

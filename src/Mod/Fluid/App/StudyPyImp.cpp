@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 #include <App/Application.h>
@@ -22,6 +24,30 @@ using namespace Fluid;
 
 namespace
 {
+// A steady flow's residuals as Python has them: Fields, Marks (None for a
+// field with none), Count (of rows) and Rows (bytes: float64, the step and
+// then each field's, a row a step).
+Py::Dict residualsOf(const Study::Residuals& found)
+{
+    Py::Dict ret;
+    Py::List fields;
+    Py::List marks;
+    for (std::size_t k = 0; k < found.fields.size(); ++k) {
+        fields.append(Py::String(found.fields[k]));
+        const double mark = k < found.marks.size() ? found.marks[k] : 0.0;
+        marks.append(std::isnan(mark) || !(mark > 0.0) ? Py::None() : Py::Float(mark));
+    }
+    ret.setItem("Fields", fields);
+    ret.setItem("Marks", marks);
+    const std::size_t width = found.fields.size() + 1;
+    ret.setItem("Count", Py::Long(static_cast<long>(found.fields.empty() ? 0 : found.rows.size() / width)));
+    ret.setItem("Rows",
+                Py::asObject(PyBytes_FromStringAndSize(
+                    reinterpret_cast<const char*>(found.rows.data()),
+                    static_cast<Py_ssize_t>(found.rows.size() * sizeof(double)))));
+    return ret;
+}
+
 Py::Tuple tupleOf(const Solver::Vec3& v)
 {
     Py::Tuple t(3);
@@ -242,6 +268,20 @@ PyObject* StudyPy::getProgress(PyObject* args) const
     return Py::new_reference_to(ret);
 }
 
+PyObject* StudyPy::getResiduals(PyObject* args) const
+{
+    long from = 0;
+    if (!PyArg_ParseTuple(args, "|l", &from)) {
+        return nullptr;
+    }
+    PY_TRY
+    {
+        return Py::new_reference_to(
+            residualsOf(getStudyPtr()->residuals(static_cast<std::size_t>(std::max(from, 0L)))));
+    }
+    PY_CATCH
+}
+
 PyObject* StudyPy::cancel(PyObject* args)
 {
     if (!PyArg_ParseTuple(args, "")) {
@@ -340,6 +380,11 @@ PyObject* StudyPy::getResults(PyObject* args) const
             steps.append(Py::TupleN(Py::Float(index.steps[k]), Py::Float(index.steps[k + 1])));
         }
         ret.setItem("Steps", steps);
+        Study::Residuals residuals;
+        residuals.fields = index.residualFields;
+        residuals.marks = index.residualMarks;
+        residuals.rows = index.residuals;
+        ret.setItem("Residuals", residualsOf(residuals));
         if (index.wallUnits[1] > 0.0) {
             Py::Tuple units(3);
             for (std::size_t k = 0; k < 3; ++k) {

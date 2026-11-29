@@ -2912,3 +2912,67 @@ Open: Ghia's paper itself and Table II; Reynolds 1000 in the suite
 (0.033 on 1 mm cells); a moving wall in a flow with inlets (it is
 allowed, not measured); a face that turns, as a shaft's (a rotating
 wall); a turbulent space stirred by a wall alone.
+
+### 14.17 The residuals, as the run goes (2026-11-29)
+
+A steady flow's run stops when its solver has settled: when at one step
+the first initial residual of every field it solves is under a mark --
+how far the step's equations were from holding when it began them. Till
+now the panel said only that the run had or had not settled, and of one
+that had not, "give it more steps". The marks are the ones the laminar
+pipe (sec 14.2) and the turbulent pipes (sec 14.6) were measured with:
+U 1e-8 and p 1e-7 in layers; U 1e-6, p 1e-5, k and omega 1e-6 turbulent.
+
+Built:
+
+- **The marks in one place** (`OpenFoam::residualMarks`): the case's
+  `residualControl` is written from them, and the reader takes the same
+  fields. None for a flow through time, which runs to its end.
+- **The log read as the solver writes it** (`OpenFoam::readResiduals`):
+  each step's first initial residual of each field -- a vector's the
+  largest of its three parts', as OpenFOAM's own check takes it -- a step
+  taken whole when the next begins or at "End", the rest read again at
+  the next look. Through the sink (`FrameSink::residualFields`,
+  `residuals`) into the results (`residuals.npy`, the fields and marks in
+  the index) and, as the run goes, into the study's own copy:
+  `Study.getResiduals(start)` gives the rows from 'start' on, of the run
+  going on or else of the kept results; `getResults()["Residuals"]` the
+  kept ones.
+- **The panel's chart**: under the run's line, each field's residual on a
+  scale of tenfolds against the steps, its mark dashed in its colour (the
+  four in the categorical palette's fixed order); it grows as the run
+  goes and is drawn again from the results.
+- **What the panel says of a flow that had not settled**
+  (`FluidPlayback.settling`): of each field over its mark at the last
+  step, a straight line through the log of its last quarter of steps --
+  how many steps it took to fall tenfold, and how many more would take it
+  to its mark at that rate. Falling: "some N more steps should settle it:
+  give it M in all" (M rounded up to a 500). Too slow to get there in ten
+  times the steps it had, or not falling: it "stopped falling", and more
+  steps will not settle it -- the monitors say whether the pressures and
+  forces stand still regardless. Results kept before, without residuals,
+  get the old sentence.
+
+Measured, on the manual's runs:
+
+| Case | Steps given | What the panel said | What happened |
+|---|---|---|---|
+| Cavity, Reynolds 1000, 0.5 mm (sec 14.16) | 2000 | U at 8.5e-8 and p at 1.2e-7, tenfold in some 670 and 680 steps: some 600 more, give it 3000 | given 3000, settled at 2621 |
+| Pipe with layers, Reynolds 10000, 1 mm (sec 14.15) | 800 | all four stopped falling (omega at 1.7e-4, U at 8.5e-5): more steps will not settle it | both pressures moved under 0.0003 of their value over the last 400 steps |
+
+The pipe's residuals stand still from some step 200 on, and so do its
+pressures; why the residuals stop where they do was not looked into.
+
+Tests: `OpenFoamCase.theResidualsASteadyFlowSettlesBy` (the marks and the
+case's `residualControl`, the log in two stretches, a field not solved,
+a vector's parts); `FluidArchive.aFieldOnFacesAndTheOpenings` (kept and
+read back); `TestSteadyDoubts` (falling: how many more; stalled; none
+over its mark); `TestOpenFoamCavity.test_the_eddy_in_a_cavity_is_ghias`
+(a row a step, each field under its mark at the last, `getResiduals`
+from a row on); `TestOpenFoamPipe.test_a_turbulent_pipe_loses_what_haaland_says`
+(the four fields, each solved every step).
+
+Open: a flow through time's residuals (each step's, which say how well
+the step converged rather than whether the flow has settled); the panel
+stopping a run that has stalled, or one whose monitors stand still,
+without waiting for its last step; other backends' residuals.

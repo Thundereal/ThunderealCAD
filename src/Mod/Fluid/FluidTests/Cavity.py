@@ -193,3 +193,18 @@ class Cavity:
         )
         cut = frames.section(last, App.Vector(0.5 * SIDE, 1.5, 0.5 * SIDE), App.Vector(0, 1, 0))
         self.assertGreater(len(cut), 0)
+        # how it settled: a row a step, every field under its mark at the
+        # last, which is the run's; what the panel asks for as it runs
+        # comes from the kept results after it
+        kept = results["Residuals"]
+        self.assertEqual(kept["Fields"], ["U", "p"])
+        self.assertEqual(kept["Marks"], [1e-8, 1e-7])
+        fields, marks, rows = FluidPlayback.residualsOf(kept)
+        self.assertGreater(len(rows), 100)
+        self.assertEqual(rows[-1, 0], frames.times[-1])
+        for k, mark in enumerate(marks):
+            self.assertLess(rows[-1, k + 1], mark)
+        self.assertEqual(FluidPlayback.settling(kept), [])
+        later = study.getResiduals(len(rows) - 2)
+        self.assertEqual(later["Count"], 2)
+        self.assertEqual(later["Rows"], rows[-2:].tobytes())

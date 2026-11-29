@@ -155,6 +155,27 @@ FluidExport const std::vector<double>* rowAt(const std::vector<std::vector<doubl
 // Negative when there is none.
 FluidExport double lastTimeOf(const std::string& log);
 
+// The fields a steady flow's solver settles by, and the mark each is held
+// to: it stops at the first step whose first initial residual of every
+// field is under its mark (docs/FluidSimulation.md sec 14.17). None of a
+// flow through time, which runs to its end.
+struct Residuals
+{
+    std::vector<std::string> fields;
+    std::vector<double> marks;
+};
+FluidExport Residuals residualMarks(const Model& model);
+
+// The residuals of a stretch of a steady solver's log: a row a step, the
+// step and then each of 'fields' -- its first initial residual of the step,
+// a vector's the largest of its parts', NaN for one the step did not solve
+// -- added to 'rows'. A step is taken whole: when the next starts, or at
+// "End". What is returned is how much of the text was taken, for the next
+// stretch to start from.
+FluidExport std::size_t readResiduals(const std::string& text,
+                                      const std::vector<std::string>& fields,
+                                      std::vector<std::vector<double>>& rows);
+
 // The steps of a solver that chooses its own, from a stretch of its log
 // ("deltaT = ..." and then "Time = ..."): each time and the step that led
 // to it, added to 'steps'. Only whole lines are taken; what is returned is

@@ -599,6 +599,11 @@ fc_add_gui_test(GuiServeLogActsBrowser_tests_run serve-log-acts-browser.py
 # the host's copy byte for byte.
 fc_add_gui_test(GuiServeRequestBrowser_tests_run serve-request-browser.py
                 --timeout 600)
+# The folder the pieces are written to does not outlive the upload, and one
+# another process left a day ago is removed (Gui/SceneRequests.cpp,
+# piecesDir()): through the control ops from the host's Python, no browser.
+fc_add_gui_test(GuiServeUploadPiecesFolder_tests_run serve-upload-pieces-folder.py
+                --timeout 240)
 # What is kept in the file (sec 32.27): values a recompute wrote kept, and
 # let go, by an editor, the host and one who writes the branch.
 fc_add_gui_test(GuiServeLogKept_tests_run serve-log-kept.py

@@ -690,7 +690,7 @@ void Gui::installSceneWidgetOps()
             const QString path = dir.isEmpty() ? QString() : SceneRequests::uniquePath(dir, base);
             const bool placed = !path.isEmpty()
                 && (QFile::rename(pieces, path) || QFile::copy(pieces, path));
-            QFile::remove(pieces);
+            SceneRequests::doneWithUpload(pieces);
             if (!placed)
                 return sceneControlError(id, "UploadFailed",
                                          QStringLiteral("the pieces could not be moved"));

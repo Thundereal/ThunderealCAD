@@ -2976,3 +2976,66 @@ Open: a flow through time's residuals (each step's, which say how well
 the step converged rather than whether the flow has settled); the panel
 stopping a run that has stalled, or one whose monitors stand still,
 without waiting for its last step; other backends' residuals.
+
+### 14.18 An inlet given by its flow rate or its pressure (2026-11-29)
+
+An inlet was given by its speed alone. Now `Inlet.Given` says what it is
+given by: **Speed** (as before; files keep it), **Flow rate**
+(`FlowRate`, what comes in), or **Pressure** (`Pressure`, the total
+pressure at the face over the surroundings', of a fluid that fills its
+space).
+
+- **Flow rate.** The model's `InletBy::FlowRate` and `flowRate` (m^3/s);
+  the study works its speed out over the area of the fluid's own part of
+  the face (the domain's patch, as `widthOf` takes it; the face of a free
+  surface's inlet whole), so all that needs a speed -- the Reynolds
+  number, the eddies that come in, the layers at the walls, the solver's
+  step, the particle backends -- has one. OpenFOAM is given
+  `flowRateInletVelocity` with the volume itself: what comes in is held
+  whatever area the mesh gives the face.
+- **Pressure.** `InletBy::Pressure` and `pressure` (Pa): `totalPressure`
+  over the density for p, `pressureInletVelocity` for U (the fluid comes
+  in square to the face). Before the run the inlet's speed is the most
+  the pressure could make, sqrt(2 p / density): the solver's step and
+  the layers at the walls take that (thinner layers than the flow needs,
+  not thicker). The eddies that come in are a twentieth of the speed the
+  solver finds there and 7% of the width (`turbulentIntensityKinetic
+  EnergyInlet`, `turbulentMixingLengthFrequencyInlet`). After the run
+  the Reynolds number kept is of what came in at the last frame. A free
+  surface's inlet given by pressure is refused.
+- **Its U settles by a looser mark.** On the laminar pipe the U residual
+  of a run pushed by a pressure swings between 3e-7 and 3e-6 from step
+  300 on, with `pressureInletOutletVelocity` and `pressureInletVelocity`
+  alike, while what comes in stands still to 1e-8 of itself from step
+  200: held to 1e-8 it never settles (sec 14.17's panel said U "stopped
+  falling"). A model with such an inlet holds U to 1e-6, the turbulent
+  flows' mark: the pipe met it at step 153, what came in then 8e-6 off
+  its last.
+- **The signature** takes what an inlet is given by and its values only
+  when not its speed: kept results of speed inlets stay theirs.
+- **The panel's Inlet command** asks what the fluid comes in by (Speed,
+  Flow rate in l/min, and for a filled space Pressure in Pa), then the
+  value. `FluidPlayback.addInlet(study, part, face, speed=, flowRate=,
+  pressure=)`, one of the three.
+
+Measured, the laminar pipe of sec 14.4 (Reynolds 10):
+
+| Given | What came in | Steps |
+|---|---|---|
+| 7.854 ml/s (SPEED over the round face) | 7.854 ml/s in and out, to 1e-3; the loss between the monitors Hagen-Poiseuille's to 1% | settled at 104 |
+| 320 Pa | 7.596 ml/s, 0.967 of Hagen-Poiseuille's through the whole length for 320 Pa; the inlet face's mean pressure 314.4, 0.997 of the total less half the density times the mean speed squared | settled at 153 |
+
+Of the 3% short of Hagen-Poiseuille, the speed's share of the pressure is
+1.5% (4.6 Pa); the rest was not looked into -- the flow taking its shape
+near the inlet would be the first place to look.
+
+Tests: `OpenFoamCase.anInletByItsFlowRateOrItsPressure` (U, p, k, omega
+of each, the looser mark); `FluidModel.aSteadyFlowsParts` (the
+signature); `TestSteady.test_an_inlet_by_its_flow_rate_or_its_pressure`
+(what each needs, refused of a free surface, addInlet's one of three);
+`TestOpenFoamPipe.test_an_inlet_by_its_flow_rate_lets_in_just_that` and
+`test_an_inlet_by_its_pressure_lets_in_what_the_pipe_takes`.
+
+Open: an outlet given by its flow rate; a pressure inlet on a particle
+backend; a profile across the face (a pipe's, or a measured one); an
+inlet's values changing through time.

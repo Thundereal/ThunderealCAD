@@ -165,8 +165,9 @@ class CommandAddInlet:
             "ToolTip": QT_TRANSLATE_NOOP(
                 "Fluid_AddInlet",
                 "The fluid comes in through the flat faces selected, square to each "
-                "and out of its solid, at a speed that is asked for. Reversed, "
-                "StartTime and EndTime can be set afterwards.",
+                "and out of its solid, at a speed or a flow rate that is asked for -- "
+                "or, of a fluid that fills its space, pushed in by a pressure. "
+                "Reversed, StartTime and EndTime can be set afterwards.",
             ),
         }
 
@@ -176,21 +177,56 @@ class CommandAddInlet:
     def Activated(self):
         study = FluidPlayback.activeStudy(selected())
         faces = facesPicked()
-        speed, ok = QtWidgets.QInputDialog.getDouble(
+        # what the fluid comes in by, each with how it is asked for and what
+        # addInlet() takes it as
+        kinds = [
+            (
+                translate("Fluid", "Speed"),
+                translate("Fluid", "The fluid's speed through the face, m/s:"),
+                1.0,
+                "speed",
+                1000.0,
+            ),
+            (
+                translate("Fluid", "Flow rate"),
+                translate("Fluid", "What comes in through the face, l/min:"),
+                1.0,
+                "flowRate",
+                1.0e6 / 60.0,
+            ),
+        ]
+        if study.Analysis != "Free surface":
+            kinds.append(
+                (
+                    translate("Fluid", "Pressure"),
+                    translate(
+                        "Fluid", "The total pressure at the face over the surroundings', Pa:"
+                    ),
+                    100.0,
+                    "pressure",
+                    1.0,
+                )
+            )
+        name, ok = QtWidgets.QInputDialog.getItem(
             Gui.getMainWindow(),
             translate("Fluid", "Inlet"),
-            translate("Fluid", "The fluid's speed through the face, m/s:"),
-            1.0,
-            1.0e-6,
-            1.0e4,
-            3,
+            translate("Fluid", "The fluid comes in by its:"),
+            [kind[0] for kind in kinds],
+            0,
+            False,
+        )
+        if not ok:
+            return
+        _name, ask, start, given, scale = next(kind for kind in kinds if kind[0] == name)
+        value, ok = QtWidgets.QInputDialog.getDouble(
+            Gui.getMainWindow(), translate("Fluid", "Inlet"), ask, start, 1.0e-6, 1.0e7, 4
         )
         if not ok:
             return
         doc = study.Document
         doc.openTransaction(translate("Fluid", "Add inlet"))
         for part, face in faces:
-            FluidPlayback.addInlet(study, part, face, speed * 1000.0)
+            FluidPlayback.addInlet(study, part, face, **{given: value * scale})
         doc.commitTransaction()
         doc.recompute()
 

@@ -197,7 +197,13 @@ public:
     Inlet();
 
     App::PropertyLinkSubGlobal Face;
+    /// What the fluid comes in by (docs/FluidSimulation.md sec 14.18): its
+    /// Velocity, its FlowRate, or of a fluid that fills its space the total
+    /// Pressure at the face
+    App::PropertyEnumeration Given;
     App::PropertySpeed Velocity;
+    App::PropertyVolumeFlowRate FlowRate;
+    App::PropertyPressure Pressure;
     App::PropertyBool Reversed;
     App::PropertyDensity Density;
     App::PropertyDynamicViscosity Viscosity;
@@ -205,6 +211,8 @@ public:
     /// start is the run's
     App::PropertyTime StartTime;
     App::PropertyTime EndTime;
+
+    static const char* GivenEnums[];
 
     const char* getViewProviderName() const override
     {

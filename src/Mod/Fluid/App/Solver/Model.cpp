@@ -153,6 +153,12 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
             hash.number(inlet.material.viscosity);
             hash.number(inlet.start);
             hash.number(inlet.end);
+            // one given by its speed is numbered as before there was a choice
+            if (inlet.by != InletBy::Speed) {
+                hash.integer(static_cast<int>(inlet.by));
+                hash.number(inlet.flowRate);
+                hash.number(inlet.pressure);
+            }
         }
     }
     // likewise: only a steady flow's

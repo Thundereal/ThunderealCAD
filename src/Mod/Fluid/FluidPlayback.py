@@ -1521,13 +1521,26 @@ def linkMechanism(study, simulation):
         simulation.TimeStepOutput = study.OutputInterval
 
 
-def addInlet(study, part, face, speed):
+def addInlet(study, part, face, speed=None, flowRate=None, pressure=None):
     """The face (by its name, 'Face2') of the part as one the fluid comes
-    in through, at that speed (mm/s), out of the part's solid."""
+    in through, out of the part's solid: at that speed (mm/s); or that flow
+    rate (mm^3/s), the same speed all over the face; or, of a fluid that
+    fills its space, pushed in by that total pressure (Pa over the
+    surroundings'), what comes in being what the flow lets in. One of the
+    three."""
+    if sum(given is not None for given in (speed, flowRate, pressure)) != 1:
+        raise ValueError("an inlet is given by one of its speed, its flow rate or its pressure")
     inlet = study.Document.addObject("Fluid::Inlet", "Inlet")
     inlet.Label = translate("Fluid", "Inlet at {} of {}").format(face, part.Label)
     inlet.Face = (part, [face])
-    inlet.Velocity = App.Units.Quantity(speed, "mm/s")
+    if flowRate is not None:
+        inlet.Given = "Flow rate"
+        inlet.FlowRate = App.Units.Quantity(flowRate, "mm^3/s")
+    elif pressure is not None:
+        inlet.Given = "Pressure"
+        inlet.Pressure = App.Units.Quantity(pressure, "Pa")
+    else:
+        inlet.Velocity = App.Units.Quantity(speed, "mm/s")
     study.Group = study.Group + [inlet]
     return inlet
 

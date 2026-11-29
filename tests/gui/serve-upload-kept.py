@@ -79,10 +79,16 @@ def in_pieces(name, data):
     return control({"op": "widgets.upload", "name": name, "upload": upload_id})
 
 
+def norm(path):
+    """A path as the file system means it: the reply's are written with
+    forward slashes, os.path.join's with the platform's (Windows: back)"""
+    return os.path.normcase(os.path.normpath(path))
+
+
 def files_under(root):
     out = []
     for folder, _, names in os.walk(root):
-        out += [os.path.join(folder, n) for n in names]
+        out += [norm(os.path.join(folder, n)) for n in names]
     return sorted(out)
 
 
@@ -119,7 +125,7 @@ def run():
     )
     check(
         "and the folder holds one",
-        files_under(os.path.dirname(path)) == [path],
+        files_under(os.path.dirname(path)) == [norm(path)],
         files_under(os.path.dirname(path)),
     )
 

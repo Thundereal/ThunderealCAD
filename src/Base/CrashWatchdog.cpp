@@ -27,6 +27,9 @@ namespace
 // a dump that stalls must not hold the handler's own bound back for good.
 constexpr DWORD DumpBoundMs = 20000;
 constexpr DWORD HandlerBoundMs = 10000;
+// E: what an exit after a crash may take once the transaction logs are
+// flushed (they have a limit of their own, 60 s, and are not cut short).
+constexpr DWORD ExitBoundMs = 10000;
 
 using MiniDumpWriteDumpFn = BOOL(WINAPI*)(HANDLE, DWORD, HANDLE, MINIDUMP_TYPE,
                                           PMINIDUMP_EXCEPTION_INFORMATION,
@@ -41,7 +44,11 @@ HANDLE dumpEvent = nullptr;
 HANDLE boundEvent = nullptr;
 HANDLE dumpDoneEvent = nullptr;
 HANDLE handlerDoneEvent = nullptr;
+HANDLE exitEvent = nullptr;  // auto reset, set by exiting()
+// FC_CRASH_TEST_HANG: "1" hangs the handler after the dump, "exit" hangs the
+// exit after the bound is armed (CrashExit.py)
 bool hangForTest = false;
+bool hangExitForTest = false;
 
 EXCEPTION_POINTERS* volatile faultInfo = nullptr;
 volatile DWORD faultThread = 0;
@@ -73,8 +80,13 @@ DWORD WINAPI dumper(void*)
 
 DWORD WINAPI bounder(void*)
 {
+    const HANDLE events[] = {boundEvent, exitEvent};
     for (;;) {
-        ::WaitForSingleObject(boundEvent, INFINITE);
+        if (::WaitForMultipleObjects(2, events, FALSE, INFINITE) == WAIT_OBJECT_0 + 1) {
+            // An exit after a crash: whatever it still does, it has E
+            ::Sleep(ExitBoundMs);
+            ::TerminateProcess(::GetCurrentProcess(), faultCode);
+        }
         if (::WaitForSingleObject(handlerDoneEvent, DumpBoundMs + HandlerBoundMs)
             == WAIT_TIMEOUT) {
             ::TerminateProcess(::GetCurrentProcess(), faultCode);
@@ -101,6 +113,7 @@ void CrashWatchdog::start(const std::string& dumpFile)
     }
     const char* hang = std::getenv("FC_CRASH_TEST_HANG");
     hangForTest = hang && std::strcmp(hang, "1") == 0;
+    hangExitForTest = hang && std::strcmp(hang, "exit") == 0;
     if (::MultiByteToWideChar(CP_UTF8, 0, dumpFile.c_str(), -1, dumpPath,
                               static_cast<int>(sizeof(dumpPath) / sizeof(dumpPath[0])))
         == 0) {
@@ -115,7 +128,8 @@ void CrashWatchdog::start(const std::string& dumpFile)
     boundEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
     dumpDoneEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
     handlerDoneEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (!dumpEvent || !boundEvent || !dumpDoneEvent || !handlerDoneEvent) {
+    exitEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (!dumpEvent || !boundEvent || !dumpDoneEvent || !handlerDoneEvent || !exitEvent) {
         dumpEvent = nullptr;
         return;
     }
@@ -171,6 +185,17 @@ bool CrashWatchdog::crashRecorded()
     return ::InterlockedCompareExchange(&recorded, 0, 0) != 0;
 }
 
+void CrashWatchdog::exiting()
+{
+    if (!dumpEvent || !crashRecorded()) {
+        return;  // a clean exit is never bounded
+    }
+    ::SetEvent(exitEvent);
+    if (hangExitForTest) {
+        ::Sleep(INFINITE);
+    }
+}
+
 bool CrashWatchdog::writesTheDump()
 {
     return dumpEvent != nullptr && writeDump != nullptr;
@@ -191,6 +216,9 @@ bool CrashWatchdog::crashRecorded()
 {
     return false;
 }
+
+void CrashWatchdog::exiting()
+{}
 
 bool CrashWatchdog::writesTheDump()
 {

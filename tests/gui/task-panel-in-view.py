@@ -61,6 +61,7 @@ preference: a panel is in the combo view whatever it says.
 import ctypes
 import ctypes.util
 import os
+import sys
 import traceback
 
 import FreeCAD
@@ -248,6 +249,9 @@ def on_screen(widget):
 
 def host_button(name, which):
     return host_of(name).findChild(QtWidgets.QAbstractButton, which)
+
+
+NO_REAL_INPUT = "real pointer and key input needs the Accessibility permission for this process; not granted on this box"
 
 
 def click_into(name):
@@ -531,6 +535,9 @@ def the_page_moves_into_its_view():
         note("NOTE not claimed on Windows: a click back into the other view makes that one"
              " the active view")
         click_into("a2")
+    elif sys.platform == "darwin":
+        note("NOTE not claimed on macOS (%s): a click back into the other view makes that "
+             "one the active view" % NO_REAL_INPUT)
     else:
         claim("and a click back into the other view makes that one the active view",
               lambda: click_into("a2") is None and active_is("a2"))

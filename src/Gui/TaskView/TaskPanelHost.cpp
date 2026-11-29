@@ -604,6 +604,14 @@ TaskPanelHost::TaskPanelHost(TaskView* taskView, MDIView* view)
     , _view(view)
 {
     setObjectName(QStringLiteral("taskPanelHost"));
+    // A press on what in it takes no focus -- its title bar, its buttons --
+    // gives the focus here: Qt gives a click's focus to the first widget up
+    // the chain that takes it, and without this that is the window the view
+    // area stands in, which hands it back to the child it last had -- the
+    // OTHER view, when this one was made active without a click into it,
+    // and the press made that one the active view (ViewArea::onFocusChanged
+    // reads a focus in a host as its view's)
+    setFocusPolicy(Qt::ClickFocus);
     setAutoFillBackground(true);
     // Laid over its view when its place is that: what keeps clear of the
     // overlaid docks keeps clear of this too (the navigation cube)

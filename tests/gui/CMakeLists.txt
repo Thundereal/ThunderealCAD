@@ -2038,6 +2038,14 @@ fc_add_gui_test(GuiTaskPanelCombo_tests_run task-panel-combo.py
 fc_add_gui_test(GuiTaskPanelInView_tests_run task-panel-in-view.py
                 --timeout 400)
 
+# A press inside a view's task panel keeps that view the active one: a1 made
+# active without a click into it, the focus last in a2, then a press on what
+# in a1's panel takes no focus (its button, its title bar, a tool button, a
+# label) -- before, the area's window gave the focus back to a2's view and
+# a2 became active, the dialog deactivated behind the watchers' page.
+fc_add_gui_test(GuiTaskPanelHostPress_tests_run task-panel-host-press.py
+                --timeout 300)
+
 # Where a panel goes is a state of its view (docs/TaskPanelPerView.md sec
 # 15, milestone 1): the preference is for the panels opened afterwards, a
 # panel's own button and the combo view's act on that panel and its view,

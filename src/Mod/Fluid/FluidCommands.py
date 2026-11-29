@@ -279,6 +279,65 @@ class CommandAddOutlet:
         doc.recompute()
 
 
+class CommandAddFreeStream:
+    def GetResources(self):
+        return {
+            "Pixmap": FluidPlayback.iconPath("Fluid_AddFreeStream.svg"),
+            "MenuText": QT_TRANSLATE_NOOP("Fluid_AddFreeStream", "Free Stream"),
+            "ToolTip": QT_TRANSLATE_NOOP(
+                "Fluid_AddFreeStream",
+                "The fluid streams past the study's walls from far off, along an axis at "
+                "a speed that is asked for: the study makes a box around them, the stream "
+                "in at its face upstream and out at its face downstream. How far the box "
+                "reaches and how large its far cells are can be set afterwards. A study "
+                "of a free surface becomes one of a steady flow.",
+            ),
+        }
+
+    def IsActive(self):
+        study = FluidPlayback.activeStudy(selected())
+        return study is not None and not any(
+            child.isDerivedFrom("Fluid::FreeStream") for child in study.Group
+        )
+
+    def Activated(self):
+        study = FluidPlayback.activeStudy(selected())
+        ways = [
+            ("+X", App.Vector(1, 0, 0)),
+            ("-X", App.Vector(-1, 0, 0)),
+            ("+Y", App.Vector(0, 1, 0)),
+            ("-Y", App.Vector(0, -1, 0)),
+            ("+Z", App.Vector(0, 0, 1)),
+            ("-Z", App.Vector(0, 0, -1)),
+        ]
+        name, ok = QtWidgets.QInputDialog.getItem(
+            Gui.getMainWindow(),
+            translate("Fluid", "Free Stream"),
+            translate("Fluid", "The fluid streams along:"),
+            [way[0] for way in ways],
+            0,
+            False,
+        )
+        if not ok:
+            return
+        speed, ok = QtWidgets.QInputDialog.getDouble(
+            Gui.getMainWindow(),
+            translate("Fluid", "Free Stream"),
+            translate("Fluid", "How fast it streams, far from the walls, m/s:"),
+            1.0,
+            1.0e-6,
+            1.0e4,
+            4,
+        )
+        if not ok:
+            return
+        doc = study.Document
+        doc.openTransaction(translate("Fluid", "Add free stream"))
+        FluidPlayback.addFreeStream(study, speed * 1000.0, dict(ways)[name])
+        doc.commitTransaction()
+        doc.recompute()
+
+
 class CommandAddMovingWall:
     def GetResources(self):
         return {
@@ -1732,6 +1791,7 @@ Gui.addCommand("Fluid_AddBody", CommandAddBody())
 Gui.addCommand("Fluid_AddInlet", CommandAddInlet())
 Gui.addCommand("Fluid_AddOutlet", CommandAddOutlet())
 Gui.addCommand("Fluid_AddMovingWall", CommandAddMovingWall())
+Gui.addCommand("Fluid_AddFreeStream", CommandAddFreeStream())
 Gui.addCommand("Fluid_AddSlide", CommandAddSlide())
 Gui.addCommand("Fluid_AddForceMonitor", CommandAddForceMonitor())
 Gui.addCommand("Fluid_AddMonitor", CommandAddMonitor())

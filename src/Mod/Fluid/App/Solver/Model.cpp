@@ -159,6 +159,9 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
                 hash.number(inlet.flowRate);
                 hash.number(inlet.pressure);
             }
+            if (inlet.length > 0.0) {
+                hash.number(inlet.length);
+            }
         }
     }
     // likewise: only a steady flow's
@@ -187,6 +190,10 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
             if (model.wallLayers) {
                 hash.integer(1);
             }
+        }
+        // a model of cells all of one size is numbered as before
+        if (model.farResolution > model.resolution) {
+            hash.number(model.farResolution);
         }
     }
     hash.vec(model.space.min);
@@ -253,6 +260,9 @@ double Fluid::Solver::widthOf(const Model& model, std::size_t inlet)
 {
     if (inlet >= model.inlets.size()) {
         return 0.0;
+    }
+    if (model.inlets[inlet].length > 0.0) {
+        return model.inlets[inlet].length;
     }
     double area = 0.0;
     if (fillsItsSpace(model) && !model.domain.triangles.empty()) {

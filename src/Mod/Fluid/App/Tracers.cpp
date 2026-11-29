@@ -7,6 +7,7 @@
 #include "Tracers.h"
 
 using namespace Fluid;
+using Fluid::detail::CellLookup;
 using Fluid::detail::Cubes;
 using Fluid::detail::V3;
 
@@ -22,7 +23,8 @@ Paths Fluid::trace(const ArchivedFrame& frame,
                    const std::vector<float>& seeds,
                    double reach,
                    double interval,
-                   std::size_t most)
+                   std::size_t most,
+                   double farReach)
 {
     Paths paths;
     if (frame.inside.size() < 7 || !(reach > 0.0) || most == 0) {
@@ -42,7 +44,7 @@ Paths Fluid::trace(const ArchivedFrame& frame,
         interval = 0.5 * reach / (fastest * 1000.0);
     }
     paths.interval = interval;
-    const Cubes cubes(frame.inside, reach);
+    const CellLookup cubes(frame.inside, reach, farReach);
     // m/s over a step, in mm
     const double step = interval * 1000.0;
     const double still = fastest * 1.0e-6;

@@ -112,6 +112,7 @@ PyObject* StudyPy::buildModel(PyObject* args) const
         ret.setItem("Triangles", Py::Long(static_cast<long>(triangles)));
         ret.setItem("Monitors", Py::Long(static_cast<long>(model.monitors.size())));
         ret.setItem("Resolution", Py::Float(model.resolution));
+        ret.setItem("FarResolution", Py::Float(model.farResolution));
         ret.setItem("SpaceMin", tupleOf(model.space.min));
         ret.setItem("SpaceMax", tupleOf(model.space.max));
         ret.setItem("Gravity", tupleOf(model.gravity));
@@ -592,7 +593,8 @@ PyObject* StudyPy::getSection(PyObject* args) const
                                         {b.x, b.y, b.z},
                                         {n.x, n.y, n.z},
                                         step,
-                                        cell);
+                                        cell,
+                                        results->index().farSpacing);
         Py::Dict ret;
         ret.setItem("Count", Py::Long(static_cast<long>(section.pressures.size())));
         ret.setItem("Points", bytesOf(section.points));
@@ -652,7 +654,8 @@ PyObject* StudyPy::getPaths(PyObject* args) const
                                         seeds,
                                         cell,
                                         interval,
-                                        static_cast<std::size_t>(most));
+                                        static_cast<std::size_t>(most),
+                                        results->index().farSpacing);
         Py::Dict ret;
         ret.setItem("Count",
                     Py::Long(static_cast<long>(paths.starts.empty() ? 0 : paths.starts.size() - 1)));

@@ -105,3 +105,35 @@ TEST(FluidTracers, whatIsNotFollowed)
     ASSERT_EQ(stood.starts.size(), 2U);
     EXPECT_EQ(stood.starts[1], 1);
 }
+
+TEST(FluidTracers, throughCellsCoarserThanTheReach)
+{
+    // cells of 4 mm filling 40 x 40 x 8 mm, the flow along x at 2 m/s: the
+    // far cells of a free stream (docs/FluidSimulation.md sec 14.20)
+    Fluid::ArchivedFrame frame;
+    for (int i = 0; i < 10; ++i) {
+        for (int j = 0; j < 10; ++j) {
+            for (int k = 0; k < 2; ++k) {
+                frame.inside.insert(frame.inside.end(),
+                                    {2.0F + 4.0F * static_cast<float>(i),
+                                     2.0F + 4.0F * static_cast<float>(j),
+                                     2.0F + 4.0F * static_cast<float>(k),
+                                     2.0F,
+                                     0.0F,
+                                     0.0F,
+                                     0.0F});
+            }
+        }
+    }
+    const std::vector<float> seed {3.0F, 21.0F, 4.0F};
+    // asked within the walls' cells alone, no cell is near: the path ends
+    // before it starts
+    const auto blind = Fluid::trace(frame, seed, 0.5, 0.0, 1000);
+    ASSERT_EQ(blind.starts.size(), 2U);
+    EXPECT_EQ(blind.starts[1], 0);
+    // asked again within the far cells where the near ones have none: on
+    // to where the cells end
+    const auto seen = Fluid::trace(frame, seed, 0.5, 0.0, 1000, 4.0);
+    ASSERT_GT(seen.speeds.size(), 0U);
+    EXPECT_GT(seen.points[(seen.speeds.size() - 1) * 3], 38.0F);
+}

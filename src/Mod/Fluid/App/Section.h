@@ -37,13 +37,16 @@ struct Section
 // Cuts the frame's fluid by the plane through 'base' (mm) across 'normal'.
 // The grid's points are 'step' apart, mm; the values at each are of the
 // cells' centres within 'reach' of it, mm, the nearer the more -- the
-// solver's cell is the reach to give. What is inside is told by the
+// solver's cell is the reach to give; and where none is that near, of
+// those within 'farReach', the cells far from the walls (0: none). What is
+// inside is told by the
 // frame's own faces, which close the fluid in. Empty when the frame has no
 // fluid inside kept, the plane misses it, or the normal has no length.
 FluidExport Section cut(const ArchivedFrame& frame,
                         const std::array<double, 3>& base,
                         const std::array<double, 3>& normal,
                         double step,
-                        double reach);
+                        double reach,
+                        double farReach = 0.0);
 
 }  // namespace Fluid

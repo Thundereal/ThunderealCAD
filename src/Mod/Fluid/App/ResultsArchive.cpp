@@ -420,6 +420,9 @@ void ArchiveWriter::close(ResultsIndex index)
     out["kind"] = kindName(index.kind);
     out["signature"] = std::to_string(index.signature);
     out["spacing"] = index.spacing;
+    if (index.farSpacing > 0.0) {
+        out["farSpacing"] = index.farSpacing;
+    }
     out["frames"] = frames;
     out["samples"] = samples;
     json monitors = json::array();
@@ -580,6 +583,7 @@ ArchiveReader::ArchiveReader(const std::string& path)
                                            : Solver::ResultKind::Particles;
         d->index.signature = std::stoull(index.value("signature", std::string("0")));
         d->index.spacing = index.value("spacing", 0.0);
+        d->index.farSpacing = index.value("farSpacing", 0.0);
         d->index.inside = index.value("inside", std::vector<std::size_t>());
         d->index.sameFaces = index.value("sameFaces", std::vector<std::size_t>());
         for (const auto& monitor : index.at("monitors")) {

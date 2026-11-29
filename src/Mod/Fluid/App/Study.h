@@ -239,6 +239,36 @@ public:
     }
 };
 
+/// The fluid streaming past the study's walls from far off
+/// (docs/FluidSimulation.md sec 14.20): the study makes a box around them,
+/// the stream coming in at the box's face upstream at Speed along
+/// Direction -- one of the axes -- leaving at the face downstream, and
+/// sliding along its sides. Upstream, Downstream and Across are how far the
+/// box reaches from the walls, in the walls' size; FarCell how large the
+/// cells far from them are (0: eight times the resolution). A child of a
+/// Study of a fluid that fills its space, which then has no other openings.
+class FluidExport FreeStream: public App::DocumentObject
+{
+    PROPERTY_HEADER_WITH_OVERRIDE(Fluid::FreeStream);
+
+public:
+    FreeStream();
+
+    App::PropertyVector Direction;
+    App::PropertySpeed Speed;
+    App::PropertyDensity Density;
+    App::PropertyDynamicViscosity Viscosity;
+    App::PropertyFloat Upstream;
+    App::PropertyFloat Downstream;
+    App::PropertyFloat Across;
+    App::PropertyLength FarCell;
+
+    const char* getViewProviderName() const override
+    {
+        return "Gui::ViewProviderDocumentObject";
+    }
+};
+
 /// A flat face of one of a filled space's walls that moves along itself,
 /// as a belt or a cavity's lid does (docs/FluidSimulation.md sec 14.16):
 /// the fluid at it goes with it. The wall stays where it is. Its velocity is

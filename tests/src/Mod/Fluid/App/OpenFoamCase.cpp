@@ -462,6 +462,34 @@ TEST(OpenFoamCase, facesTheFluidSlidesAlong)
     EXPECT_TRUE(has(made.files["0/nut"], "slide { type calculated; value uniform 0; }"));
 }
 
+TEST(OpenFoamCase, cellsCoarseFarFromTheWalls)
+{
+    // the duct, its far cells four times its resolution: the background
+    // mesh of those, the walls cut down to the resolution two levels on,
+    // the openings and what the fluid slides along left coarse
+    Model model = ductModel();
+    Case made;
+    std::string why;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    const std::array<long, 3> fine = made.cells;
+    EXPECT_TRUE(has(made.files["system/snappyHexMeshDict"],
+                    "wall { level (0 0); patchInfo { type wall; } }"));
+    model.farResolution = 4.0 * model.resolution;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    // 100 x 10 x 10 mm at 4 mm: whole cells across the box, and three more
+    EXPECT_EQ(made.cells, (std::array<long, 3> {25 + 3, 3 + 3, 3 + 3}));
+    EXPECT_LT(made.cells[0], fine[0]);
+    const std::string& snappy = made.files["system/snappyHexMeshDict"];
+    EXPECT_TRUE(has(snappy, "wall { level (2 2); patchInfo { type wall; } }")) << snappy;
+    EXPECT_TRUE(has(snappy, "inlet0 { level (0 0); patchInfo { type patch; } }"));
+    // each level a few cells thick before the next
+    EXPECT_TRUE(has(snappy, "nCellsBetweenLevels 3;"));
+    // as fine as the walls is no refinement at all
+    model.farResolution = model.resolution;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_EQ(made.cells, fine);
+}
+
 TEST(OpenFoamCase, anInletByItsFlowRateOrItsPressure)
 {
     // by its flow rate: the solver holds what comes in, whatever area the

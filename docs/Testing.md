@@ -1318,7 +1318,7 @@ to rebuild, not to skip. A viewer built before the record existed says it
 records no source. "No built viewer" is still a SKIP. `scripts/gui-test-suite.py`
 counts these apart: "N failed for a stale WASM viewer". So any renderer commit
 turns every browser test into that line until `build/wasm` is rebuilt, which
-is why a box with the browser tooling rebuilds it in its build chain, after
+is why a box whose browser tests run rebuilds it before such a run, after
 the desktop build (whose `shaderc` it uses): `docs/DevEnvironment.md`, "The
 WASM viewer is part of the build". The rule itself is tested on a git tree of
 its own, building nothing: `WasmViewerSource_tests_run`

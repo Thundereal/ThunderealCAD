@@ -239,14 +239,19 @@ def seam(name, tangent, stripes):
 # view's height, and 16 stripes on it need it about 240 px tall to resolve --
 # the shader fades stripes finer than the pixel grid to grey, by design. On the
 # mini (2026-11-30) the claims failed at 866x311, held at 1280x429 and sat on
-# the seam's 15% at 1280x422; 480 keeps them off that edge.
+# the seam's 15% at 1280x422; 480 keeps them off that edge. The mini's own
+# screen (1280x720) gives at most about 1280x429 with every dock away, so
+# there the test cannot be run soundly at all and skips -- and since the
+# other boxes draw with GL (Linux) and Direct3D (Windows), Metal's zebra is
+# then checked by no test anywhere (2026-11-30; on the release list as such).
 NEED_H = 480
 
 
 def room():
-    """A 3D view NEED_H tall: the bottom docks lowered, then hidden (this test
-    reads none of them); when the screen still cannot give it, a SKIP line
-    with the measured size and the need. True when it has the room."""
+    """A 3D view NEED_H tall: the bottom docks lowered, then hidden, then the
+    other docks hidden too (this test reads none of them); when the screen
+    still cannot give it, a SKIP line with the measured size -- the most the
+    screen gives -- and the need. True when it has the room."""
     mw = FreeCADGui.getMainWindow()
     view = state["view"]
 
@@ -262,6 +267,11 @@ def room():
     if not tall() and bottom:
         for dock in bottom:
             dock.hide()
+        settle(0.5)
+    if not tall():
+        for dock in mw.findChildren(QtWidgets.QDockWidget):
+            if dock.isVisible() and not dock.isFloating():
+                dock.hide()
         settle(0.5)
     if tall():
         return True

@@ -47,6 +47,19 @@
 
 #include <boost/algorithm/string.hpp>
 
+#include <chrono>
+#include <cstdio>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <system_error>
+#include <thread>
+#ifdef FC_OS_WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
+
 #include "Parameter.h"
 #include "Parameter.inl"
 #include "Console.h"
@@ -89,6 +102,8 @@ public:
     //  Getter methods
     // -----------------------------------------------------------------------
     bool getSawErrors() const;
+    /// What the first error said, with where it was; empty when none
+    std::string firstMessage;
 
     // -----------------------------------------------------------------------
     //  Private data members
@@ -160,29 +175,35 @@ inline bool DOMTreeErrorReporter::getSawErrors() const
 // ParameterLock
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 
-static std::map<const ParameterGrp*,std::map<std::string,int> > _ParamLock;
+static std::map<const ParameterGrp*, std::map<std::string, int>> _ParamLock;
 
-ParameterLock::ParameterLock(ParameterGrp::handle _handle, const std::vector<std::string> &_names)
-    :handle(_handle),names(_names)
+ParameterLock::ParameterLock(ParameterGrp::handle _handle, const std::vector<std::string>& _names)
+    : handle(_handle)
+    , names(_names)
 {
-    if(names.empty())
+    if (names.empty()) {
         names.push_back("*");
-    auto &pnames = _ParamLock[handle];
-    for(auto &name : names)
+    }
+    auto& pnames = _ParamLock[handle];
+    for (auto& name : names) {
         ++pnames[name];
+    }
 }
 
-ParameterLock::~ParameterLock() {
+ParameterLock::~ParameterLock()
+{
     auto it = _ParamLock.find(handle);
-    if(it!=_ParamLock.end()) {
-        auto &pnames = it->second;
-        for(auto &name : names) {
+    if (it != _ParamLock.end()) {
+        auto& pnames = it->second;
+        for (auto& name : names) {
             auto itName = pnames.find(name);
-            if(itName!=pnames.end() && --itName->second==0)
+            if (itName != pnames.end() && --itName->second == 0) {
                 pnames.erase(itName);
+            }
         }
-        if(pnames.empty())
+        if (pnames.empty()) {
             _ParamLock.erase(it);
+        }
     }
 }
 
@@ -382,25 +403,28 @@ void ParameterGrp::revert(Base::Reference<ParameterGrp> Grp)
         }
     }
 
-    for (const auto &v : Grp->GetFloatMap()) {
-        if (GetFloat(v.first.c_str(), v.second) == v.second)
+    for (const auto& v : Grp->GetFloatMap()) {
+        if (GetFloat(v.first.c_str(), v.second) == v.second) {
             RemoveFloat(v.first.c_str());
+        }
     }
 }
 
 
 Base::Reference<ParameterGrp> ParameterGrp::GetGroup(const char* Name)
 {
-    if (!Name)
+    if (!Name) {
         THROWM(Base::ValueError, "Empty group name");
+    }
 
     Base::Reference<ParameterGrp> hGrp = this;
     std::vector<std::string> tokens;
     boost::split(tokens, Name, boost::is_any_of("/"));
-    for (auto &token : tokens) {
+    for (auto& token : tokens) {
         boost::trim(token);
-        if (token.empty())
+        if (token.empty()) {
             continue;
+        }
         hGrp = hGrp->_GetGroup(token.c_str());
         if (!hGrp) {
             // The group is clearing. Return some dummy group to avoid caller
@@ -482,7 +506,7 @@ Base::Reference<ParameterGrp> ParameterGrp::_GetGroup(const char* Name)
     }
     else if (!pcTemp) {
         _pGroupNode->appendChild(rParamGrp->_pGroupNode);
-        _IndexInvalidate();// a child arrived without going through CreateElement
+        _IndexInvalidate();  // a child arrived without going through CreateElement
         rParamGrp->_Detached = false;
         if (this->_Detached && this->_Parent) {
             // Re-attach the group. Note that this may fail if the parent is
@@ -1434,7 +1458,7 @@ bool ParameterGrp::ShouldRemove() const
 std::string ParameterGrp::_IndexKey(const char* Type, const char* Name)
 {
     std::string key(Type);
-    key += '\0';// a separator no element type or parameter name can contain
+    key += '\0';  // a separator no element type or parameter name can contain
     key += Name;
     return key;
 }
@@ -1456,9 +1480,9 @@ void ParameterGrp::_BuildIndex() const
         }
         // A malformed file may name the same entry twice; FindElement() answers
         // with the first, so emplace (which keeps the first) has to be used.
-        _Index.emplace(_IndexKey(StrX(child->getNodeName()).c_str(),
-                                 StrX(attr->getNodeValue()).c_str()),
-                       static_cast<DOMElement*>(child));
+        _Index.emplace(
+            _IndexKey(StrX(child->getNodeName()).c_str(), StrX(attr->getNodeValue()).c_str()),
+            static_cast<DOMElement*>(child));
     }
 }
 
@@ -1554,9 +1578,10 @@ ParameterGrp::FindOrCreateElement(XERCES_CPP_NAMESPACE_QUALIFIER DOMElement* Sta
                                   const char* Name)
 {
     auto it = _ParamLock.find(this);
-    if(it!=_ParamLock.end()) {
-        if(it->second.count("*") || it->second.count(Name))
+    if (it != _ParamLock.end()) {
+        if (it->second.count("*") || it->second.count(Name)) {
             FC_THROWM(Base::RuntimeError, "Parameter group " << _cName << " is locked");
+        }
     }
 
     // first try to find it
@@ -1855,10 +1880,92 @@ bool ParameterManager::LoadOrCreateDocument(const char* sFileName)
     return true;
 }
 
+namespace
+{
+
+/// Why the last LoadDocument() of this thread did not read its input whole;
+/// empty when it did
+thread_local std::string lastLoadError;
+
+std::filesystem::path toPath(const Base::FileInfo& file)
+{
+#if defined(FC_OS_WIN32)
+    return {file.toStdWString()};
+#else
+    return {file.filePath()};
+#endif
+}
+
+long processId()
+{
+#if defined(FC_OS_WIN32)
+    return _getpid();
+#else
+    return static_cast<long>(getpid());
+#endif
+}
+
+/// A parameter file that could not be read whole is copied aside before
+/// anything saves over it -- "<file>.unreadable-<yyyymmdd-hhmmss>" beside it
+/// -- and said in the Report view. The session goes on with what could be
+/// read (an empty configuration, or the part before the damage), as it did;
+/// but the user's bytes stay on disk, where before the next save destroyed
+/// them (2026-11-30).
+void keepUnreadable(const Base::FileInfo& file, const std::string& why)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path path = toPath(file);
+    const auto size = fs::file_size(path, ec);
+    if (ec || size == 0) {
+        Base::Console().Error("The parameter file %s could not be read (%s)\n",
+                              file.filePath().c_str(),
+                              why.c_str());
+        return;
+    }
+    char stamp[32] {};
+    const std::time_t now = std::time(nullptr);
+    std::tm local {};
+#if defined(FC_OS_WIN32)
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &local);
+    std::string suffix = std::string(".unreadable-") + stamp;
+    fs::path copy = path;
+    copy += suffix;
+    for (int n = 1; fs::exists(copy, ec) && n < 100; ++n) {
+        copy = path;
+        copy += suffix + "-" + std::to_string(n);
+    }
+    ec.clear();
+    fs::copy_file(path, copy, ec);
+    const std::string kept =
+        file.filePath() + copy.filename().string().substr(path.filename().string().size());
+    if (ec) {
+        Base::Console().Error("The parameter file %s could not be read whole (%s), and could "
+                              "not be kept aside as %s: %s\n",
+                              file.filePath().c_str(),
+                              why.c_str(),
+                              kept.c_str(),
+                              ec.message().c_str());
+        return;
+    }
+    Base::Console().Error("The parameter file %s could not be read whole (%s). It is kept as %s; "
+                          "this session goes on with what could be read\n",
+                          file.filePath().c_str(),
+                          why.c_str(),
+                          kept.c_str());
+}
+
+}  // namespace
+
 int ParameterManager::LoadDocument(const char* sFileName)
 {
     Base::FileInfo file(sFileName);
-
+    lastLoadError.clear();
+    int loaded = 0;
     try {
 #if defined(FC_OS_WIN32)
         LocalFileInputSource inputSource(
@@ -1866,16 +1973,22 @@ int ParameterManager::LoadDocument(const char* sFileName)
 #else
         LocalFileInputSource inputSource(XStr(file.filePath().c_str()).unicodeForm());
 #endif
-        return LoadDocument(inputSource);
+        loaded = LoadDocument(inputSource);
     }
     catch (const Base::Exception& e) {
         std::cerr << e.what() << std::endl;
+        keepUnreadable(file, lastLoadError.empty() ? std::string(e.what()) : lastLoadError);
         throw;
     }
     catch (...) {
         std::cerr << "An error occurred during parsing\n " << std::endl;
+        keepUnreadable(file, lastLoadError.empty() ? std::string("a parse error") : lastLoadError);
         throw;
     }
+    if (loaded != 1) {
+        keepUnreadable(file, lastLoadError.empty() ? std::string("a parse error") : lastLoadError);
+    }
+    return loaded;
 }
 
 int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSource& inputSource)
@@ -1921,7 +2034,17 @@ int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSou
         errorsOccured = true;
     }
 
+    // A fatal error in the parse is a failed load even when a root was
+    // found: what was built is the part before the damage. It is adopted
+    // (the session goes on with it, as it did), but said: 0, and the reason,
+    // where until 2026-11-30 the error reporter's flag was read by nobody and
+    // a file cut short loaded as the whole of the settings.
+    lastLoadError = errReporter->firstMessage;
+    const bool sawErrors = errReporter->getSawErrors();
     if (errorsOccured) {
+        if (lastLoadError.empty()) {
+            lastLoadError = "a parse error";
+        }
         delete parser;
         delete errReporter;
         return 0;
@@ -1946,33 +2069,104 @@ int ParameterManager::LoadDocument(const XERCES_CPP_NAMESPACE_QUALIFIER InputSou
         THROWM(XMLBaseException, "Malformed Parameter document: Root group not found");
     }
 
+    if (sawErrors) {
+        if (lastLoadError.empty()) {
+            lastLoadError = "a parse error";
+        }
+        return 0;
+    }
     return 1;
 }
 
 void ParameterManager::SaveDocument(const char* sFileName) const
 {
+    // Written beside the file and renamed over it, never in place
+    // (2026-11-30). A save in place truncated the file and wrote it in
+    // chunks, and a program starting meanwhile read it empty or cut short:
+    // an empty file loads as an empty configuration, a cut one as the part
+    // before the cut -- and, until then, the start saved that over the file
+    // at once. Serialized to memory first, so a failed write is seen (the
+    // serializer into a file reported none); then the bytes go to
+    // "<file>.<pid>.tmp", which replaces the file by rename.
+    //   - A link stays a link: its target is what is written.
+    //   - A file that may not be written is not replaced; a save in place
+    //     would have failed there.
+    //   - A failed write, or a rename that still fails after a few tries
+    //     over about a second (on Windows another process holding the file
+    //     open without delete sharing), fails aloud with the path, removes
+    //     the temporary and leaves the old file as it was. It never falls
+    //     back to writing in place, which would bring the race back exactly
+    //     when two programs are at the file.
+    //   - A "<file>.<pid>.tmp" left by a process killed mid-save is read by
+    //     nothing, and a later save by a process of the same pid replaces it.
+    namespace fs = std::filesystem;
     Base::FileInfo file(sFileName);
-
-    try {
-        //
-        // Plug in a format target to receive the resultant
-        // XML stream from the serializer.
-        //
-        // LocalFileFormatTarget prints the resultant XML stream
-        // to a file once it receives any thing from the serializer.
-        //
-#if defined(FC_OS_WIN32)
-        XMLFormatTarget* myFormTarget =
-            new LocalFileFormatTarget(reinterpret_cast<const XMLCh*>(file.toStdWString().c_str()));
-#else
-        XMLFormatTarget* myFormTarget = new LocalFileFormatTarget(file.filePath().c_str());
-#endif
-        SaveDocument(myFormTarget);
-        delete myFormTarget;
+    const std::string path = file.filePath();
+    const char* name = path.c_str();
+    std::error_code ec;
+    fs::path target = toPath(file);
+    if (fs::is_symlink(target, ec)) {
+        fs::path real = fs::canonical(target, ec);
+        if (!ec) {
+            target = std::move(real);
+        }
     }
-    catch (XMLException& e) {
-        std::cerr << "An error occurred during creation of output transcoder. Msg is:" << std::endl
-                  << StrX(e.getMessage()) << std::endl;
+    ec.clear();
+    const bool existed = fs::exists(target, ec);
+    fs::perms perms = fs::perms::unknown;
+    if (existed) {
+        perms = fs::status(target, ec).permissions();
+        if (!ec && (perms & fs::perms::owner_write) == fs::perms::none) {
+            Base::Console().Error("The parameter file %s is not saved: it may not be written\n",
+                                  name);
+            return;
+        }
+    }
+
+    MemBufFormatTarget buffer;
+    SaveDocument(&buffer);
+    if (!_pDocument || buffer.getLen() == 0) {
+        Base::Console().Error("The parameter file %s is not saved: nothing to write\n", name);
+        return;
+    }
+
+    fs::path temp = target;
+    temp += "." + std::to_string(processId()) + ".tmp";
+    {
+        std::ofstream out(temp, std::ios::out | std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(buffer.getRawBuffer()),
+                  static_cast<std::streamsize>(buffer.getLen()));
+        out.close();
+        if (!out) {
+            std::error_code ignored;
+            if (fs::is_regular_file(temp, ignored)) {
+                fs::remove(temp, ignored);
+            }
+            Base::Console().Error("The parameter file %s is not saved: its new content could "
+                                  "not be written\n",
+                                  name);
+            return;
+        }
+    }
+    if (existed && perms != fs::perms::unknown) {
+        fs::permissions(temp, perms, ec);
+        ec.clear();
+    }
+    for (int tries = 1;; ++tries) {
+        ec.clear();
+        fs::rename(temp, target, ec);
+        if (!ec || tries >= 10) {
+            break;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    if (ec) {
+        std::error_code ignored;
+        fs::remove(temp, ignored);
+        Base::Console().Error("The parameter file %s is not saved: it could not be replaced "
+                              "(%s)\n",
+                              name,
+                              ec.message().c_str());
     }
 }
 
@@ -2133,6 +2327,12 @@ void DOMTreeErrorReporter::warning(const SAXParseException& /*exc*/)
 void DOMTreeErrorReporter::error(const SAXParseException& toCatch)
 {
     fSawErrors = true;
+    if (firstMessage.empty()) {
+        std::ostringstream said;
+        said << "line " << toCatch.getLineNumber() << ", column " << toCatch.getColumnNumber()
+             << ": " << StrX(toCatch.getMessage());
+        firstMessage = said.str();
+    }
     std::cerr << "Error at file \"" << StrX(toCatch.getSystemId()) << "\", line "
               << toCatch.getLineNumber() << ", column " << toCatch.getColumnNumber()
               << "\n   Message: " << StrX(toCatch.getMessage()) << std::endl;
@@ -2141,6 +2341,12 @@ void DOMTreeErrorReporter::error(const SAXParseException& toCatch)
 void DOMTreeErrorReporter::fatalError(const SAXParseException& toCatch)
 {
     fSawErrors = true;
+    if (firstMessage.empty()) {
+        std::ostringstream said;
+        said << "line " << toCatch.getLineNumber() << ", column " << toCatch.getColumnNumber()
+             << ": " << StrX(toCatch.getMessage());
+        firstMessage = said.str();
+    }
     std::cerr << "Fatal Error at file \"" << StrX(toCatch.getSystemId()) << "\", line "
               << toCatch.getLineNumber() << ", column " << toCatch.getColumnNumber()
               << "\n   Message: " << StrX(toCatch.getMessage()) << std::endl;

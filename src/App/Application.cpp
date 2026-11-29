@@ -291,7 +291,14 @@ Application::Application(std::map<std::string,std::string> &mConfig)
     mpcPramManager["System parameter"] = _pcSysParamMngr;
     mpcPramManager["User parameter"] = _pcUserParamMngr;
 
-    RefreshParameterSet();
+    // Not saved first (savefirst false): the user's and the system's files
+    // were read a moment ago, and saving them here rewrote both at every
+    // start -- GUI, console, a test executable -- whether or not anything
+    // had changed: on whatever paths the start had, a profile it was not
+    // meant to touch among them, and over a file another program was in the
+    // middle of saving (2026-11-30). A change is saved where it always was,
+    // at the exit and by the preferences.
+    RefreshParameterSet(false);
     setupPythonTypes();
 }
 

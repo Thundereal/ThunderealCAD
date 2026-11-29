@@ -135,6 +135,21 @@ public:
      * panel is painted once more, off screen, and looked at: when the
      * highlighted text colour does not read on it and the ordinary one
      * does better, the ordinary one it is.
+     *
+     * A row of a command not available now is drawn in the Disabled group,
+     * and there both colours can be dark while the style still paints the
+     * selection in the active Highlight: the macOS style with no theme
+     * (black and black on #084ad9, a contrast of 1.4) and Classic (on
+     * #a5cdff, 1.8), measured on the mini, 2026-11-30. Any palette whose
+     * disabled text colours are both dark does the same. So when neither of
+     * the row's own colours reads, the Normal group's two are tried too, and
+     * the one that reads best is used: a highlighted row is one the user is
+     * about to pick, and has to be read before it is greyed.
+     *
+     * Each colour is judged as it lands, its alpha laid over the panel:
+     * Classic's disabled colours are black at about a quarter, which the
+     * contrast of the colour alone took for black on the blue, 12, where
+     * what was drawn read at 1.8.
      */
     static QColor selectedTextColor(QStyle *style, const QStyleOptionViewItem &opt,
                                     const QWidget *widget, QPalette::ColorGroup cg)
@@ -150,11 +165,26 @@ public:
             style->drawPrimitive(QStyle::PE_PanelItemViewItem, &probe, &p, widget);
         }
         const QColor back = image.pixelColor(probe.rect.center());
+        // a colour as it lands on the panel: its alpha laid over it
+        auto reads = [&back](const QColor &c) {
+            const double a = c.alphaF();
+            QColor landed = QColor::fromRgbF(c.redF() * a + back.redF() * (1 - a),
+                                             c.greenF() * a + back.greenF() * (1 - a),
+                                             c.blueF() * a + back.blueF() * (1 - a));
+            return contrast(landed, back);
+        };
         const double readable = 3.0;
-        const double onHighlighted = contrast(highlighted, back);
-        if (onHighlighted < readable && contrast(ordinary, back) > onHighlighted)
-            return ordinary;
-        return highlighted;
+        const double onHighlighted = reads(highlighted);
+        QColor best = onHighlighted < readable && reads(ordinary) > onHighlighted
+            ? ordinary : highlighted;
+        if (reads(best) < readable && cg != QPalette::Normal) {
+            for (QColor other : {opt.palette.color(QPalette::Normal, QPalette::HighlightedText),
+                                 opt.palette.color(QPalette::Normal, QPalette::Text)}) {
+                if (reads(other) > reads(best))
+                    best = other;
+            }
+        }
+        return best;
     }
 
     // A row without a description is one line high. The object completer's

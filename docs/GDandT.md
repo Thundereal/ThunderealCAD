@@ -900,7 +900,8 @@ or a rectangle marked within its size, the rules, saved and restored), `TestNist
 with its own leader; drawn).
 
 Open: a line target on an edge lies on both its faces and takes the first found (the file's z
-runs along the edge, nothing to choose by). A movable target has no symbol of its own yet.
+runs along the edge, nothing to choose by). Closed 2026-11-29, below. A movable target has no
+symbol of its own yet.
 A datum from targets is the plane, line or point they establish since 10.27; targets in no one
 plane are still their compound.
 
@@ -2377,7 +2378,29 @@ cut at z 8; a plain view clipped and a section unclipped left, each with why);
 end on a long edge across before and upright after, 0.5 s after the command.
 
 Not done: the page's scale is not fitted again, so a view turned to show a longer side may
-outgrow its place; nothing tells the user a page is out of sync but running the command.
+outgrow its place; nothing tells the user a page is out of sync but running the command
+(closed 2026-11-29, below).
+
+**Fixes under the freeze (2026-11-29).**
+- *A page out of sync says so.* After a recompute a page whose views drawn from PMI views no
+  longer look as those do is marked: `PMIOutOfSync` on it (not saved, not recomputed for), its
+  tree icon the page's that is not kept up to date, and the Report view names each such view
+  once for what changed -- "Page: Plan view no longer looks as its PMI view Top does
+  (XDirection); Sync PMI Views (Page menu) draws it again", or "make its page again" for one
+  that cannot follow. Nothing is drawn again by itself. `TechDrawPMI.markOutOfSync`, called by
+  an observer TechDraw's `Init.py` registers, which imports TechDrawPMI only for a document
+  with such a page (`test_a_page_out_of_sync_says_so`; the GUI script checks the icon).
+- *A datum target on an edge keeps its face.* On an edge a target lies on both faces alike;
+  the import took whichever came first. Of faces as near, the one the file relates the target
+  to is taken (FreeCAD writes a target with its feature's faces), then one facing as the
+  target does; where nothing decides, the import report says so -- "lies on Face2, Face5
+  alike, and the file says not which; taken to be on Face2" (`TestStepExport.
+  test_a_line_target_on_an_edge_keeps_its_face`: two lines along the bottom's long edges,
+  each axis along its line as FTC-06's are; both on the front face before).
+- *A datum of targets no frame cites keeps them.* OCCT's reader read an uncited datum
+  (940a993ee5) but not one of targets: written with its three points, it came back with none.
+  Read now, its targets with it (OCCT 38eb209249; `test_a_datum_of_targets_no_frame_cites`).
+  The NIST set reads the same, file for file: each of its target datums is cited.
 
 ## 11. Decisions (made 2026-11-19)
 

@@ -2389,6 +2389,88 @@ class TestStepExport(Base):
         bad = [o.Name for o in back.Objects if getattr(o, "Condition", "Ok") != "Ok"]
         self.assertEqual(bad, [])
 
+    def test_a_line_target_on_an_edge_keeps_its_face(self):
+        """A line target along an edge of its face lies on that face and the
+        one across the edge alike. Read back, it is on the face it was on --
+        the one the file gives it -- not whichever of the two comes first,
+        its axis running along the line as FTC-06's do and so facing
+        neither (the front face here, before the bottom)"""
+        from PMITests.TestModel import BOTTOM, face_at
+
+        doc, pset = self.doc, self.doc.getObject("PMI")
+        solid = self.body.SolidBodies[0]
+        bottom = face_at(solid.Shape, BOTTOM)
+        along = App.Rotation(V(0, 1, 0), 90)  # z along x, the line's way
+        targets = []
+        for n, y in enumerate((0, 20)):
+            f = doc.addObject("PMI::TolerancedFeature", "Feature")
+            pset.addObject(f)
+            f.References = [(solid, [bottom])]
+            t = doc.addObject("PMI::DatumTarget", "T")
+            pset.addObject(t)
+            t.TargetType, t.Number, t.Length, t.Feature = "Line", n + 1, 40, f
+            t.Target = App.Placement(V(20, y, 0), along)
+            targets.append(t)
+        datum = doc.addObject("PMI::Datum", "DatumD")
+        pset.addObject(datum)
+        datum.Letter, datum.Targets = "D", targets
+        # Cited, the top parallel to it: a datum of targets no frame cites
+        # is a case of its own (test_a_datum_of_targets_no_frame_cites)
+        drf = doc.addObject("PMI::DatumReferenceFrame", "DRFD")
+        pset.addObject(drf)
+        drf.Compartments = ["D"]
+        gt = doc.addObject("PMI::GeometricTolerance", "Parallel")
+        pset.addObject(gt)
+        gt.Characteristic, gt.Value, gt.Feature, gt.DatumSystem = (
+            "Parallelism", 0.1, doc.getObject("Flatness").Feature, drf)
+        doc.recompute()
+        self.assertEqual(datum.Condition, "Ok", datum.ConditionMessage)
+        _, back = self.export(False)
+        read = [d for d in objects(back, "Datum") if d.Letter == "D"]
+        self.assertEqual(len(read), 1)
+        self.assertEqual([t.Number for t in read[0].Targets], [1, 2])
+        for t, other in zip(read[0].Targets, reversed(read[0].Targets)):
+            # The bottom face: its plane holds the other line too, which
+            # the front's and the back's do not (20 off)
+            self.assertTrue(t.Feature, t.Label)
+            self.assertEqual(len(t.Feature.Shape.Faces), 1, t.Label)
+            face = t.Feature.Shape.Faces[0]
+            normal = face.normalAt(*face.Surface.parameter(t.Target.Base))
+            off = abs((other.Target.Base - t.Target.Base).dot(normal))
+            self.assertLess(off, 1e-6, (t.Label, t.Feature.References))
+
+    def test_a_datum_of_targets_no_frame_cites(self):
+        """A datum established by its targets that no frame cites comes back
+        with them: OCCT's reader read a datum only for a frame citing it, and
+        one of targets alone not at all (its three points written, none
+        read). Needs the fork's OCCT 38eb209249, LinkVibe-801"""
+        from PMITests.TestModel import BOTTOM, face_at
+
+        doc, pset = self.doc, self.doc.getObject("PMI")
+        solid = self.body.SolidBodies[0]
+        bottom = face_at(solid.Shape, BOTTOM)
+        targets = []
+        for n, p in enumerate((V(5, 5, 0), V(35, 5, 0), V(20, 15, 0))):
+            f = doc.addObject("PMI::TolerancedFeature", "Feature")
+            pset.addObject(f)
+            f.References = [(solid, [bottom])]
+            t = doc.addObject("PMI::DatumTarget", "T")
+            pset.addObject(t)
+            t.TargetType, t.Number, t.Feature = "Point", n + 1, f
+            t.Target = App.Placement(p, App.Rotation(V(1, 0, 0), 180))
+            targets.append(t)
+        datum = doc.addObject("PMI::Datum", "DatumE")
+        pset.addObject(datum)
+        datum.Letter, datum.Targets = "E", targets
+        doc.recompute()
+        self.assertEqual(datum.Condition, "Ok", datum.ConditionMessage)
+        _, back = self.export(False)
+        read = [d for d in objects(back, "Datum") if d.Letter == "E"]
+        self.assertEqual(len(read), 1)
+        self.assertEqual([(t.TargetType, t.Number) for t in read[0].Targets],
+                         [("Point", 1), ("Point", 2), ("Point", 3)])
+        self.assertEqual(read[0].Condition, "Ok", read[0].ConditionMessage)
+
     def test_written_as_the_schema_has_it(self):
         """What a checker of the file (NIST's SFA) asks of it: a tolerance's
         bounds typed; a perpendicularity to a datum the entity alone, not a

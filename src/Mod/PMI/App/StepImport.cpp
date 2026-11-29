@@ -867,12 +867,36 @@ private:
                 tries.push_back(solid);
             }
             tries.push_back(owner);
+            // The faces the file relates it to, when they are the part's:
+            // FreeCAD writes a target with the faces of its feature
+            Faces given;
+            bool hasGiven = !first.IsEmpty();
+            for (auto& g : first) {
+                TopoDS_Shape sh = _shapes->GetShape(g);
+                hasGiven = hasGiven && !sh.IsNull() && sh.ShapeType() == TopAbs_FACE;
+            }
+            std::string ignored;
+            hasGiven = hasGiven && faces(first, given, ignored);
+            std::vector<std::string> tied;
             for (auto o : tries) {
-                if (faceAt(o, gp_Ax2(at, ax.Direction()), f, normal)) {
+                bool mine = hasGiven && given.object == o;
+                if (faceAt(o, gp_Ax2(at, ax.Direction()), f, normal,
+                           mine ? &given.names : nullptr, &tied)) {
                     owner = o;
                     onFaces = true;
                     break;
                 }
+            }
+            // On an edge, nothing in the file to choose a face by: said,
+            // not silently the first
+            if (onFaces && tied.size() > 1) {
+                std::string names;
+                for (auto& n : tied) {
+                    names += (names.empty() ? "" : ", ") + n;
+                }
+                _report.skipped.push_back("datum target " + k.substr(7) + ": it lies on "
+                                          + names + " alike, and the file says not which; "
+                                          + "taken to be on " + f.names.front());
             }
             if (!onFaces) {
                 owner = tries.front();
@@ -1720,20 +1744,35 @@ private:
     }
 
     /// The face of \a obj a target at \a ax lies on: within reach of its
-    /// centre, facing as it does
-    bool faceAt(Part::Feature* obj, const gp_Ax2& ax, Faces& out, gp_Dir& normal)
+    /// centre; of faces as near (a target on an edge lies on both its
+    /// faces), one the file gives it (\a given, names of \a obj's faces),
+    /// else one facing as it does. \a tied: the names of faces that stayed
+    /// as near with nothing to choose between them
+    bool faceAt(Part::Feature* obj,
+                const gp_Ax2& ax,
+                Faces& out,
+                gp_Dir& normal,
+                const std::vector<std::string>* given = nullptr,
+                std::vector<std::string>* tied = nullptr)
     {
         auto& base = _bases[obj];
         if (base.isNull()) {
             base = Part::TopoShape(obj->Shape.getShape().getShape().Located(TopLoc_Location()));
         }
         TopoDS_Vertex v = BRepBuilderAPI_MakeVertex(ax.Location()).Vertex();
-        int best = 0;
-        double bestDist = 0;
-        bool bestFacing = false;
-        gp_Vec bestNormal;
+        struct Near
+        {
+            int index;
+            double dist;
+            int rank;  // 2 the file gives it, 1 facing as the target does
+            gp_Vec normal;
+        };
+        std::vector<Near> near;
         NCollection_IndexedMap<TopoDS_Shape, TopTools_ShapeMapHasher> faces;
         TopExp::MapShapes(base.getShape(), TopAbs_FACE, faces);
+        auto nameOf = [&](int i) {
+            return "Face" + std::to_string(base.findShape(faces(i)));
+        };
         for (int i = 1; i <= faces.Extent(); ++i) {
             const TopoDS_Face& face = TopoDS::Face(faces(i));
             BRepExtrema_DistShapeShape dist(v, face);
@@ -1760,22 +1799,52 @@ private:
                 gp_Pnt p;
                 prop.Normal(u, w, p, n);
             }
-            bool facing = n.Magnitude() > 1e-12 && gp_Dir(n).Dot(ax.Direction()) > 0.9;
-            if (!best || d < bestDist - 1e-9 || (d < bestDist + 1e-9 && facing && !bestFacing)) {
-                best = i;
-                bestDist = d;
-                bestFacing = facing;
-                bestNormal = n;
+            if (d > TargetReach) {
+                continue;
             }
+            bool facing = n.Magnitude() > 1e-12 && gp_Dir(n).Dot(ax.Direction()) > 0.9;
+            bool mine = given
+                && std::find(given->begin(), given->end(), nameOf(i)) != given->end();
+            near.push_back({i, d, (mine ? 2 : 0) + (facing ? 1 : 0), n});
         }
-        if (!best || bestDist > TargetReach || bestNormal.Magnitude() < 1e-12) {
+        if (near.empty()) {
             return false;
         }
-        normal = gp_Dir(bestNormal);
+        double nearest = near.front().dist;
+        for (auto& c : near) {
+            nearest = std::min(nearest, c.dist);
+        }
+        // Of the nearest, the best ranked, the first found of those
+        const Near* best = nullptr;
+        int ties = 0;
+        for (auto& c : near) {
+            if (c.dist > nearest + 1e-9) {
+                continue;
+            }
+            if (!best || c.rank > best->rank) {
+                best = &c;
+                ties = 1;
+            }
+            else if (c.rank == best->rank) {
+                ++ties;
+            }
+        }
+        if (best->normal.Magnitude() < 1e-12) {
+            return false;
+        }
+        if (tied && ties > 1) {
+            tied->clear();
+            for (auto& c : near) {
+                if (c.dist <= nearest + 1e-9 && c.rank == best->rank) {
+                    tied->push_back(nameOf(c.index));
+                }
+            }
+        }
+        normal = gp_Dir(best->normal);
         out = Faces();
         out.object = obj;
-        out.names.push_back("Face" + std::to_string(base.findShape(faces(best))));
-        Primitive first = Geom::ofFace(faces(best));
+        out.names.push_back(nameOf(best->index));
+        Primitive first = Geom::ofFace(faces(best->index));
         out.type = first.type;
         out.dir = first.dir;
         return true;

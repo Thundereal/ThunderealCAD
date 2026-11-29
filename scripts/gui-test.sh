@@ -218,6 +218,78 @@ RESULT="$OUT/result.txt"
 LOG="$OUT/run.log"
 
 echo "GUI test $(basename "$SCRIPT") (log: $LOG)"
+
+# What the test starts goes when it does, whichever way it ends: normally,
+# by the profile guard's own bail at GT_TIMEOUT, or by the deadline. A test
+# that started node, and node a headless Chrome, left both running when
+# only FreeCAD was ended (2026-11-30: one timed-out run on the mini left
+# node, Chrome and seven helpers; g1pro counted a node and 20 browser
+# processes after one on Windows, where gui-test.cmd runs each test in a job
+# object for it). So the command runs in a process group of its own, and
+# when it is over the launcher ends what is left of that group and anything
+# else that carries the run's marks -- its temporary folder or its user.cfg
+# in the command line (puppeteer starts Chrome detached, in a group of its
+# own, with its profile under TMPDIR), or GT_OUT=<this output folder> in the
+# environment -- names each on stderr, and touches nothing else.
+PGID_FILE="$ISO/pgid"
+rm -f "$PGID_FILE"
+# the command, in a group of its own and still in the foreground; the
+# group's id (its pid: exec keeps it) written where the launcher reads it
+OWN_GROUP=(perl -e 'setpgrp(0, 0) or die "setpgrp: $!\n";
+    open(my $f, ">", $ENV{GT_PGID_FILE}) or die "pgid file: $!\n";
+    print $f "$$\n"; close $f;
+    exec { $ARGV[0] } @ARGV or die "exec $ARGV[0]: $!\n"' --)
+run_group() {
+    cat "$PGID_FILE" 2>/dev/null | tr -d ' \n'
+}
+# the processes this run left: the group's, and those with its marks
+run_processes() {
+    local pg listed environ
+    pg=$(run_group)
+    # read first and searched after: a grep given the run's folder carries it
+    # in its own command line, and would find itself
+    listed=$(ps -axww -o pid=,command=)
+    {
+        if [ -n "$pg" ]; then
+            ps -axo pid=,pgid= | awk -v g="$pg" '$2 == g { print $1 }'
+        fi
+        printf '%s\n' "$listed" | grep -F -e "$RUNTMP/" -e "$ISO/user.cfg" | awk '{ print $1 }'
+        if [ -d /proc/self ]; then
+            grep -lsF -a -e "GT_OUT=$OUT" /proc/[0-9]*/environ 2>/dev/null |
+                while read -r f; do
+                    # the whole value, not a longer folder's that begins with it
+                    if tr '\0' '\n' < "$f" 2>/dev/null | grep -qxF "GT_OUT=$OUT"; then
+                        f=${f#/proc/}; echo "${f%/environ}"
+                    fi
+                done
+        else
+            # macOS: ps -E puts the environment after the command
+            environ=$(ps -axwwE -o pid=,command= 2>/dev/null)
+            # (a space after each line: the variable may be the last)
+            printf '%s\n' "$environ" | sed 's/$/ /' | grep -F -e " GT_OUT=$OUT " | awk '{ print $1 }'
+        fi
+    } | sort -un | grep -vxF -e "$$" -e "$PPID" || true
+}
+end_run() {
+    local pids p i
+    pids=$(run_processes)
+    [ -n "$pids" ] || return 0
+    for p in $pids; do
+        echo "gui-test: ending what the test left: $p $(ps -o command= -p "$p" 2>/dev/null | cut -c1-150)" >&2
+    done
+    kill -TERM $pids 2>/dev/null
+    # node under puppeteer takes SIGTERM to close its browser and does not exit
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 0.5
+        pids=$(run_processes)
+        [ -n "$pids" ] || return 0
+    done
+    for p in $pids; do
+        echo "gui-test: killing what did not end: $p $(ps -o command= -p "$p" 2>/dev/null | cut -c1-150)" >&2
+    done
+    kill -KILL $pids 2>/dev/null
+    return 0
+}
 if [ "$(uname -s)" = Darwin ]; then
     # macOS: no X server and no xvfb -- the window is the platform's own,
     # as the tests are run on the mac -- and no timeout(1): a watchdog
@@ -226,15 +298,19 @@ if [ "$(uname -s)" = Darwin ]; then
     # foreground: launched in the background and waited for, it exited 1
     # where the same run in the foreground exits 0.
     rm -f "$ISO/timed-out"
-    ( sleep "$TIMEOUT"; touch "$ISO/timed-out"; pkill -TERM -f -- "$ISO/user.cfg"
-      sleep 15; pkill -KILL -f -- "$ISO/user.cfg" ) &
+    ( sleep "$TIMEOUT"; touch "$ISO/timed-out"
+      pg=$(run_group)
+      if [ -n "$pg" ]; then kill -TERM -- "-$pg"; else pkill -TERM -f -- "$ISO/user.cfg"; fi
+      sleep 15
+      if [ -n "$pg" ]; then kill -KILL -- "-$pg"; else pkill -KILL -f -- "$ISO/user.cfg"; fi
+    ) 2>/dev/null &
     watchdog=$!
     # (each array spelled so that bash 3.2, macOS's, takes an empty one
     # under set -u)
     env ${MESA_ENV[@]+"${MESA_ENV[@]}"} ${FONT_ENV[@]+"${FONT_ENV[@]}"} "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
-        GT_OUT="$OUT" GT_RESULT="$RESULT" \
-        "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
+        "${OWN_GROUP[@]}" "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
         "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
         > "$LOG" 2>&1 </dev/null
     status=$?
@@ -247,9 +323,9 @@ elif [ "$WINDOW" = 1 ]; then
     env -u WAYLAND_DISPLAY DISPLAY="${GT_DISPLAY:-:0}" "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
-        GT_OUT="$OUT" GT_RESULT="$RESULT" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
         QT_QPA_PLATFORM=xcb \
-        timeout -k 15 "$TIMEOUT" \
+        "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
         "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
         > "$LOG" 2>&1 </dev/null
@@ -257,15 +333,16 @@ else
     env -u WAYLAND_DISPLAY "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
-        GT_OUT="$OUT" GT_RESULT="$RESULT" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
         QT_QPA_PLATFORM=xcb \
-        timeout -k 15 "$TIMEOUT" \
+        "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         xvfb-run -a -s "-screen 0 1280x1024x24" \
         "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
         "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
         > "$LOG" 2>&1 </dev/null
 fi
 status=$?
+end_run
 
 echo "---- $RESULT"
 cat "$RESULT"

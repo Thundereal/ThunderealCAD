@@ -227,6 +227,51 @@ class CommandAddOutlet:
         doc.recompute()
 
 
+class CommandAddMovingWall:
+    def GetResources(self):
+        return {
+            "Pixmap": FluidPlayback.iconPath("Fluid_AddMovingWall.svg"),
+            "MenuText": QT_TRANSLATE_NOOP("Fluid_AddMovingWall", "Moving Wall"),
+            "ToolTip": QT_TRANSLATE_NOOP(
+                "Fluid_AddMovingWall",
+                "The flat faces selected move along themselves at a speed that is "
+                "asked for, as a belt or a cavity's lid does, and the fluid at them "
+                "goes with them. The way is along each face's longest straight edge; "
+                "Direction can be set afterwards. A space with no inlet is stirred by "
+                "these alone. A study of a free surface becomes one of a steady flow.",
+            ),
+        }
+
+    def IsActive(self):
+        return FluidPlayback.activeStudy(selected()) is not None and len(facesPicked()) > 0
+
+    def Activated(self):
+        study = FluidPlayback.activeStudy(selected())
+        faces = facesPicked()
+        speed, ok = QtWidgets.QInputDialog.getDouble(
+            Gui.getMainWindow(),
+            translate("Fluid", "Moving Wall"),
+            translate("Fluid", "How fast the face moves, m/s:"),
+            1.0,
+            1.0e-6,
+            1.0e4,
+            4,
+        )
+        if not ok:
+            return
+        doc = study.Document
+        doc.openTransaction(translate("Fluid", "Add moving wall"))
+        if study.Analysis == "Free surface":
+            study.Analysis = "Steady flow"
+            App.Console.PrintMessage(
+                translate("Fluid", "{} is now a study of a steady flow.").format(study.Label) + "\n"
+            )
+        for part, face in faces:
+            FluidPlayback.addMovingWall(study, part, face, speed * 1000.0)
+        doc.commitTransaction()
+        doc.recompute()
+
+
 class CommandAddSlide:
     def GetResources(self):
         return {
@@ -1460,6 +1505,7 @@ Gui.addCommand("Fluid_AddFluid", CommandAddFluid())
 Gui.addCommand("Fluid_AddBody", CommandAddBody())
 Gui.addCommand("Fluid_AddInlet", CommandAddInlet())
 Gui.addCommand("Fluid_AddOutlet", CommandAddOutlet())
+Gui.addCommand("Fluid_AddMovingWall", CommandAddMovingWall())
 Gui.addCommand("Fluid_AddSlide", CommandAddSlide())
 Gui.addCommand("Fluid_AddForceMonitor", CommandAddForceMonitor())
 Gui.addCommand("Fluid_AddMonitor", CommandAddMonitor())

@@ -101,6 +101,17 @@ struct Outlet
     double pressure = 0.0;  // Pa, over the surroundings'
 };
 
+// A face of a wall that moves along itself, as a belt or a cavity's lid
+// does (docs/FluidSimulation.md sec 14.16): the fluid at it goes with it.
+// The wall stays where it is; only its face moves.
+struct MovingWall
+{
+    std::string source;
+    Surface surface;                   // the face: its triangles
+    Vec3 velocity {0.0, 0.0, 0.0};     // m/s, along the face
+    Material material;                 // the fluid's, when no inlet says it
+};
+
 // What kind of flow the model is of.
 enum class Analysis
 {
@@ -156,11 +167,15 @@ struct Model
     Analysis analysis = Analysis::FreeSurface;
     // Of a steady flow only, what follows to the space.
     std::vector<Outlet> outlets;
+    // Of a fluid that fills its space: the faces of its walls that move
+    // along themselves.
+    std::vector<MovingWall> movingWalls;
     // The space the fluid fills, closed, its triangles wound outwards. Its
     // patches say what each triangle is: 0 a wall, 1 + i the model's inlet
     // i, 1 + the count of inlets + j its outlet j, and one more than the
     // last outlet's a face the fluid slides along, held by nothing but
-    // kept from passing.
+    // kept from passing; then the walls a force is asked of (forcedPatch),
+    // then the moving walls (movingPatch).
     Surface domain;
     // How many steps the flow is given to settle in, at most.
     int iterations = 2000;
@@ -209,6 +224,10 @@ FluidExport std::vector<int> forcedWalls(const Model& model);
 // place in forcedWalls: they follow the patch the fluid slides along. A
 // wall no force is asked of stays in patch 0 with the rest.
 FluidExport int forcedPatch(const Model& model, std::size_t which);
+
+// The patch of the domain's triangles of the model's moving wall 'which':
+// they follow the walls a force is asked of.
+FluidExport int movingPatch(const Model& model, std::size_t which);
 
 // The walls that move in a run, the fluid's own and the driven ones, as
 // their places in the model's walls.

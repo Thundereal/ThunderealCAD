@@ -219,6 +219,31 @@ public:
     }
 };
 
+/// A flat face of one of a filled space's walls that moves along itself,
+/// as a belt or a cavity's lid does (docs/FluidSimulation.md sec 14.16):
+/// the fluid at it goes with it. The wall stays where it is. Its velocity is
+/// Speed along Direction, the part of it across the face left out. Density
+/// and Viscosity are the fluid's where the study has no inlet to say them.
+/// A child of a Study.
+class FluidExport MovingWall: public App::DocumentObject
+{
+    PROPERTY_HEADER_WITH_OVERRIDE(Fluid::MovingWall);
+
+public:
+    MovingWall();
+
+    App::PropertyLinkSubGlobal Face;
+    App::PropertySpeed Speed;
+    App::PropertyVector Direction;
+    App::PropertyDensity Density;
+    App::PropertyDynamicViscosity Viscosity;
+
+    const char* getViewProviderName() const override
+    {
+        return "Gui::ViewProviderDocumentObject";
+    }
+};
+
 /// What a run reports at each frame and keeps: the height of the fluid's
 /// surface above Point, the pressure at it, or the fluid's force on Part
 /// along Direction. A child of a Study.

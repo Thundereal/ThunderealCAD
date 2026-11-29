@@ -313,18 +313,25 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         why = "a flow through time with its eddies modelled is not run yet";
         return false;
     }
-    if (model.inlets.empty()) {
-        why = "a steady flow needs an inlet";
+    // What sets the fluid moving: an inlet, or a wall that moves along
+    // itself; what comes in has to have a way out
+    if (model.inlets.empty() && model.movingWalls.empty()) {
+        why = "a steady flow needs an inlet or a moving wall";
         return false;
     }
-    if (model.outlets.empty()) {
-        why = "a steady flow needs an outlet";
+    if (!model.inlets.empty() && model.outlets.empty()) {
+        why = "a steady flow with an inlet needs an outlet";
         return false;
     }
     Material liquid;
     liquidOf(model, liquid);
     if (!(liquid.density > 0.0) || !(liquid.viscosity > 0.0)) {
         why = "the fluid's density and viscosity must be positive";
+        return false;
+    }
+    if (model.turbulence == Turbulence::KOmegaSST && model.inlets.empty()) {
+        why = "a turbulent flow's eddies are sized by an inlet, and this one has none: "
+              "a space stirred by a moving wall alone is run laminar";
         return false;
     }
     if (model.turbulence == Turbulence::KOmegaSST) {
@@ -419,6 +426,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         std::string name;
         int of = 0;
         bool wall = false;
+        const MovingWall* moving = nullptr;
     };
     std::vector<Patch> patches {{"wall", 0, true}};
     for (std::size_t k = 0; k < openings; ++k) {
@@ -438,18 +446,28 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         patches.push_back({"forced" + std::to_string(j), forcedPatch(model, j), true});
         made.forces.push_back("force" + std::to_string(j));
     }
+    // and each wall that moves along itself
+    for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
+        patches.push_back({"moving" + std::to_string(k), movingPatch(model, k), true,
+                           &model.movingWalls[k]});
+    }
     auto& files = made.files;
     files["system/blockMeshDict"] = blockMeshDict(around, made.cells);
     std::ostringstream snappy;
     const WallLayers layers = wallLayers(model, cell);
     snappy << "castellatedMesh true;\nsnap true;\naddLayers "
            << (layers.count > 0 ? "true" : "false") << ";\ngeometry\n{\n";
-    const std::vector<double> areas =
-        patchAreas(model.domain, static_cast<std::size_t>(forcedPatch(model, forced.size())));
+    const std::vector<double> areas = patchAreas(
+        model.domain, static_cast<std::size_t>(movingPatch(model, model.movingWalls.size())));
     for (const auto& patch : patches) {
         const std::string& name = patch.name;
         const Surface piece = patchOf(model.domain, patch.of);
         if (patch.wall) {
+            if (piece.triangles.empty() && patch.moving) {
+                why = "the fluid touches nothing of the moving wall's face: "
+                    + patch.moving->source;
+                return false;
+            }
             if (piece.triangles.empty() && patch.of != 0) {
                 for (const auto& monitor : model.monitors) {
                     if (monitor.kind == MonitorKind::Force
@@ -531,6 +549,10 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         for (const auto& inlet : model.inlets) {
             fastest = std::max(fastest, inlet.speed);
         }
+        for (const auto& wall : model.movingWalls) {
+            const Vec3& v = wall.velocity;
+            fastest = std::max(fastest, std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+        }
         const double first =
             std::min(fastest > 0.0 ? 0.2 * cell / fastest : model.outputInterval,
                      model.outputInterval);
@@ -553,8 +575,8 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                "        formatOptions { vtk { format ascii; legacy true; } }\n"
                "        fields (p);\n        interpolationScheme cellPoint;\n"
                "        surfaces\n        {\n";
-    for (const auto& patch : patches) {
-        control << "            " << patch.name << " { type patch; patches (" << patch.name
+    for (const auto& name : skinPatches(model)) {
+        control << "            " << name << " { type patch; patches (" << name
                 << "); interpolate true; }\n";
     }
     control << "        }\n    }\n";
@@ -613,9 +635,16 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     files["system/fvSchemes"] = dictionary(
         "fvSchemes",
         unsteady ? timeSchemes : (eddies ? eddySchemes : steadySchemes));
-    files["system/fvSolution"] = dictionary(
-        "fvSolution",
-        unsteady ? timeSolution : (eddies ? eddySolution : steadySolution));
+    // With no opening nothing holds the pressure at a value: it is held
+    // at the point the mesher starts from, which is the fluid's
+    std::string solution = unsteady ? timeSolution : (eddies ? eddySolution : steadySolution);
+    if (model.outlets.empty()) {
+        const std::string loop = unsteady ? "PIMPLE\n{\n" : "SIMPLE\n{\n";
+        const auto at = solution.find(loop);
+        solution.insert(at + loop.size(),
+                        "    pRefPoint " + vec(made.inside) + ";\n    pRefValue 0;\n");
+    }
+    files["system/fvSolution"] = dictionary("fvSolution", solution);
     files["system/decomposeParDict"] = dictionary(
         "decomposeParDict",
         "numberOfSubdomains " + std::to_string(std::max(options.processes, 1))
@@ -660,6 +689,13 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         return slides ? "    " + std::string(slideName) + " { type " + how + "; }\n"
                       : std::string();
     };
+    // a wall that moves along itself carries the fluid at it with it
+    for (const auto& patch : patches) {
+        if (patch.moving) {
+            velocity += "    " + patch.name + " { type fixedValue; value uniform "
+                + vec(patch.moving->velocity) + "; }\n";
+        }
+    }
     files["0/U"] = velocity + slid("slip") + "    \".*\" { type noSlip; }\n}\n";
     files["0/p"] = pressure + slid("zeroGradient") + "    \".*\" { type zeroGradient; }\n}\n";
     if (eddies) {
@@ -761,6 +797,27 @@ std::string Fluid::Solver::OpenFoam::openingName(const Model& model, std::size_t
     return opening < model.inlets.size()
         ? "inlet" + std::to_string(opening)
         : "outlet" + std::to_string(opening - model.inlets.size());
+}
+
+std::vector<std::string> Fluid::Solver::OpenFoam::skinPatches(const Model& model)
+{
+    std::vector<std::string> names;
+    if (!patchOf(model.domain, 0).triangles.empty()) {
+        names.emplace_back("wall");
+    }
+    for (std::size_t k = 0; k < model.inlets.size() + model.outlets.size(); ++k) {
+        names.push_back(openingName(model, k));
+    }
+    if (anySlide(model)) {
+        names.emplace_back(slideName);
+    }
+    for (std::size_t j = 0; j < forcedWalls(model).size(); ++j) {
+        names.push_back("forced" + std::to_string(j));
+    }
+    for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
+        names.push_back("moving" + std::to_string(k));
+    }
+    return names;
 }
 
 Case Fluid::Solver::OpenFoam::ductCase(int axis)

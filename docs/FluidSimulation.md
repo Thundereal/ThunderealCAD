@@ -2007,7 +2007,7 @@ solver); `TestColors`, `TestSteadyDoubts`,
 `TestFrameView.test_a_field_is_coloured_by_its_values`.
 
 Open, the rest of F1: turbulence (k-omega SST) and its pipe against
-Haaland (built since, sec 14.6); the velocity (built since, sec 14.5); the lid-driven cavity and the
+Haaland (built since, sec 14.6); the velocity (built since, sec 14.5); the lid-driven cavity (built since, sec 14.16) and the
 backward-facing step; meshing by the second route (sec 5.4); residuals
 shown as the run goes; an inlet by flow rate or pressure; the force on a
 part; lids the study finds itself; a warning when the Reynolds number
@@ -2821,3 +2821,94 @@ the faces at an opening's rim that get no layers; a flow whose fastest
 part is not its inlet's (the layers are sized by the inlet); layers for
 a flow through time; the backward-facing step of sec 14.9 turbulent
 with layers, against Armaly; a wedge-made reference in the suite.
+
+### 14.16 A cavity stirred by its lid, against Ghia (2026-11-29)
+
+The most often computed of all flows: a square cavity full of fluid,
+its lid sliding along itself, the fluid inside turning in one great
+eddy (and, at Reynolds 1000, small ones in the bottom corners). The
+reference is Ghia, Ghia and Shin 1982, Table I -- the speed along the
+lid's way down the vertical line through the middle, over the lid's, at
+17 heights, Reynolds 100 and 1000, from a 129 x 129 grid. **The table
+is taken from one copy of its data** (a gist of `ghiau.txt`), not
+checked against the paper; Table II (the other line) was not found.
+
+The case (`FluidTests/Cavity.py`): 50 mm square, the walls 2 mm thick,
+the lid a part of its own whose bottom face moves along x; three cells
+deep, the front and back faces ones the fluid slides along (sec 14.11),
+so the flow is the same in every slice. Water-like, nu 1e-6; the lid
+at 2 mm/s for Reynolds 100, 20 mm/s for 1000. Laminar SIMPLE as the
+pipe's (sec 14.2), its residual marks `p 1e-7; U 1e-8`.
+
+| Reynolds | Cells | Worst off Ghia (of the lid's speed) | Mean off | Steps, run |
+|---|---|---|---|---|
+| 100 | 1 mm (49 x 49 x 2) | 0.005 | 0.002 | settled, 8 s |
+| 100 | 0.5 mm (99 x 99 x 2) | 0.005 | 0.002 | 3445, 171 s |
+| 1000 | 1 mm | 0.033 | 0.012 | settled, 8 s |
+| 1000 | 0.5 mm | 0.009 | 0.004 | 2621, 96 s (not settled in 2000, 114 s) |
+
+The worst at 1000 is near the bottom, where the return flow is fastest
+under the eddy's core (y 0.05 to 0.10 of the side), and finer cells
+take it from a thirtieth to a hundredth. At Reynolds 100 finer cells
+moved nothing: the 0.005 left, ours a little faster near the lid, was
+not chased. On 0.5 mm the residuals fall tenfold in some 500
+steps, steadily -- the panel's "not settled" is right, and more steps
+settle it (3445 at Reynolds 100, 2621 at 1000); the profile was already
+within 0.005 at step 2000.
+
+The mesher's cells are fitted to the walls' box (sec 14.13), not to the
+cavity: 49 across the 50 mm, and two across the three cells' depth.
+The test samples the two columns nearest the middle wherever they fall,
+meant across the depth, and takes the middle between them.
+
+What was built:
+
+- **A moving wall** (`Fluid::MovingWall`, the command "Moving Wall",
+  `FluidPlayback.addMovingWall`): a flat face of one of the walls that
+  moves along itself at a speed, as a belt or a lid does; the wall
+  stays where it is. `Direction` (along the face's longest straight edge
+  when added) has its part across the face left out; one square to the
+  face is refused. A study of a free surface it is added to becomes one
+  of a steady flow. `Density` and `Viscosity` are the fluid's when the
+  study has no inlet to say them.
+- **The model**: `movingWalls` (source, face, velocity, material); each
+  a patch of the domain of its own after the walls a force is asked of
+  (`movingPatch`); in the signature (a model with none is numbered as
+  before). Study marks the domain's triangles on a moving face as it
+  marks the slid ones.
+- **A space with no opening**: a steady flow or one through time needs
+  an inlet or a moving wall, and an outlet only with an inlet. With no
+  outlet nothing holds the pressure, so it is held at 0 at the point the
+  mesher starts from (`pRefPoint`). The moving patch's velocity is a
+  `fixedValue`; the solver's step through time counts its speed.
+- **Found on the way: the faces of a patch of their own were not drawn.**
+  The backend read back the pressure on the faces of `wall`, the
+  openings and `slide` only: the lid had none, and a cut across the
+  cavity found no fluid (each row of its grid crossed the outline once).
+  The walls a force is asked of (sec 14.14) were missing the same way --
+  the cylinder in its channel was drawn without its pressure. The pipe
+  of sec 14.14 hid it: all its wall is the forced tube, the plain walls'
+  patch had no faces, and OpenFOAM takes `patches (wall)` with no patch
+  of that name for the group of every wall-type patch. Now
+  `OpenFoam::skinPatches` says which patches are written and read, in
+  one place, and leaves out the plain walls' when it has no faces.
+- **Refused**: a turbulent space with no inlet (k-omega SST's eddies
+  are sized from one); a moving face the fluid does not touch, one not
+  flat, one of another space than the fluid's; a moving wall of a free
+  surface.
+
+Tests: `OpenFoamCase.aSpaceStirredByAMovingWall` (the case's files and
+the refusals); `FluidModel.aSteadyFlowsParts` (the signature);
+`OpenFoamCase.theForceOnAPartOfAFilledSpace` (the patches drawn, the
+plain walls' left out with no faces);
+`TestOpenFoamCavity.test_the_model_of_a_cavity` (the face, its velocity
+along it, its area) and `test_the_eddy_in_a_cavity_is_ghias` (Reynolds
+100 on 1 mm, within 0.01 of the lid's speed at every height, settled,
+nothing the panel says against it, the faces drawn all the space's, a
+cut through the middle); `TestOpenFoamPipe.test_the_fluid_drags_the_pipe_by_the_pressure_it_loses`
+(the faces drawn the tube's and the openings').
+
+Open: Ghia's paper itself and Table II; Reynolds 1000 in the suite
+(0.033 on 1 mm cells); a moving wall in a flow with inlets (it is
+allowed, not measured); a face that turns, as a shaft's (a rotating
+wall); a turbulent space stirred by a wall alone.

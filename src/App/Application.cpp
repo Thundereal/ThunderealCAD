@@ -2209,6 +2209,10 @@ void Application::destruct()
     // deleted it as that went, and there is none left to ask for: only the
     // console, which has no QCoreApplication, gets here with work in it.
     shuttingDown = true;
+    // The transaction logs of documents still open written out while their
+    // workers live: a recovery reads them, and on Windows the exit handlers
+    // that would have (liveLogs) run with every other thread gone
+    TransactionLog::flushLiveLogs();
     // The service helpers ended before what they hold of this process goes
     // (in the GUI they were at aboutToQuit)
     ServiceWorkers::stop();

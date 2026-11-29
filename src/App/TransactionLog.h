@@ -24,6 +24,7 @@
 #define APP_TRANSACTION_LOG_H
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -336,6 +337,19 @@ public:
     /// The label and file name a recovery shows before anything is read
     /// (meta `label`, `file`), from a leftover store; false if none.
     static bool readRecoveryMeta(const std::string& oldDir, RecoverInfo& info);
+    /** Write what every live log's worker still has queued, while the
+     * process can: before it ends with documents open (a FreeCADCmd whose
+     * code raised, Application::destruct()). Their TransientDirs stay for a
+     * recovery, which reads the log; on Windows the exit handlers run after
+     * every other thread is gone, and a queue left to them was dropped --
+     * committed transactions with it. Waits at most `seconds` in all, so a
+     * process ending because something is broken (the store's file gone, a
+     * full disk) is not held up for ever; returns the jobs not written by
+     * then, and says so on the console.
+     */
+    static size_t flushLiveLogs(double seconds = flushAtExitSeconds);
+    /// The limit flushLiveLogs() takes at a process's end.
+    static constexpr double flushAtExitSeconds = 60.0;
     /** What a saved file carries of its history (docs/TransactionLogJournal.md sec
      * 37.4 P1): `named` the newest named versions (0 every one, below 0 the
      * whole history), `snapshots` the newest unnamed ones of each branch, at
@@ -994,6 +1008,10 @@ public:
     void run();
     void post(std::function<void()> job);
     void flush();
+    /// flush() until `deadline`; the jobs not written by then, 0 when done.
+    size_t flushUntil(std::chrono::steady_clock::time_point deadline);
+    /// Every live log's flushUntil(deadline); the jobs left in all of them.
+    static size_t flushLiveLogs(std::chrono::steady_clock::time_point deadline);
     void stopWorker();
     void retire(std::shared_ptr<const Property>&& copy);
     void releaseRetired();
@@ -1122,11 +1140,24 @@ AppExport void applyTrim(TransactionStore& store, TrimPlan& plan, const std::str
  * A capture made to fail is a value the worker writes failing as a Save
  * that threw does: the value never reaches the log. A job made to throw is
  * a whole value job of the worker throwing before it writes anything, as a
- * store or disk error does. Either can be aimed at one value, by its key.
+ * store or disk error does. Either can be aimed at one value, by its key;
+ * failed captures can let a number of the value's captures through first
+ * (a commit writes a value twice: its op's before, then its after).
+ *
+ * A held worker runs no job until released: what is posted queues, as it
+ * does behind a long write. A flush() that would wait for a held worker
+ * releases it instead of waiting for ever, and is counted -- so a test asks
+ * "did anything wait" without a timer. A sticky hold is not released by a
+ * flush: a worker that cannot finish, for TransactionLog::flushLiveLogs()'s
+ * limit.
  */
 struct TransactionLogSeam
 {
+    bool held {false};
+    bool sticky {false};
+    int flushesWhileHeld {0};
     int failCapturesLeft {0};
+    int skipCapturesLeft {0};
     int throwJobsLeft {0};
     /// The value the seams are aimed at (Property::getID()), 0 for any.
     int64_t failKey {0};
@@ -1137,11 +1168,15 @@ struct TransactionLogSeam
 };
 /// Arm `count` failed captures and `throwJobs` thrown value jobs, for the
 /// values whose key is `key` (Property::getID() of the live property, the key
-/// a commit's value task carries), or for any value when `key` is 0. Arming
+/// a commit's value task carries), or for any value when `key` is 0; the
+/// failed captures only after `skip` captures of it went through. Arming
 /// clears capturedKeys and failedKeys.
-AppExport void transactionLogSeamFailCaptures(int count, int64_t key = 0, int throwJobs = 0);
-/// The seams as they stand.
-AppExport TransactionLogSeam transactionLogSeam();
+AppExport void transactionLogSeamFailCaptures(int count, int64_t key = 0, int throwJobs = 0,
+                                              int skip = 0);
+/// Hold or let go every log's worker; `sticky`: a flush does not release it.
+AppExport void transactionLogSeamHold(bool hold, bool sticky = false);
+/// The seams as they stand; `reset` zeroes the count of flushes.
+AppExport TransactionLogSeam transactionLogSeam(bool reset = false);
 
 } // namespace App
 

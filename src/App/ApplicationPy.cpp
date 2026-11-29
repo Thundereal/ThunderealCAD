@@ -85,6 +85,7 @@ static PyObject *sDumpSWIG(PyObject *self, PyObject *args);
 static PyObject *sMarkTransactionMeasure(PyObject *self, PyObject *args);
 static PyObject *sTransactionStoreCommits(PyObject *self, PyObject *args);
 static PyObject *sTransactionLogTestSeam(PyObject *self, PyObject *args, PyObject *kwd);
+static PyObject *sTransactionLogFlushLiveLogs(PyObject *self, PyObject *args);
 static PyObject *sOpenFileVersion(PyObject *self, PyObject *args);
 static PyObject *sPopSaveTrigger(PyObject *self, PyObject *args);
 static PyObject *sPushSaveTrigger(PyObject *self, PyObject *args);
@@ -313,13 +314,23 @@ PyMethodDef Application::Methods[] = {
     {"transactionLogTestSeam", (PyCFunction)(void (*)(void)) sTransactionLogTestSeam,
      METH_VARARGS | METH_KEYWORDS,
      "transactionLogTestSeam(failCaptures=None, failObject=None, failProperty=None,\n"
-     "                       throwJobs=0) -> dict\n\n"
+     "                       throwJobs=0, hold=None, sticky=False, skipCaptures=0,\n"
+     "                       reset=False) -> dict\n\n"
      "Test seams of the transaction logs' workers; they do nothing unless armed.\n"
      "failCaptures=n: the next n values a worker writes fail as a Save that threw\n"
-     "does. throwJobs=n: the next n value jobs throw before they write anything, as\n"
-     "a store or disk error does. Both only for failObject's failProperty when given.\n"
-     "Arming with failCaptures (0 disarms) clears the lists. Returns failCapturesLeft,\n"
-     "throwJobsLeft, failKey, and the captured and failed values by name."},
+     "does, after skipCaptures of them went through. throwJobs=n: the next n value\n"
+     "jobs throw before they write anything, as a store or disk error does. Both only\n"
+     "for failObject's failProperty when given. Arming with failCaptures (0 disarms)\n"
+     "clears the lists. hold=True: no worker runs a job until hold=False; a flush that\n"
+     "would wait for a held worker releases it and is counted (flushesWhileHeld; reset\n"
+     "zeroes it), unless sticky=True. Returns held, sticky, flushesWhileHeld,\n"
+     "failCapturesLeft, skipCapturesLeft, throwJobsLeft, failKey, and the captured and\n"
+     "failed values by name."},
+    {"transactionLogFlushLiveLogs", (PyCFunction) sTransactionLogFlushLiveLogs, METH_VARARGS,
+     "transactionLogFlushLiveLogs(seconds=60) -> int\n\n"
+     "Write what every live transaction log's worker still has queued, waiting at\n"
+     "most `seconds` in all -- what a process ending with documents open does first.\n"
+     "Returns the jobs not written by then (0 when all were)."},
     {"isRestoring", (PyCFunction) Application::sIsRestoring, METH_VARARGS,
      "isRestoring() -> Bool -- Test if the application is opening some document"},
     {"dumpSWIG", (PyCFunction) sDumpSWIG, METH_VARARGS,
@@ -524,16 +535,25 @@ static std::string seamKeyName(int64_t key)
 
 static PyObject* sTransactionLogTestSeam(PyObject * /*self*/, PyObject *args, PyObject *kwd)
 {
-    static const std::array<const char *, 5> kwlist {"failCaptures", "failObject",
-                                                     "failProperty", "throwJobs", nullptr};
+    static const std::array<const char *, 9> kwlist {"failCaptures", "failObject",
+                                                     "failProperty", "throwJobs", "hold",
+                                                     "sticky", "skipCaptures", "reset", nullptr};
     int failCaptures = -1;
     PyObject *failObject = Py_None;
     const char *failProperty = nullptr;
     int throwJobs = 0;
-    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "|iOsi", kwlist, &failCaptures,
-                                             &failObject, &failProperty, &throwJobs))
+    PyObject *hold = Py_None;
+    PyObject *sticky = Py_False;
+    int skipCaptures = 0;
+    PyObject *reset = Py_False;
+    if (!Base::Wrapped_ParseTupleAndKeywords(args, kwd, "|iOsiOO!iO!", kwlist, &failCaptures,
+                                             &failObject, &failProperty, &throwJobs, &hold,
+                                             &PyBool_Type, &sticky, &skipCaptures, &PyBool_Type,
+                                             &reset))
         return nullptr;
     try {
+        if (hold != Py_None)
+            transactionLogSeamHold(PyObject_IsTrue(hold) != 0, Base::asBoolean(sticky));
         if (failCaptures >= 0 || throwJobs > 0) {
             // Aimed at one value: the live property's id, the key its
             // commit's value task carries
@@ -547,11 +567,16 @@ static PyObject* sTransactionLogTestSeam(PyObject * /*self*/, PyObject *args, Py
                     THROWM(Base::ValueError, std::string("no property ") + failProperty)
                 key = static_cast<int64_t>(prop->getID());
             }
-            transactionLogSeamFailCaptures(std::max(0, failCaptures), key, throwJobs);
+            transactionLogSeamFailCaptures(std::max(0, failCaptures), key, throwJobs,
+                                           skipCaptures);
         }
-        const TransactionLogSeam s = transactionLogSeam();
+        const TransactionLogSeam s = transactionLogSeam(Base::asBoolean(reset));
         Py::Dict res;
+        res.setItem("held", Py::Boolean(s.held));
+        res.setItem("sticky", Py::Boolean(s.sticky));
+        res.setItem("flushesWhileHeld", Py::Long(s.flushesWhileHeld));
         res.setItem("failCapturesLeft", Py::Long(s.failCapturesLeft));
+        res.setItem("skipCapturesLeft", Py::Long(s.skipCapturesLeft));
         res.setItem("throwJobsLeft", Py::Long(s.throwJobsLeft));
         res.setItem("failKey", Py::String(s.failKey ? seamKeyName(s.failKey) : std::string()));
         Py::List captured;
@@ -563,6 +588,17 @@ static PyObject* sTransactionLogTestSeam(PyObject * /*self*/, PyObject *args, Py
             failed.append(Py::String(seamKeyName(k)));
         res.setItem("failed", failed);
         return Py::new_reference_to(res);
+    } PY_CATCH;
+}
+
+static PyObject* sTransactionLogFlushLiveLogs(PyObject * /*self*/, PyObject *args)
+{
+    double seconds = TransactionLog::flushAtExitSeconds;
+    if (!PyArg_ParseTuple(args, "|d", &seconds))
+        return nullptr;
+    try {
+        return Py::new_reference_to(
+            Py::Long(static_cast<long long>(TransactionLog::flushLiveLogs(seconds))));
     } PY_CATCH;
 }
 

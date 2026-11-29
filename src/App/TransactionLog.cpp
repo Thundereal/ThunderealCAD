@@ -502,9 +502,18 @@ void TransactionLog::dropUnrecorded()
 Base::PropertySink* TransactionLog::beginSnapshot(bool compose)
 {
     resolvePending();
-    // What the worker could not write is not recorded: the queue drained,
-    // so every copy posted so far has said.
-    flush();
+    // What the worker could not write is not recorded -- as far as it has
+    // said so far. No flush: the worker's queue may hold the last version's
+    // whole write (~48.7k entities for MiSTer_binary's first snapshot), and
+    // a snapshot waited for all of it on the main thread. Nothing here needs
+    // it written: a claimed part is resolved on the worker, from _hashById,
+    // when this version is written, after everything queued before it. A
+    // value whose write fails meanwhile -- or whose whole job throws -- is
+    // not held by then (writeValues), so that version fails as a whole
+    // ("claimed but not held": one transaction, rolled back; its row in the
+    // chain says the error) and the next snapshot, told by then, stores the
+    // value as a part (docs/TransactionLogJournal.md sec 23.3). Never a
+    // version written with an older value.
     dropUnrecorded();
     _misses.clear();
     _verify = DocumentParams::getTransactionLogVerify();
@@ -859,6 +868,21 @@ std::vector<std::pair<long, long>> TransactionLogCore::idRanges(const std::vecto
     return out;
 }
 
+namespace {
+/// The logs alive in the process (TransactionLogCore::liveLogs).
+struct LiveLogs
+{
+    std::mutex mutex;
+    std::set<TransactionLogCore*> logs;
+    bool registered = false;
+};
+LiveLogs& liveLogRegistry()
+{
+    static LiveLogs live;
+    return live;
+}
+} // namespace
+
 void TransactionLogCore::liveLogs(TransactionLogCore* core, bool add)
 {
     // A process may end with documents open -- a script, a test, a crash
@@ -867,27 +891,61 @@ void TransactionLogCore::liveLogs(TransactionLogCore* core, bool add)
     // 25.6). atexit handlers run before the destructors of statics
     // constructed earlier, which the libraries loaded before the first
     // log's are.
-    static std::mutex mutex;
-    static std::set<TransactionLogCore*> logs;
-    static bool registered = false;
+    LiveLogs& live = liveLogRegistry();
     std::vector<TransactionLogCore*> all;
     {
-        std::lock_guard<std::mutex> lock(mutex);
+        std::lock_guard<std::mutex> lock(live.mutex);
         if (core) {
             if (add)
-                logs.insert(core);
+                live.logs.insert(core);
             else
-                logs.erase(core);
-            if (add && !registered) {
-                registered = true;
+                live.logs.erase(core);
+            if (add && !live.registered) {
+                live.registered = true;
                 std::atexit([]() { liveLogs(nullptr, false); });
             }
             return;
         }
-        all.assign(logs.begin(), logs.end());
+        all.assign(live.logs.begin(), live.logs.end());
     }
     for (auto l : all)
         l->stopWorker();
+}
+
+size_t TransactionLogCore::flushLiveLogs(std::chrono::steady_clock::time_point deadline)
+{
+    LiveLogs& live = liveLogRegistry();
+    std::vector<TransactionLogCore*> all;
+    {
+        std::lock_guard<std::mutex> lock(live.mutex);
+        all.assign(live.logs.begin(), live.logs.end());
+    }
+    size_t left = 0;
+    for (auto l : all)
+        left += l->flushUntil(deadline);
+    return left;
+}
+
+size_t TransactionLog::flushLiveLogs(double seconds)
+{
+    // Before a process ends with documents open (MainCmd's exit(1) after
+    // its code raised, Application::destruct()): their TransientDirs stay
+    // for a recovery, which reads the log, and on Windows the exit handlers
+    // (liveLogs) run after every other thread is gone -- a queue left to
+    // them was dropped, committed transactions with it (2026-11-29: a
+    // FreeCADCmd -c whose code raised, the worker still busy: the recovery
+    // handed back the document as it was opened). Here the workers still
+    // live. Bounded: a process ending because something is broken (the
+    // store's file gone, a full disk) is not held up for ever.
+    const auto deadline = std::chrono::steady_clock::now()
+        + std::chrono::milliseconds(static_cast<int64_t>(std::max(0.0, seconds) * 1000));
+    const size_t left = TransactionLogCore::flushLiveLogs(deadline);
+    if (left)
+        Base::Console().Error("Transaction log: %zu write(s) still queued after %g s at the "
+                              "process's end; not written, and a recovery of this session will "
+                              "not have them\n",
+                              left, seconds);
+    return left;
 }
 
 void TransactionLogCore::stopWorker()
@@ -926,11 +984,35 @@ void TransactionLogCore::stopWorker()
         _worker.join();
 }
 
+namespace {
+// The hold seam (transactionLogSeamHold in TransactionLog.h): idle unless armed.
+std::atomic<bool> SeamHold {false};
+std::atomic<bool> SeamHoldSticky {false};
+std::atomic<int> SeamFlushesWhileHeld {0};
+
+/// A wait for a held worker that would never end: counted, and the worker
+/// released unless the hold is sticky. Under the log's mutex.
+void seamReleaseForFlush(std::condition_variable& wake, bool queued, bool stopping)
+{
+    if (SeamHold.load() && !SeamHoldSticky.load() && queued && !stopping) {
+        ++SeamFlushesWhileHeld;
+        SeamHold = false;
+        wake.notify_all();
+    }
+}
+} // namespace
+
 void TransactionLogCore::run()
 {
     std::unique_lock<std::mutex> lock(_mutex);
     for (;;) {
-        _wake.wait(lock, [this]() { return _stop || !_queue.empty(); });
+        // Held (a test's seam): the queue waits; the stop does not.
+        while (!(_stop || (!_queue.empty() && !SeamHold.load()))) {
+            if (SeamHold.load())
+                _wake.wait_for(lock, std::chrono::milliseconds(20));
+            else
+                _wake.wait(lock);
+        }
         if (_queue.empty()) {
             if (_stop)
                 return;
@@ -963,6 +1045,7 @@ namespace {
 std::atomic<int> SeamFailCaptures {0};
 std::atomic<int> SeamThrowJobs {0};
 std::atomic<int64_t> SeamFailKey {0};
+std::atomic<int> SeamSkipCaptures {0};
 std::mutex SeamKeysMutex;
 std::vector<int64_t> SeamCapturedKeys;
 std::vector<int64_t> SeamFailedKeys;
@@ -979,7 +1062,8 @@ bool seamTake(std::atomic<int>& counter)
 }
 
 /// A worker's capture of the value `key`: recorded while failures are
-/// armed, and failed when one is aimed at it (or at any value).
+/// armed, and failed when one is aimed at it (or at any value) and the
+/// captures to let through first are used up.
 bool seamFailCapture(int64_t key)
 {
     if (SeamFailCaptures.load() <= 0)
@@ -990,7 +1074,9 @@ bool seamFailCapture(int64_t key)
             SeamCapturedKeys.push_back(key);
     }
     const int64_t aim = SeamFailKey.load();
-    if ((aim != 0 && aim != key) || !seamTake(SeamFailCaptures))
+    if (aim != 0 && aim != key)
+        return false;
+    if (seamTake(SeamSkipCaptures) || !seamTake(SeamFailCaptures))
         return false;
     std::lock_guard<std::mutex> lock(SeamKeysMutex);
     SeamFailedKeys.push_back(key);
@@ -1014,7 +1100,7 @@ bool seamThrowJob(const std::vector<int64_t>& keys)
 }
 } // namespace
 
-void App::transactionLogSeamFailCaptures(int count, int64_t key, int throwJobs)
+void App::transactionLogSeamFailCaptures(int count, int64_t key, int throwJobs, int skip)
 {
     {
         std::lock_guard<std::mutex> lock(SeamKeysMutex);
@@ -1023,12 +1109,25 @@ void App::transactionLogSeamFailCaptures(int count, int64_t key, int throwJobs)
     }
     SeamFailKey = count > 0 || throwJobs > 0 ? key : 0;
     SeamThrowJobs = std::max(0, throwJobs);
+    SeamSkipCaptures = count > 0 ? std::max(0, skip) : 0;
     SeamFailCaptures = std::max(0, count);
 }
 
-TransactionLogSeam App::transactionLogSeam()
+void App::transactionLogSeamHold(bool hold, bool sticky)
+{
+    // A held worker looks again every 20 ms (run()), so a release needs no
+    // reach into each log's condition variable.
+    SeamHoldSticky = hold && sticky;
+    SeamHold = hold;
+}
+
+TransactionLogSeam App::transactionLogSeam(bool reset)
 {
     TransactionLogSeam s;
+    s.held = SeamHold.load();
+    s.sticky = SeamHoldSticky.load();
+    s.flushesWhileHeld = reset ? SeamFlushesWhileHeld.exchange(0) : SeamFlushesWhileHeld.load();
+    s.skipCapturesLeft = SeamSkipCaptures.load();
     s.failCapturesLeft = SeamFailCaptures.load();
     s.throwJobsLeft = SeamThrowJobs.load();
     s.failKey = SeamFailKey.load();
@@ -1096,9 +1195,28 @@ void TransactionLogCore::flush()
         if (Py_IsInitialized() && PyGILState_Check())
             unlocked = std::make_unique<Base::PyGILStateRelease>();
         std::unique_lock<std::mutex> lock(_mutex);
+        seamReleaseForFlush(_wake, !_queue.empty(), _stop);
         _done.wait(lock, [this]() { return (_queue.empty() || _stop) && !_running; });
     }
     releaseRetired();
+}
+
+size_t TransactionLogCore::flushUntil(std::chrono::steady_clock::time_point deadline)
+{
+    size_t left = 0;
+    {
+        // As flush(): never wait for the worker holding the GIL
+        std::unique_ptr<Base::PyGILStateRelease> unlocked;
+        if (Py_IsInitialized() && PyGILState_Check())
+            unlocked = std::make_unique<Base::PyGILStateRelease>();
+        std::unique_lock<std::mutex> lock(_mutex);
+        seamReleaseForFlush(_wake, !_queue.empty(), _stop);
+        const auto done = [this]() { return (_queue.empty() || _stop) && !_running; };
+        if (!_done.wait_until(lock, deadline, done))
+            left = _queue.size() + (_running ? 1 : 0);
+    }
+    releaseRetired();
+    return left;
 }
 
 bool TransactionLogCore::adoptEmbedded(const std::string& path, const std::string& folder)
@@ -3965,6 +4083,19 @@ void TransactionLog::writeTaskValues(std::vector<ValueTask>& tasks, std::vector<
             // The value never reached the log: not held by hash, and the
             // next snapshot stores it as a part (unrecorded on the main
             // thread, where _recorded lives).
+            //
+            // This erase -- with writeValues' own for a job that throws --
+            // is what makes a snapshot's claim by key safe without waiting
+            // for the queue (beginSnapshot): a claimed part carries no
+            // identity of the value it means (its Segment has the key alone,
+            // no hash, no sequence), and the version resolves it to whatever
+            // _hashById holds for the key when it is written, after every
+            // job queued before it. A key's last write in a job is its after
+            // value (the op's before comes first; a later commit's before is
+            // the earlier after, reused by hash). So a failed write is either
+            // followed by a good one that sets the key, or leaves it erased
+            // here: the claiming version then fails whole ("claimed but not
+            // held") and is never written with an older value.
             _c._hashById.erase(task.key);
             std::lock_guard<std::mutex> lock(_unrecordedMutex);
             _unrecorded.push_back(task.key);

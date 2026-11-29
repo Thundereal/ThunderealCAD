@@ -18,8 +18,12 @@ must not animate. This test opens the same window on purpose and wide: a
 command registered here pumps a nested QEventLoop for three seconds,
 invoked from a timer that waits for the document to carry LiveImport, so
 the tree's timer fires inside the guard however fast or slow the box is.
-Navigation animation is left ON: the import's own fit is how a user
-meets this.
+Navigation animation is turned ON, by this test itself: the import's own
+animated fit is the nested loop a user meets this in, and the GUI tests'
+profile turns the animation off for a test that has not set it
+(scripts/gui-test-profile.py, 2026-11-30). With the pin and nothing set
+here, the fit was instant, no loop ran, and the test failed on Windows
+("items before 18, after 18") while it passed on Linux and macOS by luck.
 
 The document is held live through Gui.setLiveImport around the import,
 the way a Python progressive importer holds it: the load's own claim on
@@ -308,6 +312,13 @@ def finish():
 
 def run():
     try:
+        # The animated fit is the nested loop this test is about: on, as a
+        # user has it by default. The profile has already run and set it off
+        # (it pins only a key the test has not set, and runs first); this
+        # write comes after and wins, and View3DSettings applies it to the
+        # views open now and to every view made after.
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").SetBool(
+            "UseNavigationAnimations", True)
         FreeCAD.ParamGet(
             "User parameter:BaseApp/Preferences/NotificationArea").SetBool(
             "NonIntrusiveNotificationsEnabled", False)
@@ -322,6 +333,9 @@ def run():
         state["doc"] = doc
         FreeCADGui.ActiveDocument = FreeCADGui.getDocument(doc.Name)
         note("platform " + QtWidgets.QApplication.platformName())
+        view = FreeCADGui.getDocument(doc.Name).ActiveView
+        check("the camera animates, as the import's fit needs",
+              bool(view.isAnimationEnabled()), view.isAnimationEnabled())
         # One object, so that the tree ticks over this document before
         # the import and connects it (see the module docstring).
         doc.addObject("App::DocumentObjectGroup", SEED)

@@ -303,6 +303,19 @@ def pad_leg(how):
                     "cursor": cursor.shape() if cursor is not None else None,
                     "report up": report_up(),
                 }
+                if cursor is None:
+                    # What TaskFeatureParameters::updateFailCursor decides
+                    # the stop sign by, read at the move it is missing at:
+                    # the left button down as Qt has it, and the Pad in
+                    # error. Missing 3 of 6 on Windows with the camera
+                    # animation off (dwin, 2026-11-30) and never with it on;
+                    # by reading nothing in that path looks at the
+                    # animation, so the run is to say which of these was
+                    # not so.
+                    buttons = QtWidgets.QApplication.mouseButtons()
+                    at_failure["left down"] = bool(buttons & Qt.LeftButton)
+                    at_failure["pad in error"] = not pad.isValid()
+                    at_failure["failures"] = failures.count
         pump(30)
         QtTest.QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, q)
         pump(250)   # past the pop's wait for the release's recompute

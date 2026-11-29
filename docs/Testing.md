@@ -1172,6 +1172,29 @@ reasons a test misses what the user sees; the pin also stands down under
 run.log: `gui-test-profile: camera animation off` (or "as the cloned
 profile has it", or "as the test's profile has it").
 
+The pin's claim -- no test passes without it and fails with it -- was
+proven on macOS (102 exposed scripts, both ways) and Linux (all 441, both
+ways), and BROKE on the third platform (dwin, Windows, 2026-11-30):
+live-import-nested-loop's nested loop IS the import's animated fit, and its
+docstring said the animation was "left ON" while the script set nothing --
+under the pin the fit was instant, no loop ran, and it failed 2 of 2; on
+Linux and macOS it passed both ways by the timing of the tree's tick. Two
+platforms passing is not the proof; a script that RELIES on the animation
+says so in its text and must set the key itself (the pin leaves a key a
+test sets alone: the profile runs first, the test's write comes after and
+wins, and View3DSettings applies it to the views open and to every view
+made after). To find the next one by reading: grep tests/gui for
+"animat" near "fit", "navigation animation", startAnimation, and for a
+wait described as the fit's; on 2026-11-30 that gave live-import-nested-loop
+(fixed: it sets the key and asserts the view animates), view-selection-point
+(sets it both ways itself), sketch-dimension-label-offset (waits the
+animation OUT, which the pin only helps) and clock-step and
+view-animation-background-timer (set it on themselves). drag-keeps-the-view
+failed 3 of 6 on Windows with the pin and passed 3 of 3 without; nothing in
+its stop-sign path reads the animation, and it now records what decided the
+missing cursor (the left button as Qt has it, the Pad's error) for the
+reruns to say.
+
 **Mesa's shader cache is shared by every run (2026-10-25).** The rest of
 the isolated configuration is per work directory, and the Mesa cache used
 to be too -- so a directory's first run had llvmpipe compile every bgfx

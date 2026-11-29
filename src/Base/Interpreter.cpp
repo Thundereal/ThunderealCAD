@@ -32,6 +32,7 @@
 
 #include "Interpreter.h"
 #include "Console.h"
+#include "CrashWatchdog.h"
 #include "ExceptionFactory.h"
 #include "FileInfo.h"
 #include "PyObjectBase.h"
@@ -730,6 +731,22 @@ int InterpreterSingleton::cleanup(void (*func)())
 
 void InterpreterSingleton::finalize()
 {
+    // Not after a crash (Windows; Base/CrashWatchdog.h). The handler's throw
+    // -- the SIGSEGV and SIGABRT arms throw, for the GUI's sake -- unwinds
+    // through CPython's own C frames when the fault was in code Python called,
+    // skipping its bookkeeping: the interpreter is left holding a GIL nobody
+    // will release, and PyEval_RestoreThread below waited for it for good
+    // (measured: every crash under FreeCADCmd hung here, CrashExit.py).
+    // What is knowingly skipped: Python's atexit handlers, the modules'
+    // teardown, objects' finalizers and what Python-level files still had
+    // buffered. Right for an interpreter a throw has torn, whose state none
+    // of those may rely on; what this process owes at exit is done before
+    // this, in Application::destruct -- the transaction logs flushed, the
+    // parameters saved, the documents let go -- and the system takes back
+    // the rest when the process ends.
+    if (CrashWatchdog::crashRecorded()) {
+        return;
+    }
     try {
         PyEval_RestoreThread(this->_global);
         cleanupModules();

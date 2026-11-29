@@ -182,6 +182,13 @@ target_link_options(fcviewer PRIVATE
     -sMIN_WEBGL_VERSION=2
     -sALLOW_MEMORY_GROWTH=1
     -sFETCH=1
+    # No IndexedDB behind emscripten_fetch: nothing here asks for its
+    # PERSIST_FILE/NO_DOWNLOAD modes (the blob store is our own, see
+    # startStoreProbe in main.cpp), and with it on, the runtime does not
+    # start until the library's own database has opened -- a store that
+    # never answers (a profile path past MAX_PATH, measured in Chrome)
+    # left the viewer at "Downloading data..." for good.
+    -sFETCH_SUPPORT_INDEXEDDB=0
     -lwebsocket.js
     -sSTACK_SIZE=1048576
     -sEXIT_RUNTIME=0

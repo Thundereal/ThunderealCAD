@@ -107,7 +107,12 @@ int main( int argc, char ** argv )
         std::string appName = App::Application::Config()["ExeName"];
         std::stringstream msg;
         msg << "While initializing " << appName << " the following exception occurred: '" << e.what() << "'\n\n";
-        msg << "Python is searching for its runtime files in the following directories:\n" << Py_EncodeLocale(Py_GetPath(),nullptr) << "\n\n";
+        // Python may not be up yet: an error before it starts -- a user folder
+        // that cannot be made (App::Application, getCustomPaths) -- crashed in
+        // Py_EncodeLocale here, and said nothing (2026-11-30)
+        if (Py_IsInitialized()) {
+            msg << "Python is searching for its runtime files in the following directories:\n" << Py_EncodeLocale(Py_GetPath(),nullptr) << "\n\n";
+        }
         msg << "Python version information:\n" << Py_GetVersion() << "\n";
         const char* pythonhome = getenv("PYTHONHOME");
         if ( pythonhome ) {

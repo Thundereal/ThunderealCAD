@@ -4177,20 +4177,30 @@ std::tuple<QString, QString, QString> getCustomPaths()
     QString userData = env.value(QStringLiteral("FREECAD_USER_DATA"));
     QString userTemp = env.value(QStringLiteral("FREECAD_USER_TEMP"));
 
-    auto toNativePath = [](QString& path) {
-        if (!path.isEmpty()) {
-            QDir dir(path);
-            if (dir.exists())
-                path = QDir::toNativeSeparators(dir.canonicalPath());
-            else
-                path.clear();
+    // A variable that is set says where the user's files are to be kept --
+    // FREECAD_USER_HOME above all is set to say "not my real profile". A
+    // folder it names that does not exist yet is made; one that cannot be
+    // made ends the start, the error naming the variable and the path. Until
+    // 2026-11-30 such a path was cleared without a word, and the run read and
+    // wrote the real profile: a typo, or a folder not made yet, was enough.
+    // An empty variable is "not set".
+    auto toNativePath = [](QString& path, const char* name) {
+        if (path.isEmpty()) {
+            return;
         }
+        if (!QDir(path).exists() && !QDir().mkpath(path)) {
+            FC_THROWM(Base::FileSystemError,
+                      name << " names " << QDir::toNativeSeparators(path).toStdString()
+                           << ", which does not exist and cannot be made: refusing to fall "
+                              "back to the default profile");
+        }
+        path = QDir::toNativeSeparators(QDir(path).canonicalPath());
     };
 
     // verify env. variables
-    toNativePath(userHome);
-    toNativePath(userData);
-    toNativePath(userTemp);
+    toNativePath(userHome, "FREECAD_USER_HOME");
+    toNativePath(userData, "FREECAD_USER_DATA");
+    toNativePath(userTemp, "FREECAD_USER_TEMP");
 
     // if FREECAD_USER_HOME is set but not FREECAD_USER_DATA
     if (!userHome.isEmpty() && userData.isEmpty()) {

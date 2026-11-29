@@ -268,12 +268,18 @@ int main( int argc, char ** argv )
         // Popup an own dialog box instead of that one of Windows
         QApplication app(argc,argv);
         QString appName = QString::fromUtf8(App::Application::Config()["ExeName"].c_str());
+        // Python may not be up yet: an error before it starts -- a user folder
+        // that cannot be made (App::Application, getCustomPaths) -- crashed in
+        // Py_EncodeLocale here, and said nothing (2026-11-30)
+        const QString pythonPath = Py_IsInitialized()
+            ? QString::fromUtf8(Py_EncodeLocale(Py_GetPath(), nullptr))
+            : QObject::tr("(Python was not started yet)");
         QString msg;
         msg = QObject::tr("While initializing %1 the following exception occurred: '%2'\n\n"
                           "Python is searching for its files in the following directories:\n%3\n\n"
                           "Python version information:\n%4\n")
                           .arg(appName, QString::fromUtf8(e.what()),
-                          QString::fromUtf8(Py_EncodeLocale(Py_GetPath(),nullptr)), QString::fromUtf8(Py_GetVersion()));
+                          pythonPath, QString::fromUtf8(Py_GetVersion()));
         const char* pythonhome = getenv("PYTHONHOME");
         if (pythonhome) {
             msg += QObject::tr("\nThe environment variable PYTHONHOME is set to '%1'.")

@@ -152,6 +152,11 @@ if(NOT WIN32)
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_sweep_test.sh
                      ${Python3_EXECUTABLE})
 endif()
+# The browser GUI tests' stale-viewer check (scripts/wasm-viewer-source.py),
+# on a git tree of its own: builds nothing, runs no browser
+add_test(NAME WasmViewerSource_tests_run
+         COMMAND ${Python3_EXECUTABLE}
+                 ${CMAKE_CURRENT_SOURCE_DIR}/scripts/wasm_viewer_source_test.py)
 # The guard's profile check, tested on a folder of the build tree: the run
 # that writes it must fail (WILL_FAIL), the one that does not must pass.
 add_executable(ProfileGuardSelfTest_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/src/ProfileGuardSelfTest.cpp)

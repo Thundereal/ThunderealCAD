@@ -42,6 +42,7 @@ import socket
 import http.server
 import json as jsonlib
 import os
+import runpy
 import shutil
 import subprocess
 import tempfile
@@ -75,6 +76,13 @@ TOKEN = "request-browser-invite"
 CLIENT = "request-browser"
 
 state = {"doc": None, "done": False, "run": None, "t0": clock(), "cut": None}
+
+
+def viewer_stale():
+    """The one FAIL line when the viewer in build/wasm was built from other
+    sources than the tree's (scripts/wasm-viewer-source.py), else None"""
+    path = os.path.join(REPO, "scripts", "wasm-viewer-source.py")
+    return runpy.run_path(path)["stale"](WASM)
 
 
 class Relay(threading.Thread):
@@ -211,6 +219,11 @@ def build():
     try:
         if not os.path.exists(os.path.join(WASM, "fcviewer.html")):
             skip("no built viewer at %s (ninja -C build/wasm)" % WASM)
+            return
+        stale = viewer_stale()
+        if stale:
+            note(stale)
+            finish()
             return
         if not os.path.exists(DRIVER):
             skip("no driver at %s" % DRIVER)

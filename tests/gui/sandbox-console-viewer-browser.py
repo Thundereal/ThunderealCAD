@@ -36,6 +36,7 @@ tests/gui/sandbox-console-browser.py:
 import http.server
 import json
 import os
+import runpy
 import platform
 import shutil
 import socket
@@ -75,6 +76,13 @@ state = {
     "maxClients": 0,
     "answered": set(),
 }
+
+
+def viewer_stale():
+    """The one FAIL line when the viewer in build/wasm was built from other
+    sources than the tree's (scripts/wasm-viewer-source.py), else None"""
+    path = os.path.join(REPO, "scripts", "wasm-viewer-source.py")
+    return runpy.run_path(path)["stale"](WASM)
 
 
 class Collector(http.server.BaseHTTPRequestHandler):
@@ -147,6 +155,11 @@ def build():
         why, node = missing()
         if why:
             note("SKIP the browser leg needs " + why)
+            finish()
+            return
+        stale = viewer_stale()
+        if stale:
+            note(stale)
             finish()
             return
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("AutoSaveTimeout", 0)

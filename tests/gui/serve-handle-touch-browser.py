@@ -43,6 +43,7 @@ import functools
 import http.server
 import json as jsonlib
 import os
+import runpy
 import subprocess
 import threading
 import time
@@ -84,6 +85,13 @@ CAMERA = "0.79,1.3,23.72,5,5,5,0,0"
 
 state = {"doc": None, "done": False, "run": None, "seen": 0, "samples": {},
          "radii": [], "t0": clock()}
+
+
+def viewer_stale():
+    """The one FAIL line when the viewer in build/wasm was built from other
+    sources than the tree's (scripts/wasm-viewer-source.py), else None"""
+    path = os.path.join(REPO, "scripts", "wasm-viewer-source.py")
+    return runpy.run_path(path)["stale"](WASM)
 
 
 def note(msg):
@@ -203,6 +211,11 @@ def build():
 
         if not os.path.exists(os.path.join(WASM, "fcviewer.html")):
             skip("no built viewer at %s" % WASM)
+            return
+        stale = viewer_stale()
+        if stale:
+            note(stale)
+            finish()
             return
         if not os.environ.get("PUPPETEER_PATH"):
             skip("PUPPETEER_PATH is unset (a puppeteer-core install)")

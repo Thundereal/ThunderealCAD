@@ -28,6 +28,7 @@ environment is the one tests/gui/sandbox-console-browser.py names:
 
 import json
 import os
+import runpy
 import shutil
 import socket
 import subprocess
@@ -57,6 +58,13 @@ RUN_WAIT_S = 600
 os.environ["FC_BGFX_VIEWER_BUILD"] = WASM
 
 state = {"done": False, "runs": [], "i": 0, "port": 0, "node": None}
+
+
+def viewer_stale():
+    """The one FAIL line when the viewer in build/wasm was built from other
+    sources than the tree's (scripts/wasm-viewer-source.py), else None"""
+    path = os.path.join(REPO, "scripts", "wasm-viewer-source.py")
+    return runpy.run_path(path)["stale"](WASM)
 
 
 def note(msg):
@@ -98,6 +106,11 @@ def build():
         why, node = missing()
         if why:
             note("SKIP the browser leg needs " + why)
+            finish()
+            return
+        stale = viewer_stale()
+        if stale:
+            note(stale)
             finish()
             return
         state["node"] = node

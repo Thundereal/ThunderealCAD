@@ -1325,6 +1325,30 @@ host shaderc the relwithdebinfo tree builds --
 
 It builds the web bundle into `build/wasm/web` as well, emptying it first.
 
+**A stale viewer fails, in one line (2026-11-30).** Three boxes in three days
+investigated a browser test's failure that was only an old `build/wasm`: the
+desktop build never rebuilds it. Now its build writes
+`build/wasm/fcviewer.source` -- the digest of what it was built from and the
+commit -- and every browser test compares that with the tree at its start
+(`scripts/wasm-viewer-source.py`, loaded in-process). The digest is of
+CONTENT over what the viewer compiles: `src/Gui/Renderer` (its sources, the
+web shell, the shaders) and the `bgfx` and `vg-renderer` trees, an edit not
+yet committed included, untracked files not. A viewer built from anything
+else ends the test on one line, the same on every box:
+
+    FAIL the WASM viewer in build/wasm is stale: built from <digest> at <commit>, the tree is at <digest>; rebuild it (cmake --build build/wasm)
+
+-- a FAIL, not a SKIP: the box has the tooling, and an old build is a reason
+to rebuild, not to skip. A viewer built before the record existed says it
+records no source. "No built viewer" is still a SKIP. `scripts/gui-test-suite.py`
+counts these apart: "N failed for a stale WASM viewer". So any renderer commit
+turns every browser test into that line until `build/wasm` is rebuilt, which
+is why a box with the browser tooling rebuilds it in its build chain, after
+the desktop build (whose `shaderc` it uses): `docs/DevEnvironment.md`, "The
+WASM viewer is part of the build". The rule itself is tested on a git tree of
+its own, building nothing: `WasmViewerSource_tests_run`
+(`tests/scripts/wasm_viewer_source_test.py`).
+
 `EDIT_REAL=1` (`CAMUP_REAL=1` for the other) moves it off headless
 swiftshader onto the WSLg desktop's real GPU; neither is judged by pixels, so
 either tier answers. `serve-edit-browser.py` is worth the trouble: it found

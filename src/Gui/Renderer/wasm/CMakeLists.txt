@@ -303,3 +303,22 @@ add_custom_command(TARGET fcviewer POST_BUILD
     COMMAND ${CMAKE_COMMAND} -DOUT=${CMAKE_BINARY_DIR}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/stamp.cmake
     COMMENT "Stamping fcviewer bundle")
+
+# What the viewer was built from (scripts/wasm-viewer-source.py): the digest
+# of the trees it compiles -- src/Gui/Renderer, bgfx and vg-renderer -- and
+# the commit, written after every build, the shaders and the UI included.
+# The browser GUI tests compare it with the tree and fail in one line on a
+# viewer the tree has moved past, instead of failing a claim only an older
+# viewer cannot meet (docs/Testing.md, "The browser tests").
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_custom_target(fcviewer_source ALL
+        COMMAND ${Python3_EXECUTABLE} ${FC_SRC}/../scripts/wasm-viewer-source.py
+                write ${CMAKE_BINARY_DIR}/fcviewer.source
+        COMMENT "fcviewer.source: what the viewer was built from"
+        VERBATIM)
+    add_dependencies(fcviewer_source fcviewer)
+else()
+    message(WARNING "No Python: fcviewer.source is not written, and the browser GUI tests "
+                    "will call this viewer stale")
+endif()

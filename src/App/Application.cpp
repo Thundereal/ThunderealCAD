@@ -2533,6 +2533,18 @@ void segmentation_fault_handler(int sig)
     // ten seconds on, by that signal, whatever the handler is doing.
     std::signal(SIGALRM, SIG_DFL);
     alarm(10);
+    // And SIGALRM let through: macOS's abort() blocks every signal but SIGABRT
+    // before it raises it, so a crash that comes through abort() -- most of a
+    // heap corruption's there, malloc's checks call it -- runs this handler
+    // with SIGALRM blocked and the alarm never ends it (mini, 2026-11-30: the
+    // hung handler ran past 30 s). glibc's abort() blocks nothing; this is a
+    // no-op on Linux. sigprocmask() is async-signal-safe. Nothing else here
+    // waits for a signal the same abort() blocks: the handler only writes and
+    // ends (_exit(), or raise() at the default on macOS)
+    sigset_t alarmOnly;
+    sigemptyset(&alarmOnly);
+    sigaddset(&alarmOnly, SIGALRM);
+    sigprocmask(SIG_UNBLOCK, &alarmOnly, nullptr);
     // The bound's test only (CrashHandlerBound): the handler stops here as
     // it would on a lock it cannot take, so that the alarm is seen to end it.
     // Set where the handlers are installed, from FC_TEST_CRASH_HANDLER_HANGS;

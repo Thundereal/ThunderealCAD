@@ -22,6 +22,7 @@
 
 #include "PreCompiled.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <cstring>
@@ -90,6 +91,36 @@ ParameterGrp::handle workerParams()
     return App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Workers");
 }
+
+/// Workers/MeshInWorker and MeshTimeout as last read, on the main thread
+/// (readMeshSettings), kept by an observer of the group. meshShape runs on
+/// worker threads -- a view's mesh levels, the pre-mesher, the scene server's
+/// level loop -- and read both from the parameters on every call there; the
+/// parameters are Xerces' DOM, not safe from two threads (a TechDraw
+/// projection crashed so, 2026-11-30). The defaults hold until the first read.
+std::atomic<bool> meshInWorkerSetting {true};
+std::atomic<double> meshTimeoutSetting {120.0};
+
+void readMeshSettingsNow()
+{
+    auto grp = workerParams();
+    meshInWorkerSetting = grp->GetBool("MeshInWorker", true);
+    meshTimeoutSetting = grp->GetFloat("MeshTimeout", 120.0);
+}
+
+/// Each change of the group read again, on the thread that made it -- the
+/// application's, where parameters are set
+class MeshSettingsObserver: public ParameterGrp::ObserverType
+{
+public:
+    void OnChange(Base::Subject<const char*>& /*caller*/, const char* reason) override
+    {
+        if (!reason || std::strcmp(reason, "MeshInWorker") == 0
+            || std::strcmp(reason, "MeshTimeout") == 0) {
+            readMeshSettingsNow();
+        }
+    }
+};
 
 // --- bytes
 
@@ -891,8 +922,19 @@ bool Part::meshInWorker()
     if (App::Application::GetARGC() == 0) {
         return false;
     }
-    return workerParams()->GetBool("MeshInWorker", true);
+    return meshInWorkerSetting.load();
 #endif
+}
+
+void Part::readMeshSettings()
+{
+    static ParameterGrp::handle grp;
+    static MeshSettingsObserver observer;
+    if (!grp) {
+        grp = workerParams();
+        grp->Attach(&observer);
+    }
+    readMeshSettingsNow();
 }
 
 bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& params,
@@ -934,7 +976,7 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
         }
     }
     const double written = now();
-    const double timeout = workerParams()->GetFloat("MeshTimeout", 120.0);
+    const double timeout = meshTimeoutSetting.load();
     App::ServiceWorkers::Reply reply = App::ServiceWorkers::call(Kind, "Part", o.s, timeout);
     const double replied = now();
     if (!reply.ok) {

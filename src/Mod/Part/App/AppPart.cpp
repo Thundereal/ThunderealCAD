@@ -214,6 +214,7 @@ PyObject* Part::PartExceptionOCCConstructionError;
 PyObject* Part::PartExceptionOCCDimensionError;
 
 #include "OCCTFork.h" // the fillet settings handed to the OCCT fork
+#include "MeshService.h"
 
 PyMOD_INIT_FUNC(Part)
 {
@@ -230,6 +231,10 @@ PyMOD_INIT_FUNC(Part)
         PyMOD_Return(nullptr);
     }
     Base::Console().Log("Module: Part\n");
+
+    // What meshShape needs of the parameters, read here on the main thread:
+    // it runs on worker threads, where no parameter is read (MeshService)
+    Part::readMeshSettings();
 
     // This is highly experimental and we should keep an eye on it
     // if we have mysterious crashes

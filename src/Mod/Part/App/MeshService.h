@@ -60,6 +60,11 @@ enum class MeshWhere
 /// Whether meshShape() meshes in a helper: MeshInWorker of
 /// Preferences/Workers (on; off in a build that runs no processes)
 PartExport bool meshInWorker();
+/** Workers/MeshInWorker and MeshTimeout read now, and again on each change of
+ * the group: on the main thread, when Part loads. meshShape, which runs on
+ * worker threads too, takes them from here and reads no parameter itself.
+ */
+PartExport void readMeshSettings();
 
 /** BRepMesh_IncrementalMesh(shape, params), in a helper or here.
  *

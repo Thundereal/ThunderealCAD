@@ -47,4 +47,5 @@ FreeCAD.__unit_test__ += [
     "SandboxModelDump",
     "UserPaths",
     "CrashHandlerBound",
+    "CrashExit",
 ]

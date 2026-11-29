@@ -53,6 +53,11 @@ public:
     /// its interpreter and its state are not to be trusted at exit.
     static bool crashRecorded();
 
+    /// The process ends after a crash (Application::destruct, once the
+    /// transaction logs are flushed): what it still does is given 10 s, then
+    /// it is ended with the crash's code. Nothing after a clean run.
+    static void exiting();
+
     /// Whether the dump is the watchdog's (it was started): a handler that
     /// used to write its own leaves it to the dumper.
     static bool writesTheDump();

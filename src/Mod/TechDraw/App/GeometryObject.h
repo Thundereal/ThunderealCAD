@@ -125,6 +125,9 @@ public:
     void setFocus(double f) { m_focus = f; }
     double getFocus() { return m_focus; }
     void setScrubCount(int count) { m_scrubCount = count; }
+    /// DrawUtil::crazyEdgesAllowed(), read on the main thread before
+    /// the projection's worker starts
+    void allowCrazyEdges(bool allow) { m_allowCrazyEdges = allow; }
 
 
     void pruneVertexGeom(Base::Vector3d center, double radius);
@@ -212,6 +215,7 @@ protected:
     double m_focus;
     bool m_usePolygonHLR;
     int m_scrubCount;
+    bool m_allowCrazyEdges = false;
     unsigned long m_stamp;
 };
 

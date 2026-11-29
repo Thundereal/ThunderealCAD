@@ -140,6 +140,10 @@ protected:
         double rotation;
         double scale;
         bool moveShape;
+        /// debugDetail() and Preferences::mattingStyle(), read on the main
+        /// thread: the worker reads no preference (ParameterWorkerScope)
+        bool debug = false;
+        int mattingStyle = 0;
     };
     static void makeDetailShape(const DetailParams &params);
 

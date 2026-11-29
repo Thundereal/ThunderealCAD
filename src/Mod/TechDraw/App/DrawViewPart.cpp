@@ -436,6 +436,8 @@ void DrawViewPart::buildGeometryObject(const Part::TopoShape& shape, const gp_Ax
     go->setFocus(Focus.getValue());
     go->usePolygonHLR(CoarseView.getValue());
     go->setScrubCount(ScrubCount.getValue());
+    // Here, not on the worker: no preference is read there (ParameterWorkerScope)
+    go->allowCrazyEdges(DrawUtil::crazyEdgesAllowed());
 
     if (CoarseView.getValue()) {
         //the polygon approximation HLR process runs quickly, so doesn't need to be in a
@@ -566,6 +568,8 @@ void DrawViewPart::onHlrFinished(GeometryObjectPtr geometryObject)
                 SmoothVisible.getValue(), SeamVisible.getValue());
         params.faces = faces;
         params.wireJoiner = UseWireJoiner.getValue();
+        params.newFaceFinder = newFaceFinder();
+        params.allowCrazyEdges = DrawUtil::crazyEdgesAllowed();
 
         auto work = [=]{
                 if (App::isShuttingDown()) {
@@ -915,7 +919,7 @@ void DrawViewPart::extractFaces(const ExtractFaceParams &params)
 
     if (params.wireJoiner) {
         findFacesJoined(params, goEdges);
-    } else if (newFaceFinder()) {
+    } else if (params.newFaceFinder) {
         findFacesNew(params, goEdges);
     } else {
         findFacesOld(params, goEdges);
@@ -982,7 +986,7 @@ void DrawViewPart::findFacesNew(const ExtractFaceParams &params,
 
             TechDraw::FacePtr f(std::make_shared<TechDraw::Face>());
             const TopoDS_Wire& wire = (*itWire);
-            f->wires.push_back(new TechDraw::Wire(wire));
+            f->wires.push_back(new TechDraw::Wire(wire, params.allowCrazyEdges));
             params.faces->push_back(f);
         }
     }
@@ -1083,10 +1087,10 @@ void DrawViewPart::findFacesJoined(const ExtractFaceParams &params,
             continue;   // a hole
         }
         TechDraw::FacePtr f(std::make_shared<TechDraw::Face>());
-        f->wires.push_back(new TechDraw::Wire(loops[i].wire));
+        f->wires.push_back(new TechDraw::Wire(loops[i].wire, params.allowCrazyEdges));
         for (const auto& hole : loops) {
             if (hole.parent == static_cast<int>(i)) {
-                f->wires.push_back(new TechDraw::Wire(hole.wire));
+                f->wires.push_back(new TechDraw::Wire(hole.wire, params.allowCrazyEdges));
             }
         }
         params.faces->push_back(f);
@@ -1211,7 +1215,7 @@ void DrawViewPart::findFacesOld(const ExtractFaceParams &params,
             //version 1: 1 wire/face - no voids in face
             TechDraw::FacePtr f(std::make_shared<TechDraw::Face>());
             const TopoDS_Wire& wire = (*itWire);
-            TechDraw::Wire* w = new TechDraw::Wire(wire);
+            TechDraw::Wire* w = new TechDraw::Wire(wire, params.allowCrazyEdges);
             f->wires.push_back(w);
             params.faces->push_back(f);
         }

@@ -618,6 +618,7 @@ void DrawViewSection::makeSectionCut(const Part::TopoShape &baseShape)
         params.history->tool = params.cuttingTool;
         m_cuttingTool = params.cuttingTool;
         params.trimAfterCut = TrimAfterCut.getValue();
+        params.debug = debugSection();
         params.failedSolids = failedSolids;
 
         auto work = [params, failure] {
@@ -668,11 +669,11 @@ void DrawViewSection::makeSectionCut(const Part::TopoShape &baseShape)
 
 void DrawViewSection::doSectionCut(const SectionParams &params)
 {
-    if (debugSection()) {
+    if (params.debug) {
         BRepTools::Write(params.baseShape.getShape(), "DVSCopy.brep");//debug
     }
 
-    if (debugSection()) {
+    if (params.debug) {
         BRepTools::Write(params.cuttingTool.getShape(), "DVSTool.brep");//debug
     }
 
@@ -724,7 +725,7 @@ void DrawViewSection::doSectionCut(const SectionParams &params)
 
     // cutPieces contains result of cutting each subshape in baseShape with tool
     *params.output = cutPieces;
-    if (debugSection()) {
+    if (params.debug) {
         BRepTools::Write(cutPieces, "DVSCutPieces1.brep");// debug
     }
 
@@ -750,7 +751,7 @@ void DrawViewSection::doSectionCut(const SectionParams &params)
             if (params.history) {
                 params.history->trim = mkCut2;
             }
-            if (debugSection()) {
+            if (params.debug) {
                 BRepTools::Write(*params.output, "DVSCutPieces2.brep");//debug
             }
         }

@@ -88,7 +88,11 @@ using DU = DrawUtil;
 
 GeometryObject::GeometryObject(const string& /*parent*/, TechDraw::DrawView* parentObj)
     : m_parent(parentObj), m_isoCount(0), m_isPersp(false), m_focus(100.0),
-      m_usePolygonHLR(false), m_scrubCount(0), m_stamp(nextStamp())
+      m_usePolygonHLR(false), m_scrubCount(0),
+      // Made on the main thread: what holds there now -- a scoped allowance
+      // (findShapeOutline(allowCrazyEdge=True)) or the preference -- is what
+      // its projection keeps, wherever it runs
+      m_allowCrazyEdges(DrawUtil::crazyEdgesAllowed()), m_stamp(nextStamp())
 {}
 
 //! a value no geometry has had yet: a reading made against an older one is stale,
@@ -922,11 +926,11 @@ void GeometryObject::addGeomFromCompound(TopoDS_Shape edgeCompound, edgeClass ca
         if (DU::isZeroEdge(edge)) {
             continue;
         }
-        if (DU::isCrazy(edge)) {
+        if (DU::isCrazy(edge, m_allowCrazyEdges)) {
             continue;
         }
 
-        base = BaseGeom::baseFactory(edge);
+        base = BaseGeom::baseFactory(edge, m_allowCrazyEdges);
         if (!base) {
             continue;
             //            throw Base::ValueError("GeometryObject::addGeomFromCompound - baseFactory failed");

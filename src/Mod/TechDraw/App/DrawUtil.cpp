@@ -1179,16 +1179,29 @@ bool DrawUtil::CrazyEdgeAllowance::active()
 }
 
 //check for crazy edge.  This is probably a geometry error of some sort.
+bool DrawUtil::crazyEdgesAllowed()
+{
+    return CrazyEdgeAllowance::active()
+        || Preferences::getPreferenceGroup("debug")->GetBool(
+            "allowCrazyEdge", TechDraw::TechDrawParams::defaultallowCrazyEdge());
+}
+
 bool DrawUtil::isCrazy(TopoDS_Edge e)
+{
+    return isCrazy(e, crazyEdgesAllowed());
+}
+
+bool DrawUtil::isCrazy(TopoDS_Edge e, bool allowed)
 {
 
     if (e.IsNull()) {
         return true;
     }
 
-    bool crazyOK = CrazyEdgeAllowance::active()
-        || Preferences::getPreferenceGroup("debug")->GetBool("allowCrazyEdge", TechDraw::TechDrawParams::defaultallowCrazyEdge());
-    if (crazyOK) {
+    // `allowed`, not the preference: this runs for every edge of a projection
+    // on its worker, and a preference read there crashed in Xerces
+    // (2026-11-30, GuiTechDrawDimensionEditEndsGroupEdit)
+    if (allowed) {
         return false;
     }
 

@@ -223,6 +223,12 @@ public:
     static App::Color pyTupleToColor(PyObject* pColor);
     static PyObject* colorToPyTuple(App::Color color);
     static bool isCrazy(TopoDS_Edge e);
+    /// isCrazy() with what crazyEdgesAllowed() said, for a worker thread,
+    /// which reads no preference
+    static bool isCrazy(TopoDS_Edge e, bool allowed);
+    /// Whether crazy edges are kept: a CrazyEdgeAllowance standing, or the
+    /// preference. On the main thread only
+    static bool crazyEdgesAllowed();
     /// While one of these is alive with allow=true, isCrazy() accepts
     /// every edge: the caller vouches for its geometry (a building's
     /// outline runs past the 10 m "crazy" limit legitimately).  The

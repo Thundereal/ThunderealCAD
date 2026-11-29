@@ -21,6 +21,13 @@
 # **************************************************************************
 
 #tests that do not require Gui
+
+import os
+
+# A parameter read on a projection's worker throws in these tests, rather than
+# being only logged (Base ParameterWorkerScope): such a read crashed in Xerces,
+# and the suite keeps the property once it holds
+os.environ.setdefault("FC_PARAM_WORKER_STRICT", "1")
 from TDTest.DrawHatchTest import DrawHatchTest  # noqa: F401
 from TDTest.ReferenceCentreTest import ReferenceCentreTest  # noqa: F401
 from TDTest.DrawViewAnnotationTest import DrawViewAnnotationTest  # noqa: F401

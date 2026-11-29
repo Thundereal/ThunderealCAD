@@ -105,11 +105,16 @@ Wire::Wire()
 }
 
 Wire::Wire(const TopoDS_Wire &w)
+    : Wire(w, DrawUtil::crazyEdgesAllowed())
+{
+}
+
+Wire::Wire(const TopoDS_Wire &w, bool allowCrazy)
 {
     TopExp_Explorer edges(w, TopAbs_EDGE);
     for (; edges.More(); edges.Next()) {
         const auto edge( TopoDS::Edge(edges.Current()) );
-        BaseGeomPtr bg = BaseGeom::baseFactory(edge);
+        BaseGeomPtr bg = BaseGeom::baseFactory(edge, allowCrazy);
         if (bg) {
             geoms.push_back(bg);
         }
@@ -462,11 +467,16 @@ std::string BaseGeom::geomTypeName()
 //! Convert 1 OCC edge into 1 BaseGeom (static factory method)
 BaseGeomPtr BaseGeom::baseFactory(TopoDS_Edge edge)
 {
+    return baseFactory(edge, DrawUtil::crazyEdgesAllowed());
+}
+
+BaseGeomPtr BaseGeom::baseFactory(TopoDS_Edge edge, bool allowCrazy)
+{
     if (edge.IsNull()) {
         Base::Console().Message("BG::baseFactory - input edge is NULL \n");
     }
     //weed out rubbish edges before making geometry
-    if (!validateEdge(edge)) {
+    if (!validateEdge(edge, allowCrazy)) {
         return nullptr;
     }
 
@@ -554,6 +564,11 @@ BaseGeomPtr BaseGeom::baseFactory(TopoDS_Edge edge)
 bool BaseGeom::validateEdge(TopoDS_Edge edge)
 {
     return !DrawUtil::isCrazy(edge);
+}
+
+bool BaseGeom::validateEdge(TopoDS_Edge edge, bool allowCrazy)
+{
+    return !DrawUtil::isCrazy(edge, allowCrazy);
 }
 
 TopoDS_Edge BaseGeom::completeEdge(const TopoDS_Edge &edge) {

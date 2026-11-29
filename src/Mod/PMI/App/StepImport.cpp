@@ -62,6 +62,8 @@
 #include <XCAFDimTolObjects_DatumObject.hxx>
 #include <XCAFDimTolObjects_DimensionObject.hxx>
 #include <XCAFDimTolObjects_GeomToleranceObject.hxx>
+
+#include "OcctPmiFields.h"
 #include <XCAFDoc_ClippingPlaneTool.hxx>
 #include <XCAFDoc_Datum.hxx>
 #include <XCAFDoc_DimTolTool.hxx>
@@ -2025,8 +2027,9 @@ private:
         k << "tolerance " << ch << " " << zone << " " << obj->GetValue() << " " << key(f);
         // What tells two frames of one value on one feature apart: a flatness
         // overall and per unit, at MMC and not
-        k << " " << int(obj->GetMaterialRequirementModifier()) << " " << int(obj->GetUnitBasis())
-          << " " << obj->GetUnitSize() << " " << obj->GetMaxValueModifier();
+        const OcctFields::Units units = OcctFields::units(obj);
+        k << " " << int(obj->GetMaterialRequirementModifier()) << " " << int(units.basis)
+          << " " << units.size << " " << obj->GetMaxValueModifier();
         for (auto m : obj->GetModifiers()) {
             k << " m" << int(m);
         }
@@ -2089,7 +2092,7 @@ private:
         if (obj->GetMaxValueModifier() > 0) {
             gt->MaxValue.setValue(obj->GetMaxValueModifier());
         }
-        switch (obj->GetUnitBasis()) {
+        switch (units.basis) {
             case XCAFDimTolObjects_GeomToleranceUnitBasis_Length:
                 gt->UnitBasis.setValue(long(GT::PerLength));
                 break;
@@ -2098,7 +2101,7 @@ private:
                 break;
             case XCAFDimTolObjects_GeomToleranceUnitBasis_Rectangle:
                 gt->UnitBasis.setValue(long(GT::PerRectangle));
-                gt->UnitSize2.setValue(obj->GetSecondUnitSize());
+                gt->UnitSize2.setValue(units.secondSize);
                 break;
             case XCAFDimTolObjects_GeomToleranceUnitBasis_Circle:
                 gt->UnitBasis.setValue(long(GT::PerCircle));
@@ -2106,8 +2109,8 @@ private:
             default:
                 break;
         }
-        if (obj->GetUnitBasis() != XCAFDimTolObjects_GeomToleranceUnitBasis_None) {
-            gt->UnitSize.setValue(obj->GetUnitSize());
+        if (units.basis != XCAFDimTolObjects_GeomToleranceUnitBasis_None) {
+            gt->UnitSize.setValue(units.size);
         }
         if (!comps.empty()) {
             auto drf = freecad_cast<DatumReferenceFrame*>(Api::frame(set(partOf(f.object)), comps));
@@ -2477,7 +2480,7 @@ private:
             if (!name.empty()) {
                 _placeholders.push_back(c);
                 _graphicNames[c] = name;
-                _graphicTypes[c] = text(x->GetPresentationType());
+                _graphicTypes[c] = text(OcctFields::presentationType(x));
             }
             return;
         }
@@ -2485,7 +2488,7 @@ private:
         gp_Trsf trsf;
         Part::TopoShape::convertTogpTrsf(obj->Placement.getValue().toMatrix(), trsf);
         _graphics.emplace_back(c, shape.Moved(TopLoc_Location(trsf)));
-        _graphicTypes[c] = text(x->GetPresentationType());
+        _graphicTypes[c] = text(OcctFields::presentationType(x));
         _lastObject = obj;
     }
 

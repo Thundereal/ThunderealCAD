@@ -64,6 +64,8 @@
 #include <XCAFDimTolObjects_DatumObject.hxx>
 #include <XCAFDimTolObjects_DimensionObject.hxx>
 #include <XCAFDimTolObjects_GeomToleranceObject.hxx>
+
+#include "OcctPmiFields.h"
 #include <XCAFDoc_Datum.hxx>
 #include <XCAFDoc.hxx>
 #include <XCAFDoc_DimTolTool.hxx>
@@ -885,7 +887,7 @@ private:
 
         // The file's graphic, written again: the kind the file named it
         if (!g.IsNull() && c->UseImported.getValue() && *c->ImportedGraphicType.getValue()) {
-            obj->SetPresentationType(ascii(c->ImportedGraphicType.getValue()));
+            OcctFields::setPresentationType(obj, ascii(c->ImportedGraphicType.getValue()));
         }
     }
 
@@ -1131,7 +1133,7 @@ private:
         _labels[d] = l;
         Handle(XCAFDoc_Datum) attr;
         l.FindAttribute(XCAFDoc_Datum::GetID(), attr);
-        Handle(XCAFDimTolObjects_DatumObject) obj = new XCAFDimTolObjects_DatumObject();
+        Handle(XCAFDimTolObjects_DatumObject) obj = OcctFields::newDatumObject();
         obj->SetName(ascii(d->Letter.getValue()));
         present(d, ex, obj);
         attr->SetObject(obj);
@@ -1188,7 +1190,7 @@ private:
         _labels[t] = l;
         Handle(XCAFDoc_Datum) attr;
         l.FindAttribute(XCAFDoc_Datum::GetID(), attr);
-        Handle(XCAFDimTolObjects_DatumObject) obj = new XCAFDimTolObjects_DatumObject();
+        Handle(XCAFDimTolObjects_DatumObject) obj = OcctFields::newDatumObject();
         obj->SetName(ascii(letter));
         obj->IsDatumTarget(true);
         obj->SetDatumTargetType(type);
@@ -1321,7 +1323,7 @@ private:
         Handle(XCAFDoc_GeomTolerance) attr;
         l.FindAttribute(XCAFDoc_GeomTolerance::GetID(), attr);
         Handle(XCAFDimTolObjects_GeomToleranceObject) obj =
-            new XCAFDimTolObjects_GeomToleranceObject();
+            OcctFields::newGeomToleranceObject();
         obj->SetType(type);
         switch (gt->ZoneShape.getValue()) {
             case GeometricTolerance::DiameterZone:
@@ -1370,7 +1372,7 @@ private:
                 XCAFDimTolObjects_GeomToleranceUnitBasis_Square,
                 XCAFDimTolObjects_GeomToleranceUnitBasis_Rectangle,
                 XCAFDimTolObjects_GeomToleranceUnitBasis_Circle};
-            obj->SetUnitBasis(bases[gt->UnitBasis.getValue()], gt->UnitSize.getValue(),
+            OcctFields::setUnits(obj, bases[gt->UnitBasis.getValue()], gt->UnitSize.getValue(),
                               gt->UnitBasis.getValue() == GeometricTolerance::PerRectangle
                                   ? gt->UnitSize2.getValue()
                                   : 0.0);
@@ -1404,7 +1406,7 @@ private:
                 TDF_Label dl = _tool->AddDatum();
                 Handle(XCAFDoc_Datum) dattr;
                 dl.FindAttribute(XCAFDoc_Datum::GetID(), dattr);
-                Handle(XCAFDimTolObjects_DatumObject) dobj = new XCAFDimTolObjects_DatumObject();
+                Handle(XCAFDimTolObjects_DatumObject) dobj = OcctFields::newDatumObject();
                 dobj->SetName(ascii(letter));
                 dobj->SetPosition(int(i) + 1);
                 for (auto& m : comps[i].modifiers) {
@@ -1541,7 +1543,7 @@ private:
         _labels[dim] = l;
         Handle(XCAFDoc_Dimension) attr;
         l.FindAttribute(XCAFDoc_Dimension::GetID(), attr);
-        Handle(XCAFDimTolObjects_DimensionObject) obj = new XCAFDimTolObjects_DimensionObject();
+        Handle(XCAFDimTolObjects_DimensionObject) obj = OcctFields::newDimensionObject();
         obj->SetType(type);
         double value = dim->Nominal.getValue();
         obj->SetValue(value);
@@ -1615,7 +1617,7 @@ private:
         _labels[n] = l;
         Handle(XCAFDoc_Dimension) attr;
         l.FindAttribute(XCAFDoc_Dimension::GetID(), attr);
-        Handle(XCAFDimTolObjects_DimensionObject) obj = new XCAFDimTolObjects_DimensionObject();
+        Handle(XCAFDimTolObjects_DimensionObject) obj = OcctFields::newDimensionObject();
         obj->SetType(shapes.IsEmpty() ? XCAFDimTolObjects_DimensionType_CommonLabel
                                       : XCAFDimTolObjects_DimensionType_DimensionPresentation);
         present(n, ex, obj);

@@ -85,6 +85,7 @@ install(TARGETS PMI DESTINATION ${CMAKE_INSTALL_LIBDIR})
 # where the OCCT libraries are upstream's (AppPMIStep.cpp, docs/GDandT.md)
 set(PMIStep_SRCS
   AppPMIStep.cpp
+  OcctPmiFields.h
   StepExport.cpp
   StepExport.h
   StepImport.cpp

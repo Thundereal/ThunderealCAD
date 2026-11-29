@@ -218,7 +218,7 @@ def run():
 def start():
     platform = QtGui.QGuiApplication.platformName()
     if platform != "offscreen":
-        note("NOT RUN: the platform is %r; this script moves the pointer and runs only with "
+        note("SKIP the platform is %r; this script moves the pointer and runs only with "
              "QT_QPA_PLATFORM=offscreen" % platform)
         finish()
         return

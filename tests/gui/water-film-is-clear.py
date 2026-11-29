@@ -22,6 +22,7 @@ is drawn with the water and without it:
   - the plate under the film is tinted under a fifth of that.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -106,7 +107,9 @@ def run():
         prefs = FreeCAD.ParamGet(VIEW)
         render = prefs.GetGroup("Render")
         prefs.SetInt("RenderCache", 3)
-        render.SetString("Type", "bgfx - OpenGL")
+        # macOS gives bgfx's OpenGL a 2.1 context, below the 3.1 its shaders
+        # need (the mini, 2026-11-30): there the backend is Metal, the default
+        render.SetString("Type", "bgfx - Metal" if sys.platform == "darwin" else "bgfx - OpenGL")
         for name in ("PBR", "WaterSurface", "WaterRefraction", "Volumetric"):
             render.SetBool(name, True)
         render.SetBool("WaterReflection", False)

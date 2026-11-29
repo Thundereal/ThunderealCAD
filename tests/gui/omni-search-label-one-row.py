@@ -152,7 +152,7 @@ def has_focus(widget):
 def start():
     platform = QtGui.QGuiApplication.platformName()
     if platform != "offscreen":
-        note("NOT RUN: the platform is %r; run with QT_QPA_PLATFORM=offscreen" % platform)
+        note("SKIP the platform is %r; run with QT_QPA_PLATFORM=offscreen" % platform)
         STEPS[:] = []
         return
     doc = FreeCAD.newDocument(DOC)

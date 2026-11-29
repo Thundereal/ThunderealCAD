@@ -348,7 +348,7 @@ def build():
     if platform == "offscreen":
         # its 800 x 800 screen leaves a view of 400 x 366: split, two cells of
         # 400 x 182, a panel in one is its title bar alone (entry 229)
-        note("NOT RUN: the platform is %r; this script lays panels over two views and runs "
+        note("SKIP the platform is %r; this script lays panels over two views and runs "
              "on the real screen" % platform)
         del steps[:]
         return

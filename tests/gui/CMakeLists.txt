@@ -607,6 +607,11 @@ fc_add_gui_test(GuiServeRequestBrowser_tests_run serve-request-browser.py
 # piecesDir()): through the control ops from the host's Python, no browser.
 fc_add_gui_test(GuiServeUploadPiecesFolder_tests_run serve-upload-pieces-folder.py
                 --timeout 240)
+# A file a browser uploads for a panel is kept where it lasts, by content, the
+# folder under a cap that refuses aloud (Gui/SceneWidgets.cpp, keepUpload):
+# through the control ops, no browser.
+fc_add_gui_test(GuiServeUploadKept_tests_run serve-upload-kept.py
+                --timeout 240)
 # A request sent to a document that keeps no log goes with the document and at
 # the quit, its file too, and is never listed under another document of the
 # same name (Gui/SceneRequests.cpp): through the control ops, no browser.

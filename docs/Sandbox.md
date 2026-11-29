@@ -8998,6 +8998,31 @@ hatch pattern.  (Since 2026-10-05 the cap is a setting, the preference
 larger than one message carries goes in pieces and the op names the
 upload: `docs/TransactionLogJournal.md` sec 32.36.)
 
+**Where uploads are kept (2026-11-30, the user's choice).** Until then the
+files landed in `<temp>/BrowserUploads` and nothing ever removed one, while
+a panel's field -- and a document saved with it -- named the file there,
+and the system's sweep of that folder (macOS, Linux) could take it from
+under them. Now `keepUpload()` keeps a file in a folder that lasts,
+**`<user data>/BrowserUploads/<16 hex of its SHA-256>/<the name given>`**:
+- the name the user gave shows in the path the panel and the property get;
+- the same bytes under the same name are the file kept already, and under
+  another name a second name of that file (a hard link, where the file
+  system makes one) -- the same bytes are one file;
+- **nothing is removed automatically**: a document may name any file there.
+  The bound is the folder's size, the preference `UploadsFolderMB` of
+  `BaseApp/Preferences/SceneShare`, **1024 MB unless set**. At the cap an
+  upload is refused (`UploadsFull`), nothing is written, and the browser's
+  reply and the host's Report view both say the folder, what it holds and
+  the cap. The single-upload ceiling is 1 GB as well, so whoever raises
+  `UploadLimitMB` toward it raises `UploadsFolderMB` beside it;
+- written beside its place and renamed into it, so another process of the
+  same account (the folder is the account's, shared) never finds it half
+  written; the cap is read off the folder on disk.
+Files already in `<temp>/BrowserUploads` from before are left where they
+are: documents that name them go on working as long as the system keeps
+them. The browserless test is `tests/gui/serve-upload-kept.py`
+(`GuiServeUploadKept`).
+
 **The proof, 2026-09-22:** `scripts/demo-filechooserpanel.py` (new -- a
 panel whose chooser is watched on `fileNameSelected`, reporting the path
 it was handed AND the size of that file on the host's own disk, because a

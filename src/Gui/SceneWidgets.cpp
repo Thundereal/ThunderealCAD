@@ -20,7 +20,10 @@
 
 #include "PreCompiled.h"
 
+#include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonDocument>
@@ -29,7 +32,10 @@
 #include <QLocale>
 #include <QTimer>
 
+#include <algorithm>
+#include <filesystem>
 #include <optional>
+#include <system_error>
 
 #include <App/Application.h>
 #include <App/DocumentObject.h>
@@ -37,6 +43,8 @@
 #include <App/ExpressionSecurityRuntime.h>
 #include <App/ObjectIdentifier.h>
 #include <App/PropertyExpressionEngine.h>
+#include <Base/Console.h>
+#include <Base/Parameter.h>
 #include <Base/Quantity.h>
 
 #include "BitmapFactory.h"
@@ -371,8 +379,12 @@ bool isToolBarModel(const QString& id)
         || id.startsWith(QLatin1String("action:"));
 }
 
-/// Where an uploaded file lands: one directory under the host's temp
-/// path, made on first use.
+/// Where an uploaded file is kept: <user data>/BrowserUploads, a folder that
+/// lasts, made on first use (2026-11-30, the user's choice). Until then it was
+/// under the temporary path and nothing ever removed a file from it -- while a
+/// panel's field, and a saved document after it, named the file there, and
+/// the system's sweep of that folder could take it from under them. Nothing
+/// is removed from it automatically: a document may name any file in it.
 ///
 /// The CLIENT never names it.  A path a browser could choose would be a
 /// write anywhere the serving user can write, which is the other half
@@ -380,9 +392,139 @@ bool isToolBarModel(const QString& id)
 /// screen (docs/Sandbox.md 7.22, 2026-09-22).
 QString uploadDir()
 {
-    const QString dir = QString::fromStdString(App::Application::getTempPath())
+    const QString dir = QString::fromStdString(App::Application::getUserAppDataDir())
         + QStringLiteral("BrowserUploads");
     return QDir().mkpath(dir) ? dir : QString();
+}
+
+std::filesystem::path toFsPath(const QString& path)
+{
+#ifdef _WIN32
+    return {path.toStdWString()};
+#else
+    return {path.toStdString()};
+#endif
+}
+
+/// The most the uploads folder holds: Preferences/SceneShare UploadsFolderMB,
+/// 1024 MB unless set (someone who raises UploadLimitMB toward its 1 GB
+/// ceiling raises this beside it)
+qint64 uploadsFolderCap()
+{
+    const long mb = App::GetApplication()
+                        .GetParameterGroupByPath("User parameter:BaseApp/Preferences/SceneShare")
+                        ->GetInt("UploadsFolderMB", 1024);
+    return qint64(std::max(1L, mb)) * 1024 * 1024;
+}
+
+/// What the uploads folder holds, by its files on disk -- every process's,
+/// since processes of one account share it
+qint64 folderBytes(const QString& dir)
+{
+    qint64 bytes = 0;
+    QDirIterator it(dir, QDir::Files | QDir::Hidden | QDir::NoSymLinks, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        it.next();
+        bytes += it.fileInfo().size();
+    }
+    return bytes;
+}
+
+/// Keep an uploaded file as `base` in the uploads folder, by its content:
+/// <folder>/<16 hex of its SHA-256>/<base>, so the user's name shows in the
+/// path and the same bytes are one file. The bytes are `bytes`, or the file
+/// at `source` (pieces, which the caller removes after). The kept path, or
+/// empty with `error` the reply.
+///   - the same content under the same name is the file kept already;
+///   - under another name, a second name of that file (a hard link), where
+///     the file system makes one;
+///   - new bytes must fit under uploadsFolderCap(): else refused, nothing
+///     written, said to the browser and in the Report view;
+///   - written beside the place and renamed into it, so another process of
+///     the account never finds it half written.
+QString keepUpload(const QString& base, const QByteArray* bytes, const QString& source,
+                   qint64 size, const QJsonValue& id, QJsonObject& error)
+{
+    namespace fs = std::filesystem;
+    const QString root = uploadDir();
+    if (root.isEmpty()) {
+        error = sceneControlError(id, "UploadFailed", QStringLiteral("no upload folder"));
+        return {};
+    }
+    QCryptographicHash hash(QCryptographicHash::Sha256);
+    if (bytes) {
+        hash.addData(*bytes);
+    }
+    else {
+        QFile in(source);
+        if (!in.open(QIODevice::ReadOnly) || !hash.addData(&in)) {
+            error = sceneControlError(id, "UploadFailed", QStringLiteral("the pieces could not be read"));
+            return {};
+        }
+    }
+    const QString key = QString::fromLatin1(hash.result().toHex().left(16));
+    const QDir dir(root + QLatin1Char('/') + key);
+    const QString path = dir.filePath(base);
+    const QFileInfo existing(path);
+    if (existing.isFile() && existing.size() == size) {
+        return path;
+    }
+    std::error_code ec;
+    if (dir.exists()) {
+        for (const QFileInfo& other : dir.entryInfoList(QDir::Files)) {
+            if (other.size() != size || other.fileName().endsWith(QLatin1String(".tmp"))) {
+                continue;
+            }
+            fs::create_hard_link(toFsPath(other.filePath()), toFsPath(path), ec);
+            if (!ec) {
+                return path;
+            }
+            break;
+        }
+    }
+    const qint64 held = folderBytes(root);
+    const qint64 cap = uploadsFolderCap();
+    if (held + size > cap) {
+        const QString why =
+            QStringLiteral("the uploads folder %1 holds %2 MB of the %3 MB it may "
+                           "(Preferences/SceneShare UploadsFolderMB); %4 (%5 MB) does not fit")
+                .arg(QDir::toNativeSeparators(root))
+                .arg(double(held) / (1024 * 1024), 0, 'f', 1)
+                .arg(cap / (1024 * 1024))
+                .arg(base)
+                .arg(double(size) / (1024 * 1024), 0, 'f', 1);
+        Base::Console().Error("A file sent from a browser was refused: %s\n", why.toUtf8().constData());
+        error = sceneControlError(id, "UploadsFull", why);
+        return {};
+    }
+    if (!QDir().mkpath(dir.path())) {
+        error = sceneControlError(id, "UploadFailed", QStringLiteral("no folder for the file"));
+        return {};
+    }
+    const QString temp = path + QStringLiteral(".%1.tmp").arg(QCoreApplication::applicationPid());
+    QFile::remove(temp);
+    bool written = false;
+    if (bytes) {
+        QFile out(temp);
+        written = out.open(QIODevice::WriteOnly) && out.write(*bytes) == bytes->size();
+        out.close();
+        written = written && out.error() == QFileDevice::NoError;
+    }
+    else {
+        written = QFile::rename(source, temp) || QFile::copy(source, temp);
+    }
+    if (written) {
+        fs::rename(toFsPath(temp), toFsPath(path), ec);
+        written = !ec;
+    }
+    if (!written) {
+        // a half-written file is worse than none: a panel would happily
+        // load it
+        QFile::remove(temp);
+        error = sceneControlError(id, "UploadFailed", QStringLiteral("the file could not be written"));
+        return {};
+    }
+    return path;
 }
 
 }  // namespace
@@ -686,14 +828,11 @@ void Gui::installSceneWidgetOps()
             qint64 size = 0;
             if (!SceneRequests::takeUpload(req, client, pieces, size, tooMuch))
                 return tooMuch;
-            const QString dir = uploadDir();
-            const QString path = dir.isEmpty() ? QString() : SceneRequests::uniquePath(dir, base);
-            const bool placed = !path.isEmpty()
-                && (QFile::rename(pieces, path) || QFile::copy(pieces, path));
+            QJsonObject failed;
+            const QString path = keepUpload(base, nullptr, pieces, size, id, failed);
             SceneRequests::doneWithUpload(pieces);
-            if (!placed)
-                return sceneControlError(id, "UploadFailed",
-                                         QStringLiteral("the pieces could not be moved"));
+            if (path.isEmpty())
+                return failed;
             QJsonObject reply = okReply(id);
             reply[QLatin1String("path")] = path;
             reply[QLatin1String("name")] = base;
@@ -703,22 +842,10 @@ void Gui::installSceneWidgetOps()
         QByteArray bytes;
         if (!SceneRequests::decode(req, bytes, tooMuch))
             return tooMuch;
-        const QString dir = uploadDir();
-        if (dir.isEmpty())
-            return sceneControlError(id, "UploadFailed",
-                                     QStringLiteral("no upload directory"));
-        const QString path = SceneRequests::uniquePath(dir, base);
-        QFile file(path);
-        if (!file.open(QIODevice::WriteOnly))
-            return sceneControlError(id, "UploadFailed", file.errorString());
-        const bool whole = file.write(bytes) == bytes.size();
-        file.close();
-        if (!whole) {
-            // a half-written file is worse than none: a panel would
-            // happily load it
-            file.remove();
-            return sceneControlError(id, "UploadFailed", QStringLiteral("short write"));
-        }
+        QJsonObject failed;
+        const QString path = keepUpload(base, &bytes, QString(), bytes.size(), id, failed);
+        if (path.isEmpty())
+            return failed;
         QJsonObject reply = okReply(id);
         reply[QLatin1String("path")] = path;
         reply[QLatin1String("name")] = base;

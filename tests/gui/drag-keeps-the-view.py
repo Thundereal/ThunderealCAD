@@ -221,10 +221,30 @@ class Failures:
     def __init__(self, name):
         self.name = name
         self.count = 0
+        # The stop sign as it stands right after the first failing
+        # recompute: TaskFeatureParameters::updateFailCursor sets it when
+        # that recompute returns, and the drag then writes the last working
+        # value back, whose recompute -- an interval later -- takes the sign
+        # down again. Read at the next move, it could already be gone (dwin,
+        # Windows, 1 run in 20: "'cursor': None ... 'pad in error': False").
+        # A zero-delay timer from here fires after the recompute's caller
+        # has returned and before the write-back's recompute.
+        self.seen = None
 
     def slotRecomputedObject(self, obj):
         if obj.Name == self.name and not obj.isValid():
             self.count += 1
+            if self.seen is None:
+                self.seen = {}
+                QtCore.QTimer.singleShot(0, lambda: self.look(obj))
+
+    def look(self, obj):
+        cursor = QtWidgets.QApplication.overrideCursor()
+        self.seen = {
+            "cursor": cursor.shape() if cursor is not None else None,
+            "left down": bool(QtWidgets.QApplication.mouseButtons() & Qt.LeftButton),
+            "pad in error": not obj.isValid(),
+        }
 
     def rest(self, before, seconds=4.0):
         """The pointer still on a failing value: wait for a recompute of it
@@ -297,13 +317,18 @@ def pad_leg(how):
             places.append(view_place())
             if at_failure is None and failures.count > before:
                 cursor = QtWidgets.QApplication.overrideCursor()
+                pump(2)  # the zero-delay read of Failures.look, if not yet
                 at_failure = {
                     "move": k,
                     "arrow": length_arrow_shown(),
-                    "cursor": cursor.shape() if cursor is not None else None,
+                    # at the failing recompute itself (Failures.seen), not
+                    # at this later move
+                    "cursor": (failures.seen or {}).get(
+                        "cursor", cursor.shape() if cursor is not None else None),
+                    "at the move": cursor.shape() if cursor is not None else None,
                     "report up": report_up(),
                 }
-                if cursor is None:
+                if at_failure["cursor"] is None:
                     # What TaskFeatureParameters::updateFailCursor decides
                     # the stop sign by, read at the move it is missing at:
                     # the left button down as Qt has it, and the Pad in
@@ -316,6 +341,7 @@ def pad_leg(how):
                     at_failure["left down"] = bool(buttons & Qt.LeftButton)
                     at_failure["pad in error"] = not pad.isValid()
                     at_failure["failures"] = failures.count
+                    at_failure["at the recompute"] = failures.seen
         pump(30)
         QtTest.QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, q)
         pump(250)   # past the pop's wait for the release's recompute

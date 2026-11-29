@@ -86,6 +86,17 @@ class Views:
         return None if b.isEmpty() else (b.getMin()[0], b.getMax()[0])
 
 
+def show_view(view):
+    """\\a view to the front of the MDI area, as a click on its tab does."""
+    from PySide import QtWidgets
+
+    mdi = FreeCADGui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    for sub in mdi.subWindowList():
+        if sub.isAncestorOf(view.graphicsView()):
+            mdi.setActiveSubWindow(sub)
+    settle(25)
+
+
 def hit(view, pt):
     info = view.getObjectInfo((int(pt[0]), int(pt[1])))
     return (info.get("Object"), info.get("SubName", "")) if info else None
@@ -167,6 +178,13 @@ def run():
 
         # B: exact passes per view, each right after the clip passes of
         # every view rebuilt the shared caches.
+        # v1 on screen first. On a short screen the three views are tabs and
+        # v1, behind v3's, was never laid out (198x300): its exact box then
+        # still held Neg (-1000, 1010), which v1 hides. A user never meets
+        # that box: the moment v1 is brought to the front it is (0, 1010),
+        # and Fit all frames Far and not Neg (2026-11-29, Windows 860x594).
+        # An off-screen view takes its own hides when it is shown.
+        show_view(v1)
         for rnd in range(2):
             clip_round()
             b1 = vb.box(v1, False)

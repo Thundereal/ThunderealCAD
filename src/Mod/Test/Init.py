@@ -46,4 +46,5 @@ FreeCAD.__unit_test__ += [
     "SandboxPyodide",
     "SandboxModelDump",
     "UserPaths",
+    "CrashExit",
 ]

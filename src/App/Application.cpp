@@ -2354,6 +2354,12 @@ static void freecadNewHandler ()
 namespace {
 
 #if defined(_MSC_VER)
+/// FC_CRASH_TEST_HANG=1: the crash handler hangs on purpose (CrashExit.py),
+/// as one whose stack walk stalls or whose faulting thread holds a lock it
+/// needs. Read ONCE, in Application::init: a handler must not read the
+/// environment, which allocates.
+bool crashTestHang = false;
+
 /** The Windows half of printBacktrace().
  *
  * Two deliberate departures from Base::StackWalker's defaults: no
@@ -2533,6 +2539,9 @@ void segmentation_fault_handler(int sig)
     _exit(1);
 #endif
 #else
+    if (crashTestHang) {
+        ::Sleep(INFINITE);
+    }
     // Re-arm first. signal() resets the disposition to SIG_DFL as the handler is
     // entered, so without this the handler is a one-shot: the first SIGSEGV of a
     // run is reported and every one after it bypasses this function entirely.
@@ -2639,6 +2648,10 @@ void Application::init(int argc, char ** argv)
         // if an unexpected crash occurs we can install a handler function to
         // write some additional information
 #if defined (_MSC_VER) // Microsoft compiler
+        {
+            const char* hang = std::getenv("FC_CRASH_TEST_HANG");
+            crashTestHang = hang && std::strcmp(hang, "1") == 0;
+        }
         std::signal(SIGSEGV,segmentation_fault_handler);
         std::signal(SIGABRT,segmentation_fault_handler);
         std::set_terminate(unhandled_exception_handler);

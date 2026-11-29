@@ -29,6 +29,7 @@ SET(Test_SRCS
     testmakeWireString.py
     TestPythonSyntax.py
     UserPaths.py
+    CrashHandlerBound.py
     SandboxPyodide.py
     SandboxGui.py
     SandboxWidgets.py

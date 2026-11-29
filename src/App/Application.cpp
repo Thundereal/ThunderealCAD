@@ -2322,6 +2322,7 @@ static void freecadNewHandler ()
 #endif
 
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -2488,14 +2489,59 @@ void writeRawBacktrace(const char* what)
     put("\n");
     void* frames[128];
     const int count = backtrace(frames, 128);
+    // The bare addresses first: backtrace_symbols_fd() names them through
+    // dladdr(), which takes the dynamic loader's lock, and a handler that
+    // stopped there once (a TestAssemblyWorkbench crash, 2026-11-29: the
+    // log ended at frame #17) left only the frames it had named. Written by
+    // hand, as snprintf() is not async-signal-safe
+    put("frames:");
+    for (int i = 0; i < count; ++i) {
+        char hex[2 + 2 * sizeof(void*) + 2];
+        auto value = reinterpret_cast<std::uintptr_t>(frames[i]);
+        char* end = hex + sizeof(hex);
+        char* at = end;
+        do {
+            *--at = "0123456789abcdef"[value & 0xf];
+            value >>= 4;
+        } while (value != 0 && at > hex + 2);
+        *--at = 'x';
+        *--at = '0';
+        put(" ");
+        ::write(STDERR_FILENO, at, static_cast<size_t>(end - at));
+    }
+    put("\n");
     backtrace_symbols_fd(frames, count, STDERR_FILENO);
     put("--- end of raw backtrace ---\n");
 }
 #endif
 
+#if defined(FC_OS_LINUX) || defined(FC_OS_MACOSX)
+// For CrashHandlerBound's hung handler alone (segmentation_fault_handler())
+static volatile std::sig_atomic_t crashHandlerTestHangs = 0;
+#endif
+
 void segmentation_fault_handler(int sig)
 {
 #if defined(FC_OS_LINUX) || defined(FC_OS_MACOSX)
+    // A bound on the whole handler, armed before anything else it does: a
+    // crash ends the process even when the handler cannot finish. It writes
+    // after a heap corruption -- the symbol lookup takes the loader's lock,
+    // printBacktrace() allocates -- and it has hung there, the process left
+    // running until whatever waited for it killed it (a TestAssemblyWorkbench
+    // crash sat to pytest-split's 1800 s limit, 2026-11-29). alarm() and
+    // signal() are async-signal-safe; at SIGALRM's default the process ends
+    // ten seconds on, by that signal, whatever the handler is doing.
+    std::signal(SIGALRM, SIG_DFL);
+    alarm(10);
+    // The bound's test only (CrashHandlerBound): the handler stops here as
+    // it would on a lock it cannot take, so that the alarm is seen to end it.
+    // Set where the handlers are installed, from FC_TEST_CRASH_HANDLER_HANGS;
+    // a flag, as getenv() is not async-signal-safe. It does nothing else
+    if (crashHandlerTestHangs) {
+        for (;;) {
+            pause();
+        }
+    }
     // Default the disposition first: this handler ends in abort(), which
     // raises SIGABRT, and a handler still installed for it would recurse
     // instead of dumping.
@@ -2653,6 +2699,9 @@ void Application::init(int argc, char ** argv)
         // breakpoint trap (core dumped)" and that was the whole record.
         std::signal(SIGABRT,segmentation_fault_handler);
         std::signal(SIGTRAP,segmentation_fault_handler);
+        // Read here, never in the handler (getenv() is not
+        // async-signal-safe): the bound's test, and nothing else
+        crashHandlerTestHangs = std::getenv("FC_TEST_CRASH_HANDLER_HANGS") ? 1 : 0;
 #if defined(HAVE_BACKTRACE_SYMBOLS)
         {
             // backtrace() loads libgcc on its first call, which allocates:

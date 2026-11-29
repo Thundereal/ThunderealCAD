@@ -68,6 +68,7 @@
 #include <App/PropertyAppearance.h>
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
+#include <Base/Parameter.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
 #include <Base/Sequencer.h>
 #include <Base/TimeInfo.h>
@@ -163,9 +164,21 @@ private:
         std::atomic<bool> streaming {false};
         std::atomic<bool> workerDone {false};
         Base::TimeInfo importStart;
+        // What the read needs of the preferences, read here: the worker reads
+        // no parameter -- they are Xerces' DOM, not safe from two threads
+        // (ParameterWorkerScope)
+        const bool withPMI = Import::ReaderStep::readPMI();
+        int batchStart = 0;
+        int batchFactor = 0;
+        {
+            Part::OCAF::ImportExportSettings settings;
+            batchStart = settings.getStreamBatchStart();
+            batchFactor = settings.getStreamBatchFactor();
+        }
         std::thread worker([&] {
+            ParameterWorkerScope scope("ImportStep");
             try {
-                Import::ReaderStep reader(file);
+                Import::ReaderStep reader(file, withPMI);
                 int roots = 0;
                 if (analyzer) {
                     Base::TimeInfo parseStart;
@@ -209,11 +222,10 @@ private:
                         }
                         return false;
                     };
-                    Part::OCAF::ImportExportSettings settings;
                     bool ok = true;
                     int first = 1;
-                    int batch = settings.getStreamBatchStart();
-                    const int growth = settings.getStreamBatchFactor();
+                    int batch = batchStart;
+                    const int growth = batchFactor;
                     const int units = components >= 2 ? components : roots;
                     std::vector<std::pair<TopoDS_Shape, int>> streamed;
                     if (components >= 2) {

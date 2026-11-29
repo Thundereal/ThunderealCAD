@@ -34,13 +34,15 @@ struct Paths
 // fluid, a point each 'interval' (s), 'most' points a path at most. With
 // no interval given (0), one that takes the fastest of the fluid half of
 // 'reach' a step. 'reach' is how far about a point the cells are asked,
-// mm: the solver's cell is the reach to give. A path ends where the tracer
+// mm: the solver's cell is the reach to give; 'farReach' where none is
+// that near, the cells far from the walls (0: none). A path ends where the tracer
 // leaves the fluid -- no cell is near -- or stands still. Empty when the
 // frame keeps no fluid inside or nothing in it moves.
 FluidExport Paths trace(const ArchivedFrame& frame,
                         const std::vector<float>& seeds,
                         double reach,
                         double interval,
-                        std::size_t most);
+                        std::size_t most,
+                        double farReach = 0.0);
 
 }  // namespace Fluid

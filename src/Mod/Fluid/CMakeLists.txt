@@ -28,6 +28,7 @@ SET(FluidIcons_SRCS
     Resources/icons/Fluid_AddOutlet.svg
     Resources/icons/Fluid_AddSlide.svg
     Resources/icons/Fluid_AddMovingWall.svg
+    Resources/icons/Fluid_AddFreeStream.svg
     Resources/icons/Fluid_AddForceMonitor.svg
     Resources/icons/Fluid_AddMonitor.svg
     Resources/icons/Fluid_AddPressureMonitor.svg
@@ -52,6 +53,7 @@ SET(FluidTests_SRCS
     FluidTests/Step.py
     FluidTests/Shedding.py
     FluidTests/Cavity.py
+    FluidTests/Sphere.py
     FluidTests/Mechanism.py
     FluidTests/TestOpenFoam.py
     FluidTests/TestSplish.py

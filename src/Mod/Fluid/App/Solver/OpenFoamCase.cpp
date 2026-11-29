@@ -367,6 +367,15 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     // the rest before it, and the solver's step followed them
     // (docs/FluidSimulation.md sec 14.13).
     const double cell = model.resolution;
+    // Far from the walls the cells may be coarser: the background mesh is
+    // of those, a power of two of the resolution, and the walls are cut
+    // down to the resolution that many levels on (docs/FluidSimulation.md
+    // sec 14.20); the openings and what the fluid slides along keep the
+    // background's
+    const int levels = model.farResolution > model.resolution
+        ? static_cast<int>(std::lround(std::log2(model.farResolution / model.resolution)))
+        : 0;
+    const double base = cell * std::ldexp(1.0, levels);
     const double about = 1.6;
     Model around = model;
     for (std::size_t i = 0; i < 3; ++i) {
@@ -374,7 +383,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             why = "the study has no space for the fluid: it has no size";
             return false;
         }
-        const long across = std::max(std::lround((high[i] - low[i]) / cell), 1L);
+        const long across = std::max(std::lround((high[i] - low[i]) / base), 1L);
         const double fitted = (high[i] - low[i]) / static_cast<double>(across);
         around.space.min[i] = low[i] - about * fitted;
         around.space.max[i] = high[i] + about * fitted;
@@ -384,7 +393,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     // Where the mesh is: a point of the fluid off every cell's face and
     // centre, and still inside
     bool found = false;
-    const auto points = sampled(model.domain, cell);
+    const auto points = sampled(model.domain, base);
     for (std::size_t k = 0; k < points.size() && !found; ++k) {
         const Vec3& p = points[(points.size() / 2 + k) % points.size()];
         // in a cell of the background mesh that is the fluid's all round
@@ -486,11 +495,13 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     }
     snappy << "}\ncastellatedMeshControls\n{\n"
               "    maxLocalCells 4000000;\n    maxGlobalCells 16000000;\n"
-              "    minRefinementCells 0;\n    nCellsBetweenLevels 2;\n    features ();\n"
+              "    minRefinementCells 0;\n    nCellsBetweenLevels "
+           << (levels > 0 ? 3 : 2) << ";\n    features ();\n"
               "    refinementSurfaces\n    {\n";
     for (const auto& patch : patches) {
-        snappy << "        " << patch.name << " { level (0 0); patchInfo { type "
-               << (patch.wall ? "wall" : "patch") << "; } }\n";
+        const int level = patch.wall ? levels : 0;
+        snappy << "        " << patch.name << " { level (" << level << " " << level
+               << "); patchInfo { type " << (patch.wall ? "wall" : "patch") << "; } }\n";
     }
     snappy << "    }\n    resolveFeatureAngle 30;\n    refinementRegions {}\n    locationInMesh "
            << vec(made.inside)

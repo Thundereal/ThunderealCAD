@@ -8,6 +8,7 @@
 import unittest
 
 from FluidTests.Cavity import Cavity
+from FluidTests.Sphere import Sphere
 from FluidTests.DamBreak import DamBreak, G
 from FluidTests.Pipe import Pipe
 from FluidTests.Shedding import Shedding
@@ -46,4 +47,8 @@ class TestOpenFoamShedding(Shedding, unittest.TestCase):
 
 
 class TestOpenFoamCavity(Cavity, unittest.TestCase):
+    BACKEND = "OpenFOAM"
+
+
+class TestOpenFoamSphere(Sphere, unittest.TestCase):
     BACKEND = "OpenFOAM"

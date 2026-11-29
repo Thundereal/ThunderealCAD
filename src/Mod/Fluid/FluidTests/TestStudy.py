@@ -934,3 +934,80 @@ class TestSteady(unittest.TestCase):
             self.assertEqual(study.buildModel()["Signature"], before)
         finally:
             shutil.rmtree(folder, ignore_errors=True)
+
+
+class TestFreeStream(unittest.TestCase):
+    """A sphere 10 mm across in a free stream along x at 2 mm/s
+    (docs/FluidSimulation.md sec 14.20): the study makes the box around it,
+    the stream in at the box's upstream face and out at its downstream one,
+    sliding along its sides."""
+
+    def setUp(self):
+        self.doc = App.newDocument("FluidFreeStream")
+        self.ball = self.doc.addObject("Part::Feature", "Ball")
+        self.ball.Shape = Part.makeSphere(5)
+        self.study = self.doc.addObject("Fluid::Study", "Study")
+        self.study.Analysis = "Steady flow"
+        self.study.Walls = [self.ball]
+        self.stream = FluidPlayback.addFreeStream(self.study, 2.0, App.Vector(1, 0, 0))
+        self.doc.recompute()
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+
+    def test_the_box_around_the_parts(self):
+        import math
+
+        model = self.study.buildModel()
+        # 5 sizes of the parts upstream, 15 down, 5 to each side
+        for got, want in zip(model["SpaceMin"], (-0.055, -0.055, -0.055)):
+            self.assertAlmostEqual(got, want, places=9)
+        for got, want in zip(model["SpaceMax"], (0.155, 0.055, 0.055)):
+            self.assertAlmostEqual(got, want, places=9)
+        box = 0.21 * 0.11 * 0.11
+        ball = 4.0 / 3.0 * math.pi * 0.005**3
+        self.assertAlmostEqual(model["Domain"]["Volume"] / (box - ball), 1.0, delta=1e-3)
+        (fed,) = model["Inlets"]
+        self.assertEqual(fed["Source"], "FreeStream")
+        for got, want in zip(fed["Direction"], (1.0, 0.0, 0.0)):
+            self.assertAlmostEqual(got, want, places=12)
+        self.assertAlmostEqual(fed["Speed"], 0.002, places=12)
+        (out,) = model["Outlets"]
+        self.assertEqual(out["Source"], "FreeStream")
+        walls, inlet, outlet = model["Domain"]["Areas"]
+        sides = model["Domain"]["Slides"]
+        self.assertAlmostEqual(inlet / 0.11**2, 1.0, delta=1e-6)
+        self.assertAlmostEqual(outlet / 0.11**2, 1.0, delta=1e-6)
+        self.assertAlmostEqual(sides / (4 * 0.21 * 0.11), 1.0, delta=1e-6)
+        self.assertAlmostEqual(walls / (math.pi * 0.01**2), 1.0, delta=5e-3)
+        # the ball's cells a twentieth of its size, the far ones eight times
+        self.assertAlmostEqual(model["Resolution"], 0.0005, places=12)
+        self.assertAlmostEqual(model["FarResolution"], 0.004, places=12)
+        self.stream.FarCell = 2.0
+        self.assertAlmostEqual(self.study.buildModel()["FarResolution"], 0.002, places=12)
+        # the Reynolds number is the stream's over the parts' size
+        self.assertAlmostEqual(fed["Reynolds"], 998.2 * 0.002 * 0.01 / 1.002e-3, delta=1e-6)
+
+    def test_what_a_free_stream_cannot_be(self):
+        self.stream.Direction = App.Vector(1, 1, 0)
+        with self.assertRaisesRegex(ValueError, "along x, y or z"):
+            self.study.buildModel()
+        self.stream.Direction = App.Vector(0, 0, -1)
+        model = self.study.buildModel()
+        self.assertAlmostEqual(model["Inlets"][0]["Direction"][2], -1.0, places=12)
+        # the box reaches further downstream: down z here
+        self.assertAlmostEqual(model["SpaceMin"][2], -0.155, places=9)
+        self.stream.Speed = 0
+        with self.assertRaisesRegex(ValueError, "has no speed"):
+            self.study.buildModel()
+        self.stream.Speed = 2
+        # the stream's openings are the box's: no others
+        outlet = self.doc.addObject("Fluid::Outlet", "Outlet")
+        outlet.Face = (self.ball, ["Face1"])
+        self.study.Group = self.study.Group + [outlet]
+        with self.assertRaisesRegex(ValueError, "openings of its own"):
+            self.study.buildModel()
+        self.study.Group = [self.stream]
+        self.study.Analysis = "Free surface"
+        with self.assertRaisesRegex(ValueError, "fills its space"):
+            self.study.buildModel()

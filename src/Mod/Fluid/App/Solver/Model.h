@@ -106,6 +106,10 @@ struct Inlet
     // the most that pressure could make, sqrt(2 p / density), for what
     // needs one before the run -- the solver's step, the layers at the walls
     double pressure = 0.0;
+    // m: when given, what the inlet is as wide as for its Reynolds number
+    // and its eddies -- a free stream's, the size of the parts in it (sec
+    // 14.20); else the face's
+    double length = 0.0;
 };
 
 // A flat face the fluid leaves through, held at one pressure.
@@ -206,6 +210,11 @@ struct Model
     // The size of what is to be resolved, m. A particle backend takes it as
     // its spacing, a mesh backend as its base cell.
     double resolution = 0.01;
+    // Of a fluid that fills its space: the size of its cells far from the
+    // walls, m, a mesh backend's base cell, the walls' cut down to
+    // resolution (docs/FluidSimulation.md sec 14.20). Not over resolution:
+    // all of that size.
+    double farResolution = 0.0;
     std::vector<Monitor> monitors;
 };
 

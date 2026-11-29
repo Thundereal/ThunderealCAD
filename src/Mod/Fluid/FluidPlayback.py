@@ -1565,6 +1565,21 @@ def addOutlet(study, part, face):
     return outlet
 
 
+def addFreeStream(study, speed, direction=None):
+    """The fluid streaming past the study's walls from far off, at that
+    speed (mm/s) along direction (one of the axes; x by default): the study
+    makes the box around them (docs/FluidSimulation.md sec 14.20). A study
+    of a free surface becomes one of a steady flow."""
+    stream = study.Document.addObject("Fluid::FreeStream", "FreeStream")
+    stream.Label = translate("Fluid", "Free stream")
+    stream.Speed = App.Units.Quantity(speed, "mm/s")
+    stream.Direction = direction if direction is not None else App.Vector(1, 0, 0)
+    if study.Analysis == "Free surface":
+        study.Analysis = "Steady flow"
+    study.Group = study.Group + [stream]
+    return stream
+
+
 def addMovingWall(study, part, face, speed, direction=None):
     """The face (by its name, 'Face2') of the part as one that moves along
     itself at that speed (mm/s), as a belt or a cavity's lid does: the fluid

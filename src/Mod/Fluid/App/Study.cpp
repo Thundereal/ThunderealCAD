@@ -703,16 +703,21 @@ Solver::Model Study::buildModel() const
     };
     std::vector<Taken> walls;
     std::vector<Taken> fluids;
+    // what comes in: the object that says so, the face, and what it
+    // gives -- an inlet's, or a free stream's
     struct Fed
     {
-        const Inlet* source;
+        const App::DocumentObject* source;
         Part::TopoShape face;
+        Solver::Inlet given;
+        bool reversed = false;
     };
     std::vector<Fed> inlets;
     struct Let
     {
-        const Outlet* source;
+        const App::DocumentObject* source;
         Part::TopoShape face;
+        double pressure = 0.0;  // Pa
     };
     std::vector<Let> outlets;
     struct Moved
@@ -721,6 +726,11 @@ Solver::Model Study::buildModel() const
         Part::TopoShape face;
     };
     std::vector<Moved> moving;
+    // a fluid streaming past the walls: the box the study makes about
+    // them, its sides the fluid slides along, and the walls' smallest side
+    const FreeStream* stream = nullptr;
+    std::vector<TopoDS_Shape> streamSides;
+    double streamSmallest = 0.0;
     // one fluid filling the space inside the walls: settled, or through time
     const bool steady = Analysis.getValue() != 0;
     model.analysis = analysisOf(Analysis.getValue());
@@ -841,7 +851,28 @@ Solver::Model Study::buildModel() const
                                                            "at more than nothing");
                     }
             }
-            inlets.push_back({inlet, face});
+            Solver::Inlet given;
+            given.speed = inlet->Velocity.getValue() * 1.0e-3;
+            given.material = {inlet->Density.getValue() * 1.0e9,
+                              inlet->Viscosity.getValue() * 1.0e3};
+            given.start = inlet->StartTime.getValue();
+            given.end = inlet->EndTime.getValue();
+            switch (inlet->Given.getValue()) {
+                case 1:
+                    given.by = Solver::InletBy::FlowRate;
+                    given.flowRate = inlet->FlowRate.getValue() * 1.0e-9;  // m^3/s
+                    break;
+                case 2:
+                    given.by = Solver::InletBy::Pressure;
+                    given.pressure = inlet->Pressure.getValue() * 1.0e3;  // Pa
+                    // the most it could make, for what needs a speed before
+                    // the run
+                    given.speed = std::sqrt(2.0 * given.pressure / given.material.density);
+                    break;
+                default:
+                    break;
+            }
+            inlets.push_back({inlet, face, given, inlet->Reversed.getValue()});
             space.Add(face.getBoundBox());
         }
         else if (auto* outlet = freecad_cast<Outlet*>(child)) {
@@ -851,14 +882,16 @@ Solver::Model Study::buildModel() const
                                                     "space: a free surface's fluid leaves "
                                                     "by the open sides of its space");
             }
+            // kPa, the document's unit
+            const double pressure = outlet->Pressure.getValue() * 1.0e3;
             Lid lid;
             if (lidOf(outlet, outlet->Face, lid)) {
                 walls.push_back({outlet, lid.solid, {}});
                 space.Add(lid.solid.getBoundBox());
-                outlets.push_back({outlet, lid.face});
+                outlets.push_back({outlet, lid.face, pressure});
             }
             else {
-                outlets.push_back({outlet, faceOf(outlet, outlet->Face)});
+                outlets.push_back({outlet, faceOf(outlet, outlet->Face), pressure});
             }
         }
         else if (auto* wall = freecad_cast<MovingWall*>(child)) {
@@ -873,6 +906,13 @@ Solver::Model Study::buildModel() const
                                                   "than nothing");
             }
             moving.push_back({wall, faceOf(wall, wall->Face)});
+        }
+        else if (auto* given = freecad_cast<FreeStream*>(child)) {
+            if (stream) {
+                FC_THROWM(Base::ValueError,
+                          given->getFullLabel() << " is a second free stream: a study has one");
+            }
+            stream = given;
         }
         else if (auto* monitor = freecad_cast<Monitor*>(child)) {
             if (monitor->Kind.getValue() == 2) {
@@ -900,6 +940,116 @@ Solver::Model Study::buildModel() const
                                                                     : Solver::MonitorKind::Height,
                                       {p.x * 1.0e-3, p.y * 1.0e-3, p.z * 1.0e-3}});
         }
+    }
+    if (stream) {
+        if (!steady) {
+            FC_THROWM(Base::ValueError,
+                      stream->getFullLabel() << " is of a study whose fluid fills its space: a "
+                                                "free surface's fluid is where it is put");
+        }
+        if (!inlets.empty() || !outlets.empty()) {
+            FC_THROWM(Base::ValueError,
+                      stream->getFullLabel() << "'s study has openings of its own: a free "
+                                                "stream comes in and leaves by the box it "
+                                                "makes");
+        }
+        Base::Vector3d way = stream->Direction.getValue();
+        if (!(way.Length() > 0.0)) {
+            FC_THROWM(Base::ValueError, stream->getFullLabel() << " has no direction");
+        }
+        way.Normalize();
+        int axis = -1;
+        for (int i = 0; i < 3; ++i) {
+            if (std::abs(way[i]) > 1.0 - 1.0e-9) {
+                axis = i;
+            }
+        }
+        if (axis < 0) {
+            FC_THROWM(Base::ValueError,
+                      stream->getFullLabel() << " streams along x, y or z only: the box it "
+                                                "makes has its faces square to the stream");
+        }
+        if (!(stream->Speed.getValue() > 0.0)) {
+            FC_THROWM(Base::ValueError,
+                      stream->getFullLabel() << " has no speed: the fluid streams at more "
+                                                "than nothing");
+        }
+        Base::BoundBox3d past;
+        for (const auto& wall : walls) {
+            past.Add(wall.shape.getBoundBox());
+        }
+        if (!past.IsValid()) {
+            FC_THROWM(Base::ValueError,
+                      stream->getFullLabel() << " has nothing to stream past: the study has no "
+                                                "walls");
+        }
+        const double size =
+            std::max({past.LengthX(), past.LengthY(), past.LengthZ()});
+        streamSmallest = std::min({past.LengthX(), past.LengthY(), past.LengthZ()});
+        const bool forward = way[axis] > 0.0;
+        double lo[3] = {past.MinX, past.MinY, past.MinZ};
+        double hi[3] = {past.MaxX, past.MaxY, past.MaxZ};
+        for (int i = 0; i < 3; ++i) {
+            const double before = i == axis ? stream->Upstream.getValue() : stream->Across.getValue();
+            const double after = i == axis ? stream->Downstream.getValue() : stream->Across.getValue();
+            lo[i] -= size * (i == axis && !forward ? after : before);
+            hi[i] += size * (i == axis && !forward ? before : after);
+        }
+        // the box as the inside of a shell a tenth of the walls' size thick:
+        // a wall like any other, its inner faces the openings and the sides
+        const double thick = 0.1 * size;
+        const TopoDS_Shape inner =
+            BRepPrimAPI_MakeBox(gp_Pnt(lo[0], lo[1], lo[2]), gp_Pnt(hi[0], hi[1], hi[2])).Shape();
+        const TopoDS_Shape outer =
+            BRepPrimAPI_MakeBox(gp_Pnt(lo[0] - thick, lo[1] - thick, lo[2] - thick),
+                                gp_Pnt(hi[0] + thick, hi[1] + thick, hi[2] + thick))
+                .Shape();
+        BRepAlgoAPI_Cut hollow(outer, inner);
+        if (!hollow.IsDone()) {
+            FC_THROWM(Base::RuntimeError, stream->getFullLabel() << "'s box could not be made");
+        }
+        const Part::TopoShape shell(hollow.Shape());
+        walls.push_back({stream, shell, {}});
+        space.Add(shell.getBoundBox());
+        const double upstream = forward ? lo[axis] : hi[axis];
+        const double downstream = forward ? hi[axis] : lo[axis];
+        Part::TopoShape in;
+        Part::TopoShape out;
+        for (TopExp_Explorer each(shell.getShape(), TopAbs_FACE); each.More(); each.Next()) {
+            Bnd_Box box;
+            BRepBndLib::AddOptimal(each.Current(), box, false, false);
+            double b[6];
+            box.Get(b[0], b[1], b[2], b[3], b[4], b[5]);
+            // the inner faces: within the box on every axis
+            bool within = true;
+            for (int i = 0; i < 3; ++i) {
+                within = within && b[i] > lo[i] - 1.0e-9 && b[3 + i] < hi[i] + 1.0e-9;
+            }
+            if (!within) {
+                continue;
+            }
+            const bool across = std::abs(b[3 + axis] - b[axis]) < 1.0e-9;
+            if (across && std::abs(b[axis] - upstream) < 1.0e-9) {
+                in = Part::TopoShape(each.Current());
+            }
+            else if (across && std::abs(b[axis] - downstream) < 1.0e-9) {
+                out = Part::TopoShape(each.Current());
+            }
+            else {
+                streamSides.push_back(each.Current());
+            }
+        }
+        if (in.isNull() || out.isNull() || streamSides.size() != 4) {
+            FC_THROWM(Base::RuntimeError,
+                      stream->getFullLabel() << "'s box has not the faces it was made with");
+        }
+        Solver::Inlet given;
+        given.speed = stream->Speed.getValue() * 1.0e-3;  // m/s
+        given.material = {stream->Density.getValue() * 1.0e9,
+                          stream->Viscosity.getValue() * 1.0e3};
+        given.length = size * 1.0e-3;
+        inlets.push_back({stream, in, given, false});
+        outlets.push_back({stream, out, 0.0});
     }
     if (steady) {
         if (inlets.empty() && moving.empty()) {
@@ -960,9 +1110,11 @@ Solver::Model Study::buildModel() const
         // The round faces as flat pieces a hundredth of the resolution off
         // them: a mesh is drawn onto these, and a pipe's pressure drop goes
         // with the fourth power of what they make its radius.
-        const auto deflectionOf = [this](double side) {
+        const auto deflectionOf = [this, stream, streamSmallest](double side) {
             const double asked = Resolution.getValue();
-            return std::max(0.01 * (asked > 0.0 ? asked : side / 20.0), 1.0e-4);
+            // of a free stream the walls' size, not the box's
+            const double by = stream ? streamSmallest : side;
+            return std::max(0.01 * (asked > 0.0 ? asked : by / 20.0), 1.0e-4);
         };
         std::vector<int> spaceOf(crossed.size(), -1);
         // and the space each moving wall's face is of: with no opening, the
@@ -987,6 +1139,7 @@ Solver::Model Study::buildModel() const
                 slid.push_back(face.getShape());
             }
         }
+        slid.insert(slid.end(), streamSides.begin(), streamSides.end());
         std::vector<bool> slidOnto(slid.size(), false);
         // The walls a force is asked of: the space's faces that are theirs
         // are marked with the wall's place over this, and given their
@@ -1083,6 +1236,11 @@ Solver::Model Study::buildModel() const
                 }
             }
             for (std::size_t k = 0; k < slid.size(); ++k) {
+                if (!slidOnto[k] && k >= Slides.getSubValues().size()) {
+                    FC_THROWM(Base::ValueError,
+                              stream->getFullLabel()
+                                  << "'s box side is no face of the space about the walls");
+                }
                 if (!slidOnto[k]) {
                     FC_THROWM(Base::ValueError,
                               "the fluid is to slide along "
@@ -1119,9 +1277,14 @@ Solver::Model Study::buildModel() const
     }
     double resolution = Resolution.getValue();  // mm
     if (resolution <= 0.0) {
-        resolution = smallest / 20.0;
+        // of a free stream the walls' own size: the box is far larger
+        resolution = (stream ? streamSmallest : smallest) / 20.0;
     }
     model.resolution = resolution * 1.0e-3;
+    if (stream) {
+        const double far = stream->FarCell.getValue();
+        model.farResolution = (far > 0.0 ? far : 8.0 * resolution) * 1.0e-3;
+    }
     const double accuracy = std::max(resolution * 0.25, 1.0e-3);
     for (const auto& wall : walls) {
         model.walls.emplace_back();
@@ -1170,7 +1333,7 @@ Solver::Model Study::buildModel() const
         }
     }
     for (const auto& fed : inlets) {
-        Solver::Inlet inlet;
+        Solver::Inlet inlet = fed.given;
         inlet.source = sourceOf(fed.source, getDocument());
         inlet.surface = meshOf(fed.face, accuracy);
         // Out of the solid the face is of: the way its triangles face
@@ -1186,15 +1349,10 @@ Solver::Model Study::buildModel() const
             FC_THROWM(Base::ValueError, fed.source->getFullLabel() << "'s face has no area");
         }
         out.Normalize();
-        if (fed.source->Reversed.getValue()) {
+        if (fed.reversed) {
             out = -out;
         }
         inlet.direction = {out.x, out.y, out.z};
-        inlet.speed = fed.source->Velocity.getValue() * 1.0e-3;
-        inlet.material = {fed.source->Density.getValue() * 1.0e9,
-                          fed.source->Viscosity.getValue() * 1.0e3};
-        inlet.start = fed.source->StartTime.getValue();
-        inlet.end = fed.source->EndTime.getValue();
         double area = 0.0;
         double slant = 0.0;
         Solver::Vec3 middle {};
@@ -1202,21 +1360,6 @@ Solver::Model Study::buildModel() const
             FC_THROWM(Base::ValueError,
                       fed.source->getFullLabel() << "'s face is not flat: the fluid comes "
                                                     "in through a flat face, square to it");
-        }
-        switch (fed.source->Given.getValue()) {
-            case 1:
-                inlet.by = Solver::InletBy::FlowRate;
-                inlet.flowRate = fed.source->FlowRate.getValue() * 1.0e-9;  // m^3/s
-                break;
-            case 2:
-                inlet.by = Solver::InletBy::Pressure;
-                inlet.pressure = fed.source->Pressure.getValue() * 1.0e3;  // Pa
-                // the most it could make, for what needs a speed before
-                // the run
-                inlet.speed = std::sqrt(2.0 * inlet.pressure / inlet.material.density);
-                break;
-            default:
-                break;
         }
         model.inlets.push_back(inlet);
     }
@@ -1255,8 +1398,7 @@ Solver::Model Study::buildModel() const
                       let.source->getFullLabel() << "'s face is not flat: the fluid leaves "
                                                     "through a flat face");
         }
-        // kPa, the document's unit
-        outlet.pressure = let.source->Pressure.getValue() * 1.0e3;
+        outlet.pressure = let.pressure;
         model.outlets.push_back(outlet);
     }
     for (const auto& wall : moving) {
@@ -1451,6 +1593,9 @@ Solver::Status Study::start(std::string& why)
     }
     run->index.signature = Solver::signature(run->model);
     run->index.spacing = run->model.resolution * 1000.0;
+    if (run->model.farResolution > run->model.resolution) {
+        run->index.farSpacing = run->model.farResolution * 1000.0;
+    }
     run->index.fed = !steadyRun && !run->model.inlets.empty();
     for (const auto& monitor : run->model.monitors) {
         run->index.monitors.push_back({monitor.source, monitor.kind});
@@ -1749,6 +1894,31 @@ Outlet::Outlet()
                       "The flat face the fluid leaves through");
     ADD_PROPERTY_TYPE(Pressure, (0.0), "Outlet", App::Prop_None,
                       "The pressure the face is held at, over the surroundings'");
+}
+
+// ============================== FreeStream ==============================
+
+PROPERTY_SOURCE(Fluid::FreeStream, App::DocumentObject)
+
+FreeStream::FreeStream()
+{
+    ADD_PROPERTY_TYPE(Direction, (Base::Vector3d(1.0, 0.0, 0.0)), "FreeStream", App::Prop_None,
+                      "Which way the fluid streams: along x, y or z, either way");
+    ADD_PROPERTY_TYPE(Speed, (0.0), "FreeStream", App::Prop_None,
+                      "How fast the fluid streams, far from the walls");
+    ADD_PROPERTY_TYPE(Density, (998.2e-9), "FreeStream", App::Prop_None, "The fluid's density");
+    ADD_PROPERTY_TYPE(Viscosity, (1.002e-6), "FreeStream", App::Prop_None,
+                      "The fluid's dynamic viscosity");
+    ADD_PROPERTY_TYPE(Upstream, (5.0), "FreeStream", App::Prop_None,
+                      "How far the box reaches upstream of the walls, in their size");
+    ADD_PROPERTY_TYPE(Downstream, (15.0), "FreeStream", App::Prop_None,
+                      "How far the box reaches downstream of the walls, in their size: "
+                      "the wake has to leave it");
+    ADD_PROPERTY_TYPE(Across, (5.0), "FreeStream", App::Prop_None,
+                      "How far the box reaches to each side of the walls, in their size");
+    ADD_PROPERTY_TYPE(FarCell, (0.0), "FreeStream", App::Prop_None,
+                      "How large the cells far from the walls are; 0: eight times the "
+                      "resolution, the walls' cells");
 }
 
 // ============================== MovingWall ==============================

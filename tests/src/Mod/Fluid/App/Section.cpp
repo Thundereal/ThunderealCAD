@@ -109,3 +109,17 @@ TEST(FluidSection, aSlantedCutAndOnesThatFindNothing)
     bare.inside.clear();
     EXPECT_TRUE(Fluid::cut(bare, {0.0, 0.0, 2.0}, {0.0, 0.0, 1.0}, 0.5, 1.0).points.empty());
 }
+
+TEST(FluidSection, throughCellsCoarserThanTheReach)
+{
+    // the box's 1 mm cells asked within a quarter of a mm: few grid points
+    // have a centre that near, and the cut has holes; asked again within
+    // the far cells' reach where they have none, it is whole, as a free
+    // stream's far cells are (docs/FluidSimulation.md sec 14.20)
+    const auto frame = boxOfFlow();
+    const auto whole = Fluid::cut(frame, {0.0, 0.0, 2.0}, {0.0, 0.0, 1.0}, 0.5, 1.0);
+    const auto blind = Fluid::cut(frame, {0.0, 0.0, 2.0}, {0.0, 0.0, 1.0}, 0.5, 0.25);
+    EXPECT_LT(blind.pressures.size(), whole.pressures.size() / 2);
+    const auto seen = Fluid::cut(frame, {0.0, 0.0, 2.0}, {0.0, 0.0, 1.0}, 0.5, 0.25, 1.0);
+    EXPECT_EQ(seen.pressures.size(), whole.pressures.size());
+}

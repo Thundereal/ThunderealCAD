@@ -3081,3 +3081,71 @@ now names a vertex for "not a face"; `TestOpenFoamPipe.test_openings_picked_by_t
 Open: an opening found with nothing picked (every open rim of the walls
 closed, the user saying which is the inlet); a rim of several parts'
 edges; a lid drawn in the 3D view.
+
+### 14.20 F2 step 1: a free stream past the parts (2026-11-29)
+
+F2's external domain (sec 6): the fluid streaming past parts from far
+off rather than filling the space inside them.
+
+- **`Fluid::FreeStream`**, a child of a study of a fluid that fills its
+  space: `Direction` (one of the axes, either way: the box's faces are
+  square to the stream), `Speed`, `Density`, `Viscosity`, and how far the
+  box reaches from the walls in their size -- `Upstream` 5, `Downstream`
+  15, `Across` 5 -- and `FarCell`, the cells far off (0: eight times the
+  resolution). The command "Free Stream"; `FluidPlayback.addFreeStream`.
+- **The box is a wall like any other** (`Study::buildModel`): a shell a
+  tenth of the walls' size thick about the box, added to the walls, so
+  that the space finder of sec 14.3 finds the box less the parts as the
+  closed space inside. The shell's inner face upstream is an inlet at the
+  stream's speed, the one downstream an outlet at the surroundings'
+  pressure, the four others faces the fluid slides along (sec 14.11).
+  Refused: another inlet or outlet in the study, a direction off the
+  axes, no speed, no walls, a free surface.
+- **Its size**: the walls' -- the inlet's `length` (new in the model) is
+  the walls' greatest size, so the Reynolds number and the eddies that
+  come in are of the parts, not of the box's face; the resolution left to
+  the study and the pieces the round faces are cut into are of the walls'
+  smallest side, not the box's.
+- **Cells coarse far off** (`Model::farResolution`): the background mesh
+  of those, a power of two of the resolution, and the walls -- all the
+  patches the fluid holds to -- cut down to the resolution that many
+  levels on (`level (n n)`), the openings and the slid faces left at the
+  background's; `nCellsBetweenLevels 3`. In the signature when used.
+- **The far cells in what is drawn**: a cut's and a tracer's value is of
+  the cell centres about a point within the walls' cell; far off there
+  are none that near, and the cut came out as squares about each far
+  cell's centre, the tracers stopped where they were let go.
+  `CellLookup` asks the walls' cells first and, where fewer than four are
+  near, the far cells' (`ResultsIndex::farSpacing` keeps their size).
+
+Measured: a ball 10 mm across, water-like (nu 1e-6), its drag
+coefficient against Schiller and Naumann's 24/Re (1 + 0.15 Re^0.687)
+(the form as in arXiv 1506.00478 and 1012.5205; the fuller Clift-Gauvin
+correlation differs by 0.002 at Re 100 and is quoted within some 6% of
+measurements, arXiv 2308.05272):
+
+| Reynolds | At the ball / far | Cells | Cd | Over S-N | Steps, run |
+|---|---|---|---|---|---|
+| 100 | 0.5 / 4 mm | 47805 | 1.1185 | +2.5% | 223, 9 s |
+| 100 | 0.25 / 2 mm | 333035 | 1.1064 | +1.3% | 209, 60 s |
+| 20 | 0.5 / 4 mm | 47805 | 2.7401 | +5.0% | 175, 8 s |
+| 20 | 0.25 / 2 mm | 333035 | 2.7530 | +5.5% | 170, 56 s |
+| 20 | 0.5 / 4 mm, Across and Upstream 10 | 182821 | 2.7113 | +3.9% | 178, 28 s |
+
+At 100 finer cells move it towards the fit; at 20 they do not, and a box
+twice as wide takes 1% off -- a slow flow feels its sides further off.
+The 4% left at 20 is inside the fit's own scatter; it was not chased.
+
+Tests: `OpenFoamCase.cellsCoarseFarFromTheWalls`, `FluidModel.aSteadyFlowsParts`
+(the signature), `FluidTracers.throughCellsCoarserThanTheReach`,
+`FluidSection.throughCellsCoarserThanTheReach`; `TestFreeStream` (the box,
+its faces' areas, the volume less the ball, the inlet's way and speed,
+the resolutions, the Reynolds number; what cannot be);
+`TestOpenFoamSphere.test_a_spheres_drag_is_schiller_and_naumanns` (Re 100,
+5%, settled, the stream in and out over the box's whole face).
+
+Open: a stream off the axes (the box's sides would be part inlet, part
+outlet); the drag coefficient worked out by the study; a cylinder's drag
+and shedding in a free stream (sec 14.11 had it in a channel); a box
+sized from the Reynolds number; the faces of the box not drawn in the
+view (only a cut shows inside).

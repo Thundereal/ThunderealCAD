@@ -673,12 +673,35 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     for (std::size_t i = 0; i < model.inlets.size(); ++i) {
         const Inlet& inlet = model.inlets[i];
         const std::string name = openingName(model, i);
-        velocity += "    " + name + " { type fixedValue; value uniform "
-            + vec({inlet.direction[0] * inlet.speed,
-                   inlet.direction[1] * inlet.speed,
-                   inlet.direction[2] * inlet.speed})
-            + "; }\n";
-        pressure += "    " + name + " { type zeroGradient; }\n";
+        switch (inlet.by) {
+            case InletBy::FlowRate:
+                // what comes in held, over whatever area the mesh gives
+                // the face; the speed the same all over it
+                velocity += "    " + name
+                    + " { type flowRateInletVelocity; volumetricFlowRate "
+                    + num(inlet.flowRate)
+                    + "; extrapolateProfile false; value uniform (0 0 0); }\n";
+                pressure += "    " + name + " { type zeroGradient; }\n";
+                break;
+            case InletBy::Pressure: {
+                // the total pressure held: what comes in is what the flow
+                // lets in, square to the face
+                const std::string held = num(inlet.pressure / liquid.density);
+                velocity += "    " + name
+                    + " { type pressureInletVelocity; value uniform (0 0 0); }\n";
+                pressure += "    " + name + " { type totalPressure; p0 uniform " + held
+                    + "; value uniform " + held + "; }\n";
+                break;
+            }
+            case InletBy::Speed:
+                velocity += "    " + name + " { type fixedValue; value uniform "
+                    + vec({inlet.direction[0] * inlet.speed,
+                           inlet.direction[1] * inlet.speed,
+                           inlet.direction[2] * inlet.speed})
+                    + "; }\n";
+                pressure += "    " + name + " { type zeroGradient; }\n";
+                break;
+        }
     }
     for (std::size_t j = 0; j < model.outlets.size(); ++j) {
         const std::string name = openingName(model, model.inlets.size() + j);
@@ -721,6 +744,19 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         std::string nut = start("nut", "[0 2 -1 0 0 0 0]", "0");
         for (std::size_t i = 0; i < model.inlets.size(); ++i) {
             const std::string name = openingName(model, i);
+            if (model.inlets[i].by == InletBy::Pressure) {
+                // no speed is given: the same share of the one the solver
+                // finds there, in eddies the same share of the width
+                k += "    " + name
+                    + " { type turbulentIntensityKineticEnergyInlet; intensity 0.05; value "
+                      "uniform "
+                    + num(eddyEnergy(model.inlets[i])) + "; }\n";
+                omega += "    " + name + " { type turbulentMixingLengthFrequencyInlet; mixingLength "
+                    + num(0.07 * widthOf(model, i)) + "; value uniform " + num(eddyRate(model, i))
+                    + "; }\n";
+                nut += "    " + name + " { type calculated; value uniform 0; }\n";
+                continue;
+            }
             k += "    " + name + " { type fixedValue; value uniform "
                 + num(eddyEnergy(model.inlets[i])) + "; }\n";
             omega += "    " + name + " { type fixedValue; value uniform "
@@ -1320,6 +1356,15 @@ Fluid::Solver::OpenFoam::Residuals Fluid::Solver::OpenFoam::residualMarks(const 
     }
     if (model.turbulence == Turbulence::KOmegaSST) {
         return {{"U", "p", "k", "omega"}, {1.0e-6, 1.0e-5, 1.0e-6, 1.0e-6}};
+    }
+    // An inlet held at a pressure keeps its U residual swinging, 3e-7 to
+    // 3e-6 on the laminar pipe, while what comes in stood still to 1e-8 of
+    // itself from step 200 (docs/FluidSimulation.md sec 14.18): its U is
+    // held to the turbulent flows' mark, which the pipe met at step 153
+    for (const auto& inlet : model.inlets) {
+        if (inlet.by == InletBy::Pressure) {
+            return {{"U", "p"}, {1.0e-6, 1.0e-7}};
+        }
     }
     // the laminar pipe's: far past where its pressure stopped moving
     return {{"U", "p"}, {1.0e-8, 1.0e-7}};

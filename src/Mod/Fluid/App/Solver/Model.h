@@ -80,6 +80,15 @@ struct FluidVolume
     Material material;
 };
 
+// What an inlet is given by (docs/FluidSimulation.md sec 14.18).
+enum class InletBy
+{
+    Speed,     // the speed, the same all over the face
+    FlowRate,  // what comes in, m^3/s: its speed is that over the face's area
+    Pressure,  // the total pressure at the face, of a fluid that fills its
+               // space: what comes in is what the flow lets in
+};
+
 // A flat face the fluid comes in through, at one speed all over it.
 struct Inlet
 {
@@ -91,6 +100,12 @@ struct Inlet
     Material material;
     double start = 0.0;  // s
     double end = 0.0;    // s; not after start: to the run's end
+    InletBy by = InletBy::Speed;
+    double flowRate = 0.0;  // m^3/s, of one by its flow rate
+    // Pa over the surroundings', of one by its pressure; its speed is then
+    // the most that pressure could make, sqrt(2 p / density), for what
+    // needs one before the run -- the solver's step, the layers at the walls
+    double pressure = 0.0;
 };
 
 // A flat face the fluid leaves through, held at one pressure.

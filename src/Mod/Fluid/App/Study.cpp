@@ -386,6 +386,27 @@ struct Study::Run: public Solver::FrameSink
             // a steady flow stops when it has settled: short of its steps
             index.settled = index.steady && status == Solver::Status::Ok
                 && writer->lastTime() < model.iterations;
+            // an inlet given by its pressure lets in what the flow takes:
+            // its Reynolds number is of what came in at the last frame
+            if (status == Solver::Status::Ok) {
+                const auto last = writer->lastOpenings();
+                Solver::Model measured = model;
+                bool any = false;
+                for (std::size_t i = 0; i < measured.inlets.size() && i < last.size(); ++i) {
+                    if (measured.inlets[i].by != Solver::InletBy::Pressure) {
+                        continue;
+                    }
+                    const double area = Solver::patchAreas(measured.domain, i + 2)[i + 1];
+                    measured.inlets[i].speed = area > 0.0 ? last[i].flow / area : 0.0;
+                    any = true;
+                }
+                if (any) {
+                    index.reynolds = 0.0;
+                    for (std::size_t i = 0; i < measured.inlets.size(); ++i) {
+                        index.reynolds = std::max(index.reynolds, Solver::reynolds(measured, i));
+                    }
+                }
+            }
             writer->close(index);
         }
         catch (const Base::Exception& e) {
@@ -656,10 +677,34 @@ Solver::Model Study::buildModel() const
         }
         else if (auto* inlet = freecad_cast<Inlet*>(child)) {
             Part::TopoShape face = faceOf(inlet, inlet->Face);
-            if (!(inlet->Velocity.getValue() > 0.0)) {
-                FC_THROWM(Base::ValueError,
-                          inlet->getFullLabel() << " has no speed: the fluid comes in at "
-                                                   "more than nothing");
+            switch (inlet->Given.getValue()) {
+                case 1:
+                    if (!(inlet->FlowRate.getValue() > 0.0)) {
+                        FC_THROWM(Base::ValueError,
+                                  inlet->getFullLabel() << " has no flow rate: more than "
+                                                           "nothing comes in");
+                    }
+                    break;
+                case 2:
+                    if (!steady) {
+                        FC_THROWM(Base::ValueError,
+                                  inlet->getFullLabel()
+                                      << " is given by its pressure: that is of a fluid that "
+                                         "fills its space, not of a free surface");
+                    }
+                    if (!(inlet->Pressure.getValue() > 0.0)) {
+                        FC_THROWM(Base::ValueError,
+                                  inlet->getFullLabel()
+                                      << " has no pressure: the fluid is pushed in by more "
+                                         "than the surroundings'");
+                    }
+                    break;
+                default:
+                    if (!(inlet->Velocity.getValue() > 0.0)) {
+                        FC_THROWM(Base::ValueError,
+                                  inlet->getFullLabel() << " has no speed: the fluid comes in "
+                                                           "at more than nothing");
+                    }
             }
             inlets.push_back({inlet, face});
             space.Add(face.getBoundBox());
@@ -1015,7 +1060,46 @@ Solver::Model Study::buildModel() const
                       fed.source->getFullLabel() << "'s face is not flat: the fluid comes "
                                                     "in through a flat face, square to it");
         }
+        switch (fed.source->Given.getValue()) {
+            case 1:
+                inlet.by = Solver::InletBy::FlowRate;
+                inlet.flowRate = fed.source->FlowRate.getValue() * 1.0e-9;  // m^3/s
+                break;
+            case 2:
+                inlet.by = Solver::InletBy::Pressure;
+                inlet.pressure = fed.source->Pressure.getValue() * 1.0e3;  // Pa
+                // the most it could make, for what needs a speed before
+                // the run
+                inlet.speed = std::sqrt(2.0 * inlet.pressure / inlet.material.density);
+                break;
+            default:
+                break;
+        }
         model.inlets.push_back(inlet);
+    }
+    // a flow rate's speed: over the area of the fluid's own face of it,
+    // which the face picked may be wider than
+    for (std::size_t i = 0; i < model.inlets.size(); ++i) {
+        Solver::Inlet& inlet = model.inlets[i];
+        if (inlet.by != Solver::InletBy::FlowRate) {
+            continue;
+        }
+        double area = 0.0;
+        if (steady) {
+            area = Solver::patchAreas(model.domain, i + 2)[i + 1];
+        }
+        else {
+            double slant = 0.0;
+            Solver::Vec3 middle {};
+            Solver::faceOf(inlet, area, middle, slant);
+        }
+        if (!(area > 0.0)) {
+            FC_THROWM(Base::ValueError,
+                      inlets[i].source->getFullLabel()
+                          << "'s face has none of the fluid's space: no speed comes of "
+                             "its flow rate");
+        }
+        inlet.speed = inlet.flowRate / area;
     }
     for (const auto& let : outlets) {
         Solver::Outlet outlet;
@@ -1546,12 +1630,25 @@ MovingWall::MovingWall()
 
 PROPERTY_SOURCE(Fluid::Inlet, App::DocumentObject)
 
+const char* Inlet::GivenEnums[] = {"Speed", "Flow rate", "Pressure", nullptr};
+
 Inlet::Inlet()
 {
     ADD_PROPERTY_TYPE(Face, (nullptr), "Inlet", App::Prop_None,
                       "The flat face the fluid comes in through");
+    ADD_PROPERTY_TYPE(Given, (0L), "Inlet", App::Prop_None,
+                      "What the fluid comes in by: its speed, its flow rate, or -- of a "
+                      "fluid that fills its space -- the total pressure at the face, what "
+                      "comes in then being what the flow lets in");
+    Given.setEnums(GivenEnums);
     ADD_PROPERTY_TYPE(Velocity, (0.0), "Inlet", App::Prop_None,
                       "The fluid's speed through the face, the same all over it");
+    ADD_PROPERTY_TYPE(FlowRate, (0.0), "Inlet", App::Prop_None,
+                      "What comes in through the face, of an inlet given by its flow "
+                      "rate: the same speed all over the face");
+    ADD_PROPERTY_TYPE(Pressure, (0.0), "Inlet", App::Prop_None,
+                      "The total pressure at the face over the surroundings', of an inlet "
+                      "given by its pressure");
     ADD_PROPERTY_TYPE(Reversed, (false), "Inlet", App::Prop_None,
                       "The fluid goes out of the solid the face is of; or the other way");
     ADD_PROPERTY_TYPE(Density, (998.2e-9), "Inlet", App::Prop_None, "The fluid's density");

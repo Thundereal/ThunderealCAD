@@ -187,6 +187,9 @@ public:
     void residuals(double step, const std::vector<double>& values);
     std::size_t frames() const;
     double lastTime() const;
+    // The last frame's openings, each its mean pressure (Pa) and what went
+    // through it (m^3/s); none before a frame with openings.
+    std::vector<Solver::OpeningFlow> lastOpenings() const;
     // Writes the times, the monitors' values and the index (its times,
     // samples and values are taken from what was written), and closes the
     // file.

@@ -462,6 +462,51 @@ TEST(OpenFoamCase, facesTheFluidSlidesAlong)
     EXPECT_TRUE(has(made.files["0/nut"], "slide { type calculated; value uniform 0; }"));
 }
 
+TEST(OpenFoamCase, anInletByItsFlowRateOrItsPressure)
+{
+    // by its flow rate: the solver holds what comes in, whatever area the
+    // mesh gives the face
+    Model model = ductModel();
+    model.inlets[0].by = InletBy::FlowRate;
+    model.inlets[0].flowRate = 1.0e-5;
+    Case made;
+    std::string why;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/U"],
+                    "inlet0 { type flowRateInletVelocity; volumetricFlowRate 1e-05; "
+                    "extrapolateProfile false; value uniform (0 0 0); }"))
+        << made.files["0/U"];
+    EXPECT_TRUE(has(made.files["0/p"], "inlet0 { type zeroGradient; }"));
+
+    // by its pressure: the total pressure there over the density, the speed
+    // what the flow lets in
+    model.inlets[0].by = InletBy::Pressure;
+    model.inlets[0].pressure = 500.0;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/p"], "inlet0 { type totalPressure; p0 uniform 0.5; value "
+                                       "uniform 0.5; }"))
+        << made.files["0/p"];
+    EXPECT_TRUE(has(made.files["0/U"],
+                    "inlet0 { type pressureInletVelocity; value uniform (0 0 0); }"));
+    // its U swings where a given speed's falls: held to a looser mark
+    EXPECT_EQ(residualMarks(model).marks, (std::vector<double> {1.0e-6, 1.0e-7}));
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "residualControl { U 1e-06; p 1e-07; }"));
+    // its eddies from the speed the solver finds there, not one given
+    model.turbulence = Turbulence::KOmegaSST;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/k"], "inlet0 { type turbulentIntensityKineticEnergyInlet; "
+                                       "intensity 0.05; value uniform "))
+        << made.files["0/k"];
+    // 7% of the width: the duct's inlet is 0.01 square, as wide as a round
+    // face of its area
+    const double width = 2.0 * std::sqrt(1.0e-4 / std::numbers::pi);
+    char mixing[64];
+    std::snprintf(mixing, sizeof(mixing), "mixingLength %.15g;", 0.07 * width);
+    EXPECT_TRUE(has(made.files["0/omega"],
+                    std::string("inlet0 { type turbulentMixingLengthFrequencyInlet; ") + mixing))
+        << made.files["0/omega"];
+}
+
 TEST(OpenFoamCase, theResidualsASteadyFlowSettlesBy)
 {
     // a laminar flow's: the fields and the marks the solver stops at, the

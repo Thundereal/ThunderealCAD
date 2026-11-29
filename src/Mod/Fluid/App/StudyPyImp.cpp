@@ -145,6 +145,14 @@ PyObject* StudyPy::buildModel(PyObject* args) const
             inlet.setItem("Source", Py::String(fed.source));
             inlet.setItem("Direction", tupleOf(fed.direction));
             inlet.setItem("Speed", Py::Float(fed.speed));
+            // what it is given by; its speed is worked out of a flow rate,
+            // and of a pressure the most it could make
+            inlet.setItem("Given",
+                          Py::String(fed.by == Solver::InletBy::FlowRate   ? "FlowRate"
+                                         : fed.by == Solver::InletBy::Pressure ? "Pressure"
+                                                                               : "Speed"));
+            inlet.setItem("FlowRate", Py::Float(fed.flowRate));
+            inlet.setItem("Pressure", Py::Float(fed.pressure));
             inlet.setItem("Area", Py::Float(area));
             inlet.setItem("Reynolds", Py::Float(Solver::reynolds(model, at)));
             inlet.setItem("Middle", tupleOf(middle));

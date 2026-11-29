@@ -144,6 +144,61 @@ class Pipe:
         points, triangles, values = frames.field(0)
         self.assertEqual(float(abs(values).max()), 0.0)
 
+    def test_an_inlet_by_its_flow_rate_lets_in_just_that(self):
+        """The same pipe, its inlet given what came in at SPEED over the
+        round face (docs/FluidSimulation.md sec 14.18): that much comes in
+        and goes out, though the mesh's face is not quite round, and the
+        pipe loses what Hagen-Poiseuille says of it."""
+        given = SPEED * math.pi * RADIUS**2  # mm^3/s
+        self.inlet.Given = "Flow rate"
+        self.inlet.FlowRate = App.Units.Quantity(given, "mm^3/s")
+        self.doc.recompute()
+        (inlet,) = self.study.buildModel()["Inlets"]
+        self.assertEqual(inlet["Given"], "FlowRate")
+        self.assertAlmostEqual(inlet["FlowRate"] / (given * 1e-9), 1.0, delta=1e-12)
+        # its speed is that over the area of the fluid's own face, not the
+        # whole lid's face picked
+        area = self.study.buildModel()["Domain"]["Areas"][1]
+        self.assertAlmostEqual(inlet["Speed"] * area / (given * 1e-9), 1.0, delta=1e-9)
+        self.assertEqual(self.study.run(), 0, self.study.Status)
+        results = self.study.getResults()
+        self.assertTrue(results["Settled"])
+        into, out = results["Openings"]
+        self.assertAlmostEqual(into["Flow"][-1] / (given * 1e-9), 1.0, delta=1e-3)
+        self.assertAlmostEqual(out["Flow"][-1] / (given * 1e-9), 1.0, delta=1e-3)
+        before, after = (monitor["Values"][-1] for monitor in results["Monitors"])
+        closed = 8.0 * VISCOSITY * 0.05 * (given * 1e-9) / (math.pi * (RADIUS * 1e-3) ** 4)
+        self.assertAlmostEqual((before - after) / closed, 1.0, delta=0.01)
+
+    def test_an_inlet_by_its_pressure_lets_in_what_the_pipe_takes(self):
+        """The same pipe pushed by a total pressure at its inlet (sec
+        14.18): what comes in is what Hagen-Poiseuille lets through its
+        length for that pressure, less the little the fluid's speed takes
+        and the flow's shaping near the inlet; the Reynolds number kept is
+        of what came in."""
+        pushed = 320.0  # Pa: about what SPEED loses over the whole pipe
+        self.inlet.Given = "Pressure"
+        self.inlet.Pressure = App.Units.Quantity(pushed, "Pa")
+        self.doc.recompute()
+        (inlet,) = self.study.buildModel()["Inlets"]
+        self.assertEqual(inlet["Given"], "Pressure")
+        # before the run its speed is the most that pressure could make
+        self.assertAlmostEqual(inlet["Speed"], math.sqrt(2.0 * pushed / DENSITY), delta=1e-9)
+        self.assertEqual(self.study.run(), 0, self.study.Status)
+        results = self.study.getResults()
+        self.assertTrue(results["Settled"])
+        into, out = results["Openings"]
+        flow = out["Flow"][-1]
+        self.assertAlmostEqual(into["Flow"][-1] / flow, 1.0, delta=1e-4)
+        # the pressure at the face is the total less the speed's share
+        mean = flow / (math.pi * (RADIUS * 1e-3) ** 2)
+        static = pushed - 0.5 * DENSITY * mean**2
+        self.assertAlmostEqual(into["Pressure"][-1] / static, 1.0, delta=0.02)
+        lets = pushed * math.pi * (RADIUS * 1e-3) ** 4 / (8.0 * VISCOSITY * LENGTH * 1e-3)
+        self.assertAlmostEqual(flow / lets, 1.0, delta=0.05)
+        reynolds = DENSITY * mean * 2.0 * RADIUS * 1e-3 / VISCOSITY
+        self.assertAlmostEqual(results["Reynolds"] / reynolds, 1.0, delta=0.02)
+
     def test_the_fluid_drags_the_pipe_by_the_pressure_it_loses(self):
         found = backendNamed(self.BACKEND)
         if not found["Forces"]:

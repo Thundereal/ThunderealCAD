@@ -352,6 +352,23 @@ TEST(FluidModel, aSteadyFlowsParts)
     other = steady;
     other.turbulence = Turbulence::KOmegaSST;
     EXPECT_NE(first, signature(other));
+    // an inlet given by its flow rate or its pressure, and how much
+    {
+        Model given = steady;
+        Inlet inlet;
+        inlet.source = "Inlet";
+        inlet.speed = 0.1;
+        given.inlets.push_back(inlet);
+        const auto bySpeed = signature(given);
+        given.inlets[0].by = InletBy::FlowRate;
+        given.inlets[0].flowRate = 1.0e-5;
+        const auto byRate = signature(given);
+        EXPECT_NE(bySpeed, byRate);
+        given.inlets[0].flowRate = 2.0e-5;
+        EXPECT_NE(byRate, signature(given));
+        given.inlets[0].by = InletBy::Pressure;
+        EXPECT_NE(byRate, signature(given));
+    }
     // layers at the walls are a turbulent flow's, and tell only there
     const auto turbulent = signature(other);
     other.wallLayers = true;

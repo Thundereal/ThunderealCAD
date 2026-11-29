@@ -127,7 +127,22 @@ Which boxes have the tooling, as of 2026-11-29:
   launch), the cap every heavy run here goes through: run capped, every browser
   test fails at launch; uncapped is the user's to decide. A ctest run without
   `PUPPETEER_PATH` in its environment skips them.
-- the Mac mini, the Windows boxes: not yet recorded here.
+- fcad-a2 (Windows): installed -- emsdk's node, `PUPPETEER_PATH`, and `CHROME` the
+  installed Edge or Chrome for Testing; both run every browser script.
+- the Mac mini, the other Windows boxes: not yet recorded here.
+
+**A browser test under a deep work directory (Windows, 2026-11-29).** puppeteer
+makes the browser's profile in the temporary folder, and `scripts/gui-test.cmd`
+points TEMP at `<outdir>\tmp`. Under a deep `<outdir>` the profile's IndexedDB
+files passed 260 characters; the store then failed to open (Edge) or never
+answered (Chrome for Testing), and the browser viewer drew nothing for 30 s --
+read first as a SwiftShader fault, which it was not: the two browsers report the
+same renderer. Node now gets a short temporary folder of the box's own
+(`scripts/gui-test-node-tmp.js`, through NODE_OPTIONS; removed when node exits),
+everything else keeps `<outdir>\tmp`, and the launcher warns when `<outdir>` is
+over 119 characters, since a test writes up to about 140 below it. The viewer no
+longer waits on a broken store either: it opens it once at start and goes to the
+network on an error or after 3 s (`startStoreProbe`, `src/Gui/Renderer/wasm/main.cpp`).
 
 **Read the python total as a checksum on the build, not just on the code.**
 A short count means a module is missing rather than a test failing, and the

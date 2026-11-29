@@ -54,6 +54,12 @@ for %%d in ("%~dp0..") do set "REPO=%%~fd"
 set "SCRIPT=%~f1"
 set "OUT=%~f2"
 if not exist "%SCRIPT%" goto :no_script
+rem A deep outdir is a warning, not an error: a test writes up to about 140
+rem characters below it (a document's temporary history files), so past 119
+rem some of its paths pass 260 and fail on a box without long paths -- the
+rem browser drivers' profile did (gui-test-node-tmp.js), and so does anything
+rem else that opens a file down there.
+if not "%OUT:~119,1%"=="" echo gui-test: WARNING: %OUT% is over 119 characters; paths under it will pass 260 1>&2
 set "GT_TIMEOUT=300"
 if not "%~3"=="" set "GT_TIMEOUT=%~3"
 if not defined GT_DESKTOP findstr /b /c:"# gui-test: offscreen" "%SCRIPT%" > nul 2>&1 && set "GT_DESKTOP=offscreen"
@@ -107,6 +113,15 @@ rem there is listed after the run (the temp guard, below) rather than lost in
 rem the shared one (8 Start page thumbnails a launch, 2026-11-28).
 if exist "%OUT%\tmp" rmdir /s /q "%OUT%\tmp"
 mkdir "%OUT%\tmp"
+rem ...except for node, the browser drivers: their browser profile goes to a
+rem short folder of the box's own temporary one, removed at the end
+rem (scripts/gui-test-node-tmp.js). Under <outdir>\tmp it passed 260
+rem characters and the browser viewer's local store broke (2026-11-29).
+set "GT_HOST_TEMP=%TEMP%"
+rem Forward slashes: inside NODE_OPTIONS quotes node reads a backslash as an
+rem escape (C:\works\sw came out as C:worksswfcad).
+set "GT_NODE_TMP=%REPO:\=/%/scripts/gui-test-node-tmp.js"
+set "NODE_OPTIONS=%NODE_OPTIONS% --require "%GT_NODE_TMP%""
 set "TEMP=%OUT%\tmp"
 set "TMP=%OUT%\tmp"
 set "FC_MCP_PORT=0"

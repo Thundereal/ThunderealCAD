@@ -68,6 +68,69 @@ def hover(vp, p):
     vp.move(*vp.toView(p))
 
 
+def pixel_units(vp, p, u, v):
+    """How many sketch units one pixel spans at p, at worst, in the plane of
+    the directions u and v: the inverse of the smaller singular value of the
+    plane's map to the screen. A click is a whole pixel (toView rounds), and
+    an isometric view foreshortens one direction of a frame plane"""
+    x0, y0 = vp.toView(p)
+    xu, yu = vp.toView(p + u * 10)
+    xv, yv = vp.toView(p + v * 10)
+    a = ((xu - x0) / 10.0, (yu - y0) / 10.0)
+    b = ((xv - x0) / 10.0, (yv - y0) / 10.0)
+    s2 = a[0] ** 2 + a[1] ** 2 + b[0] ** 2 + b[1] ** 2
+    det = a[0] * b[1] - a[1] * b[0]
+    smallest = math.sqrt(max((s2 - math.sqrt(max(s2 * s2 - 4 * det * det, 0.0))) / 2.0, 1e-12))
+    return 1.0 / smallest
+
+
+def plane_pixels(vp):
+    """The worst units of a pixel in the XY plane and in the YZ plane, about
+    where the claims below click"""
+    return (pixel_units(vp, V(30, 15, 0), V(1, 0, 0), V(0, 1, 0)),
+            pixel_units(vp, V(0, 43, 4), V(0, 1, 0), V(0, 0, 1)))
+
+
+def screen_distance(vp, at, geometry):
+    """The least distance in pixels from the screen point at to the drawn
+    geometry: its points and samples of its curves"""
+    best = float("inf")
+    for geo in geometry:
+        try:
+            shape = geo.toShape()
+            pts = [v.Point for v in shape.Vertexes]
+            if shape.Edges:
+                pts += shape.Edges[0].discretize(200)
+        except Exception:
+            continue
+        for q in pts:
+            xy = vp.toView(q)
+            if xy is not None:
+                best = min(best, math.hypot(xy[0] - at[0], xy[1] - at[1]))
+    return best
+
+
+def clear_spot(vp, sk, origin, rot, radius, margin=4.0):
+    """A centre on the plane (origin, rot), in its own coordinates, whose
+    click and rim click lie on the screen more than the pick radius and a
+    margin from every drawn curve and point, and 60 pixels from the origin
+    (the plane handles reach about 40); the first of a few, or None"""
+    pick = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View").GetFloat(
+        "PickRadius", 5.0)
+    o = vp.toView(origin)
+    for local in (V(25, 20, 0), V(30, -20, 0), V(-30, 20, 0), V(-30, -20, 0),
+                  V(40, 30, 0), V(40, -30, 0)):
+        clicks = [origin + rot.multVec(local), origin + rot.multVec(local + V(radius, 0, 0))]
+        xy = [vp.toView(c) for c in clicks]
+        if None in xy or o is None:
+            continue
+        if min(math.hypot(p[0] - o[0], p[1] - o[1]) for p in xy) < 60:
+            continue
+        if min(screen_distance(vp, p, sk.Geometry) for p in xy) > pick + margin:
+            return local
+    return None
+
+
 def parallel(a, b):
     return a.cross(b).Length < 1e-6 * a.Length * b.Length
 
@@ -97,7 +160,24 @@ def run():
         view.fitAll()
         settle(0.8)
         vp = sk.ViewObject
-        tol = 0.3
+        # A point placed by a click is as good as the pixel it lands on, and
+        # the points below take two clicks each (an arc's end is placed at the
+        # radius the start click gave, about the centre the first click gave):
+        # one and a half of the view's worst pixel in the plane, and never
+        # tighter than 0.3. A view of the default size gives about 0.2 units a
+        # pixel, and 0.3 held; a wide or a small one gives 0.4 to 0.5, and its
+        # misses of 0.2 to 0.5 fell on whichever claim rounded past 0.3 (the
+        # mini at 866x311 and 1280x401, Windows at 1003x300 and 400x319,
+        # 2026-11-30) -- the test's tolerance against the screen, not a pick.
+        px_xy, px_yz = plane_pixels(vp)
+        tol_xy, tol_yz = max(0.3, 1.5 * px_xy), max(0.3, 1.5 * px_yz)
+        # an angle from clicks a pixel off at radius 10
+        tol_turn = max(0.05, 1.5 * px_xy / 10)
+        note("NOTE a pixel spans up to %.3f units in the XY plane and %.3f in YZ here: "
+             "tolerances %.3f and %.3f, %.3f rad for a turn -- so a pass here cannot tell "
+             "a point placed %.2f units off, or a turn %.3f rad off, from one placed right"
+             % (px_xy, px_yz, tol_xy, tol_yz, tol_turn, min(tol_xy, tol_yz), tol_turn))
+        tol = tol_xy
         # The rotation rings take a press on them (they tilt the manipulator), and a
         # rim is clicked near the centre the manipulator stands on: off for this.
         vp.setRotationHandles(False)
@@ -132,7 +212,7 @@ def run():
         check("a second circle, the working plane cycled", ok, g)
         if ok:
             check("in the YZ plane", parallel(g.Axis, V(1, 0, 0)), g.Axis)
-            check("its radius", abs(g.Radius - 10) < tol, g.Radius)
+            check("its radius", abs(g.Radius - 10) < tol_yz, g.Radius)
 
         # Escape with the centre placed drops it and keeps the tool
         vp.setManipulator(V(-20, 0, 0), FreeCAD.Rotation())
@@ -164,7 +244,7 @@ def run():
             check("to the end", (g.EndPoint - V(50, 10, 0)).Length < tol, g.EndPoint)
             # the angle, not the length: the centre is a click, a pixel off
             turn = g.toShape().Length / g.Radius
-            check("the quarter the pointer swept", abs(turn - math.pi / 2) < 0.05, turn)
+            check("the quarter the pointer swept", abs(turn - math.pi / 2) < tol_turn, turn)
 
         vp.setManipulator(V(50, 30, 0), FreeCAD.Rotation())
         click(vp, V(50, 30, 0))
@@ -179,7 +259,8 @@ def run():
         check("a second arc", ok, g)
         if ok:
             turn = g.toShape().Length / g.Radius
-            check("three quarters, clockwise as swept", abs(turn - 1.5 * math.pi) < 0.05, turn)
+            check("three quarters, clockwise as swept", abs(turn - 1.5 * math.pi) < tol_turn,
+                  turn)
             check("still from the start", (g.StartPoint - V(60, 30, 0)).Length < tol, g.StartPoint)
         vp.finishTool()
         check("the centres are tied where clicked", sk.Malformed == [], sk.Malformed)
@@ -243,8 +324,18 @@ def run():
         nc = len(sk.Constraints)
         FreeCADGui.Command.get("Sketcher_CreateCircle").run()
         n = len(sk.Geometry)
-        # clear of the manipulator's plane handles, which take a press near it
-        centre = origin + rot.multVec(V(25, 20, 0))
+        # Where on the plane its two clicks are clear, ON THE SCREEN, of what
+        # else a press there would take: the manipulator's plane handles near
+        # its origin, and every curve and point already drawn within the pick
+        # radius (5 pixels). The YZ circle above projects close to the place
+        # first chosen, (25, 20): its rim click came 4.5 to 5 pixels from that
+        # circle's curve on some views and was taken as a press on it -- a
+        # circle of radius 26.8 with a Block and no plane (the mini, 2026-11-30)
+        spot = clear_spot(vp, sk, origin, rot, 7)
+        if not check("a place on the plane whose clicks are clear of the rest on the screen",
+                     spot is not None, spot):
+            raise RuntimeError("no clear place for the kept plane's circle")
+        centre = origin + rot.multVec(spot)
         click(vp, centre)
         click(vp, centre + rot.multVec(V(7, 0, 0)))
         vp.finishTool()

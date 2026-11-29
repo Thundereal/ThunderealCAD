@@ -228,6 +228,55 @@ def look():
     SEEN["asked"] = float(vp.HiddenWidth) * vp.LineScale
 
 
+# The page view the frame side needs (the room rule of view-cell-drag-frames):
+# at 12 px/mm, centred 6 mm above the view's middle, the frame's top side
+# lies about 172 px above the view's centre across 600 px (25 mm either
+# side): 600 wide and twice 172 tall, each with a little to spare. The mini's
+# 431x311 page view missed it (2026-11-30); 638x401, the docks away, held.
+NEED = (620, 380)
+
+
+def room():
+    """A page view of NEED: the bottom docks lowered, then hidden, then the
+    other docks hidden too (this test reads none of them); when the screen
+    still cannot give it, a SKIP line with the measured size and the need,
+    and no step or comparison after it"""
+    mw = FreeCADGui.getMainWindow()
+
+    def size():
+        v = page_view()
+        return (v.width(), v.height()) if v is not None else (0, 0)
+
+    def roomy():
+        w, h = size()
+        return w >= NEED[0] and h >= NEED[1]
+
+    bottom = [d for d in mw.findChildren(QtWidgets.QDockWidget)
+              if d.isVisible() and not d.isFloating()
+              and mw.dockWidgetArea(d) == QtCore.Qt.BottomDockWidgetArea]
+    if not roomy() and bottom:
+        mw.resizeDocks(bottom, [1] * len(bottom), QtCore.Qt.Vertical)
+        QtWidgets.QApplication.processEvents()
+    if not roomy() and bottom:
+        for dock in bottom:
+            dock.hide()
+        QtWidgets.QApplication.processEvents()
+    if not roomy():
+        for dock in mw.findChildren(QtWidgets.QDockWidget):
+            if dock.isVisible() and not dock.isFloating():
+                dock.hide()
+        QtWidgets.QApplication.processEvents()
+    if roomy():
+        return
+    w, h = size()
+    screen = mw.screen().availableGeometry()
+    note("SKIP the screen gives a page view of %d x %d (screen %d x %d); the frame "
+         "at 12 px/mm needs %d x %d" % (w, h, screen.width(), screen.height(),
+                                        NEED[0], NEED[1]))
+    SEEN["skipped"] = True
+    STEPS.clear()
+
+
 def zoom_steps(tag, zoom):
     def set_it():
         set_zoom(zoom)
@@ -324,8 +373,9 @@ def compare():
 
 def finish():
     try:
-        compare()
-        compare_rounded()
+        if not SEEN.get("skipped"):
+            compare()
+            compare_rounded()
     except Exception:
         note("FAIL the comparison ran | " + traceback.format_exc().replace("\n", " | "))
     for (k, d), had in zip(KEYS, HAD):
@@ -356,7 +406,8 @@ def advance():
 
 
 STEPS.append((1000, make))
-STEPS.append((5000, look))
+STEPS.append((5000, room))
+STEPS.append((500, look))
 for _z in ZOOMS:
     STEPS.extend(zoom_steps("qt", _z))
 STEPS.append((500, to_backend))

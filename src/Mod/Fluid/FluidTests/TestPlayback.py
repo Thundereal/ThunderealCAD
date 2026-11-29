@@ -132,6 +132,64 @@ class TestSteadyDoubts(unittest.TestCase):
         self.assertIn("2000", found)
         self.assertIn("settled", found)
 
+    @staticmethod
+    def residuals(fields, marks, rows):
+        import numpy
+
+        return {
+            "Fields": fields,
+            "Marks": marks,
+            "Count": len(rows),
+            "Rows": numpy.array(rows, dtype=numpy.float64).tobytes(),
+        }
+
+    def test_residuals_falling_say_how_many_more_steps(self):
+        """As the cavity on 0.5 mm cells (sec 14.16): its p falling tenfold
+        every 400 steps, at 1e-5 after 2000 and held to 1e-7 -- some 800
+        more settle it; its U long settled."""
+        rows = [(step, 1e-9, 1e-3 * 10 ** (-(step - 1200) / 400.0)) for step in range(1, 2001)]
+        found = self.residuals(["U", "p"], [1e-8, 1e-7], rows)
+        (field,) = FluidPlayback.settling(found)
+        self.assertEqual(field.name, "p")
+        self.assertAlmostEqual(field.value, 1e-5, delta=1e-9)
+        self.assertAlmostEqual(field.tenfold, 400.0, delta=1.0)
+        self.assertAlmostEqual(field.more, 800.0, delta=2.0)
+        self.assertFalse(field.stalled)
+        (said,) = FluidPlayback.doubts(
+            {"Steady": True, "Settled": False, "Times": [0.0, 2000.0], "Residuals": found}
+        )
+        self.assertIn("2000", said)
+        self.assertIn("tenfold in some 400 steps", said)
+        self.assertIn("800 more", said)
+        # the steps to give it in all, rounded up to a 500
+        self.assertIn("3000", said)
+
+    def test_residuals_that_stopped_falling_say_more_steps_will_not_do(self):
+        """The pipe with layers at its walls (sec 14.15): omega standing at
+        1.6e-4, held to 1e-6, the rest under their marks."""
+        rows = [
+            (step, 1e-7, 1e-6, 1e-7, 1.6e-4 * (1.0 + 0.1 * (step % 7) / 7.0))
+            for step in range(1, 3001)
+        ]
+        found = self.residuals(["U", "p", "k", "omega"], [1e-6, 1e-5, 1e-6, 1e-6], rows)
+        (field,) = FluidPlayback.settling(found)
+        self.assertEqual(field.name, "omega")
+        self.assertTrue(field.stalled)
+        self.assertIsNone(field.more)
+        (said,) = FluidPlayback.doubts(
+            {"Steady": True, "Settled": False, "Times": [0.0, 3000.0], "Residuals": found}
+        )
+        self.assertIn("omega", said)
+        self.assertIn("stopped falling", said)
+        self.assertNotIn("more steps should", said)
+
+    def test_a_field_that_settled_or_too_few_steps_say_nothing_of_it(self):
+        found = self.residuals(["U", "p"], [1e-8, 1e-7], [(1.0, 1e-9, 1e-8), (2.0, 1e-9, 1e-8)])
+        self.assertEqual(FluidPlayback.settling(found), [])
+        # results of before residuals were kept, or of none
+        self.assertEqual(FluidPlayback.settling(None), [])
+        self.assertEqual(FluidPlayback.settling(self.residuals([], [], [])), [])
+
 
 class TestFlowDoubts(unittest.TestCase):
     """What the panel says of a steady flow whose Reynolds number, or whose

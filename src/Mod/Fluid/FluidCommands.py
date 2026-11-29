@@ -495,6 +495,167 @@ def backendLabel(backend):
     return label
 
 
+class ResidualChart(QtWidgets.QWidget):
+    """A steady flow's residuals as its solver takes its steps
+    (docs/FluidSimulation.md sec 14.17): each field's on a scale of tenfolds,
+    the mark it is held to dashed in its colour. The run has settled when
+    every line is under its mark."""
+
+    # the categorical slots in their fixed order, for a light panel and a
+    # dark one: U, p, k, omega
+    LIGHT = ("#257de0", "#f47230", "#00b894", "#f2a600")
+    DARK = ("#338ced", "#e76624", "#00a888", "#d28e05")
+
+    def __init__(self, parent=None):
+        import numpy
+
+        super().__init__(parent)
+        self.setMinimumHeight(150)
+        self.setToolTip(
+            translate(
+                "Fluid",
+                "How far from settled the solver is at each step: a field's residual "
+                "falls as the flow settles, and the run stops when every one is under "
+                "its dashed mark.",
+            )
+        )
+        self.fields = []
+        self.marks = []
+        self.rows = numpy.zeros((0, 1))
+        self.most = 0.0
+
+    def clear(self, most=0.0):
+        import numpy
+
+        self.fields = []
+        self.marks = []
+        self.rows = numpy.zeros((0, 1))
+        self.most = float(most)
+        self.update()
+
+    def count(self):
+        return len(self.rows) if self.fields else 0
+
+    def extend(self, found):
+        """getResiduals()'s rows from count() on, added."""
+        import numpy
+
+        fields, marks, rows = FluidPlayback.residualsOf(found)
+        if not fields:
+            return
+        if not self.fields:
+            self.fields, self.marks = fields, marks
+            self.rows = numpy.zeros((0, len(fields) + 1))
+        if len(rows):
+            self.rows = numpy.concatenate([self.rows, rows])
+            self.update()
+
+    def colours(self):
+        dark = self.palette().color(QtGui.QPalette.Window).lightness() < 128
+        return self.DARK if dark else self.LIGHT
+
+    def paintEvent(self, _event):
+        import math
+
+        import numpy
+
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.Antialiasing)
+        ink = self.palette().color(QtGui.QPalette.WindowText)
+        muted = QtGui.QColor(ink)
+        muted.setAlpha(150)
+        grid = QtGui.QColor(ink)
+        grid.setAlpha(40)
+        metrics = painter.fontMetrics()
+        left = metrics.horizontalAdvance("1e-10") + 8
+        bottom = metrics.height() + 4
+        area = QtCore.QRectF(left, 6, self.width() - left - 8, self.height() - 6 - bottom)
+        if not self.count() or area.width() < 20 or area.height() < 20:
+            painter.setPen(muted)
+            painter.drawText(area, QtCore.Qt.AlignCenter, translate("Fluid", "No residuals yet"))
+            return
+        values = self.rows[:, 1:]
+        shown = values[~numpy.isnan(values) & (values > 0.0)]
+        marks = [m for m in self.marks if m]
+        least = min(list(shown) + marks) if len(shown) or marks else 1e-6
+        high = 0
+        # room under the lowest, so that a mark is never the chart's edge
+        low = max(min(int(math.floor(math.log10(least) - 0.3)), high - 1), -15)
+        steps = self.rows[:, 0]
+        most = max(self.most, float(steps[-1]), 1.0)
+
+        def x(step):
+            return area.left() + area.width() * step / most
+
+        def y(value):
+            return area.top() + area.height() * (high - math.log10(value)) / (high - low)
+
+        every = 1 if high - low <= 8 else 2
+        painter.setFont(self.font())
+        for decade in range(low, high + 1):
+            at = area.top() + area.height() * (high - decade) / (high - low)
+            if decade % every == 0:
+                painter.setPen(QtGui.QPen(grid, 1))
+                painter.drawLine(QtCore.QPointF(area.left(), at), QtCore.QPointF(area.right(), at))
+                painter.setPen(muted)
+                painter.drawText(
+                    QtCore.QRectF(0, at - metrics.height() / 2, left - 4, metrics.height()),
+                    QtCore.Qt.AlignRight | QtCore.Qt.AlignVCenter,
+                    "1" if decade == 0 else "1e%d" % decade,
+                )
+        painter.setPen(muted)
+        under = QtCore.QRectF(area.left(), area.bottom() + 2, area.width(), metrics.height())
+        painter.drawText(under, QtCore.Qt.AlignLeft, "0")
+        painter.drawText(under, QtCore.Qt.AlignHCenter, translate("Fluid", "step"))
+        painter.drawText(under, QtCore.Qt.AlignRight, "%.0f" % most)
+        colours = self.colours()
+        # no more points than the chart is wide, twice over
+        stride = max(1, int(len(steps) / max(area.width() * 2.0, 1.0)))
+        for k, name in enumerate(self.fields):
+            colour = QtGui.QColor(colours[k % len(colours)])
+            mark = self.marks[k] if k < len(self.marks) else None
+            if mark:
+                pen = QtGui.QPen(colour, 1, QtCore.Qt.DashLine)
+                painter.setPen(pen)
+                at = y(max(mark, 10.0**low))
+                painter.drawLine(QtCore.QPointF(area.left(), at), QtCore.QPointF(area.right(), at))
+            path = QtGui.QPainterPath()
+            begun = False
+            for row in self.rows[::stride]:
+                value = row[k + 1]
+                if not (value > 0.0):
+                    begun = False
+                    continue
+                point = QtCore.QPointF(x(row[0]), y(min(max(value, 10.0**low), 1.0)))
+                if begun:
+                    path.lineTo(point)
+                else:
+                    path.moveTo(point)
+                    begun = True
+            painter.setPen(QtGui.QPen(colour, 2))
+            painter.drawPath(path)
+        # the legend, top right: a swatch and the field's name
+        swatch = metrics.height() * 0.8
+        at = area.right() - 4
+        for k in reversed(range(len(self.fields))):
+            name = self.fields[k]
+            width = metrics.horizontalAdvance(name)
+            painter.setPen(ink)
+            painter.drawText(
+                QtCore.QRectF(at - width, area.top() + 2, width, metrics.height()),
+                QtCore.Qt.AlignLeft,
+                name,
+            )
+            at -= width + 4
+            painter.fillRect(
+                QtCore.QRectF(
+                    at - swatch, area.top() + 2 + (metrics.height() - swatch) / 2, swatch, swatch
+                ),
+                QtGui.QColor(colours[k % len(colours)]),
+            )
+            at -= swatch + 10
+
+
 class TaskFluidStudy:
     """The study's panel: the solver and the run's settings, the run with
     its progress, and the kept frames played back."""
@@ -635,6 +796,10 @@ class TaskFluidStudy:
         self.progress = QtWidgets.QLabel("")
         row.addWidget(self.progress, 1)
         layout.addLayout(row)
+        # a steady flow's residuals, as it settles and as it was kept
+        self.residualChart = ResidualChart()
+        self.residualChart.setVisible(False)
+        layout.addWidget(self.residualChart)
 
         self.summary = QtWidgets.QLabel("")
         self.summary.setWordWrap(True)
@@ -911,10 +1076,15 @@ class TaskFluidStudy:
             return
         self.runButton.setText(translate("Fluid", "Cancel"))
         self.progress.setText(translate("Fluid", "Starting..."))
+        self.residualChart.clear(self.study.Iterations if self.steady() else 0)
+        self.residualChart.setVisible(False)
         self.runPoll.start()
 
     def pollRun(self):
         progress = self.study.getProgress()
+        if self.steady():
+            self.residualChart.extend(self.study.getResiduals(self.residualChart.count()))
+            self.residualChart.setVisible(self.residualChart.count() > 0)
         if progress["Frames"] and self.steady():
             self.progress.setText(
                 translate("Fluid", "{} frames, step {:.0f} of {} at most").format(
@@ -963,6 +1133,10 @@ class TaskFluidStudy:
         found = FluidPlayback.doubts(results) if valid else []
         # of a flow through time: the solver's step at each frame
         self.steps = results.get("Steps") or []
+        # of a steady flow: how it settled, the steps it took
+        self.residualChart.clear()
+        self.residualChart.extend(results.get("Residuals"))
+        self.residualChart.setVisible(self.residualChart.count() > 0)
         self.doubt.setText("\n\n".join(found))
         self.doubt.setVisible(bool(found))
         for sentence in found:

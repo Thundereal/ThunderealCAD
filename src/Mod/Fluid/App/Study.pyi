@@ -71,6 +71,19 @@ class Study(DocumentObject):
         """
         ...
 
+    @constmethod
+    def getResiduals(self, start: int = 0, /) -> dict:
+        """
+        A steady flow's residuals, of the run going on as it goes, else of
+        the kept results (docs/FluidSimulation.md sec 14.17): Fields (the
+        names its solver settles by), Marks (the residual each is held to,
+        None for none), Count (of rows) and Rows (bytes: float64, a row a
+        step from the row start on -- the step, then each field's residual,
+        NaN for one the step did not solve). Fields is empty for a flow that
+        keeps none.
+        """
+        ...
+
     def cancel(self) -> None:
         """
         Asks the run to stop; finish() then returns -7.
@@ -114,7 +127,8 @@ class Study(DocumentObject):
         'Laminar' or 'KOmegaSST'; Reynolds, the greatest Reynolds number of
         its inlets (0 when not kept); and WallUnits, of a turbulent flow
         how far the first cell at a wall is from it in the wall's own units
-        (y+), the least, the most and the mean, or None.
+        (y+), the least, the most and the mean, or None; and Residuals, how
+        far from settling its solver was at each step, as getResiduals()'s.
         """
         ...
 

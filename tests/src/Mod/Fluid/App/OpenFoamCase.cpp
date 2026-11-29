@@ -462,6 +462,85 @@ TEST(OpenFoamCase, facesTheFluidSlidesAlong)
     EXPECT_TRUE(has(made.files["0/nut"], "slide { type calculated; value uniform 0; }"));
 }
 
+TEST(OpenFoamCase, theResidualsASteadyFlowSettlesBy)
+{
+    // a laminar flow's: the fields and the marks the solver stops at, the
+    // same its own dictionary holds
+    Model model = ductModel();
+    Residuals marks = residualMarks(model);
+    EXPECT_EQ(marks.fields, (std::vector<std::string> {"U", "p"}));
+    EXPECT_EQ(marks.marks, (std::vector<double> {1.0e-8, 1.0e-7}));
+    Case made;
+    std::string why;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "residualControl { U 1e-08; p 1e-07; }"));
+    model.turbulence = Turbulence::KOmegaSST;
+    marks = residualMarks(model);
+    EXPECT_EQ(marks.fields, (std::vector<std::string> {"U", "p", "k", "omega"}));
+    EXPECT_EQ(marks.marks, (std::vector<double> {1.0e-6, 1.0e-5, 1.0e-6, 1.0e-6}));
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["system/fvSolution"],
+                    "residualControl { U 1e-06; p 1e-05; k 1e-06; omega 1e-06; }"));
+    // a flow through time stops at its end, not by these
+    model.analysis = Analysis::Unsteady;
+    EXPECT_TRUE(residualMarks(model).fields.empty());
+
+    // the log, a step at a time: each field's first initial residual of the
+    // step, a vector's the largest of its parts
+    const std::string log =
+        "Starting time loop\n\n"
+        "Time = 1\n\n"
+        "smoothSolver:  Solving for Ux, Initial residual = 1, Final residual = 0.03, No "
+        "Iterations 2\n"
+        "smoothSolver:  Solving for Uy, Initial residual = 0.5, Final residual = 0.01, No "
+        "Iterations 2\n"
+        "smoothSolver:  Solving for Uz, Initial residual = 0.25, Final residual = 0.01, No "
+        "Iterations 2\n"
+        "GAMG:  Solving for p, Initial residual = 0.75, Final residual = 0.03, No Iterations 4\n"
+        "GAMG:  Solving for p, Initial residual = 0.125, Final residual = 0.006, No Iterations "
+        "3\n"
+        "time step continuity errors : sum local = 1e-05, global = 1e-20, cumulative = 1e-20\n"
+        "ExecutionTime = 0.1 s  ClockTime = 0 s\n\n"
+        "Time = 2\n\n"
+        "smoothSolver:  Solving for Ux, Initial residual = 0.0625, Final residual = 0.003, No "
+        "Iterations 2\n"
+        "smoothSolver:  Solving for Uy, Initial residual = 0.125, Final residual = 0.003, No "
+        "Iterations 2\n"
+        "GAMG:  Solving for p, Initial residual = 3.5e-05, Final residual = 1e-06, No Iterations "
+        "4\n"
+        "ExecutionTime = 0.2 s  ClockTime = 0 s\n\n"
+        "Time = 3\n\n"
+        "smoothSolver:  Solving for Ux, Initial residual = 0.01, Final res";
+    const std::vector<std::string> fields {"U", "p"};
+    std::vector<std::vector<double>> rows;
+    // a step is taken when the next starts: the third is not whole yet
+    const std::size_t used = readResiduals(log, fields, rows);
+    ASSERT_EQ(rows.size(), 2U);
+    EXPECT_EQ(rows[0], (std::vector<double> {1.0, 1.0, 0.75}));
+    EXPECT_EQ(rows[1], (std::vector<double> {2.0, 0.125, 3.5e-05}));
+    EXPECT_EQ(log.substr(used, 8), "Time = 3");
+    // the rest, when the solver has written it, from where the last stopped
+    const std::string rest = log.substr(used)
+        + "idual = 0.0005, No Iterations 2\n"
+          "GAMG:  Solving for p, Initial residual = 2e-05, Final residual = 1e-06, No "
+          "Iterations 4\n\n"
+          "SIMPLE solution converged in 3 iterations\n\n"
+          "End\n";
+    rows.clear();
+    EXPECT_EQ(readResiduals(rest, fields, rows), rest.size());
+    ASSERT_EQ(rows.size(), 1U);
+    EXPECT_EQ(rows[0], (std::vector<double> {3.0, 0.01, 2e-05}));
+    // a field the step does not solve is NaN; one not asked for is left out
+    rows.clear();
+    readResiduals("Time = 4\n\nDILUPBiCGStab:  Solving for k, Initial residual = 0.5, Final "
+                  "residual = 0.01, No Iterations 1\nEnd\n",
+                  {"U", "p", "k"},
+                  rows);
+    ASSERT_EQ(rows.size(), 1U);
+    EXPECT_TRUE(std::isnan(rows[0][1]));
+    EXPECT_EQ(rows[0][3], 0.5);
+}
+
 TEST(OpenFoamCase, filesOfATurbulentFlow)
 {
     Model model = ductModel();

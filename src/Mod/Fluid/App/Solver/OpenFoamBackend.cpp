@@ -480,12 +480,39 @@ private:
     void emit(FrameSink& sink, bool finished)
     {
         if (steady()) {
+            emitResiduals(sink);
             emitProbes(sink, finished);
             emitSkins(sink, finished);
         }
         else {
             emitSamples(sink, finished);
             emitFrames(sink, finished);
+        }
+    }
+
+    // A steady flow's residuals, a step at a time as the solver's log has
+    // them whole: the run's progress towards settling.
+    void emitResiduals(FrameSink& sink)
+    {
+        const OpenFoam::Residuals marks = OpenFoam::residualMarks(model);
+        if (marks.fields.empty()) {
+            return;
+        }
+        if (!residualsStarted) {
+            sink.residualFields(marks.fields, marks.marks);
+            residualsStarted = true;
+        }
+        std::ifstream in(folder / "log.simpleFoam", std::ios::binary);
+        if (!in) {
+            return;
+        }
+        in.seekg(static_cast<std::streamoff>(residualsRead));
+        const std::string text {std::istreambuf_iterator<char>(in),
+                                std::istreambuf_iterator<char>()};
+        std::vector<std::vector<double>> rows;
+        residualsRead += OpenFoam::readResiduals(text, marks.fields, rows);
+        for (const auto& row : rows) {
+            sink.residuals(row[0], std::vector<double>(row.begin() + 1, row.end()));
         }
     }
 
@@ -796,6 +823,9 @@ private:
     // a flow through time: how far its log is read, and its steps so far
     std::size_t logRead = 0;
     double lastStep = 0.0;
+    // a steady flow: how far its log is read for the residuals
+    bool residualsStarted = false;
+    std::size_t residualsRead = 0;
     std::vector<std::pair<double, double>> steps;
 };
 }  // namespace

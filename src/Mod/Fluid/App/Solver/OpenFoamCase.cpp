@@ -220,7 +220,7 @@ Surface patchOf(const Surface& surface, int patch)
 }
 
 // A steady flow's schemes and solvers: what the pipe of sec 14.2 was
-// measured with.
+// measured with. The marks it stops at are residualMarks'.
 constexpr const char* steadySchemes =
     "ddtSchemes { default steadyState; }\ngradSchemes { default Gauss linear; }\n"
     "divSchemes\n{\n    default none;\n"
@@ -234,7 +234,7 @@ constexpr const char* steadySolution =
     "    p { solver GAMG; smoother GaussSeidel; tolerance 1e-8; relTol 0.05; }\n"
     "    U { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-9; relTol 0.1; }\n"
     "}\nSIMPLE\n{\n    nNonOrthogonalCorrectors 1;\n    consistent yes;\n"
-    "    residualControl { p 1e-7; U 1e-8; }\n}\n"
+    "}\n"
     "relaxationFactors { equations { U 0.9; } }\n";
 
 // Through time (sec 14.11): second order in time, the convection not held
@@ -260,8 +260,8 @@ constexpr const char* timeSolution =
 constexpr const char* slideName = "slide";
 
 // With the eddies modelled (sec 14.6): k and omega carried upwind, the
-// distance to the wall their model asks for, and a stop the turbulent pipes
-// had long settled by.
+// distance to the wall their model asks for; the stop (residualMarks) is
+// one the turbulent pipes had long settled by.
 constexpr const char* eddySchemes =
     "ddtSchemes { default steadyState; }\ngradSchemes { default Gauss linear; }\n"
     "divSchemes\n{\n    default none;\n"
@@ -278,7 +278,7 @@ constexpr const char* eddySolution =
     "    \"(U|k|omega)\" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-9; "
     "relTol 0.1; }\n"
     "}\nSIMPLE\n{\n    nNonOrthogonalCorrectors 1;\n    consistent yes;\n"
-    "    residualControl { p 1e-5; U 1e-6; \"(k|omega)\" 1e-6; }\n}\n"
+    "}\n"
     "relaxationFactors { equations { \".*\" 0.9; } }\n";
 
 // What comes in at an inlet is taken as stirred a twentieth of its speed,
@@ -638,6 +638,15 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     // With no opening nothing holds the pressure at a value: it is held
     // at the point the mesher starts from, which is the fluid's
     std::string solution = unsteady ? timeSolution : (eddies ? eddySolution : steadySolution);
+    if (!unsteady) {
+        const Residuals marks = residualMarks(model);
+        std::string stop = "    residualControl {";
+        for (std::size_t k = 0; k < marks.fields.size(); ++k) {
+            stop += " " + marks.fields[k] + " " + num(marks.marks[k]) + ";";
+        }
+        const std::string loop = "SIMPLE\n{\n";
+        solution.insert(solution.find(loop) + loop.size(), stop + " }\n");
+    }
     if (model.outlets.empty()) {
         const std::string loop = unsteady ? "PIMPLE\n{\n" : "SIMPLE\n{\n";
         const auto at = solution.find(loop);
@@ -1302,6 +1311,106 @@ double Fluid::Solver::OpenFoam::lastTimeOf(const std::string& log)
     catch (const std::exception&) {
         return -1.0;
     }
+}
+
+Fluid::Solver::OpenFoam::Residuals Fluid::Solver::OpenFoam::residualMarks(const Model& model)
+{
+    if (model.analysis == Analysis::Unsteady) {
+        return {};
+    }
+    if (model.turbulence == Turbulence::KOmegaSST) {
+        return {{"U", "p", "k", "omega"}, {1.0e-6, 1.0e-5, 1.0e-6, 1.0e-6}};
+    }
+    // the laminar pipe's: far past where its pressure stopped moving
+    return {{"U", "p"}, {1.0e-8, 1.0e-7}};
+}
+
+std::size_t Fluid::Solver::OpenFoam::readResiduals(const std::string& text,
+                                                  const std::vector<std::string>& fields,
+                                                  std::vector<std::vector<double>>& rows)
+{
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    std::vector<double> row;
+    std::vector<std::string> seen;  // what the step has solved, by the log's name
+    std::size_t used = 0;
+    std::size_t at = 0;
+    const auto field = [&](const std::string& name) -> std::size_t {
+        for (std::size_t k = 0; k < fields.size(); ++k) {
+            if (fields[k] == name) {
+                return k;
+            }
+        }
+        // a vector's part: Ux of U
+        if (name.size() > 1 && std::string("xyz").find(name.back()) != std::string::npos) {
+            const std::string whole = name.substr(0, name.size() - 1);
+            for (std::size_t k = 0; k < fields.size(); ++k) {
+                if (fields[k] == whole) {
+                    return k;
+                }
+            }
+        }
+        return fields.size();
+    };
+    while (true) {
+        const std::size_t end = text.find('\n', at);
+        if (end == std::string::npos) {
+            break;  // a line not written whole yet
+        }
+        std::string line = text.substr(at, end - at);
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        const std::size_t start = at;
+        at = end + 1;
+        if (line.starts_with("Time = ")) {
+            if (!row.empty()) {
+                rows.push_back(row);
+            }
+            row.assign(fields.size() + 1, nan);
+            seen.clear();
+            try {
+                row[0] = std::stod(line.substr(7));
+            }
+            catch (const std::exception&) {
+                row.clear();
+            }
+            used = start;
+            continue;
+        }
+        if (line == "End") {
+            if (!row.empty()) {
+                rows.push_back(row);
+                row.clear();
+            }
+            used = at;
+            continue;
+        }
+        if (row.empty()) {
+            used = at;
+            continue;
+        }
+        const std::size_t solving = line.find("Solving for ");
+        const std::size_t initial = line.find("Initial residual = ");
+        if (solving == std::string::npos || initial == std::string::npos) {
+            continue;
+        }
+        const std::size_t from = solving + 12;
+        const std::string name = line.substr(from, line.find(',', from) - from);
+        const std::size_t k = field(name);
+        if (k == fields.size() || std::ranges::find(seen, name) != seen.end()) {
+            continue;  // not asked for, or solved again within the step
+        }
+        seen.push_back(name);
+        double value = nan;
+        try {
+            value = std::stod(line.substr(initial + 19));
+        }
+        catch (const std::exception&) {
+            continue;
+        }
+        row[k + 1] = std::isnan(row[k + 1]) ? value : std::max(row[k + 1], value);
+    }
+    return used;
 }
 
 std::size_t Fluid::Solver::OpenFoam::readSteps(const std::string& text,

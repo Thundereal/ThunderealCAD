@@ -4,6 +4,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include <App/DocumentObject.h>
 #include <App/GroupExtension.h>
@@ -90,6 +91,17 @@ public:
         std::size_t frames = 0;
     };
     Progress progress() const;
+    /// A steady flow's residuals (docs/FluidSimulation.md sec 14.17): the
+    /// fields its solver settles by, their marks, and from the row 'from'
+    /// on a row a step -- the step, then each field's. Of the run going on
+    /// as it goes, else of the kept results; none of a flow that keeps none.
+    struct Residuals
+    {
+        std::vector<std::string> fields;
+        std::vector<double> marks;
+        std::vector<double> rows;
+    };
+    Residuals residuals(std::size_t from) const;
     void cancel();
     /// Waits for the run and keeps its results in Results; a run cancelled
     /// or failed keeps none and leaves the ones before. why as start()'s.

@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <limits>
+#include <mutex>
 #include <thread>
 
 #include <BRepAlgoAPI_Cut.hxx>
@@ -351,6 +353,25 @@ struct Study::Run: public Solver::FrameSink
     {
         writer->energy(energy);
     }
+    void residualFields(const std::vector<std::string>& fields,
+                        const std::vector<double>& marks) override
+    {
+        writer->residualFields(fields, marks);
+        const std::lock_guard<std::mutex> hold(residualLock);
+        live.fields = fields;
+        live.marks = marks;
+        live.marks.resize(fields.size(), std::numeric_limits<double>::quiet_NaN());
+    }
+    void residuals(double step, const std::vector<double>& values) override
+    {
+        writer->residuals(step, values);
+        const std::lock_guard<std::mutex> hold(residualLock);
+        live.rows.push_back(step);
+        for (std::size_t k = 0; k < live.fields.size(); ++k) {
+            live.rows.push_back(k < values.size() ? values[k]
+                                                  : std::numeric_limits<double>::quiet_NaN());
+        }
+    }
     bool cancelled() const override
     {
         return cancel.load();
@@ -398,6 +419,9 @@ struct Study::Run: public Solver::FrameSink
     std::atomic<bool> done {false};
     std::atomic<std::size_t> count {0};
     std::atomic<double> time {0.0};
+    // what the panel draws as the run goes, under the lock
+    mutable std::mutex residualLock;
+    Study::Residuals live;
     Solver::Status status = Solver::Status::Failed;
     std::string why;
 };
@@ -1337,6 +1361,31 @@ Study::Progress Study::progress() const
         progress.frames = active->count.load();
     }
     return progress;
+}
+
+Study::Residuals Study::residuals(std::size_t from) const
+{
+    Residuals found;
+    const auto take = [&](const std::vector<double>& rows) {
+        const std::size_t width = found.fields.size() + 1;
+        if (from * width < rows.size()) {
+            found.rows.assign(rows.begin() + static_cast<std::ptrdiff_t>(from * width), rows.end());
+        }
+    };
+    if (active) {
+        const std::lock_guard<std::mutex> hold(active->residualLock);
+        found.fields = active->live.fields;
+        found.marks = active->live.marks;
+        take(active->live.rows);
+        return found;
+    }
+    const auto* kept = results();
+    if (kept) {
+        found.fields = kept->index().residualFields;
+        found.marks = kept->index().residualMarks;
+        take(kept->index().residuals);
+    }
+    return found;
 }
 
 void Study::cancel()

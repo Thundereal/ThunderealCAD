@@ -38,6 +38,11 @@
 //                                 each inlet's then each outlet's mean
 //                                 pressure, Pa, and what goes through it,
 //                                 m^3/s
+//   residuals.npy (steps, 1 + n)  float64: of a steady flow, at each of the
+//                                 solver's steps the step and each field's
+//                                 residual, the fields and their marks in
+//                                 the index (docs/FluidSimulation.md sec
+//                                 14.17)
 //   bodies.npy    (frames, n, 7)  float64: where each wall the fluid moved
 //                                 is at each frame, as the motion from
 //                                 where it stood: the translation, mm, and
@@ -107,6 +112,12 @@ struct ResultsIndex
     // The fluid's energy as the run went, J; none from a solver that keeps
     // no account of it, or in results made before it was kept.
     std::vector<Solver::Energy> energy;
+    // Of a steady flow: the fields its solver settles by, the mark each is
+    // held to, and a row a step -- the step, then each field's residual;
+    // none in results made before they were kept.
+    std::vector<std::string> residualFields;
+    std::vector<double> residualMarks;
+    std::vector<double> residuals;
     // Whether the run was fed: fluid came in at inlets, with energy the
     // account does not have.
     bool fed = false;
@@ -170,6 +181,10 @@ public:
     void sample(double time, const std::vector<double>& values);
     // The fluid's energy at a time, kept for close().
     void energy(const Solver::Energy& energy);
+    // The fields a steady flow settles by and their marks; then their
+    // residuals at a step, kept for close().
+    void residualFields(const std::vector<std::string>& fields, const std::vector<double>& marks);
+    void residuals(double step, const std::vector<double>& values);
     std::size_t frames() const;
     double lastTime() const;
     // Writes the times, the monitors' values and the index (its times,

@@ -7548,6 +7548,21 @@ static const char *kBlobDb = "fcviewer-blobs";
 /// the network instead.
 static bool s_idbUnresponsive = false;
 
+/// Whether the store has been seen to open this session (see
+/// startStoreProbe). Until it answers, blob reads wait for it rather
+/// than going to a store that may never answer.
+enum class StoreProbe { Pending, Open, Broken };
+static StoreProbe s_storeProbe = StoreProbe::Pending;
+
+/// The loading indicator's label: says so when the store was given up
+/// (it did not open, or stopped answering), since a load from the
+/// network on every visit is then expected rather than a fault.
+static const char *loadingLabel()
+{
+    return s_idbUnresponsive ? "local cache unavailable, loading from the network"
+                             : "loading scene";
+}
+
 static bool blobPersistEnabled()
 {
     static int on = -1;
@@ -8579,11 +8594,80 @@ static void fetchFromNetwork(const std::string &key, uint32_t size)
     // to "the network is actually involved" has to say so itself or
     // the bar would wait for the first arrival to appear.
     if (s_netInFlight.insert(key).second && s_netInFlight.size() == 1)
-        fcviewer_status("loading scene", 0.0, 0.0);
+        fcviewer_status(loadingLabel(), 0.0, 0.0);
     if (size && size < kOwnRequestBytes)
         queueBatch(key, size);
     else
         fetchBlob(key);
+}
+
+static void loadFromDb(const std::string &key, uint32_t size);
+
+/// Reads asked for before the store probe answered, in the order asked.
+static std::vector<std::pair<std::string, uint32_t>> s_storeWaiting;
+
+/// How long the store may take to open before it is presumed broken.
+/// A healthy store opens in tens of milliseconds even on a phone; one
+/// that is going to fail mostly fails at once. This is for the third
+/// kind, an open that never answers, which used to cost every read the
+/// whole in-flight timeout (thirty seconds of a blank view, then a
+/// partial model, as the payloads it asked for late had been replaced).
+static const double kStoreProbeTimeoutMs = 3000.0;
+
+/// The probe answered: open, broken (an error), or silent past the
+/// timeout. Only the first answer counts.
+static void storeProbeAnswered(bool open, const char *why)
+{
+    if (s_storeProbe != StoreProbe::Pending)
+        return;
+    s_storeProbe = open ? StoreProbe::Open : StoreProbe::Broken;
+    if (open) {
+        // The ledger is read from the store, so it waits for it too.
+        loadStoreMeta();
+    }
+    else {
+        s_idbUnresponsive = true;
+        s_storeMetaLoaded = true;
+        std::printf("fcviewer: the local blob store did not open (%s) "
+                    "-- loading from the network\n", why);
+    }
+    auto waiting = std::move(s_storeWaiting);
+    s_storeWaiting.clear();
+    for (const auto &item : waiting) {
+        // Still wanted: a reset or a resolution by another route may
+        // have taken it out of flight while it waited.
+        if (!s_blobInFlight.count(item.first) || s_blobCache.count(item.first))
+            continue;
+        if (open)
+            loadFromDb(item.first, item.second);
+        else
+            fetchFromNetwork(item.first, item.second);
+    }
+}
+
+/// Open the persistent store once before any payload is read from it.
+/// A store can be unusable in ways the page cannot predict -- a full
+/// disk, a damaged profile, a private window, a profile path past the
+/// platform's limit -- and the failure shows only when it is opened:
+/// as an error, or as an open that never answers. Either way it is an
+/// optimization the session does without; the reads go to the network.
+/// emscripten's store caches the connection this opens, so the reads
+/// that follow use it instead of opening their own.
+static void startStoreProbe()
+{
+    if (!blobPersistEnabled()) {
+        // ?noidb: off by request, nothing to report
+        s_storeProbe = StoreProbe::Broken;
+        s_storeMetaLoaded = true;
+        return;
+    }
+    emscripten_idb_async_exists(
+        kBlobDb, kStoreMetaKey, nullptr,
+        [](void *, int) { storeProbeAnswered(true, nullptr); },
+        [](void *) { storeProbeAnswered(false, "it failed to open"); });
+    emscripten_async_call([](void *) {
+        storeProbeAnswered(false, "no answer in 3 s");
+    }, nullptr, int(kStoreProbeTimeoutMs));
 }
 
 /// IndexedDB first — a reload or a revisit skips the network entirely.
@@ -8596,6 +8680,15 @@ static void requestBlob(const std::string &key, uint32_t size = 0)
         fetchFromNetwork(key, size);
         return;
     }
+    if (s_storeProbe == StoreProbe::Pending) {
+        s_storeWaiting.emplace_back(key, size);
+        return;
+    }
+    loadFromDb(key, size);
+}
+
+static void loadFromDb(const std::string &key, uint32_t size)
+{
     emscripten_idb_async_load(
         kBlobDb, key.c_str(), new std::pair<std::string, uint32_t>(key, size),
         [](void *arg, void *ptr, int num) {
@@ -10218,9 +10311,9 @@ static void resolvePending()
                 }
             }
             if (discovering)
-                fcviewer_status("loading scene", 0.0, 0.0);
+                fcviewer_status(loadingLabel(), 0.0, 0.0);
             else
-                fcviewer_status("loading scene",
+                fcviewer_status(loadingLabel(),
                                 double(totalBytes - missingBytes),
                                 double(totalBytes));
         }
@@ -11524,9 +11617,10 @@ int main()
 {
     emscripten_set_canvas_element_size("#canvas", s_width, s_height);
     fcviewer_install_control();
-    // The persistent store's ledger (lazy blob collection, §7): load
-    // early so a warm session's touches land on real entries.
-    loadStoreMeta();
+    // The persistent store, opened once before anything reads it; its
+    // ledger (lazy blob collection, sec 7) loads as soon as it has, so a
+    // warm session's touches land on real entries.
+    startStoreProbe();
 
     Render::RendererFactory::setResourcePath("/assets");
     Render::BGFXRenderer::setWindowHandle(

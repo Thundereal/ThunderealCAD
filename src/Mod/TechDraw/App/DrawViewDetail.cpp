@@ -284,6 +284,8 @@ void DrawViewDetail::detailExec(const TopoDS_Shape& shape, DrawViewPart* dvp, Dr
         params.scale = getScale();
         params.featureName = getFullName();
         params.moveShape = (dvs == nullptr);
+        params.debug = debugDetail();
+        params.mattingStyle = Preferences::mattingStyle();
 
         // The exact build-time frames (doc sec 31), composed from the
         // same params the worker consumes and committed with the shapes
@@ -389,7 +391,7 @@ void DrawViewDetail::makeDetailShape(const DetailParams &params)
     Base::Vector3d extrudeVec = dirDetail * extrudeLength;
     gp_Vec extrudeDir(extrudeVec.x, extrudeVec.y, extrudeVec.z);
     TopoDS_Shape tool;
-    if (Preferences::mattingStyle()) {
+    if (params.mattingStyle) {
         //square mat
         gp_Pln gpln(gpnt, gdir);
         BRepBuilderAPI_MakeFace mkFace(gpln, -radius, radius, -radius, radius);
@@ -421,7 +423,7 @@ void DrawViewDetail::makeDetailShape(const DetailParams &params)
         TopoDS_Shape detailShape = shapeShapeIntersect(copyShape, tool, pi);
         output->detailShape = detailShape;
 
-        if (debugDetail()) {
+        if (params.debug) {
             BRepTools::Write(tool, "DVDTool.brep");     //debug
             BRepTools::Write(copyShape, "DVDCopy.brep");//debug
             BRepTools::Write(detailShape, "DVDCommon.brep"); //debug
@@ -436,7 +438,7 @@ void DrawViewDetail::makeDetailShape(const DetailParams &params)
         //align shape with detail anchor
         TopoDS_Shape centeredShape = ShapeUtils::moveShape(detailShape, anchor * -1.0);
         output->shape = ShapeUtils::scaleShape(centeredShape, params.scale);
-        if (debugDetail()) {
+        if (params.debug) {
             BRepTools::Write(output->shape, "DVDScaled.brep");//debug
         }
 

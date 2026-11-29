@@ -112,7 +112,11 @@ class TechDrawExport BaseGeom : public std::enable_shared_from_this<BaseGeom>
         Base::Vector3d nearPoint(Base::Vector3d p);
         Base::Vector3d nearPoint(const BaseGeomPtr p);
         static BaseGeomPtr baseFactory(TopoDS_Edge edge);
+        /// baseFactory() with what DrawUtil::crazyEdgesAllowed() said, read on
+        /// the main thread: for a worker, which reads no preference
+        static BaseGeomPtr baseFactory(TopoDS_Edge edge, bool allowCrazy);
         static bool validateEdge(TopoDS_Edge edge);
+        static bool validateEdge(TopoDS_Edge edge, bool allowCrazy);
         static TopoDS_Edge completeEdge(const TopoDS_Edge &edge);
         bool closed();
         BaseGeomPtr copy();
@@ -358,6 +362,9 @@ class TechDrawExport Wire
     public:
         Wire();
         explicit Wire(const TopoDS_Wire &w);
+        /// With what DrawUtil::crazyEdgesAllowed() said, read on the main
+        /// thread: for a worker, which reads no preference
+        Wire(const TopoDS_Wire &w, bool allowCrazy);
         ~Wire();
 
         TopoDS_Wire toOccWire() const;

@@ -395,6 +395,11 @@ protected:
         std::shared_ptr<std::vector<FacePtr>> faces;
         /// UseWireJoiner's value: the face finder to use
         bool wireJoiner = false;
+        /// newFaceFinder(), read on the main thread: the worker reads no
+        /// preference (ParameterWorkerScope)
+        bool newFaceFinder = false;
+        /// DrawUtil::crazyEdgesAllowed(), for the faces' wires
+        bool allowCrazyEdges = false;
     };
     static void extractFaces(const ExtractFaceParams &params);
 

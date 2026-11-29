@@ -90,6 +90,9 @@ public:
         Base::Vector3d sectionNormal;
         int projectionStrategy;
         std::shared_ptr<TopoDS_Shape> output;
+        /// debugSection(), read on the main thread: the worker reads no
+        /// preference (ParameterWorkerScope)
+        bool debug = false;
     };
     static void makeAlignedPieces(const ComplexParams &params);
     void abortMakeAlignedPieces();

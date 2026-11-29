@@ -394,6 +394,7 @@ void DrawComplexSection::makeSectionCut(const Part::TopoShape& baseShape)
         //hasher, which has no locking (docs/TopoNamingEnhance.md sec 8.2)
         params.toolFaceShape = BRepBuilderAPI_Copy(m_toolFaceShape.getShape()).Shape();
         params.projectionStrategy = ProjectionStrategy.getValue();
+        params.debug = debugSection();
         params.sectionNormal = SectionNormal.getValue();
         params.shapeSize = m_shapeSize;
 
@@ -653,7 +654,7 @@ void DrawComplexSection::makeAlignedPieces(const ComplexParams &params)
     //center the compound along SectionCS XDirection
     Base::Vector3d centerVector = DU::toVector3d(gMovementVector) * distanceToMove / -2.0;
     TopoDS_Shape centeredCompound = ShapeUtils::moveShape(comp, centerVector);
-    if (debugSection()) {
+    if (params.debug) {
         BRepTools::Write(centeredCompound, "DCSmap40CenteredCompound.brep");//debug
     }
 
@@ -663,7 +664,7 @@ void DrawComplexSection::makeAlignedPieces(const ComplexParams &params)
     BRepBuilderAPI_Transform mkTransAlign(centeredCompound, xPieceAlign);
     TopoDS_Shape alignedCompound = mkTransAlign.Shape();
 
-    if (debugSection()) {
+    if (params.debug) {
         BRepTools::Write(alignedCompound, "DCSmap50AlignedCompound.brep");//debug
     }
 

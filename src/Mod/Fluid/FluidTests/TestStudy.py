@@ -704,6 +704,76 @@ class TestSteady(unittest.TestCase):
                 return "Face%d" % (i + 1)
         raise AssertionError("no face at x %g" % x)
 
+    @staticmethod
+    def rimAt(obj, x, radius):
+        """The name of the object's round edge of that radius at that x."""
+        for i, edge in enumerate(obj.Shape.Edges):
+            curve = edge.Curve
+            if (
+                curve.TypeId == "Part::GeomCircle"
+                and abs(curve.Radius - radius) < 1e-9
+                and abs(curve.Center.x - x) < 1e-9
+            ):
+                return "Edge%d" % (i + 1)
+        raise AssertionError("no round edge of %g at x %g" % (radius, x))
+
+    def test_an_opening_picked_by_its_rim_is_closed_by_a_lid_the_study_makes(self):
+        """docs/FluidSimulation.md sec 14.19: the tube with no lids drawn,
+        its inlet and its outlet the bore's round edges at either end --
+        the same space, the same faces and the same way in as with the
+        lids drawn; the outlet's face now the bore's alone."""
+        import math
+
+        drawn = self.study.buildModel()
+        self.study.Walls = [self.tube]
+        self.inlet.Face = (self.tube, [self.rimAt(self.tube, 0, 5)])
+        self.outlet.Face = (self.tube, [self.rimAt(self.tube, 100, 5)])
+        self.doc.recompute()
+        found = self.study.buildModel()
+        self.assertAlmostEqual(
+            found["Domain"]["Volume"] / drawn["Domain"]["Volume"], 1.0, delta=1e-3
+        )
+        for got, want in zip(found["Domain"]["Areas"], drawn["Domain"]["Areas"]):
+            self.assertAlmostEqual(got / want, 1.0, delta=1e-3)
+        for key in ("SpaceMin", "SpaceMax"):
+            for got, want in zip(found[key], drawn[key]):
+                self.assertAlmostEqual(got, want, places=9)
+        (fed,) = found["Inlets"]
+        for got, want in zip(fed["Direction"], (1.0, 0.0, 0.0)):
+            self.assertAlmostEqual(got, want, places=12)
+        (out,) = found["Outlets"]
+        self.assertAlmostEqual(out["Area"] / (math.pi * 25e-6), 1.0, delta=3e-3)
+        # the lids are walls of the model besides the tube
+        self.assertEqual(found["Walls"], 3)
+        # as the panel's commands add them: the rim's edges, named in the label
+        rim = self.rimAt(self.tube, 0, 5)
+        added = FluidPlayback.addInlet(self.study, self.tube, [rim], 100.0)
+        self.assertEqual(list(added.Face[1]), [rim])
+        self.assertIn("rim " + rim, added.Label)
+
+    def test_a_rim_that_is_no_closed_flat_loop_is_refused(self):
+        self.study.Walls = [self.tube]
+        self.outlet.Face = (self.tube, [self.rimAt(self.tube, 100, 5)])
+        # the tube's seam, a straight edge along it
+        seam = next(
+            "Edge%d" % (i + 1)
+            for i, edge in enumerate(self.tube.Shape.Edges)
+            if edge.Curve.TypeId == "Part::GeomLine"
+        )
+        self.inlet.Face = (self.tube, [seam])
+        with self.assertRaisesRegex(ValueError, "closed flat loop"):
+            self.study.buildModel()
+        # both round edges at the end: two loops, not one
+        self.inlet.Face = (self.tube, [self.rimAt(self.tube, 0, 5), self.rimAt(self.tube, 0, 7)])
+        with self.assertRaisesRegex(ValueError, "one closed flat loop"):
+            self.study.buildModel()
+        # a free surface's inlet is a face: no lid is made for it
+        self.inlet.Face = (self.tube, [self.rimAt(self.tube, 0, 5)])
+        self.study.Analysis = "Free surface"
+        self.study.Group = [self.inlet]
+        with self.assertRaisesRegex(ValueError, "is not a face"):
+            self.study.buildModel()
+
     def test_a_study_is_of_a_free_surface_unless_told(self):
         study = self.doc.addObject("Fluid::Study", "Other")
         self.assertEqual(study.Analysis, "Free surface")
@@ -772,7 +842,9 @@ class TestSteady(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "needs an inlet"):
             self.study.buildModel()
         self.study.Group = [self.inlet, self.outlet]
-        self.outlet.Face = (self.last, ["Edge1"])
+        # an edge is a rim the study closes (test_an_opening_picked_by_its_rim_...);
+        # a vertex is nothing an opening can be
+        self.outlet.Face = (self.last, ["Vertex1"])
         with self.assertRaisesRegex(ValueError, "is not a face"):
             self.study.buildModel()
         self.outlet.Face = None

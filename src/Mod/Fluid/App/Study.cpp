@@ -7,7 +7,10 @@
 #include <mutex>
 #include <thread>
 
+#include <BRepAdaptor_Surface.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
+#include <BRepBuilderAPI_FindPlane.hxx>
+#include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>
@@ -17,11 +20,17 @@
 #include <BRepPrimAPI_MakeBox.hxx>
 #include <BRepTools.hxx>
 #include <BRep_Tool.hxx>
+#include <BRepPrimAPI_MakePrism.hxx>
+#include <Geom_Plane.hxx>
 #include <Bnd_Box.hxx>
 #include <GProp_GProps.hxx>
 #include <GeomLib_IsPlanarSurface.hxx>
 #include <Poly_Triangulation.hxx>
+#include <ShapeAnalysis_FreeBounds.hxx>
+#include <TopExp.hxx>
 #include <TopExp_Explorer.hxx>
+#include <TopTools_HSequenceOfShape.hxx>
+#include <TopTools_IndexedDataMapOfShapeListOfShape.hxx>
 #include <TopTools_ListOfShape.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
@@ -62,6 +71,124 @@ std::string sourceOf(const App::DocumentObject* obj, const App::Document* home)
 }
 
 // The object's shape where it stands, which must hold a solid.
+// An opening picked by its rim (docs/FluidSimulation.md sec 14.19): the
+// edges of one closed flat loop of a part, closed by a lid the study makes
+// -- a flat face on the loop, and a solid a tenth of the loop's size thick
+// on the side away from the part's faces that meet the rim (a pipe's bore
+// meets its end's rim on the pipe's side). face is the lid's, turned to the
+// fluid. false when the link names no edges: it is a face, as before.
+struct Lid
+{
+    Part::TopoShape face;
+    Part::TopoShape solid;
+};
+
+bool lidOf(const App::DocumentObject* asker, const App::PropertyLinkSub& link, Lid& lid)
+{
+    auto* owner = link.getValue();
+    const auto subs = link.getSubValues(false);
+    if (!owner || subs.empty()) {
+        return false;
+    }
+    for (const auto& sub : subs) {
+        if (!sub.starts_with("Edge")) {
+            return false;
+        }
+    }
+    const Part::TopoShape whole = Part::Feature::getTopoShape(owner, nullptr, false);
+    Handle(TopTools_HSequenceOfShape) edges = new TopTools_HSequenceOfShape;
+    for (const auto& sub : subs) {
+        const TopoDS_Shape edge = whole.getSubShape(sub.c_str(), true);
+        if (edge.IsNull()) {
+            FC_THROWM(Base::ValueError,
+                      asker->getFullLabel() << ": " << sub << " of " << owner->getFullLabel()
+                                            << " is not an edge of it");
+        }
+        edges->Append(edge);
+    }
+    const auto refuse = [&](const char* what) {
+        FC_THROWM(Base::ValueError,
+                  asker->getFullLabel() << "'s edges of " << owner->getFullLabel() << " " << what
+                                        << ": an opening is picked by its rim, one closed flat "
+                                           "loop, or by a face of a lid drawn over it");
+    };
+    Handle(TopTools_HSequenceOfShape) wires;
+    ShapeAnalysis_FreeBounds::ConnectEdgesToWires(edges, 1.0e-7, Standard_False, wires);
+    if (wires.IsNull() || wires->Length() != 1) {
+        refuse("make no one closed flat loop");
+    }
+    const TopoDS_Wire wire = TopoDS::Wire(wires->Value(1));
+    if (!BRep_Tool::IsClosed(wire)) {
+        refuse("make no closed flat loop");
+    }
+    BRepBuilderAPI_FindPlane found(wire, 1.0e-7);
+    if (!found.Found()) {
+        refuse("make no closed flat loop");
+    }
+    BRepBuilderAPI_MakeFace made(found.Plane()->Pln(), wire, Standard_True);
+    if (!made.IsDone()) {
+        refuse("make no closed flat loop");
+    }
+    TopoDS_Face face = made.Face();
+    // its normal, and which side of it the part's faces at the rim lie on
+    BRepAdaptor_Surface plane(face);
+    gp_Pnt middle;
+    gp_Vec du;
+    gp_Vec dv;
+    plane.D1(0.5 * (plane.FirstUParameter() + plane.LastUParameter()),
+             0.5 * (plane.FirstVParameter() + plane.LastVParameter()),
+             middle,
+             du,
+             dv);
+    gp_Vec normal = du.Crossed(dv);
+    if (face.Orientation() == TopAbs_REVERSED) {
+        normal.Reverse();
+    }
+    normal.Normalize();
+    {
+        GProp_GProps props;
+        BRepGProp::SurfaceProperties(face, props);
+        middle = props.CentreOfMass();
+    }
+    TopTools_IndexedDataMapOfShapeListOfShape meeting;
+    TopExp::MapShapesAndAncestors(whole.getShape(), TopAbs_EDGE, TopAbs_FACE, meeting);
+    double side = 0.0;
+    for (int i = 1; i <= edges->Length(); ++i) {
+        const int at = meeting.FindIndex(edges->Value(i));
+        if (at == 0) {
+            continue;
+        }
+        for (const auto& met : meeting.FindFromIndex(at)) {
+            GProp_GProps props;
+            BRepGProp::SurfaceProperties(met, props);
+            const double off = gp_Vec(middle, props.CentreOfMass()).Dot(normal);
+            // a face in the loop's plane says nothing of the side
+            if (std::abs(off) > 1.0e-9) {
+                side += off > 0.0 ? props.Mass() : -props.Mass();
+            }
+        }
+    }
+    if (side == 0.0) {
+        refuse("have no face of the part beside them to tell the fluid's side by");
+    }
+    // the fluid is on the side the part's faces are: the face turned to
+    // it, the lid outward of it
+    if (side < 0.0) {
+        normal.Reverse();
+        face.Reverse();
+    }
+    Bnd_Box box;
+    BRepBndLib::Add(wire, box);
+    const double size = std::sqrt(box.SquareExtent());
+    BRepPrimAPI_MakePrism prism(face, normal.Reversed() * (0.1 * size));
+    if (!prism.IsDone()) {
+        refuse("could not be closed by a lid");
+    }
+    lid.face = Part::TopoShape(face);
+    lid.solid = Part::TopoShape(prism.Shape());
+    return true;
+}
+
 Part::TopoShape solidOf(const App::DocumentObject* obj, const char* role)
 {
     Part::TopoShape shape = Part::Feature::getTopoShape(obj);
@@ -676,7 +803,15 @@ Solver::Model Study::buildModel() const
             space.Add(walls.back().shape.getBoundBox());
         }
         else if (auto* inlet = freecad_cast<Inlet*>(child)) {
-            Part::TopoShape face = faceOf(inlet, inlet->Face);
+            // a lid the study makes is of a fluid that fills its space: a
+            // free surface's inlet is a face of a part
+            Lid lid;
+            const bool rim = steady && lidOf(inlet, inlet->Face, lid);
+            if (rim) {
+                walls.push_back({inlet, lid.solid, {}});
+                space.Add(lid.solid.getBoundBox());
+            }
+            Part::TopoShape face = rim ? lid.face : faceOf(inlet, inlet->Face);
             switch (inlet->Given.getValue()) {
                 case 1:
                     if (!(inlet->FlowRate.getValue() > 0.0)) {
@@ -716,7 +851,15 @@ Solver::Model Study::buildModel() const
                                                     "space: a free surface's fluid leaves "
                                                     "by the open sides of its space");
             }
-            outlets.push_back({outlet, faceOf(outlet, outlet->Face)});
+            Lid lid;
+            if (lidOf(outlet, outlet->Face, lid)) {
+                walls.push_back({outlet, lid.solid, {}});
+                space.Add(lid.solid.getBoundBox());
+                outlets.push_back({outlet, lid.face});
+            }
+            else {
+                outlets.push_back({outlet, faceOf(outlet, outlet->Face)});
+            }
         }
         else if (auto* wall = freecad_cast<MovingWall*>(child)) {
             if (!steady) {

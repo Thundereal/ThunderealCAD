@@ -157,6 +157,20 @@ def facesPicked():
     return faces
 
 
+def openingsPicked():
+    """The openings selected, each with the object it is of: a face, or the
+    edges picked of one object -- an opening's rim, closed by a lid the
+    study makes (docs/FluidSimulation.md sec 14.19)."""
+    openings = []
+    for picked in Gui.Selection.getSelectionEx():
+        names = picked.SubElementNames
+        openings.extend((picked.Object, name) for name in names if name.startswith("Face"))
+        rim = [name for name in names if name.startswith("Edge")]
+        if rim:
+            openings.append((picked.Object, rim))
+    return openings
+
+
 class CommandAddInlet:
     def GetResources(self):
         return {
@@ -165,18 +179,19 @@ class CommandAddInlet:
             "ToolTip": QT_TRANSLATE_NOOP(
                 "Fluid_AddInlet",
                 "The fluid comes in through the flat faces selected, square to each "
-                "and out of its solid, at a speed or a flow rate that is asked for -- "
+                "and out of its solid -- or through an opening whose rim's edges are "
+                "selected, closed by a lid the study makes -- at a speed or a flow rate that is asked for -- "
                 "or, of a fluid that fills its space, pushed in by a pressure. "
                 "Reversed, StartTime and EndTime can be set afterwards.",
             ),
         }
 
     def IsActive(self):
-        return FluidPlayback.activeStudy(selected()) is not None and len(facesPicked()) > 0
+        return FluidPlayback.activeStudy(selected()) is not None and len(openingsPicked()) > 0
 
     def Activated(self):
         study = FluidPlayback.activeStudy(selected())
-        faces = facesPicked()
+        faces = openingsPicked()
         # what the fluid comes in by, each with how it is asked for and what
         # addInlet() takes it as
         kinds = [
@@ -239,14 +254,15 @@ class CommandAddOutlet:
             "ToolTip": QT_TRANSLATE_NOOP(
                 "Fluid_AddOutlet",
                 "A fluid that fills its space leaves through the flat faces selected, "
-                "each the face of a lid on the fluid's side, held at the surroundings' "
-                "pressure. Pressure can be set afterwards. A study of a free surface "
+                "each the face of a lid on the fluid's side -- or through an opening "
+                "whose rim's edges are selected, closed by a lid the study makes -- held "
+                "at the surroundings' pressure. Pressure can be set afterwards. A study of a free surface "
                 "becomes one of a steady flow.",
             ),
         }
 
     def IsActive(self):
-        return FluidPlayback.activeStudy(selected()) is not None and len(facesPicked()) > 0
+        return FluidPlayback.activeStudy(selected()) is not None and len(openingsPicked()) > 0
 
     def Activated(self):
         study = FluidPlayback.activeStudy(selected())
@@ -257,7 +273,7 @@ class CommandAddOutlet:
             App.Console.PrintMessage(
                 translate("Fluid", "{} is now a study of a steady flow.").format(study.Label) + "\n"
             )
-        for part, face in facesPicked():
+        for part, face in openingsPicked():
             FluidPlayback.addOutlet(study, part, face)
         doc.commitTransaction()
         doc.recompute()

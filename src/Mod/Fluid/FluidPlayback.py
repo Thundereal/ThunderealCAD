@@ -1521,9 +1521,18 @@ def linkMechanism(study, simulation):
         simulation.TimeStepOutput = study.OutputInterval
 
 
+def openingName(face):
+    """What an opening is called in a label: its face, or its rim's edges."""
+    if isinstance(face, (list, tuple)):
+        return translate("Fluid", "the rim {}").format("+".join(face))
+    return face
+
+
 def addInlet(study, part, face, speed=None, flowRate=None, pressure=None):
     """The face (by its name, 'Face2') of the part as one the fluid comes
-    in through, out of the part's solid: at that speed (mm/s); or that flow
+    in through, out of the part's solid -- or, of a fluid that fills its
+    space, the edges of an opening's rim (['Edge5']), closed by a lid the
+    study makes (docs/FluidSimulation.md sec 14.19): at that speed (mm/s); or that flow
     rate (mm^3/s), the same speed all over the face; or, of a fluid that
     fills its space, pushed in by that total pressure (Pa over the
     surroundings'), what comes in being what the flow lets in. One of the
@@ -1531,8 +1540,8 @@ def addInlet(study, part, face, speed=None, flowRate=None, pressure=None):
     if sum(given is not None for given in (speed, flowRate, pressure)) != 1:
         raise ValueError("an inlet is given by one of its speed, its flow rate or its pressure")
     inlet = study.Document.addObject("Fluid::Inlet", "Inlet")
-    inlet.Label = translate("Fluid", "Inlet at {} of {}").format(face, part.Label)
-    inlet.Face = (part, [face])
+    inlet.Label = translate("Fluid", "Inlet at {} of {}").format(openingName(face), part.Label)
+    inlet.Face = (part, face if isinstance(face, (list, tuple)) else [face])
     if flowRate is not None:
         inlet.Given = "Flow rate"
         inlet.FlowRate = App.Units.Quantity(flowRate, "mm^3/s")
@@ -1547,10 +1556,11 @@ def addInlet(study, part, face, speed=None, flowRate=None, pressure=None):
 
 def addOutlet(study, part, face):
     """The face (by its name, 'Face2') of the part as one a steady flow
-    leaves through, at the surroundings' pressure."""
+    leaves through, at the surroundings' pressure; or the edges of an
+    opening's rim (['Edge5']), closed by a lid the study makes."""
     outlet = study.Document.addObject("Fluid::Outlet", "Outlet")
-    outlet.Label = translate("Fluid", "Outlet at {} of {}").format(face, part.Label)
-    outlet.Face = (part, [face])
+    outlet.Label = translate("Fluid", "Outlet at {} of {}").format(openingName(face), part.Label)
+    outlet.Face = (part, face if isinstance(face, (list, tuple)) else [face])
     study.Group = study.Group + [outlet]
     return outlet
 

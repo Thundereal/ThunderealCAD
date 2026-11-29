@@ -109,6 +109,7 @@
 #include <functional>
 #include <limits>
 #include <map>
+#include <new>
 #include <numbers>
 #include <set>
 #include <sstream>
@@ -167,6 +168,7 @@
 #include <chrono/timestepper/ChTimestepperHHT.h>
 
 #include <Base/Console.h>
+#include <Base/Exception.h>
 
 #include "ChronoBackend.h"
 #ifdef ASSEMBLY_WITH_CHRONO_MODAL
@@ -184,6 +186,18 @@
 using namespace Assembly::Solver;
 using namespace Assembly::Solver::Profile;
 namespace ch = chrono;
+
+std::string Assembly::Solver::Chrono::solveFailure(const std::exception& e)
+{
+    std::string message = e.what();
+    // std::bad_alloc: Eigen's and the standard library's; Base::MemoryException:
+    // FreeCAD's new handler's, which is a std::bad_alloc on GCC and Clang only
+    if (dynamic_cast<const std::bad_alloc*>(&e) || dynamic_cast<const Base::MemoryException*>(&e)) {
+        message += " -- the analysis ran out of memory, and the program's memory may be "
+                   "damaged by it: save your work under another name and restart";
+    }
+    return message;
+}
 namespace LS = Assembly::Solver::LocalSurface;
 
 namespace
@@ -11819,7 +11833,7 @@ struct ChronoSession::Impl
                     faces.push_back(ChronoFlexible::ownInterface(record));
                 }
                 catch (const std::exception& e) {
-                    return "the flexible body " + name + ": " + e.what();
+                    return "the flexible body " + name + ": " + Chrono::solveFailure(e);
                 }
             }
             // The contact interface's body at its nodes' centre, in the
@@ -11849,7 +11863,7 @@ struct ChronoSession::Impl
                 run.hz = ChronoFlexible::reduce(*sys, run.built, record);
             }
             catch (const std::exception& e) {
-                return "the flexible body " + name + ": " + e.what();
+                return "the flexible body " + name + ": " + Chrono::solveFailure(e);
             }
             const ch::ChFramed floating = run.built.assembly->GetFloatingFrameOfReference();
             run.inFloating = pose >> floating.GetInverse();
@@ -13144,7 +13158,7 @@ struct ChronoSession::Impl
         }
         catch (const std::exception& e) {
             ok = false;
-            result.message = e.what();
+            result.message = Chrono::solveFailure(e);
         }
         releaseBounds();
         setWeights({});
@@ -13359,7 +13373,7 @@ Status ChronoSession::load(const Model& model)
     }
     catch (const std::exception& e) {
         Base::Console().error("Assembly: the Chrono backend could not build the model: %s\n",
-                              e.what());
+                              Chrono::solveFailure(e).c_str());
         return Status::Failed;
     }
     d->loaded = true;
@@ -13662,7 +13676,7 @@ Status ChronoSession::simulate(const SimulationSpec& spec, TrajectorySink& sink)
     }
     catch (const std::exception& e) {
         Base::Console().error("Assembly: the Chrono backend's kinematic run failed: %s\n",
-                              e.what());
+                              Chrono::solveFailure(e).c_str());
         status = Status::Failed;
     }
     d->removeMotors();
@@ -16419,7 +16433,7 @@ Status ChronoSession::simulateDynamics(
         }
         catch (const std::exception& e) {
             Base::Console().error("Assembly: the Chrono backend's reactions failed: %s\n",
-                                  e.what());
+                                  Chrono::solveFailure(e).c_str());
             return plain();
         }
         if (!channels.empty()) {
@@ -16540,7 +16554,7 @@ Status ChronoSession::simulateDynamics(
         }
         catch (const std::exception& e) {
             Base::Console().error("Assembly: the Chrono backend's reactions failed: %s\n",
-                                  e.what());
+                                  Chrono::solveFailure(e).c_str());
             return Status::Failed;
         }
         return Status::Ok;
@@ -18640,7 +18654,8 @@ Status ChronoSession::simulateDynamics(
         status = Status::Cancelled;
     }
     catch (const std::exception& e) {
-        Base::Console().error("Assembly: the Chrono backend's dynamic run failed: %s\n", e.what());
+        Base::Console().error("Assembly: the Chrono backend's dynamic run failed: %s\n",
+                              Chrono::solveFailure(e).c_str());
         status = Status::Failed;
     }
     return status;

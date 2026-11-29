@@ -88,7 +88,17 @@ if [ -n "$ONE" ]; then
     [ -n "$MAC" ] && guest="$HOME/Library/Application Support/Thundereal/Pyodide"
     [ -e "$OUT/home/$m/Pyodide" ] || { [ -e "$guest" ] && ln -s "$guest" "$OUT/home/$m/Pyodide"; }
     limit=
-    [ -z "$MAC" ] && [ "$CAP" != 0 ] && limit="ulimit -v $CAP;"
+    cap=$CAP
+    # TestAssemblyWorkbench runs uncapped: its flexible-body reductions
+    # (Chrono's modal assembly, Eigen's SparseLU) need more address space than
+    # the default cap leaves, and one that fails its allocation there corrupts
+    # the heap inside Eigen 3.5 (DenseStorage.h:381, SparseLU_Memory.h:59), so
+    # a later test of the module crashes with "double free or corruption" --
+    # a crash of the suite made by the rig's cap, not a result (2026-11-29, on
+    # two boxes). What an out-of-memory says is tested by its own child process
+    # (TestFlexibleOutOfMemory), not by squeezing the module.
+    [ "$m" = TestAssemblyWorkbench ] && cap=0
+    [ -z "$MAC" ] && [ "$cap" != 0 ] && limit="ulimit -v $cap;"
     start=$(date +%s)
     in_pty "$OUT/$m.log" "$limit cd '$BUILD' && QT_QPA_PLATFORM=offscreen MALLOC_ARENA_MAX=8 \
 OPENBLAS_NUM_THREADS=1 FREECAD_USER_HOME='$OUT/home/$m' TMPDIR='$OUT/tmp/$m' \

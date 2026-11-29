@@ -27,6 +27,8 @@
 # include <algorithm>
 # include <set>
 # include <QAction>
+# include <QItemSelection>
+# include <QItemSelectionModel>
 # include <QActionGroup>
 # include <QApplication>
 # include <QCursor>
@@ -137,6 +139,7 @@ public:
         SR_FORCE_EXPAND, // select and force expansion
     };
     void selectItems(SelectionReason reason=SR_SELECT);
+    void selectInOne(const std::vector<DocumentObjectItem*>& items);
 
     /** Refresh the on-top bookkeeping, and optionally every item's status.
      *
@@ -7800,6 +7803,68 @@ DocumentObjectItem *DocumentItem::findItem(
     return nullptr;
 }
 
+// The items given selected in the tree in one call. QTreeWidgetItem::setSelected()
+// selects one row through the view's selection model, which merges it into the
+// ranges it holds: linear in what is already selected, so a selection synced
+// item by item was quadratic in its size -- 25 of the 33 s the tree took to
+// sync a box selection of 10000 objects, and 72 percent of a select-all of 3000
+// (measured on Linux, 2026-11-29). Here the rows not selected yet are sorted by
+// parent and row, each run of them under one parent made one range across every
+// column -- what setSelected()'s QItemSelectionModel::Rows selects -- and given
+// to one select(), without the Rows flag, whose own expansion merges row by row
+// again. The same cells selected, and one selectionChanged instead of one per
+// item; the tree's own handler of it is blocked meanwhile (onSelectTimer()).
+void DocumentItem::selectInOne(const std::vector<DocumentObjectItem*>& items)
+{
+    auto tree = getTree();
+    if (items.empty() || !tree->selectionModel() || !tree->model()) {
+        return;
+    }
+    if (items.size() == 1) {
+        items.front()->setSelected(true);
+        return;
+    }
+    struct Row
+    {
+        const QTreeWidgetItem* parent;
+        int row;
+        QModelIndex index;
+    };
+    std::vector<Row> rows;
+    rows.reserve(items.size());
+    for (auto item : items) {
+        if (item->isSelected()) {
+            continue;
+        }
+        const QModelIndex index = tree->indexFromItem(item);
+        if (index.isValid()) {
+            rows.push_back({item->parent(), index.row(), index});
+        }
+    }
+    if (rows.empty()) {
+        return;
+    }
+    std::sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
+        return a.parent != b.parent ? std::less<const QTreeWidgetItem*>()(a.parent, b.parent)
+                                    : a.row < b.row;
+    });
+    const int lastColumn = std::max(tree->columnCount(), 1) - 1;
+    auto model = tree->model();
+    QItemSelection selection;
+    std::size_t start = 0;
+    for (std::size_t i = 1; i <= rows.size(); ++i) {
+        if (i < rows.size() && rows[i].parent == rows[start].parent
+            && rows[i].row == rows[i - 1].row + 1) {
+            continue;
+        }
+        const QModelIndex parent = rows[start].index.parent();
+        selection.append(QItemSelectionRange(model->index(rows[start].row, 0, parent),
+                                             model->index(rows[i - 1].row, lastColumn, parent)));
+        start = i;
+    }
+    tree->selectionModel()->select(selection, QItemSelectionModel::Select);
+}
+
 void DocumentItem::selectItems(SelectionReason reason) {
     const auto &sels = Selection().getSelection(pDocument->getDocument()->getName(), ResolveMode::NoResolve);
 
@@ -7815,6 +7880,8 @@ void DocumentItem::selectItems(SelectionReason reason) {
     DocumentObjectItem *newSelect = nullptr;
     DocumentObjectItem *oldSelect = nullptr;
     DocumentObjectItem *newCurrent = nullptr;
+    // Selected in one call after the walk (selectInOne()), not item by item
+    std::vector<DocumentObjectItem*> toSelect;
 
     FOREACH_ITEM_ALL(item)
         if(item->selected == 1) {
@@ -7847,11 +7914,12 @@ void DocumentItem::selectItems(SelectionReason reason) {
                 }
             }
             item->selected = 1;
-            item->setSelected(true);
+            toSelect.push_back(item);
             newCurrent = item;
             item->setCheckState(true);
         }
     END_FOREACH_ITEM;
+    selectInOne(toSelect);
 
     if(sync) {
         if(!newSelect)

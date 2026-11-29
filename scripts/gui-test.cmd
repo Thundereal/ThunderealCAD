@@ -143,11 +143,12 @@ set "RUNCALL="
 if defined FC_RUNNER set RUNCALL=call "%FC_RUNNER%"
 > "%OUT%\launch.cmd" echo @%RUNCALL% "%FC_EXE%" --user-cfg "%OUT%\home\user.cfg" --system-cfg "%OUT%\home\system.cfg" --log-file "%OUT%\FreeCAD.log" "%~dp0gui-test-guard.py" ^> "%OUT%\run.log" 2^>^&1
 echo gui-test: %~nx1 on the %GT_DESKTOP% desktop, %GT_TIMEOUT% s, in %OUT%
-if /i "%GT_DESKTOP%"=="hidden" goto :hidden
-call "%OUT%\launch.cmd"
-goto :ran
-:hidden
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run-on-hidden-desktop.ps1" "%OUT%\launch.cmd"
+rem Every mode through run-on-hidden-desktop.ps1: it runs the test in a job
+rem object, and what the test started -- a browser driver's node, its Chrome --
+rem is ended with it, and past GT_TIMEOUT + 60 s the whole tree is (2026-11-30).
+set "GT_ON=hidden"
+if /i not "%GT_DESKTOP%"=="hidden" set "GT_ON=current"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0run-on-hidden-desktop.ps1" "%OUT%\launch.cmd" -Desktop %GT_ON%
 :ran
 set "RC=%errorlevel%"
 rem the redirect goes first: "EXIT 0>>" would redirect handle 0

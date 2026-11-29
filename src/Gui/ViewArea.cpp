@@ -60,6 +60,7 @@
 #include "OverlayManager.h"
 #include "OverlayScrollBars.h"
 #include "OverlayWidgets.h"
+#include "TaskView/TaskPanelHost.h"
 #include "View3DInventor.h"
 #include "ViewPlacement.h"
 #include "ViewProviderDocumentObject.h"
@@ -2496,6 +2497,14 @@ void ViewArea::onFocusChanged(QWidget *old, QWidget *now)
     Q_UNUSED(old);
     if (_closing || pairChanging || !now || !isAncestorOf(now))
         return;
+    // A focus in a task panel host is its view's, wherever the host stands:
+    // over its view in the view's cell, or in a panel cell of its own beside
+    // it (docs/TaskPanelPerView.md sec 15.4), which holds no view
+    if (auto host = TaskView::TaskPanelHost::hostAround(now)) {
+        if (MDIView *view = host->view()) {
+            now = view;
+        }
+    }
     for (QWidget *w = now; w && w != this; w = w->parentWidget()) {
         if (auto cell = qobject_cast<ViewAreaCell*>(w)) {
             if (cell->area() == this && cell->childView()) {

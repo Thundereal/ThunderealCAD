@@ -24,6 +24,7 @@ Run: FreeCAD <this script>, GT_OUT set to a directory; result.txt there.
 import ctypes
 import ctypes.util
 import os
+import sys
 import traceback
 
 import FreeCAD
@@ -339,7 +340,10 @@ def test_pipe_edges():
         QTest.mouseClick(vp, QtCore.Qt.LeftButton, QtCore.Qt.ControlModifier, r2.center())
         events()
         table.setFocus()
-        QTest.keyClick(table, QtCore.Qt.Key_Delete)
+        # The platform's delete key: the panel binds QtTools::deleteKeySequence(),
+        # which on macOS is Backspace -- the key a Mac keyboard calls delete
+        QTest.keyClick(table, QtCore.Qt.Key_Backspace if sys.platform == "darwin"
+                       else QtCore.Qt.Key_Delete)
         settle(500)
         check("two picked path edges go at once",
               pipe.Spine[1] == ["Edge3"], pipe.Spine)

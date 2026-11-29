@@ -49,6 +49,7 @@ using PyObject = struct _object;
 #include <sstream>
 #endif
 
+#include <atomic>
 #include <map>
 #include <unordered_map>
 #include <vector>
@@ -511,6 +512,44 @@ public:
 
     ParameterManager& operator=(const ParameterManager&) = delete;
     ParameterManager& operator=(ParameterManager&&) = delete;
+};
+
+/** A scope in which this thread may not touch the parameters (2026-11-30).
+ *
+ * The parameter DOM is Xerces', which is not safe to use from two threads at
+ * once: a TechDraw projection reading a preference for every edge on its
+ * worker crashed while the main thread used the parameters (0xC0000005 in
+ * xerces, GuiTechDrawDimensionEditEndsGroupEdit). What a worker needs is read
+ * on the main thread before it starts and passed in by value. A launcher of
+ * workers sets one of these around the work (TechDraw's startMaking does);
+ * a read, a write or a group looked up on this thread while it stands is
+ * then said once per group, key and launcher at log level -- and, with the
+ * environment variable FC_PARAM_WORKER_STRICT=1, throws Base::RuntimeError,
+ * which the test rigs set so the property is kept.
+ *
+ * Its cost where no scope was ever set is one relaxed atomic load per
+ * parameter access (everSet).
+ */
+class BaseExport ParameterWorkerScope
+{
+public:
+    explicit ParameterWorkerScope(const char* who);
+    ~ParameterWorkerScope();
+    ParameterWorkerScope(const ParameterWorkerScope&) = delete;
+    ParameterWorkerScope& operator=(const ParameterWorkerScope&) = delete;
+
+    /// What was touched under a scope since the start, "group/key (who)" each once
+    static std::vector<std::string> seen();
+    /// Forget seen(): a test's own start
+    static void clearSeen();
+
+    /// Whether a scope was ever set in this process: the check's fast path
+    static std::atomic<bool> everSet;
+    /// Called by ParameterGrp on each access while everSet
+    static void check(const ParameterGrp* group, const char* name, bool write);
+
+private:
+    const char* previous;
 };
 
 /// Lock parameter as read only

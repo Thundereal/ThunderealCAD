@@ -53,7 +53,10 @@
 #include <filesystem>
 #include <fstream>
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
+#include <mutex>
+#include <set>
 #include <iterator>
 #include <system_error>
 #include <thread>
@@ -426,6 +429,11 @@ Base::Reference<ParameterGrp> ParameterGrp::GetGroup(const char* Name)
 {
     if (!Name) {
         THROWM(Base::ValueError, "Empty group name");
+    }
+    // The whole path, so what is said names the group asked for, not its
+    // first step (ParameterWorkerScope)
+    if (ParameterWorkerScope::everSet.load(std::memory_order_relaxed)) {
+        ParameterWorkerScope::check(this, Name, false);
     }
 
     Base::Reference<ParameterGrp> hGrp = this;
@@ -1522,6 +1530,9 @@ ParameterGrp::FindElement(XERCES_CPP_NAMESPACE_QUALIFIER DOMElement* Start,
                           const char* Type,
                           const char* Name) const
 {
+    if (ParameterWorkerScope::everSet.load(std::memory_order_relaxed)) {
+        ParameterWorkerScope::check(this, Name ? Name : Type, false);
+    }
     if (XMLString::compareString(Start->getNodeName(), XStr("FCParamGroup").unicodeForm()) != 0
         && XMLString::compareString(Start->getNodeName(), XStr("FCParameters").unicodeForm())
             != 0) {
@@ -1588,6 +1599,9 @@ ParameterGrp::FindOrCreateElement(XERCES_CPP_NAMESPACE_QUALIFIER DOMElement* Sta
                                   const char* Type,
                                   const char* Name)
 {
+    if (ParameterWorkerScope::everSet.load(std::memory_order_relaxed)) {
+        ParameterWorkerScope::check(this, Name, true);
+    }
     auto it = _ParamLock.find(this);
     if (it != _ParamLock.end()) {
         if (it->second.count("*") || it->second.count(Name)) {
@@ -1688,6 +1702,79 @@ void ParameterGrp::_Reset()
 
 //**************************************************************************
 //**************************************************************************
+// ParameterWorkerScope
+//++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+std::atomic<bool> ParameterWorkerScope::everSet {false};
+
+namespace
+{
+/// The launcher whose scope stands on this thread, or none
+thread_local const char* workerScope = nullptr;
+/// Set while check() reports: what it calls may read parameters too
+thread_local bool inWorkerCheck = false;
+std::mutex workerSeenMutex;
+std::set<std::string> workerSeen;
+}  // namespace
+
+ParameterWorkerScope::ParameterWorkerScope(const char* who)
+    : previous(workerScope)
+{
+    workerScope = who ? who : "a worker";
+    everSet.store(true, std::memory_order_relaxed);
+}
+
+ParameterWorkerScope::~ParameterWorkerScope()
+{
+    workerScope = previous;
+}
+
+std::vector<std::string> ParameterWorkerScope::seen()
+{
+    std::lock_guard<std::mutex> lock(workerSeenMutex);
+    return {workerSeen.begin(), workerSeen.end()};
+}
+
+void ParameterWorkerScope::clearSeen()
+{
+    std::lock_guard<std::mutex> lock(workerSeenMutex);
+    workerSeen.clear();
+}
+
+void ParameterWorkerScope::check(const ParameterGrp* group, const char* name, bool write)
+{
+    if (!workerScope || inWorkerCheck) {
+        return;
+    }
+    inWorkerCheck = true;
+    // The group's path walks parents only, never the DOM
+    std::string key = group->GetPath() + "/" + (name ? name : "") + " (" + workerScope + ")";
+    bool first = false;
+    {
+        std::lock_guard<std::mutex> lock(workerSeenMutex);
+        first = workerSeen.insert(key).second;
+    }
+    if (first) {
+        Base::Console().Log("Parameter %s on a worker thread: %s\n",
+                            write ? "written" : "read",
+                            key.c_str());
+        // FC_PARAM_WORKER_REPORT=<file>: each one appended there too, for an
+        // audit over a whole test run
+        if (const char* report = std::getenv("FC_PARAM_WORKER_REPORT")) {
+            std::lock_guard<std::mutex> lock(workerSeenMutex);
+            std::ofstream out(report, std::ios::app);
+            out << (write ? "written " : "read ") << key << "\n";
+        }
+    }
+    inWorkerCheck = false;
+    const char* strict = std::getenv("FC_PARAM_WORKER_STRICT");
+    if (strict && std::strcmp(strict, "1") == 0) {
+        FC_THROWM(Base::RuntimeError,
+                  "parameter " << (write ? "written" : "read") << " on a worker thread: "
+                               << key);
+    }
+}
+
 // ParameterSerializer
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 ParameterSerializer::ParameterSerializer(const std::string& fn)
@@ -2398,14 +2485,20 @@ void ParameterManager::SaveDocument(const char* sFileName) const
     // serializer into a file reported none); then the bytes go to
     // "<file>.<pid>.tmp", which replaces the file by rename.
     //   - A link stays a link: its target is what is written.
-    //   - A file that may not be written is not replaced; a save in place
-    //     would have failed there.
-    //   - A failed write, or a rename that still fails after a few tries
-    //     over about a second (on Windows another process holding the file
-    //     open without delete sharing), fails aloud with the path, removes
-    //     the temporary and leaves the old file as it was. It never falls
-    //     back to writing in place, which would bring the race back exactly
-    //     when two programs are at the file.
+    //   - A file this process may not write is not replaced; a save in place
+    //     would have failed there. Decided by access (mayWrite), not the
+    //     owner's mode bit. On POSIX no test tells the two apart -- a file of
+    //     another owner needs root to make -- so the code is what holds it
+    //     there; on Windows aFileThisProcessMayNotWriteIsNotReplaced does.
+    //   - A failed write fails aloud with the path, removes the temporary and
+    //     leaves the old file as it was.
+    //   - A rename that still fails after its tries over about a second (on
+    //     Windows another process holding the file open without delete
+    //     sharing) leaves the old file as it was too, and keeps what it wrote
+    //     beside it as "<file>.notsaved-<stamp>" (keepNotSaved), said aloud
+    //     and named at the next load. Neither ever falls back to writing in
+    //     place, which would bring the race back exactly when two programs
+    //     are at the file.
     //   - A "<file>.<pid>.tmp" left by a process killed mid-save is read by
     //     nothing, and a later save by a process of the same pid replaces it.
     namespace fs = std::filesystem;

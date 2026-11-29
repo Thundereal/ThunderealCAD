@@ -27,6 +27,8 @@
 #include <QFutureWatcher>
 #include <QtConcurrentRun>
 
+#include <Base/Parameter.h>
+
 #include "DrawView.h"
 
 namespace TechDraw
@@ -42,15 +44,22 @@ namespace TechDraw
 template<class Work, class Finished>
 void startMaking(std::unique_ptr<QFutureWatcher<void>>& watcher, Work work, Finished finished)
 {
+    // No parameter read or written in `work`, whichever thread runs it: what
+    // it needs is read before, on this thread, and passed in by value
+    // (ParameterWorkerScope; a read there crashed in Xerces, 2026-11-30)
+    auto guarded = [work]() {
+        ParameterWorkerScope scope("TechDraw");
+        work();
+    };
     if (DrawView::makesInline()) {
         watcher.reset();
-        work();
+        guarded();
         finished();
         return;
     }
     watcher.reset(new QFutureWatcher<void>());
     QObject::connect(watcher.get(), &QFutureWatcherBase::finished, watcher.get(), finished);
-    watcher->setFuture(QtConcurrent::run(work));
+    watcher->setFuture(QtConcurrent::run(guarded));
 }
 
 }  // namespace TechDraw

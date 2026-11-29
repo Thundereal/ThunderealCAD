@@ -330,10 +330,11 @@ def finish():
     if state["done"]:
         return
     state["done"] = True
-    try:
-        FreeCADGui.stopServing()
-    except Exception:
-        pass
+    # Stop serving before the documents close: the listener and every
+    # client's connection go now, not at the exit (FreeCADGui.serveStop; a
+    # stopServing() named here before was no function, and its
+    # AttributeError was swallowed, 2026-11-30).
+    FreeCADGui.serveStop()
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
     FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(

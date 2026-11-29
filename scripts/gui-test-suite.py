@@ -42,12 +42,16 @@ import concurrent.futures
 import json
 import os
 import re
+import runpy
 import subprocess
 import sys
 import threading
 import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# The line a browser test ends on when build/wasm is older than the tree:
+# scripts/wasm-viewer-source.py's, which says why
+STALE_VIEWER = runpy.run_path(os.path.join(REPO, "scripts", "wasm-viewer-source.py"))["STALE"]
 
 
 def registered(cmake):
@@ -115,6 +119,9 @@ def run_one(args, name, script, timeout, mode, desktop):
         "skipped": (rc == 77 and not fails and any(l.startswith("DONE") for l in result)
                     and not any(l.startswith("PASS") for l in result)),
         "fails": fails[:5], "tail": tail if rc != 0 else "",
+        # the browser tests' one line for a viewer the tree has moved past
+        # (scripts/wasm-viewer-source.py): counted apart from real failures
+        "stale_viewer": any(l.startswith(STALE_VIEWER) for l in fails),
     }
     os.makedirs(out, exist_ok=True)
     with open(verdict_file, "w", encoding="utf-8") as f:
@@ -181,6 +188,7 @@ def summarise(args, tests, modes):
             # and apart in its own line
             row[m] = v[m]["passed"] or v[m].get("skipped", False)
             row[m + "_skipped"] = v[m].get("skipped", False)
+            row[m + "_stale"] = v[m].get("stale_viewer", False)
         if "clone" in modes and "normal" in modes:
             base = set(v["normal"]["checks"])
             # a key the clone run wrote and the normal run wrote too (added on the
@@ -207,6 +215,10 @@ def summarise(args, tests, modes):
     skipped = count(lambda r: any(r[m + "_skipped"] for m in modes))
     lines.append("%d skipped in some mode (SKIP and nothing else; each says why in its "
                  "result.txt): %s" % (len(skipped), ", ".join(r["name"] for r in skipped) or "none"))
+    stale = count(lambda r: any(r[m + "_stale"] for m in modes))
+    lines.append("%d failed for a stale WASM viewer in some mode (rebuild build/wasm; not a "
+                 "defect of theirs): %s" % (len(stale), ", ".join(r["name"] for r in stale)
+                                           or "none"))
     pinned = read(os.path.join(args.out, "profile", "pinned.txt"))
     if "clone" in modes and pinned:
         lines.append("The clone's LogLevels taken out, as the test profile has none: %s." %

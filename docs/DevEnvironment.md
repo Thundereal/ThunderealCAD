@@ -971,6 +971,25 @@ osx-arm64); osx-64 still has none. And the osx-arm64 `pyside6` 6.11.1 does
 import `QtWebEngineWidgets`. Verified on the Apple-silicon box only: without
 the package the warning and a clean configure, with it the module built.
 
+### The WASM viewer is part of the build (2026-11-30)
+
+`build/wasm` -- the browser viewer the serve and browser GUI tests load -- is
+a CMake tree of its own (`src/Gui/Renderer/wasm`), and the desktop build does
+not touch it. A box with the browser tooling (node, `puppeteer-core`, a
+Chrome) rebuilds it as part of every build, after the desktop tree, whose
+`shaderc` compiles its shaders:
+
+| Box | After the desktop build |
+|---|---|
+| Linux | `source src/App/PyodideHost/guest/emsdk-env.sh && cmake --build build/wasm` |
+| macOS (the mini) | `source ~/works/sw/emsdk/emsdk_env.sh && cmake --build build/wasm` |
+| Windows | `emsdk_env.bat` of the box's emsdk, then `cmake --build build\wasm` |
+
+Its build ends by writing `build/wasm/fcviewer.source`, what it was built
+from; a browser test run against a viewer the tree has moved past fails in
+one line saying so (`docs/Testing.md`, "A stale viewer fails"). Building only
+the `fcviewer` target does not write it -- build the tree.
+
 ### Cycles (path-traced renderer)
 
 **Cycles is ON by default** (user, 2026-10-19: the path tracer is part of the
@@ -4547,6 +4566,16 @@ the 8 GB does not. What differed:
 - **`FREECAD_USER_HOME` is ignored unless the directory exists**, and the
   first run then migrates `~/Library/Application Support/FreeCAD` into
   `.../Thundereal`. `mkdir` the scratch home before a test run.
+- **The sandbox runtime is in `~/works/sw/pyodide-home/Pyodide`, not in the
+  account's data folder**, and `FCX_PYODIDE_USER` names it for every run
+  (the box's run environment file sets it). A `ctest` with no
+  `FREECAD_USER_HOME` gives each executable a home of its own and looks for
+  the runtime in `~/Library/Application Support/Thundereal/Pyodide`
+  (`tests/src/App/InitApplication.h`); without the variable the 92 sandbox
+  tests (`ExpressionImage*`, `ExpressionRouting`) fail with "expression
+  sandbox image is not available" (2026-11-30: 1322 of 1391, and 1391 of
+  1391 with it). It is not installed into the account's own data folder:
+  that would be a write into the user's data for a test's convenience.
 
 Three fixes in source, none of them arm64's own:
 

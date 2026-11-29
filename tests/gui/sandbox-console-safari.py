@@ -27,6 +27,7 @@ reach); SAFARI_KEEP=1 leaves the tab open at the end.
 import http.server
 import json
 import os
+import runpy
 import platform
 import socket
 import subprocess
@@ -54,6 +55,13 @@ RUN_WAIT_S = 600
 os.environ["FC_BGFX_VIEWER_BUILD"] = WASM
 
 state = {"done": False, "report": None, "t0": time.perf_counter(), "url": ""}
+
+
+def viewer_stale():
+    """The one FAIL line when the viewer in build/wasm was built from other
+    sources than the tree's (scripts/wasm-viewer-source.py), else None"""
+    path = os.path.join(REPO, "scripts", "wasm-viewer-source.py")
+    return runpy.run_path(path)["stale"](WASM)
 
 
 def note(msg):
@@ -115,6 +123,11 @@ def build():
         why = missing()
         if why:
             note("SKIP the Safari leg needs " + why)
+            finish()
+            return
+        stale = viewer_stale()
+        if stale:
+            note(stale)
             finish()
             return
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("AutoSaveTimeout", 0)

@@ -35,6 +35,7 @@ import functools
 import http.server
 import json as jsonlib
 import os
+import runpy
 import subprocess
 import threading
 import time
@@ -73,6 +74,13 @@ REF = "IPY_MODEL_"
 
 state = {"doc": None, "done": False, "run": None, "t0": clock(),
          "phases": [], "expected": {}}
+
+
+def viewer_stale():
+    """The one FAIL line when the viewer in build/wasm was built from other
+    sources than the tree's (scripts/wasm-viewer-source.py), else None"""
+    path = os.path.join(REPO, "scripts", "wasm-viewer-source.py")
+    return runpy.run_path(path)["stale"](WASM)
 
 
 def note(msg):
@@ -246,6 +254,11 @@ def build():
 
         if not os.path.exists(os.path.join(WASM, "fcviewer.html")):
             skip("no built viewer at %s (ninja -C build/wasm)" % WASM)
+            return
+        stale = viewer_stale()
+        if stale:
+            note(stale)
+            finish()
             return
         if not os.path.exists(os.path.join(WASM, "web", "inspector.js")):
             skip("no DOM bundle at %s/web (the bars are drawn by it)" % WASM)

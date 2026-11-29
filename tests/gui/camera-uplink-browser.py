@@ -41,6 +41,7 @@ import functools
 import http.server
 import json
 import os
+import runpy
 import subprocess
 import threading
 import time
@@ -86,6 +87,13 @@ RUN_WAIT_S = 180
 
 state = {"doc": None, "port": 0, "http": 0, "done": False, "rows": [],
          "run": None, "t0": clock()}
+
+
+def viewer_stale():
+    """The one FAIL line when the viewer in build/wasm was built from other
+    sources than the tree's (scripts/wasm-viewer-source.py), else None"""
+    path = os.path.join(REPO, "scripts", "wasm-viewer-source.py")
+    return runpy.run_path(path)["stale"](WASM)
 
 
 def note(msg):
@@ -195,6 +203,11 @@ def build():
     try:
         if not os.path.exists(os.path.join(WASM, "fcviewer.html")):
             skip("no built viewer at %s (ninja -C build/wasm)" % WASM)
+            return
+        stale = viewer_stale()
+        if stale:
+            note(stale)
+            finish()
             return
         if not os.path.exists(DRIVER):
             skip("no driver at %s" % DRIVER)

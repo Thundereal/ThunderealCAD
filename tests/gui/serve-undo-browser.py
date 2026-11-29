@@ -27,6 +27,7 @@ import functools
 import http.server
 import json
 import os
+import runpy
 import subprocess
 import tempfile
 import threading
@@ -56,6 +57,13 @@ state = {"done": False}
 
 
 _MADE_TEMP = []
+
+
+def viewer_stale():
+    """The one FAIL line when the viewer in build/wasm was built from other
+    sources than the tree's (scripts/wasm-viewer-source.py), else None"""
+    path = os.path.join(REPO, "scripts", "wasm-viewer-source.py")
+    return runpy.run_path(path)["stale"](WASM)
 
 
 def made_temp(*args, **kwargs):
@@ -190,6 +198,11 @@ def build():
     try:
         if not os.path.exists(os.path.join(WASM, "fcviewer.html")):
             return skip("no built viewer at %s (ninja -C build/wasm)" % WASM)
+        stale = viewer_stale()
+        if stale:
+            note(stale)
+            finish()
+            return
         if not os.environ.get("PUPPETEER_PATH"):
             return skip("PUPPETEER_PATH is unset (a puppeteer-core install)")
         if not os.environ.get("CHROME"):

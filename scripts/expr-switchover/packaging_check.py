@@ -25,8 +25,10 @@ says nothing):
       build/conda-relwithdebinfo-801/bin/FreeCADCmd -c \\
       "exec(open('scripts/expr-switchover/packaging_check.py').read())"
 
-FREECAD_USER_HOME must EXIST -- Application::getCustomPaths clears it
-without a word otherwise, and the run then writes the real user.cfg.
+FREECAD_USER_HOME is made when it does not exist, and a start whose folder
+cannot be made ends with an error (Application::getCustomPaths, since
+2026-11-30). Until then such a path was cleared without a word and the run
+wrote the real user.cfg -- which a program older than that still does.
 
 Exits non-zero on any failure.
 """

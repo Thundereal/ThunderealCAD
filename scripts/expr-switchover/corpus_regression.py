@@ -46,11 +46,11 @@ class PrefGuard:
     permission tests, which then pass for the wrong reason.  It cost a
     debugging detour once already.
 
-    WARNING: FREECAD_USER_HOME is NOT a safety net.
-    Application::getCustomPaths CLEARS it when the directory does not
-    exist, without a word, and the run writes to the user's real config.
-    run_gate.sh `mkdir -p`s it; restore anyway, for the callers that do
-    not.
+    FREECAD_USER_HOME is made when it does not exist, and a start whose
+    folder cannot be made ends with an error (Application::getCustomPaths,
+    since 2026-11-30; before, it was cleared without a word and the run
+    wrote the user's real config). Restore anyway: a home that is set but
+    shared keeps what a run left in it.
     """
 
     def __init__(self):

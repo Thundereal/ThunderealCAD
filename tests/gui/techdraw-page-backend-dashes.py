@@ -230,17 +230,21 @@ def look():
 
 # The page view the frame side needs (the room rule of view-cell-drag-frames):
 # at 12 px/mm, centred 6 mm above the view's middle, the frame's top side
-# lies about 172 px above the view's centre across 600 px (25 mm either
-# side): 600 wide and twice 172 tall, each with a little to spare. The mini's
-# 431x311 page view missed it (2026-11-30); 638x401, the docks away, held.
-NEED = (620, 380)
+# lies about 172 px above the view's centre, so the view must be twice that
+# tall, with a little to spare, for the row to be in it at all. Its width is
+# no need: the row is read across 600 px, but a point off the view reads as
+# no ink, so a narrower view reads fewer of the same dashes -- the checks
+# held at 427 wide (dell, 2026-11-30). The mini's 431x311 page view missed
+# the row; 638x401, the docks away, held.
+NEED_H = 380
 
 
 def room():
-    """A page view of NEED: the bottom docks lowered, then hidden, then the
-    other docks hidden too (this test reads none of them); when the screen
-    still cannot give it, a SKIP line with the measured size and the need,
-    and no step or comparison after it"""
+    """A page view NEED_H tall, asked for only when it is short: the bottom
+    docks lowered, then hidden, then the other docks hidden too (this test
+    reads none of them); when the screen still cannot give it, a SKIP line
+    with the measured size and the need, and no step or comparison after it.
+    A view tall enough touches no dock, whatever its width."""
     mw = FreeCADGui.getMainWindow()
 
     def size():
@@ -249,7 +253,7 @@ def room():
 
     def roomy():
         w, h = size()
-        return w >= NEED[0] and h >= NEED[1]
+        return h >= NEED_H
 
     bottom = [d for d in mw.findChildren(QtWidgets.QDockWidget)
               if d.isVisible() and not d.isFloating()
@@ -271,8 +275,8 @@ def room():
     w, h = size()
     screen = mw.screen().availableGeometry()
     note("SKIP the screen gives a page view of %d x %d (screen %d x %d); the frame "
-         "at 12 px/mm needs %d x %d" % (w, h, screen.width(), screen.height(),
-                                        NEED[0], NEED[1]))
+         "at 12 px/mm needs a view %d tall" % (w, h, screen.width(), screen.height(),
+                                               NEED_H))
     SEEN["skipped"] = True
     STEPS.clear()
 

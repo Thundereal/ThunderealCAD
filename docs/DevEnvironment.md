@@ -979,11 +979,35 @@ not touch it. A box with the browser tooling (node, `puppeteer-core`, a
 Chrome) rebuilds it as part of every build, after the desktop tree, whose
 `shaderc` compiles its shaders:
 
+After the first configure, the rebuild is one line:
+
 | Box | After the desktop build |
 |---|---|
 | Linux | `source src/App/PyodideHost/guest/emsdk-env.sh && cmake --build build/wasm` |
 | macOS (the mini) | `source ~/works/sw/emsdk/emsdk_env.sh && cmake --build build/wasm` |
-| Windows | `emsdk_env.bat` of the box's emsdk, then `cmake --build build\wasm` |
+| Windows | `call <emsdk>\emsdk_env.bat`, then `<env>\Library\bin\cmake.exe --build build/wasm` |
+
+The FIRST configure needs three things a bare `cmake --build` assumes: the
+desktop tree's `shaderc` (FCVIEWER_SHADERC, or the essl pack does not
+compile), emsdk's node and npm (FCVIEWER_NODE, FCVIEWER_NPM, or the tree is
+built without the web UI), and the env's cmake and ninja (on Windows the
+Visual Studio ones are not on PATH in a plain shell). From the repo root:
+
+    # Linux: docs/Testing.md, "The GUI tests", has it (the guest wheel's emsdk)
+    # macOS (the mini)
+    source ~/works/sw/emsdk/emsdk_env.sh
+    emcmake cmake -S src/Gui/Renderer/wasm -B build/wasm -G Ninja \
+        -DCMAKE_MAKE_PROGRAM=$PWD/.conda/freecad/bin/ninja -DCMAKE_BUILD_TYPE=Release \
+        -DFCVIEWER_SHADERC=$PWD/build/mac-relwithdebinfo-801/src/3rdParty/bgfx/cmake/bgfx/shaderc \
+        -DFCVIEWER_NODE=$HOME/works/sw/emsdk/node/24.19.0_64bit/bin/node \
+        -DFCVIEWER_NPM=$HOME/works/sw/emsdk/node/24.19.0_64bit/bin/npm
+    # Windows (g1pro's C:\works\sw\tools\build-wasm.cmd)
+    call <emsdk>\emsdk_env.bat
+    emcmake <env>\Library\bin\cmake.exe -S src/Gui/Renderer/wasm -B build/wasm -G Ninja ^
+        -DCMAKE_MAKE_PROGRAM=<env>\Library\bin\ninja.exe -DCMAKE_BUILD_TYPE=Release ^
+        -DFCVIEWER_SHADERC=build/win-relwithdebinfo-801/src/3rdParty/bgfx/cmake/bgfx/shaderc.exe ^
+        -DFCVIEWER_NPM=<emsdk>\node\24.19.0_64bit\npm.cmd ^
+        -DFCVIEWER_NODE=<emsdk>\node\24.19.0_64bit\node.exe
 
 Its build ends by writing `build/wasm/fcviewer.source`, what it was built
 from; a browser test run against a viewer the tree has moved past fails in

@@ -2663,6 +2663,18 @@ private Q_SLOTS:
 
 // NOLINTEND(readability-magic-numbers)
 
+// The offscreen platform, chosen before QTEST_MAIN's QApplication, as
+// OnViewParameter does: the widgets here are shown so that they paint, and the
+// panel mirror's claims wait on those paints. On the platform the shell left
+// set -- a desktop session whose monitor is asleep, on dell -- the compositor
+// delivers none, so test_panelMirrorItems and test_panelMirrorPoll waited out
+// their settles and failed (22 of 24, 2.7 s; 24 of 24 in 1.0 s offscreen and
+// under xvfb, 2026-11-30)
+namespace
+{
+const bool offscreenPlatform = (qputenv("QT_QPA_PLATFORM", "offscreen"), true);
+}  // namespace
+
 QTEST_MAIN(testFormWidgets)
 
 #include "FormWidgets.moc"

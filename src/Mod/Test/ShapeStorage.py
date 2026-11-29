@@ -2199,7 +2199,22 @@ class ForeignBaseShapeCases(ShapeTestCase):
                 if info.filename == "Document.xml":
                     data = xml.encode("utf-8")
                 zout.writestr(info, data)
-        os.replace(tmp, path)
+        # Retried for about a second: on a Windows box whose file monitoring
+        # opens every file just written (a DLP agent), the rename over the
+        # part was refused now and then with "[WinError 5] Access is denied"
+        # (1 run in 3, 2026-11-30) -- the product's own save retries the same
+        # way (ParameterManager::SaveDocument). The retry is for a rename
+        # refused while another process (that file monitoring) holds the file
+        # a moment; a refusal lasting the whole second still fails the test,
+        # with the original error.
+        for tries in range(10):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                if tries == 9:
+                    raise
+                time.sleep(0.1)
 
     def testADroppedReferenceLeavesTheStore(self):
         """A reference removed is not kept; the last one takes the store."""

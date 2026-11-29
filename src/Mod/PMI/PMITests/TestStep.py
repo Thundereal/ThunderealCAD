@@ -552,11 +552,67 @@ TARGETS = {
 }
 
 
+# The NIST set the expectations below were written against: SFA's
+# Release/NIST-PMI-STEP-Files.zip of February 2026 (github.com/usnistgov/SFA,
+# sha256 1fb91bb8ff0fe02032b948fda0775bc74591cd0bebc0988347d32574e5884f90),
+# each file by its sha256. Another edition keeps some names and changes their
+# content (data.nist.gov's of 2026-11-20: CTC-01 and CTC-05 differ, CTC-04 is
+# -e1), and its counts are not these: checked once, before the leg runs
+NIST_SET = {
+    "nist_ctc_01_asme1_ap242-e1.stp": "036683e8358ac27d51a92c35362e175c91bc44d3b600a5c605fb496865edcd37",
+    "nist_ctc_02_asme1_ap242-e2.stp": "99a0a2079ddeb64d05c2432cbe931fa17c89da60d8b0bcb0b11bd0ed94fa2e68",
+    "nist_ctc_03_asme1_ap242-e2.stp": "196b665776e759282f80fc8fb27d7bceb995df77cf78b7ce48347535a4d6cb5f",
+    "nist_ctc_04_asme1_ap242-e2.stp": "7eaea9d2cf417a73d20f8ee840a9d346b0ee5f558a4ab1bf2326a323bd423182",
+    "nist_ctc_05_asme1_ap242-e1.stp": "7f04f14be27918d31aef5b6d9ff74d547382ad469e45495c5b710baaa772323d",
+    "nist_ftc_06_asme1_ap242-e2.stp": "b87afb7f25adc0d44d12e182209d50f0b085b533c0742fb8ffd58f4c87403447",
+    "nist_ftc_07_asme1_ap242-e2.stp": "aa8115c12e12a99cc439477cbfd222916f9ec629fbb3c9002b18e0c264c9a892",
+    "nist_ftc_08_asme1_ap242-e2.stp": "7b9283b4288d152fd181d76c39285d7c79fbba34fda1e14a41ac4a983f6d68b3",
+    "nist_ftc_08_asme1_ap242-e4-tg.stp": "40cd4e5e2e02b5742e0884ba5b132f2e37d2215c45f57afb48962a05a060c384",
+    "nist_ftc_09_asme1_ap242-e1.stp": "f1215fe15a78085a9fa78dd81714caf774b59071be92580b04ebfdc19f52a1bd",
+    "nist_ftc_10_asme1_ap242-e2.stp": "9d7711f48e81831c5d1838fdac5c11c0de1aa9b61f3c1d67930a7638b3b25e69",
+    "nist_ftc_11_asme1_ap242-e3.stp": "2d05bd399463a9ced7b84a479872a759f170fe92f7a62f8194e83df77f86f117",
+    "nist_stc_06_asme1_ap242-e3.stp": "71777c28da76da0e8a667e4cbe792d5f72c09b5c56440c9744d3d50ca96ecc8d",
+    "nist_stc_07_asme1_ap242-e3.stp": "2dddf9b8894bc241f7ffddf3dc4502baa3d49c374e8784039d14b86473d54832",
+    "nist_stc_08_asme1_ap242-e3.stp": "64f24b914910ce8e20c9e4bd59637b4fd155715c7c7b51689466534ed7db1442",
+    "nist_stc_09_asme1_ap242-e4.stp": "41026b1f0d81830c6092b5147e0e084d2fa163169161c31af4ce06493d3c7d33",
+    "nist_stc_10_asme1_ap242-e2.stp": "fba4f46cab1ce1402362038036884631b4a41afe1c9efc5681d358c39db7ed5f",
+}
+
+
+def nist_set_problems(folder):
+    """What in the folder is not NIST_SET: files missing, or of another sha256"""
+    import hashlib
+
+    problems = []
+    for name, want in sorted(NIST_SET.items()):
+        path = os.path.join(folder, name)
+        if not os.path.exists(path):
+            problems.append("%s missing" % name)
+            continue
+        with open(path, "rb") as f:
+            got = hashlib.sha256(f.read()).hexdigest()
+        if got != want:
+            problems.append("%s is another edition (sha256 %s..., expected %s...)"
+                            % (name, got[:16], want[:16]))
+    return problems
+
+
 @unittest.skipUnless(os.environ.get("FC_PMI_NIST"), "FC_PMI_NIST names no NIST set")
 class TestNistSet(Base):
     """Every AP242 file: it reads GD&T, every reference resolves. What the
     check finds invalid -- features the model has no kind for yet: slots,
     counterbores, depths -- is printed, the ledger of docs/GDandT.md sec 10.9"""
+
+    @classmethod
+    def setUpClass(cls):
+        # The set these tests were written against, or none of them runs
+        problems = nist_set_problems(os.environ["FC_PMI_NIST"])
+        if problems:
+            raise AssertionError(
+                "FC_PMI_NIST (%s) is not the NIST set these tests expect -- SFA's "
+                "Release/NIST-PMI-STEP-Files.zip of February 2026 (sha256 1fb91bb8...): %s"
+                % (os.environ["FC_PMI_NIST"], "; ".join(problems)))
+        super().setUpClass()
 
     def test_every_ap242_file(self):
         files = sorted(glob.glob(os.path.join(os.environ["FC_PMI_NIST"], "*ap242*.stp")))

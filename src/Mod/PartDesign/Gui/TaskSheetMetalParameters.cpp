@@ -58,6 +58,7 @@
 #include <App/PropertyStandard.h>
 #include <App/PropertyUnits.h>
 #include <Gui/QuantitySpinBox.h>
+#include <Gui/Tools.h>
 #include <App/PropertyLinks.h>
 #include <Mod/Part/App/Part2DObject.h>
 #include <Mod/Part/App/PartFeature.h>
@@ -194,7 +195,7 @@ TaskSheetMetalParameters::TaskSheetMetalParameters(
             entry.list->setToolTip(QString::fromUtf8(prop->getDocumentation()));
         }
         auto remove = new QAction(tr("Remove"), entry.list);
-        remove->setShortcut(QKeySequence::Delete);
+        remove->setShortcut(Gui::QtTools::deleteKeySequence());
         entry.list->addAction(remove);
         entry.list->setContextMenuPolicy(Qt::ActionsContextMenu);
         connect(remove, &QAction::triggered, this, [this, index] {

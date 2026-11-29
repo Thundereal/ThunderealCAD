@@ -39,6 +39,7 @@
 #include <App/Document.h>
 #include <Gui/QuantitySpinBox.h>
 #include <Gui/Selection/SelectionObject.h>
+#include <Gui/Tools.h>
 #include <Mod/Part/App/PartFeature.h>
 #include <Mod/PartDesign/App/FeatureThicken.h>
 
@@ -90,7 +91,7 @@ TaskThickenParameters::TaskThickenParameters(ViewProvider* vp, QWidget* parent)
     list->setToolTip(tr("The faces made into a solid: pick them in the view with Add"));
     auto remove = new QAction(tr("Remove"), list);
     remove->setObjectName(QStringLiteral("actionRemove"));
-    remove->setShortcut(QKeySequence::Delete);
+    remove->setShortcut(Gui::QtTools::deleteKeySequence());
     list->addAction(remove);
     list->setContextMenuPolicy(Qt::ActionsContextMenu);
     connect(remove, &QAction::triggered, this, &TaskThickenParameters::removeCurrent);

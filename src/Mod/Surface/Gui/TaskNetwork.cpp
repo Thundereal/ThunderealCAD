@@ -53,6 +53,7 @@
 #include <Gui/Control.h>
 #include <Gui/Selection.h>
 #include <Gui/SelectionObject.h>
+#include <Gui/Tools.h>
 #include <Mod/Part/App/SubShapeBinder.h>
 #include <Mod/Part/Gui/ViewProviderExt.h>
 
@@ -244,7 +245,7 @@ NetworkPanel::NetworkPanel(ViewProviderNetwork* vp, Surface::Network* obj)
             lastList = list;
         });
         auto del = new QAction(tr("Remove"), list);
-        del->setShortcut(QKeySequence::Delete);
+        del->setShortcut(Gui::QtTools::deleteKeySequence());
         list->addAction(del);
         connect(del, &QAction::triggered, this, [this, list] {
             lastList = list;

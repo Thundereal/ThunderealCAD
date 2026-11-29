@@ -1330,6 +1330,9 @@ void ParameterGroup::keyPressEvent (QKeyEvent* event)
 {
     switch ( tolower(event->key()) )
     {
+#ifdef FC_OS_MACOSX
+    case Qt::Key_Backspace:  // the key a Mac keyboard calls delete
+#endif
     case Qt::Key_Delete:
         {
             onDeleteSelectedItem();
@@ -1642,6 +1645,9 @@ void ParameterValue::keyPressEvent (QKeyEvent* event)
 {
     switch ( tolower(event->key()) )
     {
+#ifdef FC_OS_MACOSX
+    case Qt::Key_Backspace:  // the key a Mac keyboard calls delete
+#endif
     case Qt::Key_Delete:
         {
             onDeleteSelectedItem();

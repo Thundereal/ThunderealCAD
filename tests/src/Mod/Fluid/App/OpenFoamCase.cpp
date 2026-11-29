@@ -671,6 +671,28 @@ TEST(OpenFoamCase, theForceOnAPartOfAFilledSpace)
     EXPECT_NEAR(made.wallAreas["wall"], 0.002, 1e-12);
     EXPECT_NEAR(made.wallAreas["forced0"], 0.001, 1e-12);
     EXPECT_NEAR(made.wallAreas["forced1"], 0.001, 1e-12);
+    // the faces the pressure is drawn on, in the case's order: the backend
+    // reads back the same
+    EXPECT_EQ(skinPatches(model),
+              (std::vector<std::string> {"wall", "inlet0", "outlet0", "forced0", "forced1"}));
+    // with every wall one a force is asked of there is no plain wall to
+    // draw: OpenFOAM would take its name for the group of all the walls,
+    // and draw those twice
+    {
+        Model forcedOnly = model;
+        for (auto& patch : forcedOnly.domain.patches) {
+            if (patch == 0) {
+                patch = forcedPatch(forcedOnly, 0);
+            }
+        }
+        EXPECT_EQ(skinPatches(forcedOnly),
+                  (std::vector<std::string> {"inlet0", "outlet0", "forced0", "forced1"}));
+        Case alone;
+        ASSERT_TRUE(makeCase(forcedOnly, {}, alone, why)) << why;
+        EXPECT_FALSE(has(alone.files["system/controlDict"], "patches (wall)"));
+        EXPECT_TRUE(has(alone.files["system/controlDict"],
+                        "forced0 { type patch; patches (forced0); interpolate true; }"));
+    }
 
     // a part the fluid touches nothing of
     model.domain.patches[0] = model.domain.patches[1] = 0;
@@ -736,6 +758,90 @@ TEST(OpenFoamCase, whatCannotBeASteadyFlow)
     model = ductModel();
     model.iterations = 0;
     EXPECT_FALSE(makeCase(model, {}, made, why));
+}
+
+TEST(OpenFoamCase, aSpaceStirredByAMovingWall)
+{
+    // the duct closed: no way in or out, its roof (z 0.01) sliding along x
+    // at 0.1 m/s, the fluid's own as the wall says
+    Model model = ductModel();
+    model.inlets.clear();
+    model.outlets.clear();
+    model.domain.patches.assign(model.domain.triangles.size(), 0);
+    Case made;
+    std::string why;
+    // a space nothing moves has no flow
+    EXPECT_FALSE(makeCase(model, {}, made, why));
+    EXPECT_TRUE(has(why, "needs an inlet or a moving wall")) << why;
+    MovingWall lid;
+    lid.source = "Lid";
+    lid.velocity = {0.1, 0.0, 0.0};
+    lid.material = {1000.0, 1.0e-3};
+    model.movingWalls.push_back(lid);
+    // after the faces the fluid slides along, and the walls a force is
+    // asked of
+    EXPECT_EQ(movingPatch(model, 0), slidePatch(model) + 1);
+    model.domain.patches[2] = model.domain.patches[3] = movingPatch(model, 0);
+    Material liquid;
+    ASSERT_TRUE(liquidOf(model, liquid));
+    EXPECT_EQ(liquid.viscosity, 1.0e-3);
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    // the wall carries the fluid at it along
+    EXPECT_TRUE(has(made.files["0/U"], "moving0 { type fixedValue; value uniform (0.1 0 0); }"));
+    EXPECT_TRUE(has(made.files["system/snappyHexMeshDict"],
+                    "moving0 { level (0 0); patchInfo { type wall; } }"));
+    EXPECT_TRUE(has(made.files["constant/triSurface/moving0.stl"], "solid moving0"));
+    EXPECT_TRUE(has(made.files["constant/transportProperties"], "nu 1e-06;"));
+    // with no opening the pressure is held at one point: the mesher's
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "pRefPoint " ));
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "pRefValue 0;"));
+    EXPECT_FALSE(has(made.files["0/p"], "fixedValue"));
+    EXPECT_FALSE(has(made.files["system/controlDict"], "inlet0P"));
+    EXPECT_TRUE(made.wallAreas.contains("moving0"));
+    // its pressure drawn with the rest's
+    EXPECT_EQ(skinPatches(model), (std::vector<std::string> {"wall", "moving0"}));
+    EXPECT_TRUE(has(made.files["system/controlDict"],
+                    "moving0 { type patch; patches (moving0); interpolate true; }"));
+    // and so through time
+    model.analysis = Analysis::Unsteady;
+    model.timeEnd = 1.0;
+    model.outputInterval = 0.1;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/U"], "moving0 { type fixedValue; value uniform (0.1 0 0); }"));
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "pRefValue 0;"));
+    // the first step is the wall's: a fifth of a cell at its speed
+    EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.002;"));
+    model.analysis = Analysis::Steady;
+
+    // an opening as well: the pressure is the outlet's
+    model = ductModel();
+    model.movingWalls.push_back(lid);
+    model.domain.patches[2] = model.domain.patches[3] = movingPatch(model, 0);
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_FALSE(has(made.files["system/fvSolution"], "pRefPoint"));
+    EXPECT_TRUE(has(made.files["0/U"], "moving0 { type fixedValue;"));
+    // in at an inlet with no way out is refused
+    model.outlets.clear();
+    model.domain.patches[10] = model.domain.patches[11] = 0;
+    EXPECT_FALSE(makeCase(model, {}, made, why));
+    EXPECT_TRUE(has(why, "needs an outlet")) << why;
+
+    // a wall whose face the fluid touches nothing of
+    model = ductModel();
+    model.movingWalls.push_back(lid);
+    EXPECT_FALSE(makeCase(model, {}, made, why));
+    EXPECT_TRUE(has(why, "Lid")) << why;
+
+    // turbulent eddies are sized by an inlet: a closed space has none
+    model = ductModel();
+    model.inlets.clear();
+    model.outlets.clear();
+    model.domain.patches.assign(model.domain.triangles.size(), 0);
+    model.movingWalls.push_back(lid);
+    model.domain.patches[2] = model.domain.patches[3] = movingPatch(model, 0);
+    model.turbulence = Turbulence::KOmegaSST;
+    EXPECT_FALSE(makeCase(model, {}, made, why));
+    EXPECT_TRUE(has(why, "turbulent")) << why;
 }
 
 TEST(OpenFoamCase, aFacesPressureReadBack)

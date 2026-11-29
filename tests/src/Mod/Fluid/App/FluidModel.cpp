@@ -358,6 +358,16 @@ TEST(FluidModel, aSteadyFlowsParts)
     other = steady;
     other.wallLayers = true;
     EXPECT_EQ(first, signature(other));
+    // a wall that moves along itself, and how fast and which way
+    other = steady;
+    other.movingWalls.push_back({"Lid", {}, {0.1, 0.0, 0.0}, {}});
+    const auto moved = signature(other);
+    EXPECT_NE(first, moved);
+    other.movingWalls[0].velocity = {0.0, 0.1, 0.0};
+    EXPECT_NE(moved, signature(other));
+    other.movingWalls[0].velocity = {0.1, 0.0, 0.0};
+    other.movingWalls[0].material.viscosity = 2.0e-3;
+    EXPECT_NE(moved, signature(other));
     other = steady;
     other.outlets.push_back({"Outlet", {}, 0.0});
     const auto withOutlet = signature(other);

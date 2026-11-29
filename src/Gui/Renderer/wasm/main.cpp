@@ -7743,12 +7743,13 @@ static void loadStoreMeta()
 static void blobResolved(const std::string &key,
                          std::shared_ptr<std::vector<uint8_t>> data,
                          bool fromDb);
-static void queueBatch(const std::string &key, uint32_t size);
-static void fetchBlob(const std::string &key);
-static void fetchFromNetwork(const std::string &key, uint32_t size);
+static void queueBatch(const std::string &key, uint32_t size, uint64_t ask);
+static void fetchBlob(const std::string &key, uint64_t ask);
+static void fetchFromNetwork(const std::string &key, uint32_t size, uint64_t ask);
 
 static void blobFromDb(const std::string &key, const uint8_t *bytes,
-                       size_t size, uint32_t batchSize)
+                       size_t size, uint32_t batchSize, uint64_t ask,
+                       bool current)
 {
     if (Render::sha1Hex(bytes, size) == key) {
         touchStoreMeta(key, uint32_t(size));
@@ -7762,8 +7763,10 @@ static void blobFromDb(const std::string &key, const uint8_t *bytes,
     emscripten_idb_async_delete(kBlobDb, key.c_str(), nullptr,
                                 [](void *) {}, [](void *) {});
     // Straight to the network: the store just proved untrustworthy for
-    // this key, and the delete may not have landed yet.
-    fetchFromNetwork(key, batchSize);
+    // this key, and the delete may not have landed yet. Not for a late
+    // answer: the ask that replaced it is already on its way.
+    if (current)
+        fetchFromNetwork(key, batchSize, ask);
 }
 
 typedef std::shared_ptr<std::vector<uint8_t>> BlobData;
@@ -7827,6 +7830,25 @@ static size_t s_requestsInFlight = 0;
 /// Keys this snapshot could not obtain. Cleared whenever a new
 /// snapshot is staged: one retry per publish, never a fetch loop.
 static std::set<std::string> s_blobFailed;
+
+/// Which ask of a key is the live one. Every requestBlob numbers its ask
+/// and every route a payload takes (IndexedDB, GET, batched POST) carries
+/// the number back. An answer to an older ask is late: the in-flight
+/// sweep gave up on it and the key may have been asked for again. A late
+/// FAILURE must not touch the key -- failing it would drop a payload the
+/// newer ask is still fetching, or one already in hand; a late success is
+/// still good bytes (the store is content addressed) and is kept.
+static std::map<std::string, uint64_t> s_blobAsk;
+static uint64_t s_blobAskCounter = 0;
+
+/// Whether ask `ask` of `key` is still the live one.
+static bool blobAskCurrent(const std::string &key, uint64_t ask)
+{
+    if (!s_blobInFlight.count(key))
+        return false;
+    auto it = s_blobAsk.find(key);
+    return it != s_blobAsk.end() && it->second == ask;
+}
 
 //////////////////////////////////////////////////////////////////////
 // The resident set (docs/SceneStreaming.md §6, phase 4b)
@@ -8269,7 +8291,12 @@ static const size_t kRequestBytes = 256 * 1024;
 static const size_t kBatchKeyMax = 512;
 
 /// Keys waiting to be asked for, with the size each contributes.
-static std::vector<std::pair<std::string, uint32_t>> s_batchQueue;
+struct QueuedBlob {
+    std::string key;
+    uint32_t size;
+    uint64_t ask;
+};
+static std::vector<QueuedBlob> s_batchQueue;
 static size_t s_batchBytes = 0;
 static bool s_batchScheduled = false;
 /// Set while a batch response is being unpacked, so the staged
@@ -8361,6 +8388,7 @@ static void blobResolved(const std::string &key, BlobData data,
     if (s_blobStoreReset)
         return;
     s_blobInFlight.erase(key);
+    s_blobAsk.erase(key);
     s_netInFlight.erase(key);
     s_blobCache[key] = data;
     if (!fromDb && data && blobPersistEnabled()) {
@@ -8387,6 +8415,7 @@ static void blobResolved(const std::string &key, BlobData data,
 static void blobFailed(const std::string &key)
 {
     s_blobInFlight.erase(key);
+    s_blobAsk.erase(key);
     s_netInFlight.erase(key);
     s_blobFailed.insert(key);
     std::printf("fcviewer: blob %s unavailable, dropped\n", key.c_str());
@@ -8396,7 +8425,21 @@ static void blobFailed(const std::string &key)
         resolvePending();
 }
 
-static void fetchBlob(const std::string &key)
+/// A failure for ask `ask` of `key`: acted on only while that ask is the
+/// live one (see s_blobAsk).
+static void blobFailedAsk(const std::string &key, uint64_t ask)
+{
+    if (blobAskCurrent(key, ask))
+        blobFailed(key);
+}
+
+/// What a GET carries back to its callbacks.
+struct BlobAsk {
+    std::string key;
+    uint64_t ask;
+};
+
+static void fetchBlob(const std::string &key, uint64_t ask)
 {
     if (s_sceneUrl.empty()) {
         blobFailed(key);
@@ -8415,22 +8458,20 @@ static void fetchBlob(const std::string &key)
     // into onerror, which fails the keys and frees the slot; the
     // in-flight sweep then re-asks.
     attr.timeoutMSecs = (unsigned long)kInFlightTimeoutMs;
-    attr.userData = new std::string(key);
+    attr.userData = new BlobAsk{key, ask};
     attr.onsuccess = [](emscripten_fetch_t *fetch) {
         --s_requestsInFlight;
-        std::unique_ptr<std::string> key(
-            static_cast<std::string *>(fetch->userData));
+        std::unique_ptr<BlobAsk> item(static_cast<BlobAsk *>(fetch->userData));
         auto data = std::make_shared<std::vector<uint8_t>>(
             fetch->data, fetch->data + fetch->numBytes);
         emscripten_fetch_close(fetch);
-        blobResolved(*key, data, false);
+        blobResolved(item->key, data, false);
     };
     attr.onerror = [](emscripten_fetch_t *fetch) {
         --s_requestsInFlight;
-        std::unique_ptr<std::string> key(
-            static_cast<std::string *>(fetch->userData));
+        std::unique_ptr<BlobAsk> item(static_cast<BlobAsk *>(fetch->userData));
         emscripten_fetch_close(fetch);
-        blobFailed(*key);
+        blobFailedAsk(item->key, item->ask);
     };
     attr.requestHeaders = sceneHeaders();
     ++s_requestsInFlight;
@@ -8443,8 +8484,17 @@ static void fetchBlob(const std::string &key)
 /// and the payload. Anything the reply did not answer is failed, so no
 /// key is left in flight forever.
 static void applyBatch(const uint8_t *data, size_t size,
-                       const std::vector<std::string> &asked)
+                       const std::vector<std::string> &asked,
+                       const std::vector<uint64_t> &asks)
 {
+    std::map<std::string, uint64_t> askOf;
+    for (size_t i = 0; i < asked.size() && i < asks.size(); ++i)
+        askOf[asked[i]] = asks[i];
+    auto failed = [&](const std::string &key) {
+        auto it = askOf.find(key);
+        if (it != askOf.end())
+            blobFailedAsk(key, it->second);
+    };
     if (s_blobStoreReset)
         return;
     s_batchApplying = true;
@@ -8461,7 +8511,7 @@ static void applyBatch(const uint8_t *data, size_t size,
             pos += 4;
             seen.insert(key);
             if (len == 0xffffffffu) {
-                blobFailed(key);
+                failed(key);
                 continue;
             }
             if (pos + len > size)
@@ -8473,7 +8523,7 @@ static void applyBatch(const uint8_t *data, size_t size,
     }
     for (const auto &key : asked) {
         if (!seen.count(key))
-            blobFailed(key);
+            failed(key);
     }
     s_batchApplying = false;
     resolvePending();
@@ -8483,6 +8533,7 @@ static void applyBatch(const uint8_t *data, size_t size,
 struct BatchRequest {
     std::string body;
     std::vector<std::string> keys;
+    std::vector<uint64_t> asks;
 };
 
 static void flushBatch()
@@ -8496,10 +8547,11 @@ static void flushBatch()
     auto *req = new BatchRequest;
     size_t bytes = 0;
     for (const auto &item : items) {
-        req->keys.push_back(item.first);
-        req->body += item.first;
+        req->keys.push_back(item.key);
+        req->asks.push_back(item.ask);
+        req->body += item.key;
         req->body += '\n';
-        bytes += item.second;
+        bytes += item.size;
     }
     if (s_sceneUrl.empty()) {
         std::unique_ptr<BatchRequest> owned(req);
@@ -8528,14 +8580,14 @@ static void flushBatch()
             static_cast<BatchRequest *>(fetch->userData));
         std::vector<uint8_t> data(fetch->data, fetch->data + fetch->numBytes);
         emscripten_fetch_close(fetch);
-        applyBatch(data.data(), data.size(), req->keys);
+        applyBatch(data.data(), data.size(), req->keys, req->asks);
     };
     attr.onerror = [](emscripten_fetch_t *fetch) {
         --s_requestsInFlight;
         std::unique_ptr<BatchRequest> req(
             static_cast<BatchRequest *>(fetch->userData));
         emscripten_fetch_close(fetch);
-        applyBatch(nullptr, 0, req->keys);
+        applyBatch(nullptr, 0, req->keys, req->asks);
     };
     // Not just meshes since v33: group manifests, materials and
     // shaders are all many-and-small and share this path.
@@ -8552,9 +8604,9 @@ static void flushBatch()
 /// once and the next starts, so requests overlap; a partial one is
 /// flushed on the next tick, by which time the other misses of this
 /// pass have joined it.
-static void queueBatch(const std::string &key, uint32_t size)
+static void queueBatch(const std::string &key, uint32_t size, uint64_t ask)
 {
-    s_batchQueue.emplace_back(key, size);
+    s_batchQueue.push_back({key, size, ask});
     s_batchBytes += size;
     if (s_batchBytes >= kRequestBytes || s_batchQueue.size() >= kBatchKeyMax) {
         flushBatch();
@@ -8586,7 +8638,7 @@ static void queueBatch(const std::string &key, uint32_t size)
 /// adding a payload kind should not mean adding a fetch path.
 static const size_t kOwnRequestBytes = kRequestBytes;
 
-static void fetchFromNetwork(const std::string &key, uint32_t size)
+static void fetchFromNetwork(const std::string &key, uint32_t size, uint64_t ask)
 {
     // The loading indicator answers to this set, and the IndexedDB
     // probe that routes here is asynchronous — on a cold store the
@@ -8596,15 +8648,15 @@ static void fetchFromNetwork(const std::string &key, uint32_t size)
     if (s_netInFlight.insert(key).second && s_netInFlight.size() == 1)
         fcviewer_status(loadingLabel(), 0.0, 0.0);
     if (size && size < kOwnRequestBytes)
-        queueBatch(key, size);
+        queueBatch(key, size, ask);
     else
-        fetchBlob(key);
+        fetchBlob(key, ask);
 }
 
-static void loadFromDb(const std::string &key, uint32_t size);
+static void loadFromDb(const std::string &key, uint32_t size, uint64_t ask);
 
 /// Reads asked for before the store probe answered, in the order asked.
-static std::vector<std::pair<std::string, uint32_t>> s_storeWaiting;
+static std::vector<QueuedBlob> s_storeWaiting;
 
 /// How long the store may take to open before it is presumed broken.
 /// A healthy store opens in tens of milliseconds even on a phone; one
@@ -8636,12 +8688,12 @@ static void storeProbeAnswered(bool open, const char *why)
     for (const auto &item : waiting) {
         // Still wanted: a reset or a resolution by another route may
         // have taken it out of flight while it waited.
-        if (!s_blobInFlight.count(item.first) || s_blobCache.count(item.first))
+        if (!blobAskCurrent(item.key, item.ask) || s_blobCache.count(item.key))
             continue;
         if (open)
-            loadFromDb(item.first, item.second);
+            loadFromDb(item.key, item.size, item.ask);
         else
-            fetchFromNetwork(item.first, item.second);
+            fetchFromNetwork(item.key, item.size, item.ask);
     }
 }
 
@@ -8675,27 +8727,28 @@ static void requestBlob(const std::string &key, uint32_t size = 0)
 {
     if (!s_blobInFlight.emplace(key, emscripten_get_now()).second)
         return;
+    const uint64_t ask = s_blobAsk[key] = ++s_blobAskCounter;
     armHeartbeat();
     if (!blobPersistEnabled()) {
-        fetchFromNetwork(key, size);
+        fetchFromNetwork(key, size, ask);
         return;
     }
     if (s_storeProbe == StoreProbe::Pending) {
-        s_storeWaiting.emplace_back(key, size);
+        s_storeWaiting.push_back({key, size, ask});
         return;
     }
-    loadFromDb(key, size);
+    loadFromDb(key, size, ask);
 }
 
-static void loadFromDb(const std::string &key, uint32_t size)
+static void loadFromDb(const std::string &key, uint32_t size, uint64_t ask)
 {
     emscripten_idb_async_load(
-        kBlobDb, key.c_str(), new std::pair<std::string, uint32_t>(key, size),
+        kBlobDb, key.c_str(), new QueuedBlob{key, size, ask},
         [](void *arg, void *ptr, int num) {
-            std::unique_ptr<std::pair<std::string, uint32_t>> item(
-                static_cast<std::pair<std::string, uint32_t> *>(arg));
-            blobFromDb(item->first, static_cast<uint8_t *>(ptr),
-                       size_t(num), item->second);
+            std::unique_ptr<QueuedBlob> item(static_cast<QueuedBlob *>(arg));
+            blobFromDb(item->key, static_cast<uint8_t *>(ptr), size_t(num),
+                       item->size, item->ask,
+                       blobAskCurrent(item->key, item->ask));
             // `ptr` belongs to the caller: emscripten_idb_async_load's
             // glue frees the buffer as soon as this returns
             // (libidbstore.js). Freeing it here as well put a block on
@@ -8706,10 +8759,13 @@ static void loadFromDb(const std::string &key, uint32_t size)
         },
         [](void *arg) {
             // Not stored yet (the common first-visit case) or the store
-            // is unavailable: go to the network.
-            std::unique_ptr<std::pair<std::string, uint32_t>> item(
-                static_cast<std::pair<std::string, uint32_t> *>(arg));
-            fetchFromNetwork(item->first, item->second);
+            // is unavailable: go to the network -- unless this answer is
+            // late (the in-flight sweep gave up on it and the key has
+            // been asked for again, or is in hand), when the live ask
+            // owns the key.
+            std::unique_ptr<QueuedBlob> item(static_cast<QueuedBlob *>(arg));
+            if (blobAskCurrent(item->key, item->ask))
+                fetchFromNetwork(item->key, item->size, item->ask);
         });
 }
 

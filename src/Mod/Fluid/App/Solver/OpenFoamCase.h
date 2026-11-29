@@ -132,6 +132,14 @@ FluidExport double forceAlong(const std::vector<double>& row, const Vec3& direct
 // first, then its outlets.
 FluidExport std::string openingName(const Model& model, std::size_t opening);
 
+// The patches of a filled space's case whose pressure is written on the
+// faces, in the case's order: the walls no force is asked of when the
+// fluid touches any of them, the openings, what the fluid slides along,
+// the walls a force is asked of, the moving walls. The plain walls' patch
+// is left out when it has no faces: OpenFOAM takes "wall" with no patch of
+// that name for the group of every wall, and would draw the others twice.
+FluidExport std::vector<std::string> skinPatches(const Model& model);
+
 // The rows of a function object's .dat file -- probes' or
 // interfaceHeight's: each row the time and the values after it; lines
 // starting with # are left out.

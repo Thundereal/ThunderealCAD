@@ -166,6 +166,14 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
         }
         hash.surface(model.domain);
         hash.integer(model.iterations);
+        // a model with none is numbered as before there were any
+        for (const auto& wall : model.movingWalls) {
+            hash.text(wall.source);
+            hash.surface(wall.surface);
+            hash.vec(wall.velocity);
+            hash.number(wall.material.density);
+            hash.number(wall.material.viscosity);
+        }
         // a laminar flow's number is what it was before there was a choice
         if (model.turbulence != Turbulence::Laminar) {
             hash.integer(static_cast<int>(model.turbulence));
@@ -228,6 +236,11 @@ std::vector<int> Fluid::Solver::forcedWalls(const Model& model)
 int Fluid::Solver::forcedPatch(const Model& model, std::size_t which)
 {
     return slidePatch(model) + 1 + static_cast<int>(which);
+}
+
+int Fluid::Solver::movingPatch(const Model& model, std::size_t which)
+{
+    return forcedPatch(model, forcedWalls(model).size()) + static_cast<int>(which);
 }
 
 double Fluid::Solver::widthOf(const Model& model, std::size_t inlet)
@@ -320,6 +333,10 @@ bool Fluid::Solver::liquidOf(const Model& model, Material& liquid)
     }
     if (!model.inlets.empty()) {
         liquid = model.inlets.front().material;
+        return true;
+    }
+    if (!model.movingWalls.empty()) {
+        liquid = model.movingWalls.front().material;
         return true;
     }
     return false;

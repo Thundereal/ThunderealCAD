@@ -1417,6 +1417,38 @@ def addOutlet(study, part, face):
     return outlet
 
 
+def addMovingWall(study, part, face, speed, direction=None):
+    """The face (by its name, 'Face2') of the part as one that moves along
+    itself at that speed (mm/s), as a belt or a cavity's lid does: the fluid
+    at it goes with it. The direction is along the face; with none given,
+    along its longest straight edge."""
+    wall = study.Document.addObject("Fluid::MovingWall", "MovingWall")
+    wall.Label = translate("Fluid", "Moving wall at {} of {}").format(face, part.Label)
+    wall.Face = (part, [face])
+    wall.Speed = App.Units.Quantity(speed, "mm/s")
+    if direction is None:
+        direction = alongFace(part.getSubObject(face))
+    wall.Direction = direction
+    study.Group = study.Group + [wall]
+    return wall
+
+
+def alongFace(face):
+    """The way along a face's longest straight edge, or x when it has none."""
+    best = None
+    for edge in face.Edges:
+        if edge.Curve.TypeId == "Part::GeomLine" and (best is None or edge.Length > best.Length):
+            best = edge
+    if best is None:
+        return App.Vector(1, 0, 0)
+    way = best.Vertexes[-1].Point - best.Vertexes[0].Point
+    # pointing the way of the axis it is nearest to
+    biggest = max(range(3), key=lambda i: abs(way[i]))
+    if way[biggest] < 0:
+        way = -way
+    return way.normalize()
+
+
 def toggleSlides(study, faces):
     """Each face, (part, 'Face2'), among those the study's fluid slides
     along (its Slides) when it was not, and out of them when it was."""

@@ -543,6 +543,12 @@ Solver::Model Study::buildModel() const
         Part::TopoShape face;
     };
     std::vector<Let> outlets;
+    struct Moved
+    {
+        const MovingWall* source;
+        Part::TopoShape face;
+    };
+    std::vector<Moved> moving;
     // one fluid filling the space inside the walls: settled, or through time
     const bool steady = Analysis.getValue() != 0;
     model.analysis = analysisOf(Analysis.getValue());
@@ -572,6 +578,7 @@ Solver::Model Study::buildModel() const
     };
     std::vector<Asked> forces;
     const int pushedMark = 1 << 20;
+    const int movingMark = 1 << 21;
     Base::BoundBox3d space;
     double smallest = 0.0;
     for (auto* wall : Walls.getValues()) {
@@ -642,6 +649,19 @@ Solver::Model Study::buildModel() const
             }
             outlets.push_back({outlet, faceOf(outlet, outlet->Face)});
         }
+        else if (auto* wall = freecad_cast<MovingWall*>(child)) {
+            if (!steady) {
+                FC_THROWM(Base::ValueError,
+                          wall->getFullLabel() << " is of a study whose fluid fills its "
+                                                  "space: a free surface's walls stand still");
+            }
+            if (!(wall->Speed.getValue() > 0.0)) {
+                FC_THROWM(Base::ValueError,
+                          wall->getFullLabel() << " has no speed: the face moves at more "
+                                                  "than nothing");
+            }
+            moving.push_back({wall, faceOf(wall, wall->Face)});
+        }
         else if (auto* monitor = freecad_cast<Monitor*>(child)) {
             if (monitor->Kind.getValue() == 2) {
                 if (!monitor->Part.getValue()) {
@@ -670,11 +690,11 @@ Solver::Model Study::buildModel() const
         }
     }
     if (steady) {
-        if (inlets.empty()) {
-            THROWM(Base::ValueError, "a steady flow needs an inlet");
+        if (inlets.empty() && moving.empty()) {
+            THROWM(Base::ValueError, "a steady flow needs an inlet or a moving wall");
         }
-        if (outlets.empty()) {
-            THROWM(Base::ValueError, "a steady flow needs an outlet");
+        if (!inlets.empty() && outlets.empty()) {
+            THROWM(Base::ValueError, "a steady flow with an inlet needs an outlet");
         }
         // The faces the fluid crosses, the inlets first: a patch each
         std::vector<std::pair<const App::DocumentObject*, TopoDS_Shape>> crossed;
@@ -699,6 +719,13 @@ Solver::Model Study::buildModel() const
                                                         "leaves through a flat face");
             }
             crossed.emplace_back(let.source, let.face.getShape());
+        }
+        for (const auto& wall : moving) {
+            if (!flat(wall.face)) {
+                FC_THROWM(Base::ValueError,
+                          wall.source->getFullLabel() << "'s face is not flat: a face that "
+                                                         "moves along itself is a flat one");
+            }
         }
         std::vector<Part::TopoShape> parts;
         for (const auto& wall : walls) {
@@ -726,6 +753,9 @@ Solver::Model Study::buildModel() const
             return std::max(0.01 * (asked > 0.0 ? asked : side / 20.0), 1.0e-4);
         };
         std::vector<int> spaceOf(crossed.size(), -1);
+        // and the space each moving wall's face is of: with no opening, the
+        // first one's is the fluid's
+        std::vector<int> movedIn(moving.size(), -1);
         // The faces the fluid slides along, each where it stands
         std::vector<TopoDS_Shape> slid;
         {
@@ -762,6 +792,7 @@ Solver::Model Study::buildModel() const
             const double deflection = deflectionOf(smallestOf(spaces));
             model.domain = Solver::Surface {};
             std::ranges::fill(spaceOf, -1);
+            std::ranges::fill(movedIn, -1);
             slidOnto.assign(slid.size(), false);
             std::vector<Solver::Surface> surfaces(spaces.size());
             for (std::size_t i = 0; i < spaces.size(); ++i) {
@@ -798,9 +829,22 @@ Solver::Model Study::buildModel() const
                             break;
                         }
                     }
+                    bool isMoved = false;
+                    for (std::size_t k = 0; k < moving.size() && !isCrossed && !isSlid; ++k) {
+                        BRepExtrema_DistShapeShape gap(probe, moving[k].face.getShape());
+                        if (gap.IsDone() && gap.Value() < 1.0e-6) {
+                            for (std::size_t t = from; t < surfaces[i].triangles.size(); ++t) {
+                                surfaces[i].patches[t] = movingMark + static_cast<int>(k);
+                            }
+                            movedIn[k] = static_cast<int>(i);
+                            isMoved = true;
+                            break;
+                        }
+                    }
                     // the point is of a flat piece of the face: on a round
                     // wall it is off the wall by what the pieces are
-                    for (std::size_t k = 0; k < pushed.size() && !isCrossed && !isSlid; ++k) {
+                    for (std::size_t k = 0; k < pushed.size() && !isCrossed && !isSlid && !isMoved;
+                         ++k) {
                         BRepExtrema_DistShapeShape gap(probe, walls[pushed[k]].shape.getShape());
                         if (gap.IsDone() && gap.Value() < 1.5 * deflection + 1.0e-6) {
                             for (std::size_t t = from; t < surfaces[i].triangles.size(); ++t) {
@@ -835,7 +879,20 @@ Solver::Model Study::buildModel() const
                                   << ", which is no face of a closed space inside the walls");
                 }
             }
-            const auto which = static_cast<std::size_t>(spaceOf[0]);
+            for (std::size_t k = 0; k < moving.size(); ++k) {
+                if (movedIn[k] < 0) {
+                    FC_THROWM(Base::ValueError,
+                              moving[k].source->getFullLabel()
+                                  << "'s face is no face of a closed space inside the walls");
+                }
+                const int first = crossed.empty() ? movedIn[0] : spaceOf[0];
+                if (movedIn[k] != first) {
+                    FC_THROWM(Base::ValueError,
+                              moving[k].source->getFullLabel()
+                                  << "'s face is of another space than the fluid's");
+                }
+            }
+            const auto which = static_cast<std::size_t>(crossed.empty() ? movedIn[0] : spaceOf[0]);
             model.domain = std::move(surfaces[which]);
             // The spaces the fluid is not in may be smaller: once they are
             // out, the pieces are as fine as the fluid's own space asks
@@ -890,7 +947,10 @@ Solver::Model Study::buildModel() const
     const std::vector<int> forced = Solver::forcedWalls(model);
     const int afterSlides = static_cast<int>(inlets.size() + outlets.size()) + 2;
     for (auto& patch : model.domain.patches) {
-        if (patch >= pushedMark) {
+        if (patch >= movingMark) {
+            patch = afterSlides + static_cast<int>(forced.size()) + (patch - movingMark);
+        }
+        else if (patch >= pushedMark) {
             const auto which = std::ranges::find(forced, patch - pushedMark) - forced.begin();
             patch = static_cast<std::size_t>(which) < forced.size()
                 ? afterSlides + static_cast<int>(which)
@@ -948,6 +1008,32 @@ Solver::Model Study::buildModel() const
         outlet.pressure = let.source->Pressure.getValue() * 1.0e3;
         model.outlets.push_back(outlet);
     }
+    for (const auto& wall : moving) {
+        Solver::MovingWall moved;
+        moved.source = sourceOf(wall.source, getDocument());
+        moved.surface = meshOf(wall.face, accuracy);
+        Base::Vector3d normal;
+        bool hasArea = false;
+        if (!flatOf(moved.surface, normal, hasArea) || !hasArea) {
+            FC_THROWM(Base::ValueError,
+                      wall.source->getFullLabel() << "'s face is not flat: a face that moves "
+                                                     "along itself is a flat one");
+        }
+        // along the face: what of the direction is across it is left out
+        Base::Vector3d along = wall.source->Direction.getValue();
+        along -= normal * along.Dot(normal);
+        if (!(along.Length() > 1.0e-9)) {
+            FC_THROWM(Base::ValueError,
+                      wall.source->getFullLabel() << "'s direction is square to its face: "
+                                                     "it moves along the face");
+        }
+        along.Normalize();
+        along *= wall.source->Speed.getValue() * 1.0e-3;  // m/s
+        moved.velocity = {along.x, along.y, along.z};
+        moved.material = {wall.source->Density.getValue() * 1.0e9,
+                          wall.source->Viscosity.getValue() * 1.0e3};
+        model.movingWalls.push_back(moved);
+    }
     for (const auto& fluid : fluids) {
         model.fluids.push_back(
             {sourceOf(fluid.source, getDocument()), meshOf(fluid.shape, accuracy), fluid.material});
@@ -987,7 +1073,7 @@ Solver::Status Study::start(std::string& why)
     }
     auto run = std::make_unique<Run>();
     run->model = buildModel();
-    if (run->model.fluids.empty() && run->model.inlets.empty()) {
+    if (run->model.fluids.empty() && run->model.inlets.empty() && run->model.movingWalls.empty()) {
         why = "the study has no fluid";
         Status.setValue(why);
         return Solver::Status::Empty;
@@ -1387,6 +1473,24 @@ Outlet::Outlet()
                       "The flat face the fluid leaves through");
     ADD_PROPERTY_TYPE(Pressure, (0.0), "Outlet", App::Prop_None,
                       "The pressure the face is held at, over the surroundings'");
+}
+
+// ============================== MovingWall ==============================
+
+PROPERTY_SOURCE(Fluid::MovingWall, App::DocumentObject)
+
+MovingWall::MovingWall()
+{
+    ADD_PROPERTY_TYPE(Face, (nullptr), "MovingWall", App::Prop_None,
+                      "The flat face of a wall that moves along itself");
+    ADD_PROPERTY_TYPE(Speed, (0.0), "MovingWall", App::Prop_None, "How fast the face moves");
+    ADD_PROPERTY_TYPE(Direction, (Base::Vector3d(1.0, 0.0, 0.0)), "MovingWall", App::Prop_None,
+                      "Which way, in the document's coordinates: its part across the face "
+                      "is left out");
+    ADD_PROPERTY_TYPE(Density, (998.2e-9), "MovingWall", App::Prop_None,
+                      "The fluid's density, where the study has no inlet to say it");
+    ADD_PROPERTY_TYPE(Viscosity, (1.002e-6), "MovingWall", App::Prop_None,
+                      "The fluid's dynamic viscosity, where the study has no inlet to say it");
 }
 
 // ================================ Inlet ================================

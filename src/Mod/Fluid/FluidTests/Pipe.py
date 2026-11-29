@@ -19,6 +19,16 @@ DENSITY = 1000.0  # kg/m^3
 VISCOSITY = 0.1  # Pa s: with the speed, a Reynolds number of 10
 
 
+def facesArea(frames, index):
+    """The area of the faces a frame of fields has, mm^2."""
+    import numpy
+
+    points, triangles, _values = frames.field(index)
+    corners = points[triangles].astype(numpy.float64)
+    across = numpy.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    return 0.5 * float(numpy.linalg.norm(across, axis=1).sum())
+
+
 def pipeStudy(doc, length=LENGTH, speed=SPEED, density=DENSITY, viscosity=VISCOSITY):
     """A tube along x, 10 mm inside and 14 outside, 100 long, a lid 2 thick
     at each end: the fluid comes in through the face of the lid at x 0 and
@@ -170,6 +180,12 @@ class Pipe:
         lost = monitors[self.before]["Values"][-1] - monitors[self.after]["Values"][-1]
         closed = 8.0 * VISCOSITY * 0.05 * out["Flow"][-1] / (math.pi * (RADIUS * 1e-3) ** 4)
         self.assertAlmostEqual(lost / closed, 1.0, delta=0.01)
+        # the pressure is drawn on the tube too, though it is a patch of
+        # its own: the frame's faces are all the fluid touches
+        frames = FluidPlayback.Frames(self.study)
+        self.assertAlmostEqual(
+            facesArea(frames, len(frames) - 1) / (wall * 1e6 + 2 * face * 1e6), 1.0, delta=0.03
+        )
 
     def test_the_flow_inside_is_poiseuilles(self):
         import numpy

@@ -564,15 +564,10 @@ private:
         std::ranges::sort(times);
         const std::size_t ready = finished ? times.size() : (times.empty() ? 0 : times.size() - 1);
         const std::size_t openings = model.inlets.size() + model.outlets.size();
-        // the patches in the case's order: the wall, the openings, and
-        // what the fluid slides along
-        std::vector<std::string> patches {"wall"};
-        for (std::size_t k = 0; k < openings; ++k) {
-            patches.push_back(OpenFoam::openingName(model, k));
-        }
-        if (anySlide(model)) {
-            patches.emplace_back("slide");
-        }
+        // the patches in the case's order, each that has its pressure
+        // written: the walls, the openings, what the fluid slides along,
+        // the walls a force is asked of and the moving ones
+        const std::vector<std::string> patches = OpenFoam::skinPatches(model);
         for (std::size_t i = 0; i < ready; ++i) {
             Frame frame;
             frame.time = times[i].first;

@@ -157,6 +157,24 @@ PyObject* StudyPy::buildModel(PyObject* args) const
                 outlets.append(outlet);
             }
             ret.setItem("Outlets", outlets);
+            Py::List moving;
+            for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
+                const Solver::MovingWall& wall = model.movingWalls[k];
+                Py::Dict entry;
+                entry.setItem("Source", Py::String(wall.source));
+                entry.setItem("Velocity",
+                              Py::TupleN(Py::Float(wall.velocity[0]),
+                                         Py::Float(wall.velocity[1]),
+                                         Py::Float(wall.velocity[2])));
+                // the area of its face the fluid's space has
+                entry.setItem("Area",
+                              Py::Float(Solver::patchAreas(
+                                  model.domain,
+                                  static_cast<std::size_t>(Solver::movingPatch(model, k)) + 1)
+                                            [static_cast<std::size_t>(Solver::movingPatch(model, k))]));
+                moving.append(entry);
+            }
+            ret.setItem("MovingWalls", moving);
             Py::Dict domain;
             domain.setItem("Triangles",
                            Py::Long(static_cast<long>(model.domain.triangles.size())));

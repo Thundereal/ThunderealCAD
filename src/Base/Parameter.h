@@ -524,8 +524,10 @@ public:
  * workers sets one of these around the work (TechDraw's startMaking does);
  * a read, a write or a group looked up on this thread while it stands is
  * then said once per group, key and launcher at log level -- and, with the
- * environment variable FC_PARAM_WORKER_STRICT=1, throws Base::RuntimeError,
- * which the test rigs set so the property is kept.
+ * environment variable FC_PARAM_WORKER_STRICT, throws Base::RuntimeError:
+ * "1" for every launcher, or a comma-separated list of the launchers whose
+ * scopes are strict ("TechDraw"), which the test rigs set so the property is
+ * kept where it holds.
  *
  * Its cost where no scope was ever set is one relaxed atomic load per
  * parameter access (everSet).

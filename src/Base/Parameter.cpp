@@ -1767,8 +1767,21 @@ void ParameterWorkerScope::check(const ParameterGrp* group, const char* name, bo
         }
     }
     inWorkerCheck = false;
+    // "1": every launcher's scope; else a comma-separated list of the
+    // launchers whose scopes are strict ("TechDraw,ThreadPool"), so a rig
+    // makes one strict once its audit is empty and the others stay logged
     const char* strict = std::getenv("FC_PARAM_WORKER_STRICT");
-    if (strict && std::strcmp(strict, "1") == 0) {
+    bool refuse = false;
+    if (strict) {
+        if (std::strcmp(strict, "1") == 0) {
+            refuse = true;
+        }
+        else {
+            std::string list = std::string(",") + strict + ",";
+            refuse = list.find(std::string(",") + workerScope + ",") != std::string::npos;
+        }
+    }
+    if (refuse) {
         FC_THROWM(Base::RuntimeError,
                   "parameter " << (write ? "written" : "read") << " on a worker thread: "
                                << key);

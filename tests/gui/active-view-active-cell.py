@@ -40,6 +40,7 @@ with GT_OUT set.
 import ctypes
 import ctypes.util
 import os
+import sys
 import traceback
 
 import FreeCAD
@@ -96,6 +97,9 @@ def desktop_name(user32, desktop):
     if not user32.GetUserObjectInformationW(desktop, 2, buf, ctypes.sizeof(buf), None):  # UOI_NAME
         return None
     return buf.value
+
+
+NO_REAL_INPUT = "real pointer and key input needs the Accessibility permission for this process; not granted on this box"
 
 
 def desktop_takes_input():
@@ -176,6 +180,9 @@ def active_is(view):
 def run():
     try:
         mw = FreeCADGui.getMainWindow()
+        if sys.platform == "darwin":
+            note("SKIP %s" % NO_REAL_INPUT)
+            return
         if not desktop_takes_input():
             note("SKIP no pointer to click with: the session is locked, or this is not "
                  "the desktop input goes to (GT_DESKTOP=screen runs it)")

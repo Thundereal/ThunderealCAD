@@ -36,6 +36,7 @@ Scored against the tree before the change: see the commit message.
 """
 import ctypes
 import os
+import sys
 import re
 import time
 import traceback
@@ -82,7 +83,13 @@ def gl_widget():
 def held(tag):
     """What the view's GL widget holds for the screen, as it stands."""
     w = gl_widget()
-    gl = ctypes.windll.opengl32 if os.name == "nt" else ctypes.CDLL("libGL.so.1")
+    if os.name == "nt":
+        gl = ctypes.windll.opengl32
+    elif sys.platform == "darwin":
+        # glReadPixels and the rest are in the system's OpenGL framework
+        gl = ctypes.CDLL("/System/Library/Frameworks/OpenGL.framework/OpenGL")
+    else:
+        gl = ctypes.CDLL("libGL.so.1")
     w.makeCurrent()
     resolved = None
     try:

@@ -23,6 +23,7 @@ Scored against the tree before the change: see the commit message.
 # desktop may refuse a process -- offscreen, Qt's clipboard is the process's
 # own; nothing here reads pixels)
 import os
+import sys
 import traceback
 
 import FreeCAD
@@ -78,6 +79,29 @@ def resident_mb():
         if not info(process(), ctypes.byref(counters), counters.cb):
             raise ctypes.WinError()
         return counters.WorkingSetSize / (1024.0 * 1024.0)
+    if sys.platform == "darwin":
+        # The physical footprint (task_info, TASK_VM_INFO), what Activity
+        # Monitor's Memory column and vmmap show -- not ps's RSS, which
+        # counts shared and compressed pages differently
+        import ctypes
+
+        class VmInfo(ctypes.Structure):
+            _fields_ = [(name, ctypes.c_uint64) for name in (
+                "virtual_size", "region_count_and_page_size", "resident_size",
+                "resident_size_peak", "device", "device_peak", "internal",
+                "internal_peak", "external", "external_peak", "reusable",
+                "reusable_peak", "purgeable_volatile_pmap", "purgeable_volatile_resident",
+                "purgeable_volatile_virtual", "compressed", "compressed_peak",
+                "compressed_lifetime", "phys_footprint")]
+
+        libc = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+        task = ctypes.c_uint.in_dll(libc, "mach_task_self_")
+        info = VmInfo()
+        count = ctypes.c_uint(ctypes.sizeof(info) // 4)
+        TASK_VM_INFO = 22
+        if libc.task_info(task, TASK_VM_INFO, ctypes.byref(info), ctypes.byref(count)) != 0:
+            raise OSError("task_info failed")
+        return info.phys_footprint / (1024.0 * 1024.0)
     with open("/proc/self/statm") as f:
         pages = int(f.read().split()[1])
     return pages * os.sysconf("SC_PAGE_SIZE") / (1024.0 * 1024.0)

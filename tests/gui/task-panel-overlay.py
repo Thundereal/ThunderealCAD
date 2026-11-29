@@ -27,6 +27,7 @@ import ctypes
 import ctypes.util
 import gc
 import os
+import sys
 import traceback
 
 import FreeCAD
@@ -221,6 +222,9 @@ def is_views(name, widget):
     view, host = widget_of(name), host_of(name)
     return (widget is not None and not (widget == host or host.isAncestorOf(widget))
             and (widget == view or view.isAncestorOf(widget)))
+
+
+NO_REAL_INPUT = "real pointer and key input needs the Accessibility permission for this process; not granted on this box"
 
 
 def wheel_at(global_point, clicks=3):
@@ -451,6 +455,9 @@ def the_look_of_an_overlaid_dock():
         # wheel_at() turns the real pointer's wheel through XTEST
         note("NOTE not claimed on Windows: a turn of the wheel on the clear ground zooms the"
              " view, and on the box it does not")
+    elif sys.platform == "darwin":
+        note("NOTE not claimed on macOS (%s): a turn of the wheel on the clear ground zooms "
+             "the view, and on the box it does not" % NO_REAL_INPUT)
     else:
         claim("a turn of the wheel on the clear ground zooms the view", zooms)
         claim("and on the box it does not", scrolls_not)

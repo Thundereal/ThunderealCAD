@@ -24,6 +24,7 @@ Run: FreeCAD <this script>, GT_OUT set to a directory; result.txt there.
 import ctypes
 import ctypes.util
 import os
+import sys
 import traceback
 
 import FreeCAD
@@ -353,6 +354,9 @@ VK_LSHIFT = 0xA0
 XK_SHIFT_L = 0xFFE1
 
 
+NO_REAL_INPUT = "real pointer and key input needs the Accessibility permission for this process; not granted on this box"
+
+
 def hold_shift(down):
     """Press or release the real Shift key.
 
@@ -478,7 +482,10 @@ def test_new_sketch():
     sketch_case("two faces", two_faces, True, 2)
     sketch_case("a cylinder's side", curved, True, 1)
     sketch_case("a sketch selected", a_sketch, True, 0)
-    sketch_case("one planar face with Shift", one_face, True, 1, shift=True)
+    if sys.platform == "darwin":
+        note("NOTE not claimed on macOS (%s): one planar face with Shift" % NO_REAL_INPUT)
+    else:
+        sketch_case("one planar face with Shift", one_face, True, 1, shift=True)
 
 
 # ---- the Pad panel's direction -------------------------------------------

@@ -625,13 +625,17 @@ class SandboxPanelMirrorTest(unittest.TestCase):
         self.assertEqual(reply["name"], "my font.ttf")
 
         # A path in the name is not a path: it is reduced to a name, and
-        # lands in the same directory as anything else.
+        # lands in the uploads folder as anything else -- in a folder of its
+        # own content there since 2026-11-30 (SceneWidgets.cpp, keepUpload),
+        # so the two share the folder above their own.
         reply = self.control({"op": "widgets.upload", "name": "../../escape.ttf", "data": ""}, 7)
         self.assertTrue(reply["ok"], reply)
         escaped = os.path.basename(reply["path"])
         self.assertTrue(escaped.startswith("escape") and escaped.endswith(".ttf"), escaped)
         self.assertEqual(reply["name"], "escape.ttf")
-        self.assertEqual(os.path.dirname(reply["path"]), os.path.dirname(path))
+        self.assertEqual(
+            os.path.dirname(os.path.dirname(reply["path"])), os.path.dirname(os.path.dirname(path))
+        )
         # The same name twice does not overwrite what a panel may still
         # be pointing at.
         reply = self.control(

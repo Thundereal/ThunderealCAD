@@ -3039,3 +3039,45 @@ signature); `TestSteady.test_an_inlet_by_its_flow_rate_or_its_pressure`
 Open: an outlet given by its flow rate; a pressure inlet on a particle
 backend; a profile across the face (a pipe's, or a measured one); an
 inlet's values changing through time.
+
+### 14.19 Openings picked by their rims, closed by lids the study makes (2026-11-29)
+
+Sec 5.2 had the openings "closed at the openings by lids the user picks
+or the study finds"; sec 14.3 built only the first: an opening without a
+lid drawn left no closed space. Now an Inlet's or an Outlet's `Face` may
+name the edges of the opening's rim instead of a face.
+
+- **The lid** (`lidOf` in `Study.cpp`): the edges joined into wires
+  (`ShapeAnalysis_FreeBounds`); one, closed and flat
+  (`BRepBuilderAPI_FindPlane`), or the error says the edges "make no one
+  closed flat loop". A flat face on it; the fluid's side is the one the
+  part's faces meeting the rim lie on, weighed by their areas, faces in
+  the loop's plane left out -- a pipe's bore meets its end's rim on the
+  pipe's side, the end's ring lies in the plane. The face turned to the
+  fluid is the opening's face; a prism a tenth of the loop's size thick
+  outward of it is a wall of the model, named by the opening. With no
+  face of the part beside the rim off its plane, the side cannot be told
+  and the rim is refused.
+- **Only of a fluid that fills its space.** A free surface's inlet stays
+  a face of a part: an edge there is "not a face", as before.
+- **The commands** take the edges picked on one part as one opening
+  (`openingsPicked`); `addInlet`/`addOutlet` take a list of edge names
+  for the face, and the label names the rim.
+- A rim picked is the bore's own: the outlet's area is the bore's, where
+  a drawn lid's whole face (sec 14.3's test) was the lid's.
+
+Measured: the tube of `TestSteady` with no lids drawn, opened by the
+bore's round edges at either end -- the space's volume and its three
+patches' areas within 1e-3 of the drawn lids', the space's box the same,
+the inlet's way in +x. On OpenFOAM the pipe of sec 14.4 opened so: 7.858
+ml/s in and out at 0.1 m/s, settled at step 103, the loss between the
+monitors Hagen-Poiseuille's to 1%.
+
+Tests: `TestSteady.test_an_opening_picked_by_its_rim_is_closed_by_a_lid_the_study_makes`,
+`test_a_rim_that_is_no_closed_flat_loop_is_refused` (a straight seam;
+both round edges of an end; a free surface); `test_what_a_steady_flow_needs`
+now names a vertex for "not a face"; `TestOpenFoamPipe.test_openings_picked_by_their_rims_are_closed_by_the_study`.
+
+Open: an opening found with nothing picked (every open rim of the walls
+closed, the user saying which is the inlet); a rim of several parts'
+edges; a lid drawn in the 3D view.

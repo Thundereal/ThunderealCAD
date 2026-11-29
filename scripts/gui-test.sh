@@ -148,6 +148,8 @@ if [ $(( ${#BASE} + 13 + 64 )) -ge "$SUN_PATH" ]; then
     BASE=/tmp
 fi
 RUNTMP=$(mktemp -d "$BASE/fcgt.XXXXXX") || { echo "GUI TEST FAILED: no temporary folder"; exit 2; }
+# set once: the sweep at the end kills by these (scripts/gui-test-sweep.sh)
+readonly RUNTMP ISO OUT BASE
 ln -s "$RUNTMP" "$ISO/tmp"
 echo "gui-test: the run's temporary folder $RUNTMP"
 # past the platform's limit the run fails here, with the reason, not three
@@ -232,6 +234,7 @@ echo "GUI test $(basename "$SCRIPT") (log: $LOG)"
 # own, with its profile under TMPDIR), or GT_OUT=<this output folder> in the
 # environment -- names each on stderr, and touches nothing else.
 PGID_FILE="$ISO/pgid"
+SELF_PG=$(ps -o pgid= -p $$ | tr -d ' ')
 rm -f "$PGID_FILE"
 # the command, in a group of its own and still in the foreground; the
 # group's id (its pid: exec keeps it) written where the launcher reads it
@@ -242,53 +245,12 @@ OWN_GROUP=(perl -e 'setpgrp(0, 0) or die "setpgrp: $!\n";
 run_group() {
     cat "$PGID_FILE" 2>/dev/null | tr -d ' \n'
 }
-# the processes this run left: the group's, and those with its marks
-run_processes() {
-    local pg listed environ
-    pg=$(run_group)
-    # read first and searched after: a grep given the run's folder carries it
-    # in its own command line, and would find itself
-    listed=$(ps -axww -o pid=,command=)
-    {
-        if [ -n "$pg" ]; then
-            ps -axo pid=,pgid= | awk -v g="$pg" '$2 == g { print $1 }'
-        fi
-        printf '%s\n' "$listed" | grep -F -e "$RUNTMP/" -e "$ISO/user.cfg" | awk '{ print $1 }'
-        if [ -d /proc/self ]; then
-            grep -lsF -a -e "GT_OUT=$OUT" /proc/[0-9]*/environ 2>/dev/null |
-                while read -r f; do
-                    # the whole value, not a longer folder's that begins with it
-                    if tr '\0' '\n' < "$f" 2>/dev/null | grep -qxF "GT_OUT=$OUT"; then
-                        f=${f#/proc/}; echo "${f%/environ}"
-                    fi
-                done
-        else
-            # macOS: ps -E puts the environment after the command
-            environ=$(ps -axwwE -o pid=,command= 2>/dev/null)
-            # (a space after each line: the variable may be the last)
-            printf '%s\n' "$environ" | sed 's/$/ /' | grep -F -e " GT_OUT=$OUT " | awk '{ print $1 }'
-        fi
-    } | sort -un | grep -vxF -e "$$" -e "$PPID" || true
-}
+# scripts/gui-test-sweep.sh: which processes are the run's, and ending them,
+# by marks that are provably this run's or by the group alone
+SWEEP_BASE_TMP=$BASE
+. "$REPO/scripts/gui-test-sweep.sh"
 end_run() {
-    local pids p i
-    pids=$(run_processes)
-    [ -n "$pids" ] || return 0
-    for p in $pids; do
-        echo "gui-test: ending what the test left: $p $(ps -o command= -p "$p" 2>/dev/null | cut -c1-150)" >&2
-    done
-    kill -TERM $pids 2>/dev/null
-    # node under puppeteer takes SIGTERM to close its browser and does not exit
-    for i in 1 2 3 4 5 6 7 8 9 10; do
-        sleep 0.5
-        pids=$(run_processes)
-        [ -n "$pids" ] || return 0
-    done
-    for p in $pids; do
-        echo "gui-test: killing what did not end: $p $(ps -o command= -p "$p" 2>/dev/null | cut -c1-150)" >&2
-    done
-    kill -KILL $pids 2>/dev/null
-    return 0
+    sweep_end "$(run_group)" "$RUNTMP" "$ISO" "$OUT"
 }
 if [ "$(uname -s)" = Darwin ]; then
     # macOS: no X server and no xvfb -- the window is the platform's own,
@@ -300,6 +262,9 @@ if [ "$(uname -s)" = Darwin ]; then
     rm -f "$ISO/timed-out"
     ( sleep "$TIMEOUT"; touch "$ISO/timed-out"
       pg=$(run_group)
+      # the group only when it is one of this run's: a number, not 0 or 1,
+      # not the launcher's own
+      case "$pg" in ''|*[!0-9]*|0|1|"$SELF_PG") pg= ;; esac
       if [ -n "$pg" ]; then kill -TERM -- "-$pg"; else pkill -TERM -f -- "$ISO/user.cfg"; fi
       sleep 15
       if [ -n "$pg" ]; then kill -KILL -- "-$pg"; else pkill -KILL -f -- "$ISO/user.cfg"; fi

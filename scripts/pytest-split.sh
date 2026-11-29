@@ -104,6 +104,12 @@ fi
 # the transaction log's tests compared the two and failed.
 mkdir -p "$OUT" && OUT=$(cd "$OUT" && pwd -P)
 mkdir -p "$OUT/home/_list"
+# Each module's FREECAD_USER_HOME is the whole of its profile only with
+# FREECAD_USER_DATA and FREECAD_USER_TEMP not inherited: either, set in the
+# caller's shell, wins over the home (Application.cpp, getCustomPaths) and
+# sends the run's data or temporary files wherever it names, a user's real
+# profile among the places (2026-11-30). Unset, both follow the home.
+unset FREECAD_USER_DATA FREECAD_USER_TEMP
 : > "$OUT/summary.txt"
 if [ ${#MODULES[@]} -eq 0 ]; then
     # asked of FreeCADCmd through a file: a script's stdout does not reach us

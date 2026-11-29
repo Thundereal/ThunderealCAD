@@ -23,6 +23,12 @@ mkdir -p "$OUT"
 export QT_QPA_PLATFORM=offscreen
 export FREECAD_USER_HOME=${FREECAD_USER_HOME:-$OUT/fchome}
 mkdir -p "$FREECAD_USER_HOME"
+# The home a caller gave is kept (a choice), but FREECAD_USER_DATA and
+# FREECAD_USER_TEMP are not inherited: either, set in the caller's shell,
+# wins over the home (Application.cpp, getCustomPaths) and sends the run's
+# files wherever it names, a user's real profile among the places
+# (2026-11-30). Unset, both follow the home.
+unset FREECAD_USER_DATA FREECAD_USER_TEMP
 
 $LIMIT "$REPO/.conda/run.sh" "$FCCMD" -c \
     "import sys; sys.argv=['gate','--max-mb','$MAXMB','--list-only','$OUT/files.txt']; exec(open('$RIG').read())" \

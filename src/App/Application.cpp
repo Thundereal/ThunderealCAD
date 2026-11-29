@@ -2349,18 +2349,13 @@ static void freecadNewHandler ()
 
 #include <Base/CrashLog.h>
 #if defined(_MSC_VER)
+#include <Base/CrashWatchdog.h>
 #include <Base/StackWalker.h>
 #endif
 
 namespace {
 
 #if defined(_MSC_VER)
-/// FC_CRASH_TEST_HANG=1: the crash handler hangs on purpose (CrashExit.py),
-/// as one whose stack walk stalls or whose faulting thread holds a lock it
-/// needs. Read ONCE, in Application::init: a handler must not read the
-/// environment, which allocates.
-bool crashTestHang = false;
-
 /** The Windows half of printBacktrace().
  *
  * Two deliberate departures from Base::StackWalker's defaults: no
@@ -2597,9 +2592,13 @@ void segmentation_fault_handler(int sig)
     _exit(1);
 #endif
 #else
-    if (crashTestHang) {
-        ::Sleep(INFINITE);
-    }
+    // The watchdog first (Base/CrashWatchdog.h): the dump, written by a thread
+    // of its own, and a deadline, before anything here that allocates or
+    // takes the loader lock -- printBacktrace() does both. For a SIGSEGV the
+    // CRT keeps the fault's EXCEPTION_POINTERS in _pxcptinfoptrs; an abort()
+    // has none, and ends with 3 if the deadline has to end it.
+    Base::CrashWatchdog::crashed(sig == SIGSEGV ? _pxcptinfoptrs : nullptr,
+                                 sig == SIGSEGV ? EXCEPTION_ACCESS_VIOLATION : 3);
     // Re-arm first. signal() resets the disposition to SIG_DFL as the handler is
     // entered, so without this the handler is a one-shot: the first SIGSEGV of a
     // run is reported and every one after it bypasses this function entirely.
@@ -2615,6 +2614,8 @@ void segmentation_fault_handler(int sig)
             // then every frame that would say where the fault came from is gone.
             // This is the only chance to keep them.
             printBacktrace(2, "Illegal storage access...", true);
+            // Done: what follows is the throw, which the process may survive
+            Base::CrashWatchdog::handlerDone();
 #if !defined(_DEBUG)
             THROWM(Base::AccessViolation, "Illegal storage access! Please save your work under a new file name and restart the application!")
 #endif
@@ -2634,12 +2635,14 @@ void segmentation_fault_handler(int sig)
             // later fault in the same session must still be reported.
             std::signal(sig, SIG_DFL);
             printBacktrace(2, "Abnormal program termination...");
+            Base::CrashWatchdog::handlerDone();
 #if !defined(_DEBUG)
             THROWM(Base::AbnormalProgramTermination, "Break signal occurred")
 #endif
             break;
         default:
             printBacktrace(2, "Unknown error occurred...");
+            Base::CrashWatchdog::handlerDone();
             break;
     }
 #endif // FC_OS_LINUX || FC_OS_MACOSX
@@ -2706,10 +2709,6 @@ void Application::init(int argc, char ** argv)
         // if an unexpected crash occurs we can install a handler function to
         // write some additional information
 #if defined (_MSC_VER) // Microsoft compiler
-        {
-            const char* hang = std::getenv("FC_CRASH_TEST_HANG");
-            crashTestHang = hang && std::strcmp(hang, "1") == 0;
-        }
         std::signal(SIGSEGV,segmentation_fault_handler);
         std::signal(SIGABRT,segmentation_fault_handler);
         std::set_terminate(unhandled_exception_handler);
@@ -2746,6 +2745,11 @@ void Application::init(int argc, char ** argv)
         // this point already wrote its log to the working directory rather
         // than losing it.
         Base::CrashLog::setDirectory(mConfig["UserAppData"]);
+#if defined(_MSC_VER)
+        // Where the GUI's crash handler has always put its dump (MainGui.cpp),
+        // and now FreeCADCmd's too
+        Base::CrashWatchdog::start(mConfig["UserAppData"] + "crash.dmp");
+#endif
         initApplication();
     }
     catch (...) {

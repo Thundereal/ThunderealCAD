@@ -381,6 +381,7 @@ static HMODULE s_hDbgHelpMod;
 static MINIDUMP_TYPE s_dumpTyp = MiniDumpNormal;
 static std::wstring s_szMiniDumpFileName;  // initialize with whatever appropriate...
 
+#include <Base/CrashWatchdog.h>
 #include <Base/StackWalker.h>
 class MyStackWalker : public StackWalker
 {
@@ -414,12 +415,21 @@ static LONG __stdcall MyCrashHandlerExceptionFilter(EXCEPTION_POINTERS* pEx)
     __asm mov esp,eax; 
   } 
 #endif 
-  // Write the dump FIRST. Everything below it -- symbol loading for the stack
-  // walk, and the console -- is far more likely to fault or block than
-  // MiniDumpWriteDump is, and whatever runs first is what decides whether a
-  // dump exists at all. It used not to: see the ExpAddress note below.
+  // The watchdog first (Base/CrashWatchdog.h): it writes crash.dmp from a
+  // thread of its own and ends the process if what follows here stalls --
+  // the stack walk's symbol loading and the console allocate and take the
+  // loader lock. Not told when this is done: after it the process is meant
+  // to end, and if Windows Error Reporting holds it, the deadline ends it.
+  Base::CrashWatchdog::crashed(pEx, pEx->ExceptionRecord->ExceptionCode);
+  // Without a watchdog, the dump here, FIRST, as before. Everything below it
+  // is far more likely to fault or block than MiniDumpWriteDump is, and
+  // whatever runs first is what decides whether a dump exists at all. It
+  // used not to: see the ExpAddress note below.
   bool bFailed = true;
-  HANDLE hFile;
+  HANDLE hFile = INVALID_HANDLE_VALUE;
+  if (Base::CrashWatchdog::writesTheDump())
+    bFailed = false;
+  else
   hFile = CreateFileW(s_szMiniDumpFileName.c_str(), GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
   if (hFile != INVALID_HANDLE_VALUE)
   {

@@ -240,6 +240,7 @@ SET(FreeCADBase_CPP_SRCS
     ConsoleObserver.cpp
     CoordinateSystem.cpp
     CrashLog.cpp
+    CrashWatchdog.cpp
     CoordinateSystemPyImp.cpp
     Debugger.cpp
     DualQuaternion.cpp
@@ -319,6 +320,7 @@ SET(FreeCADBase_HPP_SRCS
     Converter.h
     CoordinateSystem.h
     CrashLog.h
+    CrashWatchdog.h
     Debugger.h
     DualNumber.h
     DualQuaternion.h

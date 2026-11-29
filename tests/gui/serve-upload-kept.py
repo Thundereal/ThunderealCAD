@@ -19,6 +19,12 @@ Driven through the control ops from the host's Python
     ends empty;
   - at the cap an upload is refused, with a reply that names the folder,
     what it holds and the cap -- and nothing is written.
+
+NOT COVERED by any test: the fall-back to a copy where the file system
+refuses a hard link (FAT, some network shares) -- no box of ours has such a
+file system for its user data, and there is no seam to force the refusal.
+The code falls through to the cap check and the written-beside-and-renamed
+copy (2026-11-30, on the release list as such).
 """
 import base64
 import json
@@ -130,6 +136,13 @@ def run():
             "as a second name of the one file, not a copy",
             os.stat(second).st_ino == os.stat(path).st_ino,
             (os.stat(second).st_ino, os.stat(path).st_ino),
+        )
+    else:
+        # NTFS makes hard links; the file then has two names
+        check(
+            "as a second name of the one file, not a copy (NTFS: two links)",
+            os.stat(second).st_nlink == 2 and os.stat(path).st_nlink == 2,
+            (os.stat(second).st_nlink, os.stat(path).st_nlink),
         )
 
     pieces = in_pieces("pieced.dat", os.urandom(5000))

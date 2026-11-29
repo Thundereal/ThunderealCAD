@@ -144,6 +144,14 @@ add_subdirectory(lib)
 # may not name a file of the source tree.
 target_sources(gtest_main INTERFACE
                $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/TempGuard.cpp>)
+# The GUI test launcher's sweep (scripts/gui-test-sweep.sh), its selection:
+# empty and degenerate marks select nothing, a real one its process alone, a
+# dry run ends nothing. POSIX only: gui-test.cmd runs each test in a job
+if(NOT WIN32)
+    add_test(NAME GuiTestSweep_tests_run
+             COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_sweep_test.sh
+                     ${Python3_EXECUTABLE})
+endif()
 # The guard's profile check, tested on a folder of the build tree: the run
 # that writes it must fail (WILL_FAIL), the one that does not must pass.
 add_executable(ProfileGuardSelfTest_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/src/ProfileGuardSelfTest.cpp)

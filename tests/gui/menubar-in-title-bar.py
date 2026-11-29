@@ -82,7 +82,7 @@ def run():
         params.SetBool("CustomTitleBar", True)
         settle(1.0)
         if title_bar() is None:
-            note("NOT RUN: no custom title bar on this platform")
+            note("SKIP no custom title bar on this platform")
         else:
             judge("custom title bar")
         params.SetBool("CustomTitleBar", False)

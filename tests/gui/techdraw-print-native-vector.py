@@ -53,7 +53,7 @@ def run():
         from PySide6 import QtPrintSupport
         names = [p.printerName() for p in QtPrintSupport.QPrinterInfo.availablePrinters()]
         if sys.platform != "win32" or PRINTER not in names:
-            note("NOT RUN: no %r here" % PRINTER)
+            note("SKIP no %r here" % PRINTER)
             return
         import TechDrawGui
         FreeCADGui.activateWorkbench("TechDrawWorkbench")

@@ -32,6 +32,7 @@ parts casting nothing: the block's is dark, the clear plate's light and
 the red plate's red.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -171,7 +172,9 @@ def run():
         prefs = FreeCAD.ParamGet(VIEW)
         render = prefs.GetGroup("Render")
         prefs.SetInt("RenderCache", 3)
-        render.SetString("Type", "bgfx - OpenGL")
+        # macOS gives bgfx's OpenGL a 2.1 context, below the 3.1 its shaders
+        # need (the mini, 2026-11-30): there the backend is Metal, the default
+        render.SetString("Type", "bgfx - Metal" if sys.platform == "darwin" else "bgfx - OpenGL")
         render.SetBool("PBR", True)
         doc = FreeCAD.newDocument("TranslucentShadows")
         floor = box(doc, "Floor", (400, 160, 4), (-100, -80, -4), (0.9, 0.9, 0.9))

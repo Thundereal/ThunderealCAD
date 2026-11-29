@@ -165,7 +165,7 @@ def has_focus(widget):
 def start():
     platform = QtGui.QGuiApplication.platformName()
     if platform != "offscreen":
-        note("NOT RUN: the platform is %r; this script asks who has the focus and runs only "
+        note("SKIP the platform is %r; this script asks who has the focus and runs only "
              "with QT_QPA_PLATFORM=offscreen" % platform)
         STEPS[:] = []
         return

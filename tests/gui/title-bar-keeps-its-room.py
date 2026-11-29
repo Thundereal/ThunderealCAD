@@ -23,7 +23,7 @@ but Qt hides the widget it displaces, takes it out of the window and deletes
 it a moment later: the guard put back a spacer that reserved nothing and was
 gone, and the first row of tool bars lay under the title bar for good.
 
-Claims, where the main window has a custom title bar (elsewhere: NOT RUN):
+Claims, where the main window has a custom title bar (elsewhere: a SKIP line, counted as skipped):
   - the first row of tool bars begins below the title bar;
   - the menu reveal button has the width it asks for, and has it still
     after its style is unpolished and polished again;
@@ -96,7 +96,7 @@ def mdi_top():
 def start():
     bar = title_bar()
     if bar is None:
-        note("NOT RUN: the main window has no custom title bar here (platform %r)"
+        note("SKIP the main window has no custom title bar here (platform %r)"
              % QtGui.QGuiApplication.platformName())
         STEPS[:] = []
         return

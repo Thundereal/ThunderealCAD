@@ -3351,3 +3351,59 @@ steady flow and too few values not asked);
 Open: a study without monitors is not judged (the fluid's speed at a
 place would serve); the run going on by itself until its cycle is
 reached.
+
+### 14.25 F2 step 5: a stream that leans across its box (2026-12-01)
+
+A free stream went along x, y or z and no other way: a plate at an angle
+to the stream had to be turned in the model.
+
+- **`FreeStream.Direction` is any way.** The box is as it was, reaching
+  `Upstream` and `Downstream` along the axis the stream follows most.
+  Where the stream leans across another axis it comes in by the box's
+  face on that side too, and leaves by the one opposite: two inlets and
+  two outlets of a stream leaning across one axis, three of each across
+  two; the faces it does not cross it slides along, as before. At every
+  inlet the fluid comes in at `Speed` the stream's way, not square to
+  the face (`fixedValue` of the stream's velocity); the outlets are as
+  any, held at the pressure far off.
+- A flow in a plane leans in its plane: `Flat` along an axis the stream
+  has a part along is refused, as it was along the stream's own.
+- **The wake's cells follow the stream**: of a leaning stream `Wake` is
+  boxes -- the walls' own box and half a size about it, a size further
+  down the stream each time -- in place of the one.
+- Nothing in the solver's model is new: an inlet's direction was already
+  a vector, and only the study said it was square to its face.
+- **Measured** (OpenFOAM v2412, steady, a Reynolds number of 20, a flow
+  in a plane, the box 20 / 20 / 15):
+
+| Case | Lean | Cd | Across the stream |
+|---|---|---|---|
+| cylinder, 0.5 mm cells | 0 | 2.0583 | -0.0020 |
+| | 10 deg | 2.0476 | 0.0085 |
+| | 30 deg | 2.0707 | 0.0046 |
+| plate 10 mm by 1, 0.25 mm cells | 0 | 1.1139 | -0.0001 |
+| | 10 deg | 1.1626 | 0.5258 |
+| | -10 deg | 1.1626 | -0.5260 |
+| | 20 deg | 1.2988 | 0.8881 |
+| the plate turned 10 deg, the stream along x | 0 | 1.1693 | 0.5311 |
+| the plate turned 20 deg, the stream along x | 0 | 1.2962 | 0.8914 |
+
+  A round cylinder's drag is the same whatever way the stream comes: to
+  0.6% here. The plate's coefficients are over its face, 10 mm by 6
+  (`Monitor.Area`), and have no published number to stand against: the
+  check is the plate turned in a stream along x, within 1% (0.6% and
+  1.0% at 10 degrees, 0.2% and 0.4% at 20), and the two leans mirrored.
+  The turned plate's box is not the leaning stream's -- the walls' size
+  is their box's -- so the two are not the same mesh.
+
+Tests: `TestFreeStream.test_a_stream_leaning_across_its_box` (the
+inlets' faces, areas and way, the outlets, what is slid along, the
+wake's boxes, a flat stream leaning out of its plane refused);
+`TestOpenFoamCylinder.test_a_cylinders_drag_in_a_leaning_stream` (30
+degrees: the drag to 3% of Dennis and Chang's, 0.02 across, what comes
+in leaves). `test_what_a_free_stream_cannot_be` no longer has a stream
+along (1, 1, 0) refused.
+
+Open: at a steep lean the wake leaves by the box's side, `Across` sizes
+off and not `Downstream`'s -- not measured past 30 degrees; a box turned
+with the stream would keep it.

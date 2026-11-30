@@ -271,12 +271,21 @@ class TestChamfer(unittest.TestCase):
         self.assertLess((chamfer.Shape.CenterOfMass - made).Length, 1e-7)
         self.assertEqual(dict(chamfer._FirstFaces), {edgeName: other})
 
-        # a face on record that is not the edge's gives way to its first
+        # a face on record that is neither of the edge's is an error naming
+        # the edge, not a chamfer measured from whichever face comes first
+        # (where both sizes fit, that is the chamfer the other way round
+        # without a word); the record is left for the user to see
         chamfer.FlipDirection = False
         chamfer._FirstFaces = {edgeName: 'no such face'}
         self.Doc.recompute()
+        self.assertFalse(chamfer.isValid())
+        self.assertIn('Edge%d' % (index + 1), self.Doc.getObject('FaceChamfer').getStatusString())
+        self.assertEqual(dict(chamfer._FirstFaces), {edgeName: 'no such face'})
+        chamfer._FirstFaces = record
+        chamfer.touch()
+        self.Doc.recompute()
+        self.assertTrue(chamfer.isValid())
         self.assertLess((chamfer.Shape.CenterOfMass - made).Length, 1e-7)
-        self.assertEqual(dict(chamfer._FirstFaces), record)
 
         # a file from before has no record and no version: the record is
         # made of the file's own shape as the file is opened, before anything
@@ -306,11 +315,13 @@ class TestChamfer(unittest.TestCase):
             chamfer.touch()
             self.Doc.recompute()
             self.assertGreater((chamfer.Shape.CenterOfMass - made).Length, 1e-3)
-            # but a face that is not the edge's is not replaced
+            # and a face that is neither of the edge's is not replaced: the
+            # same error as at version 1
             chamfer._FirstFaces = {edgeName: 'no such face'}
             chamfer.touch()
             self.Doc.recompute()
-            self.assertLess((chamfer.Shape.CenterOfMass - made).Length, 1e-7)
+            self.assertFalse(chamfer.isValid())
+            self.assertIn('Edge%d' % (index + 1), chamfer.getStatusString())
             self.assertEqual(dict(chamfer._FirstFaces), {edgeName: 'no such face'})
         finally:
             os.remove(path)
@@ -441,3 +452,77 @@ class TestChamferGroups(unittest.TestCase):
         groups = [self.group(e, chamfer) for e in ('Edge1', 'Edge2')]
         self.assertEqual(len(set(groups)), 2, groups)
         self.assertEqual(self.info('Edge2', chamfer), (2.0, 0.0, 0.0, False))
+
+
+class TestChamferRenamedFirstFace(unittest.TestCase):
+    """realthunder/FreeCAD#580's file: a two-size chamfer (5 up the side of
+    a pad, 2 on its base) whose first faces are on record by name
+    (_FirstFaces), and a naming version (17) that renames those faces -- a
+    face a fuse makes again as it was keeps its own name, '#1b;:M;FUS;:H6ee:7,F'
+    is now '#1b;:H6ee,F'. The record is matched by the face's tag then, the
+    chamfer is the file's, and the record is put at the faces' names now, so
+    that the file, saved, carries it."""
+
+    FIXTURE = os.path.join(os.path.dirname(__file__), 'Fixtures', 'Chamfer580_map-1-15-70200.FCStd')
+
+    def setUp(self):
+        self.docs = []
+
+    def tearDown(self):
+        for name in self.docs:
+            if name in FreeCAD.listDocuments():
+                FreeCAD.closeDocument(name)
+
+    def open(self, path):
+        doc = FreeCAD.openDocument(path)
+        self.docs.append(doc.Name)
+        return doc
+
+    def remake(self, doc):
+        for obj in doc.Objects:
+            obj.touch()
+        doc.recompute()
+
+    def assertTheFilesChamfers(self, doc):
+        chamfer = doc.getObject('Chamfer')
+        self.assertTrue(chamfer.isValid(), chamfer.getStatusString())
+        self.assertAlmostEqual(chamfer.Shape.Volume, 476.2935, places=3)
+        second = doc.getObject('Chamfer001')
+        self.assertTrue(second.isValid(), second.getStatusString())
+        self.assertAlmostEqual(second.Shape.Volume, 463.9305, places=3)
+        body = doc.getObject('Body')
+        self.assertTrue(body.Shape.isValid())
+        self.assertEqual(len(body.Shape.Solids), 1)
+        self.assertAlmostEqual(body.Shape.Volume, 1205.7309, places=3)
+
+    def testTheFilesChamferIsMadeAgain(self):
+        doc = self.open(self.FIXTURE)
+        chamfer = doc.getObject('Chamfer')
+        before = dict(chamfer._FirstFaces)
+        self.assertEqual(len(before), 3)
+        self.assertTrue(all(';:M;FUS;' in face for face in before.values()), before)
+        self.remake(doc)
+        self.assertTheFilesChamfers(doc)
+        # healed: the same edges, each at its face's name now
+        after = dict(chamfer._FirstFaces)
+        self.assertEqual(sorted(after), sorted(before))
+        pad = doc.getObject('Pad001').Shape
+        current = set(pad.ElementMap)  # the mapped names it has now
+        for edge, face in after.items():
+            self.assertNotIn(';:M;FUS;', face)
+            self.assertEqual(face.split(';')[0], before[edge].split(';')[0])
+            self.assertIn(face, current, face)
+
+    def testTheHealedRecordIsSavedAndHolds(self):
+        doc = self.open(self.FIXTURE)
+        self.remake(doc)
+        healed = dict(doc.getObject('Chamfer')._FirstFaces)
+        path = os.path.join(_temp.mkdtemp(), 'chamfer580.FCStd')
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.open(path)
+        chamfer = doc.getObject('Chamfer')
+        self.assertEqual(dict(chamfer._FirstFaces), healed)
+        self.remake(doc)
+        self.assertTheFilesChamfers(doc)
+        self.assertEqual(dict(chamfer._FirstFaces), healed)

@@ -82,6 +82,24 @@ public:
 
     void updateProperties();
 
+    /// Which of an edge's two faces, named \a first and \a last, the face on
+    /// record (_FirstFaces) as \a recorded is. By name first; then, as a
+    /// naming version may add or drop the modifiers of a face's name (a face
+    /// a fuse makes again as it was keeps its own name from naming 17,
+    /// realthunder/FreeCAD#580), by the face's own tag, the tag of the object
+    /// it comes from and its type -- taken only when exactly one of the two
+    /// faces has them, so that \a byTag is a match and never a guess.
+    enum class RecordedFace
+    {
+        First,
+        Last,
+        Neither
+    };
+    static RecordedFace recordedFace(const std::string &recorded,
+                                     const std::string &first,
+                                     const std::string &last,
+                                     bool *byTag = nullptr);
+
 protected:
     void Restore(Base::XMLReader &reader) override;
     void onDocumentRestored() override;
@@ -95,7 +113,8 @@ private:
     void firstFaces(const Part::TopoShape &baseShape,
                     const std::vector<Part::TopoShape> &edges,
                     std::vector<Part::TopoShape::ChamferInfo> *info,
-                    bool record);
+                    bool record,
+                    std::vector<std::string> *lost = nullptr);
 
     std::vector<int> edgeIndices;
     /// ChamferInfo was read from the file being restored

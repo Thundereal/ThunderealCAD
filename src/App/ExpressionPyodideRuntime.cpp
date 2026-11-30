@@ -60,6 +60,7 @@
 
 #include "Application.h"
 #include "SandboxParams.h"
+#include "SandboxSettings.h"
 #include "ExpressionImageRuntime.h"
 #include "ExpressionPyodide.h"
 
@@ -248,9 +249,9 @@ public:
         p.packages = layout.packages;
         if (p.stdlib.empty() || p.image.empty()) {
             if (p.stdlib.empty())
-                p.stdlib = SandboxParams::getPyodideDir();
+                p.stdlib = SandboxSettings::getPyodideDir();
             if (p.image.empty())
-                p.image = SandboxParams::getPyodideWheel();
+                p.image = SandboxSettings::getPyodideWheel();
             if (p.stdlib.empty())
                 p.stdlib = envPath("FCX_PYODIDE");
             if (p.image.empty())

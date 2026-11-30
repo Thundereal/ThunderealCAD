@@ -158,8 +158,16 @@ public:
 
     WireJoinerP()
     {
-        catchObject = PartParams::getWireJoinerObjectName();
-        catchIteration = static_cast<int>(PartParams::getWireJoinerIteration());
+        // The debugging aid (stop at a named object's join, at an iteration)
+        // is the main thread's: its name is a std::string the main thread
+        // assigns on a change, and a joiner on a worker (TechDraw's
+        // projection) copying it then races on it -- param-getter-report
+        // saw it read there (2026-11-30). On a worker the aid is off.
+        catchIteration = 0;
+        if (App::Application::isMainThread()) {
+            catchObject = PartParams::getWireJoinerObjectName();
+            catchIteration = static_cast<int>(PartParams::getWireJoinerIteration());
+        }
     }
 
     bool getBBox(const TopoDS_Shape &e, Bnd_Box &bound) {

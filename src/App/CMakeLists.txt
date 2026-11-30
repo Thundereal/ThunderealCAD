@@ -568,6 +568,7 @@ SET(Document_HPP_SRCS
     SaveBackupHook.h
     UnitsParams.h
     SandboxParams.h
+    SandboxSettings.h
     FileBlob.h
     FileBlobManager.h
     FileElsewhere.h

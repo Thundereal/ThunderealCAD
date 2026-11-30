@@ -1083,10 +1083,53 @@ class TestFreeStream(unittest.TestCase):
         for got, wanted in zip(low + high, (-0.010, -0.001, -0.035, 0.010, 0.003, 0.010)):
             self.assertAlmostEqual(got, wanted, places=9)
 
-    def test_what_a_free_stream_cannot_be(self):
-        self.stream.Direction = App.Vector(1, 1, 0)
-        with self.assertRaisesRegex(ValueError, "along x, y or z"):
+    def test_a_stream_leaning_across_its_box(self):
+        """Along x mostly and up z: in by the box's face upstream and by
+        its lower one, out by the two opposite, sliding along the two left;
+        the fluid comes in the stream's way at each (sec 14.25)."""
+        self.stream.Direction = App.Vector(4, 0, 3)
+        model = self.study.buildModel()
+        # the box as of a stream along x
+        for got, want in zip(model["SpaceMin"], (-0.055, -0.055, -0.055)):
+            self.assertAlmostEqual(got, want, places=9)
+        for got, want in zip(model["SpaceMax"], (0.155, 0.055, 0.055)):
+            self.assertAlmostEqual(got, want, places=9)
+        first, second = model["Inlets"]
+        for fed in (first, second):
+            for got, want in zip(fed["Direction"], (0.8, 0.0, 0.6)):
+                self.assertAlmostEqual(got, want, places=12)
+            self.assertAlmostEqual(fed["Speed"], 0.002, places=12)
+        self.assertAlmostEqual(first["Area"], 0.11 * 0.11, places=9)
+        self.assertAlmostEqual(first["Middle"][0], -0.055, places=9)
+        self.assertAlmostEqual(second["Area"], 0.21 * 0.11, places=9)
+        self.assertAlmostEqual(second["Middle"][2], -0.055, places=9)
+        self.assertEqual(len(model["Outlets"]), 2)
+        self.assertAlmostEqual(model["Domain"]["Slides"] / (2 * 0.21 * 0.11), 1.0, delta=1e-6)
+        # down z: in by the upper face
+        self.stream.Direction = App.Vector(4, 0, -3)
+        _first, second = self.study.buildModel()["Inlets"]
+        self.assertAlmostEqual(second["Middle"][2], 0.055, places=9)
+        # the wake's cells follow the stream: the ball's box and half a size
+        # about it, a size further down the stream each time
+        self.stream.Direction = App.Vector(4, 0, 3)
+        self.study.Resolution = 1.0
+        self.stream.Wake = 2
+        boxes = self.study.buildModel()["Finer"]
+        self.assertEqual(len(boxes), 3)
+        for k, (low, high, _cell) in enumerate(boxes):
+            for got, want in zip(low, (-0.010 + 0.008 * k, -0.010, -0.010 + 0.006 * k)):
+                self.assertAlmostEqual(got, want, places=9)
+            for got, want in zip(high, (0.010 + 0.008 * k, 0.010, 0.010 + 0.006 * k)):
+                self.assertAlmostEqual(got, want, places=9)
+        # a flow in a plane leans in its plane only
+        self.stream.Wake = 0
+        self.stream.Flat = "Z"
+        with self.assertRaisesRegex(ValueError, "flat along the way it streams"):
             self.study.buildModel()
+        self.stream.Flat = "Y"
+        self.assertEqual(len(self.study.buildModel()["Inlets"]), 2)
+
+    def test_what_a_free_stream_cannot_be(self):
         self.stream.Direction = App.Vector(0, 0, -1)
         model = self.study.buildModel()
         self.assertAlmostEqual(model["Inlets"][0]["Direction"][2], -1.0, places=12)

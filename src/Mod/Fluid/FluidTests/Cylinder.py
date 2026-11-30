@@ -100,3 +100,33 @@ class Cylinder:
         self.assertAlmostEqual(
             monitors[drag]["Coefficients"][-1] / DENNIS_CHANG[20.0], 1.0, delta=0.03
         )
+
+    def test_a_cylinders_drag_in_a_leaning_stream(self):
+        """The stream 30 degrees up from x: a round cylinder's drag along
+        the stream is what it is in a stream along x, and nothing pushes it
+        across. Measured 2.071 and 0.005, 2.058 and -0.002 along x (sec
+        14.25)."""
+        import math
+
+        study, _speed, drag, lift = cylinderStudy(self.doc, 20.0, 0.5)
+        (stream,) = [obj for obj in study.Group if obj.isDerivedFrom("Fluid::FreeStream")]
+        lean = math.radians(30.0)
+        stream.Direction = App.Vector(math.cos(lean), 0, math.sin(lean))
+        drag.Direction = App.Vector(math.cos(lean), 0, math.sin(lean))
+        lift.Direction = App.Vector(-math.sin(lean), 0, math.cos(lean))
+        study.Backend = self.BACKEND
+        self.doc.recompute()
+        self.assertEqual(study.run(), 0, study.Status)
+        results = study.getResults()
+        self.assertTrue(results["Settled"])
+        monitors = {monitor["Object"]: monitor for monitor in results["Monitors"]}
+        self.assertAlmostEqual(
+            monitors[drag]["Coefficients"][-1] / DENNIS_CHANG[20.0], 1.0, delta=0.03
+        )
+        self.assertLess(abs(monitors[lift]["Coefficients"][-1]), 0.02)
+        # what comes in by the two faces leaves by the other two
+        frames = FluidPlayback.Frames(study)
+        flows = [flow for (_obj, _kind, _pressure, flow) in frames.openingsAt(len(frames) - 1)]
+        self.assertEqual(len(flows), 4)
+        self.assertAlmostEqual(sum(flows[2:]) / sum(flows[:2]), 1.0, delta=1e-3)
+        self.assertEqual(FluidPlayback.doubts(results), [])

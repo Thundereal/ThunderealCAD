@@ -584,7 +584,8 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             std::min(fastest > 0.0 ? 0.2 * cell / fastest : model.outputInterval,
                      model.outputInterval);
         control << "application pimpleFoam;\nstartFrom startTime;\nstartTime 0;\n"
-                << "stopAt endTime;\nendTime " << num(model.timeEnd) << ";\ndeltaT "
+                << "stopAt endTime;\nendTime "
+                << num(goesOn(model) ? model.timeMost : model.timeEnd) << ";\ndeltaT "
                 << num(first) << ";\nadjustTimeStep yes;\nmaxCo 1;\nmaxDeltaT "
                 << num(model.outputInterval)
                 << ";\nwriteControl adjustable;\nwriteInterval " << num(model.outputInterval)
@@ -650,6 +651,14 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             << ";\n        setFormat raw;\n"
                "        interpolationScheme cell;\n        fields (p U);\n"
                "        sets { cells { type cellCentre; } }\n    }\n";
+    if (goesOn(model)) {
+        // The run ends when the file of this name is put in its folder, the
+        // fields written at that step: the backend puts it there past the
+        // model's end, when the monitors have come to their cycle
+        control << "    " << stopFile
+                << "\n    {\n        type abort;\n        libs (utilityFunctionObjects);\n"
+                   "        action writeNow;\n    }\n";
+    }
     const bool eddies = model.turbulence == Turbulence::KOmegaSST;
     if (eddies) {
         // how far the first cell at the wall is from it, in the wall's own
@@ -869,6 +878,12 @@ std::string Fluid::Solver::OpenFoam::openingName(const Model& model, std::size_t
     return opening < model.inlets.size()
         ? "inlet" + std::to_string(opening)
         : "outlet" + std::to_string(opening - model.inlets.size());
+}
+
+bool Fluid::Solver::OpenFoam::goesOn(const Model& model)
+{
+    return model.analysis == Analysis::Unsteady && fillsItsSpace(model)
+        && !model.monitors.empty() && model.timeMost > model.timeEnd;
 }
 
 std::vector<std::string> Fluid::Solver::OpenFoam::skinPatches(const Model& model)

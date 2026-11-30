@@ -52,6 +52,9 @@ public:
     App::PropertyEnumeration Turbulence;
     App::PropertyBool WallLayers;
     App::PropertyTime TimeEnd;
+    /// A flow through time's: the run goes on past TimeEnd while a monitor
+    /// still changes, to this time at most. 0: ends at TimeEnd
+    App::PropertyTime TimeMost;
     App::PropertyTime OutputInterval;
     /// Gravity, in the document's coordinates, mm/s^2
     App::PropertyVector Gravity;

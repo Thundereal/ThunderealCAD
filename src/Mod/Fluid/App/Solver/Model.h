@@ -210,6 +210,11 @@ struct Model
     Space space;
     Vec3 gravity {0.0, 0.0, -9.80665};  // m/s^2
     double timeEnd = 1.0;               // s
+    // Of a flow through time with monitors: past timeEnd the run goes on
+    // while a monitor still changes (cycleChanges), to this time at most,
+    // s. Not over timeEnd: the run ends at timeEnd
+    // (docs/FluidSimulation.md sec 14.26).
+    double timeMost = 0.0;
     double outputInterval = 0.01;       // s
     // The size of what is to be resolved, m. A particle backend takes it as
     // its spacing, a mesh backend as its base cell.
@@ -299,6 +304,25 @@ FluidExport double widthOf(const Model& model, std::size_t inlet);
 // width over the viscosity. A pipe's flow is in layers under some 2300 and
 // turbulent over some 4000. 0 with no area or a fluid of no viscosity.
 FluidExport double reynolds(const Model& model, std::size_t inlet);
+
+// How far a monitor's values through time are from their cycle, or from
+// rest, at their end, as a share of scale: what the highest and the lowest
+// of the last eighth moved by from those of the eighth before, the larger
+// of the two. Under cycleSamples values, or with no scale: -1, nothing can
+// be said (docs/FluidSimulation.md sec 14.24).
+constexpr double cycleWithin = 0.02;
+constexpr std::size_t cycleSamples = 40;
+// What a run going on past its end stops under: a quarter of what is said
+// of a run as a doubt. At cycleWithin a cylinder's force across was still
+// 5% under its swing, on the scale of its drag (sec 14.26).
+constexpr double cycleReached = 0.005;
+FluidExport double cycleChange(const std::vector<double>& values, double scale);
+
+// That of each of several monitors, each on the scale of its kind: the
+// largest value the monitors of the kind reach in their second half, so
+// that a force that is nothing is not judged by its own noise.
+FluidExport std::vector<double> cycleChanges(const std::vector<std::vector<double>>& series,
+                                             const std::vector<int>& kinds);
 
 // What a closed surface wound outwards holds, m^3.
 FluidExport double volumeOf(const Surface& surface);

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <map>
 #include <numbers>
 
 #include "Model.h"
@@ -209,6 +210,10 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
     }
     hash.vec(model.gravity);
     hash.number(model.timeEnd);
+    // a run that ends at its end is numbered as before
+    if (model.timeMost > model.timeEnd) {
+        hash.number(model.timeMost);
+    }
     hash.number(model.outputInterval);
     hash.number(model.resolution);
     hash.integer(static_cast<std::int64_t>(model.monitors.size()));
@@ -543,4 +548,35 @@ std::vector<Vec3> Fluid::Solver::sampled(const Surface& surface, double spacing)
         }
     }
     return points;
+}
+
+double Fluid::Solver::cycleChange(const std::vector<double>& values, double scale)
+{
+    const std::size_t count = values.size();
+    if (count < cycleSamples || !(scale > 0.0)) {
+        return -1.0;
+    }
+    const auto eighth = static_cast<std::ptrdiff_t>(count / 8);
+    const auto last = std::minmax_element(values.end() - eighth, values.end());
+    const auto before = std::minmax_element(values.end() - 2 * eighth, values.end() - eighth);
+    return std::max(std::abs(*last.second - *before.second),
+                    std::abs(*last.first - *before.first))
+        / scale;
+}
+
+std::vector<double> Fluid::Solver::cycleChanges(const std::vector<std::vector<double>>& series,
+                                                const std::vector<int>& kinds)
+{
+    std::map<int, double> scales;
+    for (std::size_t j = 0; j < series.size(); ++j) {
+        double& scale = scales[j < kinds.size() ? kinds[j] : 0];
+        for (std::size_t i = series[j].size() / 2; i < series[j].size(); ++i) {
+            scale = std::max(scale, std::abs(series[j][i]));
+        }
+    }
+    std::vector<double> changes;
+    for (std::size_t j = 0; j < series.size(); ++j) {
+        changes.push_back(cycleChange(series[j], scales[j < kinds.size() ? kinds[j] : 0]));
+    }
+    return changes;
 }

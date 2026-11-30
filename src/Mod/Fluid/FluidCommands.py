@@ -835,6 +835,21 @@ class TaskFluidStudy:
         self.timeEnd.setSuffix(" s")
         self.timeEnd.setValue(study.TimeEnd.Value)
         settings.addRow(translate("Fluid", "End time"), self.timeEnd)
+        self.timeMost = QtWidgets.QDoubleSpinBox()
+        self.timeMost.setRange(0.0, 1.0e6)
+        self.timeMost.setDecimals(4)
+        self.timeMost.setSuffix(" s")
+        self.timeMost.setSpecialValueText(translate("Fluid", "Ends at the end time"))
+        self.timeMost.setToolTip(
+            translate(
+                "Fluid",
+                "Past the end time the run goes on while a monitor still changes -- "
+                "the flow not yet come to its cycle, or to rest -- to this time at "
+                "most. It needs a monitor to judge by.",
+            )
+        )
+        self.timeMost.setValue(study.TimeMost.Value)
+        settings.addRow(translate("Fluid", "Going on to"), self.timeMost)
         self.interval = QtWidgets.QDoubleSpinBox()
         self.interval.setRange(1.0e-6, 1.0e6)
         self.interval.setDecimals(4)
@@ -1093,6 +1108,7 @@ class TaskFluidStudy:
         free = self.analysis.currentData() == "Free surface"
         self.settings.setRowVisible(self.timeEnd, not steady)
         self.settings.setRowVisible(self.interval, not steady)
+        self.settings.setRowVisible(self.timeMost, not steady and not free)
         self.settings.setRowVisible(self.mechanism, free and self.mechanism.count() > 1)
         self.settings.setRowVisible(self.iterations, steady)
         self.settings.setRowVisible(self.turbulence, steady)
@@ -1159,6 +1175,8 @@ class TaskFluidStudy:
         study.Backend = self.backend.currentData() or ""
         study.Resolution = self.resolution.value()
         study.TimeEnd = self.timeEnd.value()
+        if study.TimeMost.Value != self.timeMost.value():
+            study.TimeMost = self.timeMost.value()
         study.OutputInterval = self.interval.value()
         name = self.mechanism.currentData()
         chosen = study.Document.getObject(name) if name else None
@@ -1200,6 +1218,12 @@ class TaskFluidStudy:
             self.progress.setText(
                 translate("Fluid", "{} frames, step {:.0f} of {} at most").format(
                     progress["Frames"], progress["Time"], self.study.Iterations
+                )
+            )
+        elif progress["Frames"] and progress["Time"] > self.study.TimeEnd.Value:
+            self.progress.setText(
+                translate("Fluid", "{} frames, {:.4g} s, going on to {:.4g}").format(
+                    progress["Frames"], progress["Time"], self.study.TimeMost.Value
                 )
             )
         elif progress["Frames"]:

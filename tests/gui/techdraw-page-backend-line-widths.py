@@ -171,6 +171,19 @@ def widest(img, name, paper):
     return best[1]
 
 
+def grab_at(my):
+    """The page view centred on the line `my` mm above the view's middle, and
+    grabbed: each line is read where it is the middle of the picture, so a
+    short page view (the mini's 424 x 300, where the visible edge 200 px
+    above the middle was outside it) reads every line as a tall one does.
+    at() maps through the view's transform as it stands, centred here."""
+    v = page_view()
+    v.centerOn(QtCore.QPointF(VIEW_X * 10.0, -(VIEW_Y + my) * 10.0))
+    for _ in range(3):
+        QtWidgets.QApplication.processEvents()
+    return v.grab().toImage()
+
+
 def measure(tag):
     img = page_view().grab().toImage()
     img.save(os.path.join(OUT, tag + ".png"))
@@ -179,10 +192,13 @@ def measure(tag):
     paper = rgb(img, blank.x(), blank.y())
     out = {"paper": paper}
     for name in LINES:
-        px = widest(img, name, paper)
+        part = grab_at(LINES[name][0][1])
+        part.save(os.path.join(OUT, "%s-%s.png" % (tag, name.split()[0])))
+        px = widest(part, name, paper)
         out[name] = (width(px, paper), px[len(px) // 2])
         note("NOTE %-8s %-14s %.2f px wide (%.3f mm), its middle %s" % (
             tag, name, out[name][0], out[name][0] / ZOOM, out[name][1]))
+    look()
     SEEN[tag] = out
 
 
@@ -297,10 +313,11 @@ def deselect():
 
 def measure_selected(tag, name):
     def run():
-        img = page_view().grab().toImage()
+        img = grab_at(LINES[name][0][1])
         img.save(os.path.join(OUT, "%s-%s-selected.png" % (tag, name.split()[0])))
         paper = SEEN[tag]["paper"]
         px = widest(img, name, paper)
+        look()
         colour = px[len(px) // 2]
         SEEN[(tag, name)] = (width(px, paper), colour, other_ink(px, paper, colour))
         note("NOTE %-8s the %s selected: %.2f px wide, its middle %s, "

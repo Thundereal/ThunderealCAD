@@ -84,6 +84,18 @@ while [ $# -gt 0 ]; do
 done
 [ -f "$SCRIPT" ] || { echo "no test script at $SCRIPT"; exit 2; }
 SCRIPT=$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")
+# The platform: xcb under xvfb (or in --window), and the window system's own
+# on macOS -- except for a script with a line `# gui-test: offscreen-only`,
+# one that moves the pointer or asks who has the focus and so holds only on
+# QT_QPA_PLATFORM=offscreen, and says SKIP anywhere else; gui-test.cmd runs
+# it offscreen too. (`# gui-test: offscreen` alone is a Windows matter -- a
+# desktop that may refuse the clipboard -- and does not change it here.)
+PLATFORM_ENV=()
+LINUX_PLATFORM=xcb
+if grep -q '^# gui-test: offscreen-only' "$SCRIPT"; then
+    PLATFORM_ENV=(QT_QPA_PLATFORM=offscreen)
+    LINUX_PLATFORM=offscreen
+fi
 # A slower build -- AddressSanitizer's, 2 to 3 times -- gets proportionally
 # longer than the test asks for: GT_TIMEOUT_SCALE=3 triples it.
 if [ -n "${GT_TIMEOUT_SCALE:-}" ]; then
@@ -101,6 +113,14 @@ ISO="$OUT/.iso"
 # same directory, 2026-11-04). Only Qt's shader cache is kept, as it only
 # makes the start faster; Mesa's is shared, below.
 rm -rf "$ISO/user.cfg" "$ISO/config" "$ISO/data"
+# GT_SEED_CFG: a user.cfg the test starts from, as gui-test.cmd has it -- for
+# a preference the main window takes when it is built, which neither the test
+# nor gui-test-profile.py can set (they run after it). The profile adds only
+# what is not stored yet.
+if [ -n "${GT_SEED_CFG:-}" ]; then
+    mkdir -p "$ISO"
+    cp "$GT_SEED_CFG" "$ISO/user.cfg"
+fi
 find "$ISO/cache" -mindepth 1 -maxdepth 1 ! -name 'qtshadercache*' -exec rm -rf {} + 2>/dev/null
 # The data directory too: without it every run read the desktop's
 # ~/.local/share/FreeCAD ("Copied the user settings and files from ...")
@@ -273,6 +293,7 @@ if [ "$(uname -s)" = Darwin ]; then
     # (each array spelled so that bash 3.2, macOS's, takes an empty one
     # under set -u)
     env ${MESA_ENV[@]+"${MESA_ENV[@]}"} ${FONT_ENV[@]+"${FONT_ENV[@]}"} "${HOME_ENV[@]}" \
+        ${PLATFORM_ENV[@]+"${PLATFORM_ENV[@]}"} \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
         "${OWN_GROUP[@]}" "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
@@ -289,7 +310,7 @@ elif [ "$WINDOW" = 1 ]; then
         "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
-        QT_QPA_PLATFORM=xcb \
+        QT_QPA_PLATFORM="$LINUX_PLATFORM" \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
         "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
@@ -299,7 +320,7 @@ else
         "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
-        QT_QPA_PLATFORM=xcb \
+        QT_QPA_PLATFORM="$LINUX_PLATFORM" \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         xvfb-run -a -s "-screen 0 1280x1024x24" \
         "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \

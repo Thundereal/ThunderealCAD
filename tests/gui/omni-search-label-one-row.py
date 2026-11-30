@@ -24,6 +24,9 @@ in error. Claims:
 
 Run with QT_QPA_PLATFORM=offscreen, as omni-search-object-typing.py.
 """
+# gui-test: offscreen-only
+# (scripts/gui-test.cmd and gui-test.sh: it holds only on QT_QPA_PLATFORM=offscreen
+# and says SKIP elsewhere, so both launchers run it there)
 import os
 import traceback
 

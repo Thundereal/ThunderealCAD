@@ -28,6 +28,9 @@ right, as the reporter has them. Claims, each bar faded out first:
     bar -- one passed on to the view under the panel -- shows that bar;
   - a bar does not fade while the pointer stays near it.
 """
+# gui-test: offscreen-only
+# (scripts/gui-test.cmd and gui-test.sh: it holds only on QT_QPA_PLATFORM=offscreen
+# and says SKIP elsewhere, so both launchers run it there)
 import os
 import time
 import traceback

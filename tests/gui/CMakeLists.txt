@@ -3076,3 +3076,29 @@ fc_add_gui_test(GuiWorkbenchSwitchNoWidgetLeak_tests_run workbench-switch-no-wid
 # time the list was loaded (253,820 of them in one /tmp).
 fc_add_gui_test(GuiStartThumbnailsLeaveNoTemp_tests_run start-thumbnails-leave-no-temp.py
                 --timeout 300)
+
+# Seven scripts that ran only when someone remembered them, registered so the
+# suite runs them (2026-11-30). The first six hold only on the offscreen
+# platform -- they move the pointer or ask who has the focus -- and say SKIP
+# anywhere else; each has a line `# gui-test: offscreen-only`, read by
+# gui-test.sh (Linux, macOS) and gui-test.cmd (Windows) alike.
+fc_add_gui_test(GuiOmniSearchLabelOneRow_tests_run omni-search-label-one-row.py
+                --timeout 180)
+fc_add_gui_test(GuiOmniSearchObjectTyping_tests_run omni-search-object-typing.py
+                --timeout 180)
+fc_add_gui_test(GuiOverlayItemOutlineAndHover_tests_run overlay-item-outline-and-hover.py
+                --timeout 180)
+fc_add_gui_test(GuiOverlayPassThrough_tests_run overlay-pass-through.py
+                --timeout 180)
+fc_add_gui_test(GuiOverlayScrollBarsHover_tests_run overlay-scroll-bars-hover.py
+                --timeout 180)
+fc_add_gui_test(GuiTreeTooltipOnlyOverItsItem_tests_run tree-tooltip-only-over-its-item.py
+                --timeout 180)
+# The custom title bar keeps its room: it needs the bar from the start, which
+# the main window takes when it is built -- so the run starts from a user.cfg
+# that has it on (GT_SEED_CFG, both launchers). Where the platform gives no
+# custom title bar it says SKIP.
+fc_add_gui_test(GuiTitleBarKeepsItsRoom_tests_run title-bar-keeps-its-room.py
+                --timeout 180)
+set_property(TEST GuiTitleBarKeepsItsRoom_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/title-bar-custom.user.cfg")

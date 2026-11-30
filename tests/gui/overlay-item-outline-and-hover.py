@@ -39,6 +39,9 @@ mode on (with it off a panel is solid while the pointer is in it):
     225 the thin overlaid bars stand in its place: its own off, and theirs
     hidden with the pointer away.
 """
+# gui-test: offscreen-only
+# (scripts/gui-test.cmd and gui-test.sh: it holds only on QT_QPA_PLATFORM=offscreen
+# and says SKIP elsewhere, so both launchers run it there)
 import os
 import traceback
 

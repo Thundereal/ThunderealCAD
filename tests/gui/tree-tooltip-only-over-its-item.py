@@ -26,6 +26,9 @@ Claims:
   - a document's row, rested on: the file's name (its delay is its own now);
   - and resting on the first item again still brings its tip.
 """
+# gui-test: offscreen-only
+# (scripts/gui-test.cmd and gui-test.sh: it holds only on QT_QPA_PLATFORM=offscreen
+# and says SKIP elsewhere, so both launchers run it there)
 import os
 import traceback
 

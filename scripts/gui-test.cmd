@@ -20,6 +20,9 @@ rem             times out -- so only for tests that need no pixels.
 rem A test that needs the system clipboard and no pixels says so with a line
 rem `# gui-test: offscreen` at the start of a line: unless the caller named
 rem GT_DESKTOP, it runs offscreen, where Qt's clipboard is the process's own.
+rem `# gui-test: offscreen-only` (the same prefix, so the same here) is a test
+rem that holds only offscreen anywhere -- it moves the pointer or asks who has
+rem the focus -- and gui-test.sh runs those offscreen on Linux and macOS too.
 rem On a desktop the clipboard may be refused to a process (a managed box's
 rem DLP agent did, OleSetClipboard "OpenClipboard Failed"), and a copy and
 rem paste test then copies nothing.

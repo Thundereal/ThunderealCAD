@@ -78,6 +78,7 @@ class HeatedPipe:
         found = {monitor["Object"]: monitor for monitor in results["Monitors"]}
         for monitor in self.monitors:
             self.assertEqual(found[monitor]["Unit"], "K")
+            self.assertEqual(found[monitor]["Kind"], "Temperature")
         into, out = results["Openings"]
         return results, [found[monitor]["Values"][-1] for monitor in self.monitors], into, out
 
@@ -96,6 +97,37 @@ class HeatedPipe:
         self.assertAlmostEqual(
             diffusivity / (CONDUCTIVITY / DENSITY / SPECIFIC_HEAT), 1.0, delta=1e-9
         )
+        # the temperature is kept with the frames: on the faces the fluid
+        # touches, the heated wall's at what it is held at and the inlet's
+        # at what comes in; and of the fluid inside, between the two
+        self.assertTrue(_results["Heat"])
+        frames = FluidPlayback.Frames(self.study)
+        self.assertTrue(frames.heat)
+        last = len(frames) - 1
+        points, _triangles, _pressure = frames.field(last)
+        warmth = frames.temperatures(last)
+        self.assertEqual(len(warmth), len(points))
+        radius = (points[:, 1] ** 2 + points[:, 2] ** 2) ** 0.5
+        ring = warmth[(radius > RADIUS - 0.05) & (points[:, 0] > 1.0) & (points[:, 0] < LENGTH - 1.0)]
+        self.assertGreater(len(ring), 100)
+        self.assertAlmostEqual(float(ring.min()), held, delta=0.01)
+        self.assertAlmostEqual(float(ring.max()), held, delta=0.01)
+        self.assertAlmostEqual(float(warmth.min()), COMES_AT, delta=0.01)
+        cells, _velocity, _inside = frames.insideOf(last)
+        inside = frames.insideTemperature(last)
+        self.assertEqual(len(inside), len(cells))
+        # (measured 0.011 K under at the least, of the 10 K between them;
+        # with a convection scheme that is not limited, 0.24 K)
+        self.assertGreaterEqual(float(inside.min()), COMES_AT - 0.05)
+        self.assertLessEqual(float(inside.max()), held + 0.05)
+        # a cut along the pipe has it too, and on the axis what the monitors have
+        cut = frames.section(last, App.Vector(100, 0, 0), App.Vector(0, 1, 0))
+        self.assertEqual(len(cut.temperature), len(cut))
+        for x, centre in zip(PLACES, axis):
+            near = (abs(cut.points[:, 0] - x) < 0.6) & (abs(cut.points[:, 2]) < 0.6)
+            self.assertGreater(int(near.sum()), 0)
+            self.assertAlmostEqual(float(cut.temperature[near].mean()), centre, delta=0.05)
+        self.assertEqual(frames.openingsWarmth(last), [into["Temperature"][-1], out["Temperature"][-1]])
         flow = out["Flow"][-1]
         for k in range(len(PLACES) - 1):
             fall = math.log((held - axis[k + 1]) / (held - axis[k]))

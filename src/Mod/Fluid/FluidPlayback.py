@@ -42,6 +42,9 @@ class Frames:
         # for; and its openings
         self.steady = bool(results.get("Steady")) if self.valid else False
         self.openings = results.get("Openings", []) if self.valid else []
+        # of a run that followed the fluid's heat: the frames have the
+        # temperature too
+        self.heat = bool(results.get("Heat")) if self.valid else False
         # the frames that have the fluid inside kept, to cut through
         self.inside = list(results.get("Inside", [])) if self.valid else []
         # the parts the fluid moved; None for one that is gone
@@ -94,6 +97,23 @@ class Frames:
         values = numpy.frombuffer(frame.get("Values", b""), dtype=numpy.float32)
         return points, triangles, values
 
+    def temperatures(self, index):
+        """The temperature at each point of a frame of fields, (n,) float32,
+        K: of a run that followed the fluid's heat; else none."""
+        import numpy
+
+        frame = self.study.getFrame(index)
+        return numpy.frombuffer(frame.get("Temperatures", b""), dtype=numpy.float32)
+
+    def insideTemperature(self, index):
+        """The temperature of each cell of the fluid inside at a frame that
+        has it kept, (n,) float32, K, as insideOf() has the cells; none of a
+        run that did not follow the fluid's heat."""
+        import numpy
+
+        inside = self.study.getInside(index)
+        return numpy.frombuffer(inside.get("Temperature", b""), dtype=numpy.float32)
+
     def insideOf(self, index):
         """The fluid inside at a frame that has it kept: each cell's centre,
         (n, 3) float32, mm, its velocity there, (n, 3), m/s, and its
@@ -127,6 +147,9 @@ class Frames:
             cut["Step"],
             tuple(base),
             tuple(normal),
+            numpy.frombuffer(cut["Temperature"], dtype=numpy.float32)
+            if "Temperature" in cut
+            else None,
         )
 
     def paths(self, index, seeds, interval=0.0, most=2000):
@@ -173,6 +196,15 @@ class Frames:
             return -1
         return max(bisect.bisect_right(self.monitorTimes, time + 1e-12) - 1, 0)
 
+    def openingsWarmth(self, index):
+        """Each opening's temperature at a frame, K -- what crosses it,
+        mixed -- as openingsAt() has them; None of a run that did not
+        follow the fluid's heat."""
+        return [
+            opening["Temperature"][index] if "Temperature" in opening else None
+            for opening in self.openings
+        ]
+
     def openingsAt(self, index):
         """Each opening at a frame: (label, kind, its mean pressure Pa, what
         goes through it m^3/s)."""
@@ -215,7 +247,21 @@ class Cut:
     on the grid each point is, (n, 2); the grid's step, mm; and the plane,
     a point of it and what it lies across."""
 
-    def __init__(self, points, triangles, velocity, pressure, outline, grid, step, base, across):
+    def __init__(
+        self,
+        points,
+        triangles,
+        velocity,
+        pressure,
+        outline,
+        grid,
+        step,
+        base,
+        across,
+        temperature=None,
+    ):
+        # K at each point, (n,): of a run that followed the fluid's heat
+        self.temperature = temperature
         self.base = base
         self.across = across
         self.points = points

@@ -818,6 +818,7 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
     index.steady = true;
     index.settled = true;
     index.openings = {{"Doc#Inlet", false}, {"Doc#Outlet", true}};
+    index.heat = true;
     index.turbulence = "KOmegaSST";
     index.reynolds = 30000.0;
     index.wallLayers = 17;
@@ -830,12 +831,14 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
             frame.points = {{0.0, 0.0, 0.0}, {0.001, 0.0, 0.0}, {0.0, 0.001, 0.0}};
             frame.triangles.push_back({0, 1, 2});
             frame.values = {100.0 * k, 50.0 * k, 0.25};
+            frame.temperatures = {300.0, 300.0 + k, 310.0};
             frame.openings = {{160.0 * k, 7.5e-6 * k, 300.0}, {0.0, 7.5e-6 * k, 300.0 + 5.0 * k}};
             if (k == 1) {
                 // the fluid inside, of the last frame only
                 frame.centres = {{0.001, 0.002, 0.003}, {0.004, 0.005, 0.006}};
                 frame.velocities = {{0.1, 0.0, 0.0}, {0.2, -0.1, 0.05}};
                 frame.pressures = {12.5, 3.0};
+                frame.heats = {301.0, 302.5};
                 frame.wallUnits = {12.0, 79.0, 53.0};
             }
             writer.frame(frame);
@@ -885,6 +888,12 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
                   (std::vector<float> {1.0F, 2.0F, 3.0F, 0.1F, 0.0F, 0.0F, 12.5F,
                                        4.0F, 5.0F, 6.0F, 0.2F, -0.1F, 0.05F, 3.0F}));
         EXPECT_TRUE(reader.frame(0).inside.empty());
+        // the temperature a point of the faces, and a cell of the inside
+        EXPECT_TRUE(read.heat);
+        EXPECT_EQ(frame.temperatures, (std::vector<float> {300.0F, 301.0F, 310.0F}));
+        EXPECT_EQ(frame.insideTemperatures, (std::vector<float> {301.0F, 302.5F}));
+        EXPECT_EQ(reader.frame(0).temperatures, (std::vector<float> {300.0F, 300.0F, 310.0F}));
+        EXPECT_TRUE(reader.frame(0).insideTemperatures.empty());
         // how the eddies were had, and what says whether to believe it
         EXPECT_EQ(read.turbulence, "KOmegaSST");
         EXPECT_EQ(read.reynolds, 30000.0);
@@ -904,6 +913,8 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
     {
         const Fluid::ArchiveReader reader(path);
         EXPECT_FALSE(reader.index().steady);
+        EXPECT_FALSE(reader.index().heat);
+        EXPECT_TRUE(reader.frame(0).temperatures.empty());
         EXPECT_TRUE(reader.index().openings.empty());
         EXPECT_TRUE(reader.frame(0).values.empty());
         EXPECT_TRUE(reader.index().inside.empty());

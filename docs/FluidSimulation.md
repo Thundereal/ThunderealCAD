@@ -3540,3 +3540,62 @@ force on a heated part; a wall cooled by its surroundings (a
 coefficient); a run going on (sec 14.26) judged by a temperature -- the
 measure is over the largest value, and a kelvin of change is little of
 300; buoyancy; eddies; heat through solid parts.
+
+### 14.28 F3 step 2: the temperature kept with the frames, and shown (2026-12-01)
+
+Sec 14.27's run reported the temperature at points and at the openings;
+the field itself was not kept.
+
+- **Kept**: of a run that followed heat (`Results["Heat"]`, the index's
+  `heat`), each frame has the temperature at every point of the faces
+  (`frames/N.temperatures.npy`, `getFrame()["Temperatures"]`,
+  `Frames.temperatures`) and, where it has the fluid inside, at each
+  cell's centre (`frames/N.heat.npy`, `getInside()["Temperature"]`,
+  `Frames.insideTemperature`). They are entries of their own: the
+  inside's rows stay seven wide and files made before read as they did.
+  The solver writes T with p on the faces and with p and U of the cells
+  (`cells_T_p_U.xy`, its fields in the names' order).
+- **A cut has it** (`Section::temperatures`, `Cut.temperature`): by the
+  same cells and the same fit as the pressure, in the one pass
+  (`Cubes`' fifth value). The first build made a second lookup of the
+  cells for it and a cut took 7.4 s for 3.7 (2.4 million points, the
+  warm cylinder's whole box).
+- **The panel**: "Follow the fluid's heat" and "Starts at" among the
+  settings of a fluid that fills its space; of results with heat, "The
+  faces show" (Pressure, Temperature) and Temperature among the cut's
+  colours, one scale for all frames -- the least and the most of the
+  last frame's faces and cells; each opening's row has its temperature.
+  Commands `Fluid_AddHeatedWall` (the faces picked of a part are one
+  heated wall; asks whether held at a temperature or giving heat, and
+  the value) and `Fluid_AddTemperatureMonitor`; both turn the study's
+  heat on.
+- **The convection is limited** (`limitedLinear 1`; sec 14.27 was
+  measured with `linearUpwind`, as the velocity has): with that the
+  heated pipe's coldest cell was 0.24 K under the 300 K that comes in,
+  of the 10 K to the wall; limited, 0.011 K. The Nusselt number is the
+  same to four figures (3.665), the flux's profile too.
+- **A warm cylinder in a stream** (the cylinder of sec 14.22 held at
+  310 K in a stream at 300 K, a Reynolds number of 100, a Prandtl
+  number of 1, the wake's cells 1 mm for 10 diameters; 100 s from rest,
+  337 s to run, 89368 cells): the eddies carry the warm fluid down the
+  wake. On the stream's line 3 diameters behind the temperature swings
+  between 300.44 and 303.05 K, 8 diameters behind between 300.02 and
+  301.74 K; it swings every 3.08 s, twice in an eddy pair's 6.16 s --
+  a Strouhal number of 0.162 by the temperature, where sec 14.23 had
+  0.163 by the force. No number of the heat itself is compared here:
+  the pipe's are sec 14.27's.
+- A monitor of a temperature was named "Height" in the results' `Kind`
+  (its unit was right): fixed.
+
+Tests: `FluidArchive.aFieldOnFacesAndTheOpenings` (both entries, the
+index), `FluidSection.aCutHasTheTemperature`,
+`OpenFoamCase.theFluidInsideReadBack` and `theFluidsHeat` (what is
+written); `TestOpenFoamHeatedPipe` (the faces' and the cells'
+temperatures between what comes in and the wall, the cut's on the axis
+what the monitors have).
+
+Open: a cut of a large box is slow whatever it shows (3.7 s here: a
+grid half a cell apart over all of it, where the far cells are 2 mm);
+the commands and the panel's new rows have no test of their own; the
+heat through a wall as a number (a Nusselt number of the cylinder
+against Churchill and Bernstein's); the rest of sec 14.27's list.

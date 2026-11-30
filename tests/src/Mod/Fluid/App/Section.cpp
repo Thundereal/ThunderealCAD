@@ -85,6 +85,31 @@ TEST(FluidSection, aCutAcrossABox)
     }
 }
 
+TEST(FluidSection, aCutHasTheTemperature)
+{
+    // of a frame that has it inside: 300 K at x = 0 and 2 more each mm
+    auto frame = boxOfFlow();
+    EXPECT_TRUE(Fluid::cut(frame, {0.0, 0.0, 2.0}, {0.0, 0.0, 1.0}, 0.5, 1.0).temperatures.empty());
+    for (std::size_t c = 0; c < frame.inside.size() / 7; ++c) {
+        frame.insideTemperatures.push_back(300.0F + 2.0F * frame.inside[c * 7]);
+    }
+    const auto section = Fluid::cut(frame, {0.0, 0.0, 2.0}, {0.0, 0.0, 1.0}, 0.5, 1.0);
+    const std::size_t count = section.pressures.size();
+    ASSERT_GT(count, 0U);
+    ASSERT_EQ(section.temperatures.size(), count);
+    bool middle = false;
+    for (std::size_t p = 0; p < count; ++p) {
+        const float x = section.points[p * 3];
+        // as the pressure is had: 100 Pa less 10 a mm
+        EXPECT_NEAR(section.temperatures[p], 300.0F + 0.2F * (100.0F - section.pressures[p]), 1e-2F);
+        if (x > 2.0F && x < 8.0F) {
+            EXPECT_NEAR(section.temperatures[p], 300.0F + 2.0F * x, 0.2F);
+            middle = true;
+        }
+    }
+    EXPECT_TRUE(middle);
+}
+
 TEST(FluidSection, aSlantedCutAndOnesThatFindNothing)
 {
     const auto frame = boxOfFlow();

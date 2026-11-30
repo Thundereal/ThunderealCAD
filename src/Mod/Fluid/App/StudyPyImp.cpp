@@ -399,7 +399,10 @@ PyObject* StudyPy::getResults(PyObject* args) const
                                            : index.monitors[m].kind
                                                    == Solver::MonitorKind::Pressure
                                                ? "Pressure"
-                                               : "Height"));
+                                               : index.monitors[m].kind
+                                                       == Solver::MonitorKind::Temperature
+                                                   ? "Temperature"
+                                                   : "Height"));
             monitor.setItem("Unit", Py::String(unitOf(index.monitors[m].kind)));
             Py::List values;
             for (std::size_t f = 0; f < samples; ++f) {
@@ -428,6 +431,7 @@ PyObject* StudyPy::getResults(PyObject* args) const
         }
         ret.setItem("Bodies", bodies);
         ret.setItem("Steady", Py::Boolean(index.steady));
+        ret.setItem("Heat", Py::Boolean(index.heat));
         ret.setItem("Settled", Py::Boolean(index.settled));
         ret.setItem("Turbulence",
                     Py::String(index.turbulence.empty() ? "Laminar" : index.turbulence));
@@ -557,6 +561,13 @@ PyObject* StudyPy::getFrame(PyObject* args) const
                             reinterpret_cast<const char*>(frame.values.data()),
                             static_cast<Py_ssize_t>(frame.values.size() * sizeof(float)))));
         }
+        if (!frame.temperatures.empty()) {
+            ret.setItem("Temperatures",
+                        Py::asObject(PyBytes_FromStringAndSize(
+                            reinterpret_cast<const char*>(frame.temperatures.data()),
+                            static_cast<Py_ssize_t>(frame.temperatures.size()
+                                                    * sizeof(float)))));
+        }
         return Py::new_reference_to(ret);
     }
     PY_CATCH
@@ -606,6 +617,9 @@ PyObject* StudyPy::getInside(PyObject* args) const
         ret.setItem("Points", bytesOf(points));
         ret.setItem("Velocity", bytesOf(velocity));
         ret.setItem("Pressure", bytesOf(pressure));
+        if (frame.insideTemperatures.size() == count && count > 0) {
+            ret.setItem("Temperature", bytesOf(frame.insideTemperatures));
+        }
         return Py::new_reference_to(ret);
     }
     PY_CATCH
@@ -662,6 +676,9 @@ PyObject* StudyPy::getSection(PyObject* args) const
                                                 * sizeof(std::int32_t)))));
         ret.setItem("Velocity", bytesOf(section.velocities));
         ret.setItem("Pressure", bytesOf(section.pressures));
+        if (!section.temperatures.empty()) {
+            ret.setItem("Temperature", bytesOf(section.temperatures));
+        }
         ret.setItem("Outline", bytesOf(section.outline));
         ret.setItem("Grid",
                     Py::asObject(PyBytes_FromStringAndSize(

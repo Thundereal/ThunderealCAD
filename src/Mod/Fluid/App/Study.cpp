@@ -1861,6 +1861,7 @@ Solver::Status Study::start(std::string& why)
     run->index.version = availability.version;
     run->index.kind = steadyRun ? Solver::ResultKind::Fields : backend->capabilities().results;
     run->index.steady = run->model.analysis == Solver::Analysis::Steady;
+    run->index.heat = run->model.heat;
     if (run->model.turbulence == Solver::Turbulence::KOmegaSST) {
         run->index.turbulence = "KOmegaSST";
         const Solver::OpenFoam::WallLayers layers =

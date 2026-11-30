@@ -280,6 +280,17 @@ void ArchiveWriter::frame(const Solver::Frame& frame)
         d->zip->putNextEntry(frameName(at, "values"));
         writeNpy(*d->zip, "<f4", {values.size()}, values.data(), values.size() * sizeof(float));
     }
+    if (frame.temperatures.size() == frame.points.size() && !frame.temperatures.empty()) {
+        const std::vector<float> warm(frame.temperatures.begin(), frame.temperatures.end());
+        d->zip->putNextEntry(frameName(at, "temperatures"));
+        writeNpy(*d->zip, "<f4", {warm.size()}, warm.data(), warm.size() * sizeof(float));
+    }
+    if (frame.heats.size() == frame.centres.size() && !frame.heats.empty()
+        && frame.pressures.size() == frame.centres.size()) {
+        const std::vector<float> warm(frame.heats.begin(), frame.heats.end());
+        d->zip->putNextEntry(frameName(at, "heat"));
+        writeNpy(*d->zip, "<f4", {warm.size()}, warm.data(), warm.size() * sizeof(float));
+    }
     if (!frame.centres.empty() && frame.velocities.size() == frame.centres.size()
         && frame.pressures.size() == frame.centres.size()) {
         // a mesh does not move through a run: the cells' centres are
@@ -454,6 +465,9 @@ void ArchiveWriter::close(ResultsIndex index)
     if (index.steady) {
         out["steady"] = true;
         out["settled"] = index.settled;
+    }
+    if (index.heat) {
+        out["heat"] = true;
     }
     index.openings.resize(d->openings);
     if (d->openings > 0) {
@@ -649,6 +663,7 @@ ArchiveReader::ArchiveReader(const std::string& path)
         }
         d->index.fed = index.value("fed", false);
         d->index.steady = index.value("steady", false);
+        d->index.heat = index.value("heat", false);
         d->index.settled = index.value("settled", false);
         d->index.turbulence = index.value("turbulence", std::string());
         d->index.reynolds = index.value("reynolds", 0.0);
@@ -774,6 +789,15 @@ ArchivedFrame ArchiveReader::frame(std::size_t at) const
             std::unique_ptr<std::istream> vin(d->zip->getInputStream(frameName(at, "values")));
             if (vin) {
                 frame.values = readNpy<float>(*vin, "<f4", shape);
+            }
+            std::unique_ptr<std::istream> warmIn(
+                d->zip->getInputStream(frameName(at, "temperatures")));
+            if (warmIn) {
+                frame.temperatures = readNpy<float>(*warmIn, "<f4", shape);
+            }
+            std::unique_ptr<std::istream> heatIn(d->zip->getInputStream(frameName(at, "heat")));
+            if (heatIn) {
+                frame.insideTemperatures = readNpy<float>(*heatIn, "<f4", shape);
             }
             if (std::ranges::find(d->index.inside, at) != d->index.inside.end()) {
                 frame.inside = d->insideOf(at, shape);

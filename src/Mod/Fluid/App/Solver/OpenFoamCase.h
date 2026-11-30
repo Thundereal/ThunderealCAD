@@ -109,8 +109,10 @@ FluidExport bool readFieldVtk(const std::string& text, const std::string& field,
 // (postProcessing/inside/<step>/cells_p_U.xy): a row a cell, its centre,
 // its pressure as the solver has it and its velocity. They fill the
 // frame's centres, pressures and velocities. False when a row is not seven
-// numbers, there is none, or the text is cut short.
-FluidExport bool readInside(const std::string& text, Frame& frame);
+// numbers, there is none, or the text is cut short. Of a run that follows
+// the fluid's heat (cells_T_p_U.xy) a row has the temperature before the
+// pressure, eight numbers, and the frame's heats are filled too.
+FluidExport bool readInside(const std::string& text, Frame& frame, bool heat = false);
 
 // What the yPlus function object's table has of the patch wall at its last
 // step: the least, the most and the mean over the wall's faces of how far

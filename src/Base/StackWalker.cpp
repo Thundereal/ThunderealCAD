@@ -268,6 +268,11 @@ public:
     DWORD symOptions = this->pSGO();  // SymGetOptions
     symOptions |= SYMOPT_LOAD_LINES;
     symOptions |= SYMOPT_FAIL_CRITICAL_ERRORS;
+    // A module's symbols when a frame first needs them, not every loaded
+    // module's PDB at LoadModules: a FreeCAD process has hundreds, and a crash
+    // handler reading them all ran out its bound before the first frame where
+    // each file read is scanned (2026-11-30)
+    symOptions |= SYMOPT_DEFERRED_LOADS;
     //symOptions |= SYMOPT_NO_PROMPTS;
     // SymSetOptions
     symOptions = this->pSSO(symOptions);

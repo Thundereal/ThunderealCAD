@@ -105,14 +105,48 @@ class CrashExit(unittest.TestCase):
                 and p.endswith(".log")]
         if log:
             self.assertTrue(logs, "no crash-*.log; the profile has %s\n%s" % (found, out))
+        return [os.path.join(home, p) for p in logs]
+
+    def assertHasRawFrames(self, logs, module=None, cut=False):
+        """The frames from the unwind tables, written before the symbolised
+        walk that the bound may cut short (Base::CrashWatchdog::rawFrames):
+        a #0 line and the table of modules, with `module` in it if given;
+        then the walk's last line, "stack complete" -- or, `cut`, the
+        bounder's "stack cut at N s, raw frames above" and no "complete" """
+        text = ""
+        for p in logs:
+            with open(p, encoding="utf-8", errors="replace") as f:
+                text += f.read()
+        self.assertIn("raw frames (unwind tables, no symbols):", text, text[-1500:])
+        self.assertRegex(text, r"#0  0x[0-9a-f]{16}  0x[0-9a-f]{16}\+0x[0-9a-f]+", text[-1500:])
+        self.assertIn("raw frames' modules:", text, text[-1500:])
+        if module:
+            modules = text.split("raw frames' modules:", 1)[1]
+            self.assertIn(module.lower(), modules.lower(), modules[:1500])
+        if cut:
+            self.assertRegex(text, r"stack cut at \d+ s, raw frames above", text[-1500:])
+            self.assertNotIn("stack complete", text, text[-1500:])
+        else:
+            self.assertIn("stack complete", text, text[-1500:])
+            self.assertNotIn("stack cut at", text, text[-1500:])
 
     def testAnAccessViolationEnds(self):
         code, took, home, out = self.crash("faulthandler._read_null()")
-        self.assertLeftItsRecord(home, out)
+        # the fault is in faulthandler's _read_null, in the interpreter's DLL
+        self.assertHasRawFrames(self.assertLeftItsRecord(home, out), "python312.dll")
 
     def testAnAbortEnds(self):
         code, took, home, out = self.crash("os.abort()")
-        self.assertLeftItsRecord(home, out)
+        self.assertHasRawFrames(self.assertLeftItsRecord(home, out))
+
+    def testACutWalkLeavesTheRawFrames(self):
+        # The symbolised walk never ends (FC_CRASH_TEST_HANG=walk, as one that
+        # loads symbols through a DLP hook took longer than the bound): the
+        # bound ends the process, the raw frames are in the log above the
+        # bounder's "stack cut" line.
+        code, took, home, out = self.crash("faulthandler._read_null()", hang="walk")
+        self.assertEqual(code, ACCESS_VIOLATION, "exit code %#x\n%s" % (code, out))
+        self.assertHasRawFrames(self.assertLeftItsRecord(home, out), "python312.dll", cut=True)
 
     def testAHungHandlerIsEnded(self):
         code, took, home, out = self.crash("faulthandler._read_null()", hang=True)

@@ -2374,8 +2374,10 @@ namespace {
 class CrashStackWalker: public StackWalker
 {
 public:
+    // Not RetrieveVerbose: that has RetrieveFileVersion, which reads every
+    // loaded module's version resource before the first frame
     CrashStackWalker(Base::CrashLog::Entry& entry, size_t skip)
-        : StackWalker(RetrieveVerbose | SymBuildPath)
+        : StackWalker(RetrieveSymbol | RetrieveLine | RetrieveModuleInfo | SymBuildPath)
         , m_entry(entry)
         , m_skip(skip)
     {}
@@ -2465,8 +2467,18 @@ void printBacktrace(size_t skip=0, const char* reason=nullptr, bool fault=false)
             entry.line(why.str());
         }
     }
+    // The raw frames first (the unwind tables, nothing loaded), then the
+    // symbolised walk, which loads symbols and is what the watchdog's bound
+    // may cut short where that is slow (Base/CrashWatchdog.h)
+    Base::CrashWatchdog::rawFrames(
+        context,
+        [](const char* line, void* to) { static_cast<Base::CrashLog::Entry*>(to)->line(line); },
+        &entry);
     CrashStackWalker sw(entry, context ? 0 : skip);
+    Base::CrashWatchdog::walkStarting(Base::CrashLog::fileNameNoWait());
     sw.ShowCallstack(GetCurrentThread(), context);
+    Base::CrashWatchdog::walkDone();
+    entry.line("stack complete\n");
 #else //HAVE_BACKTRACE_SYMBOLS
     (void)skip;
     entry.line("Cannot print the stacktrace because the C runtime library doesn't provide backtrace or backtrace_symbols\n");

@@ -162,6 +162,16 @@ std::string CrashLog::fileName()
     return theFileName();
 }
 
+std::string CrashLog::fileNameNoWait()
+{
+    if (!theLock().try_lock()) {
+        return {};
+    }
+    std::string name = theFileName();
+    theLock().unlock();
+    return name;
+}
+
 CrashLog::Entry::Entry(Severity severity, const std::string& what)
     // Only ever *tried*. A crash handler that blocks on a mutex some other
     // thread will never release has turned a diagnosable fault into a hang, so

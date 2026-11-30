@@ -99,8 +99,14 @@ SplishRunner runnerFound;
 class SplishSession: public Session
 {
 public:
+    // Made on the main thread, prepared and run on the run's own: the
+    // preferences are read here, as the parameter store may not be read
+    // from another thread while the main one uses it
     explicit SplishSession(SplishRunner runner)
         : runner(std::move(runner))
+        , cohesionAsked(std::max(preferences()->GetFloat("Cohesion", 0.0), 0.0))
+        , keepAsked(preferences()->GetBool("KeepCase", false))
+        , threadsAsked(preferences()->GetInt("Threads", 0))
     {}
 
     ~SplishSession() override
@@ -120,7 +126,7 @@ public:
         Splish::CaseOptions options;
         options.threads = threads();
         // 0 unless asked for: it moves what the monitors read
-        options.cohesion = std::max(preferences()->GetFloat("Cohesion", 0.0), 0.0);
+        options.cohesion = cohesionAsked;
         Splish::Case made;
         if (!Splish::makeCase(given, options, made, why)) {
             return given.fluids.empty() ? Status::Empty : Status::Unsupported;
@@ -135,7 +141,7 @@ public:
         }
         bodies = made.bodies.size();
         motions.assign(bodies, Motion());
-        keep = preferences()->GetBool("KeepCase", false);
+        keep = keepAsked;
         try {
             const fs::path base = fs::path(App::Application::getTempPath());
             for (int attempt = 0; attempt < 1000 && folder.empty(); ++attempt) {
@@ -271,7 +277,7 @@ public:
 private:
     // The solver on every thread is far slower than on a few (sec 12.1):
     // the count is always said.
-    static int threads()
+    int threads() const
     {
         // FLUID_SPLISH_THREADS before the preference: a machine's own
         // limit, for every run started there -- the tests' too, whose
@@ -282,7 +288,7 @@ private:
                 return static_cast<int>(asked);
             }
         }
-        long wanted = preferences()->GetInt("Threads", 0);
+        long wanted = threadsAsked;
         if (wanted <= 0) {
             wanted = std::min(8L, static_cast<long>(std::thread::hardware_concurrency() / 2));
         }
@@ -365,6 +371,10 @@ private:
     }
 
     SplishRunner runner;
+    // the preferences, as they were when the session was made
+    double cohesionAsked = 0.0;
+    bool keepAsked = false;
+    long threadsAsked = 0;
     fs::path folder;
     std::size_t monitors = 0;
     std::size_t bodies = 0;

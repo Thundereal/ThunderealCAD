@@ -1277,8 +1277,8 @@ def stepDoubts(results):
 # monitor reaches in the run's last eighth is what it reached in the eighth
 # before: to this share of the largest value the monitors of its unit still
 # reach (docs/FluidSimulation.md sec 14.24)
-CYCLE_WITHIN = 0.02
-CYCLE_SAMPLES = 40
+CYCLE_WITHIN = FluidApp.CycleWithin
+CYCLE_SAMPLES = FluidApp.CycleSamples
 
 
 def cycleChange(values, scale):
@@ -1288,14 +1288,15 @@ def cycleChange(values, scale):
     eighth before, the larger of the two. Swings that keep their height
     give none whatever part of one the run ends in; a swing longer than an
     eighth of the run gives some, and the run is too short to say it has
-    its cycle. None with too few samples to say, or no scale."""
-    count = len(values)
-    if count < CYCLE_SAMPLES or not scale or not scale > 0.0:
+    its cycle. None with too few samples to say, or no scale. The module's
+    cycleChanges() is what works it out, as it does for a run going on."""
+    values = [float(v) for v in values]
+    if len(values) < CYCLE_SAMPLES or not scale or not scale > 0.0:
         return None
-    eighth = count // 8
-    last = [float(v) for v in values[count - eighth :]]
-    before = [float(v) for v in values[count - 2 * eighth : count - eighth]]
-    return max(abs(max(last) - max(before)), abs(min(last) - min(before))) / scale
+    # the module's is over the largest of the second half: put over 'scale'
+    late = max(abs(v) for v in values[len(values) // 2 :])
+    (change,) = FluidApp.cycleChanges([values], [0])
+    return 0.0 if change is None else change * late / scale
 
 
 def cycleDoubts(results):
@@ -1304,15 +1305,13 @@ def cycleDoubts(results):
     if results.get("Steady") or not results.get("Steps"):
         return []
     monitors = results.get("Monitors") or []
-    scales = {}
-    for monitor in monitors:
-        values = monitor.get("Values") or []
-        late = [abs(float(v)) for v in values[len(values) // 2 :]]
-        unit = monitor.get("Unit", "")
-        scales[unit] = max([scales.get(unit, 0.0)] + late)
+    units = sorted({monitor.get("Unit", "") for monitor in monitors})
+    changes = FluidApp.cycleChanges(
+        [[float(v) for v in monitor.get("Values") or []] for monitor in monitors],
+        [units.index(monitor.get("Unit", "")) for monitor in monitors],
+    )
     worst = None
-    for monitor in monitors:
-        change = cycleChange(monitor.get("Values") or [], scales.get(monitor.get("Unit", "")))
+    for monitor, change in zip(monitors, changes):
         if change is not None and change > CYCLE_WITHIN and (worst is None or change > worst[0]):
             obj = monitor.get("Object")
             worst = (change, obj.Label if obj is not None else monitor.get("Source", ""))

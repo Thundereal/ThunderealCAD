@@ -3407,3 +3407,66 @@ along (1, 1, 0) refused.
 Open: at a steep lean the wake leaves by the box's side, `Across` sizes
 off and not `Downstream`'s -- not measured past 30 degrees; a box turned
 with the stream would keep it.
+
+### 14.26 A run that goes on until its flow has its cycle (2026-12-01)
+
+Sec 14.24 says of a run that it ended too soon; the user then ran it
+again for longer, guessing by how much.
+
+- **`Study.TimeMost`** (s; 0, as it was: the run ends at `TimeEnd`). Of a
+  flow through time with a monitor, on OpenFOAM: past `TimeEnd` the run
+  goes on while a monitor still changes, to `TimeMost` at most. The panel
+  has it as "Going on to", and says while it does "... s, going on to
+  ...". `TimeEnd` is the least the run has, never cut short.
+- **How**: the case ends at `TimeMost` and has OpenFOAM's `abort`
+  function object, which writes the fields and ends the solver when a
+  file `stopNow` appears in the case's folder
+  (`OpenFoam::goesOn`, `stopFile`). The backend has each monitor's values
+  as the solver writes them; past `TimeEnd`, with 40 values or more, it
+  works out `Solver::cycleChanges` -- sec 14.24's measure, moved to C++
+  and now the one `FluidPlayback.cycleChange` and `cycleDoubts` call
+  (`FluidApp.cycleChanges`) -- and puts the file there when no monitor
+  moved by over `cycleReached`. The last frame is where the solver ended,
+  not on the frames' interval.
+- **The mark is 0.5% (`cycleReached`), a quarter of the 2% a doubt is
+  said over.** At 2% the first build stopped the cylinder's run at 67 s
+  with the force across 10% under its swing and a Strouhal number of
+  0.151: the measure is over the largest force, the drag, some four times
+  the swing of the force across. Sec 14.23's runs cut short, the change
+  and how far the force across was under its final swing:
+
+| Run | under 2% at | swing under by | under 0.5% at | swing under by |
+|---|---|---|---|---|
+| wake 1 mm | 65 s | 4.9% | 85 s | 0.3% |
+| wake 0.5 mm | 120 s | 0.7% | 140 s | 0.1% |
+
+- **Measured** (the cylinder of sec 14.22, cells 0.5 mm, 2 mm far off, no
+  wake):
+
+| Run | Ended at | Strouhal | Drag coefficient | Force across | Took |
+|---|---|---|---|---|---|
+| Re 100, 50 s, 150 at most | 85.9 s | 0.1549 | 1.332 | 0.346 | 236 s |
+| Re 100 to 110 s (sec 14.23) | 110 s | 0.1556 | 1.341 | 0.349 | 422 s |
+| Re 100, 50 s, 60 at most (at the 2% mark) | 60 s | 0.150 | 1.280 | 0.274 | 169 s |
+| Re 20, 5 s, 200 at most | 99.5 s | none | 2.079 | 0.000 | 92 s |
+
+  The third ran to its longest and the doubt of sec 14.24 was said of it
+  (3%). The Re 20 flow goes to rest: its drag is 2.72 at 5 s, 2.32 at
+  20 s, 2.12 at 60 s and 2.079 where it ended; the steady solver's is
+  2.058 (sec 14.22), so 1% over -- a slow fall is under the mark before
+  it is over.
+- **What it does not do**: begin the eddies. The run with 0.5 mm cells in
+  its wake is even behind the cylinder to some 60 s and moves 0.4% at
+  50 s (sec 14.24): given 50 s it would end there. `TimeEnd` has to be
+  past the flow's start. A study with no monitor ends at `TimeEnd`, as
+  does one on a backend other than OpenFOAM, and a free surface's.
+
+Tests: `OpenFoamCase.aFlowThroughTimeThatMayGoOn`,
+`FluidModel.howFarValuesAreFromTheirCycle` and the signature's;
+`TestStudy`'s model, `TestFlowDoubts`' module functions;
+`TestOpenFoamCylinder.test_a_run_goes_on_until_its_flow_is_at_rest`
+(118 s).
+
+Open: a flow not yet begun to waver told from one at rest (a nudge to
+the flow at its start would begin the eddies sooner); a study without
+monitors; the other backends.

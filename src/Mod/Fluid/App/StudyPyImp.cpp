@@ -127,6 +127,7 @@ PyObject* StudyPy::buildModel(PyObject* args) const
         ret.setItem("SpaceMax", tupleOf(model.space.max));
         ret.setItem("Gravity", tupleOf(model.gravity));
         ret.setItem("TimeEnd", Py::Float(model.timeEnd));
+        ret.setItem("TimeMost", Py::Float(model.timeMost));
         ret.setItem("OutputInterval", Py::Float(model.outputInterval));
         ret.setItem("Signature", Py::String(std::to_string(Solver::signature(model))));
         Py::List bodies;

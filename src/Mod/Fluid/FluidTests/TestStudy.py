@@ -158,6 +158,15 @@ class TestStudy(FluidCase):
             self.assertAlmostEqual(got, want, places=12)
         self.assertAlmostEqual(model["Gravity"][2], -G, places=9)
         self.assertAlmostEqual(model["TimeEnd"], 0.4, places=12)
+        # the run ends at its end unless a longest time is given (sec 14.26)
+        self.assertEqual(model["TimeMost"], 0.0)
+        signature = model["Signature"]
+        self.study.TimeMost = 1.5
+        model = self.study.buildModel()
+        self.assertAlmostEqual(model["TimeMost"], 1.5, places=12)
+        self.assertNotEqual(model["Signature"], signature)
+        self.study.TimeMost = 0.0
+        model = self.study.buildModel()
 
     def test_resolution_left_to_the_study(self):
         self.study.Resolution = 0

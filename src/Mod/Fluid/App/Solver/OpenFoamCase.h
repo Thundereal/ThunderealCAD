@@ -132,6 +132,14 @@ FluidExport double forceAlong(const std::vector<double>& row, const Vec3& direct
 // first, then its outlets.
 FluidExport std::string openingName(const Model& model, std::size_t opening);
 
+// Whether the run of a flow through time goes on past the model's end
+// while its monitors still change: it has monitors, and timeMost is over
+// timeEnd. Its case then ends at timeMost, and sooner when a file named
+// stopFile appears in its folder: the fields are written at that step and
+// the solver ends (sec 14.26).
+FluidExport bool goesOn(const Model& model);
+inline constexpr const char* stopFile = "stopNow";
+
 // The patches of a filled space's case whose pressure is written on the
 // faces, in the case's order: the walls no force is asked of when the
 // fluid touches any of them, the openings, what the fluid slides along,

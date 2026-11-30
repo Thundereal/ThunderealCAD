@@ -256,6 +256,18 @@ class TestFlowDoubts(unittest.TestCase):
         unkept = results(growing)
         unkept["Steps"] = []
         self.assertEqual(FluidPlayback.doubts(unkept), [])
+        # the module's own, which a run going on is judged by (sec 14.26):
+        # each on the scale of its kind, None with nothing to say
+        import FluidApp
+
+        self.assertEqual(FluidPlayback.CYCLE_WITHIN, 0.02)
+        self.assertEqual(FluidPlayback.CYCLE_SAMPLES, 40)
+        both = FluidApp.cycleChanges([even, ripple], [0, 0])
+        self.assertLess(both[1], 1.0e-3)
+        late = max(abs(v) for v in even[count // 2 :])
+        self.assertAlmostEqual(both[0], FluidPlayback.cycleChange(even, late), places=12)
+        self.assertGreater(FluidApp.cycleChanges([even, ripple], [0, 1])[1], 0.02)
+        self.assertEqual(FluidApp.cycleChanges([growing[:30], [0.0] * count], [0, 1]), [None, None])
 
     def test_steps_held_by_one_cell_are_said(self):
         # steps as long as the cells allow, or nearly: nothing

@@ -609,6 +609,11 @@ Study::Study()
                       "resolved rather than taken by wall functions -- for walls whose cells "
                       "are too fine for those. The run is some ten times longer");
     ADD_PROPERTY_TYPE(TimeEnd, (1.0), "Study", App::Prop_None, "How long the run is");
+    ADD_PROPERTY_TYPE(TimeMost, (0.0), "Study", App::Prop_None,
+                      "A flow through time's: past its end the run goes on while a "
+                      "monitor still changes -- the flow not yet come to its cycle, or "
+                      "to rest -- to this time at most. 0, or not over the end: the run "
+                      "ends at its end");
     ADD_PROPERTY_TYPE(OutputInterval, (1.0e-2), "Study", App::Prop_None,
                       "The time between the frames the run keeps");
     ADD_PROPERTY_TYPE(Gravity, (Base::Vector3d(0.0, 0.0, -9806.65)), "Study", App::Prop_None,
@@ -681,6 +686,7 @@ Solver::Model Study::buildModel() const
     const Base::Vector3d g = Gravity.getValue();
     model.gravity = {g.x * 1.0e-3, g.y * 1.0e-3, g.z * 1.0e-3};
     model.timeEnd = TimeEnd.getValue();
+    model.timeMost = TimeMost.getValue();
     model.outputInterval = OutputInterval.getValue();
     // the side gravity points away from most: the top
     const std::size_t axis = std::abs(g.x) >= std::abs(g.y) && std::abs(g.x) >= std::abs(g.z)

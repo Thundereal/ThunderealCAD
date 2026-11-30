@@ -44,7 +44,24 @@ public:
             "there is no OpenFOAM there, and when the ducts could not be run. An\n"
             "install with the fault is not used by the backend."
         );
+        add_varargs_method(
+            "cycleChanges",
+            &Module::cycleChanges,
+            "cycleChanges(series, kinds) -> list of float or None\n\n"
+            "How far each of several monitors' values through time were from their\n"
+            "cycle, or from rest, at their end: what the highest and the lowest of the\n"
+            "last eighth moved by from those of the eighth before, the larger of the\n"
+            "two, over the largest value the monitors of the same kind (kinds: an int\n"
+            "each) reach in their second half. None with too few values to say, or\n"
+            "nothing to scale by. Over CycleWithin a run through time is not held to\n"
+            "have come to its cycle; a run going on past its end stops under\n"
+            "CycleReached."
+        );
         initialize("The fluid simulation workbench's application module.");
+        Py::Dict(moduleDictionary()).setItem("CycleWithin", Py::Float(Solver::cycleWithin));
+        Py::Dict(moduleDictionary()).setItem("CycleReached", Py::Float(Solver::cycleReached));
+        Py::Dict(moduleDictionary())
+            .setItem("CycleSamples", Py::Long(static_cast<long>(Solver::cycleSamples)));
     }
 
 private:
@@ -56,6 +73,32 @@ private:
         Solver::OpenFoamBackend::refresh();
         Solver::SplishBackend::refresh();
         return Py::None();
+    }
+
+    Py::Object cycleChanges(const Py::Tuple& args)
+    {
+        PyObject* given = nullptr;
+        PyObject* kindsGiven = nullptr;
+        if (!PyArg_ParseTuple(args.ptr(), "OO", &given, &kindsGiven)) {
+            throw Py::Exception();
+        }
+        std::vector<std::vector<double>> series;
+        for (const auto& one : Py::Sequence(given)) {
+            std::vector<double> values;
+            for (const auto& value : Py::Sequence(one)) {
+                values.push_back(static_cast<double>(Py::Float(value)));
+            }
+            series.push_back(std::move(values));
+        }
+        std::vector<int> kinds;
+        for (const auto& kind : Py::Sequence(kindsGiven)) {
+            kinds.push_back(static_cast<int>(static_cast<long>(Py::Long(kind))));
+        }
+        Py::List changes;
+        for (double change : Solver::cycleChanges(series, kinds)) {
+            changes.append(change < 0.0 ? Py::Object(Py::None()) : Py::Object(Py::Float(change)));
+        }
+        return changes;
     }
 
     Py::Object checkOpenFoam(const Py::Tuple& args)

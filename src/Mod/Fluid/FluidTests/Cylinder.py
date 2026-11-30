@@ -101,6 +101,38 @@ class Cylinder:
             monitors[drag]["Coefficients"][-1] / DENNIS_CHANG[20.0], 1.0, delta=0.03
         )
 
+    def test_a_run_goes_on_until_its_flow_is_at_rest(self):
+        """Reynolds 20 through time from rest, given 5 s and 200 at most
+        (sec 14.26): at 5 s the drag coefficient is 2.72 and falling, and
+        the run goes on, to 99.5 s when measured, the drag then 2.079. Given
+        12 s at most it ends there."""
+        if not backendNamed(self.BACKEND)["Unsteady"]:
+            self.skipTest(f"{self.BACKEND} runs no flow through time")
+        study, _speed, drag, _lift = cylinderStudy(self.doc, 20.0, 0.5, "Flow in time")
+        study.Backend = self.BACKEND
+        study.TimeEnd = 5.0
+        study.TimeMost = 200.0
+        study.OutputInterval = 0.5
+        self.doc.recompute()
+        self.assertEqual(study.run(), 0, study.Status)
+        results = study.getResults()
+        ended = results["MonitorTimes"][-1]
+        self.assertGreater(ended, 40.0)
+        self.assertLess(ended, 160.0)
+        # the frames go on with it, the last where it ended
+        self.assertAlmostEqual(results["Times"][-1], ended, delta=1e-6)
+        monitors = {monitor["Object"]: monitor for monitor in results["Monitors"]}
+        self.assertAlmostEqual(
+            monitors[drag]["Coefficients"][-1] / DENNIS_CHANG[20.0], 1.0, delta=0.03
+        )
+        self.assertEqual(FluidPlayback.doubts(results), [])
+
+        study.TimeMost = 12.0
+        self.doc.recompute()
+        self.assertEqual(study.run(), 0, study.Status)
+        results = study.getResults()
+        self.assertAlmostEqual(results["MonitorTimes"][-1], 12.0, delta=1e-6)
+
     def test_a_cylinders_drag_in_a_leaning_stream(self):
         """The stream 30 degrees up from x: a round cylinder's drag along
         the stream is what it is in a stream along x, and nothing pushes it

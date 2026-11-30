@@ -226,6 +226,47 @@ TEST(FluidModel, signatureFollowsTheModel)
     Model zero = model;
     zero.gravity[2] = 0.0;
     EXPECT_EQ(signature(other), signature(zero));
+    // a longest time not over the end is no other model; one over it is
+    other = model;
+    other.timeMost = model.timeEnd;
+    EXPECT_EQ(base, signature(other));
+    other.timeMost = 2.0 * model.timeEnd;
+    EXPECT_NE(base, signature(other));
+}
+
+TEST(FluidModel, howFarValuesAreFromTheirCycle)
+{
+    // sec 14.24: the highest and the lowest of the last eighth against
+    // those of the eighth before
+    const std::size_t count = 800;
+    std::vector<double> even;
+    std::vector<double> growing;
+    std::vector<double> drifting;
+    std::vector<double> ripple;
+    for (std::size_t i = 0; i < count; ++i) {
+        const double share = static_cast<double>(i) / static_cast<double>(count);
+        even.push_back(std::sin(0.3 * static_cast<double>(i)));
+        growing.push_back((1.0 + 0.8 * share) * even.back());
+        drifting.push_back(1.0 + 0.5 * share);
+        ripple.push_back(1.0e-4 * share);
+    }
+    EXPECT_LT(cycleChange(even, 1.0), 0.01);
+    EXPECT_GE(cycleChange(even, 1.0), 0.0);
+    EXPECT_NEAR(cycleChange(growing, 1.8), 0.1 / 1.8, 0.01);
+    EXPECT_NEAR(cycleChange(drifting, 1.0), 0.0625, 1e-3);
+    // too few to say, and nothing to scale by
+    EXPECT_LT(cycleChange({growing.begin(), growing.begin() + 30}, 1.0), 0.0);
+    EXPECT_LT(cycleChange(growing, 0.0), 0.0);
+    EXPECT_EQ(cycleSamples, 40U);
+    // each on the scale of its kind: a ripple beside a force that is some
+    // is nothing, and alone or of another kind it is all it has
+    auto changes = cycleChanges({even, ripple}, {0, 0});
+    ASSERT_EQ(changes.size(), 2U);
+    EXPECT_LT(changes[1], 1.0e-3);
+    changes = cycleChanges({even, ripple}, {0, 1});
+    EXPECT_GT(changes[1], cycleWithin);
+    changes = cycleChanges({std::vector<double>(count, 0.0)}, {0});
+    EXPECT_LT(changes[0], 0.0);
 }
 
 TEST(FluidModel, wallsTheFluidMoves)

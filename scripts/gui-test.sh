@@ -60,6 +60,21 @@
 # the run's isolated home, never the user's) -- for a preference the main
 # window takes when it is built. Named and missing, the run fails at once.
 set -u
+# HOME unset -- a caller that cleared the environment, `env -i` -- stopped
+# the script part way, at the first line that read it ("HOME: unbound
+# variable"), and the conda wrapper reads it too. The account's own home is
+# what HOME would have said, and bash finds it without HOME (a tilde with
+# HOME unset is the password database's). Nothing of the user's profile
+# depends on it: the run's FreeCAD homes are its own, below.
+if [ -z "${HOME:-}" ]; then
+    HOME=$(cd ~ 2>/dev/null && pwd -P)
+    if [ -z "$HOME" ]; then
+        echo "GUI TEST FAILED: HOME is not set, and this account has no home directory"
+        exit 2
+    fi
+    export HOME
+    echo "gui-test: HOME was not set; the account's home is taken: $HOME"
+fi
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 RUN="$REPO/.conda/run.sh"
 # The standard build, the one every test run uses (CLAUDE.md,
@@ -309,16 +324,27 @@ if [ "$(uname -s)" = Darwin ]; then
     # the run reads as one that timed out. The process runs in the
     # foreground: launched in the background and waited for, it exited 1
     # where the same run in the foreground exits 0.
+    #
+    # The watchdog holds no output of the launcher's, and its sleep goes
+    # with it. Killed at the end of a run, the subshell used to leave its
+    # sleep running, an orphan with the launcher's stdout -- and a caller
+    # that reads that pipe to its end, ctest, waited for it: every test
+    # under ctest took its whole --timeout, however soon it wrote DONE
+    # (2026-12-01, the seven registered offscreen tests: 180 s each).
     rm -f "$ISO/timed-out"
-    ( sleep "$TIMEOUT"; touch "$ISO/timed-out"
+    ( nap=
+      trap '[ -n "$nap" ] && kill "$nap" 2>/dev/null; exit 0' TERM
+      # a sleep the trap can end: waited for, not run in the foreground
+      pause() { sleep "$1" & nap=$!; wait "$nap"; nap=; }
+      pause "$TIMEOUT"; touch "$ISO/timed-out"
       pg=$(run_group)
       # the group only when it is one of this run's: a number, not 0 or 1,
       # not the launcher's own
       case "$pg" in ''|*[!0-9]*|0|1|"$SELF_PG") pg= ;; esac
       if [ -n "$pg" ]; then kill -TERM -- "-$pg"; else pkill -TERM -f -- "$ISO/user.cfg"; fi
-      sleep 15
+      pause 15
       if [ -n "$pg" ]; then kill -KILL -- "-$pg"; else pkill -KILL -f -- "$ISO/user.cfg"; fi
-    ) 2>/dev/null &
+    ) </dev/null >/dev/null 2>&1 &
     watchdog=$!
     # (each array spelled so that bash 3.2, macOS's, takes an empty one
     # under set -u)

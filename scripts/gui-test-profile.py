@@ -34,12 +34,15 @@ they all move.
     by another route. A run says which in run.log ("gui-test-profile:
     camera animation off").
 
-  - FC_PARAM_WORKER_STRICT=TechDraw,ThreadPool. A parameter read or written
-    on a TechDraw projection's worker or a Base::ThreadPool task (their
-    ParameterWorkerScopes) throws instead of being only logged: such a read
-    crashed in Xerces (GuiTechDrawDimensionEditEndsGroupEdit, 2026-11-30),
-    and the suite keeps the property once it holds. ThreadPool joined once
-    its audit was empty (ctest, Python and 212 GUI scripts, 2026-11-30);
+  - FC_PARAM_WORKER_STRICT=TechDraw,ThreadPool,FluidRun. A parameter read or
+    written on a TechDraw projection's worker, a Base::ThreadPool task or a
+    Fluid run's thread (their ParameterWorkerScopes) throws instead of being
+    only logged: such a read crashed in Xerces
+    (GuiTechDrawDimensionEditEndsGroupEdit, 2026-11-30), and the suite keeps
+    the property once it holds. ThreadPool joined once its audit was empty
+    (ctest, Python and 212 GUI scripts, 2026-11-30); FluidRun with the scope
+    itself, the day the Fluid backends stopped reading preferences from the
+    run (TestFluidWorkbench strict: 26 of 100 failed before, none after);
     other launchers are added so.
 
   - FONTCONFIG_FILE is taken out of the environment. scripts/gui-test.sh
@@ -67,7 +70,7 @@ import os
 import FreeCAD
 
 os.environ.pop("FONTCONFIG_FILE", None)
-os.environ.setdefault("FC_PARAM_WORKER_STRICT", "TechDraw,ThreadPool")
+os.environ.setdefault("FC_PARAM_WORKER_STRICT", "TechDraw,ThreadPool,FluidRun")
 
 _view = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 if "AntiAliasing" not in _view.GetInts():

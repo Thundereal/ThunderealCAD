@@ -59,7 +59,20 @@ def mw():
     return FreeCADGui.getMainWindow()
 
 
+# Widgets whose Python wrapper was gone when looked at. On the mini (PySide
+# 6.11.1, macOS) a QScrollBar from findChildren() read "already deleted" one
+# run in a few, between the list being taken and its turn -- the test then
+# ABORTed. Such a child is skipped (cls() answers "") and counted, the count
+# said at the end, so a flood of them is seen rather than hidden.
+GONE = [0]
+
+
 def cls(w):
+    import shiboken6
+
+    if not shiboken6.isValid(w):
+        GONE[0] += 1
+        return ""
     return w.metaObject().className()
 
 
@@ -251,6 +264,8 @@ def finish():
         except Exception:
             pass
         FreeCAD.closeDocument(name)
+    if GONE[0]:
+        note("INFO %d widget wrappers were gone when looked at, and skipped" % GONE[0])
     note("DONE")
     QtCore.QTimer.singleShot(300, mw().close)
 

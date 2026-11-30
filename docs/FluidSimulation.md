@@ -3299,5 +3299,55 @@ plane, either way along the stream);
 `TestOpenFoamCylinder.test_a_cylinders_wake_has_finer_cells` (the cells
 counted between 2 and 5 diameters downstream, the drag kept).
 
-Open: telling when a flow through time has reached its cycle; the wake's
-box following a stream not along an axis.
+Open: the wake's box following a stream not along an axis. Telling when
+a flow through time has reached its cycle: sec 14.24.
+
+### 14.24 A flow through time that has not come to its cycle (2026-11-30)
+
+Sec 14.23's run with 0.5 mm cells in the wake ended at 110 s with its
+eddies still growing, and nothing said so: its Strouhal number and drag
+were read as results.
+
+- **`FluidPlayback.cycleChange(values, scale)`**: what the highest and
+  the lowest of a monitor's values in the run's last eighth moved by from
+  those of the eighth before, the larger of the two, over `scale`. Swings
+  that keep their height give nothing, whatever part of a swing the run
+  ends in; a flow at rest gives nothing; a swing still growing, a mean
+  still drifting, and a swing longer than an eighth of the run give some.
+  No swings are counted and no period is looked for: the first attempt
+  did, by where the values cross their mean, and a mean still climbing
+  left it with too few crossings just where it was needed.
+- **`cycleDoubts(results)`**, one of `doubts()`: of a flow through time
+  on a mesh (not steady, steps kept), over 2% (`CYCLE_WITHIN`) is said,
+  naming the monitor that moved most: "The flow was still changing when
+  the run ended ...". The scale is the largest value the monitors of the
+  same unit reach in the run's second half, so a force across the stream
+  that is nothing is not judged by its own noise. Under 40 values nothing
+  is said. The panel shows it with the other doubts.
+- **On the kept runs of secs 14.22 and 14.23** (cut short at each time;
+  the larger of the drag's and the force across's):
+
+| Run | 50 s | 70 s | 90 s | 110 s | 120 s | 130 s | 150 s |
+|---|---|---|---|---|---|---|---|
+| no wake, 2 mm | 6.1% | 2.5% | 0.2% | 0.0% | 0.0% | 0.0% | 0.0% |
+| wake 1 mm | 7.0% | 1.6% | 0.2% | 0.0% | | | |
+| wake 0.5 mm | 0.4% | 4.9% | 11.0% | 4.1% | 1.8% | 0.7% | 0.1% |
+
+  The run that misled, at 110 s: 4.1%, said. At 120 s, 1.8%, it would not
+  be, with the force across 0.3% under its final swing.
+- **What it does not catch**: the same run cut at 50 s gives 0.4% -- the
+  flow is steady and even behind the cylinder, the eddies not yet begun,
+  and nothing in the forces tells that from a flow that stays so. Nothing
+  said is not a cycle proved.
+- The vortex street's gate test (sec 14.11, 64 s) is one it catches: the
+  force across still gains 4% over its last eighth. The test now expects
+  that sentence and no other.
+
+Tests: `TestFlowDoubts.test_a_flow_still_changing_at_its_end_is_said`
+(swings kept, rest, a growing swing, a drift, which monitor is named, a
+steady flow and too few values not asked);
+`TestOpenFoamShedding`'s run with forces.
+
+Open: a study without monitors is not judged (the fluid's speed at a
+place would serve); the run going on by itself until its cycle is
+reached.

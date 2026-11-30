@@ -121,10 +121,10 @@ Until this, the 8 registered browser tests reported Passed on a box without the
 browser tooling, having run nothing; now a full ctest there counts them skipped,
 8 fewer passes and 8 more skips. The rule stands that a box installs what a test
 needs rather than skipping it, so a skip is a box's stated gap, not a habit.
-Which boxes run them, as of 2026-11-30 -- all eight pass on dell and on the Mac
-mini, with the same counts (serve-sketch3d 21, serve-shape-diff 13, serve-log 15,
-serve-log-acts 45, serve-request 9, serve-panel-two-users 15, serve-undo 8,
-split-view 44):
+Which boxes run them, as of 2026-11-30 -- all eight pass on dell, on the Mac
+mini and on Windows, with the same counts (serve-sketch3d 21, serve-shape-diff
+13, serve-log 15, serve-log-acts 45, serve-request 9, serve-panel-two-users 15,
+serve-undo 8, split-view 44):
 - dell (Linux): Chrome for Testing 156, `puppeteer-core`, emsdk's node 24.19.
   **Not under `.conda/limited.sh`:** Chrome's renderer reserves about 1450 GB of
   address space at start and each of its other processes about 53 GB, while
@@ -142,8 +142,15 @@ split-view 44):
   regular Google Chrome, set by an environment file of its own; run by hand
   through `gui-test.sh`, since its ctest registers no GUI test (no xvfb).
 - the Windows boxes: emsdk's node, `puppeteer-core` and the installed Google
-  Chrome, set by their test environment script; through `gui-test.cmd`. Their
-  eight counts are not recorded here yet.
+  Chrome, set by their test environment script; through `gui-test.cmd`. The
+  eight counts above with no FAIL, on one of them (2026-11-30, from Git Bash).
+  Two of the eight failed in a full set an hour before, neither by a defect
+  that is known in the program: serve-log-acts (43 of 45) by what is now read
+  as the test's own sampling race -- the host samples "page undid" on its
+  50 ms poll before the undo message is processed; a test-only fix is written
+  and waits on a host-side dump to confirm it -- and serve-log by its driver
+  clicking an element that was not there, seen once in 26 runs on the
+  viewer-idb-probe stack, cause not found.
 Each driver launches the browser headless with no profile folder named, so it
 gets a throwaway one.
 

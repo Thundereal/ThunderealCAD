@@ -729,6 +729,7 @@ Solver::Model Study::buildModel() const
     // a fluid streaming past the walls: the box the study makes about
     // them, its sides the fluid slides along, and the walls' smallest side
     const FreeStream* stream = nullptr;
+    Base::BoundBox3d streamWake;  // where the cells stay finer downstream, mm
     std::vector<TopoDS_Shape> streamSides;
     double streamSmallest = 0.0;
     double streamThickness = 0.0;  // of a flat one: the walls' along that axis, mm
@@ -1018,6 +1019,21 @@ Solver::Model Study::buildModel() const
             const double after = i == axis ? stream->Downstream.getValue() : stream->Across.getValue();
             lo[i] -= size * (i == axis && !forward ? after : before);
             hi[i] += size * (i == axis && !forward ? before : after);
+        }
+        if (stream->Wake.getValue() > 0.0) {
+            // the wake: the walls' own box, half their size wider to each
+            // side and upstream, and so many sizes on downstream; of a flow
+            // in a plane all the box's thickness
+            double from[3] = {past.MinX, past.MinY, past.MinZ};
+            double to[3] = {past.MaxX, past.MaxY, past.MaxZ};
+            for (int i = 0; i < 3; ++i) {
+                const double after = i == axis ? stream->Wake.getValue() : 0.5;
+                from[i] -= size * (i == axis && !forward ? after : 0.5);
+                to[i] += size * (i == axis && !forward ? 0.5 : after);
+                from[i] = std::max(from[i], lo[i]);
+                to[i] = std::min(to[i], hi[i]);
+            }
+            streamWake = Base::BoundBox3d(from[0], from[1], from[2], to[0], to[1], to[2]);
         }
         // the box as the inside of a shell a tenth of the walls' size thick:
         // a wall like any other, its inner faces the openings and the sides
@@ -1330,6 +1346,16 @@ Solver::Model Study::buildModel() const
             }
         }
         model.farResolution = (far > 0.0 ? far : 8.0 * resolution) * 1.0e-3;
+        if (streamWake.IsValid()) {
+            const double cell = stream->WakeCell.getValue();
+            Solver::Model::Finer wake;
+            wake.min = {streamWake.MinX * 1.0e-3, streamWake.MinY * 1.0e-3,
+                        streamWake.MinZ * 1.0e-3};
+            wake.max = {streamWake.MaxX * 1.0e-3, streamWake.MaxY * 1.0e-3,
+                        streamWake.MaxZ * 1.0e-3};
+            wake.resolution = (cell > 0.0 ? cell : 2.0 * resolution) * 1.0e-3;
+            model.finer.push_back(wake);
+        }
     }
     const double accuracy = std::max(resolution * 0.25, 1.0e-3);
     for (const auto& wall : walls) {
@@ -1995,6 +2021,12 @@ FreeStream::FreeStream()
                       "only as thick as the walls, and the fluid slides along its two faces "
                       "there. The walls' size is then theirs in the plane");
     Flat.setEnums(FlatEnums);
+    ADD_PROPERTY_TYPE(Wake, (0.0), "FreeStream", App::Prop_None,
+                      "How far downstream of the walls the cells stay finer than far from "
+                      "them, in the walls' size: where the eddies the walls shed are carried. "
+                      "0: no further than the walls' own cells reach");
+    ADD_PROPERTY_TYPE(WakeCell, (0.0), "FreeStream", App::Prop_None,
+                      "How large the cells of the wake are; 0: twice the resolution");
 }
 
 // ============================== MovingWall ==============================

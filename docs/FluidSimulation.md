@@ -3246,6 +3246,58 @@ the study takes, what is refused);
 `TestOpenFoamCylinder.test_a_cylinders_drag_is_dennis_and_changs` (Re 20
 to 3%, no force across).
 
-Open: the Strouhal number's 5%; cells kept fine along the wake; a flat
-stream's box not three cells thick but one (a mesh extruded from a
-face).
+Open: a flat stream's box not three cells thick but one (a mesh extruded
+from a face). The Strouhal number's 5% is the wake's cells: sec 14.23.
+
+### 14.23 F2 step 4: cells kept fine along the wake (2026-11-30)
+
+Sec 14.22's cylinder shed its eddies 5% slower than an open stream's
+0.164, whatever the cells at the cylinder. It is the cells the eddies
+are carried through: behind the cylinder they were the far cells, 2 mm,
+five across its width.
+
+- **`FreeStream.Wake`**: how far downstream of the walls the cells stay
+  finer, in the walls' size; 0, the default, is as before. The box they
+  are finer in is the walls' own, half their size wider to each side and
+  upstream, that many sizes on downstream, and no further than the
+  stream's box; of a flow in a plane all its thickness.
+  **`FreeStream.WakeCell`** is their size, 0 twice the resolution. The
+  mesher refines the background's cells in that box (a
+  `refinementRegions` box, `mode inside`) by as many levels as bring the
+  far cells down to it: a power of two of the resolution, like the far
+  cells themselves, and never finer than the walls'.
+- `Solver::Model::finer` holds such boxes, and is part of the model's
+  number where the cells are not all of one size; `buildModel()` lists
+  them as `Finer`.
+- **Measured** (OpenFOAM v2412; the cylinder of sec 14.22 at a Reynolds
+  number of 100, 0.5 mm cells at it, 2 mm far off, the box 20 / 20 / 15,
+  `Wake` 15 -- to the outlet; the mean over whole eddies of the last 40%
+  of the run):
+
+| Cells of the wake | Run to | Mean Cd | Force across, half its swing | Strouhal | Run |
+|---|---|---|---|---|---|
+| 2 mm (no `Wake`) | 150 s | 1.341 | 0.349 | 0.1556 | 422 s |
+| 1 mm | 110 s | 1.348 | 0.338 | 0.1633 | 875 s |
+| 0.5 mm | 190 s | 1.359 | 0.362 | 0.1656 | 4010 s |
+
+  With 1 mm cells the Strouhal number is 0.4% under 0.164, with 0.5 mm
+  1% over; the drag stays in sec 14.14's second-hand 1.33 to 1.36, the
+  force across with 0.5 mm cells is over its 0.25 to 0.34. The steady
+  mesh grows from 77680 cells to 94702 with the 1 mm wake; the run is
+  twice as long, the solver's steps being shorter.
+- With 0.5 mm cells the eddies start late: the first run, to 110 s, was
+  still growing at its end (the force across reached its full swing only
+  about 130 s in, where it had by 70 s with 2 mm cells), and what it gave
+  -- 0.1583, Cd 1.292 -- was of a flow not yet settled. Nothing in the
+  results says a flow through time has reached its cycle: open.
+- `Wake` stays 0 by default: a steady flow has no use for it (the drag
+  at a Reynolds number of 20 is the same to 3% with it, by the test), and
+  it doubles a run through time.
+
+Tests: `TestFreeStream.test_a_streams_wake` (the box, in space and in a
+plane, either way along the stream);
+`TestOpenFoamCylinder.test_a_cylinders_wake_has_finer_cells` (the cells
+counted between 2 and 5 diameters downstream, the drag kept).
+
+Open: telling when a flow through time has reached its cycle; the wake's
+box following a stream not along an axis.

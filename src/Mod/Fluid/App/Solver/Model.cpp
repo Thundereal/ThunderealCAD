@@ -195,6 +195,11 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
         // a model of cells all of one size is numbered as before
         if (model.farResolution > model.resolution) {
             hash.number(model.farResolution);
+            for (const auto& box : model.finer) {
+                hash.vec(box.min);
+                hash.vec(box.max);
+                hash.number(box.resolution);
+            }
         }
     }
     hash.vec(model.space.min);

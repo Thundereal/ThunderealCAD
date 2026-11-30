@@ -19,10 +19,11 @@ VISCOSITY = 1.0e-3  # Pa s
 DENNIS_CHANG = {20.0: 2.045, 40.0: 1.522}
 
 
-def cylinderStudy(doc, reynolds, cell, analysis="Steady flow"):
+def cylinderStudy(doc, reynolds, cell, analysis="Steady flow", wake=0.0, wakeCell=0.0):
     """A cylinder DIAMETER across, its axis along y, in a stream along x at
     that Reynolds number, the flow in the plane across the axis; its cells
-    'cell' mm; monitors of its drag and of the force across the stream.
+    'cell' mm, and those of its wake 'wakeCell' for 'wake' diameters
+    downstream; monitors of its drag and of the force across the stream.
     Returns the study, the stream's speed (mm/s) and the two monitors."""
     rod = doc.addObject("Part::Feature", "Rod")
     rod.Shape = Part.makeCylinder(DIAMETER / 2.0, LENGTH, App.Vector(0, 0, 0), App.Vector(0, 1, 0))
@@ -35,6 +36,8 @@ def cylinderStudy(doc, reynolds, cell, analysis="Steady flow"):
     stream.Density = App.Units.Quantity(DENSITY, "kg/m^3")
     stream.Viscosity = App.Units.Quantity(VISCOSITY, "Pa*s")
     stream.FarCell = 2.0
+    stream.Wake = wake
+    stream.WakeCell = wakeCell
     drag = FluidPlayback.addForceMonitor(study, rod, App.Vector(1, 0, 0))
     lift = FluidPlayback.addForceMonitor(study, rod, App.Vector(0, 0, 1))
     doc.recompute()
@@ -76,3 +79,24 @@ class Cylinder:
         self.assertLess(abs(monitors[lift]["Coefficients"][-1]), 0.01)
         self.assertAlmostEqual(results["Reynolds"] / 20.0, 1.0, delta=1e-6)
         self.assertEqual(FluidPlayback.doubts(results), [])
+
+    def test_a_cylinders_wake_has_finer_cells(self):
+        """The wake kept at 1 mm for 5 diameters: between 2 and 5 diameters
+        downstream and 8 mm to each side there are the cells of 1 mm that
+        fill it, where cells of 2 mm would be an eighth as many; the drag is
+        what it was (sec 14.23)."""
+        study, _speed, drag, _lift = cylinderStudy(self.doc, 20.0, 0.5, wake=5.0, wakeCell=1.0)
+        study.Backend = self.BACKEND
+        self.doc.recompute()
+        self.assertEqual(study.run(), 0, study.Status)
+        results = study.getResults()
+        frames = FluidPlayback.Frames(study)
+        points = frames.insideOf(frames.inside[-1])[0]
+        there = (points[:, 0] > 20.0) & (points[:, 0] < 50.0) & (abs(points[:, 2]) < 8.0)
+        # five layers through the box's 6 mm: the cells at its two flat faces
+        # are half as thick again as the rest (sec 14.13)
+        self.assertAlmostEqual(int(there.sum()) / (30.0 * 16.0 * 5.0), 1.0, delta=0.05)
+        monitors = {monitor["Object"]: monitor for monitor in results["Monitors"]}
+        self.assertAlmostEqual(
+            monitors[drag]["Coefficients"][-1] / DENNIS_CHANG[20.0], 1.0, delta=0.03
+        )

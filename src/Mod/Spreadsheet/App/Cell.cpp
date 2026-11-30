@@ -411,7 +411,9 @@ void Cell::setContent(const char * value, bool eval)
             newExpr = tryParseExpression(value);
         }
 
-        if(!newExpr && *value != '\0') {
+        // value is null after a lone quote: an empty cell (a lone ' typed
+        // into a cell, or a bend table's empty field, read through null here)
+        if(!newExpr && value && *value != '\0') {
             newExpr = StringExpression::create(owner->sheet(), value);
         }
     }

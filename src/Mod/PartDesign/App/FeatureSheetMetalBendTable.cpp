@@ -97,9 +97,12 @@ std::string number(double v, int decimals)
 }
 
 /// A text as a cell takes it, never read as a number or a formula
+// A cell's text as the user would type it, quoted so that it is never read
+// as a number or an expression; an empty one an empty cell, not a lone quote
+// (a bend with no direction yet wrote "'", which crashed Cell::setContent)
 std::string text(const std::string& value)
 {
-    return "'" + value;
+    return value.empty() ? std::string() : "'" + value;
 }
 
 }  // namespace

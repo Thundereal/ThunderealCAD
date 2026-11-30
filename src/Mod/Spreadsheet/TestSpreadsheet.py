@@ -1615,3 +1615,68 @@ class SpreadsheetCases(unittest.TestCase):
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument(self.doc.Name)
+
+
+class TestSpreadsheetLoneQuote(unittest.TestCase):
+    """A cell set to a lone quote is an empty cell. Cell::setContent took the
+    quote branch, set the text to null and then read through it: an access
+    violation, from Python, from a typed ' and Enter, and from a bend table's
+    empty field (2026-11-30). The crash is tried in a child process, so that
+    on a build that has it the suite goes on."""
+
+    def setUp(self):
+        self.doc = FreeCAD.newDocument("TestSpreadsheetLoneQuote")
+
+    def tearDown(self):
+        FreeCAD.closeDocument(self.doc.Name)
+
+    @staticmethod
+    def consoleExe():
+        ext = ".exe" if sys.platform == "win32" else ""
+        base = os.path.splitext(os.path.basename(sys.executable))[0]
+        for name in (base if base.endswith("Cmd") else base + "Cmd", "FreeCADCmd"):
+            exe = os.path.join(FreeCAD.getHomePath(), "bin", name + ext)
+            if os.path.isfile(exe):
+                return exe
+        return None
+
+    def testALoneQuoteIsAnEmptyCell(self):
+        import subprocess
+
+        exe = self.consoleExe()
+        if not exe:
+            self.skipTest("no console program beside this build")
+        root = _temp.mkdtemp()
+        script = os.path.join(root, "lonequote.py")
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(
+                "import FreeCAD\n"
+                "doc = FreeCAD.newDocument('LoneQuote')\n"
+                "sheet = doc.addObject('Spreadsheet::Sheet', 'Sheet')\n"
+                "sheet.set('A1', \"'\")\n"
+                "doc.recompute()\n"
+                "print('CONTENTS[%s]' % sheet.getContents('A1'), flush=True)\n"
+            )
+        env = dict(os.environ)
+        env["FREECAD_USER_HOME"] = os.path.join(root, "home")
+        os.makedirs(env["FREECAD_USER_HOME"])
+        env.pop("FREECAD_USER_DATA", None)
+        env.pop("FREECAD_USER_TEMP", None)
+        args = [exe, "-u", os.path.join(root, "user.cfg"), "-s", os.path.join(root, "system.cfg"),
+                script]
+        done = subprocess.run(args, env=env, capture_output=True, timeout=120,
+                              stdin=subprocess.DEVNULL)
+        out = (done.stdout + done.stderr).decode(errors="replace")
+        self.assertNotIn("Illegal storage access", out, out[-1500:])
+        self.assertEqual(done.returncode, 0, "exit %#x\n%s" % (done.returncode & 0xFFFFFFFF,
+                                                               out[-1500:]))
+        self.assertIn("CONTENTS[]", out, out[-1500:])
+
+    def testAQuoteAndTextIsTheText(self):
+        sheet = self.doc.addObject("Spreadsheet::Sheet", "Sheet")
+        sheet.set("A1", "'12")
+        sheet.set("A2", "'=1+1")
+        self.doc.recompute()
+        self.assertEqual(sheet.get("A1"), "12")
+        self.assertEqual(sheet.get("A2"), "=1+1")
+        self.assertEqual(sheet.getContents("A1"), "'12")

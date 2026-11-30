@@ -45,6 +45,29 @@ class TestSheetMetalBendTable(unittest.TestCase):
     def tearDown(self):
         SheetMetalNames.close(self, self.Doc)
 
+    def testABendWithNoDirectionIsAnEmptyCell(self):
+        # A bend with no direction yet: its Direction cell is empty. The
+        # table used to write a lone quote there, which Cell::setContent read
+        # through a null pointer -- an access violation, the table invalid
+        # (a plate, two flanges and a hem, 2026-11-30)
+        from .TestSheetMetalContourFlange import edgeOf
+
+        hem = self.Body.newObject("PartDesign::SheetMetalHem", "Hem")
+        hem.Edges = (self.Second, [edgeOf(self.Second, (40, 0, 1), (40, 20, 1))])
+        hem.Length = 6
+        self.Doc.recompute()
+        self.assertNotIn("Invalid", hem.State, hem.getStatusString())
+        rows = PartDesign.sheetBends(hem)
+        self.assertTrue(any(not r["Direction"] for r in rows), rows)
+        table = self.table()
+        table.Source = self.Body.getSolidBody(hem)
+        self.Doc.recompute()
+        self.assertNotIn("Invalid", table.State, table.getStatusString())
+        for i, r in enumerate(rows):
+            self.assertEqual(self.cell(table, "A%d" % (i + 2)), r["Name"])
+            if not r["Direction"]:
+                self.assertIn(self.cell(table, "G%d" % (i + 2)), (None, ""))
+
     def edge(self, feature, a, b):
         for i, e in enumerate(feature.Shape.Edges):
             ends = [v.Point for v in e.Vertexes]

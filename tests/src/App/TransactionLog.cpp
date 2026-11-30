@@ -20,6 +20,11 @@
 #include "App/Application.h"
 #include "Base/Interpreter.h"
 #include <filesystem>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "App/PropertyPythonObject.h"
 #include "App/PropertyExpressionEngine.h"
@@ -113,6 +118,25 @@ protected:
         _docName = App::GetApplication().getUniqueDocumentName("txnlog");
         _doc = App::GetApplication().newDocument(_docName.c_str(), "testUser");
         _doc->setUndoMode(1);
+        // The case's files in a folder of its own: ctest runs the cases as
+        // processes side by side, and in the shared temporary folder a fixed
+        // name -- and the backups a save of it prunes -- was every case's.
+        // One case's TearDown removed the txnlog-*.FCBak another was about to
+        // prune, and that save, complete, reported "error while managing
+        // backup history" (aFileWithNoHistoryIsImportedAsOneRow, the mini,
+        // 2026-11-30).
+        static int cases = 0;
+#ifdef _WIN32
+        const int pid = _getpid();
+#else
+        const int pid = getpid();
+#endif
+        _tmp = Base::FileInfo::getTempPath() + "txnlog-case-" + std::to_string(pid) + "-"
+            + std::to_string(++cases) + "/";
+        std::error_code made;
+        std::filesystem::remove_all(std::filesystem::u8path(_tmp), made);
+        std::filesystem::create_directories(std::filesystem::u8path(_tmp), made);
+        ASSERT_FALSE(made) << _tmp << ": " << made.message();
     }
 
     void TearDown() override
@@ -143,19 +167,26 @@ protected:
             }
         }
         // A case that saves over a file it saved before leaves the old one as
-        // a backup beside it, txnlog-<name>.<stamp>.FCBak, in the temporary
-        // folder: removed here, this file's own names only (the temp census,
-        // 2026-11-28). The saves keep their backups as a user's do --
+        // a backup beside it, <name>.<stamp>.FCBak, in the case's folder: the
+        // folder goes whole, and with it only this case's files (the temp
+        // census, 2026-11-28). The saves keep their backups as a user's do --
         // turning them off is not this fixture's to do.
-        std::error_code ec;
-        const std::filesystem::path temp(Base::FileInfo::getTempPath());
-        for (const auto& entry : std::filesystem::directory_iterator(temp, ec)) {
-            const std::string name = entry.path().filename().string();
-            if (name.rfind("txnlog-", 0) == 0 && entry.path().extension() == ".FCBak") {
-                std::error_code gone;
-                std::filesystem::remove(entry.path(), gone);
+        if (!_tmp.empty()) {
+            std::error_code gone;
+            const auto where = std::filesystem::u8path(_tmp);
+            std::filesystem::remove_all(where, gone);
+            if (std::filesystem::exists(where)) {
+                std::cerr << "TransactionLogTest: " << _tmp << " not removed (" << gone.message()
+                          << ")\n";
             }
         }
+    }
+
+    /// The case's own temporary folder, ending in a separator: the place for
+    /// the files it saves (see SetUp)
+    const std::string& tmp() const
+    {
+        return _tmp;
     }
 
     App::Document* doc() { return _doc; }
@@ -236,6 +267,7 @@ private:
     std::string _docName;
     App::Document* _doc {};
     std::vector<std::string> _removeAtEnd;
+    std::string _tmp;
 };
 
 TEST_F(TransactionLogTest, createSetRemoveAreLogged)
@@ -987,7 +1019,7 @@ TEST_F(TransactionLogTest, saveRecordAndVersion)
     // The after values are written with the commit (sec 25.4).
     EXPECT_EQ(log().pendingCount(), 0u);
 
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-save.FCStd";
+    const std::string path = tmp() + "txnlog-save.FCStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
 
     // A snapshot resolves what was pending first (sec 21).
@@ -1053,7 +1085,7 @@ TEST_F(TransactionLogTest, historyInitialisedFromFile)
     auto obj = make("Obj");
     obj->Integer.setValue(11);
     doc()->commitTransaction();
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-open.FCStd";
+    const std::string path = tmp() + "txnlog-open.FCStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
 
     zipios::ZipFile zip(path);
@@ -1063,7 +1095,7 @@ TEST_F(TransactionLogTest, historyInitialisedFromFile)
     ASSERT_FALSE(fromFile.empty());
     // openDocument() hands back a document already open at that path, so
     // the file is opened under another name.
-    const std::string copy = Base::FileInfo::getTempPath() + "txnlog-open-copy.FCStd";
+    const std::string copy = tmp() + "txnlog-open-copy.FCStd";
     ASSERT_TRUE(Base::FileInfo(path).copyTo(copy.c_str()));
 
     // Both archive readers: the random-access one and the forward-only one
@@ -1516,7 +1548,7 @@ TEST_F(TransactionLogTest, embeddedHistoryRoundTrips)
     doc()->commitTransaction();
     const int64_t seqBefore = log().lastSeq();
 
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-embed.FCStd";
+    const std::string path = tmp() + "txnlog-embed.FCStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     // The save embedded the copy and named the version it becomes.
     auto history = Base::freecad_dynamic_cast<App::PropertyHistory>(doc()->getPropertyByName("History"));
@@ -1535,7 +1567,7 @@ TEST_F(TransactionLogTest, embeddedHistoryRoundTrips)
 
     // Opened elsewhere: the log continues from the embedded copy -- the
     // ops are there, v1 is there, and the file as found is version 2.
-    const std::string copy = Base::FileInfo::getTempPath() + "txnlog-embed-copy.FCStd";
+    const std::string copy = tmp() + "txnlog-embed-copy.FCStd";
     ASSERT_TRUE(Base::FileInfo(path).copyTo(copy.c_str()));
     App::Document* opened = App::GetApplication().openDocument(copy.c_str(), false);
     ASSERT_TRUE(opened);
@@ -1581,7 +1613,7 @@ TEST_F(TransactionLogTest, embeddedHistoryRoundTrips)
     App::GetApplication().closeDocument(opened->getName());
 
     // A copy without history carries none, and the live document keeps its.
-    const std::string plain = Base::FileInfo::getTempPath() + "txnlog-embed-plain.FCStd";
+    const std::string plain = tmp() + "txnlog-embed-plain.FCStd";
     ASSERT_TRUE(doc()->saveCopy(plain.c_str(), false));
     EXPECT_FALSE(history->isEmpty());
     {
@@ -1798,7 +1830,7 @@ TEST_F(TransactionLogTest, composedSnapshotIsTheFile)
     make("Other");
     doc()->commitTransaction();
 
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-composed.FCStd";
+    const std::string path = tmp() + "txnlog-composed.FCStd";
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     zipios::ZipFile zip(path);
     std::unique_ptr<std::istream> entry(zip.getInputStream("Document.xml"));
@@ -1962,7 +1994,7 @@ TEST_F(TransactionLogTest, blobsAreEntitiesTheLogHolds)
 {
     // Sec 23.16. Undo off: nothing but the property and the log holds a file.
     doc()->setUndoMode(0);
-    const std::string tmp = Base::FileInfo::getTempPath();
+    const std::string tmp = this->tmp();
     auto setContent = [&](App::DocumentObject* obj, const std::string& bytes) {
         const std::string src = tmp + "txnlog-blob.txt";
         {
@@ -2314,7 +2346,7 @@ TEST_F(TransactionLogTest, aGroupIsOneStepAgainOnStacksRebuiltFromTheLog)
     };
 
     // A crash: the session's directory as it stands, recovered
-    const std::string crashed = Base::FileInfo::getTempPath() + "txnlog-crashed-group";
+    const std::string crashed = tmp() + "txnlog-crashed-group";
     Base::FileInfo(crashed).deleteDirectoryRecursive();
     for (const char* sub : {"history", "blobs"}) {
         const std::string from = doc()->TransientDir.getStrValue() + "/" + sub;
@@ -3391,7 +3423,7 @@ TEST_F(TransactionLogTest, recoversACrashedSessionFromItsLog)
     const auto redoNames = doc()->getAvailableRedoNames();
 
     // The crash: the directory as it stands, with nothing closed.
-    const std::string crashed = Base::FileInfo::getTempPath() + "txnlog-crashed";
+    const std::string crashed = tmp() + "txnlog-crashed";
     Base::FileInfo(crashed).deleteDirectoryRecursive();
     for (const char* sub : {"history", "blobs"}) {
         const std::string from = doc()->TransientDir.getStrValue() + "/" + sub;
@@ -3450,7 +3482,7 @@ TEST_F(TransactionLogTest, aRecoveryThatCannotTakeTheWalLeavesTheLogWhole)
     obj->Integer.setValue(7);
     doc()->commitTransaction();
     log().flush();
-    const std::string crashed = Base::FileInfo::getTempPath() + "txnlog-crashed-wal";
+    const std::string crashed = tmp() + "txnlog-crashed-wal";
     Base::FileInfo(crashed).deleteDirectoryRecursive();
     const std::string from = doc()->TransientDir.getStrValue() + "/history";
     Base::FileInfo(crashed + "/history").createDirectories();
@@ -4564,7 +4596,7 @@ TEST_F(TransactionLogTest, recoveryContinuesOnTheBranch)
     doc()->commitTransaction();
     log().flush();
 
-    const std::string crashed = Base::FileInfo::getTempPath() + "txnlog-crashed-branch";
+    const std::string crashed = tmp() + "txnlog-crashed-branch";
     Base::FileInfo(crashed).deleteDirectoryRecursive();
     for (const char* sub : {"history", "blobs"}) {
         const std::string from = doc()->TransientDir.getStrValue() + "/" + sub;
@@ -4872,7 +4904,7 @@ TEST_F(TransactionLogTest, fileHistoryIsTheFilesAndLivesInItsDirectory)
     // the document's transient directory, registered under the file once
     // the document has one, and gone -- directory and registration -- with
     // the last document of the file.
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-filehistory.FCStd";
+    const std::string path = tmp() + "txnlog-filehistory.FCStd";
     Base::FileInfo(path).deleteFile();
     auto& history = doc()->getFileHistory();
     EXPECT_EQ(history.directory(), doc()->TransientDir.getStrValue());
@@ -4939,7 +4971,7 @@ TEST_F(TransactionLogTest, versionDocumentsShareTheFilesLog)
     obj->Integer.setValue(3);
     doc()->commitTransaction();
 
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-versions.FCStd";
+    const std::string path = tmp() + "txnlog-versions.FCStd";
     Base::FileInfo(path).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
 
@@ -5059,7 +5091,7 @@ TEST_F(TransactionLogTest, aNameSaysVersionOrBranch)
     // Sec 27.23, 27.24: after the file, `@v<num>`, `@<branch>@v<num>` or
     // `@<branch>@`; the file is the longest prefix that is one, so a branch
     // name may hold `@v`.
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-names.FCStd";
+    const std::string path = tmp() + "txnlog-names.FCStd";
     Base::FileInfo(path).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     App::FileHistory::NameParts parts;
@@ -5100,7 +5132,7 @@ TEST_F(TransactionLogTest, aPinnedVersionIsFrozen)
     doc()->openTransaction("two");
     obj->Integer.setValue(2);
     doc()->commitTransaction();
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-frozen.FCStd";
+    const std::string path = tmp() + "txnlog-frozen.FCStd";
     Base::FileInfo(path).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     auto history = App::FileHistory::find(path);
@@ -5261,7 +5293,7 @@ TEST_F(TransactionLogTest, aClosedFilesHistoryIsReadFromTheArchive)
     doc()->openTransaction("two");
     obj->Integer.setValue(2);
     doc()->commitTransaction();
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-archive.FCStd";
+    const std::string path = tmp() + "txnlog-archive.FCStd";
     Base::FileInfo(path).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
     auto version = Base::freecad_dynamic_cast<App::PropertyString>(doc()->getPropertyByName("Version"));
@@ -5321,7 +5353,7 @@ TEST_F(TransactionLogTest, aClosedFilesHistoryIsReadFromTheArchive)
     EXPECT_FALSE(Base::FileInfo(dir).exists());
 
     // A file with no history in it has none to open.
-    const std::string plain = Base::FileInfo::getTempPath() + "txnlog-archive-plain.FCStd";
+    const std::string plain = tmp() + "txnlog-archive-plain.FCStd";
     Base::FileInfo(plain).deleteFile();
     App::DocumentParams::setTransactionLog(1);
     doc()->openTransaction("plain");
@@ -6623,8 +6655,8 @@ TEST_F(TransactionLogTest, aRowIsKnownAcrossCopiesOfItsFile)
     App::DocumentParams::setTransactionLog(2);   // embedded
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
     edit(doc(), "two", [&]() { featureOf(doc(), "Obj")->Integer.setValue(2); });
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-fork-ours.FCStd";
-    const std::string fork = Base::FileInfo::getTempPath() + "txnlog-fork-theirs.FCStd";
+    const std::string path = tmp() + "txnlog-fork-ours.FCStd";
+    const std::string fork = tmp() + "txnlog-fork-theirs.FCStd";
     Base::FileInfo(path).deleteFile();
     Base::FileInfo(fork).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -6729,8 +6761,8 @@ TEST_F(TransactionLogTest, aForkIsImportedAsABranch)
         make("Obj")->Integer.setValue(1);
         make("Gone");
     });
-    const std::string path = Base::FileInfo::getTempPath() + "txnlog-import-ours.FCStd";
-    const std::string fork = Base::FileInfo::getTempPath() + "txnlog-import-theirs.FCStd";
+    const std::string path = tmp() + "txnlog-import-ours.FCStd";
+    const std::string fork = tmp() + "txnlog-import-theirs.FCStd";
     Base::FileInfo(path).deleteFile();
     Base::FileInfo(fork).deleteFile();
     ASSERT_TRUE(doc()->saveAs(path.c_str()));
@@ -6928,7 +6960,7 @@ TEST_F(TransactionLogTest, aForkIsImportedAsABranch)
     App::Document* stranger = App::GetApplication().newDocument("txnlogStranger", "stranger");
     stranger->setUndoMode(1);
     edit(stranger, "alone", [&]() { stranger->addObject("App::FeatureTest", "X"); });
-    const std::string strange = Base::FileInfo::getTempPath() + "txnlog-import-stranger.FCStd";
+    const std::string strange = tmp() + "txnlog-import-stranger.FCStd";
     Base::FileInfo(strange).deleteFile();
     ASSERT_TRUE(stranger->saveAs(strange.c_str()));
     App::GetApplication().closeDocument("txnlogStranger");
@@ -6981,7 +7013,7 @@ TEST_F(TransactionLogTest, aForkImportTakesTheBranchAskedForAndTheFilesItNames)
     // a file brings the file (sec 30.15).
     App::DocumentParams::setTransactionLog(2);   // embedded
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
-    const std::string tmp = Base::FileInfo::getTempPath();
+    const std::string tmp = this->tmp();
     const std::string path = tmp + "txnlog-import2-ours.FCStd";
     const std::string fork = tmp + "txnlog-import2-theirs.FCStd";
     Base::FileInfo(path).deleteFile();
@@ -7118,7 +7150,7 @@ TEST_F(TransactionLogTest, aVersionOpenedWaitsForNoHistoryFile)
     // waited for that file and the blob store said one was missing.
     App::DocumentParams::setTransactionLog(2);   // embedded
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
-    const std::string tmp = Base::FileInfo::getTempPath();
+    const std::string tmp = this->tmp();
     const std::string path = tmp + "txnlog-nohist-ours.FCStd";
     const std::string fork = tmp + "txnlog-nohist-theirs.FCStd";
     Base::FileInfo(path).deleteFile();
@@ -7178,7 +7210,7 @@ TEST_F(TransactionLogTest, aCopyThatTookFromThisFileNamesItsObjects)
     App::DocumentParams::setTransactionLog(2);   // embedded
     doc()->setLastObjectId(6000);
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
-    const std::string tmp = Base::FileInfo::getTempPath();
+    const std::string tmp = this->tmp();
     const std::string path = tmp + "txnlog-round-ours.FCStd";
     const std::string fork = tmp + "txnlog-round-theirs.FCStd";
     Base::FileInfo(path).deleteFile();
@@ -7303,7 +7335,7 @@ TEST_F(TransactionLogTest, aSentFileIsThereAfterACrash)
     doc()->commitTransaction();
     log().flush();
 
-    const std::string crashed = Base::FileInfo::getTempPath() + "txnlog-crashed-sent";
+    const std::string crashed = tmp() + "txnlog-crashed-sent";
     Base::FileInfo(crashed).deleteDirectoryRecursive();
     for (const char* sub : {"history", "blobs"}) {
         const std::string from = doc()->TransientDir.getStrValue() + "/" + sub;
@@ -7328,7 +7360,7 @@ TEST_F(TransactionLogTest, aSentFileIsThereAfterACrash)
     EXPECT_EQ(held.front().senderKind, "invited");
     EXPECT_EQ(held.front().size, static_cast<int64_t>(bytes.size()));
     EXPECT_TRUE(held.front().branch.empty());
-    const std::string out = Base::FileInfo::getTempPath() + "txnlog-crashed-sent.out";
+    const std::string out = tmp() + "txnlog-crashed-sent.out";
     Base::FileInfo(out).deleteFile();
     recovered->writeSentFile(held.front().seq, out);
     {
@@ -7357,7 +7389,7 @@ TEST_F(TransactionLogTest, anObjectTheCopyBringsBackIsNotASecondOne)
         make("Back")->Integer.setValue(2);
     });
     const long back = featureOf(doc(), "Back")->getID();
-    const std::string tmp = Base::FileInfo::getTempPath();
+    const std::string tmp = this->tmp();
     const std::string path = tmp + "txnlog-undo-ours.FCStd";
     const std::string fork = tmp + "txnlog-undo-theirs.FCStd";
     Base::FileInfo(path).deleteFile();
@@ -7435,7 +7467,7 @@ TEST_F(TransactionLogTest, aMergeOfThisFilesRowsStaysAMerge)
     App::DocumentParams::setTransactionLog(2);   // embedded
     doc()->setLastObjectId(6000);
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
-    const std::string tmp = Base::FileInfo::getTempPath();
+    const std::string tmp = this->tmp();
     const std::string path = tmp + "txnlog-back-ours.FCStd";
     const std::string fork = tmp + "txnlog-back-theirs.FCStd";
     Base::FileInfo(path).deleteFile();
@@ -7575,7 +7607,7 @@ TEST_F(TransactionLogTest, aMergeThatLeftSomethingOutIsARowLikeAny)
     // as a row like any, and this file's change stays.
     App::DocumentParams::setTransactionLog(2);   // embedded
     edit(doc(), "create", [&]() { make("Obj")->Integer.setValue(1); });
-    const std::string tmp = Base::FileInfo::getTempPath();
+    const std::string tmp = this->tmp();
     const std::string path = tmp + "txnlog-left-ours.FCStd";
     const std::string fork = tmp + "txnlog-left-theirs.FCStd";
     Base::FileInfo(path).deleteFile();
@@ -7659,7 +7691,7 @@ TEST_F(TransactionLogTest, aFileWithNoHistoryIsImportedAsOneRow)
         make("Obj")->Integer.setValue(1);
         make("Gone");
     });
-    const std::string tmp = Base::FileInfo::getTempPath();
+    const std::string tmp = this->tmp();
     const std::string path = tmp + "txnlog-state-ours.FCStd";
     const std::string fork = tmp + "txnlog-state-theirs.FCStd";
     const std::string strange = tmp + "txnlog-state-stranger.FCStd";

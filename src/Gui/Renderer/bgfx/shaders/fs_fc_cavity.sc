@@ -97,48 +97,59 @@ bool fc_cavityStep(vec3 nA, vec3 nB, vec3 ab)
 	    && min(abs(offA), abs(offB)) > 0.05 * length(ab);
 }
 
+// Whether the prepass texel at uvB agrees with the one whose content is nz
+// and whose normal is n: it has that normal, or one within the turn a
+// smooth surface makes from one texel to the next (the turn below which
+// fc_cavityNormal sees no crease).
+bool fc_cavityAgrees(vec2 uvB, vec4 nz, vec3 n)
+{
+	// texture2DLod, not texture2D: these reads are made behind a branch,
+	// where a derivative has no meaning (HLSL refuses one there, or runs
+	// both sides to make one). The prepass has the one level. Every read
+	// fc_cavityNormal and fc_cavityCurv make is one too, their second
+	// reading being behind main()'s branch.
+	vec4 nzB = texture2DLod(s_texNormalZ, uvB, 0.0);
+	if (nzB.w < 0.5)
+		return false;
+	vec2 enc = nzB.xy - nz.xy;
+	if (dot(enc, enc) < 1.0e-6)
+		return true;
+	vec3 dn = fc_octDecode(nzB.xy) - n;
+	return dot(dn, dn) < 0.011;
+}
+
+// Whether none of the four texels diagonal to the one at uv agrees with it.
+bool fc_cavityAloneDiag(vec2 uv, vec4 nz, vec3 n)
+{
+	vec2 t = u_cavityParams2.xy;
+	return !(fc_cavityAgrees(uv + vec2(t.x, t.y), nz, n)
+	    || fc_cavityAgrees(uv + vec2(-t.x, t.y), nz, n)
+	    || fc_cavityAgrees(uv + vec2(t.x, -t.y), nz, n)
+	    || fc_cavityAgrees(uv + vec2(-t.x, -t.y), nz, n));
+}
+
 // Whether the prepass texel at uv (nz its content, n its normal) stands
-// alone: none of the eight texels about it has its normal, or one within
-// the turn a smooth surface makes from one texel to the next. A surface
-// that is seen at all is seen in more than one texel -- a face one texel
-// wide still runs on along itself -- so such a texel is not a surface the
-// pass can say anything about, and it is what the rasterizer leaves where
-// a silhouette edge passes exactly through a texel's centre: both faces of
+// alone: none of the eight texels about it agrees with it. A surface that
+// is seen at all is seen in more than one texel -- a face one texel wide
+// still runs on along itself -- so such a texel is not a surface the pass
+// can say anything about, and it is what the rasterizer leaves where a
+// silhouette edge passes exactly through a texel's centre: both faces of
 // the fold cover that centre at one depth, and the hidden one may win it.
 // The pass then found the fold between the two, rightly by its own rule,
 // and drew a tick of four pixels there that came and went as the camera
-// moved by a fraction of a pixel. Asked only where a crease is being found
-// already, so neither a flat face nor a curved one pays for it.
+// moved by a fraction of a pixel.
 bool fc_cavityAlone(vec2 uv, vec4 nz, vec3 n)
 {
-	for (int j = -1; j <= 1; ++j)
-	{
-		for (int i = -1; i <= 1; ++i)
-		{
-			if (i == 0 && j == 0)
-				continue;
-			// texture2DLod, not texture2D: this read sits in a loop
-			// that is left early, where a derivative has no meaning
-			// (HLSL refuses one there, or flattens the loop to make
-			// one). The prepass has the one level.
-			vec4 nzB = texture2DLod(s_texNormalZ,
-			    uv + vec2(float(i), float(j)) * u_cavityParams2.xy, 0.0);
-			if (nzB.w < 0.5)
-				continue;
-			vec2 enc = nzB.xy - nz.xy;
-			if (dot(enc, enc) < 1.0e-6)
-				return false;
-			vec3 dn = fc_octDecode(nzB.xy) - n;
-			// the turn below which fc_cavityNormal sees no crease
-			if (dot(dn, dn) < 0.011)
-				return false;
-		}
-	}
-	return true;
+	vec2 t = u_cavityParams2.xy;
+	return !(fc_cavityAgrees(uv + vec2(t.x, 0.0), nz, n)
+	    || fc_cavityAgrees(uv - vec2(t.x, 0.0), nz, n)
+	    || fc_cavityAgrees(uv + vec2(0.0, t.y), nz, n)
+	    || fc_cavityAgrees(uv - vec2(0.0, t.y), nz, n))
+	    && fc_cavityAloneDiag(uv, nz, n);
 }
 
 // The normal of the prepass texel at uv (nz is its content, n and p its
-// normal and view position), averaged over the texel's square.
+// normal and view position), averaged over the texel's square, in xyz.
 //
 // Inside a face that is the texel's own normal. Next to a crease the
 // square holds two faces, and which one the single sample fell on is what
@@ -158,10 +169,17 @@ bool fc_cavityAlone(vec2 uv, vec4 nz, vec3 n)
 // there; and it fades out below a turn of a few degrees, where a
 // tessellated curve's interpolated normals and flat facets no longer say
 // where anything meets, which leaves smooth curvature exactly as it was.
-vec3 fc_cavityNormal(vec2 uv, vec4 nz, vec3 n, vec3 p, bool persp)
+//
+// w, read quickly (careful false, the reading every pixel gets): 1 where
+// another face was weighed in, that is, a crease was found beside the
+// texel. Read with care (fc_cavityCurv's second reading): 1 where the
+// texel stands alone (fc_cavityAlone) -- told from the four texels read
+// here anyway, the diagonals asked only when none of those agrees -- and
+// the face weighed in is left out if IT is a texel on its own.
+vec4 fc_cavityNormal(vec2 uv, vec4 nz, vec3 n, vec3 p, bool persp, bool careful)
 {
 	if (u_cavityParams2.z < 0.5)
-		return n;
+		return vec4(n, (careful && fc_cavityAlone(uv, nz, n)) ? 1.0 : 0.0);
 	// The line of sight through the texel, scaled to one unit of view
 	// depth, and the view-space size of a pixel at this depth.
 	vec3 ray = persp ? p / nz.z : vec3(0.0, 0.0, -1.0);
@@ -169,7 +187,7 @@ vec3 fc_cavityNormal(vec2 uv, vec4 nz, vec3 n, vec3 p, bool persp)
 	// Seen edge-on, the face's plane says nothing about where it goes
 	// across the screen.
 	if (abs(nRay) < 0.02)
-		return n;
+		return vec4(n, (careful && fc_cavityAlone(uv, nz, n)) ? 1.0 : 0.0);
 	vec2 pixel = 2.0 * u_cavityParams2.xy * (persp ? nz.z : 1.0)
 	    / abs(vec2(FC_MTX(u_proj, 0, 0), FC_MTX(u_proj, 1, 1)));
 
@@ -181,31 +199,41 @@ vec3 fc_cavityNormal(vec2 uv, vec4 nz, vec3 n, vec3 p, bool persp)
 
 	float most = 0.0;
 	vec3 other = n;
+	vec2 otherUv = uv;
+	vec4 otherNz = nz;
+	// whether one of the four agrees with this texel (fc_cavityAgrees)
+	bool agree = false;
 	for (int k = 0; k < 4; ++k)
 	{
 		vec2 uvB = uv + side[k];
-		vec4 nzB = texture2D(s_texNormalZ, uvB);
-		// The same tests the pairs below make: off the geometry or
-		// across a depth step is not the same surface.
-		if (nzB.w < 0.5 || abs(nzB.z - nz.z)
-		        > FC_CAVITY_STEEP * (k < 2 ? pixel.x : pixel.y))
+		vec4 nzB = texture2DLod(s_texNormalZ, uvB, 0.0);
+		// Off the geometry is not the same surface.
+		if (nzB.w < 0.5)
 			continue;
 		// The same face, read off the encoded normals before anything
 		// is decoded: this is nearly every texel of the frame.
 		vec2 enc = nzB.xy - nz.xy;
 		if (dot(enc, enc) < 1.0e-6)
+		{
+			agree = true;
 			continue;
+		}
 		vec3 nB = fc_octDecode(nzB.xy);
 		vec3 dn = nB - n;
+		float turn = dot(dn, dn);
+		if (turn < 0.011)
+			agree = true;
+		// The same test the pairs below make: across a depth step is
+		// not the same surface.
+		if (abs(nzB.z - nz.z)
+		        > FC_CAVITY_STEEP * (k < 2 ? pixel.x : pixel.y))
+			continue;
 		// 2 to 6 degrees of turn between the two texels.
-		float crease = smoothstep(0.0012, 0.011, dot(dn, dn));
+		float crease = smoothstep(0.0012, 0.011, turn);
 		if (crease <= 0.0)
 			continue;
 		vec3 pB = fc_prepassViewPos(uvB, nzB.z, persp);
 		if (fc_cavityStep(n, nB, pB - p))
-			continue;
-		// a texel on its own is no face to weigh in
-		if (fc_cavityAlone(uvB, nzB, nB))
 			continue;
 		float g0 = dot(nB, p - pB);
 		vec2 g = pixel * (nB.xy - n.xy * (dot(nB, ray) / nRay));
@@ -216,25 +244,37 @@ vec3 fc_cavityNormal(vec2 uv, vec4 nz, vec3 n, vec3 p, bool persp)
 		{
 			most = part;
 			other = nB;
+			otherUv = uvB;
+			otherNz = nzB;
 		}
 	}
-	return n + (other - n) * most;
+	if (careful)
+	{
+		if (!agree && fc_cavityAloneDiag(uv, nz, n))
+			return vec4(n, 1.0);
+		// a texel on its own is no face to weigh in
+		if (most > 0.0 && fc_cavityAlone(otherUv, otherNz, other))
+			return vec4(n, 0.0);
+		return vec4(n + (other - n) * most, 0.0);
+	}
+	return vec4(n + (other - n) * most, most > 0.0 ? 1.0 : 0.0);
 }
 
-void main()
+// The curvature about the texel at uv0, whose view depth is cz, over its
+// two pairs of opposed neighbours, in x.
+//
+// Read quickly (careful false), y says whether a crease was being found: a
+// pair turning by more than a smooth surface does, or a face weighed in
+// beside a neighbour. That is a few pixels in a hundred, and for those
+// main() reads once more with care: there no pair takes a crease from a
+// texel that stands alone, nor is one weighed in (fc_cavityAlone). The
+// asking costs reads of the prepass, eight a texel at worst, and done in
+// the one reading for every pixel it cost every pixel -- the pass four
+// times its time on Metal, 2026-11-30 -- since a shader's small branches
+// are run on both sides. Behind this one branch a flat face and a curved
+// one pay nothing for it.
+vec2 fc_cavityCurv(vec2 uv0, float cz, bool persp, bool careful)
 {
-	vec4 cnz = texture2D(s_texNormalZ, v_texcoord0);
-	// No geometry here: multiply by white so the background, and every
-	// pass that already composited into it, is left exactly as it was.
-	if (cnz.w < 0.5)
-	{
-		gl_FragColor = vec4_splat(1.0);
-		return;
-	}
-
-	bool persp = FC_MTX(u_proj, 2, 3) != 0.0;
-	float cz = cnz.z;
-
 	vec2 texel = u_cavityParams.zw;
 	vec2 pairOff[2];
 	pairOff[0] = vec2(texel.x, 0.0);
@@ -245,12 +285,13 @@ void main()
 	    / abs(vec2(FC_MTX(u_proj, 0, 0), FC_MTX(u_proj, 1, 1)));
 
 	float curv = 0.0;
+	float found = 0.0;
 	for (int i = 0; i < 2; ++i)
 	{
-		vec2 uvM = v_texcoord0 - pairOff[i];
-		vec2 uvP = v_texcoord0 + pairOff[i];
-		vec4 nzM = texture2D(s_texNormalZ, uvM);
-		vec4 nzP = texture2D(s_texNormalZ, uvP);
+		vec2 uvM = uv0 - pairOff[i];
+		vec2 uvP = uv0 + pairOff[i];
+		vec4 nzM = texture2DLod(s_texNormalZ, uvM, 0.0);
+		vec4 nzP = texture2DLod(s_texNormalZ, uvP, 0.0);
 		// Off the geometry, or across a depth step: curvature read over
 		// a silhouette is meaningless and would draw a halo around every
 		// object. The tolerance is the baseline's own length across the
@@ -273,18 +314,43 @@ void main()
 		vec3 nP = fc_octDecode(nzP.xy);
 		if (fc_cavityStep(nM, nP, axis))
 			continue;
-		// Where the two turn by more than a smooth surface does, a
-		// crease is being found: not from a texel that stands alone
-		// (fc_cavityAlone). Asked there only, so that a curved face,
-		// whose every pair differs a little, pays nothing for it either.
+		// more than a smooth surface turns: a crease is being found
 		vec3 turn = nM - nP;
-		if (dot(turn, turn) >= 0.011
-		    && (fc_cavityAlone(uvM, nzM, nM) || fc_cavityAlone(uvP, nzP, nP)))
-			continue;
-		nM = fc_cavityNormal(uvM, nzM, nM, pM, persp);
-		nP = fc_cavityNormal(uvP, nzP, nP, pP, persp);
-		curv += dot(nM - nP, axis / len);
+		bool big = dot(turn, turn) >= 0.011;
+		vec4 aM = fc_cavityNormal(uvM, nzM, nM, pM, persp, careful);
+		vec4 aP = fc_cavityNormal(uvP, nzP, nP, pP, persp, careful);
+		if (careful)
+		{
+			// not from a texel that stands alone
+			if (big && (aM.w > 0.5 || aP.w > 0.5))
+				continue;
+		}
+		else if (big || aM.w > 0.5 || aP.w > 0.5)
+		{
+			found = 1.0;
+		}
+		curv += dot(aM.xyz - aP.xyz, axis / len);
 	}
+	return vec2(curv, found);
+}
+
+void main()
+{
+	vec4 cnz = texture2D(s_texNormalZ, v_texcoord0);
+	// No geometry here: multiply by white so the background, and every
+	// pass that already composited into it, is left exactly as it was.
+	if (cnz.w < 0.5)
+	{
+		gl_FragColor = vec4_splat(1.0);
+		return;
+	}
+
+	bool persp = FC_MTX(u_proj, 2, 3) != 0.0;
+
+	vec2 term = fc_cavityCurv(v_texcoord0, cnz.z, persp, false);
+	if (term.y > 0.5)
+		term = fc_cavityCurv(v_texcoord0, cnz.z, persp, true);
+	float curv = term.x;
 	curv *= 0.5;
 
 	float valley = max(curv, 0.0) * u_cavityParams.x;

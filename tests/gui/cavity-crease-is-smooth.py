@@ -46,10 +46,11 @@ cylinder's top; and for a ridge and a valley at a cavity radius of 3:
     both faces of the fold cover that centre at one depth, and the prepass
     may hold the hidden one's normal there -- one pixel of a third surface,
     about which the pass drew a tick of four pixels that came and went as
-    the camera moved (found 2026-11-30 on OpenGL and Metal, where the first
-    framing happens to put a centre on the edge; the claim above was
-    written on Direct3D 11 in a wider window, where it does not). The pass
-    takes no crease from a pixel none of the eight about it agrees with.
+    the camera moved (found 2026-11-30 on OpenGL in a view of 858x569,
+    whose first framing happens to put a centre on the edge; on Direct3D 11
+    in a wider window and on Metal in another, where the claim above had
+    been run, it does not). The pass takes no crease from a pixel none of
+    the eight about it agrees with.
 And two that the change must leave alone:
   - the middle of a flat face is not darkened at all;
   - a ball at a cavity radius of 4, where the pass shades broad curvature

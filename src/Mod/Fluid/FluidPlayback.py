@@ -1704,8 +1704,29 @@ def toggleSlides(study, faces):
     study.Slides = [(part, tuple(n for p, n in held if p is part)) for part in parts]
 
 
+def addHeatedWall(study, part, faces=None, temperature=None, heatFlux=None):
+    """Faces (by their names, ['Face2']; none: all) of a wall of the study
+    as heated (docs/FluidSimulation.md sec 14.27): held at a temperature
+    (K), or giving the fluid a heat flux (W/m^2). The study then follows the
+    fluid's heat."""
+    wall = study.Document.addObject("Fluid::HeatedWall", "HeatedWall")
+    wall.Label = translate("Fluid", "Heated wall of {}").format(part.Label)
+    wall.Faces = (part, list(faces or []))
+    if heatFlux is not None:
+        wall.Given = "Heat flux"
+        wall.HeatFlux = App.Units.Quantity(heatFlux, "W/m^2")
+    else:
+        wall.Given = "Temperature"
+        if temperature is not None:
+            wall.Temperature = App.Units.Quantity(temperature, "K")
+    study.Heat = True
+    study.Group = study.Group + [wall]
+    return wall
+
+
 def addMonitor(study, kind, point):
-    """A monitor of that kind ('Height', 'Pressure') at a point."""
+    """A monitor of that kind ('Height', 'Pressure', 'Temperature') at a
+    point."""
     monitor = study.Document.addObject("Fluid::Monitor", kind)
     monitor.Kind = kind
     monitor.Point = point

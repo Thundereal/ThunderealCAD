@@ -334,6 +334,32 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
               "a space stirred by a moving wall alone is run laminar";
         return false;
     }
+    if (model.heat) {
+        // The heat is carried by the flow and conducted, the flow not
+        // changed by it (sec 14.27)
+        if (!(diffusivityOf(liquid) > 0.0)) {
+            why = "the fluid's conductivity and specific heat must be positive";
+            return false;
+        }
+        if (model.turbulence != Turbulence::Laminar) {
+            why = "the heat of a flow with its eddies modelled is not followed yet";
+            return false;
+        }
+    }
+    else {
+        if (!model.heatedWalls.empty()) {
+            why = "a heated wall is of a study that follows the fluid's heat: "
+                + model.heatedWalls.front().source;
+            return false;
+        }
+        for (const auto& monitor : model.monitors) {
+            if (monitor.kind == MonitorKind::Temperature) {
+                why = "a temperature is of a study that follows the fluid's heat: "
+                    + monitor.source;
+                return false;
+            }
+        }
+    }
     if (model.turbulence == Turbulence::KOmegaSST) {
         for (std::size_t i = 0; i < model.inlets.size(); ++i) {
             if (!(widthOf(model, i) > 0.0)) {
@@ -436,6 +462,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         int of = 0;
         bool wall = false;
         const MovingWall* moving = nullptr;
+        const HeatedWall* heated = nullptr;
     };
     std::vector<Patch> patches {{"wall", 0, true}};
     for (std::size_t k = 0; k < openings; ++k) {
@@ -460,6 +487,11 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         patches.push_back({"moving" + std::to_string(k), movingPatch(model, k), true,
                            &model.movingWalls[k]});
     }
+    // and each heated one
+    for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
+        patches.push_back({"heated" + std::to_string(k), heatedPatch(model, k), true, nullptr,
+                           &model.heatedWalls[k]});
+    }
     auto& files = made.files;
     files["system/blockMeshDict"] = blockMeshDict(around, made.cells);
     std::ostringstream snappy;
@@ -467,7 +499,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     snappy << "castellatedMesh true;\nsnap true;\naddLayers "
            << (layers.count > 0 ? "true" : "false") << ";\ngeometry\n{\n";
     const std::vector<double> areas = patchAreas(
-        model.domain, static_cast<std::size_t>(movingPatch(model, model.movingWalls.size())));
+        model.domain, static_cast<std::size_t>(heatedPatch(model, model.heatedWalls.size())));
     for (const auto& patch : patches) {
         const std::string& name = patch.name;
         const Surface piece = patchOf(model.domain, patch.of);
@@ -475,6 +507,11 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             if (piece.triangles.empty() && patch.moving) {
                 why = "the fluid touches nothing of the moving wall's face: "
                     + patch.moving->source;
+                return false;
+            }
+            if (piece.triangles.empty() && patch.heated) {
+                why = "the fluid touches nothing of the heated wall's faces: "
+                    + patch.heated->source;
                 return false;
             }
             if (piece.triangles.empty() && patch.of != 0) {
@@ -596,8 +633,17 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                 << "stopAt endTime;\nendTime " << model.iterations
                 << ";\ndeltaT 1;\nwriteControl timeStep;\nwriteInterval " << every << ";\n";
     }
+    // The fluid's heat: its temperature carried by the flow as it stands
+    // at each step and conducted, solved after the flow's own step and
+    // before anything is read of it
+    const std::string heatFunction = model.heat
+        ? "    heat\n    {\n        type scalarTransport;\n        libs (solverFunctionObjects);\n"
+          "        field T;\n        D "
+            + num(diffusivityOf(liquid)) + ";\n        nCorr 0;\n        schemesField T;\n    }\n"
+        : std::string();
     control << "purgeWrite 1;\nwriteFormat binary;\nwritePrecision 8;\ntimeFormat general;\n"
             << "timePrecision 10;\nrunTimeModifiable no;\nfunctions\n{\n"
+            << heatFunction
             << "    skin\n    {\n        type surfaces;\n        libs (sampling);\n"
                "        writeControl writeTime;\n        surfaceFormat vtk;\n"
                "        formatOptions { vtk { format ascii; legacy true; } }\n"
@@ -611,6 +657,16 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     for (const auto& patch : patches) {
         if (patch.wall) {
             continue;
+        }
+        if (model.heat && patch.name != slideName) {
+            // what crosses the opening mixed: each face's by its flow
+            control << "    " << patch.name
+                    << "T\n    {\n        type surfaceFieldValue;\n"
+                       "        libs (fieldFunctionObjects);\n"
+                    << each
+                    << "        fields (T);\n        operation weightedAverage;\n"
+                       "        weightField phi;\n        regionType patch;\n        name "
+                    << patch.name << ";\n        writeFields no;\n    }\n";
         }
         for (const char* what : {"P", "Q"}) {
             control << "    " << patch.name << what
@@ -631,6 +687,17 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     if (!probes.empty()) {
         control << "    pressure\n    {\n        type probes;\n        libs (sampling);\n"
                 << each << "        fields (p);\n        probeLocations (" << probes
+                << " );\n    }\n";
+    }
+    std::string warm;
+    for (const auto& monitor : model.monitors) {
+        if (monitor.kind == MonitorKind::Temperature) {
+            warm += " " + vec(monitor.point);
+        }
+    }
+    if (!warm.empty()) {
+        control << "    temperature\n    {\n        type probes;\n        libs (sampling);\n"
+                << each << "        fields (T);\n        probeLocations (" << warm
                 << " );\n    }\n";
     }
     // The fluid's force on each wall one is asked of, at every step: its
@@ -668,9 +735,14 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     }
     control << "}\n";
     files["system/controlDict"] = dictionary("controlDict", control.str());
-    files["system/fvSchemes"] = dictionary(
-        "fvSchemes",
-        unsteady ? timeSchemes : (eddies ? eddySchemes : steadySchemes));
+    std::string schemes = unsteady ? timeSchemes : (eddies ? eddySchemes : steadySchemes);
+    if (model.heat) {
+        const std::string none = "    default none;\n";
+        schemes.insert(schemes.find(none) + none.size(),
+                       std::string("    div(phi,T) ") + (unsteady ? "" : "bounded ")
+                           + "Gauss linearUpwind grad(T);\n");
+    }
+    files["system/fvSchemes"] = dictionary("fvSchemes", schemes);
     // With no opening nothing holds the pressure at a value: it is held
     // at the point the mesher starts from, which is the fluid's
     std::string solution = unsteady ? timeSolution : (eddies ? eddySolution : steadySolution);
@@ -682,6 +754,15 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         }
         const std::string loop = "SIMPLE\n{\n";
         solution.insert(solution.find(loop) + loop.size(), stop + " }\n");
+    }
+    if (model.heat) {
+        // solved whole at each step: the temperature is then the one the
+        // flow of that step would settle to, and when the flow has settled
+        // so has it
+        const std::string solvers = "solvers\n{\n";
+        solution.insert(solution.find(solvers) + solvers.size(),
+                        "    T { solver PBiCGStab; preconditioner DILU; tolerance 1e-9; "
+                        "relTol 0; }\n");
     }
     if (model.outlets.empty()) {
         const std::string loop = unsteady ? "PIMPLE\n{\n" : "SIMPLE\n{\n";
@@ -763,6 +844,38 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             velocity += "    " + patch.name + " { type fixedValue; value uniform "
                 + vec(patch.moving->velocity) + "; }\n";
         }
+    }
+    if (model.heat) {
+        // K. What comes in has the inlet's; what leaves takes its own, and
+        // what an eddy draws back in at an outlet comes as the fluid began.
+        // A heated wall is held at its temperature, or gives its heat: the
+        // temperature then rises into the wall by the flux over the
+        // conductivity. The other walls let none through.
+        std::string heat = header("volScalarField", "T")
+            + "dimensions [0 0 0 1 0 0 0];\ninternalField uniform " + num(model.temperature)
+            + ";\nboundaryField\n{\n";
+        for (std::size_t i = 0; i < model.inlets.size(); ++i) {
+            heat += "    " + openingName(model, i) + " { type fixedValue; value uniform "
+                + num(model.inlets[i].temperature) + "; }\n";
+        }
+        for (std::size_t j = 0; j < model.outlets.size(); ++j) {
+            heat += "    " + openingName(model, model.inlets.size() + j)
+                + (unsteady ? " { type inletOutlet; inletValue uniform " + num(model.temperature)
+                               + "; value uniform " + num(model.temperature) + "; }\n"
+                            : std::string(" { type zeroGradient; }\n"));
+        }
+        for (const auto& patch : patches) {
+            if (!patch.heated) {
+                continue;
+            }
+            heat += "    " + patch.name
+                + (patch.heated->by == HeatBy::Temperature
+                       ? " { type fixedValue; value uniform " + num(patch.heated->temperature)
+                             + "; }\n"
+                       : " { type fixedGradient; gradient uniform "
+                             + num(patch.heated->flux / liquid.conductivity) + "; }\n");
+        }
+        files["0/T"] = heat + slid("zeroGradient") + "    \".*\" { type zeroGradient; }\n}\n";
     }
     files["0/U"] = velocity + slid("slip") + "    \".*\" { type noSlip; }\n}\n";
     files["0/p"] = pressure + slid("zeroGradient") + "    \".*\" { type zeroGradient; }\n}\n";
@@ -903,6 +1016,9 @@ std::vector<std::string> Fluid::Solver::OpenFoam::skinPatches(const Model& model
     }
     for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
         names.push_back("moving" + std::to_string(k));
+    }
+    for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
+        names.push_back("heated" + std::to_string(k));
     }
     return names;
 }

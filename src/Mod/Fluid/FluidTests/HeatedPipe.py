@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# The heat a pipe's wall gives a steady flow along it
+# (docs/FluidSimulation.md sec 14.27), for every backend that follows the
+# fluid's heat: where the flow and its temperature have taken their shape,
+# the Nusselt number of a wall held at one temperature is 3.657, and under
+# a wall giving the same heat all along the fluid's mixed temperature is
+# 7/24 q R / k over the axis's -- which is a Nusselt number of 48/11, 4.364.
+
+import math
+
+import FreeCAD as App
+
+import FluidPlayback
+from FluidTests.DamBreak import backendNamed
+from FluidTests.Pipe import RADIUS, SPEED, pipeStudy
+
+LENGTH = 200.0  # mm
+DENSITY = 1000.0  # kg/m^3
+VISCOSITY = 0.01  # Pa s: a Reynolds number of 100
+SPECIFIC_HEAT = 4000.0  # J/(kg K)
+CONDUCTIVITY = 40.0  # W/(m K): a Prandtl number of 1
+COMES_AT = 300.0  # K
+# on the axis, past where the temperature has its shape (some 5 diameters
+# at this Reynolds and Prandtl number)
+PLACES = (120.0, 140.0, 160.0, 180.0)  # mm
+
+
+def heatedPipe(doc, backend):
+    """The pipe of Pipe.py 200 mm long with the fluid's heat followed:
+    the study, its tube, the names of the tube's inner faces and a
+    temperature monitor at each of PLACES."""
+    study, inlet, _outlet = pipeStudy(doc, length=LENGTH, viscosity=VISCOSITY)
+    study.Backend = backend
+    study.Resolution = 0.5
+    study.Heat = True
+    study.Temperature = COMES_AT
+    study.Conductivity = App.Units.Quantity(CONDUCTIVITY, "W/m/K")
+    study.SpecificHeat = App.Units.Quantity(SPECIFIC_HEAT, "J/kg/K")
+    inlet.Temperature = COMES_AT
+    tube = doc.getObject("Tube")
+    inner = [
+        "Face%d" % (i + 1)
+        for i, face in enumerate(tube.Shape.Faces)
+        if face.Surface.TypeId == "Part::GeomCylinder"
+        and abs(face.Surface.Radius - RADIUS) < 1e-6
+    ]
+    monitors = [
+        FluidPlayback.addMonitor(study, "Temperature", App.Vector(x, 0, 0)) for x in PLACES
+    ]
+    return study, tube, inner, monitors
+
+
+class HeatedPipe:
+    """A test class is this and unittest.TestCase, and sets BACKEND."""
+
+    BACKEND = ""
+
+    def setUp(self):
+        found = backendNamed(self.BACKEND)
+        if found is None or not found["Available"]:
+            self.skipTest(f"no {self.BACKEND} on this machine")
+        if not found["Steady"] or not found["Heat"]:
+            self.skipTest(f"{self.BACKEND} follows no heat in a steady flow")
+        self.doc = App.newDocument("FluidHeatedPipe")
+        self.study, self.tube, self.inner, self.monitors = heatedPipe(self.doc, self.BACKEND)
+
+    def tearDown(self):
+        if hasattr(self, "doc"):
+            App.closeDocument(self.doc.Name)
+
+    def ran(self):
+        self.doc.recompute()
+        self.assertEqual(self.study.run(), 0, self.study.Status)
+        results = self.study.getResults()
+        self.assertTrue(results["Settled"])
+        self.assertEqual(FluidPlayback.doubts(results), [])
+        found = {monitor["Object"]: monitor for monitor in results["Monitors"]}
+        for monitor in self.monitors:
+            self.assertEqual(found[monitor]["Unit"], "K")
+        into, out = results["Openings"]
+        return results, [found[monitor]["Values"][-1] for monitor in self.monitors], into, out
+
+    def test_a_wall_held_at_a_temperature(self):
+        """Measured 3.665 between each two of the places (sec 14.27)."""
+        held = 310.0
+        FluidPlayback.addHeatedWall(self.study, self.tube, self.inner, temperature=held)
+        _results, axis, into, out = self.ran()
+        self.assertAlmostEqual(into["Temperature"][-1], COMES_AT, delta=1e-6)
+        # the fluid warms towards the wall and does not pass it
+        self.assertGreater(out["Temperature"][-1], axis[-1])
+        self.assertLess(out["Temperature"][-1], held)
+        # What the wall's temperature is over the fluid's falls along the
+        # pipe by the Nusselt number: d ln(theta) / dx = -Nu pi alpha / Q
+        diffusivity = self.study.buildModel()["Diffusivity"]
+        self.assertAlmostEqual(
+            diffusivity / (CONDUCTIVITY / DENSITY / SPECIFIC_HEAT), 1.0, delta=1e-9
+        )
+        flow = out["Flow"][-1]
+        for k in range(len(PLACES) - 1):
+            fall = math.log((held - axis[k + 1]) / (held - axis[k]))
+            nusselt = -flow / (math.pi * diffusivity) * fall / ((PLACES[k + 1] - PLACES[k]) * 1e-3)
+            self.assertAlmostEqual(nusselt / 3.657, 1.0, delta=0.01)
+
+    def test_a_wall_giving_heat(self):
+        """Measured within 0.7% at each place, the heat that leaves with
+        the fluid 0.1% under what the wall gives (sec 14.27)."""
+        flux = 50.0  # W/m^2
+        FluidPlayback.addHeatedWall(self.study, self.tube, self.inner, heatFlux=flux)
+        model = self.study.buildModel()
+        (wall,) = model["HeatedWalls"]
+        self.assertEqual(wall["Given"], "Heat flux")
+        self.assertAlmostEqual(wall["HeatFlux"], flux, delta=1e-9)
+        # the pipe's inner face, as its flat pieces have it
+        area = wall["Area"]
+        self.assertAlmostEqual(
+            area / (2.0 * math.pi * RADIUS * LENGTH * 1e-6), 1.0, delta=0.005
+        )
+        _results, axis, into, out = self.ran()
+        flow = out["Flow"][-1]
+        carries = DENSITY * SPECIFIC_HEAT * flow  # W/K
+        # all the wall gives leaves with the fluid
+        left = carries * (out["Temperature"][-1] - into["Temperature"][-1])
+        self.assertAlmostEqual(left / (flux * area), 1.0, delta=0.01)
+        # the fluid's mixed temperature at a place, by the heat given up to
+        # it, is over the axis's by 7/24 q R / k
+        over = 7.0 / 24.0 * flux * RADIUS * 1e-3 / CONDUCTIVITY
+        for x, centre in zip(PLACES, axis):
+            mixed = COMES_AT + flux * area * (x / LENGTH) / carries
+            self.assertAlmostEqual((mixed - centre) / over, 1.0, delta=0.03)

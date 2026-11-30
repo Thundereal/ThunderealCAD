@@ -54,6 +54,7 @@ SET(FluidTests_SRCS
     FluidTests/Shedding.py
     FluidTests/Cavity.py
     FluidTests/Cylinder.py
+    FluidTests/HeatedPipe.py
     FluidTests/Sphere.py
     FluidTests/Mechanism.py
     FluidTests/TestOpenFoam.py

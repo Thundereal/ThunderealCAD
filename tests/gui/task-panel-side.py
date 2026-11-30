@@ -355,6 +355,20 @@ def build():
 @step
 def name_views():
     v = views3d()
+    if len(v) == 1:
+        # The split is refused where the view cannot give two cells of the
+        # minimum size (set to 200 above): a short screen, the mini's 1280 x
+        # 720, where the view is 401 tall. That is room, said as a skip.
+        gv = v[0].graphicsView()
+        cell = VIEW.GetGroup("OpenView").GetInt("MinimumCellSize", 300)
+        need = 2 * cell + 4
+        if gv is not None and gv.height() < need:
+            screen = mw().screen().availableGeometry()
+            note("SKIP the screen gives a 3D view of %d x %d (screen %d x %d); split top and "
+                 "bottom into two cells of at least %d it needs %d tall"
+                 % (gv.width(), gv.height(), screen.width(), screen.height(), cell, need))
+            del steps[:]
+            return
     if len(v) != 2:
         note("ABORT views: %d" % len(v))
         del steps[:]

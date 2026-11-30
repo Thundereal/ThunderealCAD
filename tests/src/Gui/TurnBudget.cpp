@@ -38,11 +38,26 @@ void wait(double seconds)
     std::this_thread::sleep_for(std::chrono::duration<double>(seconds));
 }
 
+/// The test's own clock: seconds since the binary started. Since the
+/// clock's epoch (boot, on macOS) it was a double of 1.7e6 s on the mini,
+/// whose differences round to a few 1e-10 s.
 double now()
 {
-    return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch())
-        .count();
+    static const auto start = std::chrono::steady_clock::now();
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
+
+/// What a time the product measured may exceed the same stretch measured
+/// here, and be the same stretch. The test reads the clock just outside the
+/// product's reads, but steady_clock ticks in 41.7 ns on Apple silicon (24
+/// MHz; on the mini a third of back-to-back reads are equal), so the reads
+/// either side can fall in one tick and the two stretches be equal, and the
+/// product sums its stretch in doubles. One
+/// microsecond: far above that, far below what the claims guard against (a
+/// turn worked twice over is 0.1 s more). TurnPace.aTurnInsideAnotherIsWorkedOnce
+/// failed "worked <= wall, 0.110018 vs 0.110018" without it (the mini, a -j4
+/// ctest, 2026-11-30; "flaky on three boxes" before).
+const double grain = 1e-6;
 
 /// One turn of \a pace, \a seconds long; what it was allowed.
 double turnOf(Gui::TurnPace& pace, double base, double seconds = 0.0, bool backlog = true)
@@ -206,7 +221,7 @@ TEST(TurnPace, aTurnInsideAnotherIsWorkedOnce)
     const double worked = Gui::TurnPace::worked() - worked0;
     EXPECT_GE(worked, 0.1);
     // Twice over it would be 0.2 s and more, in 0.1 s of time
-    EXPECT_LE(worked, wall);
+    EXPECT_LE(worked, wall + grain);
 }
 
 TEST(TurnPace, whatATurnYieldsIsNotItsOwnTime)
@@ -224,10 +239,10 @@ TEST(TurnPace, whatATurnYieldsIsNotItsOwnTime)
     }
     const double wall = now() - wall0;
     EXPECT_GE(turn.elapsed(), 0.03);
-    EXPECT_LE(turn.elapsed(), wall - 0.1);
+    EXPECT_LE(turn.elapsed(), wall - 0.1 + grain);
     // ...and the shared clock stood for as long
     EXPECT_GE(Gui::TurnPace::worked() - worked0, 0.03);
-    EXPECT_LE(Gui::TurnPace::worked() - worked0, wall - 0.1);
+    EXPECT_LE(Gui::TurnPace::worked() - worked0, wall - 0.1 + grain);
 }
 
 TEST(TurnPace, whatATurnYieldedIsWhatTheEventLoopCost)

@@ -420,6 +420,48 @@ TEST(OpenFoamCase, filesOfAFlowThroughTime)
     EXPECT_TRUE(has(why, "eddies"));
 }
 
+TEST(OpenFoamCase, aFlowThroughTimeThatMayGoOn)
+{
+    // sec 14.26: with monitors and a longest time over its end, the case
+    // ends at the longest, and sooner when the stop file appears
+    Model model = ductModel();
+    model.analysis = Analysis::Unsteady;
+    model.timeEnd = 4.0;
+    model.outputInterval = 0.25;
+    ASSERT_FALSE(model.monitors.empty());
+    Case made;
+    std::string why;
+    EXPECT_FALSE(goesOn(model));
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_FALSE(has(made.files["system/controlDict"], "type abort;"));
+
+    model.timeMost = 12.0;
+    EXPECT_TRUE(goesOn(model));
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    const std::string control = made.files["system/controlDict"];
+    EXPECT_TRUE(has(control, "endTime 12;"));
+    EXPECT_FALSE(has(control, "endTime 4;"));
+    EXPECT_TRUE(has(control,
+                    "    stopNow\n    {\n        type abort;\n"
+                    "        libs (utilityFunctionObjects);\n        action writeNow;"));
+    EXPECT_STREQ(stopFile, "stopNow");
+
+    // not over the end, with nothing to judge by, or a steady flow: as it was
+    Model plain = model;
+    plain.timeMost = 4.0;
+    EXPECT_FALSE(goesOn(plain));
+    plain = model;
+    plain.monitors.clear();
+    EXPECT_FALSE(goesOn(plain));
+    ASSERT_TRUE(makeCase(plain, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["system/controlDict"], "endTime 4;"));
+    plain = model;
+    plain.analysis = Analysis::Steady;
+    EXPECT_FALSE(goesOn(plain));
+    ASSERT_TRUE(makeCase(plain, {}, made, why)) << why;
+    EXPECT_FALSE(has(made.files["system/controlDict"], "type abort;"));
+}
+
 TEST(OpenFoamCase, facesTheFluidSlidesAlong)
 {
     Model model = ductModel();

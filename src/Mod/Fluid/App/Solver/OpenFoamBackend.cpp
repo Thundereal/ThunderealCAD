@@ -570,7 +570,30 @@ private:
                                                             monitor.direction)
                                      : nan);
             }
-            sink.sample((anyPressure ? pressures : forces.front())[sampled].front(), values);
+            const double time = (anyPressure ? pressures : forces.front())[sampled].front();
+            sink.sample(time, values);
+            seen.resize(values.size());
+            for (std::size_t j = 0; j < values.size(); ++j) {
+                seen[j].push_back(values[j]);
+            }
+            seenTo = time;
+        }
+        // Past the model's end the run goes on while a monitor still
+        // changes: once none does, the solver is told to write and end
+        // -- with too few values to say, it goes on to have them
+        if (!finished && !stopAsked && OpenFoam::goesOn(model) && seenTo >= model.timeEnd
+            && seen.front().size() >= cycleSamples) {
+            std::vector<int> kinds;
+            for (const auto& monitor : model.monitors) {
+                kinds.push_back(static_cast<int>(monitor.kind));
+            }
+            const std::vector<double> changes = cycleChanges(seen, kinds);
+            if (std::ranges::none_of(changes, [](double change) {
+                    return change > cycleReached;
+                })) {
+                std::ofstream(folder / OpenFoam::stopFile) << "\n";
+                stopAsked = true;
+            }
         }
     }
 
@@ -828,6 +851,11 @@ private:
     bool keep = false;
     std::set<std::string> emitted;
     std::size_t sampled = 0;
+    // each monitor's values so far and the time of the last, of a filled
+    // space; and whether the solver was told to end past the model's end
+    std::vector<std::vector<double>> seen;
+    double seenTo = 0.0;
+    bool stopAsked = false;
     // a flow through time: how far its log is read, and its steps so far
     std::size_t logRead = 0;
     double lastStep = 0.0;

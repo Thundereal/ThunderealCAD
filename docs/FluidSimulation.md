@@ -3145,9 +3145,8 @@ the resolutions, the Reynolds number; what cannot be);
 5%, settled, the stream in and out over the box's whole face).
 
 Open: a stream off the axes (the box's sides would be part inlet, part
-outlet); a cylinder's drag and shedding in a free stream (sec 14.11 had
-it in a channel); a box sized from the Reynolds number; the faces of the
-box not drawn in the view (only a cut shows inside).
+outlet); a box sized from the Reynolds number; the faces of the box not
+drawn in the view (only a cut shows inside).
 
 ### 14.21 F2 step 2: a force's coefficient, worked out by the study (2026-11-30)
 
@@ -3179,3 +3178,74 @@ Tests: `FluidModel.theShadowOfASurface` (a cube face on, edge on, corner
 on; one behind another; none); `TestFreeStream.test_a_forces_coefficient_in_a_stream`;
 `TestOpenFoamSphere` (the study's coefficient is the one by hand to 2e-3,
 and the panel's row).
+
+### 14.22 F2 step 3: a stream in a plane, and a cylinder in it (2026-11-30)
+
+A long cylinder across a stream is a flow in a plane; in sec 14.20's box
+it would be a short rod with the fluid going round its ends.
+
+- **`FreeStream.Flat`** (No, X, Y, Z): along that axis the box is only as
+  thick as the walls, reaching no further, and the fluid slides along its
+  two faces there as along the other sides. The walls' size -- for how
+  far the box reaches, the Reynolds number, the resolution left to the
+  study -- is then theirs in the plane. Refused: flat along the stream;
+  walls of no thickness there. `addFreeStream(..., flat="Y")`.
+- **Three far cells thick, at least.** Of the cells of the background
+  mesh the box's faces cut, the mesher keeps those whose centres are
+  inside (sec 14.13). A box one far cell thick has none (measured: "the
+  fluid's space holds no cell"); two thick has one layer, every cell of
+  which has all its corners on the box's faces, and snappyHexMesh cuts
+  such cells off: the mesh came out as 1 cell, and simpleFoam stopped for
+  want of a reference pressure (measured, 8 mm thick with 4 mm far
+  cells). With `FarCell` left at 0 the study now takes the far cells as
+  large as leave the box 2.5 of them thick or more (three, rounded), up
+  to eight of the resolution; a `FarCell` given larger is refused by name.
+- **The box reaches further in a plane.** `addFreeStream` with `flat`
+  sets `Upstream` and `Across` to 20 rather than 5; the properties'
+  defaults are as before. Measured, the cylinder 10 mm across and 6 mm
+  long, water-like, cells 0.5 mm at it and 2 mm far off, steady, against
+  Dennis and Chang's 2.045 at a Reynolds number of 20 and 1.522 at 40
+  (J. Fluid Mech. 42, 1970 -- second-hand, as other papers' comparison
+  tables quote them; the paper itself was not read):
+
+| Reynolds | Upstream / Across / Downstream | At the cylinder | Cd | Over D-C | Steps, run |
+|---|---|---|---|---|---|
+| 20 | 5 / 5 / 15 | 0.5 mm | 2.3593 | +15.4% | 267, 6 s |
+| 20 | 5 / 10 / 15 | 0.5 mm | 2.2707 | +11.0% | 323, 9 s |
+| 20 | 5 / 20 / 15 | 0.5 mm | 2.2622 | +10.6% | 346, 17 s |
+| 20 | 20 / 20 / 15 | 0.5 mm | 2.0583 | +0.7% | 381, 29 s |
+| 20 | 20 / 20 / 15 | 0.25 mm | 2.0639 | +0.9% | 425, 37 s |
+| 20 | 40 / 40 / 30 | 0.5 mm | 2.0198 | -1.2% | 557, 169 s |
+| 40 | 5 / 10 / 15 | 0.5 mm | 1.6886 | +10.9% | 491, 12 s |
+| 40 | 20 / 20 / 15 | 0.5 mm | 1.5374 | +1.0% | 387, 30 s |
+| 40 | 40 / 40 / 30 | 0.25 mm | 1.5150 | -0.5% | 388, 145 s |
+
+  It is the inlet 5 diameters upstream that costs 10%: the sides further
+  off alone take off 4% and then nothing; the cells at the cylinder move
+  it 0.3%.
+- **Through time at a Reynolds number of 100** (the same box, 20 / 20 /
+  15, from rest, 0.5 s a sample; the mean over whole eddies of the last
+  40% of the run):
+
+| At the cylinder | Run to | Mean Cd | Force across, half its swing | Strouhal | Run |
+|---|---|---|---|---|---|
+| 0.5 mm | 150 s | 1.341 | 0.349 | 0.1556 | 422 s |
+| 0.25 mm | 110 s | 1.326 | 0.328 | 0.1553 | 565 s |
+
+  Sec 14.14's second-hand ranges are 1.33 to 1.36 for the drag and 0.25
+  to 0.34 for the force across; the Strouhal number is 5% under the
+  0.164 of an open stream, and finer cells at the cylinder do not move
+  it. The eddies travel through the 2 mm cells far off, five across the
+  cylinder's width, where sec 14.13's channel had 1 mm cells all through
+  and 0.166; whether that is the 5% was not measured (1 mm far cells in
+  this box are some million cells).
+
+Tests: `TestFreeStream.test_a_stream_in_a_plane` (the box, its volume
+and faces, the shadow the cylinder's width by its length, the far cells
+the study takes, what is refused);
+`TestOpenFoamCylinder.test_a_cylinders_drag_is_dennis_and_changs` (Re 20
+to 3%, no force across).
+
+Open: the Strouhal number's 5%; cells kept fine along the wake; a flat
+stream's box not three cells thick but one (a mesh extruded from a
+face).

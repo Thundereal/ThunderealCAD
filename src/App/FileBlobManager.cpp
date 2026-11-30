@@ -71,6 +71,7 @@
 #include "DocumentObject.h"
 #include "DocumentParams.h"
 #include "PropertyFile.h"
+#include <Base/Parameter.h>
 
 FC_LOG_LEVEL_INIT("App", true, 2, true)
 
@@ -3691,7 +3692,10 @@ void FileBlobManager::scheduleMaintenance()
         // or of address space for another stack -- leaves the pass due,
         // for the next call to start it.
         try {
-            _worker = std::thread([this]() { workerLoop(); });
+            _worker = std::thread([this]() {
+                ParameterWorkerScope scope("FileBlobManager");
+                workerLoop();
+            });
         }
         catch (const std::system_error& e) {
             static bool told = false;

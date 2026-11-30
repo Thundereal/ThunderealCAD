@@ -49,9 +49,13 @@ include_directories(
 
 set(CMAKE_AUTOMOC ON)
 
+# A QtTest binary each, on the offscreen platform whatever the shell has
+# (QtTestPlatform.cpp: none of these needs a real window or GL; one that does
+# is not built through here)
 function(setup_qt_test)
     foreach(_testname ${ARGN})
-        add_executable(${_testname}_Tests_run ${_testname}.cpp)
+        add_executable(${_testname}_Tests_run ${_testname}.cpp
+            ${CMAKE_SOURCE_DIR}/tests/QtTestPlatform.cpp)
         if(MSVC)
             target_sources(${_testname}_Tests_run PRIVATE
                 ${CMAKE_SOURCE_DIR}/src/Main/res/FreeCAD.manifest)

@@ -3145,7 +3145,37 @@ the resolutions, the Reynolds number; what cannot be);
 5%, settled, the stream in and out over the box's whole face).
 
 Open: a stream off the axes (the box's sides would be part inlet, part
-outlet); the drag coefficient worked out by the study; a cylinder's drag
-and shedding in a free stream (sec 14.11 had it in a channel); a box
-sized from the Reynolds number; the faces of the box not drawn in the
-view (only a cut shows inside).
+outlet); a cylinder's drag and shedding in a free stream (sec 14.11 had
+it in a channel); a box sized from the Reynolds number; the faces of the
+box not drawn in the view (only a cut shows inside).
+
+### 14.21 F2 step 2: a force's coefficient, worked out by the study (2026-11-30)
+
+A force in a free stream is read as its coefficient, the force over half
+the stream's density by its speed squared by an area; sec 14.20's test
+worked it out by hand.
+
+- **The force it is 1 at** (`Solver::Monitor::reference`, N): set by
+  `Study::buildModel` for each force monitor of a study with a free
+  stream, 0 without one. Not in the signature: no run depends on it.
+- **The area**: the monitor's new `Area`, or when 0 the part's as the
+  stream sees it, `Solver::shadowArea` -- the part's triangles laid flat
+  along the stream on a grid 2048 across the shadow's longer side, a
+  square counted when its middle is under any triangle, so that a part
+  behind another, or a hollow, is counted once. The triangles are made
+  for it, 2e-4 of the part's size off its faces: those the cells are made
+  from are a quarter of a cell off, and at 0.5 mm cells would leave some
+  3% of a 10 mm ball's shadow out (by the geometry; not measured). The
+  ball's shadow comes out within 1e-3 of pi r^2 (`TestFreeStream`).
+- **A force across the stream** -- lift -- is over the same area, the one
+  seen along the stream.
+- **Kept and shown**: the file's index keeps `reference` with the monitor
+  when there is one; `getResults` gives the monitor `Reference` and
+  `Coefficients`, one a sample as `Values`; `buildModel` gives
+  `References`; `Frames.monitorsAt` a row of kind `Coefficient` under the
+  force's, and the panel's table shows it. Results kept before have none.
+
+Tests: `FluidModel.theShadowOfASurface` (a cube face on, edge on, corner
+on; one behind another; none); `TestFreeStream.test_a_forces_coefficient_in_a_stream`;
+`TestOpenFoamSphere` (the study's coefficient is the one by hand to 2e-3,
+and the panel's row).

@@ -310,6 +310,9 @@ public:
     /// Force: the wall the force is on, and the way it is taken along
     App::PropertyLinkGlobal Part;
     App::PropertyVector Direction;
+    /// Force, in a free stream: the area its coefficient is taken over; 0:
+    /// the part's as the stream sees it
+    App::PropertyArea Area;
 
     static const char* KindEnums[];
 

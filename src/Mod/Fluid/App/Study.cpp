@@ -1310,9 +1310,28 @@ Solver::Model Study::buildModel() const
                           << " asks the force on " << asked.part->getFullLabel()
                           << ", which is not one of the study's walls");
         }
+        // in a free stream the force's coefficient too: over the area given,
+        // or the part's as the stream sees it -- of pieces far finer than
+        // the cells', which would leave some 3% of a ball's out
+        double reference = 0.0;
+        if (stream) {
+            const Base::Vector3d way = stream->Direction.getValue();
+            double area = asked.source->Area.getValue() * 1.0e-6;  // m^2
+            if (!(area > 0.0)) {
+                const auto k = static_cast<std::size_t>(found);
+                Base::BoundBox3d box = walls[k].shape.getBoundBox();
+                const double size = std::max({box.LengthX(), box.LengthY(), box.LengthZ()});
+                area = Solver::shadowArea(meshOf(walls[k].shape, size * 2.0e-4),
+                                          {way.x, way.y, way.z});
+            }
+            const double speed = stream->Speed.getValue() * 1.0e-3;       // m/s
+            const double density = stream->Density.getValue() * 1.0e9;    // kg/m^3
+            reference = 0.5 * density * speed * speed * area;
+        }
         for (auto& monitor : model.monitors) {
             if (monitor.source == sourceOf(asked.source, getDocument())) {
                 monitor.wall = found;
+                monitor.reference = reference;
             }
         }
     }
@@ -1598,7 +1617,7 @@ Solver::Status Study::start(std::string& why)
     }
     run->index.fed = !steadyRun && !run->model.inlets.empty();
     for (const auto& monitor : run->model.monitors) {
-        run->index.monitors.push_back({monitor.source, monitor.kind});
+        run->index.monitors.push_back({monitor.source, monitor.kind, monitor.reference});
     }
     for (std::size_t wall : moved) {
         run->index.bodies.push_back(run->model.walls[wall].source);
@@ -1882,6 +1901,10 @@ Monitor::Monitor()
                       "A force: the wall of the study the fluid's force is on");
     ADD_PROPERTY_TYPE(Direction, (Base::Vector3d(0.0, 0.0, 1.0)), "Monitor", App::Prop_None,
                       "A force: the way it is taken along, in the document's coordinates");
+    ADD_PROPERTY_TYPE(Area, (0.0), "Monitor", App::Prop_None,
+                      "A force in a free stream: the area its coefficient is taken over -- the "
+                      "force over half the stream's density by its speed squared by this. 0: "
+                      "the part's as the stream sees it");
 }
 
 // ================================ Outlet ===============================

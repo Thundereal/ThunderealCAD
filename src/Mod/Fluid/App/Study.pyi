@@ -21,7 +21,8 @@ class Study(DocumentObject):
     def buildModel(self) -> dict:
         """
         The study as a solver is given it, summed up: Walls and Fluids (how
-        many), Triangles, Monitors, Resolution (m), SpaceMin and SpaceMax (m),
+        many), Triangles, Monitors, References (N, one a monitor: the force
+        a force's coefficient is 1 at in a free stream, else 0), Resolution (m), SpaceMin and SpaceMax (m),
         Gravity (m/s^2), TimeEnd and OutputInterval (s), Signature (str), and
         Bodies: the parts the fluid moves, counted among the Walls, each
         Source, Mass (kg), Centre (m) and Inertia (about the centre, kg m^2:

@@ -175,6 +175,10 @@ struct Monitor
     // vector the force is taken along
     int wall = -1;
     Vec3 direction {0.0, 0.0, 0.0};
+    // Force, in a free stream: the force its coefficient is 1 at, N -- half
+    // the stream's density by its speed squared by the wall's area as the
+    // stream sees it (or the area given). 0: no coefficient.
+    double reference = 0.0;
 };
 
 struct Model
@@ -263,6 +267,11 @@ FluidExport bool anyDriven(const Model& model);
 // What all the fluid of the model is made of: the first volume's, or with
 // none the first inlet's. false when the model has neither.
 FluidExport bool liquidOf(const Model& model, Material& liquid);
+
+// The area of a surface's shadow along a direction, m^2: what a stream
+// that way sees of it, a part behind another counted once. Of points on a
+// grid 2048 across the shadow's longer side.
+FluidExport double shadowArea(const Surface& surface, const Vec3& along);
 
 // An inlet's face: its area (m^2), its middle, and how far its triangles
 // are from one plane square to the inlet's direction -- the sine of the

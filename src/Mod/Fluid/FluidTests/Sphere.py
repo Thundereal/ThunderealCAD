@@ -77,6 +77,12 @@ class Sphere:
         force = {monitor["Object"]: monitor for monitor in results["Monitors"]}[drag]
         found = dragOf(force["Values"][-1], speed)
         self.assertAlmostEqual(found / schillerNaumann(100.0), 1.0, delta=0.05)
+        # the study's own coefficient is that: over the ball's round shadow
+        self.assertAlmostEqual(force["Coefficients"][-1] / found, 1.0, delta=2e-3)
+        self.assertEqual(len(force["Coefficients"]), len(force["Values"]))
+        row = FluidPlayback.Frames(study).monitorsAt(results["Frames"] - 1)[1]
+        self.assertEqual((row[1], row[3]), ("Coefficient", ""))
+        self.assertAlmostEqual(row[2], force["Coefficients"][-1], delta=1e-12)
         # the stream comes in over the box's whole face and leaves so
         into, out = results["Openings"]
         across = (2 * 5 + 1) * DIAMETER * 1e-3

@@ -988,6 +988,25 @@ class TestFreeStream(unittest.TestCase):
         # the Reynolds number is the stream's over the parts' size
         self.assertAlmostEqual(fed["Reynolds"], 998.2 * 0.002 * 0.01 / 1.002e-3, delta=1e-6)
 
+    def test_a_forces_coefficient_in_a_stream(self):
+        """The force a coefficient is 1 at: half the stream's density by its
+        speed squared by the part's area as the stream sees it, or by the
+        area given."""
+        import math
+
+        self.assertEqual(self.study.buildModel()["References"], [])
+        drag = FluidPlayback.addForceMonitor(self.study, self.ball, App.Vector(1, 0, 0))
+        lift = FluidPlayback.addForceMonitor(self.study, self.ball, App.Vector(0, 0, 1))
+        head = 0.5 * 998.2 * 0.002**2
+        seen = math.pi * 0.005**2
+        for reference in self.study.buildModel()["References"]:
+            self.assertAlmostEqual(reference / (head * seen), 1.0, delta=1e-3)
+        drag.Area = App.Units.Quantity(50.0, "mm^2")
+        of, across = self.study.buildModel()["References"]
+        self.assertAlmostEqual(of / (head * 50.0e-6), 1.0, delta=1e-12)
+        self.assertAlmostEqual(across / (head * seen), 1.0, delta=1e-3)
+        self.assertEqual(lift.Area.Value, 0.0)
+
     def test_what_a_free_stream_cannot_be(self):
         self.stream.Direction = App.Vector(1, 1, 0)
         with self.assertRaisesRegex(ValueError, "along x, y or z"):

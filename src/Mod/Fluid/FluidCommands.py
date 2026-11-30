@@ -1340,7 +1340,7 @@ class TaskFluidStudy:
                 )
             self.time.setText(text)
         rows = [
-            (label, "{:.6g} {}".format(value, unit))
+            (label, "{:.6g} {}".format(value, unit).strip())
             for label, _kind, value, unit in self.frames.monitorsAt(index)
         ]
         # an opening: its mean pressure, and what goes through it

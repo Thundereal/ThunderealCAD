@@ -58,6 +58,9 @@ struct ArchivedMonitor
 {
     std::string source;  // as the model names it
     Solver::MonitorKind kind = Solver::MonitorKind::Height;
+    // A force in a free stream: the force its coefficient is 1 at, N
+    // (Solver::Monitor::reference); 0: none
+    double reference = 0.0;
 };
 
 // A face the fluid came in or went out through.

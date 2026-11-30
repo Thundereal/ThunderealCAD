@@ -7,6 +7,7 @@
 
 #ifdef Q_OS_MACOS
 #include "mac/MacGenericBackend.h"
+#include <QGuiApplication>
 #endif
 
 #ifdef Q_OS_LINUX
@@ -34,6 +35,12 @@ std::unique_ptr<PlatformTitleBarBackend> PlatformTitleBarBackend::create()
     if (mode.toLower() == "generic")
         return std::make_unique<GenericTitleBarBackend>();
 #ifdef Q_OS_MACOS
+    // Both macOS backends take the window's winId() for an NSView. Only the
+    // cocoa platform gives one: on another (offscreen, minimal) it is not, and
+    // attach() crashed on it (MacTitleBarBackend::attach, under
+    // QT_QPA_PLATFORM=offscreen). No native window, no native backend.
+    if (QGuiApplication::platformName() != QLatin1String("cocoa"))
+        return std::make_unique<GenericTitleBarBackend>();
     if (mode.toLower() == "mac-generic")
         return std::make_unique<MacGenericBackend>();
 #endif

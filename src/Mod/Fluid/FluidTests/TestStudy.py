@@ -1056,6 +1056,33 @@ class TestFreeStream(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "flat along the way it streams"):
             self.study.buildModel()
 
+    def test_a_streams_wake(self):
+        """Wake: the box the cells stay finer in -- the walls' own, half
+        their size wider all round and so many sizes on downstream, inside
+        the stream's box."""
+        rod = self.doc.addObject("Part::Feature", "Rod")
+        rod.Shape = Part.makeCylinder(5, 4, App.Vector(0, -1, 0), App.Vector(0, 1, 0))
+        self.study.Walls = [rod]
+        self.study.Resolution = 1.0
+        self.assertEqual(self.study.buildModel()["Finer"], [])
+        self.stream.Wake = 3
+        ((low, high, cell),) = self.study.buildModel()["Finer"]
+        for got, wanted in zip(low + high, (-0.010, -0.006, -0.010, 0.035, 0.008, 0.010)):
+            self.assertAlmostEqual(got, wanted, places=9)
+        self.assertAlmostEqual(cell, 0.002, places=12)
+        # of a flow in a plane all the box's thickness, and no more
+        self.stream.Flat = "Y"
+        self.stream.WakeCell = 0.5
+        ((low, high, cell),) = self.study.buildModel()["Finer"]
+        for got, wanted in zip(low + high, (-0.010, -0.001, -0.010, 0.035, 0.003, 0.010)):
+            self.assertAlmostEqual(got, wanted, places=9)
+        self.assertAlmostEqual(cell, 0.0005, places=12)
+        # downstream is the way it streams
+        self.stream.Direction = App.Vector(0, 0, -1)
+        ((low, high, cell),) = self.study.buildModel()["Finer"]
+        for got, wanted in zip(low + high, (-0.010, -0.001, -0.035, 0.010, 0.003, 0.010)):
+            self.assertAlmostEqual(got, wanted, places=9)
+
     def test_what_a_free_stream_cannot_be(self):
         self.stream.Direction = App.Vector(1, 1, 0)
         with self.assertRaisesRegex(ValueError, "along x, y or z"):

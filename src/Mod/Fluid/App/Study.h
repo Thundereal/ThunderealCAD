@@ -262,6 +262,11 @@ public:
     App::PropertyFloat Downstream;
     App::PropertyFloat Across;
     App::PropertyLength FarCell;
+    /// How far downstream of the walls the cells stay finer than far from
+    /// them, in the walls' size (0: no further than the walls' own cells
+    /// reach), and how large those cells are (0: twice the resolution)
+    App::PropertyFloat Wake;
+    App::PropertyLength WakeCell;
     /// A flow in a plane: the axis the box is only as thick along as the
     /// walls are
     App::PropertyEnumeration Flat;

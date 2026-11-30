@@ -25,6 +25,8 @@ struct Section
     std::vector<std::int32_t> triangles;
     std::vector<float> velocities;  // m/s, x y z a point
     std::vector<float> pressures;   // Pa, one a point
+    // K, one a point: of a frame that has the fluid's temperature inside
+    std::vector<float> temperatures;
     // Where on the grid each point is: two a point, how many steps along
     // the plane's two axes. To take every few of them, as for arrows.
     std::vector<std::int32_t> grid;

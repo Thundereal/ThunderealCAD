@@ -23,9 +23,12 @@ using V3 = std::array<double, 3>;
 class Cubes
 {
 public:
-    Cubes(const std::vector<float>& inside, double side)
+    // 'extra', when given: one more value a cell, as the rows are -- the
+    // temperature of a run that followed the fluid's heat
+    Cubes(const std::vector<float>& inside, double side, const std::vector<float>* extra = nullptr)
         : inside(inside)
         , side(side)
+        , extra(extra && extra->size() * 7 == inside.size() ? extra : nullptr)
     {
         const std::size_t count = inside.size() / 7;
         cells.reserve(count);
@@ -86,6 +89,13 @@ private:
 
     const std::vector<float>& inside;
     double side;
+    const std::vector<float>* extra;
+
+    // a cell's values: its velocity, its pressure, and the extra one
+    double has(std::size_t c, std::size_t k) const
+    {
+        return k < 4 ? inside[c * 7 + 3 + k] : (extra ? (*extra)[c] : 0.0);
+    }
 
 public:
     // The flow at a point: its velocity (m/s) and its pressure (Pa), of
@@ -96,18 +106,36 @@ public:
     // wall. With too few cells for a fit, their mean by nearness; with none
     // that near, the nearest in the cubes about. false when no cell is in
     // the cubes about the point: it is out of the fluid.
-    bool valueAt(const V3& where, std::array<double, 4>& value, int* used = nullptr) const
+    // 'fifth', when asked, is the cells' extra value there, had the same way.
+    bool valueAt(const V3& where,
+                 std::array<double, 4>& value,
+                 int* used = nullptr,
+                 double* fifth = nullptr) const
+    {
+        std::array<double, 5> all {};
+        if (!allAt(where, all, used)) {
+            return false;
+        }
+        std::copy(all.begin(), all.begin() + 4, value.begin());
+        if (fifth) {
+            *fifth = all[4];
+        }
+        return true;
+    }
+
+private:
+    bool allAt(const V3& where, std::array<double, 5>& value, int* used) const
     {
         // one side and a half: some fourteen cells of a mesh of that side,
         // where one side has four, too few to fit a plane through
         const double span = 1.5 * side;
         double weights = 0.0;
-        std::array<double, 4> sum {};
+        std::array<double, 5> sum {};
         // the fit's sums: over (1, dx, dy, dz), the offsets in sides
         std::array<std::array<double, 4>, 4> normal {};
-        std::array<std::array<double, 4>, 4> right {};  // a row a value
-        std::array<double, 4> least {};
-        std::array<double, 4> most {};
+        std::array<std::array<double, 4>, 5> right {};  // a row a value
+        std::array<double, 5> least {};
+        std::array<double, 5> most {};
         least.fill(std::numeric_limits<double>::max());
         most.fill(std::numeric_limits<double>::lowest());
         double nearest = std::numeric_limits<double>::max();
@@ -141,13 +169,13 @@ public:
                         normal[i][j] += weight * term[i] * term[j];
                     }
                 }
-                for (std::size_t k = 0; k < 4; ++k) {
-                    const double has = inside[c * 7 + 3 + k];
-                    sum[k] += weight * has;
-                    least[k] = std::min(least[k], has);
-                    most[k] = std::max(most[k], has);
+                for (std::size_t k = 0; k < 5; ++k) {
+                    const double held = has(c, k);
+                    sum[k] += weight * held;
+                    least[k] = std::min(least[k], held);
+                    most[k] = std::max(most[k], held);
                     for (std::size_t i = 0; i < 4; ++i) {
-                        right[k][i] += weight * term[i] * has;
+                        right[k][i] += weight * term[i] * held;
                     }
                 }
             }
@@ -156,12 +184,12 @@ public:
             return false;
         }
         if (on || !(weights > 0.0)) {
-            for (std::size_t k = 0; k < 4; ++k) {
-                value[k] = inside[nearestCell * 7 + 3 + k];
+            for (std::size_t k = 0; k < 5; ++k) {
+                value[k] = has(nearestCell, k);
             }
             return true;
         }
-        for (std::size_t k = 0; k < 4; ++k) {
+        for (std::size_t k = 0; k < 5; ++k) {
             value[k] = sum[k] / weights;
         }
         // The fit, by elimination; cells all in one plane, or too few, have
@@ -190,7 +218,7 @@ public:
                 }
             }
         }
-        for (std::size_t k = 0; k < 4; ++k) {
+        for (std::size_t k = 0; k < 5; ++k) {
             // only the first unknown is asked: the value at the point
             std::array<double, 4> solved {};
             for (std::size_t back = 4; back-- > 0;) {
@@ -216,27 +244,30 @@ private:
 class CellLookup
 {
 public:
-    CellLookup(const std::vector<float>& inside, double reach, double farReach)
-        : fine(inside, reach)
+    CellLookup(const std::vector<float>& inside,
+               double reach,
+               double farReach,
+               const std::vector<float>* extra = nullptr)
+        : fine(inside, reach, extra)
     {
         if (farReach > reach) {
-            far = std::make_unique<Cubes>(inside, farReach);
+            far = std::make_unique<Cubes>(inside, farReach, extra);
         }
     }
 
     // Of the walls' cells where four or more are near -- among them; else
     // of the far cells: one far cell's centre within the walls' reach is no
     // cut through the far cells, and would show as a square of its own
-    bool valueAt(const V3& where, std::array<double, 4>& value) const
+    bool valueAt(const V3& where, std::array<double, 4>& value, double* fifth = nullptr) const
     {
         if (!far) {
-            return fine.valueAt(where, value);
+            return fine.valueAt(where, value, nullptr, fifth);
         }
         int used = 0;
-        if (fine.valueAt(where, value, &used) && used >= 4) {
+        if (fine.valueAt(where, value, &used, fifth) && used >= 4) {
             return true;
         }
-        return far->valueAt(where, value);
+        return far->valueAt(where, value, nullptr, fifth);
     }
 
 private:

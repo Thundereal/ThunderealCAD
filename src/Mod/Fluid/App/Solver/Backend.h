@@ -92,6 +92,11 @@ struct Frame
     std::vector<Vec3> centres;
     std::vector<Vec3> velocities;
     std::vector<double> pressures;
+    // Fields, of a run that follows the fluid's heat: the temperature at
+    // each point of the faces, K, and of the frames that have the fluid
+    // inside at each cell's centre.
+    std::vector<double> temperatures;
+    std::vector<double> heats;
     // Of a steady flow with its eddies modelled, its last frame: how far
     // the first cell at a wall is from it in the wall's own units (y+), the
     // least, the most and the mean over the walls. Zeros when not known.

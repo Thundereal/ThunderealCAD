@@ -30,6 +30,12 @@
 //   frames/000000.triangles.npy   (triangles, 3) int32: a surface's frames
 //   frames/000000.values.npy      (points,) float32, Pa: the pressure at
 //                                 each point, of a frame of fields
+//   frames/000000.temperatures.npy (points,) float32, K: the temperature
+//                                 at each point, of a frame of fields of a
+//                                 run that followed the fluid's heat
+//   frames/000000.heat.npy        (cells,) float32, K: the temperature of
+//                                 each cell of the fluid inside, of such a
+//                                 run's frames that have it
 //   frames/000000.inside.npy      (cells, 7) float32: the fluid inside, of
 //                                 the frames that have it -- a steady
 //                                 flow's last: each cell's centre, mm, its
@@ -94,6 +100,9 @@ struct ResultsIndex
     bool steady = false;
     // Whether it settled before the steps it was given were up.
     bool settled = false;
+    // Whether the run followed the fluid's heat: its frames have the
+    // temperature on the faces and inside, its openings theirs.
+    bool heat = false;
     std::vector<ArchivedOpening> openings;  // the inlets, then the outlets
     std::vector<double> flows;  // frames x openings x 2, as openings.npy
     // frames x openings, as openingTemperatures.npy; none of a run that
@@ -174,6 +183,10 @@ struct ArchivedFrame
     // its velocity, m/s, and its pressure, Pa. In the file the centres are
     // kept once for the frames that share them.
     std::vector<float> inside;
+    // of a run that followed the fluid's heat: the temperature a point of
+    // the faces, K, and one a cell of the fluid inside when the frame has it
+    std::vector<float> temperatures;
+    std::vector<float> insideTemperatures;
     // the moved walls, in the index's order; the translation in mm
     std::vector<Solver::Motion> bodies;
 };

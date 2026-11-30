@@ -162,7 +162,12 @@ Section Fluid::cut(const ArchivedFrame& frame,
             crossings[at].push_back(piece.from[0] + along * (piece.to[0] - piece.from[0]));
         }
     }
-    const CellLookup cubes(frame.inside, reach, farReach);
+    // the temperature by the same cells, of a frame that has it
+    const bool heated = frame.insideTemperatures.size() * 7 == frame.inside.size();
+    const CellLookup cubes(frame.inside,
+                           reach,
+                           farReach,
+                           heated ? &frame.insideTemperatures : nullptr);
     std::vector<std::int32_t> placed(countA * countB, -1);
     for (std::size_t j = 0; j < countB; ++j) {
         auto& row = crossings[j];
@@ -180,7 +185,8 @@ Section Fluid::cut(const ArchivedFrame& frame,
                           added(scaled(u, static_cast<double>(i) * step),
                                 scaled(v, static_cast<double>(firstB + static_cast<long>(j)) * step)));
                 std::array<double, 4> value {};
-                if (!cubes.valueAt(where, value)) {
+                double warmth = 0.0;
+                if (!cubes.valueAt(where, value, heated ? &warmth : nullptr)) {
                     continue;  // no cell near: the faces close in more than the cells fill
                 }
                 placed[j * countA + at] = static_cast<std::int32_t>(section.pressures.size());
@@ -191,6 +197,9 @@ Section Fluid::cut(const ArchivedFrame& frame,
                     section.velocities.push_back(static_cast<float>(value[k4]));
                 }
                 section.pressures.push_back(static_cast<float>(value[3]));
+                if (heated) {
+                    section.temperatures.push_back(static_cast<float>(warmth));
+                }
                 section.grid.push_back(static_cast<std::int32_t>(i));
                 section.grid.push_back(
                     static_cast<std::int32_t>(firstB + static_cast<long>(j)));

@@ -242,8 +242,9 @@ public:
 /// The fluid streaming past the study's walls from far off
 /// (docs/FluidSimulation.md sec 14.20): the study makes a box around them,
 /// the stream coming in at the box's face upstream at Speed along
-/// Direction -- one of the axes -- leaving at the face downstream, and
-/// sliding along its sides. Upstream, Downstream and Across are how far the
+/// Direction, leaving at the face downstream, and sliding along its sides;
+/// leaning across an axis, it comes in by the face on that side too and
+/// leaves by the one opposite (sec 14.25). Upstream, Downstream and Across are how far the
 /// box reaches from the walls, in the walls' size; FarCell how large the
 /// cells far from them are (0: eight times the resolution). A child of a
 /// Study of a fluid that fills its space, which then has no other openings.

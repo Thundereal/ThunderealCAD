@@ -1634,8 +1634,9 @@ def addOutlet(study, part, face):
 
 def addFreeStream(study, speed, direction=None, flat="No"):
     """The fluid streaming past the study's walls from far off, at that
-    speed (mm/s) along direction (one of the axes; x by default): the study
-    makes the box around them (docs/FluidSimulation.md sec 14.20). 'flat',
+    speed (mm/s) along direction (x by default; it may lean across the axes,
+    sec 14.25): the study makes the box around them
+    (docs/FluidSimulation.md sec 14.20). 'flat',
     'X', 'Y' or 'Z': a flow in a plane, the box as thick as the walls along
     that axis, and reaching 20 of their sizes upstream and to the sides
     rather than 5: a flow in a plane feels its box from further (sec

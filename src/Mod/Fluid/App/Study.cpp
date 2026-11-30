@@ -711,6 +711,9 @@ Solver::Model Study::buildModel() const
         Part::TopoShape face;
         Solver::Inlet given;
         bool reversed = false;
+        // when it has a length, the way the fluid comes in, not square to
+        // the face: a free stream's that leans across its box
+        Base::Vector3d way {0.0, 0.0, 0.0};
     };
     std::vector<Fed> inlets;
     struct Let
@@ -729,7 +732,7 @@ Solver::Model Study::buildModel() const
     // a fluid streaming past the walls: the box the study makes about
     // them, its sides the fluid slides along, and the walls' smallest side
     const FreeStream* stream = nullptr;
-    Base::BoundBox3d streamWake;  // where the cells stay finer downstream, mm
+    std::vector<Base::BoundBox3d> streamWake;  // where the cells stay finer downstream, mm
     std::vector<TopoDS_Shape> streamSides;
     double streamSmallest = 0.0;
     double streamThickness = 0.0;  // of a flat one: the walls' along that axis, mm
@@ -960,17 +963,22 @@ Solver::Model Study::buildModel() const
             FC_THROWM(Base::ValueError, stream->getFullLabel() << " has no direction");
         }
         way.Normalize();
-        int axis = -1;
-        for (int i = 0; i < 3; ++i) {
-            if (std::abs(way[i]) > 1.0 - 1.0e-9) {
+        // the axis it streams along most: the box reaches up and down the
+        // stream along that one. Leaning across another, the stream comes
+        // in by the box's face on that side too and leaves by the one
+        // opposite (docs/FluidSimulation.md sec 14.25)
+        int axis = 0;
+        for (int i = 1; i < 3; ++i) {
+            if (std::abs(way[i]) > std::abs(way[axis]) + 1.0e-9) {
                 axis = i;
             }
         }
-        if (axis < 0) {
-            FC_THROWM(Base::ValueError,
-                      stream->getFullLabel() << " streams along x, y or z only: the box it "
-                                                "makes has its faces square to the stream");
+        for (int i = 0; i < 3; ++i) {
+            if (std::abs(way[i]) < 1.0e-9) {
+                way[i] = 0.0;
+            }
         }
+        way.Normalize();
         if (!(stream->Speed.getValue() > 0.0)) {
             FC_THROWM(Base::ValueError,
                       stream->getFullLabel() << " has no speed: the fluid streams at more "
@@ -988,7 +996,7 @@ Solver::Model Study::buildModel() const
         // a flow in a plane: the box as thick as the walls along that axis
         // and no thicker, and the walls' size theirs in the plane
         const int flat = static_cast<int>(stream->Flat.getValue()) - 1;
-        if (flat == axis) {
+        if (flat >= 0 && way[flat] != 0.0) {
             FC_THROWM(Base::ValueError,
                       stream->getFullLabel() << " is flat along the way it streams: the plane "
                                                 "of the flow holds the stream");
@@ -1033,7 +1041,24 @@ Solver::Model Study::buildModel() const
                 from[i] = std::max(from[i], lo[i]);
                 to[i] = std::min(to[i], hi[i]);
             }
-            streamWake = Base::BoundBox3d(from[0], from[1], from[2], to[0], to[1], to[2]);
+            streamWake.emplace_back(from[0], from[1], from[2], to[0], to[1], to[2]);
+            if (std::abs(way[axis]) < 1.0 - 1.0e-9) {
+                // leaning: the walls' own box and half a size about it, a
+                // size further down the stream each time
+                streamWake.clear();
+                for (int k = 0; k <= static_cast<int>(std::ceil(stream->Wake.getValue())); ++k) {
+                    const double along = std::min<double>(k, stream->Wake.getValue()) * size;
+                    double a[3] = {past.MinX, past.MinY, past.MinZ};
+                    double b[3] = {past.MaxX, past.MaxY, past.MaxZ};
+                    for (int i = 0; i < 3; ++i) {
+                        a[i] = std::max(a[i] - 0.5 * size + along * way[i], lo[i]);
+                        b[i] = std::min(b[i] + 0.5 * size + along * way[i], hi[i]);
+                    }
+                    if (a[0] < b[0] && a[1] < b[1] && a[2] < b[2]) {
+                        streamWake.emplace_back(a[0], a[1], a[2], b[0], b[1], b[2]);
+                    }
+                }
+            }
         }
         // the box as the inside of a shell a tenth of the walls' size thick:
         // a wall like any other, its inner faces the openings and the sides
@@ -1051,10 +1076,11 @@ Solver::Model Study::buildModel() const
         const Part::TopoShape shell(hollow.Shape());
         walls.push_back({stream, shell, {}});
         space.Add(shell.getBoundBox());
-        const double upstream = forward ? lo[axis] : hi[axis];
-        const double downstream = forward ? hi[axis] : lo[axis];
-        Part::TopoShape in;
-        Part::TopoShape out;
+        // the box's inner faces: the stream comes in by those it goes
+        // into, leaves by those opposite, and slides along the rest. The
+        // faces across the axis it streams along most come first
+        std::vector<Part::TopoShape> in(3);
+        std::vector<Part::TopoShape> out(3);
         for (TopExp_Explorer each(shell.getShape(), TopAbs_FACE); each.More(); each.Next()) {
             Bnd_Box box;
             BRepBndLib::AddOptimal(each.Current(), box, false, false);
@@ -1068,28 +1094,43 @@ Solver::Model Study::buildModel() const
             if (!within) {
                 continue;
             }
-            const bool across = std::abs(b[3 + axis] - b[axis]) < 1.0e-9;
-            if (across && std::abs(b[axis] - upstream) < 1.0e-9) {
-                in = Part::TopoShape(each.Current());
+            bool taken = false;
+            for (int i = 0; i < 3 && !taken; ++i) {
+                if (way[i] == 0.0 || std::abs(b[3 + i] - b[i]) > 1.0e-9) {
+                    continue;
+                }
+                const bool low = std::abs(b[i] - lo[i]) < 1.0e-9;
+                ((way[i] > 0.0) == low ? in : out)[static_cast<std::size_t>(i)] =
+                    Part::TopoShape(each.Current());
+                taken = true;
             }
-            else if (across && std::abs(b[axis] - downstream) < 1.0e-9) {
-                out = Part::TopoShape(each.Current());
-            }
-            else {
+            if (!taken) {
                 streamSides.push_back(each.Current());
             }
-        }
-        if (in.isNull() || out.isNull() || streamSides.size() != 4) {
-            FC_THROWM(Base::RuntimeError,
-                      stream->getFullLabel() << "'s box has not the faces it was made with");
         }
         Solver::Inlet given;
         given.speed = stream->Speed.getValue() * 1.0e-3;  // m/s
         given.material = {stream->Density.getValue() * 1.0e9,
                           stream->Viscosity.getValue() * 1.0e3};
         given.length = size * 1.0e-3;
-        inlets.push_back({stream, in, given, false});
-        outlets.push_back({stream, out, 0.0});
+        std::size_t open = 0;
+        for (int k = 0; k < 3; ++k) {
+            const auto i = static_cast<std::size_t>((axis + k) % 3);
+            if (way[static_cast<int>(i)] == 0.0) {
+                continue;
+            }
+            if (in[i].isNull() || out[i].isNull()) {
+                FC_THROWM(Base::RuntimeError,
+                          stream->getFullLabel() << "'s box has not the faces it was made with");
+            }
+            inlets.push_back({stream, in[i], given, false, way});
+            outlets.push_back({stream, out[i], 0.0});
+            ++open;
+        }
+        if (streamSides.size() + 2 * open != 6) {
+            FC_THROWM(Base::RuntimeError,
+                      stream->getFullLabel() << "'s box has not the faces it was made with");
+        }
     }
     if (steady) {
         if (inlets.empty() && moving.empty()) {
@@ -1346,13 +1387,11 @@ Solver::Model Study::buildModel() const
             }
         }
         model.farResolution = (far > 0.0 ? far : 8.0 * resolution) * 1.0e-3;
-        if (streamWake.IsValid()) {
+        for (const auto& box : streamWake) {
             const double cell = stream->WakeCell.getValue();
             Solver::Model::Finer wake;
-            wake.min = {streamWake.MinX * 1.0e-3, streamWake.MinY * 1.0e-3,
-                        streamWake.MinZ * 1.0e-3};
-            wake.max = {streamWake.MaxX * 1.0e-3, streamWake.MaxY * 1.0e-3,
-                        streamWake.MaxZ * 1.0e-3};
+            wake.min = {box.MinX * 1.0e-3, box.MinY * 1.0e-3, box.MinZ * 1.0e-3};
+            wake.max = {box.MaxX * 1.0e-3, box.MaxY * 1.0e-3, box.MaxZ * 1.0e-3};
             wake.resolution = (cell > 0.0 ? cell : 2.0 * resolution) * 1.0e-3;
             model.finer.push_back(wake);
         }
@@ -1451,6 +1490,9 @@ Solver::Model Study::buildModel() const
             FC_THROWM(Base::ValueError,
                       fed.source->getFullLabel() << "'s face is not flat: the fluid comes "
                                                     "in through a flat face, square to it");
+        }
+        if (fed.way.Length() > 0.0) {
+            inlet.direction = {fed.way.x, fed.way.y, fed.way.z};
         }
         model.inlets.push_back(inlet);
     }
@@ -2000,7 +2042,9 @@ const char* FreeStream::FlatEnums[] = {"No", "X", "Y", "Z", nullptr};
 FreeStream::FreeStream()
 {
     ADD_PROPERTY_TYPE(Direction, (Base::Vector3d(1.0, 0.0, 0.0)), "FreeStream", App::Prop_None,
-                      "Which way the fluid streams: along x, y or z, either way");
+                      "Which way the fluid streams. The box reaches up and down the stream along "
+                      "the axis it follows most; where it leans across another, it comes in by "
+                      "the box's face on that side too");
     ADD_PROPERTY_TYPE(Speed, (0.0), "FreeStream", App::Prop_None,
                       "How fast the fluid streams, far from the walls");
     ADD_PROPERTY_TYPE(Density, (998.2e-9), "FreeStream", App::Prop_None, "The fluid's density");

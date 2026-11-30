@@ -33,6 +33,7 @@ import Part
 import Sketcher
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6.QtTest import QTest
+import shiboken6
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -176,10 +177,9 @@ def tree_menu(doc, obj):
     """What right-clicking obj in the tree offers."""
     captured = []
     # The grab's own retries, and whether it has finished (found the menu or
-    # given up): this call waits on that, not on a fixed number of event
-    # rounds -- a menu shown without exec() let sendEvent() return before the
-    # first grab, and the call returned nothing (a flake on three boxes,
-    # 2026-11-30). The count is this call's own, not a shared default.
+    # given up): the call waits on that whether the tree shows its menu with
+    # exec() or not. The count is this call's own -- it was a mutable default,
+    # shared by every call.
     tries = [0]
     finished = [False]
 
@@ -195,19 +195,38 @@ def tree_menu(doc, obj):
         else:
             finished[0] = True
 
+    def same(a, b):
+        return (a is not None and b is not None
+                and shiboken6.getCppPointer(a)[0] == shiboken6.getCppPointer(b)[0])
+
+    # The point clicked is taken when the tree has the object's own row under
+    # it, and found again until it does: under load the tree lays its rows out
+    # after the item was looked up, and a click computed from a stale rect
+    # landed on no row at all -- the tree's menu without the object's entries,
+    # and "an active Part's item is a checked 'Active object'" failed (three
+    # boxes, 2026-11-30; on Windows the menu captured then had no object entry).
     tree = tree_widget()
     select(doc, obj)
-    item = find_item(tree, obj.Label)
-    if item is None:
-        for o in obj.InList:
-            p = find_item(tree, o.Label)
-            if p:
-                tree.expandItem(p)
-        events()
+    pos = None
+    for _ in range(100):  # about 2 s
         item = find_item(tree, obj.Label)
-    tree.scrollToItem(item)
-    events()
-    pos = tree.visualItemRect(item).center()
+        if item is None:
+            for o in obj.InList:
+                p = find_item(tree, o.Label)
+                if p:
+                    tree.expandItem(p)
+        else:
+            tree.scrollToItem(item)
+            events()
+            item = find_item(tree, obj.Label)
+            rect = tree.visualItemRect(item) if item is not None else QtCore.QRect()
+            if rect.isValid() and same(tree.itemAt(rect.center()), item):
+                pos = rect.center()
+                break
+        settle(20)
+    if pos is None:
+        note("NOTE no row of the tree stayed under %s" % obj.Label)
+        return captured
     QtCore.QTimer.singleShot(100, grab)
     ev = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, pos,
                                  tree.viewport().mapToGlobal(pos))
@@ -241,7 +260,8 @@ def test_context_menus():
     entries = tree_menu(doc, part)
     act = [e for e in entries if e[0] in ("Active object", "Toggle active part")]
     check("an active Part's item is a checked 'Active object'",
-          act == [("Active object", True, True)], act)
+          act == [("Active object", True, True)],
+          act or ("the menu: %s" % [e[0] for e in entries] if entries else "no menu captured"))
     close_all()
 
 

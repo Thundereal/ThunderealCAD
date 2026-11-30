@@ -26,8 +26,17 @@ import os
 
 # A parameter read on a projection's worker throws in these tests, rather than
 # being only logged (Base ParameterWorkerScope): such a read crashed in Xerces,
-# and the suite keeps the property once it holds
-os.environ.setdefault("FC_PARAM_WORKER_STRICT", "TechDraw,ThreadPool")
+# and the suite keeps the property once it holds. The two launchers JOIN the
+# list, whoever set it first: under -t 0 one process imports every module's
+# tests, and another module's (Fluid's "FluidRun") may have named its own
+# before this one. Left alone: "1" (every launcher strict already) and a
+# variable set empty (strictness turned off by hand).
+_strict = os.environ.get("FC_PARAM_WORKER_STRICT")
+if _strict is None or _strict not in ("", "1"):
+    _names = [n for n in (_strict or "").split(",") if n]
+    os.environ["FC_PARAM_WORKER_STRICT"] = ",".join(
+        _names + [n for n in ("TechDraw", "ThreadPool") if n not in _names]
+    )
 from TDTest.DrawHatchTest import DrawHatchTest  # noqa: F401
 from TDTest.ReferenceCentreTest import ReferenceCentreTest  # noqa: F401
 from TDTest.DrawViewAnnotationTest import DrawViewAnnotationTest  # noqa: F401

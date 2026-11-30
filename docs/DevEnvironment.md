@@ -187,6 +187,15 @@ in 3.13 still needs a test run on 3.13, and none has been made.
   gives, see [Bringing up a fresh box](#bringing-up-a-fresh-box). The Qt/boost/vtk trio deliberately tracks the stack
   conda-forge builds smesh and FreeCAD against -- see the FEM section for why
   they cannot be chosen independently.
+- **Every `std::condition_variable::wait_for` here is timed by the wall clock
+  underneath** (2026-11-30): the conda toolchain's libstdc++ is built without
+  `pthread_cond_clockwait` (`bits/c++config.h` undefines
+  `_GLIBCXX_USE_PTHREAD_COND_CLOCKWAIT`; its sysroot's glibc predates the call),
+  so a steady deadline is turned into a `CLOCK_REALTIME` one for
+  `pthread_cond_timedwait`. A timeout can therefore come late by the size of a
+  backward step of the clock (an NTP correction, a VM resumed); a notify still
+  wakes it at once, and nothing spins. The clock step tests' shim moves such
+  deadlines with the clock it steps (`tests/gui/clock-step-shim.c`).
 - **Wrapper script**: `~/works/sw/fcad/.conda/run.sh` — activates the env and strips
   `-O2`/`-DNDEBUG` from conda's release-tuned `CFLAGS/CXXFLAGS` (they would silently turn
   `CMAKE_BUILD_TYPE=Debug` into optimized-debug) while keeping the rest — the

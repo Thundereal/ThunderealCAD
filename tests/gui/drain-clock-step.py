@@ -254,6 +254,17 @@ def finish():
 
 def build():
     try:
+        # A service helper waiting out its idle time while the loads run, on
+        # purpose: kept at none, every helper is "one past those kept" and sits
+        # in std::condition_variable::wait_for (ServiceWorkers.cpp, Service::run),
+        # which this toolchain's libstdc++ times by the time of day. That wait
+        # is what read the stepped clock a million times before the shim moved
+        # its deadline too, in the runs where a helper was there to wait: 3 of
+        # 10 with none kept, fewer with the default two. The shim's own test
+        # (clock-step-shim-waits.cpp) makes that wait every time
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Workers").SetInt(
+            "ServiceWorkersKept", 0
+        )
         if not sys.platform.startswith("linux"):
             # registered on Linux only (tests/gui/CMakeLists.txt): no other
             # loader takes LD_PRELOAD, so a run elsewhere says why it claims nothing

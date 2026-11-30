@@ -1689,6 +1689,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set_target_properties(FCClockStepShim PROPERTIES
         PREFIX "" C_VISIBILITY_PRESET default
         LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests/gui")
+    # The shim itself: a wait by the time of day keeps its length under a
+    # stepping clock, and does not turn into a poll (clock-step-shim-waits.cpp)
+    find_package(Threads REQUIRED)
+    add_executable(FCClockStepShimWaits clock-step-shim-waits.cpp)
+    target_link_libraries(FCClockStepShimWaits PRIVATE ${CMAKE_DL_LIBS} Threads::Threads)
+    set_target_properties(FCClockStepShimWaits PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/tests/gui")
+    add_test(NAME ClockStepShimWaits_tests_run COMMAND FCClockStepShimWaits)
+    set_property(TEST ClockStepShimWaits_tests_run PROPERTY ENVIRONMENT
+        "LD_PRELOAD=$<TARGET_FILE:FCClockStepShim>")
+    set_property(TEST ClockStepShimWaits_tests_run PROPERTY FAIL_REGULAR_EXPRESSION "^FAIL")
+
     fc_add_gui_test(GuiClockStep_tests_run clock-step.py --timeout 180)
     set_property(TEST GuiClockStep_tests_run APPEND PROPERTY ENVIRONMENT
         "FC_CLOCK_SHIM=$<TARGET_FILE:FCClockStepShim>"

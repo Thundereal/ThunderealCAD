@@ -731,6 +731,7 @@ Solver::Model Study::buildModel() const
     const FreeStream* stream = nullptr;
     std::vector<TopoDS_Shape> streamSides;
     double streamSmallest = 0.0;
+    double streamThickness = 0.0;  // of a flat one: the walls' along that axis, mm
     // one fluid filling the space inside the walls: settled, or through time
     const bool steady = Analysis.getValue() != 0;
     model.analysis = analysisOf(Analysis.getValue());
@@ -983,13 +984,36 @@ Solver::Model Study::buildModel() const
                       stream->getFullLabel() << " has nothing to stream past: the study has no "
                                                 "walls");
         }
-        const double size =
-            std::max({past.LengthX(), past.LengthY(), past.LengthZ()});
-        streamSmallest = std::min({past.LengthX(), past.LengthY(), past.LengthZ()});
+        // a flow in a plane: the box as thick as the walls along that axis
+        // and no thicker, and the walls' size theirs in the plane
+        const int flat = static_cast<int>(stream->Flat.getValue()) - 1;
+        if (flat == axis) {
+            FC_THROWM(Base::ValueError,
+                      stream->getFullLabel() << " is flat along the way it streams: the plane "
+                                                "of the flow holds the stream");
+        }
+        const double lengths[3] = {past.LengthX(), past.LengthY(), past.LengthZ()};
+        double size = 0.0;
+        streamSmallest = std::numeric_limits<double>::max();
+        for (int i = 0; i < 3; ++i) {
+            if (i != flat) {
+                size = std::max(size, lengths[i]);
+                streamSmallest = std::min(streamSmallest, lengths[i]);
+            }
+        }
+        if (flat >= 0 && !(lengths[flat] > 0.0)) {
+            FC_THROWM(Base::ValueError,
+                      stream->getFullLabel() << "'s walls have no thickness along the axis it "
+                                                "is flat along");
+        }
+        streamThickness = flat >= 0 ? lengths[flat] : 0.0;
         const bool forward = way[axis] > 0.0;
         double lo[3] = {past.MinX, past.MinY, past.MinZ};
         double hi[3] = {past.MaxX, past.MaxY, past.MaxZ};
         for (int i = 0; i < 3; ++i) {
+            if (i == flat) {
+                continue;
+            }
             const double before = i == axis ? stream->Upstream.getValue() : stream->Across.getValue();
             const double after = i == axis ? stream->Downstream.getValue() : stream->Across.getValue();
             lo[i] -= size * (i == axis && !forward ? after : before);
@@ -1282,7 +1306,29 @@ Solver::Model Study::buildModel() const
     }
     model.resolution = resolution * 1.0e-3;
     if (stream) {
-        const double far = stream->FarCell.getValue();
+        double far = stream->FarCell.getValue();
+        if (streamThickness > 0.0) {
+            // a flow in a plane: the box has to be three far cells thick --
+            // of the cells the box's faces cut the mesher keeps those whose
+            // centres are inside, and with fewer it is left one layer, whose
+            // every cell has all its corners on the box's faces and is cut
+            // off (docs/FluidSimulation.md sec 14.22). Left to the study,
+            // the far cells are as large as that lets them be, up to eight
+            // of the resolution
+            if (!(far > 0.0)) {
+                far = 8.0 * resolution;
+                while (far > resolution * 1.5 && streamThickness < 2.5 * far) {
+                    far *= 0.5;
+                }
+            }
+            if (streamThickness < 2.5 * far) {
+                FC_THROWM(Base::ValueError,
+                          stream->getFullLabel()
+                              << " is flat, and its walls are " << streamThickness
+                              << " mm thick: under three of the cells far from them, " << far
+                              << " mm");
+            }
+        }
         model.farResolution = (far > 0.0 ? far : 8.0 * resolution) * 1.0e-3;
     }
     const double accuracy = std::max(resolution * 0.25, 1.0e-3);
@@ -1923,6 +1969,8 @@ Outlet::Outlet()
 
 PROPERTY_SOURCE(Fluid::FreeStream, App::DocumentObject)
 
+const char* FreeStream::FlatEnums[] = {"No", "X", "Y", "Z", nullptr};
+
 FreeStream::FreeStream()
 {
     ADD_PROPERTY_TYPE(Direction, (Base::Vector3d(1.0, 0.0, 0.0)), "FreeStream", App::Prop_None,
@@ -1942,6 +1990,11 @@ FreeStream::FreeStream()
     ADD_PROPERTY_TYPE(FarCell, (0.0), "FreeStream", App::Prop_None,
                       "How large the cells far from the walls are; 0: eight times the "
                       "resolution, the walls' cells");
+    ADD_PROPERTY_TYPE(Flat, (0L), "FreeStream", App::Prop_None,
+                      "A flow in a plane, as past a long cylinder: along this axis the box is "
+                      "only as thick as the walls, and the fluid slides along its two faces "
+                      "there. The walls' size is then theirs in the plane");
+    Flat.setEnums(FlatEnums);
 }
 
 // ============================== MovingWall ==============================

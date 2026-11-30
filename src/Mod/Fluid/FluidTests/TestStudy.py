@@ -1007,6 +1007,55 @@ class TestFreeStream(unittest.TestCase):
         self.assertAlmostEqual(across / (head * seen), 1.0, delta=1e-3)
         self.assertEqual(lift.Area.Value, 0.0)
 
+    def test_a_stream_in_a_plane(self):
+        """Flat along y: the box as thick as the cylinder is long, the
+        sizes the cylinder's across, its shadow its width by its length."""
+        import math
+
+        rod = self.doc.addObject("Part::Feature", "Rod")
+        rod.Shape = Part.makeCylinder(5, 4, App.Vector(0, -1, 0), App.Vector(0, 1, 0))
+        self.study.Walls = [rod]
+        self.study.Resolution = 1.0
+        self.stream.Flat = "Y"
+        drag = FluidPlayback.addForceMonitor(self.study, rod, App.Vector(1, 0, 0))
+        model = self.study.buildModel()
+        self.assertAlmostEqual(model["SpaceMin"][1], -0.001, places=9)
+        self.assertAlmostEqual(model["SpaceMax"][1], 0.003, places=9)
+        self.assertAlmostEqual(model["SpaceMin"][0], -0.055, places=9)
+        self.assertAlmostEqual(model["SpaceMax"][0], 0.155, places=9)
+        self.assertAlmostEqual(model["SpaceMin"][2], -0.055, places=9)
+        domain = model["Domain"]
+        box = 0.21 * 0.11 * 0.004
+        self.assertAlmostEqual(
+            domain["Volume"] / (box - math.pi * 0.005**2 * 0.004), 1.0, delta=1e-3
+        )
+        # the four sides, the two flat ones less the cylinder's ends
+        sides = 2 * 0.21 * 0.004 + 2 * (0.21 * 0.11 - math.pi * 0.005**2)
+        self.assertAlmostEqual(domain["Slides"] / sides, 1.0, delta=1e-3)
+        into = domain["Areas"][1]
+        self.assertAlmostEqual(into / (0.11 * 0.004), 1.0, delta=1e-6)
+        head = 0.5 * 998.2 * 0.002**2
+        (reference,) = model["References"]
+        self.assertAlmostEqual(reference / (head * 0.010 * 0.004), 1.0, delta=1e-3)
+        self.assertAlmostEqual(
+            model["Inlets"][0]["Reynolds"], 998.2 * 0.002 * 0.01 / 1.002e-3, delta=1e-6
+        )
+        self.assertEqual(drag.Area.Value, 0.0)
+        # the cells far off: as large as leave the box three thick, up to
+        # eight of the resolution; given larger, refused
+        self.assertAlmostEqual(model["FarResolution"], 0.001, places=12)
+        self.study.Resolution = 0.25
+        self.assertAlmostEqual(self.study.buildModel()["FarResolution"], 0.001, places=12)
+        self.study.Resolution = 0.125
+        self.assertAlmostEqual(self.study.buildModel()["FarResolution"], 0.001, places=12)
+        self.stream.FarCell = 2.0
+        with self.assertRaisesRegex(ValueError, "under three of the cells far"):
+            self.study.buildModel()
+        self.stream.FarCell = 0.0
+        self.stream.Flat = "X"
+        with self.assertRaisesRegex(ValueError, "flat along the way it streams"):
+            self.study.buildModel()
+
     def test_what_a_free_stream_cannot_be(self):
         self.stream.Direction = App.Vector(1, 1, 0)
         with self.assertRaisesRegex(ValueError, "along x, y or z"):

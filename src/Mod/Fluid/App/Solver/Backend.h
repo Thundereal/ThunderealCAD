@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -65,6 +66,10 @@ struct OpeningFlow
 {
     double pressure = 0.0;  // the mean over the face, Pa, over the surroundings'
     double flow = 0.0;      // m^3/s: in through an inlet, out through an outlet
+    // K, of a run that follows the fluid's heat: what the fluid crossing
+    // the face would have were it mixed, each bit weighed by its flow. NaN
+    // of a run that does not.
+    double temperature = std::numeric_limits<double>::quiet_NaN();
 };
 
 // One output frame, in the model's units.

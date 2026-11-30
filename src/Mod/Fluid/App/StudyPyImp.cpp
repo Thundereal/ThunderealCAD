@@ -128,6 +128,35 @@ PyObject* StudyPy::buildModel(PyObject* args) const
         ret.setItem("Gravity", tupleOf(model.gravity));
         ret.setItem("TimeEnd", Py::Float(model.timeEnd));
         ret.setItem("TimeMost", Py::Float(model.timeMost));
+        // of a study that follows the fluid's heat (sec 14.27)
+        ret.setItem("Heat", Py::Boolean(model.heat));
+        if (model.heat) {
+            Solver::Material liquid;
+            Solver::liquidOf(model, liquid);
+            ret.setItem("Temperature", Py::Float(model.temperature));
+            ret.setItem("Conductivity", Py::Float(liquid.conductivity));
+            ret.setItem("SpecificHeat", Py::Float(liquid.specificHeat));
+            ret.setItem("Diffusivity", Py::Float(Solver::diffusivityOf(liquid)));
+            Py::List heated;
+            const std::vector<double> areas = Solver::patchAreas(
+                model.domain,
+                static_cast<std::size_t>(Solver::heatedPatch(model, model.heatedWalls.size())));
+            for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
+                const auto& wall = model.heatedWalls[k];
+                Py::Dict one;
+                one.setItem("Source", Py::String(wall.source));
+                one.setItem("Given",
+                            Py::String(wall.by == Solver::HeatBy::Flux ? "Heat flux"
+                                                                       : "Temperature"));
+                one.setItem("Temperature", Py::Float(wall.temperature));
+                one.setItem("HeatFlux", Py::Float(wall.flux));
+                one.setItem("Area",
+                            Py::Float(areas[static_cast<std::size_t>(
+                                Solver::heatedPatch(model, k))]));
+                heated.append(one);
+            }
+            ret.setItem("HeatedWalls", heated);
+        }
         ret.setItem("OutputInterval", Py::Float(model.outputInterval));
         ret.setItem("Signature", Py::String(std::to_string(Solver::signature(model))));
         Py::List bodies;
@@ -170,6 +199,7 @@ PyObject* StudyPy::buildModel(PyObject* args) const
             inlet.setItem("Middle", tupleOf(middle));
             inlet.setItem("Start", Py::Float(fed.start));
             inlet.setItem("End", Py::Float(fed.end));
+            inlet.setItem("Temperature", Py::Float(fed.temperature));
             inlets.append(inlet);
         }
         ret.setItem("Inlets", inlets);
@@ -446,6 +476,13 @@ PyObject* StudyPy::getResults(PyObject* args) const
                 }
                 opening.setItem("Pressure", pressures);
                 opening.setItem("Flow", flows);
+                if (!index.openingTemperatures.empty()) {
+                    Py::List temperatures;
+                    for (std::size_t f = 0; f < frames; ++f) {
+                        temperatures.append(Py::Float(index.openingTemperatures[f * count + k]));
+                    }
+                    opening.setItem("Temperature", temperatures);
+                }
                 openings.append(opening);
             }
             ret.setItem("Openings", openings);

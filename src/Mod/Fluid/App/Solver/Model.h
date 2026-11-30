@@ -70,6 +70,11 @@ struct Material
 {
     double density = 1000.0;    // kg/m^3
     double viscosity = 1.0e-3;  // dynamic, Pa s
+    // Of a model that follows the fluid's heat (Model::heat): how well it
+    // conducts, W/(m K), and what a kilogram of it takes to warm by a
+    // kelvin, J/(kg K). Water's at 20 C.
+    double conductivity = 0.598;
+    double specificHeat = 4182.0;
 };
 
 // A closed volume full of fluid when the run starts.
@@ -110,6 +115,8 @@ struct Inlet
     // and its eddies -- a free stream's, the size of the parts in it (sec
     // 14.20); else the face's
     double length = 0.0;
+    // K: what the fluid comes in at, of a model that follows its heat
+    double temperature = 293.15;
 };
 
 // A flat face the fluid leaves through, held at one pressure.
@@ -132,6 +139,24 @@ struct MovingWall
 };
 
 // What kind of flow the model is of.
+// What a heated wall's face is given by.
+enum class HeatBy
+{
+    Temperature,  // held at one, K
+    Flux,         // given so much heat an area, W/m^2, into the fluid
+};
+
+// Faces of a filled space's walls held at a temperature or giving heat
+// (docs/FluidSimulation.md sec 14.27). The other walls let no heat through.
+struct HeatedWall
+{
+    std::string source;
+    Surface surface;  // the faces: their triangles
+    HeatBy by = HeatBy::Temperature;
+    double temperature = 293.15;  // K
+    double flux = 0.0;            // W/m^2, into the fluid
+};
+
 enum class Analysis
 {
     FreeSurface,  // a liquid under the air, from how it stands at the start,
@@ -164,6 +189,7 @@ enum class MonitorKind
                // -gravity, measured from point, m
     Pressure,  // at point, Pa, over the surroundings'
     Force,     // the fluid's on a wall, along direction, N
+    Temperature,  // at point, K, of a model that follows the fluid's heat
 };
 
 struct Monitor
@@ -193,6 +219,14 @@ struct Model
     // Of a fluid that fills its space: the faces of its walls that move
     // along themselves.
     std::vector<MovingWall> movingWalls;
+    // Of a fluid that fills its space: whether its heat is followed -- its
+    // temperature carried by the flow and conducted, the flow itself not
+    // changed by it (sec 14.27) -- the temperature it has at the start, K,
+    // and the faces of its walls that are heated. Their triangles are the
+    // domain's patches after the moving walls' (heatedPatch).
+    bool heat = false;
+    double temperature = 293.15;
+    std::vector<HeatedWall> heatedWalls;
     // The space the fluid fills, closed, its triangles wound outwards. Its
     // patches say what each triangle is: 0 a wall, 1 + i the model's inlet
     // i, 1 + the count of inlets + j its outlet j, and one more than the
@@ -271,6 +305,14 @@ FluidExport int forcedPatch(const Model& model, std::size_t which);
 // The patch of the domain's triangles of the model's moving wall 'which':
 // they follow the walls a force is asked of.
 FluidExport int movingPatch(const Model& model, std::size_t which);
+
+// The patch of the domain's triangles of the model's heated wall 'which':
+// they follow the moving walls'.
+FluidExport int heatedPatch(const Model& model, std::size_t which);
+
+// How fast heat spreads in the fluid, m^2/s: its conductivity over its
+// density and its specific heat. 0 of a fluid with none of either.
+FluidExport double diffusivityOf(const Material& material);
 
 // The walls that move in a run, the fluid's own and the driven ones, as
 // their places in the model's walls.

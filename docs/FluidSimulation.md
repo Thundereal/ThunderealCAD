@@ -3470,3 +3470,73 @@ Tests: `OpenFoamCase.aFlowThroughTimeThatMayGoOn`,
 Open: a flow not yet begun to waver told from one at rest (a nudge to
 the flow at its start would begin the eddies sooner); a study without
 monitors; the other backends.
+
+### 14.27 F3 step 1: the fluid's heat, carried by the flow (2026-12-01)
+
+F3 begins: the temperature of a fluid that fills its space.
+
+- **The heat is carried and conducted; the flow is not changed by it.**
+  `Study.Heat` on, the solver is the one it was (simpleFoam, pimpleFoam)
+  and the temperature is solved after each of its steps by OpenFOAM's
+  `scalarTransport` function object, with the fluid's diffusivity,
+  conductivity over density and specific heat (`Solver::diffusivityOf`).
+  Warm fluid does not rise and the viscosity does not change with the
+  temperature: forced convection of a fluid whose properties are held.
+  Buoyancy is another solver (`buoyantBoussinesqSimpleFoam`) and the
+  next step; taking it first would have changed the solver under every
+  validation of secs 14.4 to 14.26.
+- **The study**: `Heat`, `Temperature` (the fluid's at the start),
+  `Conductivity` and `SpecificHeat` (water's at 20 C, 0.598 W/(m K) and
+  4182 J/(kg K)) -- one fluid fills the space, so they are the study's,
+  not each inlet's. `Inlet.Temperature` and `FreeStream.Temperature`:
+  what comes in.
+- **`Fluid::HeatedWall`** (`FluidPlayback.addHeatedWall`): faces of one
+  wall, or all of it with no face named, held at a `Temperature` or
+  giving a `HeatFlux` (W/m^2, into the fluid). Each is a patch of the
+  mesh after the moving walls' (`Solver::heatedPatch`, "heated<k>"):
+  `fixedValue`, or `fixedGradient` of the flux over the conductivity.
+  Every other wall lets no heat through. At an outlet the fluid takes
+  its own temperature out; through time what an eddy draws back in
+  comes at the study's.
+- **What a run reports**: a monitor of kind `Temperature` at a point
+  (K; OpenFOAM's probes, the value of the cell the point is in), and of
+  each opening the temperature of what crosses it, mixed -- each face's
+  by its flow (`Openings[k]["Temperature"]`; the file's
+  `openingTemperatures.npy`, only of a run that followed heat).
+- **Solved whole at each step** (tolerance 1e-9, no relative one): the
+  temperature at a step is the one that step's flow would settle to, so
+  a steady run that stops by its flow's residuals has its temperature
+  settled with it. Nothing of the temperature is in the stop.
+- **Measured**: the pipe of sec 14.4, 200 mm long, cells 0.5 mm, a
+  Reynolds number of 100 and a Prandtl number of 1, the fluid coming at
+  300 K; four monitors on the axis from 120 to 180 mm, past where the
+  temperature has its shape. 146 steps, 18 s each.
+
+| Wall | What is compared | Closed form | Measured |
+|---|---|---|---|
+| held at 310 K | Nusselt number, by the fall of the wall's temperature over the axis's between two places | 3.657 | 3.665, 3.665, 3.665 |
+| giving 50 W/m^2 | mixed temperature over the axis's, in 7/24 q R / k | 1 | 1.002, 1.007, 1.006, 1.006 |
+| giving 50 W/m^2 | heat leaving with the fluid over the heat given | 1 | 0.9987 |
+
+  The second row is the profile whose Nusselt number is 48/11 (4.364):
+  the mixed temperature there is by the heat the wall gave up to the
+  place, not read from the field. Both closed forms are the textbook's
+  (Incropera and DeWitt's, Shah and London's), quoted from memory.
+- **Refused, by name**: a heated wall or a temperature monitor in a
+  study that does not follow heat; a heated wall's part that is no wall
+  of the study; one held at 0 K; a force asked on a heated part (the
+  part would need two patches); heat with the eddies modelled (their
+  share of the mixing is not in the diffusivity); a fluid of no
+  conductivity or specific heat.
+
+Tests: `OpenFoamCase.theFluidsHeat`, `FluidModel`'s signature,
+`FluidArchive.aFieldOnFacesAndTheOpenings` (the openings' temperatures);
+`TestHeat` (the model, what is refused);
+`TestOpenFoamHeatedPipe` (both walls, 38 s).
+
+Open: the temperature drawn in the view and on a cut (the next step);
+commands and the panel; the heat through a wall as a monitor (W); a
+force on a heated part; a wall cooled by its surroundings (a
+coefficient); a run going on (sec 14.26) judged by a temperature -- the
+measure is over the largest value, and a kelvin of change is little of
+300; buoyancy; eddies; heat through solid parts.

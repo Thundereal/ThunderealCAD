@@ -470,6 +470,8 @@ TEST(OpenFoamCase, theFluidsHeat)
     std::string why;
     ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
     // not followed: nothing of it in the case
+    EXPECT_TRUE(has(made.files["system/controlDict"], "fields (p);\n        interpolationScheme"));
+    EXPECT_TRUE(has(made.files["system/controlDict"], "fields (p U);"));
     EXPECT_EQ(made.files.count("0/T"), 0U);
     EXPECT_FALSE(has(made.files["system/controlDict"], "scalarTransport"));
     EXPECT_FALSE(has(made.files["system/fvSchemes"], "div(phi,T)"));
@@ -521,7 +523,7 @@ TEST(OpenFoamCase, theFluidsHeat)
     }
     EXPECT_TRUE(has(control, "operation weightedAverage;\n        weightField phi;"));
     EXPECT_TRUE(has(made.files["system/fvSchemes"],
-                    "div(phi,T) bounded Gauss linearUpwind grad(T);"));
+                    "div(phi,T) bounded Gauss limitedLinear 1;"));
     EXPECT_TRUE(has(made.files["system/fvSolution"],
                     "T { solver PBiCGStab; preconditioner DILU; tolerance 1e-9; relTol 0; }"));
     // each heated wall a patch, drawn fine as a wall is
@@ -530,6 +532,9 @@ TEST(OpenFoamCase, theFluidsHeat)
     EXPECT_TRUE(has(snappy, "heated1 { type triSurfaceMesh;"));
     EXPECT_EQ(skinPatches(model),
               (std::vector<std::string> {"wall", "inlet0", "outlet0", "heated0", "heated1"}));
+    // the temperature written with the pressure on the faces and inside
+    EXPECT_TRUE(has(control, "fields (p T);\n        interpolationScheme cellPoint;"));
+    EXPECT_TRUE(has(control, "interpolationScheme cell;\n        fields (p T U);"));
 
     // through time: what is drawn back in at an outlet comes as the fluid began
     Model timed = model;
@@ -539,7 +544,7 @@ TEST(OpenFoamCase, theFluidsHeat)
     ASSERT_TRUE(makeCase(timed, {}, made, why)) << why;
     EXPECT_TRUE(has(made.files["0/T"],
                     "outlet0 { type inletOutlet; inletValue uniform 300; value uniform 300; }"));
-    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,T) Gauss linearUpwind grad(T);"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,T) Gauss limitedLinear 1;"));
 
     // what it cannot be
     bad = model;
@@ -1167,6 +1172,18 @@ TEST(OpenFoamCase, theFluidInsideReadBack)
     EXPECT_TRUE(frame.centres.empty());
     EXPECT_FALSE(readInside("0.001 0.002 0.003 0.5\n", frame));
     EXPECT_FALSE(readInside("", frame));
+    // of a run that follows the fluid's heat: the temperature before the
+    // pressure, eight numbers a cell
+    const std::string warm = "0.001 \t-0.002 \t0.003 \t301.5 \t0.5 \t0.1 \t0 \t-0.02\n"
+                             "0.002 \t-0.002 \t0.003 \t302.5 \t0.25 \t0.2 \t0.01 \t0\n";
+    ASSERT_TRUE(readInside(warm, frame, true));
+    EXPECT_EQ(frame.heats, (std::vector<double> {301.5, 302.5}));
+    EXPECT_EQ(frame.pressures, (std::vector<double> {0.5, 0.25}));
+    EXPECT_EQ(frame.velocities[1], (Vec3 {0.2, 0.01, 0.0}));
+    // each read as the other is not
+    EXPECT_FALSE(readInside(warm, frame));
+    EXPECT_TRUE(frame.heats.empty());
+    EXPECT_FALSE(readInside(text, frame, true));
 }
 
 TEST(OpenFoamCase, theStepsOfASolverThatChoosesItsOwn)

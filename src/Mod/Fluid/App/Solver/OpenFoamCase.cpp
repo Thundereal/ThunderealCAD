@@ -647,7 +647,8 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             << "    skin\n    {\n        type surfaces;\n        libs (sampling);\n"
                "        writeControl writeTime;\n        surfaceFormat vtk;\n"
                "        formatOptions { vtk { format ascii; legacy true; } }\n"
-               "        fields (p);\n        interpolationScheme cellPoint;\n"
+               "        fields ("
+            << (model.heat ? "p T" : "p") << ");\n        interpolationScheme cellPoint;\n"
                "        surfaces\n        {\n";
     for (const auto& name : skinPatches(model)) {
         control << "            " << name << " { type patch; patches (" << name
@@ -716,7 +717,8 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     control << "    inside\n    {\n        type sets;\n        libs (sampling);\n"
             << "        writeControl " << (unsteady ? "writeTime" : "onEnd")
             << ";\n        setFormat raw;\n"
-               "        interpolationScheme cell;\n        fields (p U);\n"
+               "        interpolationScheme cell;\n        fields ("
+            << (model.heat ? "p T U" : "p U") << ");\n"
                "        sets { cells { type cellCentre; } }\n    }\n";
     if (goesOn(model)) {
         // The run ends when the file of this name is put in its folder, the
@@ -740,7 +742,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         const std::string none = "    default none;\n";
         schemes.insert(schemes.find(none) + none.size(),
                        std::string("    div(phi,T) ") + (unsteady ? "" : "bounded ")
-                           + "Gauss linearUpwind grad(T);\n");
+                           + "Gauss limitedLinear 1;\n");
     }
     files["system/fvSchemes"] = dictionary("fvSchemes", schemes);
     // With no opening nothing holds the pressure at a value: it is held
@@ -1430,24 +1432,31 @@ bool Fluid::Solver::OpenFoam::readWallUnits(const std::string& text, std::array<
     return found;
 }
 
-bool Fluid::Solver::OpenFoam::readInside(const std::string& text, Frame& frame)
+bool Fluid::Solver::OpenFoam::readInside(const std::string& text, Frame& frame, bool heat)
 {
-    frame.centres.clear();
-    frame.velocities.clear();
-    frame.pressures.clear();
+    const auto none = [&frame] {
+        frame.centres.clear();
+        frame.velocities.clear();
+        frame.pressures.clear();
+        frame.heats.clear();
+        return false;
+    };
+    none();
     if (text.empty() || text.back() != '\n') {
         return false;
     }
+    // the fields in the solver's order, the names' own: T, p, U
+    const std::size_t first = heat ? 4 : 3;
     for (const auto& row : readTable(text)) {
-        if (row.size() != 7) {
-            frame.centres.clear();
-            frame.velocities.clear();
-            frame.pressures.clear();
-            return false;
+        if (row.size() != first + 4) {
+            return none();
         }
         frame.centres.push_back({row[0], row[1], row[2]});
-        frame.pressures.push_back(row[3]);
-        frame.velocities.push_back({row[4], row[5], row[6]});
+        if (heat) {
+            frame.heats.push_back(row[3]);
+        }
+        frame.pressures.push_back(row[first]);
+        frame.velocities.push_back({row[first + 1], row[first + 2], row[first + 3]});
     }
     return !frame.centres.empty();
 }

@@ -470,6 +470,8 @@ class CommandAddMonitor:
         doc = study.Document
         doc.openTransaction(translate("Fluid", "Add monitor"))
         FluidPlayback.addMonitor(study, self.kind, point)
+        if self.kind == "Temperature" and not study.Heat:
+            study.Heat = True
         doc.commitTransaction()
         doc.recompute()
 
@@ -488,6 +490,99 @@ class CommandAddPressureMonitor(CommandAddMonitor):
                 "afterwards.",
             ),
         }
+
+
+class CommandAddTemperatureMonitor(CommandAddMonitor):
+    kind = "Temperature"
+
+    def GetResources(self):
+        return {
+            "Pixmap": FluidPlayback.iconPath("Fluid_AddTemperatureMonitor.svg"),
+            "MenuText": QT_TRANSLATE_NOOP("Fluid_AddTemperatureMonitor", "Temperature Monitor"),
+            "ToolTip": QT_TRANSLATE_NOOP(
+                "Fluid_AddTemperatureMonitor",
+                "Reports at each frame the fluid's temperature at a point, of a fluid "
+                "that fills its space; the study then follows the fluid's heat. The "
+                "point is where a face, an edge or a vertex was picked; its Point can "
+                "be set afterwards.",
+            ),
+        }
+
+
+class CommandAddHeatedWall:
+    def GetResources(self):
+        return {
+            "Pixmap": FluidPlayback.iconPath("Fluid_AddHeatedWall.svg"),
+            "MenuText": QT_TRANSLATE_NOOP("Fluid_AddHeatedWall", "Heated Wall"),
+            "ToolTip": QT_TRANSLATE_NOOP(
+                "Fluid_AddHeatedWall",
+                "The faces selected, of the study's walls, are held at a temperature "
+                "or give the fluid so much heat an area, as is asked; the study then "
+                "follows the fluid's heat. The study's other walls let no heat "
+                "through. A study of a free surface becomes one of a steady flow.",
+            ),
+        }
+
+    def IsActive(self):
+        return FluidPlayback.activeStudy(selected()) is not None and len(facesPicked()) > 0
+
+    def Activated(self):
+        study = FluidPlayback.activeStudy(selected())
+        faces = facesPicked()
+        held = translate("Fluid", "Held at a temperature")
+        giving = translate("Fluid", "Giving heat")
+        how, ok = QtWidgets.QInputDialog.getItem(
+            Gui.getMainWindow(),
+            translate("Fluid", "Heated Wall"),
+            translate("Fluid", "The faces are:"),
+            [held, giving],
+            0,
+            False,
+        )
+        if not ok:
+            return
+        if how == giving:
+            value, ok = QtWidgets.QInputDialog.getDouble(
+                Gui.getMainWindow(),
+                translate("Fluid", "Heated Wall"),
+                translate("Fluid", "The heat the faces give the fluid, W/m^2:"),
+                1000.0,
+                -1.0e9,
+                1.0e9,
+                3,
+            )
+        else:
+            value, ok = QtWidgets.QInputDialog.getDouble(
+                Gui.getMainWindow(),
+                translate("Fluid", "Heated Wall"),
+                translate("Fluid", "The temperature the faces are held at, K:"),
+                study.Temperature.Value + 20.0,
+                1.0,
+                1.0e5,
+                2,
+            )
+        if not ok:
+            return
+        doc = study.Document
+        doc.openTransaction(translate("Fluid", "Add heated wall"))
+        if study.Analysis == "Free surface":
+            study.Analysis = "Steady flow"
+            App.Console.PrintMessage(
+                translate("Fluid", "{} is now a study of a steady flow.").format(study.Label) + "\n"
+            )
+        # the faces picked of one part are one heated wall
+        parts = []
+        for part, _face in faces:
+            if part not in parts:
+                parts.append(part)
+        for part in parts:
+            names = [face for owner, face in faces if owner == part]
+            if how == giving:
+                FluidPlayback.addHeatedWall(study, part, names, heatFlux=value)
+            else:
+                FluidPlayback.addHeatedWall(study, part, names, temperature=value)
+        doc.commitTransaction()
+        doc.recompute()
 
 
 class CommandMechanism:
@@ -856,6 +951,26 @@ class TaskFluidStudy:
         self.interval.setSuffix(" s")
         self.interval.setValue(study.OutputInterval.Value)
         settings.addRow(translate("Fluid", "Frame every"), self.interval)
+        self.heat = QtWidgets.QCheckBox(translate("Fluid", "Follow the fluid's heat"))
+        self.heat.setToolTip(
+            translate(
+                "Fluid",
+                "The fluid's temperature is carried by the flow and conducted, from "
+                "what comes in at the inlets and from the heated walls. The flow is "
+                "not changed by it: warm fluid does not rise. The fluid's "
+                "conductivity and specific heat are the study's properties.",
+            )
+        )
+        self.heat.setChecked(study.Heat)
+        settings.addRow(self.heat)
+        self.startsAt = QtWidgets.QDoubleSpinBox()
+        self.startsAt.setRange(1.0, 1.0e5)
+        self.startsAt.setDecimals(2)
+        self.startsAt.setSuffix(" K")
+        self.startsAt.setToolTip(translate("Fluid", "The temperature the fluid has at the start."))
+        self.startsAt.setValue(study.Temperature.Value)
+        settings.addRow(translate("Fluid", "Starts at"), self.startsAt)
+        self.heat.toggled.connect(self.showKind)
         self.iterations = QtWidgets.QSpinBox()
         self.iterations.setRange(1, 1000000)
         self.iterations.setSingleStep(500)
@@ -967,6 +1082,19 @@ class TaskFluidStudy:
         self.legend.setVisible(False)
         layout.addWidget(self.legend)
         self.range = (0.0, 0.0)
+        # of a run that followed the fluid's heat: what the faces show
+        self.faceShowsRow = QtWidgets.QWidget()
+        shows = QtWidgets.QFormLayout(self.faceShowsRow)
+        shows.setContentsMargins(0, 0, 0, 0)
+        self.faceShows = QtWidgets.QComboBox()
+        self.faceShows.setObjectName("FluidFaceShows")
+        self.faceShows.addItem(translate("Fluid", "Pressure"), "Pressure")
+        self.faceShows.addItem(translate("Fluid", "Temperature"), "Temperature")
+        shows.addRow(translate("Fluid", "The faces show"), self.faceShows)
+        self.faceShows.currentIndexChanged.connect(self.onCut)
+        self.faceShowsRow.setVisible(False)
+        layout.addWidget(self.faceShowsRow)
+        self.heatRange = (0.0, 0.0)
         # a cut through the fluid inside, of a frame that has it kept
         self.cutBox = QtWidgets.QGroupBox(translate("Fluid", "Cut through the fluid"))
         self.cutBox.setObjectName("FluidCut")
@@ -1109,6 +1237,8 @@ class TaskFluidStudy:
         self.settings.setRowVisible(self.timeEnd, not steady)
         self.settings.setRowVisible(self.interval, not steady)
         self.settings.setRowVisible(self.timeMost, not steady and not free)
+        self.settings.setRowVisible(self.heat, not free)
+        self.settings.setRowVisible(self.startsAt, not free and self.heat.isChecked())
         self.settings.setRowVisible(self.mechanism, free and self.mechanism.count() > 1)
         self.settings.setRowVisible(self.iterations, steady)
         self.settings.setRowVisible(self.turbulence, steady)
@@ -1178,6 +1308,10 @@ class TaskFluidStudy:
         if study.TimeMost.Value != self.timeMost.value():
             study.TimeMost = self.timeMost.value()
         study.OutputInterval = self.interval.value()
+        if study.Heat != self.heat.isChecked():
+            study.Heat = self.heat.isChecked()
+        if abs(study.Temperature.Value - self.startsAt.value()) > 1e-9:
+            study.Temperature = self.startsAt.value()
         name = self.mechanism.currentData()
         chosen = study.Document.getObject(name) if name else None
         if chosen is not None or study.Mechanism is not None:
@@ -1293,9 +1427,20 @@ class TaskFluidStudy:
                 len(self.frames), self.frames.times[-1], self.frames.backend
             )
         self.cutRanges = {}
+        warm = self.frames.kind == "Fields" and self.frames.heat
+        self.faceShowsRow.setVisible(warm)
+        at = self.cutShows.findData("Temperature")
+        if warm and at < 0:
+            self.cutShows.addItem(translate("Fluid", "Temperature"), "Temperature")
+        elif not warm and at >= 0:
+            self.cutShows.removeItem(at)
         if self.frames.kind == "Fields":
             # one scale for every frame: the last one's, the flow as it settled
             self.range = FluidPlayback.rangeOf(self.frames.field(len(self.frames) - 1)[2])
+            if warm:
+                self.heatRange = FluidPlayback.rangeOf(
+                    self.frames.temperatures(len(self.frames) - 1)
+                )
             if self.frames.inside:
                 # and one for a cut wherever it is: of all the fluid inside
                 _points, velocity, pressure = self.frames.insideOf(self.frames.inside[-1])
@@ -1303,6 +1448,13 @@ class TaskFluidStudy:
                     "Speed": (0.0, float(FluidPlayback.speedOf(velocity).max())),
                     "Pressure": FluidPlayback.rangeOf(pressure),
                 }
+                if warm:
+                    # the faces' too: a wall held warmer than any cell's middle
+                    low, high = FluidPlayback.rangeOf(
+                        self.frames.insideTemperature(self.frames.inside[-1])
+                    )
+                    self.heatRange = (min(low, self.heatRange[0]), max(high, self.heatRange[1]))
+                    self.cutRanges["Temperature"] = self.heatRange
         self.cutBox.setVisible(bool(self.cutRanges))
         # the tracers are of these results: let go again when asked
         self.tracerPaths = None
@@ -1369,8 +1521,14 @@ class TaskFluidStudy:
         ]
         # an opening: its mean pressure, and what goes through it
         rows += [
-            (label, "{:.6g} Pa, {}".format(pressure, FluidPlayback.flowText(flow)))
-            for label, _kind, pressure, flow in self.frames.openingsAt(index)
+            (
+                label,
+                "{:.6g} Pa, {}".format(pressure, FluidPlayback.flowText(flow))
+                + ("" if warmth is None else ", {:.6g} K".format(warmth)),
+            )
+            for (label, _kind, pressure, flow), warmth in zip(
+                self.frames.openingsAt(index), self.frames.openingsWarmth(index)
+            )
         ]
         self.table.setRowCount(len(rows))
         for row, (label, text) in enumerate(rows):
@@ -1591,6 +1749,10 @@ class TaskFluidStudy:
         points, triangles, values = self.frames.field(index)
         low, high = self.range
         unit = "Pa"
+        if self.frames.heat and self.faceShows.currentData() == "Temperature":
+            values = self.frames.temperatures(index)
+            low, high = self.heatRange
+            unit = "K"
         note = ""
         cut = None
         if self.cutting():
@@ -1624,7 +1786,7 @@ class TaskFluidStudy:
         else:
             shows = self.cutShows.currentData()
             low, high = self.cutRanges[shows]
-            unit = "m/s" if shows == "Speed" else "Pa"
+            unit = {"Speed": "m/s", "Temperature": "K"}.get(shows, "Pa")
             arrows = None
             if self.cutArrows.isChecked():
                 # some thirty arrows along the cut's longer side, the
@@ -1632,9 +1794,10 @@ class TaskFluidStudy:
                 span = int((cut.grid.max(axis=0) - cut.grid.min(axis=0)).max()) + 1
                 every = max(int(round(span / 30.0)), 1)
                 arrows = FluidPlayback.arrowsOf(cut, every, 0.9 * every * cut.step)
-            self.cutView.show(
-                cut, cut.speed() if shows == "Speed" else cut.pressure, low, high, arrows
-            )
+            shown = {"Speed": cut.speed, "Temperature": lambda: cut.temperature}.get(
+                shows, lambda: cut.pressure
+            )()
+            self.cutView.show(cut, shown, low, high, arrows)
             drawn = self.view.show(
                 points, FluidPlayback.behind(points, triangles, cut.base, cut.across)
             )
@@ -1820,5 +1983,7 @@ Gui.addCommand("Fluid_AddSlide", CommandAddSlide())
 Gui.addCommand("Fluid_AddForceMonitor", CommandAddForceMonitor())
 Gui.addCommand("Fluid_AddMonitor", CommandAddMonitor())
 Gui.addCommand("Fluid_AddPressureMonitor", CommandAddPressureMonitor())
+Gui.addCommand("Fluid_AddTemperatureMonitor", CommandAddTemperatureMonitor())
+Gui.addCommand("Fluid_AddHeatedWall", CommandAddHeatedWall())
 Gui.addCommand("Fluid_Mechanism", CommandMechanism())
 Gui.addCommand("Fluid_RunStudy", CommandRunStudy())

@@ -661,6 +661,16 @@ private:
                 for (double value : patch.values) {
                     frame.values.push_back(value * liquid.density);
                 }
+                if (model.heat && whole) {
+                    Frame warm;
+                    whole = OpenFoam::readFieldVtk(readFile(times[i].second / (name + ".vtk")),
+                                                   "T",
+                                                   warm)
+                        && warm.values.size() == patch.values.size();
+                    frame.temperatures.insert(frame.temperatures.end(),
+                                              warm.values.begin(),
+                                              warm.values.end());
+                }
             }
             if (!whole) {
                 if (!finished) {
@@ -722,9 +732,13 @@ private:
                 continue;
             }
             Frame inside;
-            if (!OpenFoam::readInside(readFile(entry.path() / "cells_p_U.xy"), inside)) {
+            if (!OpenFoam::readInside(
+                    readFile(entry.path() / (model.heat ? "cells_T_p_U.xy" : "cells_p_U.xy")),
+                    inside,
+                    model.heat)) {
                 continue;
             }
+            frame.heats = std::move(inside.heats);
             frame.centres = std::move(inside.centres);
             frame.velocities = std::move(inside.velocities);
             frame.pressures = std::move(inside.pressures);

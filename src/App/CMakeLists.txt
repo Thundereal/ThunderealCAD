@@ -565,6 +565,7 @@ SET(Document_HPP_SRCS
     StringHasher.h
     Document.h
     DocumentParams.h
+    SaveBackupHook.h
     UnitsParams.h
     SandboxParams.h
     FileBlob.h

@@ -149,6 +149,7 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #include "PropertyHistory.h"
 #include "PropertyPythonObject.h"
 #include "RecomputeHook.h"
+#include "SaveBackupHook.h"
 #include "TransactionLog.h"
 #include "WorkerPool.h"
 
@@ -6743,6 +6744,16 @@ void Document::_pullFromDisk(const std::string& file)
 }
 
 namespace App {
+namespace {
+/// Called with each file a save's backup step is about to remove (SaveBackupHook.h)
+void (*backupRemoveHook)(const std::string&) = nullptr;
+}  // namespace
+
+void setBackupRemoveHookForTest(void (*hook)(const std::string&))
+{
+    backupRemoveHook = hook;
+}
+
 // Helper class to handle different backup policies
 class BackupPolicy {
 public:
@@ -6757,6 +6768,29 @@ public:
         saveBackupDateFormat = "%Y%m%d-%H%M%S";
     }
     ~BackupPolicy() = default;
+
+    /** Removes a file the backup step listed -- an old backup it prunes, or
+     * the old file when no backup is kept. False only when the file is still
+     * there afterwards. One that is gone already is what was wanted: another
+     * process saving the same name in the same folder pruned it between the
+     * listing and this, and the save, complete, was reported as an error
+     * ("error while managing backup history": the mini, 2026-11-30, two
+     * TransactionLogTest processes in one temporary folder).
+     */
+    static bool removeListed(const Base::FileInfo& file)
+    {
+        if (backupRemoveHook)
+            backupRemoveHook(file.filePath());
+        bool removed = false;
+        try {
+            removed = file.isDir() ? file.deleteDirectoryRecursive() : file.deleteFile();
+        }
+        catch (...) {
+            removed = false;
+        }
+        return removed || !Base::FileInfo(file.filePath()).exists();
+    }
+
     void setPolicy(Policy p) {
         policy = p;
     }
@@ -6863,6 +6897,12 @@ private:
         }
 
         bool backupManagementError = false; // Note error and report at the end
+        std::string notRemoved; // the files that stayed, for the report
+        auto failed = [&](const Base::FileInfo& file) {
+            backupManagementError = true;
+            notRemoved += (notRemoved.empty() ? "" : ", ") + file.filePath();
+            Base::Console().Warning("Cannot remove backup file : %s\n", file.fileName().c_str());
+        };
         if (fi.exists()) {
             if (numberOfFiles > 0) {
                 // replace . by - in format to avoid . between base name and extension
@@ -6908,18 +6948,9 @@ private:
                         int nb = 0;
                         for (Base::FileInfo& it : backup) {
                             nb++;
-                            if (nb >= numberOfFiles) {
-                                try {
-                                    if (!it.deleteFile()) {
-                                        backupManagementError = true;
-                                        Base::Console().Warning("Cannot remove backup file : %s\n", it.fileName().c_str());
-                                    }
-                                }
-                                catch (...) {
-                                    backupManagementError = true;
-                                    Base::Console().Warning("Cannot remove backup file : %s\n", it.fileName().c_str());
-                                }
-                            }
+                            // one another process pruned first is not an error
+                            if (nb >= numberOfFiles && !removeListed(it))
+                                failed(it);
                         }
 
                     }
@@ -6981,7 +7012,11 @@ private:
             }
             else {
                 // No backup kept: the old one goes, before the new one takes
-                // its name -- a folder as applyStandard() takes one away
+                // its name -- a folder as applyStandard() takes one away. A
+                // removal that throws is an error only while the file is
+                // still there: another process may have removed it first.
+                if (backupRemoveHook)
+                    backupRemoveHook(fi.filePath());
                 try {
                     if (fi.isDir())
                         fi.deleteDirectoryRecursive();
@@ -6989,8 +7024,8 @@ private:
                         fi.deleteFile();
                 }
                 catch (...) {
-                    Base::Console().Warning("Cannot remove backup file: %s\n", fi.fileName().c_str());
-                    backupManagementError = true;
+                    if (Base::FileInfo(fi.filePath()).exists())
+                        failed(fi);
                 }
             }
         }
@@ -7006,7 +7041,10 @@ private:
         // no file.
 
         if (backupManagementError) {
-            THROWM(Base::FileException, "Warning: Save complete, but error while managing backup history.", fi);
+            const std::string what =
+                "Warning: Save complete, but error while managing backup history: cannot remove "
+                + notRemoved;
+            THROWM(Base::FileException, what.c_str(), fi);
         }
     }
     static bool fileComparisonByDate(const Base::FileInfo& i,

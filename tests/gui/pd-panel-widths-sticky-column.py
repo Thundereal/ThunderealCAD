@@ -165,8 +165,14 @@ def widths_part(gdoc):
         check("the check box '%s': below Qt's minimum" % text,
               c is not None and 0 < c.minimumWidth() < c.minimumSizeHint().width(), widths(c))
     r = visible(name="filletRadius")
-    check("the default radius box: below its old 80 and Qt's minimum",
-          r is not None and r.minimumWidth() < 80, widths(r))
+    # At most the 80 its .ui gives it: fitTaskWidgets() only ever lowers a
+    # minimum, to about ten letters and the arrows -- under 80 with Linux's
+    # DejaVu Sans, 96 with the Mac's system font, where the 80 stays. Either
+    # way well below Qt's own minimum (171 on the Mac). That the fit lowers
+    # at all is held by the Pad length box below, which has no .ui minimum.
+    check("the default radius box: at most its old 80, and below Qt's minimum",
+          r is not None and 0 < r.minimumWidth() <= 80
+          and r.minimumWidth() < r.minimumSizeHint().width(), widths(r))
     m = panel_min("PartDesignGui::TaskFilletParameters")
     check("the fillet's parameters narrower than the 273 px before", m is not None and m < 230, m)
 
@@ -314,6 +320,15 @@ def other_panels(doc, gdoc, body, box):
             length = visible(name="lengthEdit")
             check("Pad's length box below Qt's 144", length is not None
                   and length.minimumWidth() < 144, widths(length))
+            # The fit itself: the box has no minimum of its own, so a width
+            # here is fitTaskWidgets()'s -- recorded as fitMinWidth, above
+            # nothing and below Qt's minimum, on every font. Without the fit
+            # the minimum is 0 and the claim above would still hold.
+            fitted = length.property("fitMinWidth") if length is not None else None
+            check("Pad's length box has the width fitTaskWidgets() gave it",
+                  length is not None and fitted is not None
+                  and 0 < int(fitted) == length.minimumWidth() < length.minimumSizeHint().width(),
+                  (fitted, widths(length)))
         gdoc.resetEdit()
         pump(40)
         doc.removeObject(f.Name)

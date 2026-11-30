@@ -933,6 +933,36 @@ preferences and data folder unchanged (195 entries hashed before and
 after), no `fc-home-*` behind, and the sandbox suites' counts as with a
 home given.
 
+### Preferences read on a worker thread (the parameter report)
+
+A launcher of worker threads (TechDraw's projection, the TransactionLog
+writer, the sandbox's boot, ...) runs its work under a
+`ParameterWorkerScope("<launcher>")` (`src/Base/Parameter.h`). Two
+environment variables audit what such a thread reads:
+
+- `FC_PARAM_WORKER_REPORT=<file>` appends one line per key and launcher to
+  the file, across every process of the run. `read <group>/<key> (<who>)`
+  and `written ...` are direct ParameterGrp accesses -- the Xerces race that
+  crashed TechDraw, and none should appear. `cached <Class>::get<Name>
+  (<who>)` is a generated *Params getter read under a scope: a read of a
+  member the main thread assigns, harmless for a scalar, a race for a
+  std::string. These lines are only written, never logged or refused.
+- `FC_PARAM_WORKER_STRICT=1` (or a comma-separated list of launchers)
+  makes a direct access under those scopes throw; the test rigs set it.
+
+To audit, set the report for a whole run and read the distinct lines:
+
+    set FC_PARAM_WORKER_REPORT=C:\path\param-report.txt
+    (run the Python set, ctest, the GUI set: they all append)
+    sort -u C:\path\param-report.txt
+
+A launcher's name on a line does not prove the read ran off the main thread:
+TechDraw's `makesInline()` runs its work on the main thread under the same
+scope (console mode), so check the read site before calling a line a race.
+The run of 2026-11-30 (Python 6046, GUI 447) gave 14 lines, all scalars but
+PartParams::getWireJoinerObjectName, which WireJoiner reads on the main
+thread only.
+
 ## 2. Why ctest says 522 and the binaries add up to 1389
 
 Both numbers are right; they count different things.

@@ -121,13 +121,31 @@ Until this, the 8 registered browser tests reported Passed on a box without the
 browser tooling, having run nothing; now a full ctest there counts them skipped,
 8 fewer passes and 8 more skips. The rule stands that a box installs what a test
 needs rather than skipping it, so a skip is a box's stated gap, not a habit.
-Which boxes have the tooling, as of 2026-11-29:
-- dell (Linux): installed (`PUPPETEER_PATH`, Chrome for Testing, emsdk's node), but
-  Chrome does not start under `.conda/limited.sh`'s 24 GB `ulimit -v` (SIGTRAP at
-  launch), the cap every heavy run here goes through: run capped, every browser
-  test fails at launch; uncapped is the user's to decide. A ctest run without
-  `PUPPETEER_PATH` in its environment skips them.
-- the Mac mini, the Windows boxes: not yet recorded here.
+Which boxes run them, as of 2026-11-30 -- all eight pass on dell and on the Mac
+mini, with the same counts (serve-sketch3d 21, serve-shape-diff 13, serve-log 15,
+serve-log-acts 45, serve-request 9, serve-panel-two-users 15, serve-undo 8,
+split-view 44):
+- dell (Linux): Chrome for Testing 156, `puppeteer-core`, emsdk's node 24.19.
+  **Not under `.conda/limited.sh`:** Chrome's renderer reserves about 1450 GB of
+  address space at start and each of its other processes about 53 GB, while
+  using under 200 MB of memory each, so no `ulimit -v` can hold it -- under the
+  24 GB cap it dies at launch with a trace trap. The eight run under a limit on
+  REAL memory instead (the user's word, 2026-11-30):
+
+      systemd-run --user --scope -p MemoryMax=20G -- .conda/run.sh \
+          ctest --test-dir build/conda-relwithdebinfo-801 -j1 -R 'Browser_tests_run$'
+
+  with `PUPPETEER_PATH`, `CHROME` and node on `PATH` set, and `build/wasm`
+  rebuilt first (docs/DevEnvironment.md). A ctest run without `PUPPETEER_PATH`
+  skips them, saying so.
+- the Mac mini (macOS 13.4): node from emsdk, `puppeteer-core` 24.10 and the
+  regular Google Chrome, set by an environment file of its own; run by hand
+  through `gui-test.sh`, since its ctest registers no GUI test (no xvfb).
+- the Windows boxes: emsdk's node, `puppeteer-core` and the installed Google
+  Chrome, set by their test environment script; through `gui-test.cmd`. Their
+  eight counts are not recorded here yet.
+Each driver launches the browser headless with no profile folder named, so it
+gets a throwaway one.
 
 **Read the python total as a checksum on the build, not just on the code.**
 A short count means a module is missing rather than a test failing, and the

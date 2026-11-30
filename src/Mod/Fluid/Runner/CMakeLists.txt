@@ -99,11 +99,19 @@ if(FLUID_SPLISHSPLASH_SOURCE OR FLUID_SPLISHSPLASH_BUILD)
 else()
     find_package(SPlisHSPlasH CONFIG)
     if(NOT SPlisHSPlasH_FOUND)
+        # The line to run first: a conda environment is the usual case, and
+        # the standard preset turns this option on
         message(FATAL_ERROR
-            "BUILD_FLUID_SPLISHSPLASH: SPlisHSPlasH was not found. Install the package "
-            "of splishsplash-feedstock or set SPlisHSPlasH_DIR to its CMake package, or "
-            "set FLUID_SPLISHSPLASH_SOURCE and FLUID_SPLISHSPLASH_BUILD to a tree it was "
-            "built in (docs/FluidSimulation.md sec 12 S3).")
+            "BUILD_FLUID_SPLISHSPLASH is ON and the SPlisHSPlasH package is not in "
+            "this environment. Install it:\n"
+            "    conda install -c realthunder -c conda-forge --freeze-installed "
+            "splishsplash=2.19.1\n"
+            "(into the environment this build uses; docs/DevEnvironment.md), or configure "
+            "with -DBUILD_FLUID_SPLISHSPLASH=OFF to build without the SPlisHSPlasH "
+            "runner -- its tests then skip. Other ways to give the solver: "
+            "SPlisHSPlasH_DIR naming its CMake package, or FLUID_SPLISHSPLASH_SOURCE and "
+            "FLUID_SPLISHSPLASH_BUILD naming a tree it was built in "
+            "(docs/FluidSimulation.md sec 12 S3).")
     endif()
     # The package's include folders are its own Eigen first: BEFORE keeps
     # them ahead of the environment's.

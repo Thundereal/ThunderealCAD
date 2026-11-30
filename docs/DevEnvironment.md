@@ -697,7 +697,26 @@ cmake 4), `BUILD_ENABLE_CXX_STD=C++20`, `BUILD_BGFX=ON`, `BUILD_FEM=ON` +
 `BUILD_FEM_NETGEN=ON` + `FREECAD_USE_EXTERNAL_SMESH=ON`,
 `ENABLE_DEVELOPER_TESTS=ON`, `CMAKE_DISABLE_FIND_PACKAGE_Spnav=TRUE` and,
 since 2026-11-13, `BUILD_ASSEMBLY_CHRONO=ON` (it no longer sets `BUILD_WEB`:
-"`BUILD_WEB` defaults OFF" below).
+"`BUILD_WEB` defaults OFF" below), and since 2026-11-30
+`BUILD_FLUID_SPLISHSPLASH=ON`.
+
+*** **`BUILD_FLUID_SPLISHSPLASH=ON` is in the preset for the same reason as
+Chrono's: the option's own default is OFF, and without it the Fluid module's
+SPlisHSPlasH tests skip** -- 23 of `TestFluidWorkbench`'s 100 on a box
+without `bin/FluidSplish`, and a run that skips them says OK. It needs the
+solver's package in the build's environment, from our channel:
+
+```sh
+conda install -p .conda/freecad -c realthunder -c conda-forge --freeze-installed splishsplash=2.19.1
+```
+
+(2.19.1, built for linux-64, osx-64, osx-arm64 and win-64; `--freeze-installed`
+keeps the pinned stack where it is -- on dell it added the package and moved
+`certifi` and `ca-certificates` only.) Without the package the configure stops
+with that line. The macOS and Windows boxes configure from their own
+`CMakeUserPresets.json`, which is not tracked: each sets the flag there.
+The other tracked presets (`conda-*-debug`, `conda-*-release`) set no module
+option at all and are left as they are.
 
 *** **`BUILD_ASSEMBLY_CHRONO=ON` is in the preset because the option's own
 default is OFF and the Assembly's dynamics are tested only with it.** Without

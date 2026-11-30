@@ -340,6 +340,10 @@
             "type": "BOOL",
             "value": "ON"
           },
+          "BUILD_FLUID_SPLISHSPLASH": {
+            "type": "BOOL",
+            "value": "ON"
+          },
           "CMAKE_DISABLE_FIND_PACKAGE_Spnav": {
             "type": "BOOL",
             "value": "TRUE"

@@ -264,11 +264,34 @@ def tab_completes():
     check("a letter typed after it lands in the box", box_text() == "/ Crate.Lengthx", box_text())
 
     typed("/ Crate.Length")
-    for w in (popup(),):
-        if w is not None:
-            w.hide()
+    # The list closed the way a user closes it: Esc, which the completer
+    # takes from its popup before the box (OmniSearchBox::keyPressEvent). A
+    # hide() from here closed it too, but on the offscreen platform the popup
+    # held the activation and nothing handed it back: no window was active,
+    # setFocus() below took nowhere, and the claim after the Return saw no
+    # focus at all (macOS offscreen, 2026-12-01: focusWidget None before the
+    # Return, and the box's window not active).
+    view = popup()
+    if view is not None:
+        QTest.keyClick(view, QtCore.Qt.Key_Escape)
     settle(200)
+    if not check("Esc on the list closes the list and leaves the box up",
+                 popup() is None and box.isVisible(), popup_rows()[:5]):
+        return
+    # Its window active again, as it is under a user's hands, and its line
+    # with the focus, before the Return
+    box.window().activateWindow()
+    for _ in range(40):
+        if box.isActiveWindow():
+            break
+        settle(50)
+    if not check("before the Return the box's window is the active one", box.isActiveWindow(),
+                 "the active window is %s" % (
+                     QtWidgets.QApplication.activeWindow().metaObject().className()
+                     if QtWidgets.QApplication.activeWindow() else None)):
+        return
     edit.setFocus()
+    settle(100)
     QTest.keyClick(edit, QtCore.Qt.Key_Return)
     settle(700)
     check("Return on '/ Crate.Length': the box is still up", box is not None and box.isVisible())

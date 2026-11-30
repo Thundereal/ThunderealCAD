@@ -27,6 +27,12 @@ Two things keep that comparison about the profile and not the rig:
 A run already in --out with its verdict is not run again (--again to redo):
 a suite of hours can be stopped and picked up.
 
+It exits 0 only when every test has a verdict in every mode and passed or
+skipped in each; a failure, a stale WASM viewer or a missing verdict make it
+1 (the counts are in summary.md either way). It exited 0 whatever the
+results before 2026-11-30; gui-test-attribute.py, its one caller in the
+tree, reads the verdicts and not the status.
+
   python scripts/gui-test-suite.py --out D:/runs/smoke --jobs 3
       --runner D:/path/runx.cmd --addons D:/path/test-addons/Mod
       [--modes normal,clone] [--clone %APPDATA%/Thundereal] [--filter regex]
@@ -261,6 +267,12 @@ def summarise(args, tests, modes):
     with open(os.path.join(args.out, "summary.json"), "w", encoding="utf-8") as f:
         json.dump(rows, f, indent=1)
     print("\n".join(lines[:16]))
+    # The exit status (main): a run that is not all passes is not 0, so a
+    # caller cannot take a report of failures for a pass. A skip passes; a
+    # stale viewer, a failure and a test with no verdict in some mode do not.
+    failed = [r["name"] for r in rows if not all(r[m] for m in modes)]
+    missing = len(tests) - len(rows)
+    return failed, missing
 
 
 def main():
@@ -328,8 +340,13 @@ def main():
 
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
             list(pool.map(job, work))
-    summarise(args, tests, modes)
+    failed, missing = summarise(args, tests, modes)
+    if failed or missing:
+        print("gui-test-suite: %d failed in some mode (a stale viewer included), %d without a "
+              "verdict in every mode: exit 1" % (len(failed), missing), flush=True)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

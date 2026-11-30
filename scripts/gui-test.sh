@@ -36,6 +36,29 @@
 # plain run gets (llvmpipe), `radeon` and `nvidia` are Mesa's D3D12
 # driver on WSL, on the default adapter and on the one named NVIDIA. A
 # measurement names its display; the script should read GL_RENDERER back.
+#
+# What a test script says about where it runs -- a line at the start of a
+# line in the script; the same lines are read by scripts/gui-test.cmd:
+#
+#   (no line)                     Linux: xcb under Xvfb. macOS: the window
+#                                 system's own. Windows: a hidden desktop of
+#                                 its own (real windows, GL, D3D).
+#   # gui-test: offscreen         Linux and macOS: as with no line. Windows:
+#                                 QT_QPA_PLATFORM=offscreen -- a desktop may
+#                                 refuse a process the system clipboard (a
+#                                 managed box's DLP agent did), offscreen the
+#                                 clipboard is the process's own; only for a
+#                                 test that reads no pixels (offscreen has no
+#                                 GL on Windows).
+#   # gui-test: offscreen-only    Every platform: QT_QPA_PLATFORM=offscreen
+#                                 (on Linux still under Xvfb). For a test that
+#                                 holds only there -- it moves the pointer or
+#                                 asks who has the focus -- and says SKIP
+#                                 anywhere else.
+#
+# GT_SEED_CFG=<user.cfg>: the run's own profile starts from a copy of it (in
+# the run's isolated home, never the user's) -- for a preference the main
+# window takes when it is built. Named and missing, the run fails at once.
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 RUN="$REPO/.conda/run.sh"
@@ -83,6 +106,12 @@ while [ $# -gt 0 ]; do
     esac
 done
 [ -f "$SCRIPT" ] || { echo "no test script at $SCRIPT"; exit 2; }
+# A seed named and not there fails the run: started on an empty profile
+# instead, a test that needs it says SKIP or passes for the wrong reason.
+if [ -n "${GT_SEED_CFG:-}" ] && [ ! -f "$GT_SEED_CFG" ]; then
+    echo "GUI TEST FAILED: GT_SEED_CFG names no file: $GT_SEED_CFG"
+    exit 2
+fi
 SCRIPT=$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")
 # The platform: xcb under xvfb (or in --window), and the window system's own
 # on macOS -- except for a script with a line `# gui-test: offscreen-only`,
@@ -119,7 +148,8 @@ rm -rf "$ISO/user.cfg" "$ISO/config" "$ISO/data"
 # what is not stored yet.
 if [ -n "${GT_SEED_CFG:-}" ]; then
     mkdir -p "$ISO"
-    cp "$GT_SEED_CFG" "$ISO/user.cfg"
+    cp "$GT_SEED_CFG" "$ISO/user.cfg" \
+        || { echo "GUI TEST FAILED: GT_SEED_CFG not copied: $GT_SEED_CFG"; exit 2; }
 fi
 find "$ISO/cache" -mindepth 1 -maxdepth 1 ! -name 'qtshadercache*' -exec rm -rf {} + 2>/dev/null
 # The data directory too: without it every run read the desktop's

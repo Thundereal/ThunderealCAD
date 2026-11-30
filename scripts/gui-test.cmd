@@ -23,6 +23,7 @@ rem GT_DESKTOP, it runs offscreen, where Qt's clipboard is the process's own.
 rem `# gui-test: offscreen-only` (the same prefix, so the same here) is a test
 rem that holds only offscreen anywhere -- it moves the pointer or asks who has
 rem the focus -- and gui-test.sh runs those offscreen on Linux and macOS too.
+rem Both markers on every platform, in one place: scripts/gui-test.sh's header.
 rem On a desktop the clipboard may be refused to a process (a managed box's
 rem DLP agent did, OleSetClipboard "OpenClipboard Failed"), and a copy and
 rem paste test then copies nothing.
@@ -70,6 +71,9 @@ if not defined GT_DESKTOP set "GT_DESKTOP=hidden"
 if not defined FC_BUILD set "FC_BUILD=%REPO%\build\win-relwithdebinfo-801"
 if not defined FC_EXE set "FC_EXE=%FC_BUILD%\bin\Thundereal.exe"
 if not exist "%FC_EXE%" goto :no_exe
+rem A seed named and not there fails the run: started on an empty profile
+rem instead, a test that needs it says SKIP or passes for the wrong reason.
+if defined GT_SEED_CFG if not exist "%GT_SEED_CFG%" goto :no_seed
 
 rem A directory of an earlier run is replaced; anything else in the way is not
 rem deleted -- the marker says this script made it.
@@ -82,7 +86,7 @@ if exist "%OUT%" goto :held
 :fresh
 mkdir "%OUT%\home"
 > "%OUT%\gui-test.out" echo %SCRIPT%
-if defined GT_SEED_CFG copy /y "%GT_SEED_CFG%" "%OUT%\home\user.cfg" > nul
+if defined GT_SEED_CFG copy /y "%GT_SEED_CFG%" "%OUT%\home\user.cfg" > nul || goto :no_seed
 if defined GT_ADDONS if exist "%GT_ADDONS%" mklink /J "%OUT%\home\Mod" "%GT_ADDONS%" > nul
 if not defined GT_CLONE goto :cloned
 if not exist "%GT_CLONE%\user.cfg" goto :no_clone
@@ -219,6 +223,9 @@ echo gui-test: no program "%FC_EXE%" (set FC_BUILD or FC_EXE)
 exit /b 2
 :no_clone
 echo gui-test: GT_CLONE "%GT_CLONE%" has no user.cfg
+exit /b 2
+:no_seed
+echo gui-test: FAIL, GT_SEED_CFG names no file: "%GT_SEED_CFG%"
 exit /b 2
 :not_ours
 echo gui-test: "%OUT%" exists and is not a gui-test.cmd output directory; not touching it

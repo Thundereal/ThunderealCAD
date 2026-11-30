@@ -1273,6 +1273,62 @@ def stepDoubts(results):
     ]
 
 
+# A flow through time has come to its cycle, or to rest, when what a
+# monitor reaches in the run's last eighth is what it reached in the eighth
+# before: to this share of the largest value the monitors of its unit still
+# reach (docs/FluidSimulation.md sec 14.24)
+CYCLE_WITHIN = 0.02
+CYCLE_SAMPLES = 40
+
+
+def cycleChange(values, scale):
+    """How far a monitor's values through time were from their cycle, or
+    from rest, when the run ended, as a share of 'scale': what the highest
+    and the lowest of the run's last eighth moved by from those of the
+    eighth before, the larger of the two. Swings that keep their height
+    give none whatever part of one the run ends in; a swing longer than an
+    eighth of the run gives some, and the run is too short to say it has
+    its cycle. None with too few samples to say, or no scale."""
+    count = len(values)
+    if count < CYCLE_SAMPLES or not scale or not scale > 0.0:
+        return None
+    eighth = count // 8
+    last = [float(v) for v in values[count - eighth :]]
+    before = [float(v) for v in values[count - 2 * eighth : count - eighth]]
+    return max(abs(max(last) - max(before)), abs(min(last) - min(before))) / scale
+
+
+def cycleDoubts(results):
+    """Of a flow through time: the monitors that were still changing when
+    the run ended, a sentence for the user."""
+    if results.get("Steady") or not results.get("Steps"):
+        return []
+    monitors = results.get("Monitors") or []
+    scales = {}
+    for monitor in monitors:
+        values = monitor.get("Values") or []
+        late = [abs(float(v)) for v in values[len(values) // 2 :]]
+        unit = monitor.get("Unit", "")
+        scales[unit] = max([scales.get(unit, 0.0)] + late)
+    worst = None
+    for monitor in monitors:
+        change = cycleChange(monitor.get("Values") or [], scales.get(monitor.get("Unit", "")))
+        if change is not None and change > CYCLE_WITHIN and (worst is None or change > worst[0]):
+            obj = monitor.get("Object")
+            worst = (change, obj.Label if obj is not None else monitor.get("Source", ""))
+    if worst is None:
+        return []
+    return [
+        translate(
+            "Fluid",
+            "The flow was still changing when the run ended: {} moved by {:.0%} over "
+            "its last eighth (over {:.0%} is not a flow come to its cycle, or to "
+            "rest). What it shows at its end is not what it would settle to. Run it "
+            "for longer.",
+        ).format(worst[1], worst[0], CYCLE_WITHIN)
+    ]
+
+
 class Settling:
     """How far one field of a steady flow's solver was from settling at its
     last step: its name, its residual then and the mark it is held to; and
@@ -1418,6 +1474,7 @@ def doubts(results):
         found.append(settlingDoubt(results))
     found.extend(flowDoubts(results))
     found.extend(stepDoubts(results))
+    found.extend(cycleDoubts(results))
     energy = results.get("Energy")
     if not energy or not energy["Judged"]:
         return found

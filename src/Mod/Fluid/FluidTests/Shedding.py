@@ -206,7 +206,14 @@ class Shedding:
         taken, even = FluidPlayback.stepHeld(results)
         self.assertGreater(taken, 0.5 * even)
         self.assertLessEqual(taken, 0.5 + 1.0e-9)
-        self.assertEqual(FluidPlayback.doubts(results), [])
+        if pushed:
+            # 64 s is short of the cycle: the force across still gains 4% of
+            # its swing over the run's last eighth, and that is said (sec
+            # 14.24); nothing else is
+            (said,) = FluidPlayback.doubts(results)
+            self.assertIn("still changing", said)
+        else:
+            self.assertEqual(FluidPlayback.doubts(results), [])
         # the cells' centres are in the file once, not with every frame:
         # four numbers a cell and frame, where seven were 28 bytes
         cells = len(frames.insideOf(128)[0])

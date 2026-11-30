@@ -212,6 +212,51 @@ class TestFlowDoubts(unittest.TestCase):
         # a run through time is not asked
         self.assertEqual(FluidPlayback.doubts({"Steady": False, "Reynolds": 1.0e6}), [])
 
+    def test_a_flow_still_changing_at_its_end_is_said(self):
+        """A flow through time whose force still grows in swing, or still
+        drifts, when the run ends; not one that swings as it swung, nor one
+        at rest (sec 14.24)."""
+        import math
+
+        class Named:
+            Label = "Across"
+
+        def results(values, more=None):
+            monitors = [{"Object": Named(), "Unit": "N", "Values": values}]
+            if more is not None:
+                monitors.append({"Object": None, "Source": "Drag", "Unit": "N", "Values": more})
+            return {"Steady": False, "Steps": [(0.01, 0.01)] * 4, "Monitors": monitors}
+
+        count = 800
+        even = [math.sin(0.3 * i) for i in range(count)]
+        self.assertEqual(FluidPlayback.doubts(results(even)), [])
+        self.assertLess(FluidPlayback.cycleChange(even, 1.0), 0.01)
+        # at rest, and with a second force that is nothing beside the first
+        self.assertEqual(FluidPlayback.doubts(results([2.0] * count)), [])
+        ripple = [1.0e-4 * i / count for i in range(count)]
+        self.assertEqual(FluidPlayback.doubts(results([2.0] * count, ripple)), [])
+        # the swing still growing: a tenth higher over the last eighth
+        growing = [(1.0 + 0.8 * i / count) * math.sin(0.3 * i) for i in range(count)]
+        (said,) = FluidPlayback.doubts(results(growing))
+        self.assertIn("still changing", said)
+        self.assertIn("Across", said)
+        self.assertAlmostEqual(FluidPlayback.cycleChange(growing, 1.8), 0.1 / 1.8, delta=0.01)
+        # drifting with no swing; the one named is the one that moved most
+        drifting = [1.0 + 0.5 * i / count for i in range(count)]
+        (said,) = FluidPlayback.doubts(results(even, drifting))
+        self.assertIn("Drag", said)
+        # a steady flow's steps are asked of its solver, not of this
+        steady = results(growing)
+        steady["Steady"] = True
+        steady["Settled"] = True
+        self.assertEqual(FluidPlayback.doubts(steady), [])
+        # too few samples to say, and results with no steps kept
+        self.assertEqual(FluidPlayback.doubts(results(growing[:30])), [])
+        self.assertIsNone(FluidPlayback.cycleChange(growing[:30], 1.0))
+        unkept = results(growing)
+        unkept["Steps"] = []
+        self.assertEqual(FluidPlayback.doubts(unkept), [])
+
     def test_steps_held_by_one_cell_are_said(self):
         # steps as long as the cells allow, or nearly: nothing
         even = {"Steady": False, "Steps": [(0.0, 0.0)] + [(0.057, 0.067)] * 20}

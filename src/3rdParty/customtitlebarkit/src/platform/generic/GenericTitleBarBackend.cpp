@@ -12,7 +12,16 @@
 GenericTitleBarBackend::GenericTitleBarBackend() = default;
 GenericTitleBarBackend::~GenericTitleBarBackend()
 {
-    detach();
+    // Not detach(): its setWindowFlags() reparents the window and re-polishes
+    // it, and the backend goes when the window does, in ~CustomTitleBarWindow
+    // -- a window part destroyed, whose children's event filters were already
+    // gone (SIGSEGV in sendThroughObjectEventFilters on quit, macOS
+    // offscreen). A switch back to native at run time calls detach() itself
+    // first (teardownCustom); here only the filter goes, as the Windows
+    // backend's destructor touches nothing.
+    if (m_window)
+        m_window->removeEventFilter(this);
+    m_window = nullptr;
 }
 
 void GenericTitleBarBackend::attach(QWidget *window)

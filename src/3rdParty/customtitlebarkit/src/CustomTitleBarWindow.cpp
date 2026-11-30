@@ -305,6 +305,18 @@ void CustomTitleBarWindow::setMode(Mode newMode)
 
     const bool wasVisible = isVisible();
     const bool wasActive = isActiveWindow();
+#ifdef Q_OS_MACOS
+    // macOS: the backend's flag changes give the window a new NSWindow both
+    // ways (MacTitleBarBackend::attach / detach), and a new one is neither
+    // zoomed nor full screen, and has no normal placement to go back to: a
+    // maximized window switched to the native title bar and back came out
+    // 28 px short of the screen and stayed so (TitleBarSwitchMaximized, the
+    // mini). A maximized window is put back maximized over its normal
+    // placement; a full-screen one stays as it is. Linux and Windows keep the
+    // bare show() below, which their switch tests pass.
+    const Qt::WindowStates oldState = windowState();
+    const QRect oldNormal = normalGeometry();
+#endif
 
     if (newMode == Mode::Custom) {
         d->mode = Mode::Custom;
@@ -320,11 +332,40 @@ void CustomTitleBarWindow::setMode(Mode newMode)
     // the active window again if it was: shown again it is a new native
     // window, which only a window manager would activate -- with none, as
     // under Xvfb, nothing had the focus after a theme switched the title bar.
+#ifdef Q_OS_MACOS
+    if (wasVisible) {
+        if (oldState & Qt::WindowFullScreen) {
+            // Full screen survives the flag change by itself, and is left
+            // alone: taken out and put back at once, the second call met
+            // macOS's animated exit from full screen and was dropped -- the
+            // window came out of full screen for good.
+            if (!isVisible())
+                show();
+        }
+        else {
+            // The normal placement first, in the normal state -- a geometry
+            // set on a maximized window takes it out of that state -- then
+            // the state, through the call that also records that placement
+            // as the one to come back to.
+            if (windowState() & Qt::WindowMaximized)
+                setWindowState(windowState() & ~Qt::WindowMaximized);
+            if (oldNormal.isValid())
+                setGeometry(oldNormal);
+            if (!isVisible())
+                show();
+            if (oldState & Qt::WindowMaximized)
+                showMaximized();
+        }
+        if (wasActive)
+            activateWindow();
+    }
+#else
     if (wasVisible && !isVisible()) {
         show();
         if (wasActive)
             activateWindow();
     }
+#endif
 
     Q_EMIT modeChanged(d->mode);
 }

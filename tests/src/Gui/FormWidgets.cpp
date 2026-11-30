@@ -2387,6 +2387,8 @@ private Q_SLOTS:
         messages.clear();
         const int grabsBefore = mirror.grabCount();
         const QVariantMap before = mirror.stats();
+        QElapsedTimer polled;
+        polled.start();
 
         list->setRowHidden(1, true);
         label->setText(QStringLiteral("changed while nothing painted"));
@@ -2399,11 +2401,29 @@ private Q_SLOTS:
                      .value(QStringLiteral("q_text")).toString(),
                  QStringLiteral("changed while nothing painted"));
 
-        // the poll ran, and bought none of it with a grab
+        // The poll ran, and did not pay for it with a grab a poll. A picture
+        // out of sight is looked at by the poll (81d5c5e145: a page not shown
+        // shows its pictures), at most once a grab interval -- so over this
+        // stretch the grabs are as many as its grab intervals at most,
+        // however many polls there were. (The claim was "none at all" until
+        // 2026-11-30, written before the poll looked at pictures: a look that
+        // fell inside the stretch failed it, grabCount 5 for 4, about 1 run
+        // in 10 on the Mac mini and 4 of 30 parallel ctest rounds, on a real
+        // window and offscreen alike. A ratio of grabs to polls is not
+        // claimed: a stalled event loop fires each timer once a turn.)
+        QTest::qWait(3 * Fw::PanelMirror::grabIntervalMs());
         const QVariantMap after = mirror.stats();
-        QVERIFY(after.value(QStringLiteral("polls")).toLongLong()
-                > before.value(QStringLiteral("polls")).toLongLong());
-        QCOMPARE(mirror.grabCount(), grabsBefore);
+        const qint64 polls = after.value(QStringLiteral("polls")).toLongLong()
+            - before.value(QStringLiteral("polls")).toLongLong();
+        const int grabs = mirror.grabCount() - grabsBefore;
+        const int intervals =
+            static_cast<int>(polled.elapsed() / Fw::PanelMirror::grabIntervalMs()) + 1;
+        QVERIFY2(polls > 0, "the poll did not run");
+        QVERIFY2(grabs <= intervals,
+                 qPrintable(QStringLiteral("%1 grabs in %2 grab intervals, %3 polls")
+                                .arg(grabs)
+                                .arg(intervals)
+                                .arg(polls)));
 
         // a panel nothing is touching puts nothing on the wire, however
         // many times it is polled

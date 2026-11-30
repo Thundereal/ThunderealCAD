@@ -1044,6 +1044,15 @@ from; a browser test run against a viewer the tree has moved past fails in
 one line saying so (`docs/Testing.md`, "A stale viewer fails"). Building only
 the `fcviewer` target does not write it -- build the tree.
 
+Writing it takes a Python 3 -- any, the script uses the standard library
+alone -- and the configure takes the first `find_package(Python3)` finds,
+which under emsdk_env is the PATH's first, not necessarily the conda env's
+(the configure says which: "fcviewer.source is written with ..."). On a box
+with no Python outside conda it finds none, warns, and writes nothing, and
+every browser test then calls the viewer stale. Point it at the env's and
+configure again: `-DPython3_EXECUTABLE=$PWD/.conda/freecad/bin/python`
+(Windows: `-DPython3_EXECUTABLE=.conda\freecad\python.exe`).
+
 ### Cycles (path-traced renderer)
 
 **Cycles is ON by default** (user, 2026-10-19: the path tracer is part of the
@@ -3958,6 +3967,14 @@ After that emsdk has its own python (3.13.3) and node (24.19.0), so
 tree about 2.5 GB; the 654 MB LLVM zip takes several minutes to unpack,
 during which the log says nothing -- watch the file count under
 `upstream`, not the log.
+
+**The viewer's source record takes a Python 3** (`build/wasm/fcviewer.source`,
+"The WASM viewer is part of the build" above). After `emsdk_env.bat` the
+configure finds the PATH's first Python, which on dwin was the box's own
+32-bit system one, not conda's (2026-11-30) -- that works, the script needs
+the standard library alone. A box with no Python outside conda finds none
+and every browser test then calls the viewer stale: add
+`-DPython3_EXECUTABLE=.conda\freecad\python.exe` to the first configure.
 
 **Node comes from emsdk** -- there is no separate node on this box, and
 none is needed. The viewer's DOM UI bundle builds with it natively in

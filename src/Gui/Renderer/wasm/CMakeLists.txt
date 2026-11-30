@@ -310,8 +310,13 @@ add_custom_command(TARGET fcviewer POST_BUILD
 # The browser GUI tests compare it with the tree and fail in one line on a
 # viewer the tree has moved past, instead of failing a claim only an older
 # viewer cannot meet (docs/Testing.md, "The browser tests").
+# Any Python 3 does: the script uses the standard library alone. Which one is
+# found is the PATH's first -- under emsdk_env that is often not the
+# desktop's conda env (on Windows dwin's took the box's own 32-bit Python,
+# 2026-11-30) -- so a box with none outside conda names one.
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_Interpreter_FOUND)
+    message(STATUS "fcviewer.source is written with ${Python3_EXECUTABLE}")
     add_custom_target(fcviewer_source ALL
         COMMAND ${Python3_EXECUTABLE} ${FC_SRC}/../scripts/wasm-viewer-source.py
                 write ${CMAKE_BINARY_DIR}/fcviewer.source
@@ -319,6 +324,10 @@ if(Python3_Interpreter_FOUND)
         VERBATIM)
     add_dependencies(fcviewer_source fcviewer)
 else()
-    message(WARNING "No Python: fcviewer.source is not written, and the browser GUI tests "
-                    "will call this viewer stale")
+    message(WARNING "No Python 3 found: fcviewer.source is not written, and every browser GUI "
+                    "test will call this viewer stale. Point the configure at one -- the desktop "
+                    "build's conda env serves -- and configure again: "
+                    "-DPython3_EXECUTABLE=<path to python> (Windows: "
+                    "<repo>\\.conda\\freecad\\python.exe; macOS and Linux: "
+                    "<repo>/.conda/freecad/bin/python). docs/DevEnvironment.md, \"The WASM viewer is part of the build\".")
 endif()

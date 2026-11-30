@@ -175,15 +175,25 @@ def find_item(tree, label):
 def tree_menu(doc, obj):
     """What right-clicking obj in the tree offers."""
     captured = []
+    # The grab's own retries, and whether it has finished (found the menu or
+    # given up): this call waits on that, not on a fixed number of event
+    # rounds -- a menu shown without exec() let sendEvent() return before the
+    # first grab, and the call returned nothing (a flake on three boxes,
+    # 2026-11-30). The count is this call's own, not a shared default.
+    tries = [0]
+    finished = [False]
 
-    def grab(tries=[0]):
+    def grab():
         w = QtWidgets.QApplication.activePopupWidget()
         if isinstance(w, QtWidgets.QMenu):
             captured.extend(menu_entries(w))
             w.close()
+            finished[0] = True
         elif tries[0] < 40:
             tries[0] += 1
             QtCore.QTimer.singleShot(50, grab)
+        else:
+            finished[0] = True
 
     tree = tree_widget()
     select(doc, obj)
@@ -202,7 +212,8 @@ def tree_menu(doc, obj):
     ev = QtGui.QContextMenuEvent(QtGui.QContextMenuEvent.Mouse, pos,
                                  tree.viewport().mapToGlobal(pos))
     QtWidgets.QApplication.sendEvent(tree.viewport(), ev)
-    events()
+    while not finished[0]:
+        settle(20)
     return captured
 
 

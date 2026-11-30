@@ -3,9 +3,18 @@
 #include "gtest/gtest.h"
 #include <gmock/gmock.h>
 
+#include <filesystem>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
+
 #include "App/Application.h"
 #include "App/Document.h"
 #include "App/DocumentObject.h"
+#include "App/DocumentParams.h"
+#include "App/SaveBackupHook.h"
 #include "App/PropertyLinks.h"
 #include "App/StringHasher.h"
 #include "Base/Exception.h"
@@ -226,6 +235,87 @@ TEST_F(DocumentTest, xlinkOfAnUnsavedDocumentDetachesWhenTheTargetCloses)
         }
         doc()->removeObject(owner->getNameInDocument());
     }
+}
+
+namespace
+{
+int backupsTakenFirst = 0;
+/// What a second process saving the same name in the same folder does: it
+/// prunes the backup this save listed, before this save gets to it
+void takeTheBackupFirst(const std::string& path)
+{
+    if (path.size() > 6 && path.compare(path.size() - 6, 6, ".FCBak") == 0) {
+        std::error_code ec;
+        if (std::filesystem::remove(std::filesystem::u8path(path), ec)) {
+            ++backupsTakenFirst;
+        }
+    }
+}
+int backupsIn(const std::string& dir)
+{
+    int n = 0;
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(std::filesystem::u8path(dir), ec)) {
+        n += entry.path().extension() == ".FCBak" ? 1 : 0;
+    }
+    return n;
+}
+}  // namespace
+
+// A save prunes the file's old backups before it keeps the old file as the
+// new one. When another process saving the same name in the same folder
+// pruned a listed backup first, the delete found nothing to delete -- and the
+// save, complete, threw "Save complete, but error while managing backup
+// history" (TransactionLogTest beside itself in one temporary folder, the
+// mini, 2026-11-30). A backup that is gone is what the pruning wanted.
+TEST_F(DocumentTest, aBackupPrunedByAnotherSaveFirstIsNotAnError)
+{
+    const bool create = App::DocumentParams::getCreateBackupFiles();
+    const long count = App::DocumentParams::getCountBackupFiles();
+    const bool fcbak = App::DocumentParams::getUseFCBakExtension();
+    App::DocumentParams::setCreateBackupFiles(true);
+    App::DocumentParams::setCountBackupFiles(1);
+    App::DocumentParams::setUseFCBakExtension(true);
+    // a folder of this process's own: the cases run side by side (ctest -j)
+#ifdef _WIN32
+    const int pid = _getpid();
+#else
+    const int pid = getpid();
+#endif
+    const std::string dir =
+        Base::FileInfo::getTempPath() + "docsave-race-" + std::to_string(pid) + "/";
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::u8path(dir), ec);
+    ASSERT_FALSE(ec) << dir;
+    const std::string path = dir + "race.FCStd";
+
+    doc()->addObject("App::FeatureTest", "Obj");
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    ASSERT_TRUE(doc()->save());  // the first file is kept as a backup
+    EXPECT_EQ(backupsIn(dir), 1);
+
+    // The control: a save that prunes its backup itself
+    EXPECT_NO_THROW(EXPECT_TRUE(doc()->save()));
+    EXPECT_EQ(backupsIn(dir), 1);
+
+    // The race: the listed backup gone before the pruning's delete
+    backupsTakenFirst = 0;
+    App::setBackupRemoveHookForTest(&takeTheBackupFirst);
+    try {
+        EXPECT_TRUE(doc()->save());
+    }
+    catch (const Base::Exception& e) {
+        ADD_FAILURE() << "a complete save reported: " << e.what();
+    }
+    App::setBackupRemoveHookForTest(nullptr);
+    EXPECT_EQ(backupsTakenFirst, 1);
+    EXPECT_TRUE(Base::FileInfo(path).exists());
+    EXPECT_EQ(backupsIn(dir), 1) << "the old file kept as the new backup";
+
+    std::filesystem::remove_all(std::filesystem::u8path(dir), ec);
+    App::DocumentParams::setCreateBackupFiles(create);
+    App::DocumentParams::setCountBackupFiles(count);
+    App::DocumentParams::setUseFCBakExtension(fcbak);
 }
 
 // NOLINTEND(readability-magic-numbers)

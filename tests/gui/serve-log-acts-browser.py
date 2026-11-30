@@ -389,18 +389,48 @@ def build():
         finish()
 
 
+# The page sends its undo on its own socket and marks "page undid" at once;
+# the host reads the mark on its 50 ms poll, and takes the undo off the socket
+# on the same GUI thread -- so the mark could be read first, and the sample
+# have the merged box while the undo came a few ms later (dwin, 2026-11-30:
+# 2 of 10, the undo applied 8-30 ms after it was sent). That phase is sampled
+# once the undo is on record: its row in the log, waited for, bounded.
+UNDO_ON_RECORD_S = 10
+
+
+def on_record(name):
+    """Whether the phase `name` may be sampled now. After the bound it may,
+    with a FAIL of its own saying the undo never came on record."""
+    if name != "page undid":
+        return True
+    merged = state["samples"].get("page merged", {}).get("rows", [])
+    rows = state["served"].getTransactionLog()
+    if any(r["kind"] == "undo" for r in rows[len(merged):]):
+        return True
+    since = state.setdefault("undo_wait", clock())
+    if clock() - since < UNDO_ON_RECORD_S:
+        return False
+    check("the page's undo comes on record within %d s" % UNDO_ON_RECORD_S, False,
+          [(r["seq"], r["kind"], r["name"]) for r in rows[-3:]])
+    return True
+
+
 def poll():
     run = state["run"]
     marked = run.phases()
     while len(marked) > state["seen_phases"]:
         name = marked[state["seen_phases"]]
+        if not on_record(name):
+            break
         state["seen_phases"] += 1
         try:
             state["samples"][name] = sample()
             at_phase(name)
         except Exception:
             note("FAIL sample %s:\n%s" % (name, traceback.format_exc()))
-    if run.is_alive():
+    # (a phase still waiting to be sampled keeps the poll going after the
+    # browser run ended)
+    if run.is_alive() or len(marked) > state["seen_phases"]:
         if clock() - state["t0"] > RUN_WAIT_S:
             check("the browser run finished", False, "still running after %ds" % RUN_WAIT_S)
             note("---- driver log")

@@ -70,7 +70,7 @@ from PartDesignTests.TestFillet import (
     TestFilletPastFeatures,
     TestFilletFullRound,
 )
-from PartDesignTests.TestChamfer import TestChamfer, TestChamferGroups
+from PartDesignTests.TestChamfer import TestChamfer, TestChamferGroups, TestChamferRenamedFirstFace
 from PartDesignTests.TestDraft import TestDraft
 from PartDesignTests.TestThickness import TestThickness
 from PartDesignTests.TestThicken import TestThicken

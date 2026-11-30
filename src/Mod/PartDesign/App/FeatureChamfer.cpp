@@ -202,8 +202,15 @@ App::DocumentObjectExecReturn *Chamfer::execute()
         chamferInfo.push_back(defaultChamfer);
         ChamferInfo.getValue(name.c_str(),chamferInfo.back());
     }
-    if (chamferType != 0)
-        firstFaces(baseShape, edges, &chamferInfo, _Version.getValue() >= 1);
+    if (chamferType != 0) {
+        std::vector<std::string> lost;
+        firstFaces(baseShape, edges, &chamferInfo, _Version.getValue() >= 1, &lost);
+        // Not measured from whichever face comes first instead: where both
+        // sizes fit, that is the chamfer the other way round, without a word
+        if (auto ret = failedEdgesError("Chamfer: the face on record as the first is no longer "
+                                        "found for", lost))
+            return ret;
+    }
 
     this->positionByBaseFeature();
     try {
@@ -391,6 +398,57 @@ std::string nameOf(const Part::TopoShape &shape, const TopoDS_Shape &sub, const 
     Data::MappedName name = shape.getMappedName(Data::IndexedName::fromConst(type, index));
     return name ? name.toString() : std::string();
 }
+
+// What of a face's name no naming version changes: its own leading tag (the
+// part before the first ';'), the tag of the object it comes from, and its
+// type. '#1b;:M;FUS;:H6ee:7,F' (naming 16) and '#1b;:H6ee,F' (17) are the
+// same face: #1b, 0x6ee, F.
+struct NameCore
+{
+    std::string lead;
+    long tag = 0;
+    char type = 0;
+    bool valid = false;
+};
+
+NameCore coreOf(const std::string &name)
+{
+    NameCore core;
+    const auto semi = name.find(';');
+    if (semi == std::string::npos || semi == 0)
+        return core;
+    core.lead = name.substr(0, semi);
+    if (Data::MappedName(name).findTagInElementName(&core.tag, nullptr, nullptr, &core.type) < 0)
+        return core;
+    core.valid = core.tag != 0 && core.type != 0;
+    return core;
+}
+
+bool sameCore(const NameCore &a, const NameCore &b)
+{
+    return a.valid && b.valid && a.lead == b.lead && a.tag == b.tag && a.type == b.type;
+}
+}
+
+Chamfer::RecordedFace Chamfer::recordedFace(const std::string &recorded,
+                                            const std::string &first,
+                                            const std::string &last,
+                                            bool *byTag)
+{
+    if (byTag)
+        *byTag = false;
+    if (recorded == first)
+        return RecordedFace::First;
+    if (recorded == last)
+        return RecordedFace::Last;
+    const NameCore core = coreOf(recorded);
+    const bool isFirst = sameCore(core, coreOf(first));
+    const bool isLast = sameCore(core, coreOf(last));
+    if (isFirst == isLast)
+        return RecordedFace::Neither;  // neither, or both: no match
+    if (byTag)
+        *byTag = true;
+    return isFirst ? RecordedFace::First : RecordedFace::Last;
 }
 
 // A chamfer of two sizes, or of a size and an angle, measures the first on
@@ -402,19 +460,27 @@ std::string nameOf(const Part::TopoShape &shape, const TopoDS_Shape &sub, const 
 // does not fit, and failed -- and where both sizes fit a chamfer comes out
 // with them swapped and no error. So the face is kept by name: the first
 // time an edge is chamfered its first face is put on record, and from then
-// on the first size is on that face, wherever it comes in the list. A face
-// on record that is no longer the edge's gives way to the first.
+// on the first size is on that face, wherever it comes in the list.
 // That is a chamfer of version 1. One from before stays as it was: the
 // record is made of the file's own shapes as the file is opened
 // (onDocumentRestored), which keeps the chamfer the file has, and nothing
-// is added to it after -- an edge not on it, or whose face on it is gone,
-// measures from its first face each time, as it did.
+// is added to it after -- an edge not on it measures from its first face
+// each time, as it did.
+// A face on record is found by name, or by its tag where a naming version
+// renamed it (recordedFace()), and then the record is put at the face's name
+// now, so that the file, saved, carries it. A face on record that is neither
+// of the edge's is an error the caller reports (\a lost), not a chamfer
+// measured from whichever face comes first: where both sizes fit, that is
+// the chamfer the other way round without a word (#580's renaming, before
+// this, failed only because the 5 did not fit the base).
 // \a info: the flip of each edge, turned where the face on record is the
-// edge's last now. \a record: put the first face of an edge on record.
+// edge's last now. \a record: put the first face of an edge with none on
+// record. \a lost: the edges whose face on record is not found.
 void Chamfer::firstFaces(const Part::TopoShape &baseShape,
                          const std::vector<Part::TopoShape> &edges,
                          std::vector<Part::TopoShape::ChamferInfo> *info,
-                         bool record)
+                         bool record,
+                         std::vector<std::string> *lost)
 {
     auto faces = _FirstFaces.getValues();
     bool changed = false;
@@ -428,13 +494,33 @@ void Chamfer::firstFaces(const Part::TopoShape &baseShape,
         if (edge.empty() || first.empty() || last.empty() || first == last)
             continue;
         auto it = faces.find(edge);
-        if (it != faces.end() && it->second == last) {
-            if (info && i < info->size())
-                (*info)[i].flip = !(*info)[i].flip;
+        if (it == faces.end()) {
+            if (record) {
+                faces[edge] = first;
+                changed = true;
+            }
+            continue;
         }
-        else if (record && (it == faces.end() || it->second != first)) {
-            faces[edge] = first;
-            changed = true;
+        bool byTag = false;
+        switch (recordedFace(it->second, first, last, &byTag)) {
+            case RecordedFace::Last:
+                if (info && i < info->size())
+                    (*info)[i].flip = !(*info)[i].flip;
+                if (byTag) {
+                    it->second = last;
+                    changed = true;
+                }
+                break;
+            case RecordedFace::First:
+                if (byTag) {
+                    it->second = first;
+                    changed = true;
+                }
+                break;
+            case RecordedFace::Neither:
+                if (lost)
+                    lost->push_back("Edge" + std::to_string(baseShape.findShape(edges[i].getShape())));
+                break;
         }
     }
     if (changed)

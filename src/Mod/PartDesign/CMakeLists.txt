@@ -124,6 +124,7 @@ set(PartDesign_TestFixtures
     PartDesignTests/Fixtures/FaceRefs_v1-1-4.FCStd
     PartDesignTests/Fixtures/FaceRefs_fork_whole_names.FCStd
     PartDesignTests/Fixtures/TwinRefs_map-1-15-70200.FCStd
+    PartDesignTests/Fixtures/Chamfer580_map-1-15-70200.FCStd
 )
 
 set(PartDesign_GearScripts

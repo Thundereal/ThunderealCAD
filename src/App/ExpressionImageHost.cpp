@@ -35,6 +35,7 @@
 
 #include "Application.h"
 #include "SandboxParams.h"
+#include "SandboxSettings.h"
 #include "Document.h"
 #include "DocumentObject.h"
 #include "Expression.h"
@@ -74,7 +75,7 @@ std::string envPath(const char* name)
  */
 std::string runtimeChoice()
 {
-    std::string name = SandboxParams::getRuntime();
+    std::string name = SandboxSettings::getRuntime();
     if (name.empty())
         name = envPath("FCX_RUNTIME");
     if (!name.empty())

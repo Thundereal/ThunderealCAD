@@ -567,6 +567,7 @@ SET(Document_HPP_SRCS
     DocumentParams.h
     UnitsParams.h
     SandboxParams.h
+    SandboxSettings.h
     FileBlob.h
     FileBlobManager.h
     FileElsewhere.h

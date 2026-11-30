@@ -38,6 +38,7 @@
 #include "Application.h"
 #include "BrandText.h"
 #include "SandboxParams.h"
+#include "SandboxSettings.h"
 #include "ExpressionImageHost.h"
 #include "ExpressionPyodide.h"
 #include "ExpressionSecurityRuntime.h"
@@ -241,14 +242,14 @@ std::string directoryAbi(const std::string& dir)
 Layout layout()
 {
     Layout l;
-    std::string userDir = SandboxParams::getPyodideUserDir();
+    std::string userDir = SandboxSettings::getPyodideUserDir();
     if (userDir.empty())
         userDir = envPath("FCX_PYODIDE_USER");
     if (userDir.empty())
         userDir = (fs::path(App::Application::getUserAppDataDir()) / "Pyodide").string();
     l.userDir = userDir;
 
-    std::string packages = SandboxParams::getPyodidePackages();
+    std::string packages = SandboxSettings::getPyodidePackages();
     if (packages.empty())
         packages = envPath("FCX_PYODIDE_PACKAGES");
     if (packages.empty())

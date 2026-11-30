@@ -106,6 +106,7 @@
 #include "ExpressionEvaluator.h"
 #include "ExpressionSecurityRuntime.h"
 #include "SandboxParams.h"
+#include "SandboxSettings.h"
 #ifdef FC_EXPR_IMAGE_HOST
 #include "ExpressionImageHost.h"
 #endif
@@ -4290,8 +4291,12 @@ int WorkerPool::serve()
         (void)SandboxParams::getEvaluate();
         (void)ExpressionSandbox::ImageHost::instance();
 #endif
-        boot.thread = std::thread([] {
+        // The sandbox's string preferences too, read here and put in force
+        // on the boot thread: copying one there while this thread assigns
+        // it on a change is a race on the std::string (SandboxSettings.h)
+        boot.thread = std::thread([settings = SandboxSettings::read()] {
             ParameterWorkerScope scope("WorkerPoolBoot");
+            SandboxSettingsScope sandbox(settings);
             try {
                 ExpressionSandbox::evaluationRouted();
             }

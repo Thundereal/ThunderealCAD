@@ -337,6 +337,45 @@ TEST(FluidModel, inletsAndForces)
     EXPECT_NE(signature(changed), forced);
 }
 
+namespace
+{
+// a box's twelve triangles, added to a surface
+void addBox(Surface& to, const Vec3& lo, const Vec3& hi)
+{
+    const int at = static_cast<int>(to.points.size());
+    for (int k = 0; k < 8; ++k) {
+        to.points.push_back({(k & 1) ? hi[0] : lo[0], (k & 2) ? hi[1] : lo[1], (k & 4) ? hi[2] : lo[2]});
+    }
+    const int faces[6][4] = {{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4},
+                             {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}};
+    for (const auto& f : faces) {
+        to.triangles.push_back({at + f[0], at + f[1], at + f[2]});
+        to.triangles.push_back({at + f[0], at + f[2], at + f[3]});
+    }
+}
+}  // namespace
+
+TEST(FluidModel, theShadowOfASurface)
+{
+    Surface cube;
+    addBox(cube, {0.0, 0.0, 0.0}, {1.0, 1.0, 1.0});
+    EXPECT_NEAR(shadowArea(cube, {1.0, 0.0, 0.0}), 1.0, 1e-9);
+    // either way, and of any length
+    EXPECT_NEAR(shadowArea(cube, {0.0, 0.0, -3.0}), 1.0, 1e-9);
+    // from an edge on: the diagonal wide
+    EXPECT_NEAR(shadowArea(cube, {1.0, 1.0, 0.0}), std::sqrt(2.0), 2e-3);
+    // from a corner: a hexagon, its edges askew to the grid
+    EXPECT_NEAR(shadowArea(cube, {1.0, 1.0, 1.0}), std::sqrt(3.0), 2e-3);
+    // one behind another is seen once, one beside it as well
+    Surface two = cube;
+    addBox(two, {3.0, 0.0, 0.0}, {4.0, 1.0, 1.0});
+    EXPECT_NEAR(shadowArea(two, {1.0, 0.0, 0.0}), 1.0, 1e-9);
+    EXPECT_NEAR(shadowArea(two, {0.0, 1.0, 0.0}), 2.0, 2e-3);
+    // nothing of no direction, or of no surface
+    EXPECT_EQ(shadowArea(cube, {0.0, 0.0, 0.0}), 0.0);
+    EXPECT_EQ(shadowArea(Surface {}, {1.0, 0.0, 0.0}), 0.0);
+}
+
 TEST(FluidModel, aSteadyFlowsParts)
 {
     const Model model = blockModel();

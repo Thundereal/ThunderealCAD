@@ -194,6 +194,16 @@ class Frames:
             label = obj.Label if obj is not None else monitor["Source"]
             value = monitor["Values"][sample] if sample >= 0 else float("nan")
             rows.append((label, monitor["Kind"], value, monitor["Unit"]))
+            if "Coefficients" in monitor:
+                # a force in a free stream: its coefficient under it
+                rows.append(
+                    (
+                        translate("Fluid", "{}, its coefficient").format(label),
+                        "Coefficient",
+                        monitor["Coefficients"][sample] if sample >= 0 else float("nan"),
+                        "",
+                    )
+                )
         return rows
 
 

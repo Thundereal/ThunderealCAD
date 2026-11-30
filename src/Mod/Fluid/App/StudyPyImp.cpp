@@ -111,6 +111,11 @@ PyObject* StudyPy::buildModel(PyObject* args) const
         ret.setItem("Fluids", Py::Long(static_cast<long>(model.fluids.size())));
         ret.setItem("Triangles", Py::Long(static_cast<long>(triangles)));
         ret.setItem("Monitors", Py::Long(static_cast<long>(model.monitors.size())));
+        Py::List references;
+        for (const auto& monitor : model.monitors) {
+            references.append(Py::Float(monitor.reference));
+        }
+        ret.setItem("References", references);
         ret.setItem("Resolution", Py::Float(model.resolution));
         ret.setItem("FarResolution", Py::Float(model.farResolution));
         ret.setItem("SpaceMin", tupleOf(model.space.min));
@@ -365,6 +370,15 @@ PyObject* StudyPy::getResults(PyObject* args) const
                 values.append(Py::Float(index.values[f * width + m]));
             }
             monitor.setItem("Values", values);
+            const double reference = index.monitors[m].reference;
+            if (reference > 0.0) {
+                Py::List coefficients;
+                for (std::size_t f = 0; f < samples; ++f) {
+                    coefficients.append(Py::Float(index.values[f * width + m] / reference));
+                }
+                monitor.setItem("Reference", Py::Float(reference));
+                monitor.setItem("Coefficients", coefficients);
+            }
             monitors.append(monitor);
         }
         ret.setItem("Monitors", monitors);

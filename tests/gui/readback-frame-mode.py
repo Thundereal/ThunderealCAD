@@ -165,14 +165,42 @@ def redraws(view, n=4):
         settle(0.25)
 
 
+def flush_stdio():
+    """The C library's buffered stdout and stderr written out: the console
+    prints its messages with printf, which a file holds back in a buffer"""
+    try:
+        if os.name == "nt":
+            libc = ctypes.CDLL("ucrtbase")
+        else:
+            libc = ctypes.CDLL(None)
+        libc.fflush(None)
+    except Exception:
+        pass
+
+
 def report():
     """The read-back lines of the renderer's timing report so far: (wait
-    in ms a frame, frames) each."""
+    in ms a frame, frames) each.
+
+    Read from the run's own log, the process's stdout that both launchers
+    write to GT_OUT/run.log, where every console message lands in full. The
+    Report view is no source for them: the test profile hides it on a short
+    screen, and there it held none of these lines (the mini, 2026-12-01: one
+    report view, not visible, no read-back line in it, while run.log had
+    them) -- so on Metal the waiting claims were never asked. The Report view
+    is read only where there is no log."""
     out = []
-    for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTextEdit):
-        if "ReportOutput" in w.metaObject().className():
-            for m in REPORT.finditer(w.toPlainText()):
-                out.append((float(m.group(1)), int(m.group(2))))
+    log = os.path.join(OUT, "run.log")
+    if os.path.exists(log):
+        flush_stdio()
+        with open(log, errors="replace") as f:
+            text = f.read()
+    else:
+        text = "".join(w.toPlainText()
+                       for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTextEdit)
+                       if "ReportOutput" in w.metaObject().className())
+    for m in REPORT.finditer(text):
+        out.append((float(m.group(1)), int(m.group(2))))
     return out
 
 
@@ -261,6 +289,11 @@ def spin(view, tag, readback, waits):
     n = differing(first, later)
     check(tag + ": a second after the spin stopped the view holds its settled picture", n == 0,
           "%d samples differ" % n)
+    # Asked again here, after a spin of its own: the composite's report is
+    # printed once a second or so, and the first look, 2.5 s after the view
+    # came up, could come before the first line of it (the mini: one line by
+    # then, in one run of three)
+    readback = readback or bool(report())
     if not readback:
         note("NOTE %s: no read-back composite on this backend; the waiting is not claimed" % tag)
         return

@@ -26093,6 +26093,57 @@ off for itself (`noCheck()`, as the other count tests do), and
 
 **Ruling (user, 2026-10-26):** "2 agree": A is not built, either way.
 
+### 38.19.1 B kept by the edge, not the representation; a save measured again (2026-11-30)
+
+**Why B moved.** B's answer was a member added to
+`BRep_CurveRepresentation`, which made the class 32 bytes where upstream
+OCCT's is 24: a library built against upstream and loaded beside the fork
+holds and derives that class at upstream's size. The audit for the release
+found it (OCCT fork `tests/fork/abi/README.md`). Since OCCT `c4d4700a07`
+the representation is upstream's again and the answer is kept by the edge,
+in bits of `BRep_TEdge`'s flags that upstream leaves unused: two for each
+of the edge's first eight representations, and twelve for a fingerprint of
+the list they were taken from, so an answer is given only for the list it
+was taken from. FreeCAD needs no change; it still freezes every TShape of
+a shape property's value and both callers still ask
+`BRepTools::IsPCurveOmittable`.
+
+**What it costs in the kernel.** A kept answer is slower to give than it
+was: 8.4 ns before, 41.4 ns after (2000 frozen boxes, twenty passes
+answered from what is kept, the two libraries by turns on one core, the
+machine quiet). Computing an answer is about 1120 ns either way.
+
+**The save, measured** with 38.19's probe as it is
+(`~/.cache/lv-merge/probe38/phases38.py`: 600 objects, the last ones
+edited, five saves each, the folder format) and one addition, every shape
+meshed first, so that each edge carries its polygons behind its curves.
+FreeCAD main `74155eec04` and one commit (`abd240a725`), OCCT
+`LinkVibe-801` at `f568acc2a7`, Linux, the machine quiet (2026-11-30
+14:24). Every object's `beforeSave` in ms, the five saves and their
+median; "kept" has `ImmutableShapeValues` on, "none kept" has it off:
+
+| | Kept | None kept |
+| --- | ---: | ---: |
+| Boxes | 7.85 8.40 8.20 9.68 8.68 (8.40) | 9.49 8.99 8.90 9.28 9.06 (9.06) |
+| Boxes, meshed | 9.08 8.77 8.73 8.99 10.37 (8.99) | 10.58 9.06 9.22 9.40 9.45 (9.40) |
+| Cuts | 8.88 8.90 9.40 9.74 9.58 (9.40) | 9.36 9.61 9.50 9.63 9.72 (9.61) |
+| Cuts, meshed | 10.57 10.21 9.71 9.77 10.53 (10.21) | 9.92 10.50 10.38 10.87 10.04 (10.38) |
+
+The whole save was 60 to 101 ms in every row.
+
+**What it shows.**
+- The phase is 8 to 10 ms now, kept or not. On 2026-10-26 (38.19) it was
+  38-41 ms with none kept and 20-22 ms kept, for the boxes.
+- Keeping the answers is worth 0.2 to 0.7 ms of it, which is the size of
+  the spread from one save to the next. So the 33 ns a kept answer costs
+  more than it did cannot be seen in a save, and the meshed documents are
+  no worse than the plain ones.
+
+**Open.** Nobody has looked at what on main shrank this phase since
+October; these numbers do not say. And only the probe's two kinds of
+document were measured: one whose saves spend more of their time in the
+pcurve test has not been looked for.
+
 ### 38.20 The save measured again, with B and the freeze on (2026-10-26)
 
 **Asked (user, 2026-10-26):** "build occt. what's next". OCCT built at

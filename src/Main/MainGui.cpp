@@ -383,11 +383,19 @@ static std::wstring s_szMiniDumpFileName;  // initialize with whatever appropria
 
 #include <Base/CrashWatchdog.h>
 #include <Base/StackWalker.h>
+// The crash handler's walker. Not StackWalker's defaults: no SymUseSymSrv
+// (reaching the Microsoft symbol server from a crash handler can block for
+// minutes), no RetrieveFileVersion (it reads every loaded module's version
+// resource), and the module list silenced -- a few hundred lines before the
+// first frame, which is all crash.log held on a box whose DLP hook scans each
+// file read when the watchdog's bound ended the walk (2026-11-30).
 class MyStackWalker : public StackWalker
 {
     DWORD threadId;
 public:
-    MyStackWalker() : StackWalker(), threadId(GetCurrentThreadId())
+    MyStackWalker()
+        : StackWalker(RetrieveSymbol | RetrieveLine | RetrieveModuleInfo | SymBuildPath)
+        , threadId(GetCurrentThreadId())
     {
         std::string name = App::Application::Config()["UserAppData"] + "crash.log";
         Base::Console().AttachObserver(new Base::ConsoleObserverFile(name.c_str()));
@@ -398,6 +406,16 @@ public:
         Base::Console().Log("Id: %ld: %s", threadId, szText);
         //StackWalker::OnOutput(szText);
     }
+    void log(const char* text)
+    {
+        Base::Console().Log("Id: %ld: %s", threadId, text);
+    }
+
+protected:
+    void OnSymInit(LPCSTR, DWORD, LPCSTR) override
+    {}
+    void OnLoadModule(LPCSTR, LPCSTR, DWORD64, DWORD, DWORD, LPCSTR, LPCSTR, ULONGLONG) override
+    {}
 };
 
 static LONG __stdcall MyCrashHandlerExceptionFilter(EXCEPTION_POINTERS* pEx) 
@@ -456,9 +474,18 @@ static LONG __stdcall MyCrashHandlerExceptionFilter(EXCEPTION_POINTERS* pEx)
     CloseHandle(hFile);
   }
 
-  // Only now the expensive, fault-prone part.
+  // Only now the expensive, fault-prone part. The raw frames first -- the
+  // unwind tables, nothing loaded -- then the symbolised walk, which loads
+  // symbols and is what the watchdog's bound may cut short.
   MyStackWalker sw;
+  Base::CrashWatchdog::rawFrames(
+      pEx->ContextRecord,
+      [](const char* line, void* walker) { static_cast<MyStackWalker*>(walker)->log(line); },
+      &sw);
+  Base::CrashWatchdog::walkStarting(App::Application::Config()["UserAppData"] + "crash.log");
   sw.ShowCallstack(GetCurrentThread(), pEx->ContextRecord);
+  Base::CrashWatchdog::walkDone();
+  sw.log("stack complete\n");
   Base::Console().Log("*** Unhandled Exception!\n");
   Base::Console().Log("   ExpCode: 0x%8.8X\n", pEx->ExceptionRecord->ExceptionCode);
   Base::Console().Log("   ExpFlags: %d\n", pEx->ExceptionRecord->ExceptionFlags);

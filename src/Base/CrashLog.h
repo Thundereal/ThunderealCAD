@@ -64,6 +64,9 @@ public:
 
     /// Path of the file in use, empty until the first entry is written.
     static std::string fileName();
+    /// fileName() for a crash handler: empty, rather than a wait, if another
+    /// thread holds the log (the calling thread holding it is no wait).
+    static std::string fileNameNoWait();
 
     /** One entry, header included, written on construction.
      *

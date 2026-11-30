@@ -61,6 +61,26 @@ public:
     /// Whether the dump is the watchdog's (it was started): a handler that
     /// used to write its own leaves it to the dumper.
     static bool writesTheDump();
+    using LineSink = void (*)(const char* line, void* user);
+    /// The frames of \a context (a CONTEXT*, the fault's; nullptr for the
+    /// caller's own), from the unwind tables alone -- no dbghelp, no symbol
+    /// file read -- each line given to \a out as it is made: "#n  0x<pc>
+    /// 0x<image base>+0x<offset>" for every frame, then the module of each
+    /// base. A handler writes these before its symbolised stack, which loads
+    /// symbols and is what the bound cuts short when that is slow (a DLP hook
+    /// scanning each file read: 368 module loads and not one frame in 27 s,
+    /// 2026-11-30). The names come last because GetModuleFileName takes the
+    /// loader lock. x64 only; elsewhere nothing is given.
+    static void rawFrames(const void* context, LineSink out, void* user);
+    /// A handler's symbolised walk starts, writing to \a logFile (UTF-8; ""
+    /// when it cannot tell). If the bound ends the process before
+    /// walkDone(), the bounder appends "stack cut at N s, raw frames above"
+    /// there first, so a cut log does not read as a whole one; a walk that
+    /// finishes is ended by the handler's own "stack complete".
+    /// FC_CRASH_TEST_HANG=walk makes the walk never end (CrashExit.py).
+    static void walkStarting(const std::string& logFile);
+    /// The symbolised walk finished.
+    static void walkDone();
 };
 
 }  // namespace Base

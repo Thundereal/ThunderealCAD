@@ -10,6 +10,7 @@
 #endif
 #include <windows.h>
 #include <dbghelp.h>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #endif
@@ -49,12 +50,44 @@ HANDLE exitEvent = nullptr;  // auto reset, set by exiting()
 // exit after the bound is armed (CrashExit.py)
 bool hangForTest = false;
 bool hangExitForTest = false;
+bool hangWalkForTest = false;  // "walk": the symbolised walk never ends
 
 EXCEPTION_POINTERS* volatile faultInfo = nullptr;
 volatile DWORD faultThread = 0;
 volatile DWORD faultCode = 0;
 volatile LONG busy = 0;
 volatile LONG recorded = 0;
+volatile ULONGLONG crashedAt = 0;  // GetTickCount64 at crashed()
+// The log a symbolised walk is writing to, while it runs (walkStarting() to
+// walkDone()): if the bound ends the process then, the bounder says so there
+wchar_t walkLogPath[1024] = {};
+volatile LONG walking = 0;
+
+// "stack cut at N s, raw frames above", appended to the walk's log by the
+// bounder before it ends the process. Kernel calls only -- no heap, no CRT
+// lock, nothing the faulting thread may hold -- and a failure is ignored.
+void noteWalkCut()
+{
+    if (::InterlockedCompareExchange(&walking, 0, 0) == 0 || walkLogPath[0] == 0) {
+        return;
+    }
+    HANDLE file = ::CreateFileW(walkLogPath, FILE_APPEND_DATA,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return;
+    }
+    char line[96];
+    const ULONGLONG ms = ::GetTickCount64() - crashedAt;
+    const int len = wsprintfA(line, "\nstack cut at %u s, raw frames above\n",
+                              static_cast<unsigned>(ms / 1000));
+    DWORD written = 0;
+    if (len > 0) {
+        ::WriteFile(file, line, static_cast<DWORD>(len), &written, nullptr);
+    }
+    ::FlushFileBuffers(file);
+    ::CloseHandle(file);
+}
 
 DWORD WINAPI dumper(void*)
 {
@@ -89,6 +122,7 @@ DWORD WINAPI bounder(void*)
         }
         if (::WaitForSingleObject(handlerDoneEvent, DumpBoundMs + HandlerBoundMs)
             == WAIT_TIMEOUT) {
+            noteWalkCut();
             ::TerminateProcess(::GetCurrentProcess(), faultCode);
         }
         // survived: ready for the next one
@@ -114,6 +148,7 @@ void CrashWatchdog::start(const std::string& dumpFile)
     const char* hang = std::getenv("FC_CRASH_TEST_HANG");
     hangForTest = hang && std::strcmp(hang, "1") == 0;
     hangExitForTest = hang && std::strcmp(hang, "exit") == 0;
+    hangWalkForTest = hang && std::strcmp(hang, "walk") == 0;
     if (::MultiByteToWideChar(CP_UTF8, 0, dumpFile.c_str(), -1, dumpPath,
                               static_cast<int>(sizeof(dumpPath) / sizeof(dumpPath[0])))
         == 0) {
@@ -163,6 +198,7 @@ void CrashWatchdog::crashed(void* exceptionPointers, unsigned long code)
     faultInfo = static_cast<EXCEPTION_POINTERS*>(exceptionPointers);
     faultThread = ::GetCurrentThreadId();
     faultCode = code;
+    crashedAt = ::GetTickCount64();
     ::ResetEvent(handlerDoneEvent);
     ::ResetEvent(dumpDoneEvent);
     ::SetEvent(dumpEvent);
@@ -201,6 +237,116 @@ bool CrashWatchdog::writesTheDump()
     return dumpEvent != nullptr && writeDump != nullptr;
 }
 
+void CrashWatchdog::walkStarting(const std::string& logFile)
+{
+    if (logFile.empty()
+        || ::MultiByteToWideChar(CP_UTF8, 0, logFile.c_str(), -1, walkLogPath,
+                                 static_cast<int>(sizeof(walkLogPath) / sizeof(walkLogPath[0])))
+            == 0) {
+        walkLogPath[0] = 0;
+    }
+    ::InterlockedExchange(&walking, 1);
+    if (hangWalkForTest) {
+        ::Sleep(INFINITE);
+    }
+}
+
+void CrashWatchdog::walkDone()
+{
+    ::InterlockedExchange(&walking, 0);
+}
+
+#if defined(_M_X64)
+namespace
+{
+
+constexpr int MaxRawFrames = 128;
+
+// The return addresses of the frames of ctx, by RtlLookupFunctionEntry and
+// RtlVirtualUnwind: the image's own unwind data, nothing loaded or read from
+// a file. Under SEH because the stack it reads may be what the fault broke;
+// no C++ object here, which __try does not allow beside it. Returns how many.
+int unwindFrames(CONTEXT ctx, DWORD64* pcs, DWORD64* bases)
+{
+    int count = 0;
+    __try {
+        while (count < MaxRawFrames && ctx.Rip != 0) {
+            DWORD64 base = 0;
+            PRUNTIME_FUNCTION function = ::RtlLookupFunctionEntry(ctx.Rip, &base, nullptr);
+            pcs[count] = ctx.Rip;
+            bases[count] = base;
+            ++count;
+            if (!function) {
+                // a leaf: its return address is where the stack points
+                ctx.Rip = *reinterpret_cast<const DWORD64*>(ctx.Rsp);
+                ctx.Rsp += sizeof(DWORD64);
+            }
+            else {
+                void* handlerData = nullptr;
+                DWORD64 establisher = 0;
+                ::RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, ctx.Rip, function, &ctx,
+                                   &handlerData, &establisher, nullptr);
+            }
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) {
+        // a broken stack: the frames up to it
+    }
+    return count;
+}
+
+}  // namespace
+
+void CrashWatchdog::rawFrames(const void* context, LineSink out, void* user)
+{
+    CONTEXT ctx;
+    if (context) {
+        ctx = *static_cast<const CONTEXT*>(context);
+    }
+    else {
+        ::RtlCaptureContext(&ctx);
+    }
+    DWORD64 pcs[MaxRawFrames];
+    DWORD64 bases[MaxRawFrames];
+    const int count = unwindFrames(ctx, pcs, bases);
+
+    // The frames first, each written as it is made and with nothing that
+    // locks: the image base, not its name
+    char line[MAX_PATH + 96];
+    out("raw frames (unwind tables, no symbols):\n", user);
+    for (int i = 0; i < count; ++i) {
+        std::snprintf(line, sizeof line, "#%d  0x%016llx  0x%016llx+0x%llx\n", i,
+                      static_cast<unsigned long long>(pcs[i]),
+                      static_cast<unsigned long long>(bases[i]),
+                      static_cast<unsigned long long>(bases[i] ? pcs[i] - bases[i] : 0));
+        out(line, user);
+    }
+    // Then which module each base is. GetModuleFileName takes the loader
+    // lock, which a fault may have left held: the frames are out by now.
+    out("raw frames' modules:\n", user);
+    for (int i = 0; i < count; ++i) {
+        bool seen = bases[i] == 0;
+        for (int j = 0; j < i && !seen; ++j) {
+            seen = bases[j] == bases[i];
+        }
+        if (seen) {
+            continue;
+        }
+        char path[MAX_PATH] = {};
+        if (!::GetModuleFileNameA(reinterpret_cast<HMODULE>(bases[i]), path, MAX_PATH)) {
+            std::strcpy(path, "?");
+        }
+        const char* slash = std::strrchr(path, '\\');
+        std::snprintf(line, sizeof line, "  0x%016llx  %s\n",
+                      static_cast<unsigned long long>(bases[i]), slash ? slash + 1 : path);
+        out(line, user);
+    }
+}
+#else
+void CrashWatchdog::rawFrames(const void*, LineSink, void*)
+{}
+#endif
+
 #else  // not Windows
 
 void CrashWatchdog::start(const std::string&)
@@ -224,5 +370,14 @@ bool CrashWatchdog::writesTheDump()
 {
     return false;
 }
+
+void CrashWatchdog::walkStarting(const std::string&)
+{}
+
+void CrashWatchdog::walkDone()
+{}
+
+void CrashWatchdog::rawFrames(const void*, LineSink, void*)
+{}
 
 #endif

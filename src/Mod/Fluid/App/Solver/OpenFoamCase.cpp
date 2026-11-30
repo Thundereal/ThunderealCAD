@@ -493,6 +493,22 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         files["constant/triSurface/" + name + ".stl"] = stlOf(piece, name);
         snappy << "    " << name << " { type triSurfaceMesh; file \"" << name << ".stl\"; }\n";
     }
+    // the boxes the cells are finer in: so many of the walls' levels as
+    // bring the far cells down to theirs
+    std::ostringstream regions;
+    for (std::size_t k = 0; k < model.finer.size(); ++k) {
+        const auto& box = model.finer[k];
+        const int level = box.resolution > 0.0
+            ? std::min(levels,
+                       static_cast<int>(std::lround(std::log2(base / box.resolution))))
+            : 0;
+        if (level <= 0) {
+            continue;
+        }
+        snappy << "    finer" << k << " { type searchableBox; min " << vec(box.min) << "; max "
+               << vec(box.max) << "; }\n";
+        regions << " finer" << k << " { mode inside; levels ((1e15 " << level << ")); }";
+    }
     snappy << "}\ncastellatedMeshControls\n{\n"
               "    maxLocalCells 4000000;\n    maxGlobalCells 16000000;\n"
               "    minRefinementCells 0;\n    nCellsBetweenLevels "
@@ -503,8 +519,8 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         snappy << "        " << patch.name << " { level (" << level << " " << level
                << "); patchInfo { type " << (patch.wall ? "wall" : "patch") << "; } }\n";
     }
-    snappy << "    }\n    resolveFeatureAngle 30;\n    refinementRegions {}\n    locationInMesh "
-           << vec(made.inside)
+    snappy << "    }\n    resolveFeatureAngle 30;\n    refinementRegions {" << regions.str()
+           << "}\n    locationInMesh " << vec(made.inside)
            << ";\n    allowFreeStandingZoneFaces false;\n}\n"
               "snapControls\n{\n    nSmoothPatch 3;\n    tolerance 2.0;\n    nSolveIter 30;\n"
               "    nRelaxIter 5;\n    nFeatureSnapIter 10;\n    implicitFeatureSnap true;\n"

@@ -118,6 +118,11 @@ PyObject* StudyPy::buildModel(PyObject* args) const
         ret.setItem("References", references);
         ret.setItem("Resolution", Py::Float(model.resolution));
         ret.setItem("FarResolution", Py::Float(model.farResolution));
+        Py::List finer;
+        for (const auto& box : model.finer) {
+            finer.append(Py::TupleN(tupleOf(box.min), tupleOf(box.max), Py::Float(box.resolution)));
+        }
+        ret.setItem("Finer", finer);
         ret.setItem("SpaceMin", tupleOf(model.space.min));
         ret.setItem("SpaceMax", tupleOf(model.space.max));
         ret.setItem("Gravity", tupleOf(model.gravity));

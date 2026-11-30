@@ -219,6 +219,16 @@ struct Model
     // resolution (docs/FluidSimulation.md sec 14.20). Not over resolution:
     // all of that size.
     double farResolution = 0.0;
+    // Boxes the cells are finer in than far from the walls, m: a free
+    // stream's wake (docs/FluidSimulation.md sec 14.23). Of no account
+    // where the cells are all of one size.
+    struct Finer
+    {
+        Vec3 min;
+        Vec3 max;
+        double resolution = 0.0;
+    };
+    std::vector<Finer> finer;
     std::vector<Monitor> monitors;
 };
 

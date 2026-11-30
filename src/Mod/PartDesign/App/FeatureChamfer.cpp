@@ -35,6 +35,8 @@
 # include <Standard_Version.hxx>
 #endif
 
+#include <set>
+
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/ProgramVersion.h>
@@ -203,13 +205,20 @@ App::DocumentObjectExecReturn *Chamfer::execute()
         ChamferInfo.getValue(name.c_str(),chamferInfo.back());
     }
     if (chamferType != 0) {
-        std::vector<std::string> lost;
-        firstFaces(baseShape, edges, &chamferInfo, _Version.getValue() >= 1, &lost);
+        std::vector<std::string> lost, retaken;
+        firstFaces(baseShape, edges, &chamferInfo, _Version.getValue() >= 1, &lost, &retaken);
+        for (const auto &edge : retaken)
+            Base::Console().message("%s: the first face of %s was taken anew\n",
+                                    getFullLabel().c_str(), edge.c_str());
         // Not measured from whichever face comes first instead: where both
         // sizes fit, that is the chamfer the other way round, without a word
-        if (auto ret = failedEdgesError("Chamfer: the face on record as the first is no longer "
-                                        "found for", lost))
-            return ret;
+        if (!lost.empty()) {
+            std::string why = "Chamfer: the face on record as the first is no longer found for";
+            for (std::size_t i = 0; i < lost.size(); ++i)
+                why += (i ? ", " : " ") + lost[i];
+            why += " -- edit the chamfer and confirm it to take the faces as they are";
+            return new App::DocumentObjectExecReturn(why);
+        }
     }
 
     this->positionByBaseFeature();
@@ -334,8 +343,50 @@ void Chamfer::onChanged(const App::Property* prop)
     else if (prop == &ChamferInfo && isRestoring()) {
         chamferInfoRestored = true;
     }
+    else if (prop == &Base && !isRestoring()) {
+        dropFirstFacesOfEdgesGone();
+    }
 
     DressUp::onChanged(prop);
+}
+
+// An edge taken out of Base takes its entry of _FirstFaces with it, so that
+// an edge taken out and put back is chamfered as a new one: its first face
+// put on record anew (version 1), or measured from its first (0). Kept when
+// the base shape is not there to tell (as it may not be part way through an
+// edit): nothing is dropped on a guess.
+void Chamfer::dropFirstFacesOfEdgesGone()
+{
+    auto faces = _FirstFaces.getValues();
+    if (faces.empty() || UseAllEdges.getValue())
+        return;
+    try {
+        Part::TopoShape baseShape = getBaseShape(/*silent*/ true);
+        if (baseShape.isNull())
+            return;
+        std::set<std::string> kept;
+        for (const auto &sub : Base.getSubValues(/*newStyle*/ false)) {
+            const auto name = baseShape.getMappedName(Data::IndexedName(sub.c_str()));
+            if (name)
+                kept.insert(name.toString());
+        }
+        bool changed = false;
+        for (auto it = faces.begin(); it != faces.end();) {
+            if (kept.count(it->first)) {
+                ++it;
+            }
+            else {
+                it = faces.erase(it);
+                changed = true;
+            }
+        }
+        if (changed)
+            _FirstFaces.setValues(std::move(faces));
+    }
+    catch (const Base::Exception &) {
+    }
+    catch (const Standard_Failure &) {
+    }
 }
 
 void Chamfer::Restore(Base::XMLReader &reader)
@@ -480,7 +531,8 @@ void Chamfer::firstFaces(const Part::TopoShape &baseShape,
                          const std::vector<Part::TopoShape> &edges,
                          std::vector<Part::TopoShape::ChamferInfo> *info,
                          bool record,
-                         std::vector<std::string> *lost)
+                         std::vector<std::string> *lost,
+                         std::vector<std::string> *retaken)
 {
     auto faces = _FirstFaces.getValues();
     bool changed = false;
@@ -517,10 +569,22 @@ void Chamfer::firstFaces(const Part::TopoShape &baseShape,
                     changed = true;
                 }
                 break;
-            case RecordedFace::Neither:
-                if (lost)
-                    lost->push_back("Edge" + std::to_string(baseShape.findShape(edges[i].getShape())));
+            case RecordedFace::Neither: {
+                const std::string indexed =
+                    "Edge" + std::to_string(baseShape.findShape(edges[i].getShape()));
+                if (retakeLostFirstFaces) {
+                    // the user's act (setRetakeLostFirstFaces()): the faces
+                    // as they are now
+                    it->second = first;
+                    changed = true;
+                    if (retaken)
+                        retaken->push_back(indexed);
+                }
+                else if (lost) {
+                    lost->push_back(indexed);
+                }
                 break;
+            }
         }
     }
     if (changed)

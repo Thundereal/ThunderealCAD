@@ -27,6 +27,7 @@
 #include <QStandardItemModel>
 #include <QItemDelegate>
 
+#include <App/DocumentObserver.h>
 #include <Base/Matrix.h>
 #include <Gui/Inventor/Draggers/Gizmo.h>
 
@@ -217,6 +218,14 @@ public:
 public:
     /// is called by the framework if the dialog is accepted (Ok)
     bool accept() override;
+    bool reject() override;
+
+private:
+    /// The chamfer takes its lost first faces anew while the panel is open
+    /// (PartDesign::Chamfer::setRetakeLostFirstFaces): the preview shows
+    /// the chamfer, OK keeps it, Cancel's undo takes it back
+    void retakeLostFirstFaces(bool on);
+    App::DocumentObjectWeakPtrT chamfer;
 };
 
 } //namespace PartDesignGui

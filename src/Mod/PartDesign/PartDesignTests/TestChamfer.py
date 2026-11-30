@@ -326,6 +326,49 @@ class TestChamfer(unittest.TestCase):
         finally:
             os.remove(path)
 
+    def testAnEdgeTakenOutTakesItsRecord(self):
+        # An edge taken out of Base takes its entry of _FirstFaces with it,
+        # so that taken out and put back it is chamfered as a new one; and
+        # from Python, clearing the record is the way out of a lost face
+        # (the panel's OK is the GUI's: tests/gui/chamfer-lost-first-face-retaken.py)
+        body = self.Doc.addObject('PartDesign::Body', 'TakeBody')
+        box = body.newObject('PartDesign::AdditiveBox', 'TakeBox')
+        box.Length = box.Width = box.Height = 10.0
+        self.Doc.recompute()
+        shape = box.Shape
+        top = [i + 1 for i, e in enumerate(shape.Edges)
+               if all(abs(v.Point.z - 10.0) < 1e-7 for v in e.Vertexes)][:2]
+        subs = ['Edge%d' % i for i in top]
+        names = shape.ElementReverseMap
+        keys = [names[s] for s in subs]
+        chamfer = body.newObject('PartDesign::Chamfer', 'TakeChamfer')
+        chamfer.Base = (box, subs)
+        chamfer.ChamferType = 'Two distances'
+        chamfer.Size = 2.0
+        chamfer.Size2 = 1.0
+        self.Doc.recompute()
+        self.assertTrue(chamfer.isValid())
+        self.assertEqual(sorted(chamfer._FirstFaces), sorted(keys))
+
+        chamfer.Base = (box, subs[:1])
+        self.assertEqual(list(chamfer._FirstFaces), keys[:1])
+        chamfer.Base = (box, subs)
+        self.Doc.recompute()
+        self.assertTrue(chamfer.isValid())
+        self.assertEqual(sorted(chamfer._FirstFaces), sorted(keys))
+
+        # a lost face, cleared from Python
+        chamfer._FirstFaces = {keys[0]: 'no such face', keys[1]: chamfer._FirstFaces[keys[1]]}
+        chamfer.touch()
+        self.Doc.recompute()
+        self.assertFalse(chamfer.isValid())
+        self.assertIn('edit the chamfer and confirm it', chamfer.getStatusString())
+        chamfer._FirstFaces = {}
+        chamfer.touch()
+        self.Doc.recompute()
+        self.assertTrue(chamfer.isValid())
+        self.assertEqual(sorted(chamfer._FirstFaces), sorted(keys))
+
     def tearDown(self):
         #closing doc
         FreeCAD.closeDocument("PartDesignTestChamfer")

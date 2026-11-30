@@ -50,6 +50,7 @@
 #include "MainWindow.h"
 #include "ViewProvider.h"
 #include "WaitCursor.h"
+#include <Base/Parameter.h>
 
 FC_LOG_LEVEL_INIT("App",true,true)
 
@@ -375,6 +376,7 @@ public:
     }
     void run() override
     {
+        ParameterWorkerScope scope("AutoSaver");
         prop->SaveDocFile(writer);
         writer.close();
 

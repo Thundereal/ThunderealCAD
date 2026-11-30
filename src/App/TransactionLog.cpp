@@ -58,6 +58,7 @@
 #include "PropertyLinks.h"
 #include "PropertyPythonObject.h"
 #include "Transactions.h"
+#include <Base/Parameter.h>
 
 #ifdef FC_OS_WIN32
 # ifndef NOMINMAX
@@ -568,7 +569,11 @@ TransactionLogCore::TransactionLogCore(FileHistory& history)
             _host = h->second;
     }
     openProcessSession();
-    _worker = std::thread([this]() { run(); });
+    _worker = std::thread([this]() {
+        // the log's writes read their settings before they are queued
+        ParameterWorkerScope scope("TransactionLog");
+        run();
+    });
     liveLogs(this, true);
     FC_LOG("transaction log " << _path << " session " << _session);
 }

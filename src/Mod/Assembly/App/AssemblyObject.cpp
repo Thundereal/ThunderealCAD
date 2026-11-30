@@ -89,6 +89,7 @@
 #include "Solver/ReferenceBackend.h"
 #include "Solver/Registry.h"
 #include "Solver/RigidGroups.h"
+#include <Base/Parameter.h>
 
 FC_LOG_LEVEL_INIT("Assembly", true, true, true)
 
@@ -1220,6 +1221,7 @@ int AssemblyObject::startSimulation(App::DocumentObject* sim, PartLoads* outside
     SimulationRun* going = run.get();
     run->thread = std::thread([going]() {
         Base::ConsoleContext context("the simulation");
+        ParameterWorkerScope scope("AssemblySimulate");
         try {
             going->status = going->session->simulate(going->spec, going->sink);
         }

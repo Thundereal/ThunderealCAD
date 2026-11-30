@@ -920,7 +920,12 @@ Cog runs two different ways in this tree, and they are not interchangeable:
   block with the generated text written back into the same file, committed.
   `PartParams.h`, `SketchObjectPyImp.cpp` and the other parameter tables are
   this form. Nothing in the build regenerates them; the author runs cog by hand
-  after editing the block and commits the result.
+  after editing the block and commits the result. **On Windows cog writes the
+  file back with CRLF line endings**, and the `*Params.cpp` files are LF in git:
+  convert them back before committing, or the diff is every line of every file
+  (63468 lines for a one-line template change, 2026-11-30). Run cog once with
+  the generator unchanged first: a diff then is drift between the template and
+  the committed output, not your change.
 - **Into the build tree, the new way.** `generate_from_cog(<template> <output>
   [deps...])` in `cMake/FreeCadMacros.cmake` takes a `.cog.h` template holding
   the cog block and writes `<output>` into `${CMAKE_CURRENT_BINARY_DIR}`, never

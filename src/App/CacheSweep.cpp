@@ -31,6 +31,7 @@
 #include "Application.h"
 #include "CacheSweep.h"
 #include "ShuttingDown.h"
+#include <Base/Parameter.h>
 
 namespace
 {
@@ -160,7 +161,9 @@ void App::CacheSweep::start()
     const std::string cache = Application::getUserCachePath();
     const std::string exe = Application::getExecutableName();
     const double before = static_cast<double>(QDateTime::currentMSecsSinceEpoch()) / 1000.0;
+    // both starts below run this: the scope covers the pool's and the thread's
     auto sweep = [cache, exe, before]() {
+        ParameterWorkerScope scope("CacheSweep");
         Counts counts;
         try {
             counts = run(cache, exe, before, []() {

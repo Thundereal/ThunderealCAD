@@ -157,13 +157,47 @@ def clear_at(tab, gpos, reach=10):
     reach of it: a click is passed where the next two pixels are clear, the
     wheel where the next eight are"""
     image = tab.grab().toImage().convertToFormat(QtGui.QImage.Format_ARGB32)
-    at = tab.mapFromGlobal(gpos)
+    return not painted_near(image, tab.mapFromGlobal(gpos), reach)
+
+
+def painted_near(image, at, reach):
     for dx in range(-reach, reach + 1):
         for dy in range(-reach, reach + 1):
             p = at + QtCore.QPoint(dx, dy)
             if image.rect().contains(p) and (image.pixel(p) >> 24) & 255:
-                return False
-    return True
+                return True
+    return False
+
+
+WHEEL_REACH = 10
+
+
+def clear_spot(name, tab, first, within):
+    """The point of the screen rectangle `within` nearest `first` -- `first`
+    itself when it will do -- where the panel paints nothing within the
+    wheel's reach, the reach clear_at() asks of the wheel in through().
+    Where a clear band of the panel is about two reaches wide, as the tree's
+    under its last row is on Windows, its middle can sit just at reach of a
+    row's faint edge; a point a few pixels off is as clear a part of the panel
+    and asks the same. None, and a FAIL, when there is no such point."""
+    image = tab.grab().toImage().convertToFormat(QtGui.QImage.Format_ARGB32)
+    # the reach whole inside the panel's own image
+    inside = QtCore.QRect(tab.mapToGlobal(QtCore.QPoint(0, 0)), tab.size()).adjusted(
+        WHEEL_REACH, WHEEL_REACH, -WHEEL_REACH, -WHEEL_REACH).intersected(within)
+    points = [QtCore.QPoint(x, y) for y in range(inside.top(), inside.bottom() + 1)
+              for x in range(inside.left(), inside.right() + 1)]
+    points.sort(key=lambda p: ((p - first).manhattanLength(), p.y(), p.x()))
+    if inside.contains(first):
+        points.insert(0, first)
+    for p in points:
+        if not painted_near(image, tab.mapFromGlobal(p), WHEEL_REACH):
+            if p != first:
+                note("INFO %s: the spot %s has something painted within the wheel's reach; "
+                     "the nearest clear one is %s" % (name, first.toTuple(), p.toTuple()))
+            return p
+    check("%s: a spot of its clear part with nothing painted within the wheel's reach" % name,
+          False, "none in %s, the panel %s" % (within.getRect(), inside.getRect()))
+    return None
 
 
 def view_pick():
@@ -211,7 +245,9 @@ def through(name, tab, spot, plate):
     check("%s: a move over its clear part preselects the plate under it" % name,
           preselected() == plate, preselected())
     # the wheel before the click: a selection puts things into a Tasks panel
-    if clear_at(tab, spot, 10):
+    # the spot was chosen clear within the wheel's reach (clear_spot); a panel
+    # that paints there since is a failure, not a claim left unasked
+    if clear_at(tab, spot, WHEEL_REACH):
         before = camera_height()
         wheel(spot)
         after = camera_height()
@@ -220,8 +256,8 @@ def through(name, tab, spot, plate):
               "camera height %.4f, before %.4f" % (after, before))
         pointer(spot)
     else:
-        note("INFO %s: something is painted within the wheel's reach of the spot; the wheel is "
-             "not looked at here" % name)
+        check("%s: the wheel there zooms the view" % name, False,
+              "something is painted within the wheel's reach of the spot since it was chosen")
     under = QtWidgets.QApplication.widgetAt(spot)
     if under is not None:
         QTest.mouseClick(under, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
@@ -366,7 +402,12 @@ def run():
               "%s, before %s" % (preselected(), before))
 
     if check("the tree's overlay has its transparent mode on", eye(left, True)):
-        through("the tree's panel", left, tree_spot, "LeftPlate")
+        # the band under the last row, as the mode on paints it
+        band = QtCore.QRect(area.mapToGlobal(QtCore.QPoint(0, bottom + 1)),
+                            area.mapToGlobal(QtCore.QPoint(area.width() - 1, area.height() - 1)))
+        spot = clear_spot("the tree's panel", left, tree_spot, band)
+        if spot is not None:
+            through("the tree's panel", left, spot, "LeftPlate")
         if shown:
             wheel_goes_on(left, tree, shown[0])
 
@@ -383,7 +424,12 @@ def run():
                                    if tasks.tabText(i).replace("&", "").startswith(("Task", "Combo"))][0])
             settle(600)
         if check("the Tasks panel's overlay has its transparent mode on", eye(tasks, True)):
-            spot = tasks.mapToGlobal(QtCore.QPoint(tasks.width() // 2, tasks.height() * 2 // 3))
+            spot = clear_spot("the Tasks panel", tasks,
+                              tasks.mapToGlobal(QtCore.QPoint(tasks.width() // 2,
+                                                              tasks.height() * 2 // 3)),
+                              QtCore.QRect(tasks.mapToGlobal(QtCore.QPoint(0, 0)), tasks.size()))
+            if spot is None:
+                return
             image = tasks.grab().toImage().convertToFormat(QtGui.QImage.Format_ARGB32)
             at = tasks.mapFromGlobal(spot)
             v = image.pixel(at)

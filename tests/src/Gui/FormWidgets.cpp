@@ -2329,6 +2329,12 @@ private Q_SLOTS:
         }
         auto label = new QLabel(QStringLiteral("before"), hand);
         auto painted = new PaintedLeaf(hand);
+        // Its size is its own, not the layout's: the label's longer text
+        // below widens the panel where the platform's font makes it so
+        // (Windows: this leaf went from 256 to 348 wide), and a picture
+        // that changed size is a change the poll rightly sends -- which is
+        // not what the stretch after it is about.
+        painted->setFixedSize(120, 30);
         vbox->addWidget(list);
         vbox->addWidget(label);
         vbox->addWidget(painted);
@@ -2425,8 +2431,45 @@ private Q_SLOTS:
                                 .arg(intervals)
                                 .arg(polls)));
 
-        // a panel nothing is touching puts nothing on the wire, however
-        // many times it is polled
+        // A picture out of sight that changed SIZE with no paint reaches the
+        // client: the poll's look is its only way there (81d5c5e145), and
+        // nothing claimed it until the stray it made was taken for noise.
+        auto pixmapOf = [&mirror](QWidget* w) {
+            Fw::Widget* model = mirror.modelOf(w);
+            return model ? model->property("pixmap").toString() : QString();
+        };
+        const QString narrow = pixmapOf(painted);
+        QVERIFY(narrow.startsWith(QLatin1String("img:")));
+        QElapsedTimer resized;
+        resized.start();
+        painted->setFixedSize(180, 30);
+        vbox->activate();
+        QVERIFY2(until([&]() {
+                     return pixmapOf(painted) != narrow;
+                 }),
+                 "a picture resized while the host does not paint never reached the client");
+        qInfo("a hidden picture's new size reached the client in %lld ms",
+              static_cast<long long>(resized.elapsed()));
+        int pw = 0, ph = 0;
+        QVERIFY(!Fw::ImageStore::instance().png(pixmapOf(painted), &pw, &ph).isEmpty());
+        QCOMPARE(pw, qRound(180 * painted->devicePixelRatioF()));
+
+        // A panel nothing is touching puts nothing on the wire, however
+        // many times it is polled. The window starts once the looks have
+        // caught up with the last change: a picture's id that stood through
+        // two grab intervals has been looked at since and found the same.
+        QString stood = pixmapOf(painted);
+        QElapsedTimer still;
+        still.start();
+        QVERIFY2(until([&]() {
+                     const QString now = pixmapOf(painted);
+                     if (now != stood) {
+                         stood = now;
+                         still.restart();
+                     }
+                     return still.elapsed() >= 2 * Fw::PanelMirror::grabIntervalMs();
+                 }),
+                 "the hidden picture never came to rest");
         messages.clear();
         QTest::qWait(150);
         QCOMPARE(messages.count(), 0);

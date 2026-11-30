@@ -354,8 +354,13 @@ std::string tailOf(const fs::path& log)
 class OpenFoamSession: public Session
 {
 public:
+    // Made on the main thread, prepared and run on the run's own: the
+    // preferences are read here, as the parameter store may not be read
+    // from another thread while the main one uses it
     explicit OpenFoamSession(OpenFoamInstall install)
         : install(std::move(install))
+        , keepAsked(preferences()->GetBool("KeepCase", false))
+        , processesAsked(preferences()->GetInt("Processes", 0))
     {}
 
     ~OpenFoamSession() override
@@ -378,7 +383,7 @@ public:
         if (!OpenFoam::makeCase(model, options, made, why)) {
             return model.fluids.empty() && !steady() ? Status::Empty : Status::Unsupported;
         }
-        keep = preferences()->GetBool("KeepCase", false);
+        keep = keepAsked;
         try {
             const fs::path base = fs::path(App::Application::getTempPath());
             for (int attempt = 0; attempt < 1000 && folder.empty(); ++attempt) {
@@ -604,7 +609,7 @@ private:
         if (!install.parallel) {
             return 1;
         }
-        long wanted = preferences()->GetInt("Processes", 0);
+        long wanted = processesAsked;
         if (wanted <= 0) {
             const long cores = std::max(1U, std::thread::hardware_concurrency() / 2);
             double cells = 1.0;
@@ -705,6 +710,9 @@ private:
     }
 
     OpenFoamInstall install;
+    // the preferences, as they were when the session was made
+    bool keepAsked = false;
+    long processesAsked = 0;
     Model model;
     Material liquid;  // a steady flow's
     OpenFoam::Case made;

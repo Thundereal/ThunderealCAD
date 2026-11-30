@@ -503,7 +503,20 @@ class TestImportAsm3(unittest.TestCase):
         folder = os.path.join(_temp.mkdtemp(), "essais_asm3")
         shutil.copytree(src, folder)
         App.closeDocument(self.doc.Name)
-        self.doc = App.openDocument(os.path.join(folder, "asm3_essai_methodo.FCStd"))
+        # The sample's shapes carry an older version of the element names, so
+        # in a window its open asks whether to recompute for the migration
+        # and waits for the answer (Gui/Application.cpp, "Recompution
+        # required"); under a test nobody gives one, and the suite sat there
+        # until its timeout. Not asked is what the console does and what the
+        # answer "No" leaves: the file as it was saved, which is what is
+        # converted here
+        asked = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+        warn = asked.GetBool("WarnRecomputeOnRestore", True)
+        asked.SetBool("WarnRecomputeOnRestore", False)
+        try:
+            self.doc = App.openDocument(os.path.join(folder, "asm3_essai_methodo.FCStd"))
+        finally:
+            asked.SetBool("WarnRecomputeOnRestore", warn)
         report = self.convert()
         self.assertNotIn("broken", str(report))
         self.assertEqual(

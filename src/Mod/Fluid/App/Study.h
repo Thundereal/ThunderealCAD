@@ -262,6 +262,11 @@ public:
     App::PropertyFloat Downstream;
     App::PropertyFloat Across;
     App::PropertyLength FarCell;
+    /// A flow in a plane: the axis the box is only as thick along as the
+    /// walls are
+    App::PropertyEnumeration Flat;
+
+    static const char* FlatEnums[];
 
     const char* getViewProviderName() const override
     {

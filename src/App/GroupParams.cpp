@@ -163,7 +163,7 @@ const char *GroupParams::docClaimAllChildren() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GroupParams::getClaimAllChildren() {
-    return instance()->ClaimAllChildren;
+    return ParameterWorkerScope::cached(instance()->ClaimAllChildren, "GroupParams::getClaimAllChildren");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -192,7 +192,7 @@ const char *GroupParams::docKeepHiddenChildren() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GroupParams::getKeepHiddenChildren() {
-    return instance()->KeepHiddenChildren;
+    return ParameterWorkerScope::cached(instance()->KeepHiddenChildren, "GroupParams::getKeepHiddenChildren");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -221,7 +221,7 @@ const char *GroupParams::docExportChildren() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GroupParams::getExportChildren() {
-    return instance()->ExportChildren;
+    return ParameterWorkerScope::cached(instance()->ExportChildren, "GroupParams::getExportChildren");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -251,7 +251,7 @@ const char *GroupParams::docCreateOrigin() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GroupParams::getCreateOrigin() {
-    return instance()->CreateOrigin;
+    return ParameterWorkerScope::cached(instance()->CreateOrigin, "GroupParams::getCreateOrigin");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -281,7 +281,7 @@ const char *GroupParams::docGeoGroupAllowCrossLink() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GroupParams::getGeoGroupAllowCrossLink() {
-    return instance()->GeoGroupAllowCrossLink;
+    return ParameterWorkerScope::cached(instance()->GeoGroupAllowCrossLink, "GroupParams::getGeoGroupAllowCrossLink");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -314,7 +314,7 @@ const char *GroupParams::docCreateGroupInGroup() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GroupParams::getCreateGroupInGroup() {
-    return instance()->CreateGroupInGroup;
+    return ParameterWorkerScope::cached(instance()->CreateGroupInGroup, "GroupParams::getCreateGroupInGroup");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

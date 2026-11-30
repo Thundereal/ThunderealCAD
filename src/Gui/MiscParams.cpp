@@ -1510,7 +1510,7 @@ const char *MiscParams::docRecentMacros() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getRecentMacros() {
-    return instance()->RecentMacros;
+    return ParameterWorkerScope::cached(instance()->RecentMacros, "MiscParams::getRecentMacros");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1539,7 +1539,7 @@ const char *MiscParams::docShortcutCount() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getShortcutCount() {
-    return instance()->ShortcutCount;
+    return ParameterWorkerScope::cached(instance()->ShortcutCount, "MiscParams::getShortcutCount");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1568,7 +1568,7 @@ const char *MiscParams::docShortcutModifiers() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getShortcutModifiers() {
-    return instance()->ShortcutModifiers;
+    return ParameterWorkerScope::cached(instance()->ShortcutModifiers, "MiscParams::getShortcutModifiers");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1597,7 +1597,7 @@ const char *MiscParams::docCoarseLinearSnapMultiplier() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getCoarseLinearSnapMultiplier() {
-    return instance()->CoarseLinearSnapMultiplier;
+    return ParameterWorkerScope::cached(instance()->CoarseLinearSnapMultiplier, "MiscParams::getCoarseLinearSnapMultiplier");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1626,7 +1626,7 @@ const char *MiscParams::docCoarseRotationSnapMultiplier() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getCoarseRotationSnapMultiplier() {
-    return instance()->CoarseRotationSnapMultiplier;
+    return ParameterWorkerScope::cached(instance()->CoarseRotationSnapMultiplier, "MiscParams::getCoarseRotationSnapMultiplier");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1655,7 +1655,7 @@ const char *MiscParams::docCacheLimit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & MiscParams::getCacheLimit() {
-    return instance()->CacheLimit;
+    return ParameterWorkerScope::cached(instance()->CacheLimit, "MiscParams::getCacheLimit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1684,7 +1684,7 @@ const char *MiscParams::docCachePeriod() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getCachePeriod() {
-    return instance()->CachePeriod;
+    return ParameterWorkerScope::cached(instance()->CachePeriod, "MiscParams::getCachePeriod");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1713,7 +1713,7 @@ const char *MiscParams::docShortcutTimeout() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getShortcutTimeout() {
-    return instance()->ShortcutTimeout;
+    return ParameterWorkerScope::cached(instance()->ShortcutTimeout, "MiscParams::getShortcutTimeout");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1742,7 +1742,7 @@ const char *MiscParams::docShowTabBar() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getShowTabBar() {
-    return instance()->ShowTabBar;
+    return ParameterWorkerScope::cached(instance()->ShowTabBar, "MiscParams::getShowTabBar");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1770,7 +1770,7 @@ const char *MiscParams::docTabBarShowText() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getTabBarShowText() {
-    return instance()->TabBarShowText;
+    return ParameterWorkerScope::cached(instance()->TabBarShowText, "MiscParams::getTabBarShowText");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1799,7 +1799,7 @@ const char *MiscParams::docTabBarMaxLength() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getTabBarMaxLength() {
-    return instance()->TabBarMaxLength;
+    return ParameterWorkerScope::cached(instance()->TabBarMaxLength, "MiscParams::getTabBarMaxLength");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1828,7 +1828,7 @@ const char *MiscParams::docDisableDpiScaling() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getDisableDpiScaling() {
-    return instance()->DisableDpiScaling;
+    return ParameterWorkerScope::cached(instance()->DisableDpiScaling, "MiscParams::getDisableDpiScaling");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1857,7 +1857,7 @@ const char *MiscParams::docUseSoftwareOpenGL() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getUseSoftwareOpenGL() {
-    return instance()->UseSoftwareOpenGL;
+    return ParameterWorkerScope::cached(instance()->UseSoftwareOpenGL, "MiscParams::getUseSoftwareOpenGL");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1886,7 +1886,7 @@ const char *MiscParams::docUnflatten() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getUnflatten() {
-    return instance()->Unflatten;
+    return ParameterWorkerScope::cached(instance()->Unflatten, "MiscParams::getUnflatten");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1916,7 +1916,7 @@ const char *MiscParams::docGeoFeatureSubgraphs() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getGeoFeatureSubgraphs() {
-    return instance()->GeoFeatureSubgraphs;
+    return ParameterWorkerScope::cached(instance()->GeoFeatureSubgraphs, "MiscParams::getGeoFeatureSubgraphs");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1946,7 +1946,7 @@ const char *MiscParams::docEnableGizmos() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getEnableGizmos() {
-    return instance()->EnableGizmos;
+    return ParameterWorkerScope::cached(instance()->EnableGizmos, "MiscParams::getEnableGizmos");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1976,7 +1976,7 @@ const char *MiscParams::docDelayedGizmoUpdate() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getDelayedGizmoUpdate() {
-    return instance()->DelayedGizmoUpdate;
+    return ParameterWorkerScope::cached(instance()->DelayedGizmoUpdate, "MiscParams::getDelayedGizmoUpdate");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2004,7 +2004,7 @@ const char *MiscParams::docEnableCoarseSnap() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getEnableCoarseSnap() {
-    return instance()->EnableCoarseSnap;
+    return ParameterWorkerScope::cached(instance()->EnableCoarseSnap, "MiscParams::getEnableCoarseSnap");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2034,7 +2034,7 @@ const char *MiscParams::docFineSnapModifier() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getFineSnapModifier() {
-    return instance()->FineSnapModifier;
+    return ParameterWorkerScope::cached(instance()->FineSnapModifier, "MiscParams::getFineSnapModifier");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2063,7 +2063,7 @@ const char *MiscParams::docDefaultCoarseDragBehavior() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getDefaultCoarseDragBehavior() {
-    return instance()->DefaultCoarseDragBehavior;
+    return ParameterWorkerScope::cached(instance()->DefaultCoarseDragBehavior, "MiscParams::getDefaultCoarseDragBehavior");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2093,7 +2093,7 @@ const char *MiscParams::docPropertyViewAutoTransactionView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getPropertyViewAutoTransactionView() {
-    return instance()->PropertyViewAutoTransactionView;
+    return ParameterWorkerScope::cached(instance()->PropertyViewAutoTransactionView, "MiscParams::getPropertyViewAutoTransactionView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2122,7 +2122,7 @@ const char *MiscParams::docPropertyViewAutoTransactionData() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getPropertyViewAutoTransactionData() {
-    return instance()->PropertyViewAutoTransactionData;
+    return ParameterWorkerScope::cached(instance()->PropertyViewAutoTransactionData, "MiscParams::getPropertyViewAutoTransactionData");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2153,7 +2153,7 @@ const char *MiscParams::docPropertyViewAutoExpandView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getPropertyViewAutoExpandView() {
-    return instance()->PropertyViewAutoExpandView;
+    return ParameterWorkerScope::cached(instance()->PropertyViewAutoExpandView, "MiscParams::getPropertyViewAutoExpandView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2184,7 +2184,7 @@ const char *MiscParams::docPropertyViewAutoExpandData() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getPropertyViewAutoExpandData() {
-    return instance()->PropertyViewAutoExpandData;
+    return ParameterWorkerScope::cached(instance()->PropertyViewAutoExpandData, "MiscParams::getPropertyViewAutoExpandData");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2213,7 +2213,7 @@ const char *MiscParams::docPropertyViewHideHeader() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getPropertyViewHideHeader() {
-    return instance()->PropertyViewHideHeader;
+    return ParameterWorkerScope::cached(instance()->PropertyViewHideHeader, "MiscParams::getPropertyViewHideHeader");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2242,7 +2242,7 @@ const char *MiscParams::docPropertyViewViewSectionSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getPropertyViewViewSectionSize() {
-    return instance()->PropertyViewViewSectionSize;
+    return ParameterWorkerScope::cached(instance()->PropertyViewViewSectionSize, "MiscParams::getPropertyViewViewSectionSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2271,7 +2271,7 @@ const char *MiscParams::docPropertyViewDataSectionSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getPropertyViewDataSectionSize() {
-    return instance()->PropertyViewDataSectionSize;
+    return ParameterWorkerScope::cached(instance()->PropertyViewDataSectionSize, "MiscParams::getPropertyViewDataSectionSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2300,7 +2300,7 @@ const char *MiscParams::docPropertyViewLastTabIndex() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getPropertyViewLastTabIndex() {
-    return instance()->PropertyViewLastTabIndex;
+    return ParameterWorkerScope::cached(instance()->PropertyViewLastTabIndex, "MiscParams::getPropertyViewLastTabIndex");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2329,7 +2329,7 @@ const char *MiscParams::docNewPropertyType() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getNewPropertyType() {
-    return instance()->NewPropertyType;
+    return ParameterWorkerScope::cached(instance()->NewPropertyType, "MiscParams::getNewPropertyType");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2358,7 +2358,7 @@ const char *MiscParams::docNewPropertyGroup() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getNewPropertyGroup() {
-    return instance()->NewPropertyGroup;
+    return ParameterWorkerScope::cached(instance()->NewPropertyGroup, "MiscParams::getNewPropertyGroup");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2388,7 +2388,7 @@ const char *MiscParams::docNewPropertyAppend() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getNewPropertyAppend() {
-    return instance()->NewPropertyAppend;
+    return ParameterWorkerScope::cached(instance()->NewPropertyAppend, "MiscParams::getNewPropertyAppend");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2418,7 +2418,7 @@ const char *MiscParams::docPanelMirror() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getPanelMirror() {
-    return instance()->PanelMirror;
+    return ParameterWorkerScope::cached(instance()->PanelMirror, "MiscParams::getPanelMirror");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2449,7 +2449,7 @@ const char *MiscParams::docPanelPollMs() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getPanelPollMs() {
-    return instance()->PanelPollMs;
+    return ParameterWorkerScope::cached(instance()->PanelPollMs, "MiscParams::getPanelPollMs");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2479,7 +2479,7 @@ const char *MiscParams::docAutoShowSelectionView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getAutoShowSelectionView() {
-    return instance()->AutoShowSelectionView;
+    return ParameterWorkerScope::cached(instance()->AutoShowSelectionView, "MiscParams::getAutoShowSelectionView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2509,7 +2509,7 @@ const char *MiscParams::docSingleClickFeatureSelect() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getSingleClickFeatureSelect() {
-    return instance()->SingleClickFeatureSelect;
+    return ParameterWorkerScope::cached(instance()->SingleClickFeatureSelect, "MiscParams::getSingleClickFeatureSelect");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2539,7 +2539,7 @@ const char *MiscParams::docDAGViewSelectionMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getDAGViewSelectionMode() {
-    return instance()->DAGViewSelectionMode;
+    return ParameterWorkerScope::cached(instance()->DAGViewSelectionMode, "MiscParams::getDAGViewSelectionMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2568,7 +2568,7 @@ const char *MiscParams::docDAGViewFontPointSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getDAGViewFontPointSize() {
-    return instance()->DAGViewFontPointSize;
+    return ParameterWorkerScope::cached(instance()->DAGViewFontPointSize, "MiscParams::getDAGViewFontPointSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2598,7 +2598,7 @@ const char *MiscParams::docDAGViewDirection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MiscParams::getDAGViewDirection() {
-    return instance()->DAGViewDirection;
+    return ParameterWorkerScope::cached(instance()->DAGViewDirection, "MiscParams::getDAGViewDirection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2628,7 +2628,7 @@ const char *MiscParams::docCustomViewQ0() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MiscParams::getCustomViewQ0() {
-    return instance()->CustomViewQ0;
+    return ParameterWorkerScope::cached(instance()->CustomViewQ0, "MiscParams::getCustomViewQ0");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2657,7 +2657,7 @@ const char *MiscParams::docCustomViewQ1() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MiscParams::getCustomViewQ1() {
-    return instance()->CustomViewQ1;
+    return ParameterWorkerScope::cached(instance()->CustomViewQ1, "MiscParams::getCustomViewQ1");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2686,7 +2686,7 @@ const char *MiscParams::docCustomViewQ2() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MiscParams::getCustomViewQ2() {
-    return instance()->CustomViewQ2;
+    return ParameterWorkerScope::cached(instance()->CustomViewQ2, "MiscParams::getCustomViewQ2");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2715,7 +2715,7 @@ const char *MiscParams::docCustomViewQ3() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MiscParams::getCustomViewQ3() {
-    return instance()->CustomViewQ3;
+    return ParameterWorkerScope::cached(instance()->CustomViewQ3, "MiscParams::getCustomViewQ3");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2745,7 +2745,7 @@ const char *MiscParams::docRecentFiles() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getRecentFiles() {
-    return instance()->RecentFiles;
+    return ParameterWorkerScope::cached(instance()->RecentFiles, "MiscParams::getRecentFiles");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2774,7 +2774,7 @@ const char *MiscParams::docDonatePage() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getDonatePage() {
-    return instance()->DonatePage;
+    return ParameterWorkerScope::cached(instance()->DonatePage, "MiscParams::getDonatePage");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2805,7 +2805,7 @@ const char *MiscParams::docGraphviz() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getGraphviz() {
-    return instance()->Graphviz;
+    return ParameterWorkerScope::cached(instance()->Graphviz, "MiscParams::getGraphviz");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2834,7 +2834,7 @@ const char *MiscParams::docIconThemeName() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getIconThemeName() {
-    return instance()->IconThemeName;
+    return ParameterWorkerScope::cached(instance()->IconThemeName, "MiscParams::getIconThemeName");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2863,7 +2863,7 @@ const char *MiscParams::docIconThemeSearchPath() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getIconThemeSearchPath() {
-    return instance()->IconThemeSearchPath;
+    return ParameterWorkerScope::cached(instance()->IconThemeSearchPath, "MiscParams::getIconThemeSearchPath");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2894,7 +2894,7 @@ const char *MiscParams::docIconThemeSearchPaths() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getIconThemeSearchPaths() {
-    return instance()->IconThemeSearchPaths;
+    return ParameterWorkerScope::cached(instance()->IconThemeSearchPaths, "MiscParams::getIconThemeSearchPaths");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2925,7 +2925,7 @@ const char *MiscParams::docTreeViewEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getTreeViewEnabled() {
-    return instance()->TreeViewEnabled;
+    return ParameterWorkerScope::cached(instance()->TreeViewEnabled, "MiscParams::getTreeViewEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2955,7 +2955,7 @@ const char *MiscParams::docPropertyViewEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getPropertyViewEnabled() {
-    return instance()->PropertyViewEnabled;
+    return ParameterWorkerScope::cached(instance()->PropertyViewEnabled, "MiscParams::getPropertyViewEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2984,7 +2984,7 @@ const char *MiscParams::docComboViewEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getComboViewEnabled() {
-    return instance()->ComboViewEnabled;
+    return ParameterWorkerScope::cached(instance()->ComboViewEnabled, "MiscParams::getComboViewEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3014,7 +3014,7 @@ const char *MiscParams::docTaskWatcherEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getTaskWatcherEnabled() {
-    return instance()->TaskWatcherEnabled;
+    return ParameterWorkerScope::cached(instance()->TaskWatcherEnabled, "MiscParams::getTaskWatcherEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3044,7 +3044,7 @@ const char *MiscParams::docDAGViewEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getDAGViewEnabled() {
-    return instance()->DAGViewEnabled;
+    return ParameterWorkerScope::cached(instance()->DAGViewEnabled, "MiscParams::getDAGViewEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3073,7 +3073,7 @@ const char *MiscParams::docComboViewTreeViewSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getComboViewTreeViewSize() {
-    return instance()->ComboViewTreeViewSize;
+    return ParameterWorkerScope::cached(instance()->ComboViewTreeViewSize, "MiscParams::getComboViewTreeViewSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3102,7 +3102,7 @@ const char *MiscParams::docComboViewPropertyViewSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getComboViewPropertyViewSize() {
-    return instance()->ComboViewPropertyViewSize;
+    return ParameterWorkerScope::cached(instance()->ComboViewPropertyViewSize, "MiscParams::getComboViewPropertyViewSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3131,7 +3131,7 @@ const char *MiscParams::docPlacementRotationMethod() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getPlacementRotationMethod() {
-    return instance()->PlacementRotationMethod;
+    return ParameterWorkerScope::cached(instance()->PlacementRotationMethod, "MiscParams::getPlacementRotationMethod");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3159,7 +3159,7 @@ const char *MiscParams::docSharePort() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getSharePort() {
-    return instance()->SharePort;
+    return ParameterWorkerScope::cached(instance()->SharePort, "MiscParams::getSharePort");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3189,7 +3189,7 @@ const char *MiscParams::docShareDoor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getShareDoor() {
-    return instance()->ShareDoor;
+    return ParameterWorkerScope::cached(instance()->ShareDoor, "MiscParams::getShareDoor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3218,7 +3218,7 @@ const char *MiscParams::docShareExternalHost() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getShareExternalHost() {
-    return instance()->ShareExternalHost;
+    return ParameterWorkerScope::cached(instance()->ShareExternalHost, "MiscParams::getShareExternalHost");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3247,7 +3247,7 @@ const char *MiscParams::docShareViewerPage() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getShareViewerPage() {
-    return instance()->ShareViewerPage;
+    return ParameterWorkerScope::cached(instance()->ShareViewerPage, "MiscParams::getShareViewerPage");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3277,7 +3277,7 @@ const char *MiscParams::docShareTrustProxy() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getShareTrustProxy() {
-    return instance()->ShareTrustProxy;
+    return ParameterWorkerScope::cached(instance()->ShareTrustProxy, "MiscParams::getShareTrustProxy");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3306,7 +3306,7 @@ const char *MiscParams::docShareDoorsSeeded() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getShareDoorsSeeded() {
-    return instance()->ShareDoorsSeeded;
+    return ParameterWorkerScope::cached(instance()->ShareDoorsSeeded, "MiscParams::getShareDoorsSeeded");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3336,7 +3336,7 @@ const char *MiscParams::docShareGrantsMigrated() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getShareGrantsMigrated() {
-    return instance()->ShareGrantsMigrated;
+    return ParameterWorkerScope::cached(instance()->ShareGrantsMigrated, "MiscParams::getShareGrantsMigrated");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3365,7 +3365,7 @@ const char *MiscParams::docDraggerLastTranslationIncrement() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MiscParams::getDraggerLastTranslationIncrement() {
-    return instance()->DraggerLastTranslationIncrement;
+    return ParameterWorkerScope::cached(instance()->DraggerLastTranslationIncrement, "MiscParams::getDraggerLastTranslationIncrement");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3394,7 +3394,7 @@ const char *MiscParams::docDraggerLastRotationIncrement() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MiscParams::getDraggerLastRotationIncrement() {
-    return instance()->DraggerLastRotationIncrement;
+    return ParameterWorkerScope::cached(instance()->DraggerLastRotationIncrement, "MiscParams::getDraggerLastRotationIncrement");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3424,7 +3424,7 @@ const char *MiscParams::docActivateOverlay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getActivateOverlay() {
-    return instance()->ActivateOverlay;
+    return ParameterWorkerScope::cached(instance()->ActivateOverlay, "MiscParams::getActivateOverlay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3454,7 +3454,7 @@ const char *MiscParams::docDockCursorMargin() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getDockCursorMargin() {
-    return instance()->DockCursorMargin;
+    return ParameterWorkerScope::cached(instance()->DockCursorMargin, "MiscParams::getDockCursorMargin");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3484,7 +3484,7 @@ const char *MiscParams::docDockStdTreeView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getDockStdTreeView() {
-    return instance()->DockStdTreeView;
+    return ParameterWorkerScope::cached(instance()->DockStdTreeView, "MiscParams::getDockStdTreeView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3514,7 +3514,7 @@ const char *MiscParams::docDockStdPropertyView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getDockStdPropertyView() {
-    return instance()->DockStdPropertyView;
+    return ParameterWorkerScope::cached(instance()->DockStdPropertyView, "MiscParams::getDockStdPropertyView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3543,7 +3543,7 @@ const char *MiscParams::docOverlayLeftWidgets() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getOverlayLeftWidgets() {
-    return instance()->OverlayLeftWidgets;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftWidgets, "MiscParams::getOverlayLeftWidgets");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3572,7 +3572,7 @@ const char *MiscParams::docOverlayLeftWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayLeftWidth() {
-    return instance()->OverlayLeftWidth;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftWidth, "MiscParams::getOverlayLeftWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3601,7 +3601,7 @@ const char *MiscParams::docOverlayLeftHeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayLeftHeight() {
-    return instance()->OverlayLeftHeight;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftHeight, "MiscParams::getOverlayLeftHeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3630,7 +3630,7 @@ const char *MiscParams::docOverlayLeftOffset1() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayLeftOffset1() {
-    return instance()->OverlayLeftOffset1;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftOffset1, "MiscParams::getOverlayLeftOffset1");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3659,7 +3659,7 @@ const char *MiscParams::docOverlayLeftOffset3() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayLeftOffset3() {
-    return instance()->OverlayLeftOffset3;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftOffset3, "MiscParams::getOverlayLeftOffset3");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3687,7 +3687,7 @@ const char *MiscParams::docOverlayLeftOffset2() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayLeftOffset2() {
-    return instance()->OverlayLeftOffset2;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftOffset2, "MiscParams::getOverlayLeftOffset2");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3716,7 +3716,7 @@ const char *MiscParams::docOverlayLeftSizes() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getOverlayLeftSizes() {
-    return instance()->OverlayLeftSizes;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftSizes, "MiscParams::getOverlayLeftSizes");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3746,7 +3746,7 @@ const char *MiscParams::docOverlayLeftAutoHide() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayLeftAutoHide() {
-    return instance()->OverlayLeftAutoHide;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftAutoHide, "MiscParams::getOverlayLeftAutoHide");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3774,7 +3774,7 @@ const char *MiscParams::docOverlayLeftEditHide() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayLeftEditHide() {
-    return instance()->OverlayLeftEditHide;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftEditHide, "MiscParams::getOverlayLeftEditHide");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3803,7 +3803,7 @@ const char *MiscParams::docOverlayLeftEditShow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayLeftEditShow() {
-    return instance()->OverlayLeftEditShow;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftEditShow, "MiscParams::getOverlayLeftEditShow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3832,7 +3832,7 @@ const char *MiscParams::docOverlayLeftTaskShow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayLeftTaskShow() {
-    return instance()->OverlayLeftTaskShow;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftTaskShow, "MiscParams::getOverlayLeftTaskShow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3861,7 +3861,7 @@ const char *MiscParams::docOverlayLeftClosed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayLeftClosed() {
-    return instance()->OverlayLeftClosed;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftClosed, "MiscParams::getOverlayLeftClosed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3889,7 +3889,7 @@ const char *MiscParams::docOverlayLeftTransparent() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayLeftTransparent() {
-    return instance()->OverlayLeftTransparent;
+    return ParameterWorkerScope::cached(instance()->OverlayLeftTransparent, "MiscParams::getOverlayLeftTransparent");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3918,7 +3918,7 @@ const char *MiscParams::docOverlayRightWidgets() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getOverlayRightWidgets() {
-    return instance()->OverlayRightWidgets;
+    return ParameterWorkerScope::cached(instance()->OverlayRightWidgets, "MiscParams::getOverlayRightWidgets");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3947,7 +3947,7 @@ const char *MiscParams::docOverlayRightWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayRightWidth() {
-    return instance()->OverlayRightWidth;
+    return ParameterWorkerScope::cached(instance()->OverlayRightWidth, "MiscParams::getOverlayRightWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3976,7 +3976,7 @@ const char *MiscParams::docOverlayRightHeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayRightHeight() {
-    return instance()->OverlayRightHeight;
+    return ParameterWorkerScope::cached(instance()->OverlayRightHeight, "MiscParams::getOverlayRightHeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4005,7 +4005,7 @@ const char *MiscParams::docOverlayRightOffset1() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayRightOffset1() {
-    return instance()->OverlayRightOffset1;
+    return ParameterWorkerScope::cached(instance()->OverlayRightOffset1, "MiscParams::getOverlayRightOffset1");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4034,7 +4034,7 @@ const char *MiscParams::docOverlayRightOffset3() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayRightOffset3() {
-    return instance()->OverlayRightOffset3;
+    return ParameterWorkerScope::cached(instance()->OverlayRightOffset3, "MiscParams::getOverlayRightOffset3");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4062,7 +4062,7 @@ const char *MiscParams::docOverlayRightOffset2() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayRightOffset2() {
-    return instance()->OverlayRightOffset2;
+    return ParameterWorkerScope::cached(instance()->OverlayRightOffset2, "MiscParams::getOverlayRightOffset2");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4091,7 +4091,7 @@ const char *MiscParams::docOverlayRightSizes() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getOverlayRightSizes() {
-    return instance()->OverlayRightSizes;
+    return ParameterWorkerScope::cached(instance()->OverlayRightSizes, "MiscParams::getOverlayRightSizes");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4121,7 +4121,7 @@ const char *MiscParams::docOverlayRightAutoHide() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayRightAutoHide() {
-    return instance()->OverlayRightAutoHide;
+    return ParameterWorkerScope::cached(instance()->OverlayRightAutoHide, "MiscParams::getOverlayRightAutoHide");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4149,7 +4149,7 @@ const char *MiscParams::docOverlayRightEditHide() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayRightEditHide() {
-    return instance()->OverlayRightEditHide;
+    return ParameterWorkerScope::cached(instance()->OverlayRightEditHide, "MiscParams::getOverlayRightEditHide");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4178,7 +4178,7 @@ const char *MiscParams::docOverlayRightEditShow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayRightEditShow() {
-    return instance()->OverlayRightEditShow;
+    return ParameterWorkerScope::cached(instance()->OverlayRightEditShow, "MiscParams::getOverlayRightEditShow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4207,7 +4207,7 @@ const char *MiscParams::docOverlayRightTaskShow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayRightTaskShow() {
-    return instance()->OverlayRightTaskShow;
+    return ParameterWorkerScope::cached(instance()->OverlayRightTaskShow, "MiscParams::getOverlayRightTaskShow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4236,7 +4236,7 @@ const char *MiscParams::docOverlayRightClosed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayRightClosed() {
-    return instance()->OverlayRightClosed;
+    return ParameterWorkerScope::cached(instance()->OverlayRightClosed, "MiscParams::getOverlayRightClosed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4264,7 +4264,7 @@ const char *MiscParams::docOverlayRightTransparent() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayRightTransparent() {
-    return instance()->OverlayRightTransparent;
+    return ParameterWorkerScope::cached(instance()->OverlayRightTransparent, "MiscParams::getOverlayRightTransparent");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4293,7 +4293,7 @@ const char *MiscParams::docOverlayTopWidgets() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getOverlayTopWidgets() {
-    return instance()->OverlayTopWidgets;
+    return ParameterWorkerScope::cached(instance()->OverlayTopWidgets, "MiscParams::getOverlayTopWidgets");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4322,7 +4322,7 @@ const char *MiscParams::docOverlayTopWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayTopWidth() {
-    return instance()->OverlayTopWidth;
+    return ParameterWorkerScope::cached(instance()->OverlayTopWidth, "MiscParams::getOverlayTopWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4351,7 +4351,7 @@ const char *MiscParams::docOverlayTopHeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayTopHeight() {
-    return instance()->OverlayTopHeight;
+    return ParameterWorkerScope::cached(instance()->OverlayTopHeight, "MiscParams::getOverlayTopHeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4380,7 +4380,7 @@ const char *MiscParams::docOverlayTopOffset1() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayTopOffset1() {
-    return instance()->OverlayTopOffset1;
+    return ParameterWorkerScope::cached(instance()->OverlayTopOffset1, "MiscParams::getOverlayTopOffset1");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4409,7 +4409,7 @@ const char *MiscParams::docOverlayTopOffset3() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayTopOffset3() {
-    return instance()->OverlayTopOffset3;
+    return ParameterWorkerScope::cached(instance()->OverlayTopOffset3, "MiscParams::getOverlayTopOffset3");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4437,7 +4437,7 @@ const char *MiscParams::docOverlayTopOffset2() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayTopOffset2() {
-    return instance()->OverlayTopOffset2;
+    return ParameterWorkerScope::cached(instance()->OverlayTopOffset2, "MiscParams::getOverlayTopOffset2");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4466,7 +4466,7 @@ const char *MiscParams::docOverlayTopSizes() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getOverlayTopSizes() {
-    return instance()->OverlayTopSizes;
+    return ParameterWorkerScope::cached(instance()->OverlayTopSizes, "MiscParams::getOverlayTopSizes");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4496,7 +4496,7 @@ const char *MiscParams::docOverlayTopAutoHide() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayTopAutoHide() {
-    return instance()->OverlayTopAutoHide;
+    return ParameterWorkerScope::cached(instance()->OverlayTopAutoHide, "MiscParams::getOverlayTopAutoHide");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4524,7 +4524,7 @@ const char *MiscParams::docOverlayTopEditHide() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayTopEditHide() {
-    return instance()->OverlayTopEditHide;
+    return ParameterWorkerScope::cached(instance()->OverlayTopEditHide, "MiscParams::getOverlayTopEditHide");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4553,7 +4553,7 @@ const char *MiscParams::docOverlayTopEditShow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayTopEditShow() {
-    return instance()->OverlayTopEditShow;
+    return ParameterWorkerScope::cached(instance()->OverlayTopEditShow, "MiscParams::getOverlayTopEditShow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4582,7 +4582,7 @@ const char *MiscParams::docOverlayTopTaskShow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayTopTaskShow() {
-    return instance()->OverlayTopTaskShow;
+    return ParameterWorkerScope::cached(instance()->OverlayTopTaskShow, "MiscParams::getOverlayTopTaskShow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4611,7 +4611,7 @@ const char *MiscParams::docOverlayTopClosed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayTopClosed() {
-    return instance()->OverlayTopClosed;
+    return ParameterWorkerScope::cached(instance()->OverlayTopClosed, "MiscParams::getOverlayTopClosed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4639,7 +4639,7 @@ const char *MiscParams::docOverlayTopTransparent() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayTopTransparent() {
-    return instance()->OverlayTopTransparent;
+    return ParameterWorkerScope::cached(instance()->OverlayTopTransparent, "MiscParams::getOverlayTopTransparent");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4668,7 +4668,7 @@ const char *MiscParams::docOverlayBottomWidgets() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getOverlayBottomWidgets() {
-    return instance()->OverlayBottomWidgets;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomWidgets, "MiscParams::getOverlayBottomWidgets");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4697,7 +4697,7 @@ const char *MiscParams::docOverlayBottomWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayBottomWidth() {
-    return instance()->OverlayBottomWidth;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomWidth, "MiscParams::getOverlayBottomWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4726,7 +4726,7 @@ const char *MiscParams::docOverlayBottomHeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayBottomHeight() {
-    return instance()->OverlayBottomHeight;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomHeight, "MiscParams::getOverlayBottomHeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4755,7 +4755,7 @@ const char *MiscParams::docOverlayBottomOffset1() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayBottomOffset1() {
-    return instance()->OverlayBottomOffset1;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomOffset1, "MiscParams::getOverlayBottomOffset1");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4784,7 +4784,7 @@ const char *MiscParams::docOverlayBottomOffset3() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayBottomOffset3() {
-    return instance()->OverlayBottomOffset3;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomOffset3, "MiscParams::getOverlayBottomOffset3");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4812,7 +4812,7 @@ const char *MiscParams::docOverlayBottomOffset2() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MiscParams::getOverlayBottomOffset2() {
-    return instance()->OverlayBottomOffset2;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomOffset2, "MiscParams::getOverlayBottomOffset2");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4841,7 +4841,7 @@ const char *MiscParams::docOverlayBottomSizes() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MiscParams::getOverlayBottomSizes() {
-    return instance()->OverlayBottomSizes;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomSizes, "MiscParams::getOverlayBottomSizes");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4871,7 +4871,7 @@ const char *MiscParams::docOverlayBottomAutoHide() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayBottomAutoHide() {
-    return instance()->OverlayBottomAutoHide;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomAutoHide, "MiscParams::getOverlayBottomAutoHide");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4899,7 +4899,7 @@ const char *MiscParams::docOverlayBottomEditHide() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayBottomEditHide() {
-    return instance()->OverlayBottomEditHide;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomEditHide, "MiscParams::getOverlayBottomEditHide");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4928,7 +4928,7 @@ const char *MiscParams::docOverlayBottomEditShow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayBottomEditShow() {
-    return instance()->OverlayBottomEditShow;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomEditShow, "MiscParams::getOverlayBottomEditShow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4957,7 +4957,7 @@ const char *MiscParams::docOverlayBottomTaskShow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayBottomTaskShow() {
-    return instance()->OverlayBottomTaskShow;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomTaskShow, "MiscParams::getOverlayBottomTaskShow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4986,7 +4986,7 @@ const char *MiscParams::docOverlayBottomClosed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayBottomClosed() {
-    return instance()->OverlayBottomClosed;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomClosed, "MiscParams::getOverlayBottomClosed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5014,7 +5014,7 @@ const char *MiscParams::docOverlayBottomTransparent() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MiscParams::getOverlayBottomTransparent() {
-    return instance()->OverlayBottomTransparent;
+    return ParameterWorkerScope::cached(instance()->OverlayBottomTransparent, "MiscParams::getOverlayBottomTransparent");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

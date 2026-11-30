@@ -241,7 +241,7 @@ const char *SheetParams::docshowAliasName() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SheetParams::getshowAliasName() {
-    return instance()->showAliasName;
+    return ParameterWorkerScope::cached(instance()->showAliasName, "SheetParams::getshowAliasName");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -270,7 +270,7 @@ const char *SheetParams::docDisplayAliasFormatString() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SheetParams::getDisplayAliasFormatString() {
-    return instance()->DisplayAliasFormatString;
+    return ParameterWorkerScope::cached(instance()->DisplayAliasFormatString, "SheetParams::getDisplayAliasFormatString");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -299,7 +299,7 @@ const char *SheetParams::docAliasedCellBackgroundColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SheetParams::getAliasedCellBackgroundColor() {
-    return instance()->AliasedCellBackgroundColor;
+    return ParameterWorkerScope::cached(instance()->AliasedCellBackgroundColor, "SheetParams::getAliasedCellBackgroundColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -328,7 +328,7 @@ const char *SheetParams::docAliasedCellForegroundColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SheetParams::getAliasedCellForegroundColor() {
-    return instance()->AliasedCellForegroundColor;
+    return ParameterWorkerScope::cached(instance()->AliasedCellForegroundColor, "SheetParams::getAliasedCellForegroundColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -357,7 +357,7 @@ const char *SheetParams::docLockedAliasedCellColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SheetParams::getLockedAliasedCellColor() {
-    return instance()->LockedAliasedCellColor;
+    return ParameterWorkerScope::cached(instance()->LockedAliasedCellColor, "SheetParams::getLockedAliasedCellColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -386,7 +386,7 @@ const char *SheetParams::docTextColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SheetParams::getTextColor() {
-    return instance()->TextColor;
+    return ParameterWorkerScope::cached(instance()->TextColor, "SheetParams::getTextColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -416,7 +416,7 @@ const char *SheetParams::docPositiveNumberColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SheetParams::getPositiveNumberColor() {
-    return instance()->PositiveNumberColor;
+    return ParameterWorkerScope::cached(instance()->PositiveNumberColor, "SheetParams::getPositiveNumberColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -445,7 +445,7 @@ const char *SheetParams::docNegativeNumberColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SheetParams::getNegativeNumberColor() {
-    return instance()->NegativeNumberColor;
+    return ParameterWorkerScope::cached(instance()->NegativeNumberColor, "SheetParams::getNegativeNumberColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -475,7 +475,7 @@ const char *SheetParams::docVerticalConfTable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SheetParams::getVerticalConfTable() {
-    return instance()->VerticalConfTable;
+    return ParameterWorkerScope::cached(instance()->VerticalConfTable, "SheetParams::getVerticalConfTable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -505,7 +505,7 @@ const char *SheetParams::docDoubleBindConfTable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SheetParams::getDoubleBindConfTable() {
-    return instance()->DoubleBindConfTable;
+    return ParameterWorkerScope::cached(instance()->DoubleBindConfTable, "SheetParams::getDoubleBindConfTable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -536,7 +536,7 @@ const char *SheetParams::docImportExportDelimiter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SheetParams::getImportExportDelimiter() {
-    return instance()->ImportExportDelimiter;
+    return ParameterWorkerScope::cached(instance()->ImportExportDelimiter, "SheetParams::getImportExportDelimiter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -566,7 +566,7 @@ const char *SheetParams::docImportExportQuoteCharacter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SheetParams::getImportExportQuoteCharacter() {
-    return instance()->ImportExportQuoteCharacter;
+    return ParameterWorkerScope::cached(instance()->ImportExportQuoteCharacter, "SheetParams::getImportExportQuoteCharacter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -596,7 +596,7 @@ const char *SheetParams::docImportExportEscapeCharacter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SheetParams::getImportExportEscapeCharacter() {
-    return instance()->ImportExportEscapeCharacter;
+    return ParameterWorkerScope::cached(instance()->ImportExportEscapeCharacter, "SheetParams::getImportExportEscapeCharacter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

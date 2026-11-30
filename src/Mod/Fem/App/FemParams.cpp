@@ -196,7 +196,7 @@ const char *FemParams::docPostAutoRecompute() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & FemParams::getPostAutoRecompute() {
-    return instance()->PostAutoRecompute;
+    return ParameterWorkerScope::cached(instance()->PostAutoRecompute, "FemParams::getPostAutoRecompute");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -226,7 +226,7 @@ const char *FemParams::docDefaultSolver() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & FemParams::getDefaultSolver() {
-    return instance()->DefaultSolver;
+    return ParameterWorkerScope::cached(instance()->DefaultSolver, "FemParams::getDefaultSolver");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -256,7 +256,7 @@ const char *FemParams::docMeshExportLevel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & FemParams::getMeshExportLevel() {
-    return instance()->MeshExportLevel;
+    return ParameterWorkerScope::cached(instance()->MeshExportLevel, "FemParams::getMeshExportLevel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -286,7 +286,7 @@ const char *FemParams::docAbaqusElementChoice() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & FemParams::getAbaqusElementChoice() {
-    return instance()->AbaqusElementChoice;
+    return ParameterWorkerScope::cached(instance()->AbaqusElementChoice, "FemParams::getAbaqusElementChoice");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -315,7 +315,7 @@ const char *FemParams::docAbaqusWriteGroups() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & FemParams::getAbaqusWriteGroups() {
-    return instance()->AbaqusWriteGroups;
+    return ParameterWorkerScope::cached(instance()->AbaqusWriteGroups, "FemParams::getAbaqusWriteGroups");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -345,7 +345,7 @@ const char *FemParams::docGmshNumOfThreads() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & FemParams::getGmshNumOfThreads() {
-    return instance()->GmshNumOfThreads;
+    return ParameterWorkerScope::cached(instance()->GmshNumOfThreads, "FemParams::getGmshNumOfThreads");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -375,7 +375,7 @@ const char *FemParams::docGmshLogVerbosity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & FemParams::getGmshLogVerbosity() {
-    return instance()->GmshLogVerbosity;
+    return ParameterWorkerScope::cached(instance()->GmshLogVerbosity, "FemParams::getGmshLogVerbosity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -404,7 +404,7 @@ const char *FemParams::docZ88Solver() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & FemParams::getZ88Solver() {
-    return instance()->Z88Solver;
+    return ParameterWorkerScope::cached(instance()->Z88Solver, "FemParams::getZ88Solver");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

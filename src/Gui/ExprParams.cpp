@@ -228,7 +228,7 @@ const char *ExprParams::docCompleterCaseSensitive() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ExprParams::getCompleterCaseSensitive() {
-    return instance()->CompleterCaseSensitive;
+    return ParameterWorkerScope::cached(instance()->CompleterCaseSensitive, "ExprParams::getCompleterCaseSensitive");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -256,7 +256,7 @@ const char *ExprParams::docCompleterMatchExact() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ExprParams::getCompleterMatchExact() {
-    return instance()->CompleterMatchExact;
+    return ParameterWorkerScope::cached(instance()->CompleterMatchExact, "ExprParams::getCompleterMatchExact");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -284,7 +284,7 @@ const char *ExprParams::docCompleterUnfiltered() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ExprParams::getCompleterUnfiltered() {
-    return instance()->CompleterUnfiltered;
+    return ParameterWorkerScope::cached(instance()->CompleterUnfiltered, "ExprParams::getCompleterUnfiltered");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -312,7 +312,7 @@ const char *ExprParams::docNoSystemBackground() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ExprParams::getNoSystemBackground() {
-    return instance()->NoSystemBackground;
+    return ParameterWorkerScope::cached(instance()->NoSystemBackground, "ExprParams::getNoSystemBackground");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -340,7 +340,7 @@ const char *ExprParams::docEditorTrigger() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ExprParams::getEditorTrigger() {
-    return instance()->EditorTrigger;
+    return ParameterWorkerScope::cached(instance()->EditorTrigger, "ExprParams::getEditorTrigger");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -368,7 +368,7 @@ const char *ExprParams::docAutoHideEditorIcon() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ExprParams::getAutoHideEditorIcon() {
-    return instance()->AutoHideEditorIcon;
+    return ParameterWorkerScope::cached(instance()->AutoHideEditorIcon, "ExprParams::getAutoHideEditorIcon");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -396,7 +396,7 @@ const char *ExprParams::docAllowReturn() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ExprParams::getAllowReturn() {
-    return instance()->AllowReturn;
+    return ParameterWorkerScope::cached(instance()->AllowReturn, "ExprParams::getAllowReturn");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -424,7 +424,7 @@ const char *ExprParams::docEvalFuncOnEdit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ExprParams::getEvalFuncOnEdit() {
-    return instance()->EvalFuncOnEdit;
+    return ParameterWorkerScope::cached(instance()->EvalFuncOnEdit, "ExprParams::getEvalFuncOnEdit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -453,7 +453,7 @@ const char *ExprParams::docEditDialogWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ExprParams::getEditDialogWidth() {
-    return instance()->EditDialogWidth;
+    return ParameterWorkerScope::cached(instance()->EditDialogWidth, "ExprParams::getEditDialogWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -482,7 +482,7 @@ const char *ExprParams::docEditDialogHeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ExprParams::getEditDialogHeight() {
-    return instance()->EditDialogHeight;
+    return ParameterWorkerScope::cached(instance()->EditDialogHeight, "ExprParams::getEditDialogHeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -512,7 +512,7 @@ const char *ExprParams::docEditDialogTextHeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ExprParams::getEditDialogTextHeight() {
-    return instance()->EditDialogTextHeight;
+    return ParameterWorkerScope::cached(instance()->EditDialogTextHeight, "ExprParams::getEditDialogTextHeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -540,7 +540,7 @@ const char *ExprParams::docEditDialogBGAlpha() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ExprParams::getEditDialogBGAlpha() {
-    return instance()->EditDialogBGAlpha;
+    return ParameterWorkerScope::cached(instance()->EditDialogBGAlpha, "ExprParams::getEditDialogBGAlpha");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

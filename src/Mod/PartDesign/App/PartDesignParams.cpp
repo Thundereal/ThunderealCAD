@@ -200,7 +200,7 @@ const char *PartDesignParams::docRefineModel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartDesignParams::getRefineModel() {
-    return instance()->RefineModel;
+    return ParameterWorkerScope::cached(instance()->RefineModel, "PartDesignParams::getRefineModel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -229,7 +229,7 @@ const char *PartDesignParams::docdefaultBaseTypeHole() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & PartDesignParams::getdefaultBaseTypeHole() {
-    return instance()->defaultBaseTypeHole;
+    return ParameterWorkerScope::cached(instance()->defaultBaseTypeHole, "PartDesignParams::getdefaultBaseTypeHole");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -259,7 +259,7 @@ const char *PartDesignParams::docNewSketchUseAttachmentDialog() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartDesignParams::getNewSketchUseAttachmentDialog() {
-    return instance()->NewSketchUseAttachmentDialog;
+    return ParameterWorkerScope::cached(instance()->NewSketchUseAttachmentDialog, "PartDesignParams::getNewSketchUseAttachmentDialog");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -288,7 +288,7 @@ const char *PartDesignParams::docBooleanDeleteOnRemove() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartDesignParams::getBooleanDeleteOnRemove() {
-    return instance()->BooleanDeleteOnRemove;
+    return ParameterWorkerScope::cached(instance()->BooleanDeleteOnRemove, "PartDesignParams::getBooleanDeleteOnRemove");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -316,7 +316,7 @@ const char *PartDesignParams::docSwitchToWB() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartDesignParams::getSwitchToWB() {
-    return instance()->SwitchToWB;
+    return ParameterWorkerScope::cached(instance()->SwitchToWB, "PartDesignParams::getSwitchToWB");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -345,7 +345,7 @@ const char *PartDesignParams::docSwitchToTask() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartDesignParams::getSwitchToTask() {
-    return instance()->SwitchToTask;
+    return ParameterWorkerScope::cached(instance()->SwitchToTask, "PartDesignParams::getSwitchToTask");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -373,7 +373,7 @@ const char *PartDesignParams::docCoordinateSystemFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & PartDesignParams::getCoordinateSystemFontSize() {
-    return instance()->CoordinateSystemFontSize;
+    return ParameterWorkerScope::cached(instance()->CoordinateSystemFontSize, "PartDesignParams::getCoordinateSystemFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -401,7 +401,7 @@ const char *PartDesignParams::docCoordinateSystemZoom() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & PartDesignParams::getCoordinateSystemZoom() {
-    return instance()->CoordinateSystemZoom;
+    return ParameterWorkerScope::cached(instance()->CoordinateSystemZoom, "PartDesignParams::getCoordinateSystemZoom");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -429,7 +429,7 @@ const char *PartDesignParams::docCoordinateSystemShowLabel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartDesignParams::getCoordinateSystemShowLabel() {
-    return instance()->CoordinateSystemShowLabel;
+    return ParameterWorkerScope::cached(instance()->CoordinateSystemShowLabel, "PartDesignParams::getCoordinateSystemShowLabel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -458,7 +458,7 @@ const char *PartDesignParams::docCoordinateSystemSelectOnTop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartDesignParams::getCoordinateSystemSelectOnTop() {
-    return instance()->CoordinateSystemSelectOnTop;
+    return ParameterWorkerScope::cached(instance()->CoordinateSystemSelectOnTop, "PartDesignParams::getCoordinateSystemSelectOnTop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

@@ -174,7 +174,7 @@ const char *PythonConsoleParams::docPythonWordWrap() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PythonConsoleParams::getPythonWordWrap() {
-    return instance()->PythonWordWrap;
+    return ParameterWorkerScope::cached(instance()->PythonWordWrap, "PythonConsoleParams::getPythonWordWrap");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -203,7 +203,7 @@ const char *PythonConsoleParams::docPythonBlockCursor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PythonConsoleParams::getPythonBlockCursor() {
-    return instance()->PythonBlockCursor;
+    return ParameterWorkerScope::cached(instance()->PythonBlockCursor, "PythonConsoleParams::getPythonBlockCursor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -233,7 +233,7 @@ const char *PythonConsoleParams::docSavePythonHistory() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PythonConsoleParams::getSavePythonHistory() {
-    return instance()->SavePythonHistory;
+    return ParameterWorkerScope::cached(instance()->SavePythonHistory, "PythonConsoleParams::getSavePythonHistory");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -263,7 +263,7 @@ const char *PythonConsoleParams::docProfilerInterval() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & PythonConsoleParams::getProfilerInterval() {
-    return instance()->ProfilerInterval;
+    return ParameterWorkerScope::cached(instance()->ProfilerInterval, "PythonConsoleParams::getProfilerInterval");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -294,7 +294,7 @@ const char *PythonConsoleParams::docExternalPythonExecutable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & PythonConsoleParams::getExternalPythonExecutable() {
-    return instance()->ExternalPythonExecutable;
+    return ParameterWorkerScope::cached(instance()->ExternalPythonExecutable, "PythonConsoleParams::getExternalPythonExecutable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

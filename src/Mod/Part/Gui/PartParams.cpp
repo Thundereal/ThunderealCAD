@@ -828,7 +828,7 @@ const char *PartParams::docNormalsFromUVNodes() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getNormalsFromUVNodes() {
-    return instance()->NormalsFromUVNodes;
+    return ParameterWorkerScope::cached(instance()->NormalsFromUVNodes, "PartParams::getNormalsFromUVNodes");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -857,7 +857,7 @@ const char *PartParams::docTwoSideRendering() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getTwoSideRendering() {
-    return instance()->TwoSideRendering;
+    return ParameterWorkerScope::cached(instance()->TwoSideRendering, "PartParams::getTwoSideRendering");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -887,7 +887,7 @@ const char *PartParams::docMinimumDeviation() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & PartParams::getMinimumDeviation() {
-    return instance()->MinimumDeviation;
+    return ParameterWorkerScope::cached(instance()->MinimumDeviation, "PartParams::getMinimumDeviation");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -918,7 +918,7 @@ const char *PartParams::docMeshDeviation() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & PartParams::getMeshDeviation() {
-    return instance()->MeshDeviation;
+    return ParameterWorkerScope::cached(instance()->MeshDeviation, "PartParams::getMeshDeviation");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -949,7 +949,7 @@ const char *PartParams::docMeshAngularDeflection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & PartParams::getMeshAngularDeflection() {
-    return instance()->MeshAngularDeflection;
+    return ParameterWorkerScope::cached(instance()->MeshAngularDeflection, "PartParams::getMeshAngularDeflection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -979,7 +979,7 @@ const char *PartParams::docMinimumAngularDeflection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & PartParams::getMinimumAngularDeflection() {
-    return instance()->MinimumAngularDeflection;
+    return ParameterWorkerScope::cached(instance()->MinimumAngularDeflection, "PartParams::getMinimumAngularDeflection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1009,7 +1009,7 @@ const char *PartParams::docOverrideTessellation() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getOverrideTessellation() {
-    return instance()->OverrideTessellation;
+    return ParameterWorkerScope::cached(instance()->OverrideTessellation, "PartParams::getOverrideTessellation");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1038,7 +1038,7 @@ const char *PartParams::docMapFaceColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getMapFaceColor() {
-    return instance()->MapFaceColor;
+    return ParameterWorkerScope::cached(instance()->MapFaceColor, "PartParams::getMapFaceColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1067,7 +1067,7 @@ const char *PartParams::docMapLineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getMapLineColor() {
-    return instance()->MapLineColor;
+    return ParameterWorkerScope::cached(instance()->MapLineColor, "PartParams::getMapLineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1096,7 +1096,7 @@ const char *PartParams::docMapPointColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getMapPointColor() {
-    return instance()->MapPointColor;
+    return ParameterWorkerScope::cached(instance()->MapPointColor, "PartParams::getMapPointColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1126,7 +1126,7 @@ const char *PartParams::docMapTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getMapTransparency() {
-    return instance()->MapTransparency;
+    return ParameterWorkerScope::cached(instance()->MapTransparency, "PartParams::getMapTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1155,7 +1155,7 @@ const char *PartParams::docAutoGridScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getAutoGridScale() {
-    return instance()->AutoGridScale;
+    return ParameterWorkerScope::cached(instance()->AutoGridScale, "PartParams::getAutoGridScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1184,7 +1184,7 @@ const char *PartParams::docPreviewAddColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & PartParams::getPreviewAddColor() {
-    return instance()->PreviewAddColor;
+    return ParameterWorkerScope::cached(instance()->PreviewAddColor, "PartParams::getPreviewAddColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1213,7 +1213,7 @@ const char *PartParams::docPreviewSubColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & PartParams::getPreviewSubColor() {
-    return instance()->PreviewSubColor;
+    return ParameterWorkerScope::cached(instance()->PreviewSubColor, "PartParams::getPreviewSubColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1242,7 +1242,7 @@ const char *PartParams::docPreviewDressColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & PartParams::getPreviewDressColor() {
-    return instance()->PreviewDressColor;
+    return ParameterWorkerScope::cached(instance()->PreviewDressColor, "PartParams::getPreviewDressColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1272,7 +1272,7 @@ const char *PartParams::docPreviewIntersectColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & PartParams::getPreviewIntersectColor() {
-    return instance()->PreviewIntersectColor;
+    return ParameterWorkerScope::cached(instance()->PreviewIntersectColor, "PartParams::getPreviewIntersectColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1302,7 +1302,7 @@ const char *PartParams::docPreviewOnEdit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getPreviewOnEdit() {
-    return instance()->PreviewOnEdit;
+    return ParameterWorkerScope::cached(instance()->PreviewOnEdit, "PartParams::getPreviewOnEdit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1331,7 +1331,7 @@ const char *PartParams::docPreviewWithTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getPreviewWithTransparency() {
-    return instance()->PreviewWithTransparency;
+    return ParameterWorkerScope::cached(instance()->PreviewWithTransparency, "PartParams::getPreviewWithTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1360,7 +1360,7 @@ const char *PartParams::docEditOnTop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getEditOnTop() {
-    return instance()->EditOnTop;
+    return ParameterWorkerScope::cached(instance()->EditOnTop, "PartParams::getEditOnTop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1390,7 +1390,7 @@ const char *PartParams::docEditRecomputeWait() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & PartParams::getEditRecomputeWait() {
-    return instance()->EditRecomputeWait;
+    return ParameterWorkerScope::cached(instance()->EditRecomputeWait, "PartParams::getEditRecomputeWait");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1420,7 +1420,7 @@ const char *PartParams::docAdjustCameraForNewFeature() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getAdjustCameraForNewFeature() {
-    return instance()->AdjustCameraForNewFeature;
+    return ParameterWorkerScope::cached(instance()->AdjustCameraForNewFeature, "PartParams::getAdjustCameraForNewFeature");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1451,7 +1451,7 @@ const char *PartParams::docDefaultDatumColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & PartParams::getDefaultDatumColor() {
-    return instance()->DefaultDatumColor;
+    return ParameterWorkerScope::cached(instance()->DefaultDatumColor, "PartParams::getDefaultDatumColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1480,7 +1480,7 @@ const char *PartParams::docDefaultDatumLineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & PartParams::getDefaultDatumLineColor() {
-    return instance()->DefaultDatumLineColor;
+    return ParameterWorkerScope::cached(instance()->DefaultDatumLineColor, "PartParams::getDefaultDatumLineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1509,7 +1509,7 @@ const char *PartParams::docRespectSystemDPI() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getRespectSystemDPI() {
-    return instance()->RespectSystemDPI;
+    return ParameterWorkerScope::cached(instance()->RespectSystemDPI, "PartParams::getRespectSystemDPI");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1540,7 +1540,7 @@ const char *PartParams::docShapeInstancing() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getShapeInstancing() {
-    return instance()->ShapeInstancing;
+    return ParameterWorkerScope::cached(instance()->ShapeInstancing, "PartParams::getShapeInstancing");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1570,7 +1570,7 @@ const char *PartParams::docSelectionPickThreshold() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & PartParams::getSelectionPickThreshold() {
-    return instance()->SelectionPickThreshold;
+    return ParameterWorkerScope::cached(instance()->SelectionPickThreshold, "PartParams::getSelectionPickThreshold");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1600,7 +1600,7 @@ const char *PartParams::docSelectionPickThreshold2() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & PartParams::getSelectionPickThreshold2() {
-    return instance()->SelectionPickThreshold2;
+    return ParameterWorkerScope::cached(instance()->SelectionPickThreshold2, "PartParams::getSelectionPickThreshold2");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1631,7 +1631,7 @@ const char *PartParams::docSelectionPickRTree() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getSelectionPickRTree() {
-    return instance()->SelectionPickRTree;
+    return ParameterWorkerScope::cached(instance()->SelectionPickRTree, "PartParams::getSelectionPickRTree");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1660,7 +1660,7 @@ const char *PartParams::docDimensions3dColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & PartParams::getDimensions3dColor() {
-    return instance()->Dimensions3dColor;
+    return ParameterWorkerScope::cached(instance()->Dimensions3dColor, "PartParams::getDimensions3dColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1689,7 +1689,7 @@ const char *PartParams::docDimensionsDeltaColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & PartParams::getDimensionsDeltaColor() {
-    return instance()->DimensionsDeltaColor;
+    return ParameterWorkerScope::cached(instance()->DimensionsDeltaColor, "PartParams::getDimensionsDeltaColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1718,7 +1718,7 @@ const char *PartParams::docDimensionsAngularColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & PartParams::getDimensionsAngularColor() {
-    return instance()->DimensionsAngularColor;
+    return ParameterWorkerScope::cached(instance()->DimensionsAngularColor, "PartParams::getDimensionsAngularColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1747,7 +1747,7 @@ const char *PartParams::docDimensionsFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & PartParams::getDimensionsFontSize() {
-    return instance()->DimensionsFontSize;
+    return ParameterWorkerScope::cached(instance()->DimensionsFontSize, "PartParams::getDimensionsFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1776,7 +1776,7 @@ const char *PartParams::docDimensionsFontName() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & PartParams::getDimensionsFontName() {
-    return instance()->DimensionsFontName;
+    return ParameterWorkerScope::cached(instance()->DimensionsFontName, "PartParams::getDimensionsFontName");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1804,7 +1804,7 @@ const char *PartParams::docDimensionsFontStyleBold() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getDimensionsFontStyleBold() {
-    return instance()->DimensionsFontStyleBold;
+    return ParameterWorkerScope::cached(instance()->DimensionsFontStyleBold, "PartParams::getDimensionsFontStyleBold");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1832,7 +1832,7 @@ const char *PartParams::docDimensionsFontStyleItalic() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getDimensionsFontStyleItalic() {
-    return instance()->DimensionsFontStyleItalic;
+    return ParameterWorkerScope::cached(instance()->DimensionsFontStyleItalic, "PartParams::getDimensionsFontStyleItalic");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1861,7 +1861,7 @@ const char *PartParams::docCheckGeometryAutoRun() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryAutoRun() {
-    return instance()->CheckGeometryAutoRun;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryAutoRun, "PartParams::getCheckGeometryAutoRun");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1890,7 +1890,7 @@ const char *PartParams::docCheckGeometryRunBOPCheck() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryRunBOPCheck() {
-    return instance()->CheckGeometryRunBOPCheck;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryRunBOPCheck, "PartParams::getCheckGeometryRunBOPCheck");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1919,7 +1919,7 @@ const char *PartParams::docCheckGeometryRunSingleThreaded() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryRunSingleThreaded() {
-    return instance()->CheckGeometryRunSingleThreaded;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryRunSingleThreaded, "PartParams::getCheckGeometryRunSingleThreaded");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1947,7 +1947,7 @@ const char *PartParams::docCheckGeometryLogErrors() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryLogErrors() {
-    return instance()->CheckGeometryLogErrors;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryLogErrors, "PartParams::getCheckGeometryLogErrors");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1976,7 +1976,7 @@ const char *PartParams::docCheckGeometryExpandShapeContent() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryExpandShapeContent() {
-    return instance()->CheckGeometryExpandShapeContent;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryExpandShapeContent, "PartParams::getCheckGeometryExpandShapeContent");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2004,7 +2004,7 @@ const char *PartParams::docCheckGeometryAdvancedShapeContent() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryAdvancedShapeContent() {
-    return instance()->CheckGeometryAdvancedShapeContent;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryAdvancedShapeContent, "PartParams::getCheckGeometryAdvancedShapeContent");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2033,7 +2033,7 @@ const char *PartParams::docCheckGeometryArgumentTypeMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryArgumentTypeMode() {
-    return instance()->CheckGeometryArgumentTypeMode;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryArgumentTypeMode, "PartParams::getCheckGeometryArgumentTypeMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2061,7 +2061,7 @@ const char *PartParams::docCheckGeometrySelfInterMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometrySelfInterMode() {
-    return instance()->CheckGeometrySelfInterMode;
+    return ParameterWorkerScope::cached(instance()->CheckGeometrySelfInterMode, "PartParams::getCheckGeometrySelfInterMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2089,7 +2089,7 @@ const char *PartParams::docCheckGeometrySmallEdgeMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometrySmallEdgeMode() {
-    return instance()->CheckGeometrySmallEdgeMode;
+    return ParameterWorkerScope::cached(instance()->CheckGeometrySmallEdgeMode, "PartParams::getCheckGeometrySmallEdgeMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2117,7 +2117,7 @@ const char *PartParams::docCheckGeometryRebuildFaceMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryRebuildFaceMode() {
-    return instance()->CheckGeometryRebuildFaceMode;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryRebuildFaceMode, "PartParams::getCheckGeometryRebuildFaceMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2145,7 +2145,7 @@ const char *PartParams::docCheckGeometryContinuityMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryContinuityMode() {
-    return instance()->CheckGeometryContinuityMode;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryContinuityMode, "PartParams::getCheckGeometryContinuityMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2173,7 +2173,7 @@ const char *PartParams::docCheckGeometryTangentMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryTangentMode() {
-    return instance()->CheckGeometryTangentMode;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryTangentMode, "PartParams::getCheckGeometryTangentMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2201,7 +2201,7 @@ const char *PartParams::docCheckGeometryMergeVertexMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryMergeVertexMode() {
-    return instance()->CheckGeometryMergeVertexMode;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryMergeVertexMode, "PartParams::getCheckGeometryMergeVertexMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2229,7 +2229,7 @@ const char *PartParams::docCheckGeometryMergeEdgeMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryMergeEdgeMode() {
-    return instance()->CheckGeometryMergeEdgeMode;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryMergeEdgeMode, "PartParams::getCheckGeometryMergeEdgeMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2258,7 +2258,7 @@ const char *PartParams::docCheckGeometryCurveOnSurfaceMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getCheckGeometryCurveOnSurfaceMode() {
-    return instance()->CheckGeometryCurveOnSurfaceMode;
+    return ParameterWorkerScope::cached(instance()->CheckGeometryCurveOnSurfaceMode, "PartParams::getCheckGeometryCurveOnSurfaceMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2287,7 +2287,7 @@ const char *PartParams::docParametricRefine() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getParametricRefine() {
-    return instance()->ParametricRefine;
+    return ParameterWorkerScope::cached(instance()->ParametricRefine, "PartParams::getParametricRefine");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2316,7 +2316,7 @@ const char *PartParams::docAddBaseObjectName() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PartParams::getAddBaseObjectName() {
-    return instance()->AddBaseObjectName;
+    return ParameterWorkerScope::cached(instance()->AddBaseObjectName, "PartParams::getAddBaseObjectName");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

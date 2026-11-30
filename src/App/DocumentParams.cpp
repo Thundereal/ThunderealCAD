@@ -1173,7 +1173,7 @@ const char *DocumentParams::docprefAuthor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & DocumentParams::getprefAuthor() {
-    return instance()->prefAuthor;
+    return ParameterWorkerScope::cached(instance()->prefAuthor, "DocumentParams::getprefAuthor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1202,7 +1202,7 @@ const char *DocumentParams::docprefSetAuthorOnSave() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getprefSetAuthorOnSave() {
-    return instance()->prefSetAuthorOnSave;
+    return ParameterWorkerScope::cached(instance()->prefSetAuthorOnSave, "DocumentParams::getprefSetAuthorOnSave");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1230,7 +1230,7 @@ const char *DocumentParams::docprefCompany() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & DocumentParams::getprefCompany() {
-    return instance()->prefCompany;
+    return ParameterWorkerScope::cached(instance()->prefCompany, "DocumentParams::getprefCompany");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1261,7 +1261,7 @@ const char *DocumentParams::docprefLicenseType() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getprefLicenseType() {
-    return instance()->prefLicenseType;
+    return ParameterWorkerScope::cached(instance()->prefLicenseType, "DocumentParams::getprefLicenseType");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1290,7 +1290,7 @@ const char *DocumentParams::docprefLicenseUrl() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & DocumentParams::getprefLicenseUrl() {
-    return instance()->prefLicenseUrl;
+    return ParameterWorkerScope::cached(instance()->prefLicenseUrl, "DocumentParams::getprefLicenseUrl");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1320,7 +1320,7 @@ const char *DocumentParams::docCompressionLevel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getCompressionLevel() {
-    return instance()->CompressionLevel;
+    return ParameterWorkerScope::cached(instance()->CompressionLevel, "DocumentParams::getCompressionLevel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1350,7 +1350,7 @@ const char *DocumentParams::docCheckExtension() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getCheckExtension() {
-    return instance()->CheckExtension;
+    return ParameterWorkerScope::cached(instance()->CheckExtension, "DocumentParams::getCheckExtension");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1380,7 +1380,7 @@ const char *DocumentParams::docForceXML() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getForceXML() {
-    return instance()->ForceXML;
+    return ParameterWorkerScope::cached(instance()->ForceXML, "DocumentParams::getForceXML");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1412,7 +1412,7 @@ const char *DocumentParams::docBlobCompression() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getBlobCompression() {
-    return instance()->BlobCompression;
+    return ParameterWorkerScope::cached(instance()->BlobCompression, "DocumentParams::getBlobCompression");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1443,7 +1443,7 @@ const char *DocumentParams::docFolderSaveSync() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getFolderSaveSync() {
-    return instance()->FolderSaveSync;
+    return ParameterWorkerScope::cached(instance()->FolderSaveSync, "DocumentParams::getFolderSaveSync");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1473,7 +1473,7 @@ const char *DocumentParams::docSplitXML() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getSplitXML() {
-    return instance()->SplitXML;
+    return ParameterWorkerScope::cached(instance()->SplitXML, "DocumentParams::getSplitXML");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1503,7 +1503,7 @@ const char *DocumentParams::docPreferBinary() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getPreferBinary() {
-    return instance()->PreferBinary;
+    return ParameterWorkerScope::cached(instance()->PreferBinary, "DocumentParams::getPreferBinary");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1533,7 +1533,7 @@ const char *DocumentParams::docInlineListSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getInlineListSize() {
-    return instance()->InlineListSize;
+    return ParameterWorkerScope::cached(instance()->InlineListSize, "DocumentParams::getInlineListSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1566,7 +1566,7 @@ const char *DocumentParams::docArchiveRandomAccess() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getArchiveRandomAccess() {
-    return instance()->ArchiveRandomAccess;
+    return ParameterWorkerScope::cached(instance()->ArchiveRandomAccess, "DocumentParams::getArchiveRandomAccess");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1597,7 +1597,7 @@ const char *DocumentParams::docArchiveBlobStore() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getArchiveBlobStore() {
-    return instance()->ArchiveBlobStore;
+    return ParameterWorkerScope::cached(instance()->ArchiveBlobStore, "DocumentParams::getArchiveBlobStore");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1628,7 +1628,7 @@ const char *DocumentParams::docBlobSegmentSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getBlobSegmentSize() {
-    return instance()->BlobSegmentSize;
+    return ParameterWorkerScope::cached(instance()->BlobSegmentSize, "DocumentParams::getBlobSegmentSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1660,7 +1660,7 @@ const char *DocumentParams::docBlobAppendSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getBlobAppendSize() {
-    return instance()->BlobAppendSize;
+    return ParameterWorkerScope::cached(instance()->BlobAppendSize, "DocumentParams::getBlobAppendSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1691,7 +1691,7 @@ const char *DocumentParams::docDeferShapeLoad() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getDeferShapeLoad() {
-    return instance()->DeferShapeLoad;
+    return ParameterWorkerScope::cached(instance()->DeferShapeLoad, "DocumentParams::getDeferShapeLoad");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1722,7 +1722,7 @@ const char *DocumentParams::docSaveMaterialCards() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getSaveMaterialCards() {
-    return instance()->SaveMaterialCards;
+    return ParameterWorkerScope::cached(instance()->SaveMaterialCards, "DocumentParams::getSaveMaterialCards");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1752,7 +1752,7 @@ const char *DocumentParams::docDedupShapePCurves() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getDedupShapePCurves() {
-    return instance()->DedupShapePCurves;
+    return ParameterWorkerScope::cached(instance()->DedupShapePCurves, "DocumentParams::getDedupShapePCurves");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1784,7 +1784,7 @@ const char *DocumentParams::docStableShapeBytes() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getStableShapeBytes() {
-    return instance()->StableShapeBytes;
+    return ParameterWorkerScope::cached(instance()->StableShapeBytes, "DocumentParams::getStableShapeBytes");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1814,7 +1814,7 @@ const char *DocumentParams::docDedupCongruentShapes() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getDedupCongruentShapes() {
-    return instance()->DedupCongruentShapes;
+    return ParameterWorkerScope::cached(instance()->DedupCongruentShapes, "DocumentParams::getDedupCongruentShapes");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1845,7 +1845,7 @@ const char *DocumentParams::docDedupCrossFileGeometry() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getDedupCrossFileGeometry() {
-    return instance()->DedupCrossFileGeometry;
+    return ParameterWorkerScope::cached(instance()->DedupCrossFileGeometry, "DocumentParams::getDedupCrossFileGeometry");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1875,7 +1875,7 @@ const char *DocumentParams::docAutoRemoveFile() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getAutoRemoveFile() {
-    return instance()->AutoRemoveFile;
+    return ParameterWorkerScope::cached(instance()->AutoRemoveFile, "DocumentParams::getAutoRemoveFile");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1905,7 +1905,7 @@ const char *DocumentParams::docAutoNameDynamicProperty() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getAutoNameDynamicProperty() {
-    return instance()->AutoNameDynamicProperty;
+    return ParameterWorkerScope::cached(instance()->AutoNameDynamicProperty, "DocumentParams::getAutoNameDynamicProperty");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1935,7 +1935,7 @@ const char *DocumentParams::docBackupPolicy() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getBackupPolicy() {
-    return instance()->BackupPolicy;
+    return ParameterWorkerScope::cached(instance()->BackupPolicy, "DocumentParams::getBackupPolicy");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1965,7 +1965,7 @@ const char *DocumentParams::docCreateBackupFiles() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getCreateBackupFiles() {
-    return instance()->CreateBackupFiles;
+    return ParameterWorkerScope::cached(instance()->CreateBackupFiles, "DocumentParams::getCreateBackupFiles");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1996,7 +1996,7 @@ const char *DocumentParams::docUseFCBakExtension() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getUseFCBakExtension() {
-    return instance()->UseFCBakExtension;
+    return ParameterWorkerScope::cached(instance()->UseFCBakExtension, "DocumentParams::getUseFCBakExtension");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2025,7 +2025,7 @@ const char *DocumentParams::docSaveBackupDateFormat() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & DocumentParams::getSaveBackupDateFormat() {
-    return instance()->SaveBackupDateFormat;
+    return ParameterWorkerScope::cached(instance()->SaveBackupDateFormat, "DocumentParams::getSaveBackupDateFormat");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2054,7 +2054,7 @@ const char *DocumentParams::docCountBackupFiles() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getCountBackupFiles() {
-    return instance()->CountBackupFiles;
+    return ParameterWorkerScope::cached(instance()->CountBackupFiles, "DocumentParams::getCountBackupFiles");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2084,7 +2084,7 @@ const char *DocumentParams::docOptimizeRecompute() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getOptimizeRecompute() {
-    return instance()->OptimizeRecompute;
+    return ParameterWorkerScope::cached(instance()->OptimizeRecompute, "DocumentParams::getOptimizeRecompute");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2113,7 +2113,7 @@ const char *DocumentParams::docCanAbortRecompute() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getCanAbortRecompute() {
-    return instance()->CanAbortRecompute;
+    return ParameterWorkerScope::cached(instance()->CanAbortRecompute, "DocumentParams::getCanAbortRecompute");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2143,7 +2143,7 @@ const char *DocumentParams::docUseHasher() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getUseHasher() {
-    return instance()->UseHasher;
+    return ParameterWorkerScope::cached(instance()->UseHasher, "DocumentParams::getUseHasher");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2173,7 +2173,7 @@ const char *DocumentParams::docViewObjectTransaction() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getViewObjectTransaction() {
-    return instance()->ViewObjectTransaction;
+    return ParameterWorkerScope::cached(instance()->ViewObjectTransaction, "DocumentParams::getViewObjectTransaction");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2203,7 +2203,7 @@ const char *DocumentParams::docWarnRecomputeOnRestore() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getWarnRecomputeOnRestore() {
-    return instance()->WarnRecomputeOnRestore;
+    return ParameterWorkerScope::cached(instance()->WarnRecomputeOnRestore, "DocumentParams::getWarnRecomputeOnRestore");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2234,7 +2234,7 @@ const char *DocumentParams::docNoPartialLoading() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getNoPartialLoading() {
-    return instance()->NoPartialLoading;
+    return ParameterWorkerScope::cached(instance()->NoPartialLoading, "DocumentParams::getNoPartialLoading");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2263,7 +2263,7 @@ const char *DocumentParams::docSaveThumbnail() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getSaveThumbnail() {
-    return instance()->SaveThumbnail;
+    return ParameterWorkerScope::cached(instance()->SaveThumbnail, "DocumentParams::getSaveThumbnail");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2292,7 +2292,7 @@ const char *DocumentParams::docThumbnailNoBackground() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getThumbnailNoBackground() {
-    return instance()->ThumbnailNoBackground;
+    return ParameterWorkerScope::cached(instance()->ThumbnailNoBackground, "DocumentParams::getThumbnailNoBackground");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2321,7 +2321,7 @@ const char *DocumentParams::docAddThumbnailLogo() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getAddThumbnailLogo() {
-    return instance()->AddThumbnailLogo;
+    return ParameterWorkerScope::cached(instance()->AddThumbnailLogo, "DocumentParams::getAddThumbnailLogo");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2350,7 +2350,7 @@ const char *DocumentParams::docThumbnailSampleSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getThumbnailSampleSize() {
-    return instance()->ThumbnailSampleSize;
+    return ParameterWorkerScope::cached(instance()->ThumbnailSampleSize, "DocumentParams::getThumbnailSampleSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2379,7 +2379,7 @@ const char *DocumentParams::docThumbnailSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getThumbnailSize() {
-    return instance()->ThumbnailSize;
+    return ParameterWorkerScope::cached(instance()->ThumbnailSize, "DocumentParams::getThumbnailSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2408,7 +2408,7 @@ const char *DocumentParams::docDuplicateLabels() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getDuplicateLabels() {
-    return instance()->DuplicateLabels;
+    return ParameterWorkerScope::cached(instance()->DuplicateLabels, "DocumentParams::getDuplicateLabels");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2440,7 +2440,7 @@ const char *DocumentParams::docUndoGroupByInput() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getUndoGroupByInput() {
-    return instance()->UndoGroupByInput;
+    return ParameterWorkerScope::cached(instance()->UndoGroupByInput, "DocumentParams::getUndoGroupByInput");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2469,7 +2469,7 @@ const char *DocumentParams::docTransactionOnRecompute() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getTransactionOnRecompute() {
-    return instance()->TransactionOnRecompute;
+    return ParameterWorkerScope::cached(instance()->TransactionOnRecompute, "DocumentParams::getTransactionOnRecompute");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2500,7 +2500,7 @@ const char *DocumentParams::docUndoImplicitLogOff() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getUndoImplicitLogOff() {
-    return instance()->UndoImplicitLogOff;
+    return ParameterWorkerScope::cached(instance()->UndoImplicitLogOff, "DocumentParams::getUndoImplicitLogOff");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2531,7 +2531,7 @@ const char *DocumentParams::docRecomputeOnUndo() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getRecomputeOnUndo() {
-    return instance()->RecomputeOnUndo;
+    return ParameterWorkerScope::cached(instance()->RecomputeOnUndo, "DocumentParams::getRecomputeOnUndo");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2563,7 +2563,7 @@ const char *DocumentParams::docTransactionLog() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLog() {
-    return instance()->TransactionLog;
+    return ParameterWorkerScope::cached(instance()->TransactionLog, "DocumentParams::getTransactionLog");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2592,7 +2592,7 @@ const char *DocumentParams::docTransactionLogIdentity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getTransactionLogIdentity() {
-    return instance()->TransactionLogIdentity;
+    return ParameterWorkerScope::cached(instance()->TransactionLogIdentity, "DocumentParams::getTransactionLogIdentity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2622,7 +2622,7 @@ const char *DocumentParams::docTransactionLogDerived() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLogDerived() {
-    return instance()->TransactionLogDerived;
+    return ParameterWorkerScope::cached(instance()->TransactionLogDerived, "DocumentParams::getTransactionLogDerived");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2654,7 +2654,7 @@ const char *DocumentParams::docTransactionLogSnapshotTransactions() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLogSnapshotTransactions() {
-    return instance()->TransactionLogSnapshotTransactions;
+    return ParameterWorkerScope::cached(instance()->TransactionLogSnapshotTransactions, "DocumentParams::getTransactionLogSnapshotTransactions");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2685,7 +2685,7 @@ const char *DocumentParams::docTransactionLogKeepVersions() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLogKeepVersions() {
-    return instance()->TransactionLogKeepVersions;
+    return ParameterWorkerScope::cached(instance()->TransactionLogKeepVersions, "DocumentParams::getTransactionLogKeepVersions");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2717,7 +2717,7 @@ const char *DocumentParams::docTransactionLogCacheSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLogCacheSize() {
-    return instance()->TransactionLogCacheSize;
+    return ParameterWorkerScope::cached(instance()->TransactionLogCacheSize, "DocumentParams::getTransactionLogCacheSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2745,7 +2745,7 @@ const char *DocumentParams::docTransactionLogCacheValues() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLogCacheValues() {
-    return instance()->TransactionLogCacheValues;
+    return ParameterWorkerScope::cached(instance()->TransactionLogCacheValues, "DocumentParams::getTransactionLogCacheValues");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2776,7 +2776,7 @@ const char *DocumentParams::docTransactionLogPullOnSave() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getTransactionLogPullOnSave() {
-    return instance()->TransactionLogPullOnSave;
+    return ParameterWorkerScope::cached(instance()->TransactionLogPullOnSave, "DocumentParams::getTransactionLogPullOnSave");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2808,7 +2808,7 @@ const char *DocumentParams::docFileOpenerExpiryDays() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getFileOpenerExpiryDays() {
-    return instance()->FileOpenerExpiryDays;
+    return ParameterWorkerScope::cached(instance()->FileOpenerExpiryDays, "DocumentParams::getFileOpenerExpiryDays");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2840,7 +2840,7 @@ const char *DocumentParams::docTransactionLogCoalesceSeconds() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLogCoalesceSeconds() {
-    return instance()->TransactionLogCoalesceSeconds;
+    return ParameterWorkerScope::cached(instance()->TransactionLogCoalesceSeconds, "DocumentParams::getTransactionLogCoalesceSeconds");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2873,7 +2873,7 @@ const char *DocumentParams::docTransactionLogKeepNamed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLogKeepNamed() {
-    return instance()->TransactionLogKeepNamed;
+    return ParameterWorkerScope::cached(instance()->TransactionLogKeepNamed, "DocumentParams::getTransactionLogKeepNamed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2905,7 +2905,7 @@ const char *DocumentParams::docTransactionLogCompactSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLogCompactSize() {
-    return instance()->TransactionLogCompactSize;
+    return ParameterWorkerScope::cached(instance()->TransactionLogCompactSize, "DocumentParams::getTransactionLogCompactSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2936,7 +2936,7 @@ const char *DocumentParams::docClosePinnedVersion() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getClosePinnedVersion() {
-    return instance()->ClosePinnedVersion;
+    return ParameterWorkerScope::cached(instance()->ClosePinnedVersion, "DocumentParams::getClosePinnedVersion");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2967,7 +2967,7 @@ const char *DocumentParams::docTransactionLogDeltaHops() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLogDeltaHops() {
-    return instance()->TransactionLogDeltaHops;
+    return ParameterWorkerScope::cached(instance()->TransactionLogDeltaHops, "DocumentParams::getTransactionLogDeltaHops");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2997,7 +2997,7 @@ const char *DocumentParams::docTransactionLogDeltaRatio() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getTransactionLogDeltaRatio() {
-    return instance()->TransactionLogDeltaRatio;
+    return ParameterWorkerScope::cached(instance()->TransactionLogDeltaRatio, "DocumentParams::getTransactionLogDeltaRatio");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3028,7 +3028,7 @@ const char *DocumentParams::docTransactionLogVerify() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getTransactionLogVerify() {
-    return instance()->TransactionLogVerify;
+    return ParameterWorkerScope::cached(instance()->TransactionLogVerify, "DocumentParams::getTransactionLogVerify");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3061,7 +3061,7 @@ const char *DocumentParams::docMergeConflictSide() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getMergeConflictSide() {
-    return instance()->MergeConflictSide;
+    return ParameterWorkerScope::cached(instance()->MergeConflictSide, "DocumentParams::getMergeConflictSide");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3091,7 +3091,7 @@ const char *DocumentParams::docRelativeStringID() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getRelativeStringID() {
-    return instance()->RelativeStringID;
+    return ParameterWorkerScope::cached(instance()->RelativeStringID, "DocumentParams::getRelativeStringID");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3122,7 +3122,7 @@ const char *DocumentParams::docHashIndexedName() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getHashIndexedName() {
-    return instance()->HashIndexedName;
+    return ParameterWorkerScope::cached(instance()->HashIndexedName, "DocumentParams::getHashIndexedName");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3152,7 +3152,7 @@ const char *DocumentParams::docEnableMaterialEdit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getEnableMaterialEdit() {
-    return instance()->EnableMaterialEdit;
+    return ParameterWorkerScope::cached(instance()->EnableMaterialEdit, "DocumentParams::getEnableMaterialEdit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3181,7 +3181,7 @@ const char *DocumentParams::docMCPServerAutoStart() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getMCPServerAutoStart() {
-    return instance()->MCPServerAutoStart;
+    return ParameterWorkerScope::cached(instance()->MCPServerAutoStart, "DocumentParams::getMCPServerAutoStart");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3212,7 +3212,7 @@ const char *DocumentParams::docMCPServerPort() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getMCPServerPort() {
-    return instance()->MCPServerPort;
+    return ParameterWorkerScope::cached(instance()->MCPServerPort, "DocumentParams::getMCPServerPort");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3241,7 +3241,7 @@ const char *DocumentParams::docAutoSaveEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getAutoSaveEnabled() {
-    return instance()->AutoSaveEnabled;
+    return ParameterWorkerScope::cached(instance()->AutoSaveEnabled, "DocumentParams::getAutoSaveEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3270,7 +3270,7 @@ const char *DocumentParams::docAutoSaveTimeout() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getAutoSaveTimeout() {
-    return instance()->AutoSaveTimeout;
+    return ParameterWorkerScope::cached(instance()->AutoSaveTimeout, "DocumentParams::getAutoSaveTimeout");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3300,7 +3300,7 @@ const char *DocumentParams::docAutoSaveCompressed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getAutoSaveCompressed() {
-    return instance()->AutoSaveCompressed;
+    return ParameterWorkerScope::cached(instance()->AutoSaveCompressed, "DocumentParams::getAutoSaveCompressed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3329,7 +3329,7 @@ const char *DocumentParams::docSaveBinaryBrep() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getSaveBinaryBrep() {
-    return instance()->SaveBinaryBrep;
+    return ParameterWorkerScope::cached(instance()->SaveBinaryBrep, "DocumentParams::getSaveBinaryBrep");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3358,7 +3358,7 @@ const char *DocumentParams::docRecoveryEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getRecoveryEnabled() {
-    return instance()->RecoveryEnabled;
+    return ParameterWorkerScope::cached(instance()->RecoveryEnabled, "DocumentParams::getRecoveryEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3387,7 +3387,7 @@ const char *DocumentParams::docCreateNewDoc() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getCreateNewDoc() {
-    return instance()->CreateNewDoc;
+    return ParameterWorkerScope::cached(instance()->CreateNewDoc, "DocumentParams::getCreateNewDoc");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3416,7 +3416,7 @@ const char *DocumentParams::docUsingUndo() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getUsingUndo() {
-    return instance()->UsingUndo;
+    return ParameterWorkerScope::cached(instance()->UsingUndo, "DocumentParams::getUsingUndo");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3445,7 +3445,7 @@ const char *DocumentParams::docMaxUndoSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getMaxUndoSize() {
-    return instance()->MaxUndoSize;
+    return ParameterWorkerScope::cached(instance()->MaxUndoSize, "DocumentParams::getMaxUndoSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3475,7 +3475,7 @@ const char *DocumentParams::docChangeViewProviderTouchDocument() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getChangeViewProviderTouchDocument() {
-    return instance()->ChangeViewProviderTouchDocument;
+    return ParameterWorkerScope::cached(instance()->ChangeViewProviderTouchDocument, "DocumentParams::getChangeViewProviderTouchDocument");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3504,7 +3504,7 @@ const char *DocumentParams::docJsonIndent() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & DocumentParams::getJsonIndent() {
-    return instance()->JsonIndent;
+    return ParameterWorkerScope::cached(instance()->JsonIndent, "DocumentParams::getJsonIndent");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3534,7 +3534,7 @@ const char *DocumentParams::docPreferCompactFormat() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getPreferCompactFormat() {
-    return instance()->PreferCompactFormat;
+    return ParameterWorkerScope::cached(instance()->PreferCompactFormat, "DocumentParams::getPreferCompactFormat");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3564,7 +3564,7 @@ const char *DocumentParams::docWarnCompactFormat() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DocumentParams::getWarnCompactFormat() {
-    return instance()->WarnCompactFormat;
+    return ParameterWorkerScope::cached(instance()->WarnCompactFormat, "DocumentParams::getWarnCompactFormat");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

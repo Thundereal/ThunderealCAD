@@ -481,7 +481,7 @@ const char *OverlayParams::docCornerNaviCube() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getCornerNaviCube() {
-    return instance()->CornerNaviCube;
+    return ParameterWorkerScope::cached(instance()->CornerNaviCube, "OverlayParams::getCornerNaviCube");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -510,7 +510,7 @@ const char *OverlayParams::docDockOverlayAutoView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & OverlayParams::getDockOverlayAutoView() {
-    return instance()->DockOverlayAutoView;
+    return ParameterWorkerScope::cached(instance()->DockOverlayAutoView, "OverlayParams::getDockOverlayAutoView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -538,7 +538,7 @@ const char *OverlayParams::docDockOverlayDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayDelay() {
-    return instance()->DockOverlayDelay;
+    return ParameterWorkerScope::cached(instance()->DockOverlayDelay, "OverlayParams::getDockOverlayDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -567,7 +567,7 @@ const char *OverlayParams::docDockOverlayRevealDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayRevealDelay() {
-    return instance()->DockOverlayRevealDelay;
+    return ParameterWorkerScope::cached(instance()->DockOverlayRevealDelay, "OverlayParams::getDockOverlayRevealDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -595,7 +595,7 @@ const char *OverlayParams::docDockOverlaySplitterHandleTimeout() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlaySplitterHandleTimeout() {
-    return instance()->DockOverlaySplitterHandleTimeout;
+    return ParameterWorkerScope::cached(instance()->DockOverlaySplitterHandleTimeout, "OverlayParams::getDockOverlaySplitterHandleTimeout");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -624,7 +624,7 @@ const char *OverlayParams::docDockOverlayActivateOnHover() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & OverlayParams::getDockOverlayActivateOnHover() {
-    return instance()->DockOverlayActivateOnHover;
+    return ParameterWorkerScope::cached(instance()->DockOverlayActivateOnHover, "OverlayParams::getDockOverlayActivateOnHover");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -652,7 +652,7 @@ const char *OverlayParams::docDockOverlayAutoMouseThrough() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & OverlayParams::getDockOverlayAutoMouseThrough() {
-    return instance()->DockOverlayAutoMouseThrough;
+    return ParameterWorkerScope::cached(instance()->DockOverlayAutoMouseThrough, "OverlayParams::getDockOverlayAutoMouseThrough");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -680,7 +680,7 @@ const char *OverlayParams::docDockOverlayWheelPassThrough() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & OverlayParams::getDockOverlayWheelPassThrough() {
-    return instance()->DockOverlayWheelPassThrough;
+    return ParameterWorkerScope::cached(instance()->DockOverlayWheelPassThrough, "OverlayParams::getDockOverlayWheelPassThrough");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -709,7 +709,7 @@ const char *OverlayParams::docDockOverlayWheelDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayWheelDelay() {
-    return instance()->DockOverlayWheelDelay;
+    return ParameterWorkerScope::cached(instance()->DockOverlayWheelDelay, "OverlayParams::getDockOverlayWheelDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -740,7 +740,7 @@ const char *OverlayParams::docDockOverlayAlphaRadius() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayAlphaRadius() {
-    return instance()->DockOverlayAlphaRadius;
+    return ParameterWorkerScope::cached(instance()->DockOverlayAlphaRadius, "OverlayParams::getDockOverlayAlphaRadius");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -770,7 +770,7 @@ const char *OverlayParams::docDockOverlayMoveNaviCube() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & OverlayParams::getDockOverlayMoveNaviCube() {
-    return instance()->DockOverlayMoveNaviCube;
+    return ParameterWorkerScope::cached(instance()->DockOverlayMoveNaviCube, "OverlayParams::getDockOverlayMoveNaviCube");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -802,7 +802,7 @@ const char *OverlayParams::docDockOverlayThemeItemColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & OverlayParams::getDockOverlayThemeItemColor() {
-    return instance()->DockOverlayThemeItemColor;
+    return ParameterWorkerScope::cached(instance()->DockOverlayThemeItemColor, "OverlayParams::getDockOverlayThemeItemColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -832,7 +832,7 @@ const char *OverlayParams::docDockOverlayAlpha() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayAlpha() {
-    return instance()->DockOverlayAlpha;
+    return ParameterWorkerScope::cached(instance()->DockOverlayAlpha, "OverlayParams::getDockOverlayAlpha");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -860,7 +860,7 @@ const char *OverlayParams::docDockOverlayHintTriggerSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintTriggerSize() {
-    return instance()->DockOverlayHintTriggerSize;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintTriggerSize, "OverlayParams::getDockOverlayHintTriggerSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -888,7 +888,7 @@ const char *OverlayParams::docDockOverlayHintSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintSize() {
-    return instance()->DockOverlayHintSize;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintSize, "OverlayParams::getDockOverlayHintSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -916,7 +916,7 @@ const char *OverlayParams::docDockOverlayHintLeftLength() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintLeftLength() {
-    return instance()->DockOverlayHintLeftLength;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintLeftLength, "OverlayParams::getDockOverlayHintLeftLength");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -944,7 +944,7 @@ const char *OverlayParams::docDockOverlayHintRightLength() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintRightLength() {
-    return instance()->DockOverlayHintRightLength;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintRightLength, "OverlayParams::getDockOverlayHintRightLength");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -972,7 +972,7 @@ const char *OverlayParams::docDockOverlayHintTopLength() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintTopLength() {
-    return instance()->DockOverlayHintTopLength;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintTopLength, "OverlayParams::getDockOverlayHintTopLength");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1000,7 +1000,7 @@ const char *OverlayParams::docDockOverlayHintBottomLength() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintBottomLength() {
-    return instance()->DockOverlayHintBottomLength;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintBottomLength, "OverlayParams::getDockOverlayHintBottomLength");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1028,7 +1028,7 @@ const char *OverlayParams::docDockOverlayHintLeftOffset() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintLeftOffset() {
-    return instance()->DockOverlayHintLeftOffset;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintLeftOffset, "OverlayParams::getDockOverlayHintLeftOffset");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1056,7 +1056,7 @@ const char *OverlayParams::docDockOverlayHintRightOffset() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintRightOffset() {
-    return instance()->DockOverlayHintRightOffset;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintRightOffset, "OverlayParams::getDockOverlayHintRightOffset");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1084,7 +1084,7 @@ const char *OverlayParams::docDockOverlayHintTopOffset() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintTopOffset() {
-    return instance()->DockOverlayHintTopOffset;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintTopOffset, "OverlayParams::getDockOverlayHintTopOffset");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1112,7 +1112,7 @@ const char *OverlayParams::docDockOverlayHintBottomOffset() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintBottomOffset() {
-    return instance()->DockOverlayHintBottomOffset;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintBottomOffset, "OverlayParams::getDockOverlayHintBottomOffset");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1140,7 +1140,7 @@ const char *OverlayParams::docDockOverlayHintTabBar() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & OverlayParams::getDockOverlayHintTabBar() {
-    return instance()->DockOverlayHintTabBar;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintTabBar, "OverlayParams::getDockOverlayHintTabBar");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1168,7 +1168,7 @@ const char *OverlayParams::docDockOverlayHideTabBar() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & OverlayParams::getDockOverlayHideTabBar() {
-    return instance()->DockOverlayHideTabBar;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHideTabBar, "OverlayParams::getDockOverlayHideTabBar");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1196,7 +1196,7 @@ const char *OverlayParams::docDockOverlayHintDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayHintDelay() {
-    return instance()->DockOverlayHintDelay;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHintDelay, "OverlayParams::getDockOverlayHintDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1224,7 +1224,7 @@ const char *OverlayParams::docDockOverlayAnimationDuration() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayAnimationDuration() {
-    return instance()->DockOverlayAnimationDuration;
+    return ParameterWorkerScope::cached(instance()->DockOverlayAnimationDuration, "OverlayParams::getDockOverlayAnimationDuration");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1252,7 +1252,7 @@ const char *OverlayParams::docDockOverlayAnimationCurve() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayAnimationCurve() {
-    return instance()->DockOverlayAnimationCurve;
+    return ParameterWorkerScope::cached(instance()->DockOverlayAnimationCurve, "OverlayParams::getDockOverlayAnimationCurve");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1280,7 +1280,7 @@ const char *OverlayParams::docDockOverlayHidePropertyViewScrollBar() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & OverlayParams::getDockOverlayHidePropertyViewScrollBar() {
-    return instance()->DockOverlayHidePropertyViewScrollBar;
+    return ParameterWorkerScope::cached(instance()->DockOverlayHidePropertyViewScrollBar, "OverlayParams::getDockOverlayHidePropertyViewScrollBar");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1308,7 +1308,7 @@ const char *OverlayParams::docDockOverlayMinimumSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OverlayParams::getDockOverlayMinimumSize() {
-    return instance()->DockOverlayMinimumSize;
+    return ParameterWorkerScope::cached(instance()->DockOverlayMinimumSize, "OverlayParams::getDockOverlayMinimumSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

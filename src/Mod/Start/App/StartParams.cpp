@@ -292,7 +292,7 @@ const char *StartParams::docShowOnStartup() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & StartParams::getShowOnStartup() {
-    return instance()->ShowOnStartup;
+    return ParameterWorkerScope::cached(instance()->ShowOnStartup, "StartParams::getShowOnStartup");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -322,7 +322,7 @@ const char *StartParams::docAutoloadModule() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & StartParams::getAutoloadModule() {
-    return instance()->AutoloadModule;
+    return ParameterWorkerScope::cached(instance()->AutoloadModule, "StartParams::getAutoloadModule");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -351,7 +351,7 @@ const char *StartParams::doccloseStart() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & StartParams::getcloseStart() {
-    return instance()->closeStart;
+    return ParameterWorkerScope::cached(instance()->closeStart, "StartParams::getcloseStart");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -380,7 +380,7 @@ const char *StartParams::docFileThumbnailIconsSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & StartParams::getFileThumbnailIconsSize() {
-    return instance()->FileThumbnailIconsSize;
+    return ParameterWorkerScope::cached(instance()->FileThumbnailIconsSize, "StartParams::getFileThumbnailIconsSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -411,7 +411,7 @@ const char *StartParams::docFileCardSpacing() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & StartParams::getFileCardSpacing() {
-    return instance()->FileCardSpacing;
+    return ParameterWorkerScope::cached(instance()->FileCardSpacing, "StartParams::getFileCardSpacing");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -440,7 +440,7 @@ const char *StartParams::docNewFileIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & StartParams::getNewFileIconSize() {
-    return instance()->NewFileIconSize;
+    return ParameterWorkerScope::cached(instance()->NewFileIconSize, "StartParams::getNewFileIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -469,7 +469,7 @@ const char *StartParams::docFileCardLabelWith() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & StartParams::getFileCardLabelWith() {
-    return instance()->FileCardLabelWith;
+    return ParameterWorkerScope::cached(instance()->FileCardLabelWith, "StartParams::getFileCardLabelWith");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -499,7 +499,7 @@ const char *StartParams::docFileCardDescriptionLines() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & StartParams::getFileCardDescriptionLines() {
-    return instance()->FileCardDescriptionLines;
+    return ParameterWorkerScope::cached(instance()->FileCardDescriptionLines, "StartParams::getFileCardDescriptionLines");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -530,7 +530,7 @@ const char *StartParams::docFileCardUseStyleSheet() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & StartParams::getFileCardUseStyleSheet() {
-    return instance()->FileCardUseStyleSheet;
+    return ParameterWorkerScope::cached(instance()->FileCardUseStyleSheet, "StartParams::getFileCardUseStyleSheet");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -560,7 +560,7 @@ const char *StartParams::docFileCardBackgroundColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & StartParams::getFileCardBackgroundColor() {
-    return instance()->FileCardBackgroundColor;
+    return ParameterWorkerScope::cached(instance()->FileCardBackgroundColor, "StartParams::getFileCardBackgroundColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -590,7 +590,7 @@ const char *StartParams::docFileCardBorderColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & StartParams::getFileCardBorderColor() {
-    return instance()->FileCardBorderColor;
+    return ParameterWorkerScope::cached(instance()->FileCardBorderColor, "StartParams::getFileCardBorderColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -620,7 +620,7 @@ const char *StartParams::docFileCardSelectionColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & StartParams::getFileCardSelectionColor() {
-    return instance()->FileCardSelectionColor;
+    return ParameterWorkerScope::cached(instance()->FileCardSelectionColor, "StartParams::getFileCardSelectionColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -650,7 +650,7 @@ const char *StartParams::docFileThumbnailBackgroundColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & StartParams::getFileThumbnailBackgroundColor() {
-    return instance()->FileThumbnailBackgroundColor;
+    return ParameterWorkerScope::cached(instance()->FileThumbnailBackgroundColor, "StartParams::getFileThumbnailBackgroundColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -680,7 +680,7 @@ const char *StartParams::docFileThumbnailBorderColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & StartParams::getFileThumbnailBorderColor() {
-    return instance()->FileThumbnailBorderColor;
+    return ParameterWorkerScope::cached(instance()->FileThumbnailBorderColor, "StartParams::getFileThumbnailBorderColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -710,7 +710,7 @@ const char *StartParams::docFileThumbnailSelectionColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & StartParams::getFileThumbnailSelectionColor() {
-    return instance()->FileThumbnailSelectionColor;
+    return ParameterWorkerScope::cached(instance()->FileThumbnailSelectionColor, "StartParams::getFileThumbnailSelectionColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -740,7 +740,7 @@ const char *StartParams::docFirstStart2024() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & StartParams::getFirstStart2024() {
-    return instance()->FirstStart2024;
+    return ParameterWorkerScope::cached(instance()->FirstStart2024, "StartParams::getFirstStart2024");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

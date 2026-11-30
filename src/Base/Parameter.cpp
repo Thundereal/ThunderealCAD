@@ -1788,6 +1788,25 @@ void ParameterWorkerScope::check(const ParameterGrp* group, const char* name, bo
     }
 }
 
+void ParameterWorkerScope::reportCached(const char* getter)
+{
+    if (!workerScope || inWorkerCheck) {
+        return;
+    }
+    const char* report = std::getenv("FC_PARAM_WORKER_REPORT");
+    if (!report) {
+        return;
+    }
+    std::string key = std::string(getter ? getter : "?") + " (" + workerScope + ")";
+    std::lock_guard<std::mutex> lock(workerSeenMutex);
+    static std::set<std::string> cachedSeen;
+    if (!cachedSeen.insert(key).second) {
+        return;
+    }
+    std::ofstream out(report, std::ios::app);
+    out << "cached " << key << "\n";
+}
+
 // ParameterSerializer
 //++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
 ParameterSerializer::ParameterSerializer(const std::string& fn)

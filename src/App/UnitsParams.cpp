@@ -179,7 +179,7 @@ const char *UnitsParams::docUserSchema() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & UnitsParams::getUserSchema() {
-    return instance()->UserSchema;
+    return ParameterWorkerScope::cached(instance()->UserSchema, "UnitsParams::getUserSchema");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -209,7 +209,7 @@ const char *UnitsParams::docDecimals() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & UnitsParams::getDecimals() {
-    return instance()->Decimals;
+    return ParameterWorkerScope::cached(instance()->Decimals, "UnitsParams::getDecimals");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -238,7 +238,7 @@ const char *UnitsParams::docFracInch() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & UnitsParams::getFracInch() {
-    return instance()->FracInch;
+    return ParameterWorkerScope::cached(instance()->FracInch, "UnitsParams::getFracInch");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -267,7 +267,7 @@ const char *UnitsParams::docIgnoreProjectSchema() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & UnitsParams::getIgnoreProjectSchema() {
-    return instance()->IgnoreProjectSchema;
+    return ParameterWorkerScope::cached(instance()->IgnoreProjectSchema, "UnitsParams::getIgnoreProjectSchema");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -297,7 +297,7 @@ const char *UnitsParams::docDecimalsPreSel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & UnitsParams::getDecimalsPreSel() {
-    return instance()->DecimalsPreSel;
+    return ParameterWorkerScope::cached(instance()->DecimalsPreSel, "UnitsParams::getDecimalsPreSel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

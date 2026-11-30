@@ -550,6 +550,25 @@ public:
     /// Called by ParameterGrp on each access while everSet
     static void check(const ParameterGrp* group, const char* name, bool write);
 
+    /** A generated *Params getter's cached value, read through here
+     * (src/Tools/params_utils.py). The getters read a member the main
+     * thread keeps up to date, not the DOM, so check() never sees them: a
+     * worker reading one under a scope is a race on that member, not on
+     * Xerces. With FC_PARAM_WORKER_REPORT set, such a read is recorded in
+     * that file once per getter and launcher ("cached <getter> (<who>)");
+     * never logged otherwise and never refused, strict or not. One relaxed
+     * load where no scope was ever set.
+     */
+    template<typename T>
+    static const T& cached(const T& value, const char* getter)
+    {
+        if (everSet.load(std::memory_order_relaxed)) {
+            reportCached(getter);
+        }
+        return value;
+    }
+    static void reportCached(const char* getter);
+
 private:
     const char* previous;
 };

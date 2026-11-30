@@ -1701,7 +1701,7 @@ const char *TechDrawParams::docAllowPageOverride() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getAllowPageOverride() {
-    return instance()->AllowPageOverride;
+    return ParameterWorkerScope::cached(instance()->AllowPageOverride, "TechDrawParams::getAllowPageOverride");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1731,7 +1731,7 @@ const char *TechDrawParams::docAutoDist() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getAutoDist() {
-    return instance()->AutoDist;
+    return ParameterWorkerScope::cached(instance()->AutoDist, "TechDrawParams::getAutoDist");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1759,7 +1759,7 @@ const char *TechDrawParams::docDefaultScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getDefaultScale() {
-    return instance()->DefaultScale;
+    return ParameterWorkerScope::cached(instance()->DefaultScale, "TechDrawParams::getDefaultScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1789,7 +1789,7 @@ const char *TechDrawParams::docDefaultScaleType() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getDefaultScaleType() {
-    return instance()->DefaultScaleType;
+    return ParameterWorkerScope::cached(instance()->DefaultScaleType, "TechDrawParams::getDefaultScaleType");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1818,7 +1818,7 @@ const char *TechDrawParams::docDefaultViewScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getDefaultViewScale() {
-    return instance()->DefaultViewScale;
+    return ParameterWorkerScope::cached(instance()->DefaultViewScale, "TechDrawParams::getDefaultViewScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1847,7 +1847,7 @@ const char *TechDrawParams::docDrawFaceEdges() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getDrawFaceEdges() {
-    return instance()->DrawFaceEdges;
+    return ParameterWorkerScope::cached(instance()->DrawFaceEdges, "TechDrawParams::getDrawFaceEdges");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1877,7 +1877,7 @@ const char *TechDrawParams::docEdgeFuzz() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getEdgeFuzz() {
-    return instance()->EdgeFuzz;
+    return ParameterWorkerScope::cached(instance()->EdgeFuzz, "TechDrawParams::getEdgeFuzz");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1907,7 +1907,7 @@ const char *TechDrawParams::docFixColorAlphaOnLoad() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getFixColorAlphaOnLoad() {
-    return instance()->FixColorAlphaOnLoad;
+    return ParameterWorkerScope::cached(instance()->FixColorAlphaOnLoad, "TechDrawParams::getFixColorAlphaOnLoad");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1936,7 +1936,7 @@ const char *TechDrawParams::docFocusDistance() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getFocusDistance() {
-    return instance()->FocusDistance;
+    return ParameterWorkerScope::cached(instance()->FocusDistance, "TechDrawParams::getFocusDistance");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1966,7 +1966,7 @@ const char *TechDrawParams::docGlobalUpdateDrawings() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getGlobalUpdateDrawings() {
-    return instance()->GlobalUpdateDrawings;
+    return ParameterWorkerScope::cached(instance()->GlobalUpdateDrawings, "TechDrawParams::getGlobalUpdateDrawings");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1995,7 +1995,7 @@ const char *TechDrawParams::docHandleFaces() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getHandleFaces() {
-    return instance()->HandleFaces;
+    return ParameterWorkerScope::cached(instance()->HandleFaces, "TechDrawParams::getHandleFaces");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2026,7 +2026,7 @@ const char *TechDrawParams::docHidePageScrollBars() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getHidePageScrollBars() {
-    return instance()->HidePageScrollBars;
+    return ParameterWorkerScope::cached(instance()->HidePageScrollBars, "TechDrawParams::getHidePageScrollBars");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2056,7 +2056,7 @@ const char *TechDrawParams::docKbPan() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getKbPan() {
-    return instance()->KbPan;
+    return ParameterWorkerScope::cached(instance()->KbPan, "TechDrawParams::getKbPan");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2085,7 +2085,7 @@ const char *TechDrawParams::docKbScroll() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getKbScroll() {
-    return instance()->KbScroll;
+    return ParameterWorkerScope::cached(instance()->KbScroll, "TechDrawParams::getKbScroll");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2114,7 +2114,7 @@ const char *TechDrawParams::docKeepPagesUpToDate() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getKeepPagesUpToDate() {
-    return instance()->KeepPagesUpToDate;
+    return ParameterWorkerScope::cached(instance()->KeepPagesUpToDate, "TechDrawParams::getKeepPagesUpToDate");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2143,7 +2143,7 @@ const char *TechDrawParams::docMarkFuzz() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getMarkFuzz() {
-    return instance()->MarkFuzz;
+    return ParameterWorkerScope::cached(instance()->MarkFuzz, "TechDrawParams::getMarkFuzz");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2172,7 +2172,7 @@ const char *TechDrawParams::docNewFaceFinder() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getNewFaceFinder() {
-    return instance()->NewFaceFinder;
+    return ParameterWorkerScope::cached(instance()->NewFaceFinder, "TechDrawParams::getNewFaceFinder");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2201,7 +2201,7 @@ const char *TechDrawParams::docPageRendererVg() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getPageRendererVg() {
-    return instance()->PageRendererVg;
+    return ParameterWorkerScope::cached(instance()->PageRendererVg, "TechDrawParams::getPageRendererVg");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2231,7 +2231,7 @@ const char *TechDrawParams::docPageRendererVgComposite() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getPageRendererVgComposite() {
-    return instance()->PageRendererVgComposite;
+    return ParameterWorkerScope::cached(instance()->PageRendererVgComposite, "TechDrawParams::getPageRendererVgComposite");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2260,7 +2260,7 @@ const char *TechDrawParams::docPageRendererVgVerify() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getPageRendererVgVerify() {
-    return instance()->PageRendererVgVerify;
+    return ParameterWorkerScope::cached(instance()->PageRendererVgVerify, "TechDrawParams::getPageRendererVgVerify");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2292,7 +2292,7 @@ const char *TechDrawParams::docPageRendererVgRoundLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getPageRendererVgRoundLineWidth() {
-    return instance()->PageRendererVgRoundLineWidth;
+    return ParameterWorkerScope::cached(instance()->PageRendererVgRoundLineWidth, "TechDrawParams::getPageRendererVgRoundLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2322,7 +2322,7 @@ const char *TechDrawParams::docProjectionAngle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getProjectionAngle() {
-    return instance()->ProjectionAngle;
+    return ParameterWorkerScope::cached(instance()->ProjectionAngle, "TechDrawParams::getProjectionAngle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2352,7 +2352,7 @@ const char *TechDrawParams::docrestoreCosmetic() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getrestoreCosmetic() {
-    return instance()->restoreCosmetic;
+    return ParameterWorkerScope::cached(instance()->restoreCosmetic, "TechDrawParams::getrestoreCosmetic");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2381,7 +2381,7 @@ const char *TechDrawParams::docScrubCount() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getScrubCount() {
-    return instance()->ScrubCount;
+    return ParameterWorkerScope::cached(instance()->ScrubCount, "TechDrawParams::getScrubCount");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2411,7 +2411,7 @@ const char *TechDrawParams::docSectionFuseFirst() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getSectionFuseFirst() {
-    return instance()->SectionFuseFirst;
+    return ParameterWorkerScope::cached(instance()->SectionFuseFirst, "TechDrawParams::getSectionFuseFirst");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2441,7 +2441,7 @@ const char *TechDrawParams::docSectionUsePreviousCut() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getSectionUsePreviousCut() {
-    return instance()->SectionUsePreviousCut;
+    return ParameterWorkerScope::cached(instance()->SectionUsePreviousCut, "TechDrawParams::getSectionUsePreviousCut");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2470,7 +2470,7 @@ const char *TechDrawParams::docShadedUnderlayBackend() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getShadedUnderlayBackend() {
-    return instance()->ShadedUnderlayBackend;
+    return ParameterWorkerScope::cached(instance()->ShadedUnderlayBackend, "TechDrawParams::getShadedUnderlayBackend");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2499,7 +2499,7 @@ const char *TechDrawParams::docShadedUnderlayMaxFaces() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getShadedUnderlayMaxFaces() {
-    return instance()->ShadedUnderlayMaxFaces;
+    return ParameterWorkerScope::cached(instance()->ShadedUnderlayMaxFaces, "TechDrawParams::getShadedUnderlayMaxFaces");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2528,7 +2528,7 @@ const char *TechDrawParams::docShowDetailHighlight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getShowDetailHighlight() {
-    return instance()->ShowDetailHighlight;
+    return ParameterWorkerScope::cached(instance()->ShowDetailHighlight, "TechDrawParams::getShowDetailHighlight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2557,7 +2557,7 @@ const char *TechDrawParams::docShowDetailMatting() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getShowDetailMatting() {
-    return instance()->ShowDetailMatting;
+    return ParameterWorkerScope::cached(instance()->ShowDetailMatting, "TechDrawParams::getShowDetailMatting");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2586,7 +2586,7 @@ const char *TechDrawParams::docShowSectionEdges() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getShowSectionEdges() {
-    return instance()->ShowSectionEdges;
+    return ParameterWorkerScope::cached(instance()->ShowSectionEdges, "TechDrawParams::getShowSectionEdges");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2616,7 +2616,7 @@ const char *TechDrawParams::docStoreProjectedGeometry() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getStoreProjectedGeometry() {
-    return instance()->StoreProjectedGeometry;
+    return ParameterWorkerScope::cached(instance()->StoreProjectedGeometry, "TechDrawParams::getStoreProjectedGeometry");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2645,7 +2645,7 @@ const char *TechDrawParams::docTemplateDotSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getTemplateDotSize() {
-    return instance()->TemplateDotSize;
+    return ParameterWorkerScope::cached(instance()->TemplateDotSize, "TechDrawParams::getTemplateDotSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2674,7 +2674,7 @@ const char *TechDrawParams::docVertexScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getVertexScale() {
-    return instance()->VertexScale;
+    return ParameterWorkerScope::cached(instance()->VertexScale, "TechDrawParams::getVertexScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2703,7 +2703,7 @@ const char *TechDrawParams::docgridSpacing() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getgridSpacing() {
-    return instance()->gridSpacing;
+    return ParameterWorkerScope::cached(instance()->gridSpacing, "TechDrawParams::getgridSpacing");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2732,7 +2732,7 @@ const char *TechDrawParams::docmultiSelection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getmultiSelection() {
-    return instance()->multiSelection;
+    return ParameterWorkerScope::cached(instance()->multiSelection, "TechDrawParams::getmultiSelection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2761,7 +2761,7 @@ const char *TechDrawParams::docshowGrid() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getshowGrid() {
-    return instance()->showGrid;
+    return ParameterWorkerScope::cached(instance()->showGrid, "TechDrawParams::getshowGrid");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2791,7 +2791,7 @@ const char *TechDrawParams::docBalloonArrow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getBalloonArrow() {
-    return instance()->BalloonArrow;
+    return ParameterWorkerScope::cached(instance()->BalloonArrow, "TechDrawParams::getBalloonArrow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2821,7 +2821,7 @@ const char *TechDrawParams::docBalloonShape() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getBalloonShape() {
-    return instance()->BalloonShape;
+    return ParameterWorkerScope::cached(instance()->BalloonShape, "TechDrawParams::getBalloonShape");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2850,7 +2850,7 @@ const char *TechDrawParams::docCenterMarkScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getCenterMarkScale() {
-    return instance()->CenterMarkScale;
+    return ParameterWorkerScope::cached(instance()->CenterMarkScale, "TechDrawParams::getCenterMarkScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2879,7 +2879,7 @@ const char *TechDrawParams::docCosmoCLExtend() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getCosmoCLExtend() {
-    return instance()->CosmoCLExtend;
+    return ParameterWorkerScope::cached(instance()->CosmoCLExtend, "TechDrawParams::getCosmoCLExtend");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2908,7 +2908,7 @@ const char *TechDrawParams::docCutSurfaceDisplay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getCutSurfaceDisplay() {
-    return instance()->CutSurfaceDisplay;
+    return ParameterWorkerScope::cached(instance()->CutSurfaceDisplay, "TechDrawParams::getCutSurfaceDisplay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2937,7 +2937,7 @@ const char *TechDrawParams::docMattingStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getMattingStyle() {
-    return instance()->MattingStyle;
+    return ParameterWorkerScope::cached(instance()->MattingStyle, "TechDrawParams::getMattingStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2966,7 +2966,7 @@ const char *TechDrawParams::docMaxSVGTile() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getMaxSVGTile() {
-    return instance()->MaxSVGTile;
+    return ParameterWorkerScope::cached(instance()->MaxSVGTile, "TechDrawParams::getMaxSVGTile");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2995,7 +2995,7 @@ const char *TechDrawParams::docPrintCenterMarks() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getPrintCenterMarks() {
-    return instance()->PrintCenterMarks;
+    return ParameterWorkerScope::cached(instance()->PrintCenterMarks, "TechDrawParams::getPrintCenterMarks");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3025,7 +3025,7 @@ const char *TechDrawParams::docPyramidOrtho() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getPyramidOrtho() {
-    return instance()->PyramidOrtho;
+    return ParameterWorkerScope::cached(instance()->PyramidOrtho, "TechDrawParams::getPyramidOrtho");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3054,7 +3054,7 @@ const char *TechDrawParams::docSectionLineMarks() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getSectionLineMarks() {
-    return instance()->SectionLineMarks;
+    return ParameterWorkerScope::cached(instance()->SectionLineMarks, "TechDrawParams::getSectionLineMarks");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3083,7 +3083,7 @@ const char *TechDrawParams::docShowCenterMarks() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getShowCenterMarks() {
-    return instance()->ShowCenterMarks;
+    return ParameterWorkerScope::cached(instance()->ShowCenterMarks, "TechDrawParams::getShowCenterMarks");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3113,7 +3113,7 @@ const char *TechDrawParams::docSvgOverlapFactor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getSvgOverlapFactor() {
-    return instance()->SvgOverlapFactor;
+    return ParameterWorkerScope::cached(instance()->SvgOverlapFactor, "TechDrawParams::getSvgOverlapFactor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3142,7 +3142,7 @@ const char *TechDrawParams::docSymbolFactor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getSymbolFactor() {
-    return instance()->SymbolFactor;
+    return ParameterWorkerScope::cached(instance()->SymbolFactor, "TechDrawParams::getSymbolFactor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3171,7 +3171,7 @@ const char *TechDrawParams::docAltDecimals() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getAltDecimals() {
-    return instance()->AltDecimals;
+    return ParameterWorkerScope::cached(instance()->AltDecimals, "TechDrawParams::getAltDecimals");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3200,7 +3200,7 @@ const char *TechDrawParams::docArrowStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getArrowStyle() {
-    return instance()->ArrowStyle;
+    return ParameterWorkerScope::cached(instance()->ArrowStyle, "TechDrawParams::getArrowStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3230,7 +3230,7 @@ const char *TechDrawParams::docAutoCorrectRefs() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getAutoCorrectRefs() {
-    return instance()->AutoCorrectRefs;
+    return ParameterWorkerScope::cached(instance()->AutoCorrectRefs, "TechDrawParams::getAutoCorrectRefs");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3259,7 +3259,7 @@ const char *TechDrawParams::docBalloonKink() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getBalloonKink() {
-    return instance()->BalloonKink;
+    return ParameterWorkerScope::cached(instance()->BalloonKink, "TechDrawParams::getBalloonKink");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3289,7 +3289,7 @@ const char *TechDrawParams::docGapASME() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getGapASME() {
-    return instance()->GapASME;
+    return ParameterWorkerScope::cached(instance()->GapASME, "TechDrawParams::getGapASME");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3319,7 +3319,7 @@ const char *TechDrawParams::docGapISO() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getGapISO() {
-    return instance()->GapISO;
+    return ParameterWorkerScope::cached(instance()->GapISO, "TechDrawParams::getGapISO");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3348,7 +3348,7 @@ const char *TechDrawParams::docShowUnits() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getShowUnits() {
-    return instance()->ShowUnits;
+    return ParameterWorkerScope::cached(instance()->ShowUnits, "TechDrawParams::getShowUnits");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3378,7 +3378,7 @@ const char *TechDrawParams::docSymbolSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getSymbolSize() {
-    return instance()->SymbolSize;
+    return ParameterWorkerScope::cached(instance()->SymbolSize, "TechDrawParams::getSymbolSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3407,7 +3407,7 @@ const char *TechDrawParams::docTileTextAdjust() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getTileTextAdjust() {
-    return instance()->TileTextAdjust;
+    return ParameterWorkerScope::cached(instance()->TileTextAdjust, "TechDrawParams::getTileTextAdjust");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3436,7 +3436,7 @@ const char *TechDrawParams::docTolSizeAdjust() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getTolSizeAdjust() {
-    return instance()->TolSizeAdjust;
+    return ParameterWorkerScope::cached(instance()->TolSizeAdjust, "TechDrawParams::getTolSizeAdjust");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3465,7 +3465,7 @@ const char *TechDrawParams::docUseGlobalDecimals() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getUseGlobalDecimals() {
-    return instance()->UseGlobalDecimals;
+    return ParameterWorkerScope::cached(instance()->UseGlobalDecimals, "TechDrawParams::getUseGlobalDecimals");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3495,7 +3495,7 @@ const char *TechDrawParams::docformatSpec() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getformatSpec() {
-    return instance()->formatSpec;
+    return ParameterWorkerScope::cached(instance()->formatSpec, "TechDrawParams::getformatSpec");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3524,7 +3524,7 @@ const char *TechDrawParams::docHardHid() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getHardHid() {
-    return instance()->HardHid;
+    return ParameterWorkerScope::cached(instance()->HardHid, "TechDrawParams::getHardHid");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3553,7 +3553,7 @@ const char *TechDrawParams::docIsoHid() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getIsoHid() {
-    return instance()->IsoHid;
+    return ParameterWorkerScope::cached(instance()->IsoHid, "TechDrawParams::getIsoHid");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3582,7 +3582,7 @@ const char *TechDrawParams::docIsoViz() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getIsoViz() {
-    return instance()->IsoViz;
+    return ParameterWorkerScope::cached(instance()->IsoViz, "TechDrawParams::getIsoViz");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3611,7 +3611,7 @@ const char *TechDrawParams::docSeamHid() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getSeamHid() {
-    return instance()->SeamHid;
+    return ParameterWorkerScope::cached(instance()->SeamHid, "TechDrawParams::getSeamHid");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3640,7 +3640,7 @@ const char *TechDrawParams::docSeamViz() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getSeamViz() {
-    return instance()->SeamViz;
+    return ParameterWorkerScope::cached(instance()->SeamViz, "TechDrawParams::getSeamViz");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3669,7 +3669,7 @@ const char *TechDrawParams::docSmoothHid() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getSmoothHid() {
-    return instance()->SmoothHid;
+    return ParameterWorkerScope::cached(instance()->SmoothHid, "TechDrawParams::getSmoothHid");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3698,7 +3698,7 @@ const char *TechDrawParams::docSmoothViz() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getSmoothViz() {
-    return instance()->SmoothViz;
+    return ParameterWorkerScope::cached(instance()->SmoothViz, "TechDrawParams::getSmoothViz");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3727,7 +3727,7 @@ const char *TechDrawParams::docGeomWeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getGeomWeight() {
-    return instance()->GeomWeight;
+    return ParameterWorkerScope::cached(instance()->GeomWeight, "TechDrawParams::getGeomWeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3757,7 +3757,7 @@ const char *TechDrawParams::docMaxSeg() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getMaxSeg() {
-    return instance()->MaxSeg;
+    return ParameterWorkerScope::cached(instance()->MaxSeg, "TechDrawParams::getMaxSeg");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3786,7 +3786,7 @@ const char *TechDrawParams::docNamePattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getNamePattern() {
-    return instance()->NamePattern;
+    return ParameterWorkerScope::cached(instance()->NamePattern, "TechDrawParams::getNamePattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3815,7 +3815,7 @@ const char *TechDrawParams::docClearFace() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getClearFace() {
-    return instance()->ClearFace;
+    return ParameterWorkerScope::cached(instance()->ClearFace, "TechDrawParams::getClearFace");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3845,7 +3845,7 @@ const char *TechDrawParams::docLightOnDark() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getLightOnDark() {
-    return instance()->LightOnDark;
+    return ParameterWorkerScope::cached(instance()->LightOnDark, "TechDrawParams::getLightOnDark");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3875,7 +3875,7 @@ const char *TechDrawParams::docMonochrome() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getMonochrome() {
-    return instance()->Monochrome;
+    return ParameterWorkerScope::cached(instance()->Monochrome, "TechDrawParams::getMonochrome");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3904,7 +3904,7 @@ const char *TechDrawParams::docLabelFont() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getLabelFont() {
-    return instance()->LabelFont;
+    return ParameterWorkerScope::cached(instance()->LabelFont, "TechDrawParams::getLabelFont");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3933,7 +3933,7 @@ const char *TechDrawParams::docLabelSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getLabelSize() {
-    return instance()->LabelSize;
+    return ParameterWorkerScope::cached(instance()->LabelSize, "TechDrawParams::getLabelSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3961,7 +3961,7 @@ const char *TechDrawParams::docAutoHorizontal() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getAutoHorizontal() {
-    return instance()->AutoHorizontal;
+    return ParameterWorkerScope::cached(instance()->AutoHorizontal, "TechDrawParams::getAutoHorizontal");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3990,7 +3990,7 @@ const char *TechDrawParams::docResolution() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getResolution() {
-    return instance()->Resolution;
+    return ParameterWorkerScope::cached(instance()->Resolution, "TechDrawParams::getResolution");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4019,7 +4019,7 @@ const char *TechDrawParams::docTrackerWeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getTrackerWeight() {
-    return instance()->TrackerWeight;
+    return ParameterWorkerScope::cached(instance()->TrackerWeight, "TechDrawParams::getTrackerWeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4048,7 +4048,7 @@ const char *TechDrawParams::docallowCrazyEdge() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getallowCrazyEdge() {
-    return instance()->allowCrazyEdge;
+    return ParameterWorkerScope::cached(instance()->allowCrazyEdge, "TechDrawParams::getallowCrazyEdge");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4077,7 +4077,7 @@ const char *TechDrawParams::docdebugDetail() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getdebugDetail() {
-    return instance()->debugDetail;
+    return ParameterWorkerScope::cached(instance()->debugDetail, "TechDrawParams::getdebugDetail");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4106,7 +4106,7 @@ const char *TechDrawParams::docdebugSection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getdebugSection() {
-    return instance()->debugSection;
+    return ParameterWorkerScope::cached(instance()->debugSection, "TechDrawParams::getdebugSection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4136,7 +4136,7 @@ const char *TechDrawParams::docPreSelectColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getPreSelectColor() {
-    return instance()->PreSelectColor;
+    return ParameterWorkerScope::cached(instance()->PreSelectColor, "TechDrawParams::getPreSelectColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4166,7 +4166,7 @@ const char *TechDrawParams::docSelectColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getSelectColor() {
-    return instance()->SelectColor;
+    return ParameterWorkerScope::cached(instance()->SelectColor, "TechDrawParams::getSelectColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4195,7 +4195,7 @@ const char *TechDrawParams::docBackground() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getBackground() {
-    return instance()->Background;
+    return ParameterWorkerScope::cached(instance()->Background, "TechDrawParams::getBackground");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4226,7 +4226,7 @@ const char *TechDrawParams::docBackgroundAs3DView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getBackgroundAs3DView() {
-    return instance()->BackgroundAs3DView;
+    return ParameterWorkerScope::cached(instance()->BackgroundAs3DView, "TechDrawParams::getBackgroundAs3DView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4255,7 +4255,7 @@ const char *TechDrawParams::docCutSurfaceColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getCutSurfaceColor() {
-    return instance()->CutSurfaceColor;
+    return ParameterWorkerScope::cached(instance()->CutSurfaceColor, "TechDrawParams::getCutSurfaceColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4284,7 +4284,7 @@ const char *TechDrawParams::docFaceColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getFaceColor() {
-    return instance()->FaceColor;
+    return ParameterWorkerScope::cached(instance()->FaceColor, "TechDrawParams::getFaceColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4313,7 +4313,7 @@ const char *TechDrawParams::docGeomHatch() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getGeomHatch() {
-    return instance()->GeomHatch;
+    return ParameterWorkerScope::cached(instance()->GeomHatch, "TechDrawParams::getGeomHatch");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4341,7 +4341,7 @@ const char *TechDrawParams::docHatch() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getHatch() {
-    return instance()->Hatch;
+    return ParameterWorkerScope::cached(instance()->Hatch, "TechDrawParams::getHatch");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4369,7 +4369,7 @@ const char *TechDrawParams::docHiddenColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getHiddenColor() {
-    return instance()->HiddenColor;
+    return ParameterWorkerScope::cached(instance()->HiddenColor, "TechDrawParams::getHiddenColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4398,7 +4398,7 @@ const char *TechDrawParams::docLightTextColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getLightTextColor() {
-    return instance()->LightTextColor;
+    return ParameterWorkerScope::cached(instance()->LightTextColor, "TechDrawParams::getLightTextColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4427,7 +4427,7 @@ const char *TechDrawParams::docNormalColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getNormalColor() {
-    return instance()->NormalColor;
+    return ParameterWorkerScope::cached(instance()->NormalColor, "TechDrawParams::getNormalColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4455,7 +4455,7 @@ const char *TechDrawParams::docPageColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getPageColor() {
-    return instance()->PageColor;
+    return ParameterWorkerScope::cached(instance()->PageColor, "TechDrawParams::getPageColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4484,7 +4484,7 @@ const char *TechDrawParams::docTemplateUnderlineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getTemplateUnderlineColor() {
-    return instance()->TemplateUnderlineColor;
+    return ParameterWorkerScope::cached(instance()->TemplateUnderlineColor, "TechDrawParams::getTemplateUnderlineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4512,7 +4512,7 @@ const char *TechDrawParams::docgridColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getgridColor() {
-    return instance()->gridColor;
+    return ParameterWorkerScope::cached(instance()->gridColor, "TechDrawParams::getgridColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4540,7 +4540,7 @@ const char *TechDrawParams::docBreaklineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getBreaklineColor() {
-    return instance()->BreaklineColor;
+    return ParameterWorkerScope::cached(instance()->BreaklineColor, "TechDrawParams::getBreaklineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4568,7 +4568,7 @@ const char *TechDrawParams::docCenterColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getCenterColor() {
-    return instance()->CenterColor;
+    return ParameterWorkerScope::cached(instance()->CenterColor, "TechDrawParams::getCenterColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4597,7 +4597,7 @@ const char *TechDrawParams::docHighlightColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getHighlightColor() {
-    return instance()->HighlightColor;
+    return ParameterWorkerScope::cached(instance()->HighlightColor, "TechDrawParams::getHighlightColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4625,7 +4625,7 @@ const char *TechDrawParams::docSectionColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getSectionColor() {
-    return instance()->SectionColor;
+    return ParameterWorkerScope::cached(instance()->SectionColor, "TechDrawParams::getSectionColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4654,7 +4654,7 @@ const char *TechDrawParams::docVertexColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getVertexColor() {
-    return instance()->VertexColor;
+    return ParameterWorkerScope::cached(instance()->VertexColor, "TechDrawParams::getVertexColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4682,7 +4682,7 @@ const char *TechDrawParams::docDimensionColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getDimensionColor() {
-    return instance()->DimensionColor;
+    return ParameterWorkerScope::cached(instance()->DimensionColor, "TechDrawParams::getDimensionColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4711,7 +4711,7 @@ const char *TechDrawParams::docLeaderLineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getLeaderLineColor() {
-    return instance()->LeaderLineColor;
+    return ParameterWorkerScope::cached(instance()->LeaderLineColor, "TechDrawParams::getLeaderLineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4740,7 +4740,7 @@ const char *TechDrawParams::docTrackerColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getTrackerColor() {
-    return instance()->TrackerColor;
+    return ParameterWorkerScope::cached(instance()->TrackerColor, "TechDrawParams::getTrackerColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4769,7 +4769,7 @@ const char *TechDrawParams::docLineGroup() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getLineGroup() {
-    return instance()->LineGroup;
+    return ParameterWorkerScope::cached(instance()->LineGroup, "TechDrawParams::getLineGroup");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4799,7 +4799,7 @@ const char *TechDrawParams::docLineStyleCenter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getLineStyleCenter() {
-    return instance()->LineStyleCenter;
+    return ParameterWorkerScope::cached(instance()->LineStyleCenter, "TechDrawParams::getLineStyleCenter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4829,7 +4829,7 @@ const char *TechDrawParams::docLineStyleHidden() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getLineStyleHidden() {
-    return instance()->LineStyleHidden;
+    return ParameterWorkerScope::cached(instance()->LineStyleHidden, "TechDrawParams::getLineStyleHidden");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4859,7 +4859,7 @@ const char *TechDrawParams::docLineStyleBreak() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getLineStyleBreak() {
-    return instance()->LineStyleBreak;
+    return ParameterWorkerScope::cached(instance()->LineStyleBreak, "TechDrawParams::getLineStyleBreak");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4888,7 +4888,7 @@ const char *TechDrawParams::docBreakType() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getBreakType() {
-    return instance()->BreakType;
+    return ParameterWorkerScope::cached(instance()->BreakType, "TechDrawParams::getBreakType");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4918,7 +4918,7 @@ const char *TechDrawParams::docLineStyleSection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getLineStyleSection() {
-    return instance()->LineStyleSection;
+    return ParameterWorkerScope::cached(instance()->LineStyleSection, "TechDrawParams::getLineStyleSection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4949,7 +4949,7 @@ const char *TechDrawParams::docHighlightStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getHighlightStyle() {
-    return instance()->HighlightStyle;
+    return ParameterWorkerScope::cached(instance()->HighlightStyle, "TechDrawParams::getHighlightStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4978,7 +4978,7 @@ const char *TechDrawParams::docCenterLine() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getCenterLine() {
-    return instance()->CenterLine;
+    return ParameterWorkerScope::cached(instance()->CenterLine, "TechDrawParams::getCenterLine");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5008,7 +5008,7 @@ const char *TechDrawParams::docCenterLineStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getCenterLineStyle() {
-    return instance()->CenterLineStyle;
+    return ParameterWorkerScope::cached(instance()->CenterLineStyle, "TechDrawParams::getCenterLineStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5037,7 +5037,7 @@ const char *TechDrawParams::docHiddenLine() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getHiddenLine() {
-    return instance()->HiddenLine;
+    return ParameterWorkerScope::cached(instance()->HiddenLine, "TechDrawParams::getHiddenLine");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5067,7 +5067,7 @@ const char *TechDrawParams::docEdgeCapStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getEdgeCapStyle() {
-    return instance()->EdgeCapStyle;
+    return ParameterWorkerScope::cached(instance()->EdgeCapStyle, "TechDrawParams::getEdgeCapStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5097,7 +5097,7 @@ const char *TechDrawParams::docLineStandard() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getLineStandard() {
-    return instance()->LineStandard;
+    return ParameterWorkerScope::cached(instance()->LineStandard, "TechDrawParams::getLineStandard");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5127,7 +5127,7 @@ const char *TechDrawParams::docSectionLineStandard() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getSectionLineStandard() {
-    return instance()->SectionLineStandard;
+    return ParameterWorkerScope::cached(instance()->SectionLineStandard, "TechDrawParams::getSectionLineStandard");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5156,7 +5156,7 @@ const char *TechDrawParams::docIsoCount() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getIsoCount() {
-    return instance()->IsoCount;
+    return ParameterWorkerScope::cached(instance()->IsoCount, "TechDrawParams::getIsoCount");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5187,7 +5187,7 @@ const char *TechDrawParams::docCoarseView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getCoarseView() {
-    return instance()->CoarseView;
+    return ParameterWorkerScope::cached(instance()->CoarseView, "TechDrawParams::getCoarseView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5217,7 +5217,7 @@ const char *TechDrawParams::docLineSpacingFactorISO() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getLineSpacingFactorISO() {
-    return instance()->LineSpacingFactorISO;
+    return ParameterWorkerScope::cached(instance()->LineSpacingFactorISO, "TechDrawParams::getLineSpacingFactorISO");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5247,7 +5247,7 @@ const char *TechDrawParams::docSectionUpdateDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getSectionUpdateDelay() {
-    return instance()->SectionUpdateDelay;
+    return ParameterWorkerScope::cached(instance()->SectionUpdateDelay, "TechDrawParams::getSectionUpdateDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5276,7 +5276,7 @@ const char *TechDrawParams::docArrowSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getArrowSize() {
-    return instance()->ArrowSize;
+    return ParameterWorkerScope::cached(instance()->ArrowSize, "TechDrawParams::getArrowSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5305,7 +5305,7 @@ const char *TechDrawParams::docFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & TechDrawParams::getFontSize() {
-    return instance()->FontSize;
+    return ParameterWorkerScope::cached(instance()->FontSize, "TechDrawParams::getFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5335,7 +5335,7 @@ const char *TechDrawParams::docDiameterSymbol() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getDiameterSymbol() {
-    return instance()->DiameterSymbol;
+    return ParameterWorkerScope::cached(instance()->DiameterSymbol, "TechDrawParams::getDiameterSymbol");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5365,7 +5365,7 @@ const char *TechDrawParams::docStandardAndStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TechDrawParams::getStandardAndStyle() {
-    return instance()->StandardAndStyle;
+    return ParameterWorkerScope::cached(instance()->StandardAndStyle, "TechDrawParams::getStandardAndStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5394,7 +5394,7 @@ const char *TechDrawParams::docTemplateFile() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getTemplateFile() {
-    return instance()->TemplateFile;
+    return ParameterWorkerScope::cached(instance()->TemplateFile, "TechDrawParams::getTemplateFile");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5423,7 +5423,7 @@ const char *TechDrawParams::docTemplateDir() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getTemplateDir() {
-    return instance()->TemplateDir;
+    return ParameterWorkerScope::cached(instance()->TemplateDir, "TechDrawParams::getTemplateDir");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5452,7 +5452,7 @@ const char *TechDrawParams::docLineGroupFile() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getLineGroupFile() {
-    return instance()->LineGroupFile;
+    return ParameterWorkerScope::cached(instance()->LineGroupFile, "TechDrawParams::getLineGroupFile");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5481,7 +5481,7 @@ const char *TechDrawParams::docFileHatch() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getFileHatch() {
-    return instance()->FileHatch;
+    return ParameterWorkerScope::cached(instance()->FileHatch, "TechDrawParams::getFileHatch");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5510,7 +5510,7 @@ const char *TechDrawParams::docWeldingDir() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getWeldingDir() {
-    return instance()->WeldingDir;
+    return ParameterWorkerScope::cached(instance()->WeldingDir, "TechDrawParams::getWeldingDir");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5539,7 +5539,7 @@ const char *TechDrawParams::docLineDefLocation() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getLineDefLocation() {
-    return instance()->LineDefLocation;
+    return ParameterWorkerScope::cached(instance()->LineDefLocation, "TechDrawParams::getLineDefLocation");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5568,7 +5568,7 @@ const char *TechDrawParams::docLineElementLocation() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getLineElementLocation() {
-    return instance()->LineElementLocation;
+    return ParameterWorkerScope::cached(instance()->LineElementLocation, "TechDrawParams::getLineElementLocation");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5597,7 +5597,7 @@ const char *TechDrawParams::docFilePattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & TechDrawParams::getFilePattern() {
-    return instance()->FilePattern;
+    return ParameterWorkerScope::cached(instance()->FilePattern, "TechDrawParams::getFilePattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5626,7 +5626,7 @@ const char *TechDrawParams::docTileColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TechDrawParams::getTileColor() {
-    return instance()->TileColor;
+    return ParameterWorkerScope::cached(instance()->TileColor, "TechDrawParams::getTileColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5656,7 +5656,7 @@ const char *TechDrawParams::docSectionLiveUpdate() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TechDrawParams::getSectionLiveUpdate() {
-    return instance()->SectionLiveUpdate;
+    return ParameterWorkerScope::cached(instance()->SectionLiveUpdate, "TechDrawParams::getSectionLiveUpdate");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

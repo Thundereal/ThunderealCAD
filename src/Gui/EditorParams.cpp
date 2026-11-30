@@ -385,7 +385,7 @@ const char *EditorParams::docFont() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & EditorParams::getFont() {
-    return instance()->Font;
+    return ParameterWorkerScope::cached(instance()->Font, "EditorParams::getFont");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -414,7 +414,7 @@ const char *EditorParams::docFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & EditorParams::getFontSize() {
-    return instance()->FontSize;
+    return ParameterWorkerScope::cached(instance()->FontSize, "EditorParams::getFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -443,7 +443,7 @@ const char *EditorParams::docTabSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & EditorParams::getTabSize() {
-    return instance()->TabSize;
+    return ParameterWorkerScope::cached(instance()->TabSize, "EditorParams::getTabSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -472,7 +472,7 @@ const char *EditorParams::docIndentSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & EditorParams::getIndentSize() {
-    return instance()->IndentSize;
+    return ParameterWorkerScope::cached(instance()->IndentSize, "EditorParams::getIndentSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -502,7 +502,7 @@ const char *EditorParams::docSpaces() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & EditorParams::getSpaces() {
-    return instance()->Spaces;
+    return ParameterWorkerScope::cached(instance()->Spaces, "EditorParams::getSpaces");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -531,7 +531,7 @@ const char *EditorParams::docEnableLineNumber() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & EditorParams::getEnableLineNumber() {
-    return instance()->EnableLineNumber;
+    return ParameterWorkerScope::cached(instance()->EnableLineNumber, "EditorParams::getEnableLineNumber");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -560,7 +560,7 @@ const char *EditorParams::docEnableBlockCursor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & EditorParams::getEnableBlockCursor() {
-    return instance()->EnableBlockCursor;
+    return ParameterWorkerScope::cached(instance()->EnableBlockCursor, "EditorParams::getEnableBlockCursor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -589,7 +589,7 @@ const char *EditorParams::docCheckSystemExit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & EditorParams::getCheckSystemExit() {
-    return instance()->CheckSystemExit;
+    return ParameterWorkerScope::cached(instance()->CheckSystemExit, "EditorParams::getCheckSystemExit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -618,7 +618,7 @@ const char *EditorParams::docText() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getText() {
-    return instance()->Text;
+    return ParameterWorkerScope::cached(instance()->Text, "EditorParams::getText");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -646,7 +646,7 @@ const char *EditorParams::docKeyword() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getKeyword() {
-    return instance()->Keyword;
+    return ParameterWorkerScope::cached(instance()->Keyword, "EditorParams::getKeyword");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -674,7 +674,7 @@ const char *EditorParams::docComment() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getComment() {
-    return instance()->Comment;
+    return ParameterWorkerScope::cached(instance()->Comment, "EditorParams::getComment");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -703,7 +703,7 @@ const char *EditorParams::docBlockComment() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getBlockComment() {
-    return instance()->BlockComment;
+    return ParameterWorkerScope::cached(instance()->BlockComment, "EditorParams::getBlockComment");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -731,7 +731,7 @@ const char *EditorParams::docNumber() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getNumber() {
-    return instance()->Number;
+    return ParameterWorkerScope::cached(instance()->Number, "EditorParams::getNumber");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -759,7 +759,7 @@ const char *EditorParams::docString() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getString() {
-    return instance()->String;
+    return ParameterWorkerScope::cached(instance()->String, "EditorParams::getString");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -788,7 +788,7 @@ const char *EditorParams::docClassName() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getClassName() {
-    return instance()->ClassName;
+    return ParameterWorkerScope::cached(instance()->ClassName, "EditorParams::getClassName");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -817,7 +817,7 @@ const char *EditorParams::docDefineName() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getDefineName() {
-    return instance()->DefineName;
+    return ParameterWorkerScope::cached(instance()->DefineName, "EditorParams::getDefineName");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -846,7 +846,7 @@ const char *EditorParams::docOperator() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getOperator() {
-    return instance()->Operator;
+    return ParameterWorkerScope::cached(instance()->Operator, "EditorParams::getOperator");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -874,7 +874,7 @@ const char *EditorParams::docPythonOutput() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getPythonOutput() {
-    return instance()->PythonOutput;
+    return ParameterWorkerScope::cached(instance()->PythonOutput, "EditorParams::getPythonOutput");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -902,7 +902,7 @@ const char *EditorParams::docPythonError() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getPythonError() {
-    return instance()->PythonError;
+    return ParameterWorkerScope::cached(instance()->PythonError, "EditorParams::getPythonError");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -931,7 +931,7 @@ const char *EditorParams::docCurrentLineHighlight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getCurrentLineHighlight() {
-    return instance()->CurrentLineHighlight;
+    return ParameterWorkerScope::cached(instance()->CurrentLineHighlight, "EditorParams::getCurrentLineHighlight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -960,7 +960,7 @@ const char *EditorParams::docBackground() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & EditorParams::getBackground() {
-    return instance()->Background;
+    return ParameterWorkerScope::cached(instance()->Background, "EditorParams::getBackground");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

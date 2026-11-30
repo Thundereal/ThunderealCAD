@@ -404,7 +404,7 @@ const char *{class_name}::doc{param.name}() {{
             f"""
 {trace_comment()}
 const {param.C_Type} & {class_name}::get{param.name}() {{
-    return instance()->{param.name};
+    return ParameterWorkerScope::cached(instance()->{param.name}, "{class_name}::get{param.name}");
 }}
 """
         )

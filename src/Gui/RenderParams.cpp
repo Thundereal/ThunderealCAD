@@ -2211,7 +2211,7 @@ const char *RenderParams::docType() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & RenderParams::getType() {
-    return instance()->Type;
+    return ParameterWorkerScope::cached(instance()->Type, "RenderParams::getType");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2243,7 +2243,7 @@ const char *RenderParams::docOutputTransform() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOutputTransform() {
-    return instance()->OutputTransform;
+    return ParameterWorkerScope::cached(instance()->OutputTransform, "RenderParams::getOutputTransform");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2274,7 +2274,7 @@ const char *RenderParams::docExposure() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getExposure() {
-    return instance()->Exposure;
+    return ParameterWorkerScope::cached(instance()->Exposure, "RenderParams::getExposure");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2305,7 +2305,7 @@ const char *RenderParams::docMaxViewIds() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getMaxViewIds() {
-    return instance()->MaxViewIds;
+    return ParameterWorkerScope::cached(instance()->MaxViewIds, "RenderParams::getMaxViewIds");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2336,7 +2336,7 @@ const char *RenderParams::docReadbackFrameMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getReadbackFrameMode() {
-    return instance()->ReadbackFrameMode;
+    return ParameterWorkerScope::cached(instance()->ReadbackFrameMode, "RenderParams::getReadbackFrameMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2366,7 +2366,7 @@ const char *RenderParams::docBackgroundReleaseDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getBackgroundReleaseDelay() {
-    return instance()->BackgroundReleaseDelay;
+    return ParameterWorkerScope::cached(instance()->BackgroundReleaseDelay, "RenderParams::getBackgroundReleaseDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2398,7 +2398,7 @@ const char *RenderParams::docCoarseTessellation() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getCoarseTessellation() {
-    return instance()->CoarseTessellation;
+    return ParameterWorkerScope::cached(instance()->CoarseTessellation, "RenderParams::getCoarseTessellation");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2431,7 +2431,7 @@ const char *RenderParams::docCoarseDeferFaces() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getCoarseDeferFaces() {
-    return instance()->CoarseDeferFaces;
+    return ParameterWorkerScope::cached(instance()->CoarseDeferFaces, "RenderParams::getCoarseDeferFaces");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2462,7 +2462,7 @@ const char *RenderParams::docCoarseDeferAtLeisure() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getCoarseDeferAtLeisure() {
-    return instance()->CoarseDeferAtLeisure;
+    return ParameterWorkerScope::cached(instance()->CoarseDeferAtLeisure, "RenderParams::getCoarseDeferAtLeisure");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2494,7 +2494,7 @@ const char *RenderParams::docPreMeshOnLoad() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getPreMeshOnLoad() {
-    return instance()->PreMeshOnLoad;
+    return ParameterWorkerScope::cached(instance()->PreMeshOnLoad, "RenderParams::getPreMeshOnLoad");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2525,7 +2525,7 @@ const char *RenderParams::docMeshSkipRedundant() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getMeshSkipRedundant() {
-    return instance()->MeshSkipRedundant;
+    return ParameterWorkerScope::cached(instance()->MeshSkipRedundant, "RenderParams::getMeshSkipRedundant");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2556,7 +2556,7 @@ const char *RenderParams::docMeshSkipFinerResident() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getMeshSkipFinerResident() {
-    return instance()->MeshSkipFinerResident;
+    return ParameterWorkerScope::cached(instance()->MeshSkipFinerResident, "RenderParams::getMeshSkipFinerResident");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2587,7 +2587,7 @@ const char *RenderParams::docMeshSkipInvariant() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getMeshSkipInvariant() {
-    return instance()->MeshSkipInvariant;
+    return ParameterWorkerScope::cached(instance()->MeshSkipInvariant, "RenderParams::getMeshSkipInvariant");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2617,7 +2617,7 @@ const char *RenderParams::docProgressiveLoad() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getProgressiveLoad() {
-    return instance()->ProgressiveLoad;
+    return ParameterWorkerScope::cached(instance()->ProgressiveLoad, "RenderParams::getProgressiveLoad");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2647,7 +2647,7 @@ const char *RenderParams::docProgressiveLoadBudgetMS() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getProgressiveLoadBudgetMS() {
-    return instance()->ProgressiveLoadBudgetMS;
+    return ParameterWorkerScope::cached(instance()->ProgressiveLoadBudgetMS, "RenderParams::getProgressiveLoadBudgetMS");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2680,7 +2680,7 @@ const char *RenderParams::docLevelThreads() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getLevelThreads() {
-    return instance()->LevelThreads;
+    return ParameterWorkerScope::cached(instance()->LevelThreads, "RenderParams::getLevelThreads");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2711,7 +2711,7 @@ const char *RenderParams::docLevelMemoryFloorMB() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getLevelMemoryFloorMB() {
-    return instance()->LevelMemoryFloorMB;
+    return ParameterWorkerScope::cached(instance()->LevelMemoryFloorMB, "RenderParams::getLevelMemoryFloorMB");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2742,7 +2742,7 @@ const char *RenderParams::docLevelDebug() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getLevelDebug() {
-    return instance()->LevelDebug;
+    return ParameterWorkerScope::cached(instance()->LevelDebug, "RenderParams::getLevelDebug");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2772,7 +2772,7 @@ const char *RenderParams::docLevelCeilingSimulateMB() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getLevelCeilingSimulateMB() {
-    return instance()->LevelCeilingSimulateMB;
+    return ParameterWorkerScope::cached(instance()->LevelCeilingSimulateMB, "RenderParams::getLevelCeilingSimulateMB");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2804,7 +2804,7 @@ const char *RenderParams::docGpuMemoryBudgetMB() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getGpuMemoryBudgetMB() {
-    return instance()->GpuMemoryBudgetMB;
+    return ParameterWorkerScope::cached(instance()->GpuMemoryBudgetMB, "RenderParams::getGpuMemoryBudgetMB");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2835,7 +2835,7 @@ const char *RenderParams::docLevelTolerance() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLevelTolerance() {
-    return instance()->LevelTolerance;
+    return ParameterWorkerScope::cached(instance()->LevelTolerance, "RenderParams::getLevelTolerance");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2866,7 +2866,7 @@ const char *RenderParams::docLevelPressureRelease() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLevelPressureRelease() {
-    return instance()->LevelPressureRelease;
+    return ParameterWorkerScope::cached(instance()->LevelPressureRelease, "RenderParams::getLevelPressureRelease");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2897,7 +2897,7 @@ const char *RenderParams::docClimbHardLimit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getClimbHardLimit() {
-    return instance()->ClimbHardLimit;
+    return ParameterWorkerScope::cached(instance()->ClimbHardLimit, "RenderParams::getClimbHardLimit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2931,7 +2931,7 @@ const char *RenderParams::docClimbAdmitBatch() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getClimbAdmitBatch() {
-    return instance()->ClimbAdmitBatch;
+    return ParameterWorkerScope::cached(instance()->ClimbAdmitBatch, "RenderParams::getClimbAdmitBatch");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2961,7 +2961,7 @@ const char *RenderParams::docLevelLandBudgetMS() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getLevelLandBudgetMS() {
-    return instance()->LevelLandBudgetMS;
+    return ParameterWorkerScope::cached(instance()->LevelLandBudgetMS, "RenderParams::getLevelLandBudgetMS");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2991,7 +2991,7 @@ const char *RenderParams::docMeshSkipLanded() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getMeshSkipLanded() {
-    return instance()->MeshSkipLanded;
+    return ParameterWorkerScope::cached(instance()->MeshSkipLanded, "RenderParams::getMeshSkipLanded");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3022,7 +3022,7 @@ const char *RenderParams::docVisualFillOnPool() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getVisualFillOnPool() {
-    return instance()->VisualFillOnPool;
+    return ParameterWorkerScope::cached(instance()->VisualFillOnPool, "RenderParams::getVisualFillOnPool");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3056,7 +3056,7 @@ const char *RenderParams::docVisualFillMinFaces() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getVisualFillMinFaces() {
-    return instance()->VisualFillMinFaces;
+    return ParameterWorkerScope::cached(instance()->VisualFillMinFaces, "RenderParams::getVisualFillMinFaces");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3087,7 +3087,7 @@ const char *RenderParams::docWorkerVertexCache() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getWorkerVertexCache() {
-    return instance()->WorkerVertexCache;
+    return ParameterWorkerScope::cached(instance()->WorkerVertexCache, "RenderParams::getWorkerVertexCache");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3118,7 +3118,7 @@ const char *RenderParams::docCaptureBudgetMS() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getCaptureBudgetMS() {
-    return instance()->CaptureBudgetMS;
+    return ParameterWorkerScope::cached(instance()->CaptureBudgetMS, "RenderParams::getCaptureBudgetMS");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3148,7 +3148,7 @@ const char *RenderParams::docLevelSlowBuildMS() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getLevelSlowBuildMS() {
-    return instance()->LevelSlowBuildMS;
+    return ParameterWorkerScope::cached(instance()->LevelSlowBuildMS, "RenderParams::getLevelSlowBuildMS");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3178,7 +3178,7 @@ const char *RenderParams::docDescentOrderBatch() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getDescentOrderBatch() {
-    return instance()->DescentOrderBatch;
+    return ParameterWorkerScope::cached(instance()->DescentOrderBatch, "RenderParams::getDescentOrderBatch");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3209,7 +3209,7 @@ const char *RenderParams::docDowngradeLedger() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDowngradeLedger() {
-    return instance()->DowngradeLedger;
+    return ParameterWorkerScope::cached(instance()->DowngradeLedger, "RenderParams::getDowngradeLedger");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3238,7 +3238,7 @@ const char *RenderParams::docLevelCount() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getLevelCount() {
-    return instance()->LevelCount;
+    return ParameterWorkerScope::cached(instance()->LevelCount, "RenderParams::getLevelCount");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3269,7 +3269,7 @@ const char *RenderParams::docLevelScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLevelScale() {
-    return instance()->LevelScale;
+    return ParameterWorkerScope::cached(instance()->LevelScale, "RenderParams::getLevelScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3299,7 +3299,7 @@ const char *RenderParams::docLevelBudgetDeadband() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLevelBudgetDeadband() {
-    return instance()->LevelBudgetDeadband;
+    return ParameterWorkerScope::cached(instance()->LevelBudgetDeadband, "RenderParams::getLevelBudgetDeadband");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3330,7 +3330,7 @@ const char *RenderParams::docPerViewShownEvictWatermark() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getPerViewShownEvictWatermark() {
-    return instance()->PerViewShownEvictWatermark;
+    return ParameterWorkerScope::cached(instance()->PerViewShownEvictWatermark, "RenderParams::getPerViewShownEvictWatermark");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3360,7 +3360,7 @@ const char *RenderParams::docLevelScaleBoxError() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLevelScaleBoxError() {
-    return instance()->LevelScaleBoxError;
+    return ParameterWorkerScope::cached(instance()->LevelScaleBoxError, "RenderParams::getLevelScaleBoxError");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3391,7 +3391,7 @@ const char *RenderParams::docSimplifyExhausted() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getSimplifyExhausted() {
-    return instance()->SimplifyExhausted;
+    return ParameterWorkerScope::cached(instance()->SimplifyExhausted, "RenderParams::getSimplifyExhausted");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3421,7 +3421,7 @@ const char *RenderParams::docSimplifyMergeParts() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getSimplifyMergeParts() {
-    return instance()->SimplifyMergeParts;
+    return ParameterWorkerScope::cached(instance()->SimplifyMergeParts, "RenderParams::getSimplifyMergeParts");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3451,7 +3451,7 @@ const char *RenderParams::docSimplifyMinReduction() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getSimplifyMinReduction() {
-    return instance()->SimplifyMinReduction;
+    return ParameterWorkerScope::cached(instance()->SimplifyMinReduction, "RenderParams::getSimplifyMinReduction");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3483,7 +3483,7 @@ const char *RenderParams::docShapeVertices() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getShapeVertices() {
-    return instance()->ShapeVertices;
+    return ParameterWorkerScope::cached(instance()->ShapeVertices, "RenderParams::getShapeVertices");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3515,7 +3515,7 @@ const char *RenderParams::docPressureDropEdges() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getPressureDropEdges() {
-    return instance()->PressureDropEdges;
+    return ParameterWorkerScope::cached(instance()->PressureDropEdges, "RenderParams::getPressureDropEdges");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3544,7 +3544,7 @@ const char *RenderParams::docElementGateStagger() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getElementGateStagger() {
-    return instance()->ElementGateStagger;
+    return ParameterWorkerScope::cached(instance()->ElementGateStagger, "RenderParams::getElementGateStagger");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3574,7 +3574,7 @@ const char *RenderParams::docTinyElementCutoff() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getTinyElementCutoff() {
-    return instance()->TinyElementCutoff;
+    return ParameterWorkerScope::cached(instance()->TinyElementCutoff, "RenderParams::getTinyElementCutoff");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3605,7 +3605,7 @@ const char *RenderParams::docLoadDropElements() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getLoadDropElements() {
-    return instance()->LoadDropElements;
+    return ParameterWorkerScope::cached(instance()->LoadDropElements, "RenderParams::getLoadDropElements");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3637,7 +3637,7 @@ const char *RenderParams::docElementTakeInSets() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getElementTakeInSets() {
-    return instance()->ElementTakeInSets;
+    return ParameterWorkerScope::cached(instance()->ElementTakeInSets, "RenderParams::getElementTakeInSets");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3670,7 +3670,7 @@ const char *RenderParams::docElementTakeInKB() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getElementTakeInKB() {
-    return instance()->ElementTakeInKB;
+    return ParameterWorkerScope::cached(instance()->ElementTakeInKB, "RenderParams::getElementTakeInKB");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3701,7 +3701,7 @@ const char *RenderParams::docEffectResolution() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getEffectResolution() {
-    return instance()->EffectResolution;
+    return ParameterWorkerScope::cached(instance()->EffectResolution, "RenderParams::getEffectResolution");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3733,7 +3733,7 @@ const char *RenderParams::docTemporalAccum() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getTemporalAccum() {
-    return instance()->TemporalAccum;
+    return ParameterWorkerScope::cached(instance()->TemporalAccum, "RenderParams::getTemporalAccum");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3763,7 +3763,7 @@ const char *RenderParams::docTemporalAccumSamples() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getTemporalAccumSamples() {
-    return instance()->TemporalAccumSamples;
+    return ParameterWorkerScope::cached(instance()->TemporalAccumSamples, "RenderParams::getTemporalAccumSamples");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3794,7 +3794,7 @@ const char *RenderParams::docOcclusion() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getOcclusion() {
-    return instance()->Occlusion;
+    return ParameterWorkerScope::cached(instance()->Occlusion, "RenderParams::getOcclusion");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3827,7 +3827,7 @@ const char *RenderParams::docOcclusionVisibleTtl() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionVisibleTtl() {
-    return instance()->OcclusionVisibleTtl;
+    return ParameterWorkerScope::cached(instance()->OcclusionVisibleTtl, "RenderParams::getOcclusionVisibleTtl");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3861,7 +3861,7 @@ const char *RenderParams::docOcclusionBudget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionBudget() {
-    return instance()->OcclusionBudget;
+    return ParameterWorkerScope::cached(instance()->OcclusionBudget, "RenderParams::getOcclusionBudget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3891,7 +3891,7 @@ const char *RenderParams::docOcclusionMinSubtree() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionMinSubtree() {
-    return instance()->OcclusionMinSubtree;
+    return ParameterWorkerScope::cached(instance()->OcclusionMinSubtree, "RenderParams::getOcclusionMinSubtree");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3921,7 +3921,7 @@ const char *RenderParams::docOcclusionMaxHidden() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionMaxHidden() {
-    return instance()->OcclusionMaxHidden;
+    return ParameterWorkerScope::cached(instance()->OcclusionMaxHidden, "RenderParams::getOcclusionMaxHidden");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3952,7 +3952,7 @@ const char *RenderParams::docOcclusionDepthPad() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionDepthPad() {
-    return instance()->OcclusionDepthPad;
+    return ParameterWorkerScope::cached(instance()->OcclusionDepthPad, "RenderParams::getOcclusionDepthPad");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3982,7 +3982,7 @@ const char *RenderParams::docOcclusionConfirm() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionConfirm() {
-    return instance()->OcclusionConfirm;
+    return ParameterWorkerScope::cached(instance()->OcclusionConfirm, "RenderParams::getOcclusionConfirm");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4013,7 +4013,7 @@ const char *RenderParams::docOcclusionSoftware() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getOcclusionSoftware() {
-    return instance()->OcclusionSoftware;
+    return ParameterWorkerScope::cached(instance()->OcclusionSoftware, "RenderParams::getOcclusionSoftware");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4047,7 +4047,7 @@ const char *RenderParams::docOcclusionOccluderTris() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionOccluderTris() {
-    return instance()->OcclusionOccluderTris;
+    return ParameterWorkerScope::cached(instance()->OcclusionOccluderTris, "RenderParams::getOcclusionOccluderTris");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4078,7 +4078,7 @@ const char *RenderParams::docOcclusionMinOccluder() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionMinOccluder() {
-    return instance()->OcclusionMinOccluder;
+    return ParameterWorkerScope::cached(instance()->OcclusionMinOccluder, "RenderParams::getOcclusionMinOccluder");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4107,7 +4107,7 @@ const char *RenderParams::docOcclusionThreads() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionThreads() {
-    return instance()->OcclusionThreads;
+    return ParameterWorkerScope::cached(instance()->OcclusionThreads, "RenderParams::getOcclusionThreads");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4137,7 +4137,7 @@ const char *RenderParams::docOcclusionSimd() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getOcclusionSimd() {
-    return instance()->OcclusionSimd;
+    return ParameterWorkerScope::cached(instance()->OcclusionSimd, "RenderParams::getOcclusionSimd");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4167,7 +4167,7 @@ const char *RenderParams::docOcclusionResolution() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionResolution() {
-    return instance()->OcclusionResolution;
+    return ParameterWorkerScope::cached(instance()->OcclusionResolution, "RenderParams::getOcclusionResolution");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4197,7 +4197,7 @@ const char *RenderParams::docOcclusionPerInstance() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getOcclusionPerInstance() {
-    return instance()->OcclusionPerInstance;
+    return ParameterWorkerScope::cached(instance()->OcclusionPerInstance, "RenderParams::getOcclusionPerInstance");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4228,7 +4228,7 @@ const char *RenderParams::docOcclusionDemoteStreak() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionDemoteStreak() {
-    return instance()->OcclusionDemoteStreak;
+    return ParameterWorkerScope::cached(instance()->OcclusionDemoteStreak, "RenderParams::getOcclusionDemoteStreak");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4259,7 +4259,7 @@ const char *RenderParams::docOcclusionCoarse() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getOcclusionCoarse() {
-    return instance()->OcclusionCoarse;
+    return ParameterWorkerScope::cached(instance()->OcclusionCoarse, "RenderParams::getOcclusionCoarse");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4291,7 +4291,7 @@ const char *RenderParams::docOcclusionCoarseLevel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionCoarseLevel() {
-    return instance()->OcclusionCoarseLevel;
+    return ParameterWorkerScope::cached(instance()->OcclusionCoarseLevel, "RenderParams::getOcclusionCoarseLevel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4322,7 +4322,7 @@ const char *RenderParams::docOcclusionCoarseMinTris() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionCoarseMinTris() {
-    return instance()->OcclusionCoarseMinTris;
+    return ParameterWorkerScope::cached(instance()->OcclusionCoarseMinTris, "RenderParams::getOcclusionCoarseMinTris");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4353,7 +4353,7 @@ const char *RenderParams::docOcclusionCoarseBuilds() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionCoarseBuilds() {
-    return instance()->OcclusionCoarseBuilds;
+    return ParameterWorkerScope::cached(instance()->OcclusionCoarseBuilds, "RenderParams::getOcclusionCoarseBuilds");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4383,7 +4383,7 @@ const char *RenderParams::docOcclusionCoarseBias() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionCoarseBias() {
-    return instance()->OcclusionCoarseBias;
+    return ParameterWorkerScope::cached(instance()->OcclusionCoarseBias, "RenderParams::getOcclusionCoarseBias");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4414,7 +4414,7 @@ const char *RenderParams::docOcclusionCoarseMemory() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getOcclusionCoarseMemory() {
-    return instance()->OcclusionCoarseMemory;
+    return ParameterWorkerScope::cached(instance()->OcclusionCoarseMemory, "RenderParams::getOcclusionCoarseMemory");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4445,7 +4445,7 @@ const char *RenderParams::docOcclusionBenefitProbe() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getOcclusionBenefitProbe() {
-    return instance()->OcclusionBenefitProbe;
+    return ParameterWorkerScope::cached(instance()->OcclusionBenefitProbe, "RenderParams::getOcclusionBenefitProbe");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4474,7 +4474,7 @@ const char *RenderParams::docAO() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getAO() {
-    return instance()->AO;
+    return ParameterWorkerScope::cached(instance()->AO, "RenderParams::getAO");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4507,7 +4507,7 @@ const char *RenderParams::docShadow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getShadow() {
-    return instance()->Shadow;
+    return ParameterWorkerScope::cached(instance()->Shadow, "RenderParams::getShadow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4540,7 +4540,7 @@ const char *RenderParams::docAOMethod() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getAOMethod() {
-    return instance()->AOMethod;
+    return ParameterWorkerScope::cached(instance()->AOMethod, "RenderParams::getAOMethod");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4571,7 +4571,7 @@ const char *RenderParams::docAOSlices() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getAOSlices() {
-    return instance()->AOSlices;
+    return ParameterWorkerScope::cached(instance()->AOSlices, "RenderParams::getAOSlices");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4601,7 +4601,7 @@ const char *RenderParams::docAOSteps() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getAOSteps() {
-    return instance()->AOSteps;
+    return ParameterWorkerScope::cached(instance()->AOSteps, "RenderParams::getAOSteps");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4630,7 +4630,7 @@ const char *RenderParams::docAORadius() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getAORadius() {
-    return instance()->AORadius;
+    return ParameterWorkerScope::cached(instance()->AORadius, "RenderParams::getAORadius");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4658,7 +4658,7 @@ const char *RenderParams::docAOIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getAOIntensity() {
-    return instance()->AOIntensity;
+    return ParameterWorkerScope::cached(instance()->AOIntensity, "RenderParams::getAOIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4687,7 +4687,7 @@ const char *RenderParams::docAOResolution() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getAOResolution() {
-    return instance()->AOResolution;
+    return ParameterWorkerScope::cached(instance()->AOResolution, "RenderParams::getAOResolution");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4718,7 +4718,7 @@ const char *RenderParams::docCavity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getCavity() {
-    return instance()->Cavity;
+    return ParameterWorkerScope::cached(instance()->Cavity, "RenderParams::getCavity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4748,7 +4748,7 @@ const char *RenderParams::docCavityRadius() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getCavityRadius() {
-    return instance()->CavityRadius;
+    return ParameterWorkerScope::cached(instance()->CavityRadius, "RenderParams::getCavityRadius");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4777,7 +4777,7 @@ const char *RenderParams::docCavityValley() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getCavityValley() {
-    return instance()->CavityValley;
+    return ParameterWorkerScope::cached(instance()->CavityValley, "RenderParams::getCavityValley");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4811,7 +4811,7 @@ const char *RenderParams::docCavityRidge() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getCavityRidge() {
-    return instance()->CavityRidge;
+    return ParameterWorkerScope::cached(instance()->CavityRidge, "RenderParams::getCavityRidge");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4842,7 +4842,7 @@ const char *RenderParams::docMatcap() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getMatcap() {
-    return instance()->Matcap;
+    return ParameterWorkerScope::cached(instance()->Matcap, "RenderParams::getMatcap");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4875,7 +4875,7 @@ const char *RenderParams::docMatcapPreset() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getMatcapPreset() {
-    return instance()->MatcapPreset;
+    return ParameterWorkerScope::cached(instance()->MatcapPreset, "RenderParams::getMatcapPreset");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4906,7 +4906,7 @@ const char *RenderParams::docMatcapFixed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getMatcapFixed() {
-    return instance()->MatcapFixed;
+    return ParameterWorkerScope::cached(instance()->MatcapFixed, "RenderParams::getMatcapFixed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4936,7 +4936,7 @@ const char *RenderParams::docMatcapCurvature() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getMatcapCurvature() {
-    return instance()->MatcapCurvature;
+    return ParameterWorkerScope::cached(instance()->MatcapCurvature, "RenderParams::getMatcapCurvature");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4965,7 +4965,7 @@ const char *RenderParams::docMatcapCurvatureRange() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getMatcapCurvatureRange() {
-    return instance()->MatcapCurvatureRange;
+    return ParameterWorkerScope::cached(instance()->MatcapCurvatureRange, "RenderParams::getMatcapCurvatureRange");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4995,7 +4995,7 @@ const char *RenderParams::docMatcapDraftAngle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getMatcapDraftAngle() {
-    return instance()->MatcapDraftAngle;
+    return ParameterWorkerScope::cached(instance()->MatcapDraftAngle, "RenderParams::getMatcapDraftAngle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5028,7 +5028,7 @@ const char *RenderParams::docMatcapStripes() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getMatcapStripes() {
-    return instance()->MatcapStripes;
+    return ParameterWorkerScope::cached(instance()->MatcapStripes, "RenderParams::getMatcapStripes");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5061,7 +5061,7 @@ const char *RenderParams::docMatcapTint() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getMatcapTint() {
-    return instance()->MatcapTint;
+    return ParameterWorkerScope::cached(instance()->MatcapTint, "RenderParams::getMatcapTint");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5093,7 +5093,7 @@ const char *RenderParams::docPBR() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getPBR() {
-    return instance()->PBR;
+    return ParameterWorkerScope::cached(instance()->PBR, "RenderParams::getPBR");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5121,7 +5121,7 @@ const char *RenderParams::docPBRMetallic() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getPBRMetallic() {
-    return instance()->PBRMetallic;
+    return ParameterWorkerScope::cached(instance()->PBRMetallic, "RenderParams::getPBRMetallic");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5150,7 +5150,7 @@ const char *RenderParams::docPBRRoughness() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getPBRRoughness() {
-    return instance()->PBRRoughness;
+    return ParameterWorkerScope::cached(instance()->PBRRoughness, "RenderParams::getPBRRoughness");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5181,7 +5181,7 @@ const char *RenderParams::docPBRFromSpecular() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getPBRFromSpecular() {
-    return instance()->PBRFromSpecular;
+    return ParameterWorkerScope::cached(instance()->PBRFromSpecular, "RenderParams::getPBRFromSpecular");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5212,7 +5212,7 @@ const char *RenderParams::docShininessMapping() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getShininessMapping() {
-    return instance()->ShininessMapping;
+    return ParameterWorkerScope::cached(instance()->ShininessMapping, "RenderParams::getShininessMapping");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5243,7 +5243,7 @@ const char *RenderParams::docPBREnvPreset() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getPBREnvPreset() {
-    return instance()->PBREnvPreset;
+    return ParameterWorkerScope::cached(instance()->PBREnvPreset, "RenderParams::getPBREnvPreset");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5271,7 +5271,7 @@ const char *RenderParams::docPBREnvIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getPBREnvIntensity() {
-    return instance()->PBREnvIntensity;
+    return ParameterWorkerScope::cached(instance()->PBREnvIntensity, "RenderParams::getPBREnvIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5303,7 +5303,7 @@ const char *RenderParams::docPBREnvImage() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & RenderParams::getPBREnvImage() {
-    return instance()->PBREnvImage;
+    return ParameterWorkerScope::cached(instance()->PBREnvImage, "RenderParams::getPBREnvImage");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5333,7 +5333,7 @@ const char *RenderParams::docPBREnvEmbed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getPBREnvEmbed() {
-    return instance()->PBREnvEmbed;
+    return ParameterWorkerScope::cached(instance()->PBREnvEmbed, "RenderParams::getPBREnvEmbed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5363,7 +5363,7 @@ const char *RenderParams::docPBREnvBackground() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getPBREnvBackground() {
-    return instance()->PBREnvBackground;
+    return ParameterWorkerScope::cached(instance()->PBREnvBackground, "RenderParams::getPBREnvBackground");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5393,7 +5393,7 @@ const char *RenderParams::docPBREnvBlur() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getPBREnvBlur() {
-    return instance()->PBREnvBlur;
+    return ParameterWorkerScope::cached(instance()->PBREnvBlur, "RenderParams::getPBREnvBlur");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5423,7 +5423,7 @@ const char *RenderParams::docBumpScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getBumpScale() {
-    return instance()->BumpScale;
+    return ParameterWorkerScope::cached(instance()->BumpScale, "RenderParams::getBumpScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5453,7 +5453,7 @@ const char *RenderParams::docParallax() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getParallax() {
-    return instance()->Parallax;
+    return ParameterWorkerScope::cached(instance()->Parallax, "RenderParams::getParallax");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5484,7 +5484,7 @@ const char *RenderParams::docVolumetric() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getVolumetric() {
-    return instance()->Volumetric;
+    return ParameterWorkerScope::cached(instance()->Volumetric, "RenderParams::getVolumetric");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5512,7 +5512,7 @@ const char *RenderParams::docVolumetricIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getVolumetricIntensity() {
-    return instance()->VolumetricIntensity;
+    return ParameterWorkerScope::cached(instance()->VolumetricIntensity, "RenderParams::getVolumetricIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5541,7 +5541,7 @@ const char *RenderParams::docVolumetricDensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getVolumetricDensity() {
-    return instance()->VolumetricDensity;
+    return ParameterWorkerScope::cached(instance()->VolumetricDensity, "RenderParams::getVolumetricDensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5572,7 +5572,7 @@ const char *RenderParams::docCaustics() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getCaustics() {
-    return instance()->Caustics;
+    return ParameterWorkerScope::cached(instance()->Caustics, "RenderParams::getCaustics");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5600,7 +5600,7 @@ const char *RenderParams::docCausticsIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getCausticsIntensity() {
-    return instance()->CausticsIntensity;
+    return ParameterWorkerScope::cached(instance()->CausticsIntensity, "RenderParams::getCausticsIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5629,7 +5629,7 @@ const char *RenderParams::docCausticsScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getCausticsScale() {
-    return instance()->CausticsScale;
+    return ParameterWorkerScope::cached(instance()->CausticsScale, "RenderParams::getCausticsScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5657,7 +5657,7 @@ const char *RenderParams::docCausticsSpeed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getCausticsSpeed() {
-    return instance()->CausticsSpeed;
+    return ParameterWorkerScope::cached(instance()->CausticsSpeed, "RenderParams::getCausticsSpeed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5688,7 +5688,7 @@ const char *RenderParams::docWaterSurface() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getWaterSurface() {
-    return instance()->WaterSurface;
+    return ParameterWorkerScope::cached(instance()->WaterSurface, "RenderParams::getWaterSurface");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5717,7 +5717,7 @@ const char *RenderParams::docWaterWaveStrength() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getWaterWaveStrength() {
-    return instance()->WaterWaveStrength;
+    return ParameterWorkerScope::cached(instance()->WaterWaveStrength, "RenderParams::getWaterWaveStrength");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5746,7 +5746,7 @@ const char *RenderParams::docWaterWaveScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getWaterWaveScale() {
-    return instance()->WaterWaveScale;
+    return ParameterWorkerScope::cached(instance()->WaterWaveScale, "RenderParams::getWaterWaveScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5775,7 +5775,7 @@ const char *RenderParams::docWaterWaveSpeed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getWaterWaveSpeed() {
-    return instance()->WaterWaveSpeed;
+    return ParameterWorkerScope::cached(instance()->WaterWaveSpeed, "RenderParams::getWaterWaveSpeed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5807,7 +5807,7 @@ const char *RenderParams::docWaterAbsorption() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getWaterAbsorption() {
-    return instance()->WaterAbsorption;
+    return ParameterWorkerScope::cached(instance()->WaterAbsorption, "RenderParams::getWaterAbsorption");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5837,7 +5837,7 @@ const char *RenderParams::docWaterInscatter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getWaterInscatter() {
-    return instance()->WaterInscatter;
+    return ParameterWorkerScope::cached(instance()->WaterInscatter, "RenderParams::getWaterInscatter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5867,7 +5867,7 @@ const char *RenderParams::docWaterRefraction() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getWaterRefraction() {
-    return instance()->WaterRefraction;
+    return ParameterWorkerScope::cached(instance()->WaterRefraction, "RenderParams::getWaterRefraction");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5897,7 +5897,7 @@ const char *RenderParams::docWaterReflection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getWaterReflection() {
-    return instance()->WaterReflection;
+    return ParameterWorkerScope::cached(instance()->WaterReflection, "RenderParams::getWaterReflection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5930,7 +5930,7 @@ const char *RenderParams::docWaterPlanarReflection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getWaterPlanarReflection() {
-    return instance()->WaterPlanarReflection;
+    return ParameterWorkerScope::cached(instance()->WaterPlanarReflection, "RenderParams::getWaterPlanarReflection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5963,7 +5963,7 @@ const char *RenderParams::docWaterShadow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getWaterShadow() {
-    return instance()->WaterShadow;
+    return ParameterWorkerScope::cached(instance()->WaterShadow, "RenderParams::getWaterShadow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5993,7 +5993,7 @@ const char *RenderParams::docWaterRippleType() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getWaterRippleType() {
-    return instance()->WaterRippleType;
+    return ParameterWorkerScope::cached(instance()->WaterRippleType, "RenderParams::getWaterRippleType");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6024,7 +6024,7 @@ const char *RenderParams::docWaterRippleDensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getWaterRippleDensity() {
-    return instance()->WaterRippleDensity;
+    return ParameterWorkerScope::cached(instance()->WaterRippleDensity, "RenderParams::getWaterRippleDensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6057,7 +6057,7 @@ const char *RenderParams::docWaterImpactStrength() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getWaterImpactStrength() {
-    return instance()->WaterImpactStrength;
+    return ParameterWorkerScope::cached(instance()->WaterImpactStrength, "RenderParams::getWaterImpactStrength");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6088,7 +6088,7 @@ const char *RenderParams::docWaterImpactLife() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getWaterImpactLife() {
-    return instance()->WaterImpactLife;
+    return ParameterWorkerScope::cached(instance()->WaterImpactLife, "RenderParams::getWaterImpactLife");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6120,7 +6120,7 @@ const char *RenderParams::docWaterShadowWobble() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getWaterShadowWobble() {
-    return instance()->WaterShadowWobble;
+    return ParameterWorkerScope::cached(instance()->WaterShadowWobble, "RenderParams::getWaterShadowWobble");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6150,7 +6150,7 @@ const char *RenderParams::docBloom() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getBloom() {
-    return instance()->Bloom;
+    return ParameterWorkerScope::cached(instance()->Bloom, "RenderParams::getBloom");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6180,7 +6180,7 @@ const char *RenderParams::docBloomThreshold() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getBloomThreshold() {
-    return instance()->BloomThreshold;
+    return ParameterWorkerScope::cached(instance()->BloomThreshold, "RenderParams::getBloomThreshold");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6208,7 +6208,7 @@ const char *RenderParams::docBloomIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getBloomIntensity() {
-    return instance()->BloomIntensity;
+    return ParameterWorkerScope::cached(instance()->BloomIntensity, "RenderParams::getBloomIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6237,7 +6237,7 @@ const char *RenderParams::docBloomRadius() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getBloomRadius() {
-    return instance()->BloomRadius;
+    return ParameterWorkerScope::cached(instance()->BloomRadius, "RenderParams::getBloomRadius");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6268,7 +6268,7 @@ const char *RenderParams::docLight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getLight() {
-    return instance()->Light;
+    return ParameterWorkerScope::cached(instance()->Light, "RenderParams::getLight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6296,7 +6296,7 @@ const char *RenderParams::docLightIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLightIntensity() {
-    return instance()->LightIntensity;
+    return ParameterWorkerScope::cached(instance()->LightIntensity, "RenderParams::getLightIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6326,7 +6326,7 @@ const char *RenderParams::docLightDirectionX() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLightDirectionX() {
-    return instance()->LightDirectionX;
+    return ParameterWorkerScope::cached(instance()->LightDirectionX, "RenderParams::getLightDirectionX");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6356,7 +6356,7 @@ const char *RenderParams::docLightDirectionY() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLightDirectionY() {
-    return instance()->LightDirectionY;
+    return ParameterWorkerScope::cached(instance()->LightDirectionY, "RenderParams::getLightDirectionY");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6386,7 +6386,7 @@ const char *RenderParams::docLightDirectionZ() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLightDirectionZ() {
-    return instance()->LightDirectionZ;
+    return ParameterWorkerScope::cached(instance()->LightDirectionZ, "RenderParams::getLightDirectionZ");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6414,7 +6414,7 @@ const char *RenderParams::docLightColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & RenderParams::getLightColor() {
-    return instance()->LightColor;
+    return ParameterWorkerScope::cached(instance()->LightColor, "RenderParams::getLightColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6444,7 +6444,7 @@ const char *RenderParams::docLightSpot() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getLightSpot() {
-    return instance()->LightSpot;
+    return ParameterWorkerScope::cached(instance()->LightSpot, "RenderParams::getLightSpot");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6473,7 +6473,7 @@ const char *RenderParams::docLightPositionX() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLightPositionX() {
-    return instance()->LightPositionX;
+    return ParameterWorkerScope::cached(instance()->LightPositionX, "RenderParams::getLightPositionX");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6502,7 +6502,7 @@ const char *RenderParams::docLightPositionY() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLightPositionY() {
-    return instance()->LightPositionY;
+    return ParameterWorkerScope::cached(instance()->LightPositionY, "RenderParams::getLightPositionY");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6531,7 +6531,7 @@ const char *RenderParams::docLightPositionZ() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLightPositionZ() {
-    return instance()->LightPositionZ;
+    return ParameterWorkerScope::cached(instance()->LightPositionZ, "RenderParams::getLightPositionZ");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6559,7 +6559,7 @@ const char *RenderParams::docLightCutOffAngle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLightCutOffAngle() {
-    return instance()->LightCutOffAngle;
+    return ParameterWorkerScope::cached(instance()->LightCutOffAngle, "RenderParams::getLightCutOffAngle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6588,7 +6588,7 @@ const char *RenderParams::docLightDropOffRate() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getLightDropOffRate() {
-    return instance()->LightDropOffRate;
+    return ParameterWorkerScope::cached(instance()->LightDropOffRate, "RenderParams::getLightDropOffRate");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6619,7 +6619,7 @@ const char *RenderParams::docSunDisc() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getSunDisc() {
-    return instance()->SunDisc;
+    return ParameterWorkerScope::cached(instance()->SunDisc, "RenderParams::getSunDisc");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6648,7 +6648,7 @@ const char *RenderParams::docSunDiscSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getSunDiscSize() {
-    return instance()->SunDiscSize;
+    return ParameterWorkerScope::cached(instance()->SunDiscSize, "RenderParams::getSunDiscSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6681,7 +6681,7 @@ const char *RenderParams::docGroundReflection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getGroundReflection() {
-    return instance()->GroundReflection;
+    return ParameterWorkerScope::cached(instance()->GroundReflection, "RenderParams::getGroundReflection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6709,7 +6709,7 @@ const char *RenderParams::docGroundReflectionIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getGroundReflectionIntensity() {
-    return instance()->GroundReflectionIntensity;
+    return ParameterWorkerScope::cached(instance()->GroundReflectionIntensity, "RenderParams::getGroundReflectionIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6739,7 +6739,7 @@ const char *RenderParams::docCyclesDevice() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & RenderParams::getCyclesDevice() {
-    return instance()->CyclesDevice;
+    return ParameterWorkerScope::cached(instance()->CyclesDevice, "RenderParams::getCyclesDevice");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6770,7 +6770,7 @@ const char *RenderParams::docCyclesSamples() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getCyclesSamples() {
-    return instance()->CyclesSamples;
+    return ParameterWorkerScope::cached(instance()->CyclesSamples, "RenderParams::getCyclesSamples");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6800,7 +6800,7 @@ const char *RenderParams::docCyclesTimeLimit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & RenderParams::getCyclesTimeLimit() {
-    return instance()->CyclesTimeLimit;
+    return ParameterWorkerScope::cached(instance()->CyclesTimeLimit, "RenderParams::getCyclesTimeLimit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6830,7 +6830,7 @@ const char *RenderParams::docCyclesDenoise() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getCyclesDenoise() {
-    return instance()->CyclesDenoise;
+    return ParameterWorkerScope::cached(instance()->CyclesDenoise, "RenderParams::getCyclesDenoise");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6860,7 +6860,7 @@ const char *RenderParams::docCyclesPixelSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getCyclesPixelSize() {
-    return instance()->CyclesPixelSize;
+    return ParameterWorkerScope::cached(instance()->CyclesPixelSize, "RenderParams::getCyclesPixelSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6890,7 +6890,7 @@ const char *RenderParams::docCyclesMaxStreams() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getCyclesMaxStreams() {
-    return instance()->CyclesMaxStreams;
+    return ParameterWorkerScope::cached(instance()->CyclesMaxStreams, "RenderParams::getCyclesMaxStreams");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6921,7 +6921,7 @@ const char *RenderParams::docDebugViewMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & RenderParams::getDebugViewMode() {
-    return instance()->DebugViewMode;
+    return ParameterWorkerScope::cached(instance()->DebugViewMode, "RenderParams::getDebugViewMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6954,7 +6954,7 @@ const char *RenderParams::docDebugFreezeFrame() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDebugFreezeFrame() {
-    return instance()->DebugFreezeFrame;
+    return ParameterWorkerScope::cached(instance()->DebugFreezeFrame, "RenderParams::getDebugFreezeFrame");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6986,7 +6986,7 @@ const char *RenderParams::docDebugLabel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDebugLabel() {
-    return instance()->DebugLabel;
+    return ParameterWorkerScope::cached(instance()->DebugLabel, "RenderParams::getDebugLabel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7016,7 +7016,7 @@ const char *RenderParams::docDebugTiming() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDebugTiming() {
-    return instance()->DebugTiming;
+    return ParameterWorkerScope::cached(instance()->DebugTiming, "RenderParams::getDebugTiming");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7050,7 +7050,7 @@ const char *RenderParams::docDebugDelta() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDebugDelta() {
-    return instance()->DebugDelta;
+    return ParameterWorkerScope::cached(instance()->DebugDelta, "RenderParams::getDebugDelta");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7080,7 +7080,7 @@ const char *RenderParams::docDebugCoverage() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDebugCoverage() {
-    return instance()->DebugCoverage;
+    return ParameterWorkerScope::cached(instance()->DebugCoverage, "RenderParams::getDebugCoverage");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7110,7 +7110,7 @@ const char *RenderParams::docDebugProxyCut() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDebugProxyCut() {
-    return instance()->DebugProxyCut;
+    return ParameterWorkerScope::cached(instance()->DebugProxyCut, "RenderParams::getDebugProxyCut");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7140,7 +7140,7 @@ const char *RenderParams::docDebugOcclusion() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDebugOcclusion() {
-    return instance()->DebugOcclusion;
+    return ParameterWorkerScope::cached(instance()->DebugOcclusion, "RenderParams::getDebugOcclusion");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7170,7 +7170,7 @@ const char *RenderParams::docDebugProxyGen() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDebugProxyGen() {
-    return instance()->DebugProxyGen;
+    return ParameterWorkerScope::cached(instance()->DebugProxyGen, "RenderParams::getDebugProxyGen");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7201,7 +7201,7 @@ const char *RenderParams::docDebugCullAudit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDebugCullAudit() {
-    return instance()->DebugCullAudit;
+    return ParameterWorkerScope::cached(instance()->DebugCullAudit, "RenderParams::getDebugCullAudit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7232,7 +7232,7 @@ const char *RenderParams::docDebugCullBounds() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & RenderParams::getDebugCullBounds() {
-    return instance()->DebugCullBounds;
+    return ParameterWorkerScope::cached(instance()->DebugCullBounds, "RenderParams::getDebugCullBounds");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

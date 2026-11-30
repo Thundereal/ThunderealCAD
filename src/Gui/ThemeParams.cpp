@@ -153,7 +153,7 @@ const char *ThemeParams::docThemeAccentColor1() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ThemeParams::getThemeAccentColor1() {
-    return instance()->ThemeAccentColor1;
+    return ParameterWorkerScope::cached(instance()->ThemeAccentColor1, "ThemeParams::getThemeAccentColor1");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -183,7 +183,7 @@ const char *ThemeParams::docThemeAccentColor2() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ThemeParams::getThemeAccentColor2() {
-    return instance()->ThemeAccentColor2;
+    return ParameterWorkerScope::cached(instance()->ThemeAccentColor2, "ThemeParams::getThemeAccentColor2");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -212,7 +212,7 @@ const char *ThemeParams::docThemeAccentColor3() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ThemeParams::getThemeAccentColor3() {
-    return instance()->ThemeAccentColor3;
+    return ParameterWorkerScope::cached(instance()->ThemeAccentColor3, "ThemeParams::getThemeAccentColor3");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

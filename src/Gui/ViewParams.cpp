@@ -3161,7 +3161,7 @@ const char *ViewParams::docUseViewArea() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUseViewArea() {
-    return instance()->UseViewArea;
+    return ParameterWorkerScope::cached(instance()->UseViewArea, "ViewParams::getUseViewArea");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3191,7 +3191,7 @@ const char *ViewParams::docUseNewSelection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUseNewSelection() {
-    return instance()->UseNewSelection;
+    return ParameterWorkerScope::cached(instance()->UseNewSelection, "ViewParams::getUseNewSelection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3221,7 +3221,7 @@ const char *ViewParams::docUseSelectionRoot() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUseSelectionRoot() {
-    return instance()->UseSelectionRoot;
+    return ParameterWorkerScope::cached(instance()->UseSelectionRoot, "ViewParams::getUseSelectionRoot");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3249,7 +3249,7 @@ const char *ViewParams::docEnableSelection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getEnableSelection() {
-    return instance()->EnableSelection;
+    return ParameterWorkerScope::cached(instance()->EnableSelection, "ViewParams::getEnableSelection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3277,7 +3277,7 @@ const char *ViewParams::docEnablePreselection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getEnablePreselection() {
-    return instance()->EnablePreselection;
+    return ParameterWorkerScope::cached(instance()->EnablePreselection, "ViewParams::getEnablePreselection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3309,7 +3309,7 @@ const char *ViewParams::docRenderCache() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getRenderCache() {
-    return instance()->RenderCache;
+    return ParameterWorkerScope::cached(instance()->RenderCache, "ViewParams::getRenderCache");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3342,7 +3342,7 @@ const char *ViewParams::docUnifiedCanvas() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUnifiedCanvas() {
-    return instance()->UnifiedCanvas;
+    return ParameterWorkerScope::cached(instance()->UnifiedCanvas, "ViewParams::getUnifiedCanvas");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3371,7 +3371,7 @@ const char *ViewParams::docRandomColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getRandomColor() {
-    return instance()->RandomColor;
+    return ParameterWorkerScope::cached(instance()->RandomColor, "ViewParams::getRandomColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3400,7 +3400,7 @@ const char *ViewParams::docBoundingBoxColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getBoundingBoxColor() {
-    return instance()->BoundingBoxColor;
+    return ParameterWorkerScope::cached(instance()->BoundingBoxColor, "ViewParams::getBoundingBoxColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3428,7 +3428,7 @@ const char *ViewParams::docAnnotationTextColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getAnnotationTextColor() {
-    return instance()->AnnotationTextColor;
+    return ParameterWorkerScope::cached(instance()->AnnotationTextColor, "ViewParams::getAnnotationTextColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3458,7 +3458,7 @@ const char *ViewParams::docCursorCrosshairColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getCursorCrosshairColor() {
-    return instance()->CursorCrosshairColor;
+    return ParameterWorkerScope::cached(instance()->CursorCrosshairColor, "ViewParams::getCursorCrosshairColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3486,7 +3486,7 @@ const char *ViewParams::docHighlightColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getHighlightColor() {
-    return instance()->HighlightColor;
+    return ParameterWorkerScope::cached(instance()->HighlightColor, "ViewParams::getHighlightColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3514,7 +3514,7 @@ const char *ViewParams::docSelectionColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getSelectionColor() {
-    return instance()->SelectionColor;
+    return ParameterWorkerScope::cached(instance()->SelectionColor, "ViewParams::getSelectionColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3543,7 +3543,7 @@ const char *ViewParams::docMarkerSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getMarkerSize() {
-    return instance()->MarkerSize;
+    return ParameterWorkerScope::cached(instance()->MarkerSize, "ViewParams::getMarkerSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3572,7 +3572,7 @@ const char *ViewParams::docDefaultLinkColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getDefaultLinkColor() {
-    return instance()->DefaultLinkColor;
+    return ParameterWorkerScope::cached(instance()->DefaultLinkColor, "ViewParams::getDefaultLinkColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3600,7 +3600,7 @@ const char *ViewParams::docDefaultShapeLineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getDefaultShapeLineColor() {
-    return instance()->DefaultShapeLineColor;
+    return ParameterWorkerScope::cached(instance()->DefaultShapeLineColor, "ViewParams::getDefaultShapeLineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3628,7 +3628,7 @@ const char *ViewParams::docDefaultShapeVertexColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getDefaultShapeVertexColor() {
-    return instance()->DefaultShapeVertexColor;
+    return ParameterWorkerScope::cached(instance()->DefaultShapeVertexColor, "ViewParams::getDefaultShapeVertexColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3657,7 +3657,7 @@ const char *ViewParams::docDefaultShapeColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getDefaultShapeColor() {
-    return instance()->DefaultShapeColor;
+    return ParameterWorkerScope::cached(instance()->DefaultShapeColor, "ViewParams::getDefaultShapeColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3686,7 +3686,7 @@ const char *ViewParams::docDefaultShapeTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getDefaultShapeTransparency() {
-    return instance()->DefaultShapeTransparency;
+    return ParameterWorkerScope::cached(instance()->DefaultShapeTransparency, "ViewParams::getDefaultShapeTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3714,7 +3714,7 @@ const char *ViewParams::docDefaultShapeLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getDefaultShapeLineWidth() {
-    return instance()->DefaultShapeLineWidth;
+    return ParameterWorkerScope::cached(instance()->DefaultShapeLineWidth, "ViewParams::getDefaultShapeLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3742,7 +3742,7 @@ const char *ViewParams::docDefaultShapePointSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getDefaultShapePointSize() {
-    return instance()->DefaultShapePointSize;
+    return ParameterWorkerScope::cached(instance()->DefaultShapePointSize, "ViewParams::getDefaultShapePointSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3772,7 +3772,7 @@ const char *ViewParams::docCoinCycleCheck() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getCoinCycleCheck() {
-    return instance()->CoinCycleCheck;
+    return ParameterWorkerScope::cached(instance()->CoinCycleCheck, "ViewParams::getCoinCycleCheck");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3802,7 +3802,7 @@ const char *ViewParams::docEnablePropertyViewForInactiveDocument() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getEnablePropertyViewForInactiveDocument() {
-    return instance()->EnablePropertyViewForInactiveDocument;
+    return ParameterWorkerScope::cached(instance()->EnablePropertyViewForInactiveDocument, "ViewParams::getEnablePropertyViewForInactiveDocument");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3830,7 +3830,7 @@ const char *ViewParams::docShowSelectionBoundingBox() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowSelectionBoundingBox() {
-    return instance()->ShowSelectionBoundingBox;
+    return ParameterWorkerScope::cached(instance()->ShowSelectionBoundingBox, "ViewParams::getShowSelectionBoundingBox");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3858,7 +3858,7 @@ const char *ViewParams::docShowSelectionBoundingBoxThreshold() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getShowSelectionBoundingBoxThreshold() {
-    return instance()->ShowSelectionBoundingBoxThreshold;
+    return ParameterWorkerScope::cached(instance()->ShowSelectionBoundingBoxThreshold, "ViewParams::getShowSelectionBoundingBoxThreshold");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3887,7 +3887,7 @@ const char *ViewParams::docUpdateSelectionVisual() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUpdateSelectionVisual() {
-    return instance()->UpdateSelectionVisual;
+    return ParameterWorkerScope::cached(instance()->UpdateSelectionVisual, "ViewParams::getUpdateSelectionVisual");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3917,7 +3917,7 @@ const char *ViewParams::docLinkChildrenDirect() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getLinkChildrenDirect() {
-    return instance()->LinkChildrenDirect;
+    return ParameterWorkerScope::cached(instance()->LinkChildrenDirect, "ViewParams::getLinkChildrenDirect");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3945,7 +3945,7 @@ const char *ViewParams::docShowSelectionOnTop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowSelectionOnTop() {
-    return instance()->ShowSelectionOnTop;
+    return ParameterWorkerScope::cached(instance()->ShowSelectionOnTop, "ViewParams::getShowSelectionOnTop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3973,7 +3973,7 @@ const char *ViewParams::docShowPreSelectedFaceOnTop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowPreSelectedFaceOnTop() {
-    return instance()->ShowPreSelectedFaceOnTop;
+    return ParameterWorkerScope::cached(instance()->ShowPreSelectedFaceOnTop, "ViewParams::getShowPreSelectedFaceOnTop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4001,7 +4001,7 @@ const char *ViewParams::docShowPreSelectedFaceOutline() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowPreSelectedFaceOutline() {
-    return instance()->ShowPreSelectedFaceOutline;
+    return ParameterWorkerScope::cached(instance()->ShowPreSelectedFaceOutline, "ViewParams::getShowPreSelectedFaceOutline");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4029,7 +4029,7 @@ const char *ViewParams::docShowSelectedFaceOutline() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowSelectedFaceOutline() {
-    return instance()->ShowSelectedFaceOutline;
+    return ParameterWorkerScope::cached(instance()->ShowSelectedFaceOutline, "ViewParams::getShowSelectedFaceOutline");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4057,7 +4057,7 @@ const char *ViewParams::docOutlineThicken() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getOutlineThicken() {
-    return instance()->OutlineThicken;
+    return ParameterWorkerScope::cached(instance()->OutlineThicken, "ViewParams::getOutlineThicken");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4085,7 +4085,7 @@ const char *ViewParams::docNoSelFaceHighlightWithOutline() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getNoSelFaceHighlightWithOutline() {
-    return instance()->NoSelFaceHighlightWithOutline;
+    return ParameterWorkerScope::cached(instance()->NoSelFaceHighlightWithOutline, "ViewParams::getNoSelFaceHighlightWithOutline");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4113,7 +4113,7 @@ const char *ViewParams::docNoPreSelFaceHighlightWithOutline() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getNoPreSelFaceHighlightWithOutline() {
-    return instance()->NoPreSelFaceHighlightWithOutline;
+    return ParameterWorkerScope::cached(instance()->NoPreSelFaceHighlightWithOutline, "ViewParams::getNoPreSelFaceHighlightWithOutline");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4141,7 +4141,7 @@ const char *ViewParams::docAutoTransparentPick() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getAutoTransparentPick() {
-    return instance()->AutoTransparentPick;
+    return ParameterWorkerScope::cached(instance()->AutoTransparentPick, "ViewParams::getAutoTransparentPick");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4169,7 +4169,7 @@ const char *ViewParams::docSelectElementOnTop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getSelectElementOnTop() {
-    return instance()->SelectElementOnTop;
+    return ParameterWorkerScope::cached(instance()->SelectElementOnTop, "ViewParams::getSelectElementOnTop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4197,7 +4197,7 @@ const char *ViewParams::docTransparencyOnTop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getTransparencyOnTop() {
-    return instance()->TransparencyOnTop;
+    return ParameterWorkerScope::cached(instance()->TransparencyOnTop, "ViewParams::getTransparencyOnTop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4225,7 +4225,7 @@ const char *ViewParams::docHiddenLineSync() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getHiddenLineSync() {
-    return instance()->HiddenLineSync;
+    return ParameterWorkerScope::cached(instance()->HiddenLineSync, "ViewParams::getHiddenLineSync");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4253,7 +4253,7 @@ const char *ViewParams::docHiddenLineSelectionOnTop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineSelectionOnTop() {
-    return instance()->HiddenLineSelectionOnTop;
+    return ParameterWorkerScope::cached(instance()->HiddenLineSelectionOnTop, "ViewParams::getHiddenLineSelectionOnTop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4281,7 +4281,7 @@ const char *ViewParams::docPartialHighlightOnFullSelect() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getPartialHighlightOnFullSelect() {
-    return instance()->PartialHighlightOnFullSelect;
+    return ParameterWorkerScope::cached(instance()->PartialHighlightOnFullSelect, "ViewParams::getPartialHighlightOnFullSelect");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4309,7 +4309,7 @@ const char *ViewParams::docSelectionLineThicken() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getSelectionLineThicken() {
-    return instance()->SelectionLineThicken;
+    return ParameterWorkerScope::cached(instance()->SelectionLineThicken, "ViewParams::getSelectionLineThicken");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4337,7 +4337,7 @@ const char *ViewParams::docSelectionLineMaxWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getSelectionLineMaxWidth() {
-    return instance()->SelectionLineMaxWidth;
+    return ParameterWorkerScope::cached(instance()->SelectionLineMaxWidth, "ViewParams::getSelectionLineMaxWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4366,7 +4366,7 @@ const char *ViewParams::docSelectionPointScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getSelectionPointScale() {
-    return instance()->SelectionPointScale;
+    return ParameterWorkerScope::cached(instance()->SelectionPointScale, "ViewParams::getSelectionPointScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4394,7 +4394,7 @@ const char *ViewParams::docSelectionPointMaxSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getSelectionPointMaxSize() {
-    return instance()->SelectionPointMaxSize;
+    return ParameterWorkerScope::cached(instance()->SelectionPointMaxSize, "ViewParams::getSelectionPointMaxSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4423,7 +4423,7 @@ const char *ViewParams::docPickRadius() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getPickRadius() {
-    return instance()->PickRadius;
+    return ParameterWorkerScope::cached(instance()->PickRadius, "ViewParams::getPickRadius");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4453,7 +4453,7 @@ const char *ViewParams::docTouchLoupeLift() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getTouchLoupeLift() {
-    return instance()->TouchLoupeLift;
+    return ParameterWorkerScope::cached(instance()->TouchLoupeLift, "ViewParams::getTouchLoupeLift");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4483,7 +4483,7 @@ const char *ViewParams::docSelectionTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getSelectionTransparency() {
-    return instance()->SelectionTransparency;
+    return ParameterWorkerScope::cached(instance()->SelectionTransparency, "ViewParams::getSelectionTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4512,7 +4512,7 @@ const char *ViewParams::docSelectionLinePattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getSelectionLinePattern() {
-    return instance()->SelectionLinePattern;
+    return ParameterWorkerScope::cached(instance()->SelectionLinePattern, "ViewParams::getSelectionLinePattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4542,7 +4542,7 @@ const char *ViewParams::docSelectionLinePatternScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getSelectionLinePatternScale() {
-    return instance()->SelectionLinePatternScale;
+    return ParameterWorkerScope::cached(instance()->SelectionLinePatternScale, "ViewParams::getSelectionLinePatternScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4570,7 +4570,7 @@ const char *ViewParams::docSelectionHiddenLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getSelectionHiddenLineWidth() {
-    return instance()->SelectionHiddenLineWidth;
+    return ParameterWorkerScope::cached(instance()->SelectionHiddenLineWidth, "ViewParams::getSelectionHiddenLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4599,7 +4599,7 @@ const char *ViewParams::docSelectionBBoxLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getSelectionBBoxLineWidth() {
-    return instance()->SelectionBBoxLineWidth;
+    return ParameterWorkerScope::cached(instance()->SelectionBBoxLineWidth, "ViewParams::getSelectionBBoxLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4627,7 +4627,7 @@ const char *ViewParams::docShowHighlightEdgeOnly() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowHighlightEdgeOnly() {
-    return instance()->ShowHighlightEdgeOnly;
+    return ParameterWorkerScope::cached(instance()->ShowHighlightEdgeOnly, "ViewParams::getShowHighlightEdgeOnly");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4656,7 +4656,7 @@ const char *ViewParams::docPreSelectionDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getPreSelectionDelay() {
-    return instance()->PreSelectionDelay;
+    return ParameterWorkerScope::cached(instance()->PreSelectionDelay, "ViewParams::getPreSelectionDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4686,7 +4686,7 @@ const char *ViewParams::docPickBackFaceDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPickBackFaceDelay() {
-    return instance()->PickBackFaceDelay;
+    return ParameterWorkerScope::cached(instance()->PickBackFaceDelay, "ViewParams::getPickBackFaceDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4716,7 +4716,7 @@ const char *ViewParams::docUseNewRayPick() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUseNewRayPick() {
-    return instance()->UseNewRayPick;
+    return ParameterWorkerScope::cached(instance()->UseNewRayPick, "ViewParams::getUseNewRayPick");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4746,7 +4746,7 @@ const char *ViewParams::docViewSelectionExtendFactor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getViewSelectionExtendFactor() {
-    return instance()->ViewSelectionExtendFactor;
+    return ParameterWorkerScope::cached(instance()->ViewSelectionExtendFactor, "ViewParams::getViewSelectionExtendFactor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4774,7 +4774,7 @@ const char *ViewParams::docUseTightBoundingBox() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUseTightBoundingBox() {
-    return instance()->UseTightBoundingBox;
+    return ParameterWorkerScope::cached(instance()->UseTightBoundingBox, "ViewParams::getUseTightBoundingBox");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4803,7 +4803,7 @@ const char *ViewParams::docUseBoundingBoxCache() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUseBoundingBoxCache() {
-    return instance()->UseBoundingBoxCache;
+    return ParameterWorkerScope::cached(instance()->UseBoundingBoxCache, "ViewParams::getUseBoundingBoxCache");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4832,7 +4832,7 @@ const char *ViewParams::docRenderProjectedBBox() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getRenderProjectedBBox() {
-    return instance()->RenderProjectedBBox;
+    return ParameterWorkerScope::cached(instance()->RenderProjectedBBox, "ViewParams::getRenderProjectedBBox");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4860,7 +4860,7 @@ const char *ViewParams::docSelectionFaceWire() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getSelectionFaceWire() {
-    return instance()->SelectionFaceWire;
+    return ParameterWorkerScope::cached(instance()->SelectionFaceWire, "ViewParams::getSelectionFaceWire");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4890,7 +4890,7 @@ const char *ViewParams::docNewDocumentCameraScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getNewDocumentCameraScale() {
-    return instance()->NewDocumentCameraScale;
+    return ParameterWorkerScope::cached(instance()->NewDocumentCameraScale, "ViewParams::getNewDocumentCameraScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4920,7 +4920,7 @@ const char *ViewParams::docMaxOnTopSelections() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getMaxOnTopSelections() {
-    return instance()->MaxOnTopSelections;
+    return ParameterWorkerScope::cached(instance()->MaxOnTopSelections, "ViewParams::getMaxOnTopSelections");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4949,7 +4949,7 @@ const char *ViewParams::docMaxViewSelections() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getMaxViewSelections() {
-    return instance()->MaxViewSelections;
+    return ParameterWorkerScope::cached(instance()->MaxViewSelections, "ViewParams::getMaxViewSelections");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4979,7 +4979,7 @@ const char *ViewParams::docMaxSelectionNotification() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getMaxSelectionNotification() {
-    return instance()->MaxSelectionNotification;
+    return ParameterWorkerScope::cached(instance()->MaxSelectionNotification, "ViewParams::getMaxSelectionNotification");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5009,7 +5009,7 @@ const char *ViewParams::docMapChildrenPlacement() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getMapChildrenPlacement() {
-    return instance()->MapChildrenPlacement;
+    return ParameterWorkerScope::cached(instance()->MapChildrenPlacement, "ViewParams::getMapChildrenPlacement");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5037,7 +5037,7 @@ const char *ViewParams::docEditingTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getEditingTransparency() {
-    return instance()->EditingTransparency;
+    return ParameterWorkerScope::cached(instance()->EditingTransparency, "ViewParams::getEditingTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5069,7 +5069,7 @@ const char *ViewParams::docPerViewEdit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getPerViewEdit() {
-    return instance()->PerViewEdit;
+    return ParameterWorkerScope::cached(instance()->PerViewEdit, "ViewParams::getPerViewEdit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5100,7 +5100,7 @@ const char *ViewParams::docEditStepEachChange() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getEditStepEachChange() {
-    return instance()->EditStepEachChange;
+    return ParameterWorkerScope::cached(instance()->EditStepEachChange, "ViewParams::getEditStepEachChange");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5133,7 +5133,7 @@ const char *ViewParams::docPerViewSelection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getPerViewSelection() {
-    return instance()->PerViewSelection;
+    return ParameterWorkerScope::cached(instance()->PerViewSelection, "ViewParams::getPerViewSelection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5166,7 +5166,7 @@ const char *ViewParams::docTaskPanelInView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getTaskPanelInView() {
-    return instance()->TaskPanelInView;
+    return ParameterWorkerScope::cached(instance()->TaskPanelInView, "ViewParams::getTaskPanelInView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5194,7 +5194,7 @@ const char *ViewParams::docDraggerScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getDraggerScale() {
-    return instance()->DraggerScale;
+    return ParameterWorkerScope::cached(instance()->DraggerScale, "ViewParams::getDraggerScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5222,7 +5222,7 @@ const char *ViewParams::docHiddenLineTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getHiddenLineTransparency() {
-    return instance()->HiddenLineTransparency;
+    return ParameterWorkerScope::cached(instance()->HiddenLineTransparency, "ViewParams::getHiddenLineTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5250,7 +5250,7 @@ const char *ViewParams::docHiddenLineOverrideTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineOverrideTransparency() {
-    return instance()->HiddenLineOverrideTransparency;
+    return ParameterWorkerScope::cached(instance()->HiddenLineOverrideTransparency, "ViewParams::getHiddenLineOverrideTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5279,7 +5279,7 @@ const char *ViewParams::docHiddenLineFaceColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getHiddenLineFaceColor() {
-    return instance()->HiddenLineFaceColor;
+    return ParameterWorkerScope::cached(instance()->HiddenLineFaceColor, "ViewParams::getHiddenLineFaceColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5307,7 +5307,7 @@ const char *ViewParams::docHiddenLineOverrideFaceColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineOverrideFaceColor() {
-    return instance()->HiddenLineOverrideFaceColor;
+    return ParameterWorkerScope::cached(instance()->HiddenLineOverrideFaceColor, "ViewParams::getHiddenLineOverrideFaceColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5336,7 +5336,7 @@ const char *ViewParams::docHiddenLineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getHiddenLineColor() {
-    return instance()->HiddenLineColor;
+    return ParameterWorkerScope::cached(instance()->HiddenLineColor, "ViewParams::getHiddenLineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5364,7 +5364,7 @@ const char *ViewParams::docHiddenLineOverrideColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineOverrideColor() {
-    return instance()->HiddenLineOverrideColor;
+    return ParameterWorkerScope::cached(instance()->HiddenLineOverrideColor, "ViewParams::getHiddenLineOverrideColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5393,7 +5393,7 @@ const char *ViewParams::docHiddenLineBackground() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getHiddenLineBackground() {
-    return instance()->HiddenLineBackground;
+    return ParameterWorkerScope::cached(instance()->HiddenLineBackground, "ViewParams::getHiddenLineBackground");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5422,7 +5422,7 @@ const char *ViewParams::docHiddenLineOverrideBackground() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineOverrideBackground() {
-    return instance()->HiddenLineOverrideBackground;
+    return ParameterWorkerScope::cached(instance()->HiddenLineOverrideBackground, "ViewParams::getHiddenLineOverrideBackground");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5450,7 +5450,7 @@ const char *ViewParams::docHiddenLineShaded() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineShaded() {
-    return instance()->HiddenLineShaded;
+    return ParameterWorkerScope::cached(instance()->HiddenLineShaded, "ViewParams::getHiddenLineShaded");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5478,7 +5478,7 @@ const char *ViewParams::docHiddenLineShowOutline() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineShowOutline() {
-    return instance()->HiddenLineShowOutline;
+    return ParameterWorkerScope::cached(instance()->HiddenLineShowOutline, "ViewParams::getHiddenLineShowOutline");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5506,7 +5506,7 @@ const char *ViewParams::docHiddenLinePerFaceOutline() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLinePerFaceOutline() {
-    return instance()->HiddenLinePerFaceOutline;
+    return ParameterWorkerScope::cached(instance()->HiddenLinePerFaceOutline, "ViewParams::getHiddenLinePerFaceOutline");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5534,7 +5534,7 @@ const char *ViewParams::docHiddenLineSceneOutline() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineSceneOutline() {
-    return instance()->HiddenLineSceneOutline;
+    return ParameterWorkerScope::cached(instance()->HiddenLineSceneOutline, "ViewParams::getHiddenLineSceneOutline");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5563,7 +5563,7 @@ const char *ViewParams::docHiddenLineOutlineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getHiddenLineOutlineWidth() {
-    return instance()->HiddenLineOutlineWidth;
+    return ParameterWorkerScope::cached(instance()->HiddenLineOutlineWidth, "ViewParams::getHiddenLineOutlineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5592,7 +5592,7 @@ const char *ViewParams::docHiddenLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getHiddenLineWidth() {
-    return instance()->HiddenLineWidth;
+    return ParameterWorkerScope::cached(instance()->HiddenLineWidth, "ViewParams::getHiddenLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5621,7 +5621,7 @@ const char *ViewParams::docHiddenLinePointSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getHiddenLinePointSize() {
-    return instance()->HiddenLinePointSize;
+    return ParameterWorkerScope::cached(instance()->HiddenLinePointSize, "ViewParams::getHiddenLinePointSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5649,7 +5649,7 @@ const char *ViewParams::docHiddenLineHideSeam() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineHideSeam() {
-    return instance()->HiddenLineHideSeam;
+    return ParameterWorkerScope::cached(instance()->HiddenLineHideSeam, "ViewParams::getHiddenLineHideSeam");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5677,7 +5677,7 @@ const char *ViewParams::docHiddenLineHideVertex() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineHideVertex() {
-    return instance()->HiddenLineHideVertex;
+    return ParameterWorkerScope::cached(instance()->HiddenLineHideVertex, "ViewParams::getHiddenLineHideVertex");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5705,7 +5705,7 @@ const char *ViewParams::docHiddenLineHideFace() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHiddenLineHideFace() {
-    return instance()->HiddenLineHideFace;
+    return ParameterWorkerScope::cached(instance()->HiddenLineHideFace, "ViewParams::getHiddenLineHideFace");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5735,7 +5735,7 @@ const char *ViewParams::docStatusMessageTimeout() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getStatusMessageTimeout() {
-    return instance()->StatusMessageTimeout;
+    return ParameterWorkerScope::cached(instance()->StatusMessageTimeout, "ViewParams::getStatusMessageTimeout");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5763,7 +5763,7 @@ const char *ViewParams::docShadowSync() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getShadowSync() {
-    return instance()->ShadowSync;
+    return ParameterWorkerScope::cached(instance()->ShadowSync, "ViewParams::getShadowSync");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5791,7 +5791,7 @@ const char *ViewParams::docShadowFlatLines() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShadowFlatLines() {
-    return instance()->ShadowFlatLines;
+    return ParameterWorkerScope::cached(instance()->ShadowFlatLines, "ViewParams::getShadowFlatLines");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5819,7 +5819,7 @@ const char *ViewParams::docShadowDisplayMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getShadowDisplayMode() {
-    return instance()->ShadowDisplayMode;
+    return ParameterWorkerScope::cached(instance()->ShadowDisplayMode, "ViewParams::getShadowDisplayMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5847,7 +5847,7 @@ const char *ViewParams::docShadowSpotLight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShadowSpotLight() {
-    return instance()->ShadowSpotLight;
+    return ParameterWorkerScope::cached(instance()->ShadowSpotLight, "ViewParams::getShadowSpotLight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5875,7 +5875,7 @@ const char *ViewParams::docShadowLightIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowLightIntensity() {
-    return instance()->ShadowLightIntensity;
+    return ParameterWorkerScope::cached(instance()->ShadowLightIntensity, "ViewParams::getShadowLightIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5903,7 +5903,7 @@ const char *ViewParams::docShadowLightDirectionX() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowLightDirectionX() {
-    return instance()->ShadowLightDirectionX;
+    return ParameterWorkerScope::cached(instance()->ShadowLightDirectionX, "ViewParams::getShadowLightDirectionX");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5931,7 +5931,7 @@ const char *ViewParams::docShadowLightDirectionY() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowLightDirectionY() {
-    return instance()->ShadowLightDirectionY;
+    return ParameterWorkerScope::cached(instance()->ShadowLightDirectionY, "ViewParams::getShadowLightDirectionY");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5959,7 +5959,7 @@ const char *ViewParams::docShadowLightDirectionZ() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowLightDirectionZ() {
-    return instance()->ShadowLightDirectionZ;
+    return ParameterWorkerScope::cached(instance()->ShadowLightDirectionZ, "ViewParams::getShadowLightDirectionZ");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5987,7 +5987,7 @@ const char *ViewParams::docShadowLightColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getShadowLightColor() {
-    return instance()->ShadowLightColor;
+    return ParameterWorkerScope::cached(instance()->ShadowLightColor, "ViewParams::getShadowLightColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6017,7 +6017,7 @@ const char *ViewParams::docShadowShowGround() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShadowShowGround() {
-    return instance()->ShadowShowGround;
+    return ParameterWorkerScope::cached(instance()->ShadowShowGround, "ViewParams::getShadowShowGround");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6045,7 +6045,7 @@ const char *ViewParams::docShadowGroundBackFaceCull() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShadowGroundBackFaceCull() {
-    return instance()->ShadowGroundBackFaceCull;
+    return ParameterWorkerScope::cached(instance()->ShadowGroundBackFaceCull, "ViewParams::getShadowGroundBackFaceCull");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6074,7 +6074,7 @@ const char *ViewParams::docShadowGroundScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowGroundScale() {
-    return instance()->ShadowGroundScale;
+    return ParameterWorkerScope::cached(instance()->ShadowGroundScale, "ViewParams::getShadowGroundScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6102,7 +6102,7 @@ const char *ViewParams::docShadowGroundColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getShadowGroundColor() {
-    return instance()->ShadowGroundColor;
+    return ParameterWorkerScope::cached(instance()->ShadowGroundColor, "ViewParams::getShadowGroundColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6131,7 +6131,7 @@ const char *ViewParams::docShadowGroundBumpMap() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getShadowGroundBumpMap() {
-    return instance()->ShadowGroundBumpMap;
+    return ParameterWorkerScope::cached(instance()->ShadowGroundBumpMap, "ViewParams::getShadowGroundBumpMap");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6160,7 +6160,7 @@ const char *ViewParams::docShadowGroundTexture() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getShadowGroundTexture() {
-    return instance()->ShadowGroundTexture;
+    return ParameterWorkerScope::cached(instance()->ShadowGroundTexture, "ViewParams::getShadowGroundTexture");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6189,7 +6189,7 @@ const char *ViewParams::docShadowGroundTextureSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowGroundTextureSize() {
-    return instance()->ShadowGroundTextureSize;
+    return ParameterWorkerScope::cached(instance()->ShadowGroundTextureSize, "ViewParams::getShadowGroundTextureSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6224,7 +6224,7 @@ const char *ViewParams::docShadowTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowTransparency() {
-    return instance()->ShadowTransparency;
+    return ParameterWorkerScope::cached(instance()->ShadowTransparency, "ViewParams::getShadowTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6255,7 +6255,7 @@ const char *ViewParams::docShadowGroundTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowGroundTransparency() {
-    return instance()->ShadowGroundTransparency;
+    return ParameterWorkerScope::cached(instance()->ShadowGroundTransparency, "ViewParams::getShadowGroundTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6284,7 +6284,7 @@ const char *ViewParams::docShadowGroundShading() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShadowGroundShading() {
-    return instance()->ShadowGroundShading;
+    return ParameterWorkerScope::cached(instance()->ShadowGroundShading, "ViewParams::getShadowGroundShading");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6314,7 +6314,7 @@ const char *ViewParams::docShadowExtraRedraw() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShadowExtraRedraw() {
-    return instance()->ShadowExtraRedraw;
+    return ParameterWorkerScope::cached(instance()->ShadowExtraRedraw, "ViewParams::getShadowExtraRedraw");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6344,7 +6344,7 @@ const char *ViewParams::docShadowSmoothBorder() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getShadowSmoothBorder() {
-    return instance()->ShadowSmoothBorder;
+    return ParameterWorkerScope::cached(instance()->ShadowSmoothBorder, "ViewParams::getShadowSmoothBorder");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6373,7 +6373,7 @@ const char *ViewParams::docShadowSpreadSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getShadowSpreadSize() {
-    return instance()->ShadowSpreadSize;
+    return ParameterWorkerScope::cached(instance()->ShadowSpreadSize, "ViewParams::getShadowSpreadSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6404,7 +6404,7 @@ const char *ViewParams::docShadowSpreadSampleSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getShadowSpreadSampleSize() {
-    return instance()->ShadowSpreadSampleSize;
+    return ParameterWorkerScope::cached(instance()->ShadowSpreadSampleSize, "ViewParams::getShadowSpreadSampleSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6434,7 +6434,7 @@ const char *ViewParams::docShadowPrecision() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowPrecision() {
-    return instance()->ShadowPrecision;
+    return ParameterWorkerScope::cached(instance()->ShadowPrecision, "ViewParams::getShadowPrecision");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6464,7 +6464,7 @@ const char *ViewParams::docShadowEpsilon() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowEpsilon() {
-    return instance()->ShadowEpsilon;
+    return ParameterWorkerScope::cached(instance()->ShadowEpsilon, "ViewParams::getShadowEpsilon");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6496,7 +6496,7 @@ const char *ViewParams::docShadowEpsilonMinimum() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowEpsilonMinimum() {
-    return instance()->ShadowEpsilonMinimum;
+    return ParameterWorkerScope::cached(instance()->ShadowEpsilonMinimum, "ViewParams::getShadowEpsilonMinimum");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6524,7 +6524,7 @@ const char *ViewParams::docShadowThreshold() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowThreshold() {
-    return instance()->ShadowThreshold;
+    return ParameterWorkerScope::cached(instance()->ShadowThreshold, "ViewParams::getShadowThreshold");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6554,7 +6554,7 @@ const char *ViewParams::docShadowBoundBoxScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowBoundBoxScale() {
-    return instance()->ShadowBoundBoxScale;
+    return ParameterWorkerScope::cached(instance()->ShadowBoundBoxScale, "ViewParams::getShadowBoundBoxScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6584,7 +6584,7 @@ const char *ViewParams::docShadowMaxDistance() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getShadowMaxDistance() {
-    return instance()->ShadowMaxDistance;
+    return ParameterWorkerScope::cached(instance()->ShadowMaxDistance, "ViewParams::getShadowMaxDistance");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6612,7 +6612,7 @@ const char *ViewParams::docShadowTransparentShadow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShadowTransparentShadow() {
-    return instance()->ShadowTransparentShadow;
+    return ParameterWorkerScope::cached(instance()->ShadowTransparentShadow, "ViewParams::getShadowTransparentShadow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6641,7 +6641,7 @@ const char *ViewParams::docShadowUpdateGround() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShadowUpdateGround() {
-    return instance()->ShadowUpdateGround;
+    return ParameterWorkerScope::cached(instance()->ShadowUpdateGround, "ViewParams::getShadowUpdateGround");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6670,7 +6670,7 @@ const char *ViewParams::docPropertyViewTimer() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getPropertyViewTimer() {
-    return instance()->PropertyViewTimer;
+    return ParameterWorkerScope::cached(instance()->PropertyViewTimer, "ViewParams::getPropertyViewTimer");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6699,7 +6699,7 @@ const char *ViewParams::docHierarchyAscend() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getHierarchyAscend() {
-    return instance()->HierarchyAscend;
+    return ParameterWorkerScope::cached(instance()->HierarchyAscend, "ViewParams::getHierarchyAscend");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6727,7 +6727,7 @@ const char *ViewParams::docCommandHistorySize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getCommandHistorySize() {
-    return instance()->CommandHistorySize;
+    return ParameterWorkerScope::cached(instance()->CommandHistorySize, "ViewParams::getCommandHistorySize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6755,7 +6755,7 @@ const char *ViewParams::docPieMenuIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPieMenuIconSize() {
-    return instance()->PieMenuIconSize;
+    return ParameterWorkerScope::cached(instance()->PieMenuIconSize, "ViewParams::getPieMenuIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6783,7 +6783,7 @@ const char *ViewParams::docPieMenuRadius() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPieMenuRadius() {
-    return instance()->PieMenuRadius;
+    return ParameterWorkerScope::cached(instance()->PieMenuRadius, "ViewParams::getPieMenuRadius");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6811,7 +6811,7 @@ const char *ViewParams::docPieMenuTriggerRadius() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPieMenuTriggerRadius() {
-    return instance()->PieMenuTriggerRadius;
+    return ParameterWorkerScope::cached(instance()->PieMenuTriggerRadius, "ViewParams::getPieMenuTriggerRadius");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6839,7 +6839,7 @@ const char *ViewParams::docPieMenuFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPieMenuFontSize() {
-    return instance()->PieMenuFontSize;
+    return ParameterWorkerScope::cached(instance()->PieMenuFontSize, "ViewParams::getPieMenuFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6867,7 +6867,7 @@ const char *ViewParams::docPieMenuTriggerDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPieMenuTriggerDelay() {
-    return instance()->PieMenuTriggerDelay;
+    return ParameterWorkerScope::cached(instance()->PieMenuTriggerDelay, "ViewParams::getPieMenuTriggerDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6895,7 +6895,7 @@ const char *ViewParams::docPieMenuTriggerAction() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getPieMenuTriggerAction() {
-    return instance()->PieMenuTriggerAction;
+    return ParameterWorkerScope::cached(instance()->PieMenuTriggerAction, "ViewParams::getPieMenuTriggerAction");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6923,7 +6923,7 @@ const char *ViewParams::docPieMenuAnimationDuration() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPieMenuAnimationDuration() {
-    return instance()->PieMenuAnimationDuration;
+    return ParameterWorkerScope::cached(instance()->PieMenuAnimationDuration, "ViewParams::getPieMenuAnimationDuration");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6951,7 +6951,7 @@ const char *ViewParams::docPieMenuAnimationCurve() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPieMenuAnimationCurve() {
-    return instance()->PieMenuAnimationCurve;
+    return ParameterWorkerScope::cached(instance()->PieMenuAnimationCurve, "ViewParams::getPieMenuAnimationCurve");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6979,7 +6979,7 @@ const char *ViewParams::docPieMenuCenterRadius() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPieMenuCenterRadius() {
-    return instance()->PieMenuCenterRadius;
+    return ParameterWorkerScope::cached(instance()->PieMenuCenterRadius, "ViewParams::getPieMenuCenterRadius");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7007,7 +7007,7 @@ const char *ViewParams::docPieMenuPopup() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getPieMenuPopup() {
-    return instance()->PieMenuPopup;
+    return ParameterWorkerScope::cached(instance()->PieMenuPopup, "ViewParams::getPieMenuPopup");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7035,7 +7035,7 @@ const char *ViewParams::docStickyTaskControl() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getStickyTaskControl() {
-    return instance()->StickyTaskControl;
+    return ParameterWorkerScope::cached(instance()->StickyTaskControl, "ViewParams::getStickyTaskControl");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7063,7 +7063,7 @@ const char *ViewParams::docColorOnTop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getColorOnTop() {
-    return instance()->ColorOnTop;
+    return ParameterWorkerScope::cached(instance()->ColorOnTop, "ViewParams::getColorOnTop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7091,7 +7091,7 @@ const char *ViewParams::docAutoSortWBList() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getAutoSortWBList() {
-    return instance()->AutoSortWBList;
+    return ParameterWorkerScope::cached(instance()->AutoSortWBList, "ViewParams::getAutoSortWBList");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7119,7 +7119,7 @@ const char *ViewParams::docMaxCameraAnimatePeriod() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getMaxCameraAnimatePeriod() {
-    return instance()->MaxCameraAnimatePeriod;
+    return ParameterWorkerScope::cached(instance()->MaxCameraAnimatePeriod, "ViewParams::getMaxCameraAnimatePeriod");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7147,7 +7147,7 @@ const char *ViewParams::docTaskNoWheelFocus() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getTaskNoWheelFocus() {
-    return instance()->TaskNoWheelFocus;
+    return ParameterWorkerScope::cached(instance()->TaskNoWheelFocus, "ViewParams::getTaskNoWheelFocus");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7175,7 +7175,7 @@ const char *ViewParams::docGestureLongPressRotationCenter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getGestureLongPressRotationCenter() {
-    return instance()->GestureLongPressRotationCenter;
+    return ParameterWorkerScope::cached(instance()->GestureLongPressRotationCenter, "ViewParams::getGestureLongPressRotationCenter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7203,7 +7203,7 @@ const char *ViewParams::docCheckWidgetPlacementOnRestore() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getCheckWidgetPlacementOnRestore() {
-    return instance()->CheckWidgetPlacementOnRestore;
+    return ParameterWorkerScope::cached(instance()->CheckWidgetPlacementOnRestore, "ViewParams::getCheckWidgetPlacementOnRestore");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7231,7 +7231,7 @@ const char *ViewParams::docTextCursorWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getTextCursorWidth() {
-    return instance()->TextCursorWidth;
+    return ParameterWorkerScope::cached(instance()->TextCursorWidth, "ViewParams::getTextCursorWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7259,7 +7259,7 @@ const char *ViewParams::docPreselectionToolTipCorner() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPreselectionToolTipCorner() {
-    return instance()->PreselectionToolTipCorner;
+    return ParameterWorkerScope::cached(instance()->PreselectionToolTipCorner, "ViewParams::getPreselectionToolTipCorner");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7287,7 +7287,7 @@ const char *ViewParams::docPreselectionToolTipOffsetX() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPreselectionToolTipOffsetX() {
-    return instance()->PreselectionToolTipOffsetX;
+    return ParameterWorkerScope::cached(instance()->PreselectionToolTipOffsetX, "ViewParams::getPreselectionToolTipOffsetX");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7315,7 +7315,7 @@ const char *ViewParams::docPreselectionToolTipOffsetY() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPreselectionToolTipOffsetY() {
-    return instance()->PreselectionToolTipOffsetY;
+    return ParameterWorkerScope::cached(instance()->PreselectionToolTipOffsetY, "ViewParams::getPreselectionToolTipOffsetY");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7343,7 +7343,7 @@ const char *ViewParams::docPreselectionToolTipFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getPreselectionToolTipFontSize() {
-    return instance()->PreselectionToolTipFontSize;
+    return ParameterWorkerScope::cached(instance()->PreselectionToolTipFontSize, "ViewParams::getPreselectionToolTipFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7371,7 +7371,7 @@ const char *ViewParams::docSectionFill() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getSectionFill() {
-    return instance()->SectionFill;
+    return ParameterWorkerScope::cached(instance()->SectionFill, "ViewParams::getSectionFill");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7399,7 +7399,7 @@ const char *ViewParams::docSectionFillInvert() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getSectionFillInvert() {
-    return instance()->SectionFillInvert;
+    return ParameterWorkerScope::cached(instance()->SectionFillInvert, "ViewParams::getSectionFillInvert");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7427,7 +7427,7 @@ const char *ViewParams::docSectionConcave() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getSectionConcave() {
-    return instance()->SectionConcave;
+    return ParameterWorkerScope::cached(instance()->SectionConcave, "ViewParams::getSectionConcave");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7455,7 +7455,7 @@ const char *ViewParams::docNoSectionOnTop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getNoSectionOnTop() {
-    return instance()->NoSectionOnTop;
+    return ParameterWorkerScope::cached(instance()->NoSectionOnTop, "ViewParams::getNoSectionOnTop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7483,7 +7483,7 @@ const char *ViewParams::docSectionHatchTextureScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getSectionHatchTextureScale() {
-    return instance()->SectionHatchTextureScale;
+    return ParameterWorkerScope::cached(instance()->SectionHatchTextureScale, "ViewParams::getSectionHatchTextureScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7511,7 +7511,7 @@ const char *ViewParams::docSectionHatchTexture() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getSectionHatchTexture() {
-    return instance()->SectionHatchTexture;
+    return ParameterWorkerScope::cached(instance()->SectionHatchTexture, "ViewParams::getSectionHatchTexture");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7539,7 +7539,7 @@ const char *ViewParams::docSectionHatchTextureEnable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getSectionHatchTextureEnable() {
-    return instance()->SectionHatchTextureEnable;
+    return ParameterWorkerScope::cached(instance()->SectionHatchTextureEnable, "ViewParams::getSectionHatchTextureEnable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7568,7 +7568,7 @@ const char *ViewParams::docSectionFillGroup() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getSectionFillGroup() {
-    return instance()->SectionFillGroup;
+    return ParameterWorkerScope::cached(instance()->SectionFillGroup, "ViewParams::getSectionFillGroup");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7596,7 +7596,7 @@ const char *ViewParams::docShowClipPlane() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowClipPlane() {
-    return instance()->ShowClipPlane;
+    return ParameterWorkerScope::cached(instance()->ShowClipPlane, "ViewParams::getShowClipPlane");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7624,7 +7624,7 @@ const char *ViewParams::docClipPlaneSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getClipPlaneSize() {
-    return instance()->ClipPlaneSize;
+    return ParameterWorkerScope::cached(instance()->ClipPlaneSize, "ViewParams::getClipPlaneSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7652,7 +7652,7 @@ const char *ViewParams::docClipPlaneColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getClipPlaneColor() {
-    return instance()->ClipPlaneColor;
+    return ParameterWorkerScope::cached(instance()->ClipPlaneColor, "ViewParams::getClipPlaneColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7680,7 +7680,7 @@ const char *ViewParams::docClipPlaneLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getClipPlaneLineWidth() {
-    return instance()->ClipPlaneLineWidth;
+    return ParameterWorkerScope::cached(instance()->ClipPlaneLineWidth, "ViewParams::getClipPlaneLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7709,7 +7709,7 @@ const char *ViewParams::docTransformOnTop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getTransformOnTop() {
-    return instance()->TransformOnTop;
+    return ParameterWorkerScope::cached(instance()->TransformOnTop, "ViewParams::getTransformOnTop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7738,7 +7738,7 @@ const char *ViewParams::docSelectionColorDifference() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getSelectionColorDifference() {
-    return instance()->SelectionColorDifference;
+    return ParameterWorkerScope::cached(instance()->SelectionColorDifference, "ViewParams::getSelectionColorDifference");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7768,7 +7768,7 @@ const char *ViewParams::docRenderCacheMergeCount() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getRenderCacheMergeCount() {
-    return instance()->RenderCacheMergeCount;
+    return ParameterWorkerScope::cached(instance()->RenderCacheMergeCount, "ViewParams::getRenderCacheMergeCount");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7796,7 +7796,7 @@ const char *ViewParams::docRenderCacheMergeCountMin() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getRenderCacheMergeCountMin() {
-    return instance()->RenderCacheMergeCountMin;
+    return ParameterWorkerScope::cached(instance()->RenderCacheMergeCountMin, "ViewParams::getRenderCacheMergeCountMin");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7824,7 +7824,7 @@ const char *ViewParams::docRenderCacheMergeCountMax() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getRenderCacheMergeCountMax() {
-    return instance()->RenderCacheMergeCountMax;
+    return ParameterWorkerScope::cached(instance()->RenderCacheMergeCountMax, "ViewParams::getRenderCacheMergeCountMax");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7852,7 +7852,7 @@ const char *ViewParams::docRenderCacheMergeDepthMax() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getRenderCacheMergeDepthMax() {
-    return instance()->RenderCacheMergeDepthMax;
+    return ParameterWorkerScope::cached(instance()->RenderCacheMergeDepthMax, "ViewParams::getRenderCacheMergeDepthMax");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7880,7 +7880,7 @@ const char *ViewParams::docRenderCacheMergeDepthMin() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getRenderCacheMergeDepthMin() {
-    return instance()->RenderCacheMergeDepthMin;
+    return ParameterWorkerScope::cached(instance()->RenderCacheMergeDepthMin, "ViewParams::getRenderCacheMergeDepthMin");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7910,7 +7910,7 @@ const char *ViewParams::docRenderCacheKeepMax() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getRenderCacheKeepMax() {
-    return instance()->RenderCacheKeepMax;
+    return ParameterWorkerScope::cached(instance()->RenderCacheKeepMax, "ViewParams::getRenderCacheKeepMax");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7941,7 +7941,7 @@ const char *ViewParams::docRenderCacheIncremental() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getRenderCacheIncremental() {
-    return instance()->RenderCacheIncremental;
+    return ParameterWorkerScope::cached(instance()->RenderCacheIncremental, "ViewParams::getRenderCacheIncremental");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -7971,7 +7971,7 @@ const char *ViewParams::docRenderCacheMeshReuse() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getRenderCacheMeshReuse() {
-    return instance()->RenderCacheMeshReuse;
+    return ParameterWorkerScope::cached(instance()->RenderCacheMeshReuse, "ViewParams::getRenderCacheMeshReuse");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8002,7 +8002,7 @@ const char *ViewParams::docLiveImportRedrawInterval() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getLiveImportRedrawInterval() {
-    return instance()->LiveImportRedrawInterval;
+    return ParameterWorkerScope::cached(instance()->LiveImportRedrawInterval, "ViewParams::getLiveImportRedrawInterval");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8033,7 +8033,7 @@ const char *ViewParams::docLiveImportRedrawBudget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getLiveImportRedrawBudget() {
-    return instance()->LiveImportRedrawBudget;
+    return ParameterWorkerScope::cached(instance()->LiveImportRedrawBudget, "ViewParams::getLiveImportRedrawBudget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8063,7 +8063,7 @@ const char *ViewParams::docLiveImportPumpInterval() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getLiveImportPumpInterval() {
-    return instance()->LiveImportPumpInterval;
+    return ParameterWorkerScope::cached(instance()->LiveImportPumpInterval, "ViewParams::getLiveImportPumpInterval");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8093,7 +8093,7 @@ const char *ViewParams::docRenderHighlightPolygonOffsetFactor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getRenderHighlightPolygonOffsetFactor() {
-    return instance()->RenderHighlightPolygonOffsetFactor;
+    return ParameterWorkerScope::cached(instance()->RenderHighlightPolygonOffsetFactor, "ViewParams::getRenderHighlightPolygonOffsetFactor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8123,7 +8123,7 @@ const char *ViewParams::docRenderHighlightPolygonOffsetUnits() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getRenderHighlightPolygonOffsetUnits() {
-    return instance()->RenderHighlightPolygonOffsetUnits;
+    return ParameterWorkerScope::cached(instance()->RenderHighlightPolygonOffsetUnits, "ViewParams::getRenderHighlightPolygonOffsetUnits");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8152,7 +8152,7 @@ const char *ViewParams::docForceSolidSingleSideLighting() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getForceSolidSingleSideLighting() {
-    return instance()->ForceSolidSingleSideLighting;
+    return ParameterWorkerScope::cached(instance()->ForceSolidSingleSideLighting, "ViewParams::getForceSolidSingleSideLighting");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8181,7 +8181,7 @@ const char *ViewParams::docDefaultFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getDefaultFontSize() {
-    return instance()->DefaultFontSize;
+    return ParameterWorkerScope::cached(instance()->DefaultFontSize, "ViewParams::getDefaultFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8210,7 +8210,7 @@ const char *ViewParams::docEnableTaskPanelKeyTranslate() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getEnableTaskPanelKeyTranslate() {
-    return instance()->EnableTaskPanelKeyTranslate;
+    return ParameterWorkerScope::cached(instance()->EnableTaskPanelKeyTranslate, "ViewParams::getEnableTaskPanelKeyTranslate");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8241,7 +8241,7 @@ const char *ViewParams::docEscapeEndsEdit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getEscapeEndsEdit() {
-    return instance()->EscapeEndsEdit;
+    return ParameterWorkerScope::cached(instance()->EscapeEndsEdit, "ViewParams::getEscapeEndsEdit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8271,7 +8271,7 @@ const char *ViewParams::docEnableMenuBarCheckBox() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getEnableMenuBarCheckBox() {
-    return instance()->EnableMenuBarCheckBox;
+    return ParameterWorkerScope::cached(instance()->EnableMenuBarCheckBox, "ViewParams::getEnableMenuBarCheckBox");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8300,7 +8300,7 @@ const char *ViewParams::docEnableBacklight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getEnableBacklight() {
-    return instance()->EnableBacklight;
+    return ParameterWorkerScope::cached(instance()->EnableBacklight, "ViewParams::getEnableBacklight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8329,7 +8329,7 @@ const char *ViewParams::docBacklightColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getBacklightColor() {
-    return instance()->BacklightColor;
+    return ParameterWorkerScope::cached(instance()->BacklightColor, "ViewParams::getBacklightColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8361,7 +8361,7 @@ const char *ViewParams::docBacklightIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getBacklightIntensity() {
-    return instance()->BacklightIntensity;
+    return ParameterWorkerScope::cached(instance()->BacklightIntensity, "ViewParams::getBacklightIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8389,7 +8389,7 @@ const char *ViewParams::docOverrideSelectability() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getOverrideSelectability() {
-    return instance()->OverrideSelectability;
+    return ParameterWorkerScope::cached(instance()->OverrideSelectability, "ViewParams::getOverrideSelectability");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8417,7 +8417,7 @@ const char *ViewParams::docSelectionStackSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getSelectionStackSize() {
-    return instance()->SelectionStackSize;
+    return ParameterWorkerScope::cached(instance()->SelectionStackSize, "ViewParams::getSelectionStackSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8445,7 +8445,7 @@ const char *ViewParams::docDefaultDrawStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getDefaultDrawStyle() {
-    return instance()->DefaultDrawStyle;
+    return ParameterWorkerScope::cached(instance()->DefaultDrawStyle, "ViewParams::getDefaultDrawStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8475,7 +8475,7 @@ const char *ViewParams::docToolTipIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getToolTipIconSize() {
-    return instance()->ToolTipIconSize;
+    return ParameterWorkerScope::cached(instance()->ToolTipIconSize, "ViewParams::getToolTipIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8504,7 +8504,7 @@ const char *ViewParams::docToolTipDisable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getToolTipDisable() {
-    return instance()->ToolTipDisable;
+    return ParameterWorkerScope::cached(instance()->ToolTipDisable, "ViewParams::getToolTipDisable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8533,7 +8533,7 @@ const char *ViewParams::docAxisXColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getAxisXColor() {
-    return instance()->AxisXColor;
+    return ParameterWorkerScope::cached(instance()->AxisXColor, "ViewParams::getAxisXColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8562,7 +8562,7 @@ const char *ViewParams::docAxisYColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getAxisYColor() {
-    return instance()->AxisYColor;
+    return ParameterWorkerScope::cached(instance()->AxisYColor, "ViewParams::getAxisYColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8591,7 +8591,7 @@ const char *ViewParams::docAxisZColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getAxisZColor() {
-    return instance()->AxisZColor;
+    return ParameterWorkerScope::cached(instance()->AxisZColor, "ViewParams::getAxisZColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8621,7 +8621,7 @@ const char *ViewParams::docDatumScreenSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getDatumScreenSize() {
-    return instance()->DatumScreenSize;
+    return ParameterWorkerScope::cached(instance()->DatumScreenSize, "ViewParams::getDatumScreenSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8650,7 +8650,7 @@ const char *ViewParams::docDatumScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getDatumScale() {
-    return instance()->DatumScale;
+    return ParameterWorkerScope::cached(instance()->DatumScale, "ViewParams::getDatumScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8678,7 +8678,7 @@ const char *ViewParams::docDatumPlaneSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getDatumPlaneSize() {
-    return instance()->DatumPlaneSize;
+    return ParameterWorkerScope::cached(instance()->DatumPlaneSize, "ViewParams::getDatumPlaneSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8706,7 +8706,7 @@ const char *ViewParams::docDatumLineSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getDatumLineSize() {
-    return instance()->DatumLineSize;
+    return ParameterWorkerScope::cached(instance()->DatumLineSize, "ViewParams::getDatumLineSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8734,7 +8734,7 @@ const char *ViewParams::docDatumTemporaryScaleFactor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getDatumTemporaryScaleFactor() {
-    return instance()->DatumTemporaryScaleFactor;
+    return ParameterWorkerScope::cached(instance()->DatumTemporaryScaleFactor, "ViewParams::getDatumTemporaryScaleFactor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8763,7 +8763,7 @@ const char *ViewParams::docEyeDistance() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getEyeDistance() {
-    return instance()->EyeDistance;
+    return ParameterWorkerScope::cached(instance()->EyeDistance, "ViewParams::getEyeDistance");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8792,7 +8792,7 @@ const char *ViewParams::docCornerCoordSystem() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getCornerCoordSystem() {
-    return instance()->CornerCoordSystem;
+    return ParameterWorkerScope::cached(instance()->CornerCoordSystem, "ViewParams::getCornerCoordSystem");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8821,7 +8821,7 @@ const char *ViewParams::docCornerCoordSystemSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getCornerCoordSystemSize() {
-    return instance()->CornerCoordSystemSize;
+    return ParameterWorkerScope::cached(instance()->CornerCoordSystemSize, "ViewParams::getCornerCoordSystemSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8850,7 +8850,7 @@ const char *ViewParams::docShowAxisCross() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowAxisCross() {
-    return instance()->ShowAxisCross;
+    return ParameterWorkerScope::cached(instance()->ShowAxisCross, "ViewParams::getShowAxisCross");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8878,7 +8878,7 @@ const char *ViewParams::docShowFPS() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowFPS() {
-    return instance()->ShowFPS;
+    return ParameterWorkerScope::cached(instance()->ShowFPS, "ViewParams::getShowFPS");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8908,7 +8908,7 @@ const char *ViewParams::docUseVBO() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUseVBO() {
-    return instance()->UseVBO;
+    return ParameterWorkerScope::cached(instance()->UseVBO, "ViewParams::getUseVBO");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8937,7 +8937,7 @@ const char *ViewParams::docOrthographic() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getOrthographic() {
-    return instance()->Orthographic;
+    return ParameterWorkerScope::cached(instance()->Orthographic, "ViewParams::getOrthographic");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8967,7 +8967,7 @@ const char *ViewParams::docPerspective() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getPerspective() {
-    return instance()->Perspective;
+    return ParameterWorkerScope::cached(instance()->Perspective, "ViewParams::getPerspective");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -8996,7 +8996,7 @@ const char *ViewParams::docApplyCameraTypeToAll() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getApplyCameraTypeToAll() {
-    return instance()->ApplyCameraTypeToAll;
+    return ParameterWorkerScope::cached(instance()->ApplyCameraTypeToAll, "ViewParams::getApplyCameraTypeToAll");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9027,7 +9027,7 @@ const char *ViewParams::docAntiAliasing() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getAntiAliasing() {
-    return instance()->AntiAliasing;
+    return ParameterWorkerScope::cached(instance()->AntiAliasing, "ViewParams::getAntiAliasing");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9057,7 +9057,7 @@ const char *ViewParams::docTransparentObjectRenderType() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getTransparentObjectRenderType() {
-    return instance()->TransparentObjectRenderType;
+    return ParameterWorkerScope::cached(instance()->TransparentObjectRenderType, "ViewParams::getTransparentObjectRenderType");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9088,7 +9088,7 @@ const char *ViewParams::docInternalTextureFormat() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getInternalTextureFormat() {
-    return instance()->InternalTextureFormat;
+    return ParameterWorkerScope::cached(instance()->InternalTextureFormat, "ViewParams::getInternalTextureFormat");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9118,7 +9118,7 @@ const char *ViewParams::docGradient() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getGradient() {
-    return instance()->Gradient;
+    return ParameterWorkerScope::cached(instance()->Gradient, "ViewParams::getGradient");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9148,7 +9148,7 @@ const char *ViewParams::docRadialGradient() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getRadialGradient() {
-    return instance()->RadialGradient;
+    return ParameterWorkerScope::cached(instance()->RadialGradient, "ViewParams::getRadialGradient");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9178,7 +9178,7 @@ const char *ViewParams::docSimple() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getSimple() {
-    return instance()->Simple;
+    return ParameterWorkerScope::cached(instance()->Simple, "ViewParams::getSimple");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9207,7 +9207,7 @@ const char *ViewParams::docBackgroundColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getBackgroundColor() {
-    return instance()->BackgroundColor;
+    return ParameterWorkerScope::cached(instance()->BackgroundColor, "ViewParams::getBackgroundColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9236,7 +9236,7 @@ const char *ViewParams::docBackgroundColor2() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getBackgroundColor2() {
-    return instance()->BackgroundColor2;
+    return ParameterWorkerScope::cached(instance()->BackgroundColor2, "ViewParams::getBackgroundColor2");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9265,7 +9265,7 @@ const char *ViewParams::docBackgroundColor3() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getBackgroundColor3() {
-    return instance()->BackgroundColor3;
+    return ParameterWorkerScope::cached(instance()->BackgroundColor3, "ViewParams::getBackgroundColor3");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9294,7 +9294,7 @@ const char *ViewParams::docBackgroundColor4() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getBackgroundColor4() {
-    return instance()->BackgroundColor4;
+    return ParameterWorkerScope::cached(instance()->BackgroundColor4, "ViewParams::getBackgroundColor4");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9323,7 +9323,7 @@ const char *ViewParams::docUseBackgroundColorMid() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUseBackgroundColorMid() {
-    return instance()->UseBackgroundColorMid;
+    return ParameterWorkerScope::cached(instance()->UseBackgroundColorMid, "ViewParams::getUseBackgroundColorMid");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9352,7 +9352,7 @@ const char *ViewParams::docEnableHeadlight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getEnableHeadlight() {
-    return instance()->EnableHeadlight;
+    return ParameterWorkerScope::cached(instance()->EnableHeadlight, "ViewParams::getEnableHeadlight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9380,7 +9380,7 @@ const char *ViewParams::docHeadlightColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getHeadlightColor() {
-    return instance()->HeadlightColor;
+    return ParameterWorkerScope::cached(instance()->HeadlightColor, "ViewParams::getHeadlightColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9409,7 +9409,7 @@ const char *ViewParams::docHeadlightIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getHeadlightIntensity() {
-    return instance()->HeadlightIntensity;
+    return ParameterWorkerScope::cached(instance()->HeadlightIntensity, "ViewParams::getHeadlightIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9440,7 +9440,7 @@ const char *ViewParams::docHeadlightDirection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getHeadlightDirection() {
-    return instance()->HeadlightDirection;
+    return ParameterWorkerScope::cached(instance()->HeadlightDirection, "ViewParams::getHeadlightDirection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9469,7 +9469,7 @@ const char *ViewParams::docBacklightDirection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getBacklightDirection() {
-    return instance()->BacklightDirection;
+    return ParameterWorkerScope::cached(instance()->BacklightDirection, "ViewParams::getBacklightDirection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9498,7 +9498,7 @@ const char *ViewParams::docEnableFillLight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getEnableFillLight() {
-    return instance()->EnableFillLight;
+    return ParameterWorkerScope::cached(instance()->EnableFillLight, "ViewParams::getEnableFillLight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9526,7 +9526,7 @@ const char *ViewParams::docFillLightColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getFillLightColor() {
-    return instance()->FillLightColor;
+    return ParameterWorkerScope::cached(instance()->FillLightColor, "ViewParams::getFillLightColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9555,7 +9555,7 @@ const char *ViewParams::docFillLightIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getFillLightIntensity() {
-    return instance()->FillLightIntensity;
+    return ParameterWorkerScope::cached(instance()->FillLightIntensity, "ViewParams::getFillLightIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9584,7 +9584,7 @@ const char *ViewParams::docFillLightDirection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getFillLightDirection() {
-    return instance()->FillLightDirection;
+    return ParameterWorkerScope::cached(instance()->FillLightDirection, "ViewParams::getFillLightDirection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9612,7 +9612,7 @@ const char *ViewParams::docAmbientLightColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getAmbientLightColor() {
-    return instance()->AmbientLightColor;
+    return ParameterWorkerScope::cached(instance()->AmbientLightColor, "ViewParams::getAmbientLightColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9641,7 +9641,7 @@ const char *ViewParams::docAmbientLightIntensity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getAmbientLightIntensity() {
-    return instance()->AmbientLightIntensity;
+    return ParameterWorkerScope::cached(instance()->AmbientLightIntensity, "ViewParams::getAmbientLightIntensity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9671,7 +9671,7 @@ const char *ViewParams::docNavigationStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getNavigationStyle() {
-    return instance()->NavigationStyle;
+    return ParameterWorkerScope::cached(instance()->NavigationStyle, "ViewParams::getNavigationStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9701,7 +9701,7 @@ const char *ViewParams::docSameStyleForAllViews() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getSameStyleForAllViews() {
-    return instance()->SameStyleForAllViews;
+    return ParameterWorkerScope::cached(instance()->SameStyleForAllViews, "ViewParams::getSameStyleForAllViews");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9730,7 +9730,7 @@ const char *ViewParams::docOrbitStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getOrbitStyle() {
-    return instance()->OrbitStyle;
+    return ParameterWorkerScope::cached(instance()->OrbitStyle, "ViewParams::getOrbitStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9760,7 +9760,7 @@ const char *ViewParams::docRotationMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getRotationMode() {
-    return instance()->RotationMode;
+    return ParameterWorkerScope::cached(instance()->RotationMode, "ViewParams::getRotationMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9789,7 +9789,7 @@ const char *ViewParams::docSensitivity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getSensitivity() {
-    return instance()->Sensitivity;
+    return ParameterWorkerScope::cached(instance()->Sensitivity, "ViewParams::getSensitivity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9818,7 +9818,7 @@ const char *ViewParams::docResetCursorPosition() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getResetCursorPosition() {
-    return instance()->ResetCursorPosition;
+    return ParameterWorkerScope::cached(instance()->ResetCursorPosition, "ViewParams::getResetCursorPosition");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9848,7 +9848,7 @@ const char *ViewParams::docInvertZoom() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getInvertZoom() {
-    return instance()->InvertZoom;
+    return ParameterWorkerScope::cached(instance()->InvertZoom, "ViewParams::getInvertZoom");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9877,7 +9877,7 @@ const char *ViewParams::docZoomAtCursor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getZoomAtCursor() {
-    return instance()->ZoomAtCursor;
+    return ParameterWorkerScope::cached(instance()->ZoomAtCursor, "ViewParams::getZoomAtCursor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9906,7 +9906,7 @@ const char *ViewParams::docZoomStep() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getZoomStep() {
-    return instance()->ZoomStep;
+    return ParameterWorkerScope::cached(instance()->ZoomStep, "ViewParams::getZoomStep");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9935,7 +9935,7 @@ const char *ViewParams::docUseNavigationAnimations() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUseNavigationAnimations() {
-    return instance()->UseNavigationAnimations;
+    return ParameterWorkerScope::cached(instance()->UseNavigationAnimations, "ViewParams::getUseNavigationAnimations");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9964,7 +9964,7 @@ const char *ViewParams::docUseSpinningAnimations() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getUseSpinningAnimations() {
-    return instance()->UseSpinningAnimations;
+    return ParameterWorkerScope::cached(instance()->UseSpinningAnimations, "ViewParams::getUseSpinningAnimations");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -9993,7 +9993,7 @@ const char *ViewParams::docAnimationDuration() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getAnimationDuration() {
-    return instance()->AnimationDuration;
+    return ParameterWorkerScope::cached(instance()->AnimationDuration, "ViewParams::getAnimationDuration");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10022,7 +10022,7 @@ const char *ViewParams::docstopAnimatingIfDeactivated() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getstopAnimatingIfDeactivated() {
-    return instance()->stopAnimatingIfDeactivated;
+    return ParameterWorkerScope::cached(instance()->stopAnimatingIfDeactivated, "ViewParams::getstopAnimatingIfDeactivated");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10051,7 +10051,7 @@ const char *ViewParams::docShowRotationCenter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowRotationCenter() {
-    return instance()->ShowRotationCenter;
+    return ParameterWorkerScope::cached(instance()->ShowRotationCenter, "ViewParams::getShowRotationCenter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10080,7 +10080,7 @@ const char *ViewParams::docRotationCenterSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getRotationCenterSize() {
-    return instance()->RotationCenterSize;
+    return ParameterWorkerScope::cached(instance()->RotationCenterSize, "ViewParams::getRotationCenterSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10109,7 +10109,7 @@ const char *ViewParams::docRotationCenterColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getRotationCenterColor() {
-    return instance()->RotationCenterColor;
+    return ParameterWorkerScope::cached(instance()->RotationCenterColor, "ViewParams::getRotationCenterColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10140,7 +10140,7 @@ const char *ViewParams::docNewDocumentCameraOrientation() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getNewDocumentCameraOrientation() {
-    return instance()->NewDocumentCameraOrientation;
+    return ParameterWorkerScope::cached(instance()->NewDocumentCameraOrientation, "ViewParams::getNewDocumentCameraOrientation");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10168,7 +10168,7 @@ const char *ViewParams::docAutoFitToView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getAutoFitToView() {
-    return instance()->AutoFitToView;
+    return ParameterWorkerScope::cached(instance()->AutoFitToView, "ViewParams::getAutoFitToView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10196,7 +10196,7 @@ const char *ViewParams::docShowNaviCube() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getShowNaviCube() {
-    return instance()->ShowNaviCube;
+    return ParameterWorkerScope::cached(instance()->ShowNaviCube, "ViewParams::getShowNaviCube");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10225,7 +10225,7 @@ const char *ViewParams::docDisableTouchTilt() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getDisableTouchTilt() {
-    return instance()->DisableTouchTilt;
+    return ParameterWorkerScope::cached(instance()->DisableTouchTilt, "ViewParams::getDisableTouchTilt");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10254,7 +10254,7 @@ const char *ViewParams::docNavigationDebug() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getNavigationDebug() {
-    return instance()->NavigationDebug;
+    return ParameterWorkerScope::cached(instance()->NavigationDebug, "ViewParams::getNavigationDebug");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10282,7 +10282,7 @@ const char *ViewParams::docGestureRollFwdCommand() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getGestureRollFwdCommand() {
-    return instance()->GestureRollFwdCommand;
+    return ParameterWorkerScope::cached(instance()->GestureRollFwdCommand, "ViewParams::getGestureRollFwdCommand");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10310,7 +10310,7 @@ const char *ViewParams::docGestureRollBackCommand() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getGestureRollBackCommand() {
-    return instance()->GestureRollBackCommand;
+    return ParameterWorkerScope::cached(instance()->GestureRollBackCommand, "ViewParams::getGestureRollBackCommand");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10339,7 +10339,7 @@ const char *ViewParams::docSaveWBbyTab() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getSaveWBbyTab() {
-    return instance()->SaveWBbyTab;
+    return ParameterWorkerScope::cached(instance()->SaveWBbyTab, "ViewParams::getSaveWBbyTab");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10368,7 +10368,7 @@ const char *ViewParams::docCbLabelColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ViewParams::getCbLabelColor() {
-    return instance()->CbLabelColor;
+    return ParameterWorkerScope::cached(instance()->CbLabelColor, "ViewParams::getCbLabelColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10397,7 +10397,7 @@ const char *ViewParams::docCbLabelTextSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getCbLabelTextSize() {
-    return instance()->CbLabelTextSize;
+    return ParameterWorkerScope::cached(instance()->CbLabelTextSize, "ViewParams::getCbLabelTextSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10426,7 +10426,7 @@ const char *ViewParams::docBoundingBoxFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getBoundingBoxFontSize() {
-    return instance()->BoundingBoxFontSize;
+    return ParameterWorkerScope::cached(instance()->BoundingBoxFontSize, "ViewParams::getBoundingBoxFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10454,7 +10454,7 @@ const char *ViewParams::docDatumPointSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getDatumPointSize() {
-    return instance()->DatumPointSize;
+    return ParameterWorkerScope::cached(instance()->DatumPointSize, "ViewParams::getDatumPointSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10483,7 +10483,7 @@ const char *ViewParams::docLocalCoordinateSystemSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getLocalCoordinateSystemSize() {
-    return instance()->LocalCoordinateSystemSize;
+    return ParameterWorkerScope::cached(instance()->LocalCoordinateSystemSize, "ViewParams::getLocalCoordinateSystemSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10512,7 +10512,7 @@ const char *ViewParams::docDefaultShapeShininess() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ViewParams::getDefaultShapeShininess() {
-    return instance()->DefaultShapeShininess;
+    return ParameterWorkerScope::cached(instance()->DefaultShapeShininess, "ViewParams::getDefaultShapeShininess");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10542,7 +10542,7 @@ const char *ViewParams::docDimensionsVisible() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getDimensionsVisible() {
-    return instance()->DimensionsVisible;
+    return ParameterWorkerScope::cached(instance()->DimensionsVisible, "ViewParams::getDimensionsVisible");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10571,7 +10571,7 @@ const char *ViewParams::docDimensions3dVisible() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getDimensions3dVisible() {
-    return instance()->Dimensions3dVisible;
+    return ParameterWorkerScope::cached(instance()->Dimensions3dVisible, "ViewParams::getDimensions3dVisible");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10601,7 +10601,7 @@ const char *ViewParams::docDimensionsDeltaVisible() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ViewParams::getDimensionsDeltaVisible() {
-    return instance()->DimensionsDeltaVisible;
+    return ParameterWorkerScope::cached(instance()->DimensionsDeltaVisible, "ViewParams::getDimensionsDeltaVisible");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10632,7 +10632,7 @@ const char *ViewParams::docSavePicture() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & ViewParams::getSavePicture() {
-    return instance()->SavePicture;
+    return ParameterWorkerScope::cached(instance()->SavePicture, "ViewParams::getSavePicture");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10662,7 +10662,7 @@ const char *ViewParams::docHeadlightRotationX() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getHeadlightRotationX() {
-    return instance()->HeadlightRotationX;
+    return ParameterWorkerScope::cached(instance()->HeadlightRotationX, "ViewParams::getHeadlightRotationX");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10691,7 +10691,7 @@ const char *ViewParams::docHeadlightRotationY() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getHeadlightRotationY() {
-    return instance()->HeadlightRotationY;
+    return ParameterWorkerScope::cached(instance()->HeadlightRotationY, "ViewParams::getHeadlightRotationY");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10720,7 +10720,7 @@ const char *ViewParams::docHeadlightRotationZ() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getHeadlightRotationZ() {
-    return instance()->HeadlightRotationZ;
+    return ParameterWorkerScope::cached(instance()->HeadlightRotationZ, "ViewParams::getHeadlightRotationZ");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -10749,7 +10749,7 @@ const char *ViewParams::docHeadlightRotationW() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & ViewParams::getHeadlightRotationW() {
-    return instance()->HeadlightRotationW;
+    return ParameterWorkerScope::cached(instance()->HeadlightRotationW, "ViewParams::getHeadlightRotationW");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

@@ -129,7 +129,7 @@ const char *PointsParams::docUseColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PointsParams::getUseColor() {
-    return instance()->UseColor;
+    return ParameterWorkerScope::cached(instance()->UseColor, "PointsParams::getUseColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -158,7 +158,7 @@ const char *PointsParams::docCheckInvalidState() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & PointsParams::getCheckInvalidState() {
-    return instance()->CheckInvalidState;
+    return ParameterWorkerScope::cached(instance()->CheckInvalidState, "PointsParams::getCheckInvalidState");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -188,7 +188,7 @@ const char *PointsParams::docMinDistance() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & PointsParams::getMinDistance() {
-    return instance()->MinDistance;
+    return ParameterWorkerScope::cached(instance()->MinDistance, "PointsParams::getMinDistance");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

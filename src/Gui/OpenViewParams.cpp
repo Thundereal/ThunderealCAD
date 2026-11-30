@@ -156,7 +156,7 @@ const char *OpenViewParams::docDocumentTarget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & OpenViewParams::getDocumentTarget() {
-    return instance()->DocumentTarget;
+    return ParameterWorkerScope::cached(instance()->DocumentTarget, "OpenViewParams::getDocumentTarget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -185,7 +185,7 @@ const char *OpenViewParams::docDocViewTarget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & OpenViewParams::getDocViewTarget() {
-    return instance()->DocViewTarget;
+    return ParameterWorkerScope::cached(instance()->DocViewTarget, "OpenViewParams::getDocViewTarget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -214,7 +214,7 @@ const char *OpenViewParams::docUtilityTarget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & OpenViewParams::getUtilityTarget() {
-    return instance()->UtilityTarget;
+    return ParameterWorkerScope::cached(instance()->UtilityTarget, "OpenViewParams::getUtilityTarget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -242,7 +242,7 @@ const char *OpenViewParams::docSplitDirection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & OpenViewParams::getSplitDirection() {
-    return instance()->SplitDirection;
+    return ParameterWorkerScope::cached(instance()->SplitDirection, "OpenViewParams::getSplitDirection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -274,7 +274,7 @@ const char *OpenViewParams::docMinimumCellSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & OpenViewParams::getMinimumCellSize() {
-    return instance()->MinimumCellSize;
+    return ParameterWorkerScope::cached(instance()->MinimumCellSize, "OpenViewParams::getMinimumCellSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

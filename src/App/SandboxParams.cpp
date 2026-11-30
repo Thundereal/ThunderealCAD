@@ -271,7 +271,7 @@ const char *SandboxParams::docEvaluate() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SandboxParams::getEvaluate() {
-    return instance()->Evaluate;
+    return ParameterWorkerScope::cached(instance()->Evaluate, "SandboxParams::getEvaluate");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -301,7 +301,7 @@ const char *SandboxParams::docRuntime() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SandboxParams::getRuntime() {
-    return instance()->Runtime;
+    return ParameterWorkerScope::cached(instance()->Runtime, "SandboxParams::getRuntime");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -330,7 +330,7 @@ const char *SandboxParams::docBudgetMs() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SandboxParams::getBudgetMs() {
-    return instance()->BudgetMs;
+    return ParameterWorkerScope::cached(instance()->BudgetMs, "SandboxParams::getBudgetMs");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -360,7 +360,7 @@ const char *SandboxParams::docGraceMs() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SandboxParams::getGraceMs() {
-    return instance()->GraceMs;
+    return ParameterWorkerScope::cached(instance()->GraceMs, "SandboxParams::getGraceMs");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -390,7 +390,7 @@ const char *SandboxParams::docMemoryMB() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SandboxParams::getMemoryMB() {
-    return instance()->MemoryMB;
+    return ParameterWorkerScope::cached(instance()->MemoryMB, "SandboxParams::getMemoryMB");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -420,7 +420,7 @@ const char *SandboxParams::docEngineHeapMB() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SandboxParams::getEngineHeapMB() {
-    return instance()->EngineHeapMB;
+    return ParameterWorkerScope::cached(instance()->EngineHeapMB, "SandboxParams::getEngineHeapMB");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -450,7 +450,7 @@ const char *SandboxParams::docImagePath() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SandboxParams::getImagePath() {
-    return instance()->ImagePath;
+    return ParameterWorkerScope::cached(instance()->ImagePath, "SandboxParams::getImagePath");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -480,7 +480,7 @@ const char *SandboxParams::docStdlibPath() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SandboxParams::getStdlibPath() {
-    return instance()->StdlibPath;
+    return ParameterWorkerScope::cached(instance()->StdlibPath, "SandboxParams::getStdlibPath");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -511,7 +511,7 @@ const char *SandboxParams::docPyodideDir() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SandboxParams::getPyodideDir() {
-    return instance()->PyodideDir;
+    return ParameterWorkerScope::cached(instance()->PyodideDir, "SandboxParams::getPyodideDir");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -541,7 +541,7 @@ const char *SandboxParams::docPyodideWheel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SandboxParams::getPyodideWheel() {
-    return instance()->PyodideWheel;
+    return ParameterWorkerScope::cached(instance()->PyodideWheel, "SandboxParams::getPyodideWheel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -571,7 +571,7 @@ const char *SandboxParams::docPyodideUserDir() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SandboxParams::getPyodideUserDir() {
-    return instance()->PyodideUserDir;
+    return ParameterWorkerScope::cached(instance()->PyodideUserDir, "SandboxParams::getPyodideUserDir");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -601,7 +601,7 @@ const char *SandboxParams::docPyodidePackages() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SandboxParams::getPyodidePackages() {
-    return instance()->PyodidePackages;
+    return ParameterWorkerScope::cached(instance()->PyodidePackages, "SandboxParams::getPyodidePackages");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -632,7 +632,7 @@ const char *SandboxParams::docPyodideUnpinned() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SandboxParams::getPyodideUnpinned() {
-    return instance()->PyodideUnpinned;
+    return ParameterWorkerScope::cached(instance()->PyodideUnpinned, "SandboxParams::getPyodideUnpinned");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -663,7 +663,7 @@ const char *SandboxParams::docEnforce() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SandboxParams::getEnforce() {
-    return instance()->Enforce;
+    return ParameterWorkerScope::cached(instance()->Enforce, "SandboxParams::getEnforce");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

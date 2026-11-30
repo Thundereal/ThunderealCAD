@@ -382,7 +382,7 @@ const char *MeshParams::docAsymptoteWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MeshParams::getAsymptoteWidth() {
-    return instance()->AsymptoteWidth;
+    return ParameterWorkerScope::cached(instance()->AsymptoteWidth, "MeshParams::getAsymptoteWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -412,7 +412,7 @@ const char *MeshParams::docAsymptoteHeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MeshParams::getAsymptoteHeight() {
-    return instance()->AsymptoteHeight;
+    return ParameterWorkerScope::cached(instance()->AsymptoteHeight, "MeshParams::getAsymptoteHeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -441,7 +441,7 @@ const char *MeshParams::docDefaultShapeType() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MeshParams::getDefaultShapeType() {
-    return instance()->DefaultShapeType;
+    return ParameterWorkerScope::cached(instance()->DefaultShapeType, "MeshParams::getDefaultShapeType");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -470,7 +470,7 @@ const char *MeshParams::docMeshColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & MeshParams::getMeshColor() {
-    return instance()->MeshColor;
+    return ParameterWorkerScope::cached(instance()->MeshColor, "MeshParams::getMeshColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -499,7 +499,7 @@ const char *MeshParams::docLineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & MeshParams::getLineColor() {
-    return instance()->LineColor;
+    return ParameterWorkerScope::cached(instance()->LineColor, "MeshParams::getLineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -527,7 +527,7 @@ const char *MeshParams::docMeshTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MeshParams::getMeshTransparency() {
-    return instance()->MeshTransparency;
+    return ParameterWorkerScope::cached(instance()->MeshTransparency, "MeshParams::getMeshTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -555,7 +555,7 @@ const char *MeshParams::docLineTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MeshParams::getLineTransparency() {
-    return instance()->LineTransparency;
+    return ParameterWorkerScope::cached(instance()->LineTransparency, "MeshParams::getLineTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -585,7 +585,7 @@ const char *MeshParams::docTwoSideRendering() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MeshParams::getTwoSideRendering() {
-    return instance()->TwoSideRendering;
+    return ParameterWorkerScope::cached(instance()->TwoSideRendering, "MeshParams::getTwoSideRendering");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -615,7 +615,7 @@ const char *MeshParams::docVertexPerNormals() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MeshParams::getVertexPerNormals() {
-    return instance()->VertexPerNormals;
+    return ParameterWorkerScope::cached(instance()->VertexPerNormals, "MeshParams::getVertexPerNormals");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -645,7 +645,7 @@ const char *MeshParams::docCreaseAngle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MeshParams::getCreaseAngle() {
-    return instance()->CreaseAngle;
+    return ParameterWorkerScope::cached(instance()->CreaseAngle, "MeshParams::getCreaseAngle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -674,7 +674,7 @@ const char *MeshParams::docDisplayAliasFormatString() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MeshParams::getDisplayAliasFormatString() {
-    return instance()->DisplayAliasFormatString;
+    return ParameterWorkerScope::cached(instance()->DisplayAliasFormatString, "MeshParams::getDisplayAliasFormatString");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -703,7 +703,7 @@ const char *MeshParams::docShowBoundingBox() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MeshParams::getShowBoundingBox() {
-    return instance()->ShowBoundingBox;
+    return ParameterWorkerScope::cached(instance()->ShowBoundingBox, "MeshParams::getShowBoundingBox");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -733,7 +733,7 @@ const char *MeshParams::docMaxDeviationExport() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MeshParams::getMaxDeviationExport() {
-    return instance()->MaxDeviationExport;
+    return ParameterWorkerScope::cached(instance()->MaxDeviationExport, "MeshParams::getMaxDeviationExport");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -763,7 +763,7 @@ const char *MeshParams::docRenderTriangleLimit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MeshParams::getRenderTriangleLimit() {
-    return instance()->RenderTriangleLimit;
+    return ParameterWorkerScope::cached(instance()->RenderTriangleLimit, "MeshParams::getRenderTriangleLimit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -792,7 +792,7 @@ const char *MeshParams::docCheckNonManifoldPoints() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MeshParams::getCheckNonManifoldPoints() {
-    return instance()->CheckNonManifoldPoints;
+    return ParameterWorkerScope::cached(instance()->CheckNonManifoldPoints, "MeshParams::getCheckNonManifoldPoints");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -821,7 +821,7 @@ const char *MeshParams::docEnableFoldsCheck() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MeshParams::getEnableFoldsCheck() {
-    return instance()->EnableFoldsCheck;
+    return ParameterWorkerScope::cached(instance()->EnableFoldsCheck, "MeshParams::getEnableFoldsCheck");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -850,7 +850,7 @@ const char *MeshParams::docStrictlyDegenerated() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MeshParams::getStrictlyDegenerated() {
-    return instance()->StrictlyDegenerated;
+    return ParameterWorkerScope::cached(instance()->StrictlyDegenerated, "MeshParams::getStrictlyDegenerated");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -879,7 +879,7 @@ const char *MeshParams::docSubElementSelection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MeshParams::getSubElementSelection() {
-    return instance()->SubElementSelection;
+    return ParameterWorkerScope::cached(instance()->SubElementSelection, "MeshParams::getSubElementSelection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -908,7 +908,7 @@ const char *MeshParams::docExportAmfCompressed() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MeshParams::getExportAmfCompressed() {
-    return instance()->ExportAmfCompressed;
+    return ParameterWorkerScope::cached(instance()->ExportAmfCompressed, "MeshParams::getExportAmfCompressed");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -937,7 +937,7 @@ const char *MeshParams::docExport3mfModel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MeshParams::getExport3mfModel() {
-    return instance()->Export3mfModel;
+    return ParameterWorkerScope::cached(instance()->Export3mfModel, "MeshParams::getExport3mfModel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -967,7 +967,7 @@ const char *MeshParams::docFillHoleLevel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MeshParams::getFillHoleLevel() {
-    return instance()->FillHoleLevel;
+    return ParameterWorkerScope::cached(instance()->FillHoleLevel, "MeshParams::getFillHoleLevel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -996,7 +996,7 @@ const char *MeshParams::docMeshingLinearDeflection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MeshParams::getMeshingLinearDeflection() {
-    return instance()->MeshingLinearDeflection;
+    return ParameterWorkerScope::cached(instance()->MeshingLinearDeflection, "MeshParams::getMeshingLinearDeflection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1026,7 +1026,7 @@ const char *MeshParams::docMeshingAngularDeflection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & MeshParams::getMeshingAngularDeflection() {
-    return instance()->MeshingAngularDeflection;
+    return ParameterWorkerScope::cached(instance()->MeshingAngularDeflection, "MeshParams::getMeshingAngularDeflection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1056,7 +1056,7 @@ const char *MeshParams::docMeshingRelativeLinearDeflection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MeshParams::getMeshingRelativeLinearDeflection() {
-    return instance()->MeshingRelativeLinearDeflection;
+    return ParameterWorkerScope::cached(instance()->MeshingRelativeLinearDeflection, "MeshParams::getMeshingRelativeLinearDeflection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

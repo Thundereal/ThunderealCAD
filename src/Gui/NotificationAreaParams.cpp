@@ -240,7 +240,7 @@ const char *NotificationAreaParams::docNotificationAreaEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NotificationAreaParams::getNotificationAreaEnabled() {
-    return instance()->NotificationAreaEnabled;
+    return ParameterWorkerScope::cached(instance()->NotificationAreaEnabled, "NotificationAreaParams::getNotificationAreaEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -270,7 +270,7 @@ const char *NotificationAreaParams::docNonIntrusiveNotificationsEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NotificationAreaParams::getNonIntrusiveNotificationsEnabled() {
-    return instance()->NonIntrusiveNotificationsEnabled;
+    return ParameterWorkerScope::cached(instance()->NonIntrusiveNotificationsEnabled, "NotificationAreaParams::getNonIntrusiveNotificationsEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -299,7 +299,7 @@ const char *NotificationAreaParams::docNotificationTime() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NotificationAreaParams::getNotificationTime() {
-    return instance()->NotificationTime;
+    return ParameterWorkerScope::cached(instance()->NotificationTime, "NotificationAreaParams::getNotificationTime");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -328,7 +328,7 @@ const char *NotificationAreaParams::docMaxOpenNotifications() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NotificationAreaParams::getMaxOpenNotifications() {
-    return instance()->MaxOpenNotifications;
+    return ParameterWorkerScope::cached(instance()->MaxOpenNotifications, "NotificationAreaParams::getMaxOpenNotifications");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -356,7 +356,7 @@ const char *NotificationAreaParams::docNotificiationWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NotificationAreaParams::getNotificiationWidth() {
-    return instance()->NotificiationWidth;
+    return ParameterWorkerScope::cached(instance()->NotificiationWidth, "NotificationAreaParams::getNotificiationWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -385,7 +385,7 @@ const char *NotificationAreaParams::docHideNonIntrusiveNotificationsWhenWindowDe
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NotificationAreaParams::getHideNonIntrusiveNotificationsWhenWindowDeactivated() {
-    return instance()->HideNonIntrusiveNotificationsWhenWindowDeactivated;
+    return ParameterWorkerScope::cached(instance()->HideNonIntrusiveNotificationsWhenWindowDeactivated, "NotificationAreaParams::getHideNonIntrusiveNotificationsWhenWindowDeactivated");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -414,7 +414,7 @@ const char *NotificationAreaParams::docPreventNonIntrusiveNotificationsWhenWindo
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NotificationAreaParams::getPreventNonIntrusiveNotificationsWhenWindowNotActive() {
-    return instance()->PreventNonIntrusiveNotificationsWhenWindowNotActive;
+    return ParameterWorkerScope::cached(instance()->PreventNonIntrusiveNotificationsWhenWindowNotActive, "NotificationAreaParams::getPreventNonIntrusiveNotificationsWhenWindowNotActive");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -443,7 +443,7 @@ const char *NotificationAreaParams::docMaxWidgetMessages() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NotificationAreaParams::getMaxWidgetMessages() {
-    return instance()->MaxWidgetMessages;
+    return ParameterWorkerScope::cached(instance()->MaxWidgetMessages, "NotificationAreaParams::getMaxWidgetMessages");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -472,7 +472,7 @@ const char *NotificationAreaParams::docAutoRemoveUserNotifications() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NotificationAreaParams::getAutoRemoveUserNotifications() {
-    return instance()->AutoRemoveUserNotifications;
+    return ParameterWorkerScope::cached(instance()->AutoRemoveUserNotifications, "NotificationAreaParams::getAutoRemoveUserNotifications");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -500,7 +500,7 @@ const char *NotificationAreaParams::docDeveloperErrorSubscriptionEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NotificationAreaParams::getDeveloperErrorSubscriptionEnabled() {
-    return instance()->DeveloperErrorSubscriptionEnabled;
+    return ParameterWorkerScope::cached(instance()->DeveloperErrorSubscriptionEnabled, "NotificationAreaParams::getDeveloperErrorSubscriptionEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -528,7 +528,7 @@ const char *NotificationAreaParams::docDeveloperWarningSubscriptionEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NotificationAreaParams::getDeveloperWarningSubscriptionEnabled() {
-    return instance()->DeveloperWarningSubscriptionEnabled;
+    return ParameterWorkerScope::cached(instance()->DeveloperWarningSubscriptionEnabled, "NotificationAreaParams::getDeveloperWarningSubscriptionEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

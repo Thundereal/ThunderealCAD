@@ -2022,7 +2022,7 @@ const char *SketcherParams::docAutoRecompute() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getAutoRecompute() {
-    return instance()->AutoRecompute;
+    return ParameterWorkerScope::cached(instance()->AutoRecompute, "SketcherParams::getAutoRecompute");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2051,7 +2051,7 @@ const char *SketcherParams::docAutoRemoveRedundants() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getAutoRemoveRedundants() {
-    return instance()->AutoRemoveRedundants;
+    return ParameterWorkerScope::cached(instance()->AutoRemoveRedundants, "SketcherParams::getAutoRemoveRedundants");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2080,7 +2080,7 @@ const char *SketcherParams::docContinuousCreationMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getContinuousCreationMode() {
-    return instance()->ContinuousCreationMode;
+    return ParameterWorkerScope::cached(instance()->ContinuousCreationMode, "SketcherParams::getContinuousCreationMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2109,7 +2109,7 @@ const char *SketcherParams::docContinuousConstraintMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getContinuousConstraintMode() {
-    return instance()->ContinuousConstraintMode;
+    return ParameterWorkerScope::cached(instance()->ContinuousConstraintMode, "SketcherParams::getContinuousConstraintMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2138,7 +2138,7 @@ const char *SketcherParams::docShowDialogOnDistanceConstraint() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getShowDialogOnDistanceConstraint() {
-    return instance()->ShowDialogOnDistanceConstraint;
+    return ParameterWorkerScope::cached(instance()->ShowDialogOnDistanceConstraint, "SketcherParams::getShowDialogOnDistanceConstraint");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2167,7 +2167,7 @@ const char *SketcherParams::docRadiusDiameterConstraintDisplayBaseAngle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & SketcherParams::getRadiusDiameterConstraintDisplayBaseAngle() {
-    return instance()->RadiusDiameterConstraintDisplayBaseAngle;
+    return ParameterWorkerScope::cached(instance()->RadiusDiameterConstraintDisplayBaseAngle, "SketcherParams::getRadiusDiameterConstraintDisplayBaseAngle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2196,7 +2196,7 @@ const char *SketcherParams::docRadiusDiameterConstraintDisplayAngleRandomness() 
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & SketcherParams::getRadiusDiameterConstraintDisplayAngleRandomness() {
-    return instance()->RadiusDiameterConstraintDisplayAngleRandomness;
+    return ParameterWorkerScope::cached(instance()->RadiusDiameterConstraintDisplayAngleRandomness, "SketcherParams::getRadiusDiameterConstraintDisplayAngleRandomness");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2226,7 +2226,7 @@ const char *SketcherParams::docGeometryHistoryLevel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getGeometryHistoryLevel() {
-    return instance()->GeometryHistoryLevel;
+    return ParameterWorkerScope::cached(instance()->GeometryHistoryLevel, "SketcherParams::getGeometryHistoryLevel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2255,7 +2255,7 @@ const char *SketcherParams::docArcFitTolerance() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & SketcherParams::getArcFitTolerance() {
-    return instance()->ArcFitTolerance;
+    return ParameterWorkerScope::cached(instance()->ArcFitTolerance, "SketcherParams::getArcFitTolerance");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2284,7 +2284,7 @@ const char *SketcherParams::docExternalBSplineMaxDegree() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getExternalBSplineMaxDegree() {
-    return instance()->ExternalBSplineMaxDegree;
+    return ParameterWorkerScope::cached(instance()->ExternalBSplineMaxDegree, "SketcherParams::getExternalBSplineMaxDegree");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2313,7 +2313,7 @@ const char *SketcherParams::docExternalBSplineTolerance() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & SketcherParams::getExternalBSplineTolerance() {
-    return instance()->ExternalBSplineTolerance;
+    return ParameterWorkerScope::cached(instance()->ExternalBSplineTolerance, "SketcherParams::getExternalBSplineTolerance");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2343,7 +2343,7 @@ const char *SketcherParams::docMakeInternals() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getMakeInternals() {
-    return instance()->MakeInternals;
+    return ParameterWorkerScope::cached(instance()->MakeInternals, "SketcherParams::getMakeInternals");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2372,7 +2372,7 @@ const char *SketcherParams::docLeaveSketchWithEscape() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getLeaveSketchWithEscape() {
-    return instance()->LeaveSketchWithEscape;
+    return ParameterWorkerScope::cached(instance()->LeaveSketchWithEscape, "SketcherParams::getLeaveSketchWithEscape");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2401,7 +2401,7 @@ const char *SketcherParams::docShowSolverAdvancedWidget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getShowSolverAdvancedWidget() {
-    return instance()->ShowSolverAdvancedWidget;
+    return ParameterWorkerScope::cached(instance()->ShowSolverAdvancedWidget, "SketcherParams::getShowSolverAdvancedWidget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2431,7 +2431,7 @@ const char *SketcherParams::docRecalculateInitialSolutionWhileDragging() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getRecalculateInitialSolutionWhileDragging() {
-    return instance()->RecalculateInitialSolutionWhileDragging;
+    return ParameterWorkerScope::cached(instance()->RecalculateInitialSolutionWhileDragging, "SketcherParams::getRecalculateInitialSolutionWhileDragging");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2460,7 +2460,7 @@ const char *SketcherParams::docExtendedConstraintInformation() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getExtendedConstraintInformation() {
-    return instance()->ExtendedConstraintInformation;
+    return ParameterWorkerScope::cached(instance()->ExtendedConstraintInformation, "SketcherParams::getExtendedConstraintInformation");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2489,7 +2489,7 @@ const char *SketcherParams::docHideInternalAlignment() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getHideInternalAlignment() {
-    return instance()->HideInternalAlignment;
+    return ParameterWorkerScope::cached(instance()->HideInternalAlignment, "SketcherParams::getHideInternalAlignment");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2518,7 +2518,7 @@ const char *SketcherParams::docVisualisationTrackingFilter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getVisualisationTrackingFilter() {
-    return instance()->VisualisationTrackingFilter;
+    return ParameterWorkerScope::cached(instance()->VisualisationTrackingFilter, "SketcherParams::getVisualisationTrackingFilter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2548,7 +2548,7 @@ const char *SketcherParams::docHideUnits() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getHideUnits() {
-    return instance()->HideUnits;
+    return ParameterWorkerScope::cached(instance()->HideUnits, "SketcherParams::getHideUnits");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2577,7 +2577,7 @@ const char *SketcherParams::docShowDimensionalName() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getShowDimensionalName() {
-    return instance()->ShowDimensionalName;
+    return ParameterWorkerScope::cached(instance()->ShowDimensionalName, "SketcherParams::getShowDimensionalName");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2606,7 +2606,7 @@ const char *SketcherParams::docDimensionalStringFormat() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getDimensionalStringFormat() {
-    return instance()->DimensionalStringFormat;
+    return ParameterWorkerScope::cached(instance()->DimensionalStringFormat, "SketcherParams::getDimensionalStringFormat");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2635,7 +2635,7 @@ const char *SketcherParams::docShowCursorCoords() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getShowCursorCoords() {
-    return instance()->ShowCursorCoords;
+    return ParameterWorkerScope::cached(instance()->ShowCursorCoords, "SketcherParams::getShowCursorCoords");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2664,7 +2664,7 @@ const char *SketcherParams::docUseSystemDecimals() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getUseSystemDecimals() {
-    return instance()->UseSystemDecimals;
+    return ParameterWorkerScope::cached(instance()->UseSystemDecimals, "SketcherParams::getUseSystemDecimals");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2693,7 +2693,7 @@ const char *SketcherParams::docAllowFaceExternalPick() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getAllowFaceExternalPick() {
-    return instance()->AllowFaceExternalPick;
+    return ParameterWorkerScope::cached(instance()->AllowFaceExternalPick, "SketcherParams::getAllowFaceExternalPick");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2722,7 +2722,7 @@ const char *SketcherParams::docViewBottomOnEdit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getViewBottomOnEdit() {
-    return instance()->ViewBottomOnEdit;
+    return ParameterWorkerScope::cached(instance()->ViewBottomOnEdit, "SketcherParams::getViewBottomOnEdit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2751,7 +2751,7 @@ const char *SketcherParams::docAdjustCamera() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getAdjustCamera() {
-    return instance()->AdjustCamera;
+    return ParameterWorkerScope::cached(instance()->AdjustCamera, "SketcherParams::getAdjustCamera");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2780,7 +2780,7 @@ const char *SketcherParams::docFitSketchOnEdit() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getFitSketchOnEdit() {
-    return instance()->FitSketchOnEdit;
+    return ParameterWorkerScope::cached(instance()->FitSketchOnEdit, "SketcherParams::getFitSketchOnEdit");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2809,7 +2809,7 @@ const char *SketcherParams::docHideDependent() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getHideDependent() {
-    return instance()->HideDependent;
+    return ParameterWorkerScope::cached(instance()->HideDependent, "SketcherParams::getHideDependent");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2838,7 +2838,7 @@ const char *SketcherParams::docShowLinks() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getShowLinks() {
-    return instance()->ShowLinks;
+    return ParameterWorkerScope::cached(instance()->ShowLinks, "SketcherParams::getShowLinks");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2867,7 +2867,7 @@ const char *SketcherParams::docShowSupport() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getShowSupport() {
-    return instance()->ShowSupport;
+    return ParameterWorkerScope::cached(instance()->ShowSupport, "SketcherParams::getShowSupport");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2896,7 +2896,7 @@ const char *SketcherParams::docRestoreCamera() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getRestoreCamera() {
-    return instance()->RestoreCamera;
+    return ParameterWorkerScope::cached(instance()->RestoreCamera, "SketcherParams::getRestoreCamera");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2926,7 +2926,7 @@ const char *SketcherParams::docForceOrtho() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getForceOrtho() {
-    return instance()->ForceOrtho;
+    return ParameterWorkerScope::cached(instance()->ForceOrtho, "SketcherParams::getForceOrtho");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2955,7 +2955,7 @@ const char *SketcherParams::docSectionView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getSectionView() {
-    return instance()->SectionView;
+    return ParameterWorkerScope::cached(instance()->SectionView, "SketcherParams::getSectionView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -2984,7 +2984,7 @@ const char *SketcherParams::docAutoConstraints() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getAutoConstraints() {
-    return instance()->AutoConstraints;
+    return ParameterWorkerScope::cached(instance()->AutoConstraints, "SketcherParams::getAutoConstraints");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3013,7 +3013,7 @@ const char *SketcherParams::docAvoidRedundantAutoconstraints() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getAvoidRedundantAutoconstraints() {
-    return instance()->AvoidRedundantAutoconstraints;
+    return ParameterWorkerScope::cached(instance()->AvoidRedundantAutoconstraints, "SketcherParams::getAvoidRedundantAutoconstraints");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3042,7 +3042,7 @@ const char *SketcherParams::docShowOriginalColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getShowOriginalColor() {
-    return instance()->ShowOriginalColor;
+    return ParameterWorkerScope::cached(instance()->ShowOriginalColor, "SketcherParams::getShowOriginalColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3072,7 +3072,7 @@ const char *SketcherParams::docSketchAutoTransparentPick() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getSketchAutoTransparentPick() {
-    return instance()->SketchAutoTransparentPick;
+    return ParameterWorkerScope::cached(instance()->SketchAutoTransparentPick, "SketcherParams::getSketchAutoTransparentPick");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3102,7 +3102,7 @@ const char *SketcherParams::docZHeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & SketcherParams::getZHeight() {
-    return instance()->ZHeight;
+    return ParameterWorkerScope::cached(instance()->ZHeight, "SketcherParams::getZHeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3131,7 +3131,7 @@ const char *SketcherParams::docAxisTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getAxisTransparency() {
-    return instance()->AxisTransparency;
+    return ParameterWorkerScope::cached(instance()->AxisTransparency, "SketcherParams::getAxisTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3160,7 +3160,7 @@ const char *SketcherParams::docFaceColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getFaceColor() {
-    return instance()->FaceColor;
+    return ParameterWorkerScope::cached(instance()->FaceColor, "SketcherParams::getFaceColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3189,7 +3189,7 @@ const char *SketcherParams::docShowGrid() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getShowGrid() {
-    return instance()->ShowGrid;
+    return ParameterWorkerScope::cached(instance()->ShowGrid, "SketcherParams::getShowGrid");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3219,7 +3219,7 @@ const char *SketcherParams::docGridSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & SketcherParams::getGridSize() {
-    return instance()->GridSize;
+    return ParameterWorkerScope::cached(instance()->GridSize, "SketcherParams::getGridSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3247,7 +3247,7 @@ const char *SketcherParams::docGridAuto() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getGridAuto() {
-    return instance()->GridAuto;
+    return ParameterWorkerScope::cached(instance()->GridAuto, "SketcherParams::getGridAuto");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3277,7 +3277,7 @@ const char *SketcherParams::docGridSizePixelThreshold() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getGridSizePixelThreshold() {
-    return instance()->GridSizePixelThreshold;
+    return ParameterWorkerScope::cached(instance()->GridSizePixelThreshold, "SketcherParams::getGridSizePixelThreshold");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3306,7 +3306,7 @@ const char *SketcherParams::docGridNumberSubdivision() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getGridNumberSubdivision() {
-    return instance()->GridNumberSubdivision;
+    return ParameterWorkerScope::cached(instance()->GridNumberSubdivision, "SketcherParams::getGridNumberSubdivision");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3335,7 +3335,7 @@ const char *SketcherParams::docGridLinePattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getGridLinePattern() {
-    return instance()->GridLinePattern;
+    return ParameterWorkerScope::cached(instance()->GridLinePattern, "SketcherParams::getGridLinePattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3364,7 +3364,7 @@ const char *SketcherParams::docGridDivLinePattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getGridDivLinePattern() {
-    return instance()->GridDivLinePattern;
+    return ParameterWorkerScope::cached(instance()->GridDivLinePattern, "SketcherParams::getGridDivLinePattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3392,7 +3392,7 @@ const char *SketcherParams::docGridLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getGridLineWidth() {
-    return instance()->GridLineWidth;
+    return ParameterWorkerScope::cached(instance()->GridLineWidth, "SketcherParams::getGridLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3420,7 +3420,7 @@ const char *SketcherParams::docGridDivLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getGridDivLineWidth() {
-    return instance()->GridDivLineWidth;
+    return ParameterWorkerScope::cached(instance()->GridDivLineWidth, "SketcherParams::getGridDivLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3448,7 +3448,7 @@ const char *SketcherParams::docGridLineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getGridLineColor() {
-    return instance()->GridLineColor;
+    return ParameterWorkerScope::cached(instance()->GridLineColor, "SketcherParams::getGridLineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3476,7 +3476,7 @@ const char *SketcherParams::docGridDivLineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getGridDivLineColor() {
-    return instance()->GridDivLineColor;
+    return ParameterWorkerScope::cached(instance()->GridDivLineColor, "SketcherParams::getGridDivLineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3505,7 +3505,7 @@ const char *SketcherParams::docGridTransparency() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getGridTransparency() {
-    return instance()->GridTransparency;
+    return ParameterWorkerScope::cached(instance()->GridTransparency, "SketcherParams::getGridTransparency");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3535,7 +3535,7 @@ const char *SketcherParams::docTopRenderGeometryId() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getTopRenderGeometryId() {
-    return instance()->TopRenderGeometryId;
+    return ParameterWorkerScope::cached(instance()->TopRenderGeometryId, "SketcherParams::getTopRenderGeometryId");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3564,7 +3564,7 @@ const char *SketcherParams::docMidRenderGeometryId() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getMidRenderGeometryId() {
-    return instance()->MidRenderGeometryId;
+    return ParameterWorkerScope::cached(instance()->MidRenderGeometryId, "SketcherParams::getMidRenderGeometryId");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3593,7 +3593,7 @@ const char *SketcherParams::docLowRenderGeometryId() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getLowRenderGeometryId() {
-    return instance()->LowRenderGeometryId;
+    return ParameterWorkerScope::cached(instance()->LowRenderGeometryId, "SketcherParams::getLowRenderGeometryId");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3621,7 +3621,7 @@ const char *SketcherParams::docBSplineExternalVisible() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getBSplineExternalVisible() {
-    return instance()->BSplineExternalVisible;
+    return ParameterWorkerScope::cached(instance()->BSplineExternalVisible, "SketcherParams::getBSplineExternalVisible");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3650,7 +3650,7 @@ const char *SketcherParams::docEditDatumInPlace() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getEditDatumInPlace() {
-    return instance()->EditDatumInPlace;
+    return ParameterWorkerScope::cached(instance()->EditDatumInPlace, "SketcherParams::getEditDatumInPlace");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3679,7 +3679,7 @@ const char *SketcherParams::docDatumEscapeTakesBack() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getDatumEscapeTakesBack() {
-    return instance()->DatumEscapeTakesBack;
+    return ParameterWorkerScope::cached(instance()->DatumEscapeTakesBack, "SketcherParams::getDatumEscapeTakesBack");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3709,7 +3709,7 @@ const char *SketcherParams::docShowDirectionalAutoConstraintHints() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getShowDirectionalAutoConstraintHints() {
-    return instance()->ShowDirectionalAutoConstraintHints;
+    return ParameterWorkerScope::cached(instance()->ShowDirectionalAutoConstraintHints, "SketcherParams::getShowDirectionalAutoConstraintHints");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3738,7 +3738,7 @@ const char *SketcherParams::docDragAutoConstraintDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getDragAutoConstraintDelay() {
-    return instance()->DragAutoConstraintDelay;
+    return ParameterWorkerScope::cached(instance()->DragAutoConstraintDelay, "SketcherParams::getDragAutoConstraintDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3768,7 +3768,7 @@ const char *SketcherParams::docNotifyConstraintSubstitutions() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getNotifyConstraintSubstitutions() {
-    return instance()->NotifyConstraintSubstitutions;
+    return ParameterWorkerScope::cached(instance()->NotifyConstraintSubstitutions, "SketcherParams::getNotifyConstraintSubstitutions");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3797,7 +3797,7 @@ const char *SketcherParams::docEdgeWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getEdgeWidth() {
-    return instance()->EdgeWidth;
+    return ParameterWorkerScope::cached(instance()->EdgeWidth, "SketcherParams::getEdgeWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3826,7 +3826,7 @@ const char *SketcherParams::docEdgePattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getEdgePattern() {
-    return instance()->EdgePattern;
+    return ParameterWorkerScope::cached(instance()->EdgePattern, "SketcherParams::getEdgePattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3854,7 +3854,7 @@ const char *SketcherParams::docConstructionWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getConstructionWidth() {
-    return instance()->ConstructionWidth;
+    return ParameterWorkerScope::cached(instance()->ConstructionWidth, "SketcherParams::getConstructionWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3882,7 +3882,7 @@ const char *SketcherParams::docConstructionPattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getConstructionPattern() {
-    return instance()->ConstructionPattern;
+    return ParameterWorkerScope::cached(instance()->ConstructionPattern, "SketcherParams::getConstructionPattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3910,7 +3910,7 @@ const char *SketcherParams::docInternalWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getInternalWidth() {
-    return instance()->InternalWidth;
+    return ParameterWorkerScope::cached(instance()->InternalWidth, "SketcherParams::getInternalWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3938,7 +3938,7 @@ const char *SketcherParams::docInternalPattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getInternalPattern() {
-    return instance()->InternalPattern;
+    return ParameterWorkerScope::cached(instance()->InternalPattern, "SketcherParams::getInternalPattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3966,7 +3966,7 @@ const char *SketcherParams::docExternalWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getExternalWidth() {
-    return instance()->ExternalWidth;
+    return ParameterWorkerScope::cached(instance()->ExternalWidth, "SketcherParams::getExternalWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -3994,7 +3994,7 @@ const char *SketcherParams::docExternalPattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getExternalPattern() {
-    return instance()->ExternalPattern;
+    return ParameterWorkerScope::cached(instance()->ExternalPattern, "SketcherParams::getExternalPattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4022,7 +4022,7 @@ const char *SketcherParams::docExternalDefiningWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getExternalDefiningWidth() {
-    return instance()->ExternalDefiningWidth;
+    return ParameterWorkerScope::cached(instance()->ExternalDefiningWidth, "SketcherParams::getExternalDefiningWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4050,7 +4050,7 @@ const char *SketcherParams::docExternalDefiningPattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getExternalDefiningPattern() {
-    return instance()->ExternalDefiningPattern;
+    return ParameterWorkerScope::cached(instance()->ExternalDefiningPattern, "SketcherParams::getExternalDefiningPattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4079,7 +4079,7 @@ const char *SketcherParams::docInformationWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getInformationWidth() {
-    return instance()->InformationWidth;
+    return ParameterWorkerScope::cached(instance()->InformationWidth, "SketcherParams::getInformationWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4107,7 +4107,7 @@ const char *SketcherParams::docInformationPattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getInformationPattern() {
-    return instance()->InformationPattern;
+    return ParameterWorkerScope::cached(instance()->InformationPattern, "SketcherParams::getInformationPattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4135,7 +4135,7 @@ const char *SketcherParams::docDimensionalConstraintLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getDimensionalConstraintLineWidth() {
-    return instance()->DimensionalConstraintLineWidth;
+    return ParameterWorkerScope::cached(instance()->DimensionalConstraintLineWidth, "SketcherParams::getDimensionalConstraintLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4163,7 +4163,7 @@ const char *SketcherParams::docDimensionalConstraintLinePattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getDimensionalConstraintLinePattern() {
-    return instance()->DimensionalConstraintLinePattern;
+    return ParameterWorkerScope::cached(instance()->DimensionalConstraintLinePattern, "SketcherParams::getDimensionalConstraintLinePattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4191,7 +4191,7 @@ const char *SketcherParams::docAxisLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getAxisLineWidth() {
-    return instance()->AxisLineWidth;
+    return ParameterWorkerScope::cached(instance()->AxisLineWidth, "SketcherParams::getAxisLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4219,7 +4219,7 @@ const char *SketcherParams::docAxisLinePattern() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getAxisLinePattern() {
-    return instance()->AxisLinePattern;
+    return ParameterWorkerScope::cached(instance()->AxisLinePattern, "SketcherParams::getAxisLinePattern");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4250,7 +4250,7 @@ const char *SketcherParams::docSingleDimensioningTool() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getSingleDimensioningTool() {
-    return instance()->SingleDimensioningTool;
+    return ParameterWorkerScope::cached(instance()->SingleDimensioningTool, "SketcherParams::getSingleDimensioningTool");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4279,7 +4279,7 @@ const char *SketcherParams::docSeparatedDimensioningTools() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getSeparatedDimensioningTools() {
-    return instance()->SeparatedDimensioningTools;
+    return ParameterWorkerScope::cached(instance()->SeparatedDimensioningTools, "SketcherParams::getSeparatedDimensioningTools");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4308,7 +4308,7 @@ const char *SketcherParams::docDimensioningDiameter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getDimensioningDiameter() {
-    return instance()->DimensioningDiameter;
+    return ParameterWorkerScope::cached(instance()->DimensioningDiameter, "SketcherParams::getDimensioningDiameter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4337,7 +4337,7 @@ const char *SketcherParams::docDimensioningRadius() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getDimensioningRadius() {
-    return instance()->DimensioningRadius;
+    return ParameterWorkerScope::cached(instance()->DimensioningRadius, "SketcherParams::getDimensioningRadius");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4367,7 +4367,7 @@ const char *SketcherParams::docAutoScaleMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getAutoScaleMode() {
-    return instance()->AutoScaleMode;
+    return ParameterWorkerScope::cached(instance()->AutoScaleMode, "SketcherParams::getAutoScaleMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4397,7 +4397,7 @@ const char *SketcherParams::docOnViewParameterVisibility() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getOnViewParameterVisibility() {
-    return instance()->OnViewParameterVisibility;
+    return ParameterWorkerScope::cached(instance()->OnViewParameterVisibility, "SketcherParams::getOnViewParameterVisibility");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4427,7 +4427,7 @@ const char *SketcherParams::docUnifiedCoincident() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getUnifiedCoincident() {
-    return instance()->UnifiedCoincident;
+    return ParameterWorkerScope::cached(instance()->UnifiedCoincident, "SketcherParams::getUnifiedCoincident");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4456,7 +4456,7 @@ const char *SketcherParams::docAutoHorVer() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getAutoHorVer() {
-    return instance()->AutoHorVer;
+    return ParameterWorkerScope::cached(instance()->AutoHorVer, "SketcherParams::getAutoHorVer");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4485,7 +4485,7 @@ const char *SketcherParams::docUnifiedLineCommands() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getUnifiedLineCommands() {
-    return instance()->UnifiedLineCommands;
+    return ParameterWorkerScope::cached(instance()->UnifiedLineCommands, "SketcherParams::getUnifiedLineCommands");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4514,7 +4514,7 @@ const char *SketcherParams::docSnap() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getSnap() {
-    return instance()->Snap;
+    return ParameterWorkerScope::cached(instance()->Snap, "SketcherParams::getSnap");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4543,7 +4543,7 @@ const char *SketcherParams::docSnapToObjects() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getSnapToObjects() {
-    return instance()->SnapToObjects;
+    return ParameterWorkerScope::cached(instance()->SnapToObjects, "SketcherParams::getSnapToObjects");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4572,7 +4572,7 @@ const char *SketcherParams::docSnapToGrid() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getSnapToGrid() {
-    return instance()->SnapToGrid;
+    return ParameterWorkerScope::cached(instance()->SnapToGrid, "SketcherParams::getSnapToGrid");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4602,7 +4602,7 @@ const char *SketcherParams::docSnapAngle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & SketcherParams::getSnapAngle() {
-    return instance()->SnapAngle;
+    return ParameterWorkerScope::cached(instance()->SnapAngle, "SketcherParams::getSnapAngle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4631,7 +4631,7 @@ const char *SketcherParams::docElementIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getElementIconSize() {
-    return instance()->ElementIconSize;
+    return ParameterWorkerScope::cached(instance()->ElementIconSize, "SketcherParams::getElementIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4660,7 +4660,7 @@ const char *SketcherParams::docEditSketcherFontName() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getEditSketcherFontName() {
-    return instance()->EditSketcherFontName;
+    return ParameterWorkerScope::cached(instance()->EditSketcherFontName, "SketcherParams::getEditSketcherFontName");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4690,7 +4690,7 @@ const char *SketcherParams::docEditSketcherFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getEditSketcherFontSize() {
-    return instance()->EditSketcherFontSize;
+    return ParameterWorkerScope::cached(instance()->EditSketcherFontSize, "SketcherParams::getEditSketcherFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4720,7 +4720,7 @@ const char *SketcherParams::docConstraintSymbolSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getConstraintSymbolSize() {
-    return instance()->ConstraintSymbolSize;
+    return ParameterWorkerScope::cached(instance()->ConstraintSymbolSize, "SketcherParams::getConstraintSymbolSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4749,7 +4749,7 @@ const char *SketcherParams::docConstraintIconLabelsPerLine() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getConstraintIconLabelsPerLine() {
-    return instance()->ConstraintIconLabelsPerLine;
+    return ParameterWorkerScope::cached(instance()->ConstraintIconLabelsPerLine, "SketcherParams::getConstraintIconLabelsPerLine");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4778,7 +4778,7 @@ const char *SketcherParams::docConstraintIconLabelLines() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getConstraintIconLabelLines() {
-    return instance()->ConstraintIconLabelLines;
+    return ParameterWorkerScope::cached(instance()->ConstraintIconLabelLines, "SketcherParams::getConstraintIconLabelLines");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4807,7 +4807,7 @@ const char *SketcherParams::docViewScalingFactor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & SketcherParams::getViewScalingFactor() {
-    return instance()->ViewScalingFactor;
+    return ParameterWorkerScope::cached(instance()->ViewScalingFactor, "SketcherParams::getViewScalingFactor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4836,7 +4836,7 @@ const char *SketcherParams::docSegmentsPerGeometry() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getSegmentsPerGeometry() {
-    return instance()->SegmentsPerGeometry;
+    return ParameterWorkerScope::cached(instance()->SegmentsPerGeometry, "SketcherParams::getSegmentsPerGeometry");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4865,7 +4865,7 @@ const char *SketcherParams::docCursorTextColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getCursorTextColor() {
-    return instance()->CursorTextColor;
+    return ParameterWorkerScope::cached(instance()->CursorTextColor, "SketcherParams::getCursorTextColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4894,7 +4894,7 @@ const char *SketcherParams::docSketchEdgeColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getSketchEdgeColor() {
-    return instance()->SketchEdgeColor;
+    return ParameterWorkerScope::cached(instance()->SketchEdgeColor, "SketcherParams::getSketchEdgeColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4923,7 +4923,7 @@ const char *SketcherParams::docSketchVertexColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getSketchVertexColor() {
-    return instance()->SketchVertexColor;
+    return ParameterWorkerScope::cached(instance()->SketchVertexColor, "SketcherParams::getSketchVertexColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4951,7 +4951,7 @@ const char *SketcherParams::docEditedEdgeColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getEditedEdgeColor() {
-    return instance()->EditedEdgeColor;
+    return ParameterWorkerScope::cached(instance()->EditedEdgeColor, "SketcherParams::getEditedEdgeColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -4980,7 +4980,7 @@ const char *SketcherParams::docConstructionColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getConstructionColor() {
-    return instance()->ConstructionColor;
+    return ParameterWorkerScope::cached(instance()->ConstructionColor, "SketcherParams::getConstructionColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5009,7 +5009,7 @@ const char *SketcherParams::docInternalAlignedGeoColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getInternalAlignedGeoColor() {
-    return instance()->InternalAlignedGeoColor;
+    return ParameterWorkerScope::cached(instance()->InternalAlignedGeoColor, "SketcherParams::getInternalAlignedGeoColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5038,7 +5038,7 @@ const char *SketcherParams::docFullyConstraintElementColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getFullyConstraintElementColor() {
-    return instance()->FullyConstraintElementColor;
+    return ParameterWorkerScope::cached(instance()->FullyConstraintElementColor, "SketcherParams::getFullyConstraintElementColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5067,7 +5067,7 @@ const char *SketcherParams::docFullyConstraintConstructionElementColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getFullyConstraintConstructionElementColor() {
-    return instance()->FullyConstraintConstructionElementColor;
+    return ParameterWorkerScope::cached(instance()->FullyConstraintConstructionElementColor, "SketcherParams::getFullyConstraintConstructionElementColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5096,7 +5096,7 @@ const char *SketcherParams::docFullyConstraintInternalAlignmentColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getFullyConstraintInternalAlignmentColor() {
-    return instance()->FullyConstraintInternalAlignmentColor;
+    return ParameterWorkerScope::cached(instance()->FullyConstraintInternalAlignmentColor, "SketcherParams::getFullyConstraintInternalAlignmentColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5125,7 +5125,7 @@ const char *SketcherParams::docInvalidSketchColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getInvalidSketchColor() {
-    return instance()->InvalidSketchColor;
+    return ParameterWorkerScope::cached(instance()->InvalidSketchColor, "SketcherParams::getInvalidSketchColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5154,7 +5154,7 @@ const char *SketcherParams::docFullyConstrainedColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getFullyConstrainedColor() {
-    return instance()->FullyConstrainedColor;
+    return ParameterWorkerScope::cached(instance()->FullyConstrainedColor, "SketcherParams::getFullyConstrainedColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5183,7 +5183,7 @@ const char *SketcherParams::docConstrainedDimColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getConstrainedDimColor() {
-    return instance()->ConstrainedDimColor;
+    return ParameterWorkerScope::cached(instance()->ConstrainedDimColor, "SketcherParams::getConstrainedDimColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5211,7 +5211,7 @@ const char *SketcherParams::docConstrainedIcoColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getConstrainedIcoColor() {
-    return instance()->ConstrainedIcoColor;
+    return ParameterWorkerScope::cached(instance()->ConstrainedIcoColor, "SketcherParams::getConstrainedIcoColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5240,7 +5240,7 @@ const char *SketcherParams::docSketch3DDimColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getSketch3DDimColor() {
-    return instance()->Sketch3DDimColor;
+    return ParameterWorkerScope::cached(instance()->Sketch3DDimColor, "SketcherParams::getSketch3DDimColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5269,7 +5269,7 @@ const char *SketcherParams::docSketch3DIcoColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getSketch3DIcoColor() {
-    return instance()->Sketch3DIcoColor;
+    return ParameterWorkerScope::cached(instance()->Sketch3DIcoColor, "SketcherParams::getSketch3DIcoColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5299,7 +5299,7 @@ const char *SketcherParams::docSketch3DOutlineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getSketch3DOutlineColor() {
-    return instance()->Sketch3DOutlineColor;
+    return ParameterWorkerScope::cached(instance()->Sketch3DOutlineColor, "SketcherParams::getSketch3DOutlineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5328,7 +5328,7 @@ const char *SketcherParams::docConstrainedOutlineColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getConstrainedOutlineColor() {
-    return instance()->ConstrainedOutlineColor;
+    return ParameterWorkerScope::cached(instance()->ConstrainedOutlineColor, "SketcherParams::getConstrainedOutlineColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5357,7 +5357,7 @@ const char *SketcherParams::docSketch3DDimColorLight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getSketch3DDimColorLight() {
-    return instance()->Sketch3DDimColorLight;
+    return ParameterWorkerScope::cached(instance()->Sketch3DDimColorLight, "SketcherParams::getSketch3DDimColorLight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5386,7 +5386,7 @@ const char *SketcherParams::docSketch3DIcoColorLight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getSketch3DIcoColorLight() {
-    return instance()->Sketch3DIcoColorLight;
+    return ParameterWorkerScope::cached(instance()->Sketch3DIcoColorLight, "SketcherParams::getSketch3DIcoColorLight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5415,7 +5415,7 @@ const char *SketcherParams::docSketch3DOutlineColorLight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getSketch3DOutlineColorLight() {
-    return instance()->Sketch3DOutlineColorLight;
+    return ParameterWorkerScope::cached(instance()->Sketch3DOutlineColorLight, "SketcherParams::getSketch3DOutlineColorLight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5444,7 +5444,7 @@ const char *SketcherParams::docConstrainedDimColorLight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getConstrainedDimColorLight() {
-    return instance()->ConstrainedDimColorLight;
+    return ParameterWorkerScope::cached(instance()->ConstrainedDimColorLight, "SketcherParams::getConstrainedDimColorLight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5473,7 +5473,7 @@ const char *SketcherParams::docConstrainedIcoColorLight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getConstrainedIcoColorLight() {
-    return instance()->ConstrainedIcoColorLight;
+    return ParameterWorkerScope::cached(instance()->ConstrainedIcoColorLight, "SketcherParams::getConstrainedIcoColorLight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5503,7 +5503,7 @@ const char *SketcherParams::docConstrainedOutlineColorLight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getConstrainedOutlineColorLight() {
-    return instance()->ConstrainedOutlineColorLight;
+    return ParameterWorkerScope::cached(instance()->ConstrainedOutlineColorLight, "SketcherParams::getConstrainedOutlineColorLight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5533,7 +5533,7 @@ const char *SketcherParams::docConstraintOutlineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getConstraintOutlineWidth() {
-    return instance()->ConstraintOutlineWidth;
+    return ParameterWorkerScope::cached(instance()->ConstraintOutlineWidth, "SketcherParams::getConstraintOutlineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5562,7 +5562,7 @@ const char *SketcherParams::docNonDrivingConstrDimColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getNonDrivingConstrDimColor() {
-    return instance()->NonDrivingConstrDimColor;
+    return ParameterWorkerScope::cached(instance()->NonDrivingConstrDimColor, "SketcherParams::getNonDrivingConstrDimColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5591,7 +5591,7 @@ const char *SketcherParams::docExprBasedConstrDimColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getExprBasedConstrDimColor() {
-    return instance()->ExprBasedConstrDimColor;
+    return ParameterWorkerScope::cached(instance()->ExprBasedConstrDimColor, "SketcherParams::getExprBasedConstrDimColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5620,7 +5620,7 @@ const char *SketcherParams::docDeactivatedConstrDimColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getDeactivatedConstrDimColor() {
-    return instance()->DeactivatedConstrDimColor;
+    return ParameterWorkerScope::cached(instance()->DeactivatedConstrDimColor, "SketcherParams::getDeactivatedConstrDimColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5648,7 +5648,7 @@ const char *SketcherParams::docExternalColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getExternalColor() {
-    return instance()->ExternalColor;
+    return ParameterWorkerScope::cached(instance()->ExternalColor, "SketcherParams::getExternalColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5677,7 +5677,7 @@ const char *SketcherParams::docExternalDefiningColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getExternalDefiningColor() {
-    return instance()->ExternalDefiningColor;
+    return ParameterWorkerScope::cached(instance()->ExternalDefiningColor, "SketcherParams::getExternalDefiningColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5706,7 +5706,7 @@ const char *SketcherParams::docInformationColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getInformationColor() {
-    return instance()->InformationColor;
+    return ParameterWorkerScope::cached(instance()->InformationColor, "SketcherParams::getInformationColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5735,7 +5735,7 @@ const char *SketcherParams::docFrozenColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getFrozenColor() {
-    return instance()->FrozenColor;
+    return ParameterWorkerScope::cached(instance()->FrozenColor, "SketcherParams::getFrozenColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5764,7 +5764,7 @@ const char *SketcherParams::docDetachedColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getDetachedColor() {
-    return instance()->DetachedColor;
+    return ParameterWorkerScope::cached(instance()->DetachedColor, "SketcherParams::getDetachedColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5793,7 +5793,7 @@ const char *SketcherParams::docMissingColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & SketcherParams::getMissingColor() {
-    return instance()->MissingColor;
+    return ParameterWorkerScope::cached(instance()->MissingColor, "SketcherParams::getMissingColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5822,7 +5822,7 @@ const char *SketcherParams::docDefaultSolver() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getDefaultSolver() {
-    return instance()->DefaultSolver;
+    return ParameterWorkerScope::cached(instance()->DefaultSolver, "SketcherParams::getDefaultSolver");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5851,7 +5851,7 @@ const char *SketcherParams::docDogLegGaussStep() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getDogLegGaussStep() {
-    return instance()->DogLegGaussStep;
+    return ParameterWorkerScope::cached(instance()->DogLegGaussStep, "SketcherParams::getDogLegGaussStep");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5879,7 +5879,7 @@ const char *SketcherParams::docMaxIter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getMaxIter() {
-    return instance()->MaxIter;
+    return ParameterWorkerScope::cached(instance()->MaxIter, "SketcherParams::getMaxIter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5908,7 +5908,7 @@ const char *SketcherParams::docSketchSizeMultiplier() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getSketchSizeMultiplier() {
-    return instance()->SketchSizeMultiplier;
+    return ParameterWorkerScope::cached(instance()->SketchSizeMultiplier, "SketcherParams::getSketchSizeMultiplier");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5937,7 +5937,7 @@ const char *SketcherParams::docConvergence() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getConvergence() {
-    return instance()->Convergence;
+    return ParameterWorkerScope::cached(instance()->Convergence, "SketcherParams::getConvergence");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5965,7 +5965,7 @@ const char *SketcherParams::docQRMethod() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getQRMethod() {
-    return instance()->QRMethod;
+    return ParameterWorkerScope::cached(instance()->QRMethod, "SketcherParams::getQRMethod");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -5994,7 +5994,7 @@ const char *SketcherParams::docQRPivotThreshold() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getQRPivotThreshold() {
-    return instance()->QRPivotThreshold;
+    return ParameterWorkerScope::cached(instance()->QRPivotThreshold, "SketcherParams::getQRPivotThreshold");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6023,7 +6023,7 @@ const char *SketcherParams::docRedundantDefaultSolver() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getRedundantDefaultSolver() {
-    return instance()->RedundantDefaultSolver;
+    return ParameterWorkerScope::cached(instance()->RedundantDefaultSolver, "SketcherParams::getRedundantDefaultSolver");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6052,7 +6052,7 @@ const char *SketcherParams::docRedundantSolverMaxIterations() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getRedundantSolverMaxIterations() {
-    return instance()->RedundantSolverMaxIterations;
+    return ParameterWorkerScope::cached(instance()->RedundantSolverMaxIterations, "SketcherParams::getRedundantSolverMaxIterations");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6081,7 +6081,7 @@ const char *SketcherParams::docRedundantSketchSizeMultiplier() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getRedundantSketchSizeMultiplier() {
-    return instance()->RedundantSketchSizeMultiplier;
+    return ParameterWorkerScope::cached(instance()->RedundantSketchSizeMultiplier, "SketcherParams::getRedundantSketchSizeMultiplier");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6110,7 +6110,7 @@ const char *SketcherParams::docRedundantConvergence() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getRedundantConvergence() {
-    return instance()->RedundantConvergence;
+    return ParameterWorkerScope::cached(instance()->RedundantConvergence, "SketcherParams::getRedundantConvergence");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6139,7 +6139,7 @@ const char *SketcherParams::docDebugMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getDebugMode() {
-    return instance()->DebugMode;
+    return ParameterWorkerScope::cached(instance()->DebugMode, "SketcherParams::getDebugMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6168,7 +6168,7 @@ const char *SketcherParams::docLM_eps() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getLM_eps() {
-    return instance()->LM_eps;
+    return ParameterWorkerScope::cached(instance()->LM_eps, "SketcherParams::getLM_eps");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6197,7 +6197,7 @@ const char *SketcherParams::docLM_eps1() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getLM_eps1() {
-    return instance()->LM_eps1;
+    return ParameterWorkerScope::cached(instance()->LM_eps1, "SketcherParams::getLM_eps1");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6226,7 +6226,7 @@ const char *SketcherParams::docLM_tau() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getLM_tau() {
-    return instance()->LM_tau;
+    return ParameterWorkerScope::cached(instance()->LM_tau, "SketcherParams::getLM_tau");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6254,7 +6254,7 @@ const char *SketcherParams::docDL_tolg() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getDL_tolg() {
-    return instance()->DL_tolg;
+    return ParameterWorkerScope::cached(instance()->DL_tolg, "SketcherParams::getDL_tolg");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6282,7 +6282,7 @@ const char *SketcherParams::docDL_tolx() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getDL_tolx() {
-    return instance()->DL_tolx;
+    return ParameterWorkerScope::cached(instance()->DL_tolx, "SketcherParams::getDL_tolx");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6310,7 +6310,7 @@ const char *SketcherParams::docDL_tolf() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getDL_tolf() {
-    return instance()->DL_tolf;
+    return ParameterWorkerScope::cached(instance()->DL_tolf, "SketcherParams::getDL_tolf");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6339,7 +6339,7 @@ const char *SketcherParams::docRedundant_LM_eps() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getRedundant_LM_eps() {
-    return instance()->Redundant_LM_eps;
+    return ParameterWorkerScope::cached(instance()->Redundant_LM_eps, "SketcherParams::getRedundant_LM_eps");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6368,7 +6368,7 @@ const char *SketcherParams::docRedundant_LM_eps1() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getRedundant_LM_eps1() {
-    return instance()->Redundant_LM_eps1;
+    return ParameterWorkerScope::cached(instance()->Redundant_LM_eps1, "SketcherParams::getRedundant_LM_eps1");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6397,7 +6397,7 @@ const char *SketcherParams::docRedundant_LM_tau() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getRedundant_LM_tau() {
-    return instance()->Redundant_LM_tau;
+    return ParameterWorkerScope::cached(instance()->Redundant_LM_tau, "SketcherParams::getRedundant_LM_tau");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6426,7 +6426,7 @@ const char *SketcherParams::docRedundant_DL_tolg() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getRedundant_DL_tolg() {
-    return instance()->Redundant_DL_tolg;
+    return ParameterWorkerScope::cached(instance()->Redundant_DL_tolg, "SketcherParams::getRedundant_DL_tolg");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6455,7 +6455,7 @@ const char *SketcherParams::docRedundant_DL_tolx() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getRedundant_DL_tolx() {
-    return instance()->Redundant_DL_tolx;
+    return ParameterWorkerScope::cached(instance()->Redundant_DL_tolx, "SketcherParams::getRedundant_DL_tolx");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6484,7 +6484,7 @@ const char *SketcherParams::docRedundant_DL_tolf() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SketcherParams::getRedundant_DL_tolf() {
-    return instance()->Redundant_DL_tolf;
+    return ParameterWorkerScope::cached(instance()->Redundant_DL_tolf, "SketcherParams::getRedundant_DL_tolf");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6513,7 +6513,7 @@ const char *SketcherParams::docParameterQRKeepsColumnOrder() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getParameterQRKeepsColumnOrder() {
-    return instance()->ParameterQRKeepsColumnOrder;
+    return ParameterWorkerScope::cached(instance()->ParameterQRKeepsColumnOrder, "SketcherParams::getParameterQRKeepsColumnOrder");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6542,7 +6542,7 @@ const char *SketcherParams::docSkipUnneededConstraintQR() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getSkipUnneededConstraintQR() {
-    return instance()->SkipUnneededConstraintQR;
+    return ParameterWorkerScope::cached(instance()->SkipUnneededConstraintQR, "SketcherParams::getSkipUnneededConstraintQR");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6571,7 +6571,7 @@ const char *SketcherParams::docFillJacobianFromConstraintParams() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getFillJacobianFromConstraintParams() {
-    return instance()->FillJacobianFromConstraintParams;
+    return ParameterWorkerScope::cached(instance()->FillJacobianFromConstraintParams, "SketcherParams::getFillJacobianFromConstraintParams");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6600,7 +6600,7 @@ const char *SketcherParams::docExpandedMessagesWidget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getExpandedMessagesWidget() {
-    return instance()->ExpandedMessagesWidget;
+    return ParameterWorkerScope::cached(instance()->ExpandedMessagesWidget, "SketcherParams::getExpandedMessagesWidget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6629,7 +6629,7 @@ const char *SketcherParams::docExpandedSolverAdvancedWidget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getExpandedSolverAdvancedWidget() {
-    return instance()->ExpandedSolverAdvancedWidget;
+    return ParameterWorkerScope::cached(instance()->ExpandedSolverAdvancedWidget, "SketcherParams::getExpandedSolverAdvancedWidget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6658,7 +6658,7 @@ const char *SketcherParams::docExpandedEditControlWidget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getExpandedEditControlWidget() {
-    return instance()->ExpandedEditControlWidget;
+    return ParameterWorkerScope::cached(instance()->ExpandedEditControlWidget, "SketcherParams::getExpandedEditControlWidget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6687,7 +6687,7 @@ const char *SketcherParams::docExpandedConstraintsWidget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getExpandedConstraintsWidget() {
-    return instance()->ExpandedConstraintsWidget;
+    return ParameterWorkerScope::cached(instance()->ExpandedConstraintsWidget, "SketcherParams::getExpandedConstraintsWidget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6716,7 +6716,7 @@ const char *SketcherParams::docExpandedElementsWidget() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getExpandedElementsWidget() {
-    return instance()->ExpandedElementsWidget;
+    return ParameterWorkerScope::cached(instance()->ExpandedElementsWidget, "SketcherParams::getExpandedElementsWidget");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6746,7 +6746,7 @@ const char *SketcherParams::docDatumDialogWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getDatumDialogWidth() {
-    return instance()->DatumDialogWidth;
+    return ParameterWorkerScope::cached(instance()->DatumDialogWidth, "SketcherParams::getDatumDialogWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6777,7 +6777,7 @@ const char *SketcherParams::docConstraintExternalPick() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getConstraintExternalPick() {
-    return instance()->ConstraintExternalPick;
+    return ParameterWorkerScope::cached(instance()->ConstraintExternalPick, "SketcherParams::getConstraintExternalPick");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6806,7 +6806,7 @@ const char *SketcherParams::docConstraintFilterEnabled() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SketcherParams::getConstraintFilterEnabled() {
-    return instance()->ConstraintFilterEnabled;
+    return ParameterWorkerScope::cached(instance()->ConstraintFilterEnabled, "SketcherParams::getConstraintFilterEnabled");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -6836,7 +6836,7 @@ const char *SketcherParams::docElementFilterState() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SketcherParams::getElementFilterState() {
-    return instance()->ElementFilterState;
+    return ParameterWorkerScope::cached(instance()->ElementFilterState, "SketcherParams::getElementFilterState");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

@@ -212,7 +212,7 @@ const char *AssemblyParams::docSolveOnRecompute() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & AssemblyParams::getSolveOnRecompute() {
-    return instance()->SolveOnRecompute;
+    return ParameterWorkerScope::cached(instance()->SolveOnRecompute, "AssemblyParams::getSolveOnRecompute");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -242,7 +242,7 @@ const char *AssemblyParams::docSolveOnMove() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & AssemblyParams::getSolveOnMove() {
-    return instance()->SolveOnMove;
+    return ParameterWorkerScope::cached(instance()->SolveOnMove, "AssemblyParams::getSolveOnMove");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -273,7 +273,7 @@ const char *AssemblyParams::docDragCollision() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & AssemblyParams::getDragCollision() {
-    return instance()->DragCollision;
+    return ParameterWorkerScope::cached(instance()->DragCollision, "AssemblyParams::getDragCollision");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -303,7 +303,7 @@ const char *AssemblyParams::docDragCollisionTolerance() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & AssemblyParams::getDragCollisionTolerance() {
-    return instance()->DragCollisionTolerance;
+    return ParameterWorkerScope::cached(instance()->DragCollisionTolerance, "AssemblyParams::getDragCollisionTolerance");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -332,7 +332,7 @@ const char *AssemblyParams::docLeaveEditWithEscape() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & AssemblyParams::getLeaveEditWithEscape() {
-    return instance()->LeaveEditWithEscape;
+    return ParameterWorkerScope::cached(instance()->LeaveEditWithEscape, "AssemblyParams::getLeaveEditWithEscape");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -361,7 +361,7 @@ const char *AssemblyParams::docSwitchToWB() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & AssemblyParams::getSwitchToWB() {
-    return instance()->SwitchToWB;
+    return ParameterWorkerScope::cached(instance()->SwitchToWB, "AssemblyParams::getSwitchToWB");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -392,7 +392,7 @@ const char *AssemblyParams::docJointHighlightColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & AssemblyParams::getJointHighlightColor() {
-    return instance()->JointHighlightColor;
+    return ParameterWorkerScope::cached(instance()->JointHighlightColor, "AssemblyParams::getJointHighlightColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -422,7 +422,7 @@ const char *AssemblyParams::docSolverBackend() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & AssemblyParams::getSolverBackend() {
-    return instance()->SolverBackend;
+    return ParameterWorkerScope::cached(instance()->SolverBackend, "AssemblyParams::getSolverBackend");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -452,7 +452,7 @@ const char *AssemblyParams::docLogSolverDebug() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & AssemblyParams::getLogSolverDebug() {
-    return instance()->LogSolverDebug;
+    return ParameterWorkerScope::cached(instance()->LogSolverDebug, "AssemblyParams::getLogSolverDebug");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -482,7 +482,7 @@ const char *AssemblyParams::docBomMirroredSuffix() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & AssemblyParams::getBomMirroredSuffix() {
-    return instance()->BomMirroredSuffix;
+    return ParameterWorkerScope::cached(instance()->BomMirroredSuffix, "AssemblyParams::getBomMirroredSuffix");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

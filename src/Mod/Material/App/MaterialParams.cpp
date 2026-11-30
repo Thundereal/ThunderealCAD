@@ -441,7 +441,7 @@ const char *MaterialParams::docDefaultMaterial() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MaterialParams::getDefaultMaterial() {
-    return instance()->DefaultMaterial;
+    return ParameterWorkerScope::cached(instance()->DefaultMaterial, "MaterialParams::getDefaultMaterial");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -470,7 +470,7 @@ const char *MaterialParams::docEditorShowFavorites() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getEditorShowFavorites() {
-    return instance()->EditorShowFavorites;
+    return ParameterWorkerScope::cached(instance()->EditorShowFavorites, "MaterialParams::getEditorShowFavorites");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -499,7 +499,7 @@ const char *MaterialParams::docEditorShowRecent() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getEditorShowRecent() {
-    return instance()->EditorShowRecent;
+    return ParameterWorkerScope::cached(instance()->EditorShowRecent, "MaterialParams::getEditorShowRecent");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -528,7 +528,7 @@ const char *MaterialParams::docEditorShowEmptyFolders() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getEditorShowEmptyFolders() {
-    return instance()->EditorShowEmptyFolders;
+    return ParameterWorkerScope::cached(instance()->EditorShowEmptyFolders, "MaterialParams::getEditorShowEmptyFolders");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -557,7 +557,7 @@ const char *MaterialParams::docEditorShowEmptyLibraries() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getEditorShowEmptyLibraries() {
-    return instance()->EditorShowEmptyLibraries;
+    return ParameterWorkerScope::cached(instance()->EditorShowEmptyLibraries, "MaterialParams::getEditorShowEmptyLibraries");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -587,7 +587,7 @@ const char *MaterialParams::docEditorShowLegacy() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getEditorShowLegacy() {
-    return instance()->EditorShowLegacy;
+    return ParameterWorkerScope::cached(instance()->EditorShowLegacy, "MaterialParams::getEditorShowLegacy");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -616,7 +616,7 @@ const char *MaterialParams::docSelectorShowFavorites() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getSelectorShowFavorites() {
-    return instance()->SelectorShowFavorites;
+    return ParameterWorkerScope::cached(instance()->SelectorShowFavorites, "MaterialParams::getSelectorShowFavorites");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -646,7 +646,7 @@ const char *MaterialParams::docSelectorShowRecent() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getSelectorShowRecent() {
-    return instance()->SelectorShowRecent;
+    return ParameterWorkerScope::cached(instance()->SelectorShowRecent, "MaterialParams::getSelectorShowRecent");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -676,7 +676,7 @@ const char *MaterialParams::docSelectorShowEmptyFolders() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getSelectorShowEmptyFolders() {
-    return instance()->SelectorShowEmptyFolders;
+    return ParameterWorkerScope::cached(instance()->SelectorShowEmptyFolders, "MaterialParams::getSelectorShowEmptyFolders");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -706,7 +706,7 @@ const char *MaterialParams::docSelectorShowEmptyLibraries() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getSelectorShowEmptyLibraries() {
-    return instance()->SelectorShowEmptyLibraries;
+    return ParameterWorkerScope::cached(instance()->SelectorShowEmptyLibraries, "MaterialParams::getSelectorShowEmptyLibraries");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -736,7 +736,7 @@ const char *MaterialParams::docSelectorShowLegacy() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getSelectorShowLegacy() {
-    return instance()->SelectorShowLegacy;
+    return ParameterWorkerScope::cached(instance()->SelectorShowLegacy, "MaterialParams::getSelectorShowLegacy");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -766,7 +766,7 @@ const char *MaterialParams::docSelectorIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getSelectorIconSize() {
-    return instance()->SelectorIconSize;
+    return ParameterWorkerScope::cached(instance()->SelectorIconSize, "MaterialParams::getSelectorIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -796,7 +796,7 @@ const char *MaterialParams::docRecentMax() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getRecentMax() {
-    return instance()->RecentMax;
+    return ParameterWorkerScope::cached(instance()->RecentMax, "MaterialParams::getRecentMax");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -826,7 +826,7 @@ const char *MaterialParams::docModelsRecentMax() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getModelsRecentMax() {
-    return instance()->ModelsRecentMax;
+    return ParameterWorkerScope::cached(instance()->ModelsRecentMax, "MaterialParams::getModelsRecentMax");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -855,7 +855,7 @@ const char *MaterialParams::docUseBuiltInMaterials() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getUseBuiltInMaterials() {
-    return instance()->UseBuiltInMaterials;
+    return ParameterWorkerScope::cached(instance()->UseBuiltInMaterials, "MaterialParams::getUseBuiltInMaterials");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -884,7 +884,7 @@ const char *MaterialParams::docUseMaterialsFromWorkbenches() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getUseMaterialsFromWorkbenches() {
-    return instance()->UseMaterialsFromWorkbenches;
+    return ParameterWorkerScope::cached(instance()->UseMaterialsFromWorkbenches, "MaterialParams::getUseMaterialsFromWorkbenches");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -914,7 +914,7 @@ const char *MaterialParams::docUseMaterialsFromConfigDir() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getUseMaterialsFromConfigDir() {
-    return instance()->UseMaterialsFromConfigDir;
+    return ParameterWorkerScope::cached(instance()->UseMaterialsFromConfigDir, "MaterialParams::getUseMaterialsFromConfigDir");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -944,7 +944,7 @@ const char *MaterialParams::docUseMaterialsFromCustomDir() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getUseMaterialsFromCustomDir() {
-    return instance()->UseMaterialsFromCustomDir;
+    return ParameterWorkerScope::cached(instance()->UseMaterialsFromCustomDir, "MaterialParams::getUseMaterialsFromCustomDir");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -973,7 +973,7 @@ const char *MaterialParams::docCustomMaterialsDir() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MaterialParams::getCustomMaterialsDir() {
-    return instance()->CustomMaterialsDir;
+    return ParameterWorkerScope::cached(instance()->CustomMaterialsDir, "MaterialParams::getCustomMaterialsDir");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1002,7 +1002,7 @@ const char *MaterialParams::docUseExternal() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MaterialParams::getUseExternal() {
-    return instance()->UseExternal;
+    return ParameterWorkerScope::cached(instance()->UseExternal, "MaterialParams::getUseExternal");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1032,7 +1032,7 @@ const char *MaterialParams::docExternalInterface() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MaterialParams::getExternalInterface() {
-    return instance()->ExternalInterface;
+    return ParameterWorkerScope::cached(instance()->ExternalInterface, "MaterialParams::getExternalInterface");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1061,7 +1061,7 @@ const char *MaterialParams::docModelCacheSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getModelCacheSize() {
-    return instance()->ModelCacheSize;
+    return ParameterWorkerScope::cached(instance()->ModelCacheSize, "MaterialParams::getModelCacheSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1090,7 +1090,7 @@ const char *MaterialParams::docMaterialCacheSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getMaterialCacheSize() {
-    return instance()->MaterialCacheSize;
+    return ParameterWorkerScope::cached(instance()->MaterialCacheSize, "MaterialParams::getMaterialCacheSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1119,7 +1119,7 @@ const char *MaterialParams::docEditorWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getEditorWidth() {
-    return instance()->EditorWidth;
+    return ParameterWorkerScope::cached(instance()->EditorWidth, "MaterialParams::getEditorWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1148,7 +1148,7 @@ const char *MaterialParams::docEditorHeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getEditorHeight() {
-    return instance()->EditorHeight;
+    return ParameterWorkerScope::cached(instance()->EditorHeight, "MaterialParams::getEditorHeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1177,7 +1177,7 @@ const char *MaterialParams::docFavoritesCount() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getFavoritesCount() {
-    return instance()->FavoritesCount;
+    return ParameterWorkerScope::cached(instance()->FavoritesCount, "MaterialParams::getFavoritesCount");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1206,7 +1206,7 @@ const char *MaterialParams::docRecentCount() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getRecentCount() {
-    return instance()->RecentCount;
+    return ParameterWorkerScope::cached(instance()->RecentCount, "MaterialParams::getRecentCount");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1235,7 +1235,7 @@ const char *MaterialParams::docModelsFavoritesCount() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getModelsFavoritesCount() {
-    return instance()->ModelsFavoritesCount;
+    return ParameterWorkerScope::cached(instance()->ModelsFavoritesCount, "MaterialParams::getModelsFavoritesCount");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1264,7 +1264,7 @@ const char *MaterialParams::docModelsRecentCount() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MaterialParams::getModelsRecentCount() {
-    return instance()->ModelsRecentCount;
+    return ParameterWorkerScope::cached(instance()->ModelsRecentCount, "MaterialParams::getModelsRecentCount");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

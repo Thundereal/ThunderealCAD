@@ -590,7 +590,7 @@ const char *TreeParams::docSyncSelection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getSyncSelection() {
-    return instance()->SyncSelection;
+    return ParameterWorkerScope::cached(instance()->SyncSelection, "TreeParams::getSyncSelection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -619,7 +619,7 @@ const char *TreeParams::docCheckBoxesSelection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getCheckBoxesSelection() {
-    return instance()->CheckBoxesSelection;
+    return ParameterWorkerScope::cached(instance()->CheckBoxesSelection, "TreeParams::getCheckBoxesSelection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -648,7 +648,7 @@ const char *TreeParams::docSyncView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getSyncView() {
-    return instance()->SyncView;
+    return ParameterWorkerScope::cached(instance()->SyncView, "TreeParams::getSyncView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -677,7 +677,7 @@ const char *TreeParams::docPreSelection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getPreSelection() {
-    return instance()->PreSelection;
+    return ParameterWorkerScope::cached(instance()->PreSelection, "TreeParams::getPreSelection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -707,7 +707,7 @@ const char *TreeParams::docSyncPlacement() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getSyncPlacement() {
-    return instance()->SyncPlacement;
+    return ParameterWorkerScope::cached(instance()->SyncPlacement, "TreeParams::getSyncPlacement");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -736,7 +736,7 @@ const char *TreeParams::docRecordSelection() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getRecordSelection() {
-    return instance()->RecordSelection;
+    return ParameterWorkerScope::cached(instance()->RecordSelection, "TreeParams::getRecordSelection");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -766,7 +766,7 @@ const char *TreeParams::docDocumentMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getDocumentMode() {
-    return instance()->DocumentMode;
+    return ParameterWorkerScope::cached(instance()->DocumentMode, "TreeParams::getDocumentMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -795,7 +795,7 @@ const char *TreeParams::docStatusTimeout() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getStatusTimeout() {
-    return instance()->StatusTimeout;
+    return ParameterWorkerScope::cached(instance()->StatusTimeout, "TreeParams::getStatusTimeout");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -824,7 +824,7 @@ const char *TreeParams::docSelectionTimeout() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getSelectionTimeout() {
-    return instance()->SelectionTimeout;
+    return ParameterWorkerScope::cached(instance()->SelectionTimeout, "TreeParams::getSelectionTimeout");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -854,7 +854,7 @@ const char *TreeParams::docPreSelectionTimeout() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getPreSelectionTimeout() {
-    return instance()->PreSelectionTimeout;
+    return ParameterWorkerScope::cached(instance()->PreSelectionTimeout, "TreeParams::getPreSelectionTimeout");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -884,7 +884,7 @@ const char *TreeParams::docPreSelectionDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getPreSelectionDelay() {
-    return instance()->PreSelectionDelay;
+    return ParameterWorkerScope::cached(instance()->PreSelectionDelay, "TreeParams::getPreSelectionDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -914,7 +914,7 @@ const char *TreeParams::docPreSelectionMinDelay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getPreSelectionMinDelay() {
-    return instance()->PreSelectionMinDelay;
+    return ParameterWorkerScope::cached(instance()->PreSelectionMinDelay, "TreeParams::getPreSelectionMinDelay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -943,7 +943,7 @@ const char *TreeParams::docRecomputeOnDrop() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getRecomputeOnDrop() {
-    return instance()->RecomputeOnDrop;
+    return ParameterWorkerScope::cached(instance()->RecomputeOnDrop, "TreeParams::getRecomputeOnDrop");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -973,7 +973,7 @@ const char *TreeParams::docKeepRootOrder() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getKeepRootOrder() {
-    return instance()->KeepRootOrder;
+    return ParameterWorkerScope::cached(instance()->KeepRootOrder, "TreeParams::getKeepRootOrder");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1003,7 +1003,7 @@ const char *TreeParams::docTreeActiveAutoExpand() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getTreeActiveAutoExpand() {
-    return instance()->TreeActiveAutoExpand;
+    return ParameterWorkerScope::cached(instance()->TreeActiveAutoExpand, "TreeParams::getTreeActiveAutoExpand");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1032,7 +1032,7 @@ const char *TreeParams::docTreeActiveColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TreeParams::getTreeActiveColor() {
-    return instance()->TreeActiveColor;
+    return ParameterWorkerScope::cached(instance()->TreeActiveColor, "TreeParams::getTreeActiveColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1060,7 +1060,7 @@ const char *TreeParams::docTreeEditColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TreeParams::getTreeEditColor() {
-    return instance()->TreeEditColor;
+    return ParameterWorkerScope::cached(instance()->TreeEditColor, "TreeParams::getTreeEditColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1090,7 +1090,7 @@ const char *TreeParams::docSelectingGroupColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TreeParams::getSelectingGroupColor() {
-    return instance()->SelectingGroupColor;
+    return ParameterWorkerScope::cached(instance()->SelectingGroupColor, "TreeParams::getSelectingGroupColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1119,7 +1119,7 @@ const char *TreeParams::docTreeActiveBold() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getTreeActiveBold() {
-    return instance()->TreeActiveBold;
+    return ParameterWorkerScope::cached(instance()->TreeActiveBold, "TreeParams::getTreeActiveBold");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1148,7 +1148,7 @@ const char *TreeParams::docTreeActiveItalic() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getTreeActiveItalic() {
-    return instance()->TreeActiveItalic;
+    return ParameterWorkerScope::cached(instance()->TreeActiveItalic, "TreeParams::getTreeActiveItalic");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1177,7 +1177,7 @@ const char *TreeParams::docTreeActiveUnderlined() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getTreeActiveUnderlined() {
-    return instance()->TreeActiveUnderlined;
+    return ParameterWorkerScope::cached(instance()->TreeActiveUnderlined, "TreeParams::getTreeActiveUnderlined");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1206,7 +1206,7 @@ const char *TreeParams::docTreeActiveOverlined() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getTreeActiveOverlined() {
-    return instance()->TreeActiveOverlined;
+    return ParameterWorkerScope::cached(instance()->TreeActiveOverlined, "TreeParams::getTreeActiveOverlined");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1236,7 +1236,7 @@ const char *TreeParams::docIndentation() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getIndentation() {
-    return instance()->Indentation;
+    return ParameterWorkerScope::cached(instance()->Indentation, "TreeParams::getIndentation");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1265,7 +1265,7 @@ const char *TreeParams::docLabelExpression() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getLabelExpression() {
-    return instance()->LabelExpression;
+    return ParameterWorkerScope::cached(instance()->LabelExpression, "TreeParams::getLabelExpression");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1294,7 +1294,7 @@ const char *TreeParams::docIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getIconSize() {
-    return instance()->IconSize;
+    return ParameterWorkerScope::cached(instance()->IconSize, "TreeParams::getIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1323,7 +1323,7 @@ const char *TreeParams::docFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getFontSize() {
-    return instance()->FontSize;
+    return ParameterWorkerScope::cached(instance()->FontSize, "TreeParams::getFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1351,7 +1351,7 @@ const char *TreeParams::docItemSpacing() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getItemSpacing() {
-    return instance()->ItemSpacing;
+    return ParameterWorkerScope::cached(instance()->ItemSpacing, "TreeParams::getItemSpacing");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1382,7 +1382,7 @@ const char *TreeParams::docItemBackground() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & TreeParams::getItemBackground() {
-    return instance()->ItemBackground;
+    return ParameterWorkerScope::cached(instance()->ItemBackground, "TreeParams::getItemBackground");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1410,7 +1410,7 @@ const char *TreeParams::docItemBackgroundPadding() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getItemBackgroundPadding() {
-    return instance()->ItemBackgroundPadding;
+    return ParameterWorkerScope::cached(instance()->ItemBackgroundPadding, "TreeParams::getItemBackgroundPadding");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1438,7 +1438,7 @@ const char *TreeParams::docHideColumn() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getHideColumn() {
-    return instance()->HideColumn;
+    return ParameterWorkerScope::cached(instance()->HideColumn, "TreeParams::getHideColumn");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1467,7 +1467,7 @@ const char *TreeParams::docHideScrollBarInOverlay() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getHideScrollBarInOverlay() {
-    return instance()->HideScrollBarInOverlay;
+    return ParameterWorkerScope::cached(instance()->HideScrollBarInOverlay, "TreeParams::getHideScrollBarInOverlay");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1495,7 +1495,7 @@ const char *TreeParams::docHideHeaderView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getHideHeaderView() {
-    return instance()->HideHeaderView;
+    return ParameterWorkerScope::cached(instance()->HideHeaderView, "TreeParams::getHideHeaderView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1523,7 +1523,7 @@ const char *TreeParams::docResizableColumn() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getResizableColumn() {
-    return instance()->ResizableColumn;
+    return ParameterWorkerScope::cached(instance()->ResizableColumn, "TreeParams::getResizableColumn");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1553,7 +1553,7 @@ const char *TreeParams::docColumnSize1() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getColumnSize1() {
-    return instance()->ColumnSize1;
+    return ParameterWorkerScope::cached(instance()->ColumnSize1, "TreeParams::getColumnSize1");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1583,7 +1583,7 @@ const char *TreeParams::docColumnSize2() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & TreeParams::getColumnSize2() {
-    return instance()->ColumnSize2;
+    return ParameterWorkerScope::cached(instance()->ColumnSize2, "TreeParams::getColumnSize2");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1611,7 +1611,7 @@ const char *TreeParams::docTreeToolTipIcon() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & TreeParams::getTreeToolTipIcon() {
-    return instance()->TreeToolTipIcon;
+    return ParameterWorkerScope::cached(instance()->TreeToolTipIcon, "TreeParams::getTreeToolTipIcon");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

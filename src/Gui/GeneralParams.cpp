@@ -599,7 +599,7 @@ const char *GeneralParams::docLanguage() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getLanguage() {
-    return instance()->Language;
+    return ParameterWorkerScope::cached(instance()->Language, "GeneralParams::getLanguage");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -629,7 +629,7 @@ const char *GeneralParams::docUseLocaleFormatting() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & GeneralParams::getUseLocaleFormatting() {
-    return instance()->UseLocaleFormatting;
+    return ParameterWorkerScope::cached(instance()->UseLocaleFormatting, "GeneralParams::getUseLocaleFormatting");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -658,7 +658,7 @@ const char *GeneralParams::docSubstituteDecimalSeparator() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getSubstituteDecimalSeparator() {
-    return instance()->SubstituteDecimalSeparator;
+    return ParameterWorkerScope::cached(instance()->SubstituteDecimalSeparator, "GeneralParams::getSubstituteDecimalSeparator");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -687,7 +687,7 @@ const char *GeneralParams::docEnableCursorBlinking() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getEnableCursorBlinking() {
-    return instance()->EnableCursorBlinking;
+    return ParameterWorkerScope::cached(instance()->EnableCursorBlinking, "GeneralParams::getEnableCursorBlinking");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -716,7 +716,7 @@ const char *GeneralParams::docShowSplasher() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getShowSplasher() {
-    return instance()->ShowSplasher;
+    return ParameterWorkerScope::cached(instance()->ShowSplasher, "GeneralParams::getShowSplasher");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -745,7 +745,7 @@ const char *GeneralParams::docShowSplasherMessages() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getShowSplasherMessages() {
-    return instance()->ShowSplasherMessages;
+    return ParameterWorkerScope::cached(instance()->ShowSplasherMessages, "GeneralParams::getShowSplasherMessages");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -774,7 +774,7 @@ const char *GeneralParams::docShowVersionInTitle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getShowVersionInTitle() {
-    return instance()->ShowVersionInTitle;
+    return ParameterWorkerScope::cached(instance()->ShowVersionInTitle, "GeneralParams::getShowVersionInTitle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -804,7 +804,7 @@ const char *GeneralParams::docAutoApplyPreference() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getAutoApplyPreference() {
-    return instance()->AutoApplyPreference;
+    return ParameterWorkerScope::cached(instance()->AutoApplyPreference, "GeneralParams::getAutoApplyPreference");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -834,7 +834,7 @@ const char *GeneralParams::docSaveUserParameter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getSaveUserParameter() {
-    return instance()->SaveUserParameter;
+    return ParameterWorkerScope::cached(instance()->SaveUserParameter, "GeneralParams::getSaveUserParameter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -864,7 +864,7 @@ const char *GeneralParams::docToolbarIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & GeneralParams::getToolbarIconSize() {
-    return instance()->ToolbarIconSize;
+    return ParameterWorkerScope::cached(instance()->ToolbarIconSize, "GeneralParams::getToolbarIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -893,7 +893,7 @@ const char *GeneralParams::docWorkbenchTabIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & GeneralParams::getWorkbenchTabIconSize() {
-    return instance()->WorkbenchTabIconSize;
+    return ParameterWorkerScope::cached(instance()->WorkbenchTabIconSize, "GeneralParams::getWorkbenchTabIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -922,7 +922,7 @@ const char *GeneralParams::docWorkbenchComboIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & GeneralParams::getWorkbenchComboIconSize() {
-    return instance()->WorkbenchComboIconSize;
+    return ParameterWorkerScope::cached(instance()->WorkbenchComboIconSize, "GeneralParams::getWorkbenchComboIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -951,7 +951,7 @@ const char *GeneralParams::docStatusBarIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & GeneralParams::getStatusBarIconSize() {
-    return instance()->StatusBarIconSize;
+    return ParameterWorkerScope::cached(instance()->StatusBarIconSize, "GeneralParams::getStatusBarIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -981,7 +981,7 @@ const char *GeneralParams::docMenuBarIconSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & GeneralParams::getMenuBarIconSize() {
-    return instance()->MenuBarIconSize;
+    return ParameterWorkerScope::cached(instance()->MenuBarIconSize, "GeneralParams::getMenuBarIconSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1010,7 +1010,7 @@ const char *GeneralParams::docLockTitleToolBars() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getLockTitleToolBars() {
-    return instance()->LockTitleToolBars;
+    return ParameterWorkerScope::cached(instance()->LockTitleToolBars, "GeneralParams::getLockTitleToolBars");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1040,7 +1040,7 @@ const char *GeneralParams::docComboBoxWheelEventFilter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getComboBoxWheelEventFilter() {
-    return instance()->ComboBoxWheelEventFilter;
+    return ParameterWorkerScope::cached(instance()->ComboBoxWheelEventFilter, "GeneralParams::getComboBoxWheelEventFilter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1071,7 +1071,7 @@ const char *GeneralParams::docAutoloadModule() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getAutoloadModule() {
-    return instance()->AutoloadModule;
+    return ParameterWorkerScope::cached(instance()->AutoloadModule, "GeneralParams::getAutoloadModule");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1100,7 +1100,7 @@ const char *GeneralParams::docBackgroundAutoloadModules() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getBackgroundAutoloadModules() {
-    return instance()->BackgroundAutoloadModules;
+    return ParameterWorkerScope::cached(instance()->BackgroundAutoloadModules, "GeneralParams::getBackgroundAutoloadModules");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1131,7 +1131,7 @@ const char *GeneralParams::docExportDefaultFilenameSingle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getExportDefaultFilenameSingle() {
-    return instance()->ExportDefaultFilenameSingle;
+    return ParameterWorkerScope::cached(instance()->ExportDefaultFilenameSingle, "GeneralParams::getExportDefaultFilenameSingle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1161,7 +1161,7 @@ const char *GeneralParams::docExportDefaultFilenameMultiple() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getExportDefaultFilenameMultiple() {
-    return instance()->ExportDefaultFilenameMultiple;
+    return ParameterWorkerScope::cached(instance()->ExportDefaultFilenameMultiple, "GeneralParams::getExportDefaultFilenameMultiple");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1189,7 +1189,7 @@ const char *GeneralParams::docRecentIncludesImported() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getRecentIncludesImported() {
-    return instance()->RecentIncludesImported;
+    return ParameterWorkerScope::cached(instance()->RecentIncludesImported, "GeneralParams::getRecentIncludesImported");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1218,7 +1218,7 @@ const char *GeneralParams::docRecentIncludesExported() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getRecentIncludesExported() {
-    return instance()->RecentIncludesExported;
+    return ParameterWorkerScope::cached(instance()->RecentIncludesExported, "GeneralParams::getRecentIncludesExported");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1247,7 +1247,7 @@ const char *GeneralParams::docDownloadPath() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getDownloadPath() {
-    return instance()->DownloadPath;
+    return ParameterWorkerScope::cached(instance()->DownloadPath, "GeneralParams::getDownloadPath");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1276,7 +1276,7 @@ const char *GeneralParams::docAutoloadTab() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & GeneralParams::getAutoloadTab() {
-    return instance()->AutoloadTab;
+    return ParameterWorkerScope::cached(instance()->AutoloadTab, "GeneralParams::getAutoloadTab");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1305,7 +1305,7 @@ const char *GeneralParams::docProgressDetailLevels() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & GeneralParams::getProgressDetailLevels() {
-    return instance()->ProgressDetailLevels;
+    return ParameterWorkerScope::cached(instance()->ProgressDetailLevels, "GeneralParams::getProgressDetailLevels");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1335,7 +1335,7 @@ const char *GeneralParams::docPreferXcbOnWsl() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getPreferXcbOnWsl() {
-    return instance()->PreferXcbOnWsl;
+    return ParameterWorkerScope::cached(instance()->PreferXcbOnWsl, "GeneralParams::getPreferXcbOnWsl");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1365,7 +1365,7 @@ const char *GeneralParams::docAdditionalLanguageDomainEntries() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getAdditionalLanguageDomainEntries() {
-    return instance()->AdditionalLanguageDomainEntries;
+    return ParameterWorkerScope::cached(instance()->AdditionalLanguageDomainEntries, "GeneralParams::getAdditionalLanguageDomainEntries");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1394,7 +1394,7 @@ const char *GeneralParams::docAdditionalTranslationsDirectory() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getAdditionalTranslationsDirectory() {
-    return instance()->AdditionalTranslationsDirectory;
+    return ParameterWorkerScope::cached(instance()->AdditionalTranslationsDirectory, "GeneralParams::getAdditionalTranslationsDirectory");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1423,7 +1423,7 @@ const char *GeneralParams::docTempPath() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getTempPath() {
-    return instance()->TempPath;
+    return ParameterWorkerScope::cached(instance()->TempPath, "GeneralParams::getTempPath");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1454,7 +1454,7 @@ const char *GeneralParams::docLastModule() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getLastModule() {
-    return instance()->LastModule;
+    return ParameterWorkerScope::cached(instance()->LastModule, "GeneralParams::getLastModule");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1484,7 +1484,7 @@ const char *GeneralParams::docFileOpenSavePath() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getFileOpenSavePath() {
-    return instance()->FileOpenSavePath;
+    return ParameterWorkerScope::cached(instance()->FileOpenSavePath, "GeneralParams::getFileOpenSavePath");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1513,7 +1513,7 @@ const char *GeneralParams::docFileImportFilter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getFileImportFilter() {
-    return instance()->FileImportFilter;
+    return ParameterWorkerScope::cached(instance()->FileImportFilter, "GeneralParams::getFileImportFilter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1542,7 +1542,7 @@ const char *GeneralParams::docFileExportFilter() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getFileExportFilter() {
-    return instance()->FileExportFilter;
+    return ParameterWorkerScope::cached(instance()->FileExportFilter, "GeneralParams::getFileExportFilter");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1571,7 +1571,7 @@ const char *GeneralParams::docOffscreenImageFormat() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & GeneralParams::getOffscreenImageFormat() {
-    return instance()->OffscreenImageFormat;
+    return ParameterWorkerScope::cached(instance()->OffscreenImageFormat, "GeneralParams::getOffscreenImageFormat");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1600,7 +1600,7 @@ const char *GeneralParams::docOffscreenImageBackground() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & GeneralParams::getOffscreenImageBackground() {
-    return instance()->OffscreenImageBackground;
+    return ParameterWorkerScope::cached(instance()->OffscreenImageBackground, "GeneralParams::getOffscreenImageBackground");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1630,7 +1630,7 @@ const char *GeneralParams::docConfirmAll() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getConfirmAll() {
-    return instance()->ConfirmAll;
+    return ParameterWorkerScope::cached(instance()->ConfirmAll, "GeneralParams::getConfirmAll");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1660,7 +1660,7 @@ const char *GeneralParams::docObjectSelectionAutoDeps() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getObjectSelectionAutoDeps() {
-    return instance()->ObjectSelectionAutoDeps;
+    return ParameterWorkerScope::cached(instance()->ObjectSelectionAutoDeps, "GeneralParams::getObjectSelectionAutoDeps");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1689,7 +1689,7 @@ const char *GeneralParams::docObjectSelectionShowDeps() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & GeneralParams::getObjectSelectionShowDeps() {
-    return instance()->ObjectSelectionShowDeps;
+    return ParameterWorkerScope::cached(instance()->ObjectSelectionShowDeps, "GeneralParams::getObjectSelectionShowDeps");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1720,7 +1720,7 @@ const char *GeneralParams::docUserEditMode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & GeneralParams::getUserEditMode() {
-    return instance()->UserEditMode;
+    return ParameterWorkerScope::cached(instance()->UserEditMode, "GeneralParams::getUserEditMode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

@@ -443,7 +443,7 @@ const char *MainWindowParams::docColorScheme() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getColorScheme() {
-    return instance()->ColorScheme;
+    return ParameterWorkerScope::cached(instance()->ColorScheme, "MainWindowParams::getColorScheme");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -472,7 +472,7 @@ const char *MainWindowParams::docStyleSheet() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getStyleSheet() {
-    return instance()->StyleSheet;
+    return ParameterWorkerScope::cached(instance()->StyleSheet, "MainWindowParams::getStyleSheet");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -502,7 +502,7 @@ const char *MainWindowParams::docOverlayActiveStyleSheet() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getOverlayActiveStyleSheet() {
-    return instance()->OverlayActiveStyleSheet;
+    return ParameterWorkerScope::cached(instance()->OverlayActiveStyleSheet, "MainWindowParams::getOverlayActiveStyleSheet");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -532,7 +532,7 @@ const char *MainWindowParams::docMenuStyleSheet() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getMenuStyleSheet() {
-    return instance()->MenuStyleSheet;
+    return ParameterWorkerScope::cached(instance()->MenuStyleSheet, "MainWindowParams::getMenuStyleSheet");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -562,7 +562,7 @@ const char *MainWindowParams::docIconSet() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getIconSet() {
-    return instance()->IconSet;
+    return ParameterWorkerScope::cached(instance()->IconSet, "MainWindowParams::getIconSet");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -592,7 +592,7 @@ const char *MainWindowParams::docThemeIconSetPolicy() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getThemeIconSetPolicy() {
-    return instance()->ThemeIconSetPolicy;
+    return ParameterWorkerScope::cached(instance()->ThemeIconSetPolicy, "MainWindowParams::getThemeIconSetPolicy");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -621,7 +621,7 @@ const char *MainWindowParams::docTiledBackground() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MainWindowParams::getTiledBackground() {
-    return instance()->TiledBackground;
+    return ParameterWorkerScope::cached(instance()->TiledBackground, "MainWindowParams::getTiledBackground");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -651,7 +651,7 @@ const char *MainWindowParams::docQtStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getQtStyle() {
-    return instance()->QtStyle;
+    return ParameterWorkerScope::cached(instance()->QtStyle, "MainWindowParams::getQtStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -681,7 +681,7 @@ const char *MainWindowParams::docThemeAuto() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MainWindowParams::getThemeAuto() {
-    return instance()->ThemeAuto;
+    return ParameterWorkerScope::cached(instance()->ThemeAuto, "MainWindowParams::getThemeAuto");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -711,7 +711,7 @@ const char *MainWindowParams::docThemeStyleParametersFile() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getThemeStyleParametersFile() {
-    return instance()->ThemeStyleParametersFile;
+    return ParameterWorkerScope::cached(instance()->ThemeStyleParametersFile, "MainWindowParams::getThemeStyleParametersFile");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -741,7 +741,7 @@ const char *MainWindowParams::docCustomTitleBar() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MainWindowParams::getCustomTitleBar() {
-    return instance()->CustomTitleBar;
+    return ParameterWorkerScope::cached(instance()->CustomTitleBar, "MainWindowParams::getCustomTitleBar");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -771,7 +771,7 @@ const char *MainWindowParams::docTitleBarToolBars() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MainWindowParams::getTitleBarToolBars() {
-    return instance()->TitleBarToolBars;
+    return ParameterWorkerScope::cached(instance()->TitleBarToolBars, "MainWindowParams::getTitleBarToolBars");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -801,7 +801,7 @@ const char *MainWindowParams::docFoldTitleBarMenu() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MainWindowParams::getFoldTitleBarMenu() {
-    return instance()->FoldTitleBarMenu;
+    return ParameterWorkerScope::cached(instance()->FoldTitleBarMenu, "MainWindowParams::getFoldTitleBarMenu");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -831,7 +831,7 @@ const char *MainWindowParams::docTitleBarMenuClickGuard() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & MainWindowParams::getTitleBarMenuClickGuard() {
-    return instance()->TitleBarMenuClickGuard;
+    return ParameterWorkerScope::cached(instance()->TitleBarMenuClickGuard, "MainWindowParams::getTitleBarMenuClickGuard");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -861,7 +861,7 @@ const char *MainWindowParams::docDefaultToolBarArea() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getDefaultToolBarArea() {
-    return instance()->DefaultToolBarArea;
+    return ParameterWorkerScope::cached(instance()->DefaultToolBarArea, "MainWindowParams::getDefaultToolBarArea");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -891,7 +891,7 @@ const char *MainWindowParams::docGlobalToolBarArea() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getGlobalToolBarArea() {
-    return instance()->GlobalToolBarArea;
+    return ParameterWorkerScope::cached(instance()->GlobalToolBarArea, "MainWindowParams::getGlobalToolBarArea");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -920,7 +920,7 @@ const char *MainWindowParams::docWSPosition() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getWSPosition() {
-    return instance()->WSPosition;
+    return ParameterWorkerScope::cached(instance()->WSPosition, "MainWindowParams::getWSPosition");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -950,7 +950,7 @@ const char *MainWindowParams::docDockableWindowShortcut() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getDockableWindowShortcut() {
-    return instance()->DockableWindowShortcut;
+    return ParameterWorkerScope::cached(instance()->DockableWindowShortcut, "MainWindowParams::getDockableWindowShortcut");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -980,7 +980,7 @@ const char *MainWindowParams::docClearMenuBar() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MainWindowParams::getClearMenuBar() {
-    return instance()->ClearMenuBar;
+    return ParameterWorkerScope::cached(instance()->ClearMenuBar, "MainWindowParams::getClearMenuBar");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1009,7 +1009,7 @@ const char *MainWindowParams::docGeometry() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getGeometry() {
-    return instance()->Geometry;
+    return ParameterWorkerScope::cached(instance()->Geometry, "MainWindowParams::getGeometry");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1038,7 +1038,7 @@ const char *MainWindowParams::docMaximized() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MainWindowParams::getMaximized() {
-    return instance()->Maximized;
+    return ParameterWorkerScope::cached(instance()->Maximized, "MainWindowParams::getMaximized");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1069,7 +1069,7 @@ const char *MainWindowParams::docMainWindowState() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getMainWindowState() {
-    return instance()->MainWindowState;
+    return ParameterWorkerScope::cached(instance()->MainWindowState, "MainWindowParams::getMainWindowState");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1098,7 +1098,7 @@ const char *MainWindowParams::docStatusBar() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MainWindowParams::getStatusBar() {
-    return instance()->StatusBar;
+    return ParameterWorkerScope::cached(instance()->StatusBar, "MainWindowParams::getStatusBar");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1128,7 +1128,7 @@ const char *MainWindowParams::docWindowStateRestored() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MainWindowParams::getWindowStateRestored() {
-    return instance()->WindowStateRestored;
+    return ParameterWorkerScope::cached(instance()->WindowStateRestored, "MainWindowParams::getWindowStateRestored");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1158,7 +1158,7 @@ const char *MainWindowParams::docTheme() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getTheme() {
-    return instance()->Theme;
+    return ParameterWorkerScope::cached(instance()->Theme, "MainWindowParams::getTheme");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1187,7 +1187,7 @@ const char *MainWindowParams::docThemeAutoApplied() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MainWindowParams::getThemeAutoApplied() {
-    return instance()->ThemeAutoApplied;
+    return ParameterWorkerScope::cached(instance()->ThemeAutoApplied, "MainWindowParams::getThemeAutoApplied");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

@@ -254,7 +254,7 @@ const char *CAMParams::docDefaultNormalPathColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & CAMParams::getDefaultNormalPathColor() {
-    return instance()->DefaultNormalPathColor;
+    return ParameterWorkerScope::cached(instance()->DefaultNormalPathColor, "CAMParams::getDefaultNormalPathColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -284,7 +284,7 @@ const char *CAMParams::docDefaultRapidPathColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & CAMParams::getDefaultRapidPathColor() {
-    return instance()->DefaultRapidPathColor;
+    return ParameterWorkerScope::cached(instance()->DefaultRapidPathColor, "CAMParams::getDefaultRapidPathColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -313,7 +313,7 @@ const char *CAMParams::docDefaultProbePathColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & CAMParams::getDefaultProbePathColor() {
-    return instance()->DefaultProbePathColor;
+    return ParameterWorkerScope::cached(instance()->DefaultProbePathColor, "CAMParams::getDefaultProbePathColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -342,7 +342,7 @@ const char *CAMParams::docDefaultPathMarkerColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & CAMParams::getDefaultPathMarkerColor() {
-    return instance()->DefaultPathMarkerColor;
+    return ParameterWorkerScope::cached(instance()->DefaultPathMarkerColor, "CAMParams::getDefaultPathMarkerColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -371,7 +371,7 @@ const char *CAMParams::docDefaultPathLineWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & CAMParams::getDefaultPathLineWidth() {
-    return instance()->DefaultPathLineWidth;
+    return ParameterWorkerScope::cached(instance()->DefaultPathLineWidth, "CAMParams::getDefaultPathLineWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -400,7 +400,7 @@ const char *CAMParams::docDefaultArrowScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & CAMParams::getDefaultArrowScale() {
-    return instance()->DefaultArrowScale;
+    return ParameterWorkerScope::cached(instance()->DefaultArrowScale, "CAMParams::getDefaultArrowScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -430,7 +430,7 @@ const char *CAMParams::docDefaultSelectionStyle() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & CAMParams::getDefaultSelectionStyle() {
-    return instance()->DefaultSelectionStyle;
+    return ParameterWorkerScope::cached(instance()->DefaultSelectionStyle, "CAMParams::getDefaultSelectionStyle");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -460,7 +460,7 @@ const char *CAMParams::docDefaultBBoxNormalColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & CAMParams::getDefaultBBoxNormalColor() {
-    return instance()->DefaultBBoxNormalColor;
+    return ParameterWorkerScope::cached(instance()->DefaultBBoxNormalColor, "CAMParams::getDefaultBBoxNormalColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -490,7 +490,7 @@ const char *CAMParams::docDefaultBBoxSelectionColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & CAMParams::getDefaultBBoxSelectionColor() {
-    return instance()->DefaultBBoxSelectionColor;
+    return ParameterWorkerScope::cached(instance()->DefaultBBoxSelectionColor, "CAMParams::getDefaultBBoxSelectionColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -520,7 +520,7 @@ const char *CAMParams::docHideFirstRapid() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & CAMParams::getHideFirstRapid() {
-    return instance()->HideFirstRapid;
+    return ParameterWorkerScope::cached(instance()->HideFirstRapid, "CAMParams::getHideFirstRapid");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -550,7 +550,7 @@ const char *CAMParams::docWarningSuppressAllSpeeds() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & CAMParams::getWarningSuppressAllSpeeds() {
-    return instance()->WarningSuppressAllSpeeds;
+    return ParameterWorkerScope::cached(instance()->WarningSuppressAllSpeeds, "CAMParams::getWarningSuppressAllSpeeds");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -580,7 +580,7 @@ const char *CAMParams::docSimulatorShowInDocumentView() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & CAMParams::getSimulatorShowInDocumentView() {
-    return instance()->SimulatorShowInDocumentView;
+    return ParameterWorkerScope::cached(instance()->SimulatorShowInDocumentView, "CAMParams::getSimulatorShowInDocumentView");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -610,7 +610,7 @@ const char *CAMParams::docForceLegacyGLRender() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & CAMParams::getForceLegacyGLRender() {
-    return instance()->ForceLegacyGLRender;
+    return ParameterWorkerScope::cached(instance()->ForceLegacyGLRender, "CAMParams::getForceLegacyGLRender");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

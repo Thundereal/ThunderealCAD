@@ -489,7 +489,7 @@ const char *SpaceballParams::docGlobalSensitivity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getGlobalSensitivity() {
-    return instance()->GlobalSensitivity;
+    return ParameterWorkerScope::cached(instance()->GlobalSensitivity, "SpaceballParams::getGlobalSensitivity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -518,7 +518,7 @@ const char *SpaceballParams::docDominant() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getDominant() {
-    return instance()->Dominant;
+    return ParameterWorkerScope::cached(instance()->Dominant, "SpaceballParams::getDominant");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -548,7 +548,7 @@ const char *SpaceballParams::docFlipYZ() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getFlipYZ() {
-    return instance()->FlipYZ;
+    return ParameterWorkerScope::cached(instance()->FlipYZ, "SpaceballParams::getFlipYZ");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -578,7 +578,7 @@ const char *SpaceballParams::docTranslations() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getTranslations() {
-    return instance()->Translations;
+    return ParameterWorkerScope::cached(instance()->Translations, "SpaceballParams::getTranslations");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -607,7 +607,7 @@ const char *SpaceballParams::docRotations() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getRotations() {
-    return instance()->Rotations;
+    return ParameterWorkerScope::cached(instance()->Rotations, "SpaceballParams::getRotations");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -636,7 +636,7 @@ const char *SpaceballParams::docPanLREnable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getPanLREnable() {
-    return instance()->PanLREnable;
+    return ParameterWorkerScope::cached(instance()->PanLREnable, "SpaceballParams::getPanLREnable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -665,7 +665,7 @@ const char *SpaceballParams::docPanLRReverse() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getPanLRReverse() {
-    return instance()->PanLRReverse;
+    return ParameterWorkerScope::cached(instance()->PanLRReverse, "SpaceballParams::getPanLRReverse");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -696,7 +696,7 @@ const char *SpaceballParams::docPanLRSensitivity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getPanLRSensitivity() {
-    return instance()->PanLRSensitivity;
+    return ParameterWorkerScope::cached(instance()->PanLRSensitivity, "SpaceballParams::getPanLRSensitivity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -725,7 +725,7 @@ const char *SpaceballParams::docPanUDEnable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getPanUDEnable() {
-    return instance()->PanUDEnable;
+    return ParameterWorkerScope::cached(instance()->PanUDEnable, "SpaceballParams::getPanUDEnable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -754,7 +754,7 @@ const char *SpaceballParams::docPanUDReverse() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getPanUDReverse() {
-    return instance()->PanUDReverse;
+    return ParameterWorkerScope::cached(instance()->PanUDReverse, "SpaceballParams::getPanUDReverse");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -785,7 +785,7 @@ const char *SpaceballParams::docPanUDSensitivity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getPanUDSensitivity() {
-    return instance()->PanUDSensitivity;
+    return ParameterWorkerScope::cached(instance()->PanUDSensitivity, "SpaceballParams::getPanUDSensitivity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -814,7 +814,7 @@ const char *SpaceballParams::docZoomEnable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getZoomEnable() {
-    return instance()->ZoomEnable;
+    return ParameterWorkerScope::cached(instance()->ZoomEnable, "SpaceballParams::getZoomEnable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -843,7 +843,7 @@ const char *SpaceballParams::docZoomReverse() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getZoomReverse() {
-    return instance()->ZoomReverse;
+    return ParameterWorkerScope::cached(instance()->ZoomReverse, "SpaceballParams::getZoomReverse");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -874,7 +874,7 @@ const char *SpaceballParams::docZoomSensitivity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getZoomSensitivity() {
-    return instance()->ZoomSensitivity;
+    return ParameterWorkerScope::cached(instance()->ZoomSensitivity, "SpaceballParams::getZoomSensitivity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -903,7 +903,7 @@ const char *SpaceballParams::docTiltEnable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getTiltEnable() {
-    return instance()->TiltEnable;
+    return ParameterWorkerScope::cached(instance()->TiltEnable, "SpaceballParams::getTiltEnable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -932,7 +932,7 @@ const char *SpaceballParams::docTiltReverse() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getTiltReverse() {
-    return instance()->TiltReverse;
+    return ParameterWorkerScope::cached(instance()->TiltReverse, "SpaceballParams::getTiltReverse");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -963,7 +963,7 @@ const char *SpaceballParams::docTiltSensitivity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getTiltSensitivity() {
-    return instance()->TiltSensitivity;
+    return ParameterWorkerScope::cached(instance()->TiltSensitivity, "SpaceballParams::getTiltSensitivity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -992,7 +992,7 @@ const char *SpaceballParams::docRollEnable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getRollEnable() {
-    return instance()->RollEnable;
+    return ParameterWorkerScope::cached(instance()->RollEnable, "SpaceballParams::getRollEnable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1021,7 +1021,7 @@ const char *SpaceballParams::docRollReverse() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getRollReverse() {
-    return instance()->RollReverse;
+    return ParameterWorkerScope::cached(instance()->RollReverse, "SpaceballParams::getRollReverse");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1052,7 +1052,7 @@ const char *SpaceballParams::docRollSensitivity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getRollSensitivity() {
-    return instance()->RollSensitivity;
+    return ParameterWorkerScope::cached(instance()->RollSensitivity, "SpaceballParams::getRollSensitivity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1081,7 +1081,7 @@ const char *SpaceballParams::docSpinEnable() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getSpinEnable() {
-    return instance()->SpinEnable;
+    return ParameterWorkerScope::cached(instance()->SpinEnable, "SpaceballParams::getSpinEnable");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1110,7 +1110,7 @@ const char *SpaceballParams::docSpinReverse() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getSpinReverse() {
-    return instance()->SpinReverse;
+    return ParameterWorkerScope::cached(instance()->SpinReverse, "SpaceballParams::getSpinReverse");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1141,7 +1141,7 @@ const char *SpaceballParams::docSpinSensitivity() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getSpinSensitivity() {
-    return instance()->SpinSensitivity;
+    return ParameterWorkerScope::cached(instance()->SpinSensitivity, "SpaceballParams::getSpinSensitivity");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1173,7 +1173,7 @@ const char *SpaceballParams::docRemapping() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getRemapping() {
-    return instance()->Remapping;
+    return ParameterWorkerScope::cached(instance()->Remapping, "SpaceballParams::getRemapping");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1204,7 +1204,7 @@ const char *SpaceballParams::docCalibrate() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & SpaceballParams::getCalibrate() {
-    return instance()->Calibrate;
+    return ParameterWorkerScope::cached(instance()->Calibrate, "SpaceballParams::getCalibrate");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1234,7 +1234,7 @@ const char *SpaceballParams::docCalibrationX() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getCalibrationX() {
-    return instance()->CalibrationX;
+    return ParameterWorkerScope::cached(instance()->CalibrationX, "SpaceballParams::getCalibrationX");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1264,7 +1264,7 @@ const char *SpaceballParams::docCalibrationY() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getCalibrationY() {
-    return instance()->CalibrationY;
+    return ParameterWorkerScope::cached(instance()->CalibrationY, "SpaceballParams::getCalibrationY");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1294,7 +1294,7 @@ const char *SpaceballParams::docCalibrationZ() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getCalibrationZ() {
-    return instance()->CalibrationZ;
+    return ParameterWorkerScope::cached(instance()->CalibrationZ, "SpaceballParams::getCalibrationZ");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1324,7 +1324,7 @@ const char *SpaceballParams::docCalibrationXr() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getCalibrationXr() {
-    return instance()->CalibrationXr;
+    return ParameterWorkerScope::cached(instance()->CalibrationXr, "SpaceballParams::getCalibrationXr");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1354,7 +1354,7 @@ const char *SpaceballParams::docCalibrationYr() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getCalibrationYr() {
-    return instance()->CalibrationYr;
+    return ParameterWorkerScope::cached(instance()->CalibrationYr, "SpaceballParams::getCalibrationYr");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1384,7 +1384,7 @@ const char *SpaceballParams::docCalibrationZr() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & SpaceballParams::getCalibrationZr() {
-    return instance()->CalibrationZr;
+    return ParameterWorkerScope::cached(instance()->CalibrationZr, "SpaceballParams::getCalibrationZr");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1414,7 +1414,7 @@ const char *SpaceballParams::docModel() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & SpaceballParams::getModel() {
-    return instance()->Model;
+    return ParameterWorkerScope::cached(instance()->Model, "SpaceballParams::getModel");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

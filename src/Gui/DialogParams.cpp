@@ -146,7 +146,7 @@ const char *DialogParams::docDontUseNativeDialog() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DialogParams::getDontUseNativeDialog() {
-    return instance()->DontUseNativeDialog;
+    return ParameterWorkerScope::cached(instance()->DontUseNativeDialog, "DialogParams::getDontUseNativeDialog");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -176,7 +176,7 @@ const char *DialogParams::docDontUseNativeColorDialog() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & DialogParams::getDontUseNativeColorDialog() {
-    return instance()->DontUseNativeColorDialog;
+    return ParameterWorkerScope::cached(instance()->DontUseNativeColorDialog, "DialogParams::getDontUseNativeColorDialog");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

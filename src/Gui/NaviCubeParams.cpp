@@ -387,7 +387,7 @@ const char *NaviCubeParams::docCubeSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NaviCubeParams::getCubeSize() {
-    return instance()->CubeSize;
+    return ParameterWorkerScope::cached(instance()->CubeSize, "NaviCubeParams::getCubeSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -417,7 +417,7 @@ const char *NaviCubeParams::docNaviRotateToNearest() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NaviCubeParams::getNaviRotateToNearest() {
-    return instance()->NaviRotateToNearest;
+    return ParameterWorkerScope::cached(instance()->NaviRotateToNearest, "NaviCubeParams::getNaviRotateToNearest");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -446,7 +446,7 @@ const char *NaviCubeParams::docNaviStepByTurn() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NaviCubeParams::getNaviStepByTurn() {
-    return instance()->NaviStepByTurn;
+    return ParameterWorkerScope::cached(instance()->NaviStepByTurn, "NaviCubeParams::getNaviStepByTurn");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -474,7 +474,7 @@ const char *NaviCubeParams::docShowCS() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NaviCubeParams::getShowCS() {
-    return instance()->ShowCS;
+    return ParameterWorkerScope::cached(instance()->ShowCS, "NaviCubeParams::getShowCS");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -503,7 +503,7 @@ const char *NaviCubeParams::docBorderWidth() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & NaviCubeParams::getBorderWidth() {
-    return instance()->BorderWidth;
+    return ParameterWorkerScope::cached(instance()->BorderWidth, "NaviCubeParams::getBorderWidth");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -532,7 +532,7 @@ const char *NaviCubeParams::docChamferSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & NaviCubeParams::getChamferSize() {
-    return instance()->ChamferSize;
+    return ParameterWorkerScope::cached(instance()->ChamferSize, "NaviCubeParams::getChamferSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -560,7 +560,7 @@ const char *NaviCubeParams::docAutoHideCube() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NaviCubeParams::getAutoHideCube() {
-    return instance()->AutoHideCube;
+    return ParameterWorkerScope::cached(instance()->AutoHideCube, "NaviCubeParams::getAutoHideCube");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -589,7 +589,7 @@ const char *NaviCubeParams::docAutoHideButton() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NaviCubeParams::getAutoHideButton() {
-    return instance()->AutoHideButton;
+    return ParameterWorkerScope::cached(instance()->AutoHideButton, "NaviCubeParams::getAutoHideButton");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -618,7 +618,7 @@ const char *NaviCubeParams::docAutoHideTimeout() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NaviCubeParams::getAutoHideTimeout() {
-    return instance()->AutoHideTimeout;
+    return ParameterWorkerScope::cached(instance()->AutoHideTimeout, "NaviCubeParams::getAutoHideTimeout");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -647,7 +647,7 @@ const char *NaviCubeParams::docFontAutoSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NaviCubeParams::getFontAutoSize() {
-    return instance()->FontAutoSize;
+    return ParameterWorkerScope::cached(instance()->FontAutoSize, "NaviCubeParams::getFontAutoSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -676,7 +676,7 @@ const char *NaviCubeParams::docFontScale() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const double & NaviCubeParams::getFontScale() {
-    return instance()->FontScale;
+    return ParameterWorkerScope::cached(instance()->FontScale, "NaviCubeParams::getFontScale");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -704,7 +704,7 @@ const char *NaviCubeParams::docFontString() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & NaviCubeParams::getFontString() {
-    return instance()->FontString;
+    return ParameterWorkerScope::cached(instance()->FontString, "NaviCubeParams::getFontString");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -733,7 +733,7 @@ const char *NaviCubeParams::docFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NaviCubeParams::getFontSize() {
-    return instance()->FontSize;
+    return ParameterWorkerScope::cached(instance()->FontSize, "NaviCubeParams::getFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -761,7 +761,7 @@ const char *NaviCubeParams::docFontWeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NaviCubeParams::getFontWeight() {
-    return instance()->FontWeight;
+    return ParameterWorkerScope::cached(instance()->FontWeight, "NaviCubeParams::getFontWeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -789,7 +789,7 @@ const char *NaviCubeParams::docFontItalic() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NaviCubeParams::getFontItalic() {
-    return instance()->FontItalic;
+    return ParameterWorkerScope::cached(instance()->FontItalic, "NaviCubeParams::getFontItalic");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -818,7 +818,7 @@ const char *NaviCubeParams::docFontStretch() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NaviCubeParams::getFontStretch() {
-    return instance()->FontStretch;
+    return ParameterWorkerScope::cached(instance()->FontStretch, "NaviCubeParams::getFontStretch");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -846,7 +846,7 @@ const char *NaviCubeParams::docAxisFont() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & NaviCubeParams::getAxisFont() {
-    return instance()->AxisFont;
+    return ParameterWorkerScope::cached(instance()->AxisFont, "NaviCubeParams::getAxisFont");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -874,7 +874,7 @@ const char *NaviCubeParams::docAxisFontSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NaviCubeParams::getAxisFontSize() {
-    return instance()->AxisFontSize;
+    return ParameterWorkerScope::cached(instance()->AxisFontSize, "NaviCubeParams::getAxisFontSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -903,7 +903,7 @@ const char *NaviCubeParams::docAxisFontWeight() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & NaviCubeParams::getAxisFontWeight() {
-    return instance()->AxisFontWeight;
+    return ParameterWorkerScope::cached(instance()->AxisFontWeight, "NaviCubeParams::getAxisFontWeight");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -931,7 +931,7 @@ const char *NaviCubeParams::docAxisFontItalic() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & NaviCubeParams::getAxisFontItalic() {
-    return instance()->AxisFontItalic;
+    return ParameterWorkerScope::cached(instance()->AxisFontItalic, "NaviCubeParams::getAxisFontItalic");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -959,7 +959,7 @@ const char *NaviCubeParams::docTextColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & NaviCubeParams::getTextColor() {
-    return instance()->TextColor;
+    return ParameterWorkerScope::cached(instance()->TextColor, "NaviCubeParams::getTextColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -988,7 +988,7 @@ const char *NaviCubeParams::docHiliteColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & NaviCubeParams::getHiliteColor() {
-    return instance()->HiliteColor;
+    return ParameterWorkerScope::cached(instance()->HiliteColor, "NaviCubeParams::getHiliteColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1017,7 +1017,7 @@ const char *NaviCubeParams::docFrontColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & NaviCubeParams::getFrontColor() {
-    return instance()->FrontColor;
+    return ParameterWorkerScope::cached(instance()->FrontColor, "NaviCubeParams::getFrontColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1045,7 +1045,7 @@ const char *NaviCubeParams::docEdgeColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & NaviCubeParams::getEdgeColor() {
-    return instance()->EdgeColor;
+    return ParameterWorkerScope::cached(instance()->EdgeColor, "NaviCubeParams::getEdgeColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1074,7 +1074,7 @@ const char *NaviCubeParams::docCornerColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & NaviCubeParams::getCornerColor() {
-    return instance()->CornerColor;
+    return ParameterWorkerScope::cached(instance()->CornerColor, "NaviCubeParams::getCornerColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1103,7 +1103,7 @@ const char *NaviCubeParams::docButtonColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & NaviCubeParams::getButtonColor() {
-    return instance()->ButtonColor;
+    return ParameterWorkerScope::cached(instance()->ButtonColor, "NaviCubeParams::getButtonColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1132,7 +1132,7 @@ const char *NaviCubeParams::docBorderColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & NaviCubeParams::getBorderColor() {
-    return instance()->BorderColor;
+    return ParameterWorkerScope::cached(instance()->BorderColor, "NaviCubeParams::getBorderColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1160,7 +1160,7 @@ const char *NaviCubeParams::docAxisLabelColor() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & NaviCubeParams::getAxisLabelColor() {
-    return instance()->AxisLabelColor;
+    return ParameterWorkerScope::cached(instance()->AxisLabelColor, "NaviCubeParams::getAxisLabelColor");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

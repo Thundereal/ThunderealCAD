@@ -161,7 +161,7 @@ const char *LinkParams::docHideScaleVector() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & LinkParams::getHideScaleVector() {
-    return instance()->HideScaleVector;
+    return ParameterWorkerScope::cached(instance()->HideScaleVector, "LinkParams::getHideScaleVector");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -191,7 +191,7 @@ const char *LinkParams::docCreateInPlace() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & LinkParams::getCreateInPlace() {
-    return instance()->CreateInPlace;
+    return ParameterWorkerScope::cached(instance()->CreateInPlace, "LinkParams::getCreateInPlace");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -220,7 +220,7 @@ const char *LinkParams::docCreateInContainer() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & LinkParams::getCreateInContainer() {
-    return instance()->CreateInContainer;
+    return ParameterWorkerScope::cached(instance()->CreateInContainer, "LinkParams::getCreateInContainer");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -249,7 +249,7 @@ const char *LinkParams::docActiveContainerKey() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & LinkParams::getActiveContainerKey() {
-    return instance()->ActiveContainerKey;
+    return ParameterWorkerScope::cached(instance()->ActiveContainerKey, "LinkParams::getActiveContainerKey");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -278,7 +278,7 @@ const char *LinkParams::docCopyOnChangeApplyToAll() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & LinkParams::getCopyOnChangeApplyToAll() {
-    return instance()->CopyOnChangeApplyToAll;
+    return ParameterWorkerScope::cached(instance()->CopyOnChangeApplyToAll, "LinkParams::getCopyOnChangeApplyToAll");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -308,7 +308,7 @@ const char *LinkParams::docShowElement() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & LinkParams::getShowElement() {
-    return instance()->ShowElement;
+    return ParameterWorkerScope::cached(instance()->ShowElement, "LinkParams::getShowElement");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

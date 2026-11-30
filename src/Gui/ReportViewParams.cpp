@@ -399,7 +399,7 @@ const char *ReportViewParams::doccheckMessage() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckMessage() {
-    return instance()->checkMessage;
+    return ParameterWorkerScope::cached(instance()->checkMessage, "ReportViewParams::getcheckMessage");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -428,7 +428,7 @@ const char *ReportViewParams::doccheckLogging() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckLogging() {
-    return instance()->checkLogging;
+    return ParameterWorkerScope::cached(instance()->checkLogging, "ReportViewParams::getcheckLogging");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -456,7 +456,7 @@ const char *ReportViewParams::doccheckWarning() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckWarning() {
-    return instance()->checkWarning;
+    return ParameterWorkerScope::cached(instance()->checkWarning, "ReportViewParams::getcheckWarning");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -484,7 +484,7 @@ const char *ReportViewParams::doccheckError() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckError() {
-    return instance()->checkError;
+    return ParameterWorkerScope::cached(instance()->checkError, "ReportViewParams::getcheckError");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -512,7 +512,7 @@ const char *ReportViewParams::doccheckCritical() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckCritical() {
-    return instance()->checkCritical;
+    return ParameterWorkerScope::cached(instance()->checkCritical, "ReportViewParams::getcheckCritical");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -541,7 +541,7 @@ const char *ReportViewParams::doccolorText() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ReportViewParams::getcolorText() {
-    return instance()->colorText;
+    return ParameterWorkerScope::cached(instance()->colorText, "ReportViewParams::getcolorText");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -569,7 +569,7 @@ const char *ReportViewParams::doccolorLogging() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ReportViewParams::getcolorLogging() {
-    return instance()->colorLogging;
+    return ParameterWorkerScope::cached(instance()->colorLogging, "ReportViewParams::getcolorLogging");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -597,7 +597,7 @@ const char *ReportViewParams::doccolorWarning() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ReportViewParams::getcolorWarning() {
-    return instance()->colorWarning;
+    return ParameterWorkerScope::cached(instance()->colorWarning, "ReportViewParams::getcolorWarning");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -625,7 +625,7 @@ const char *ReportViewParams::doccolorError() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const unsigned long & ReportViewParams::getcolorError() {
-    return instance()->colorError;
+    return ParameterWorkerScope::cached(instance()->colorError, "ReportViewParams::getcolorError");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -654,7 +654,7 @@ const char *ReportViewParams::doccheckGoToEnd() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckGoToEnd() {
-    return instance()->checkGoToEnd;
+    return ParameterWorkerScope::cached(instance()->checkGoToEnd, "ReportViewParams::getcheckGoToEnd");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -683,7 +683,7 @@ const char *ReportViewParams::docRedirectPythonOutput() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getRedirectPythonOutput() {
-    return instance()->RedirectPythonOutput;
+    return ParameterWorkerScope::cached(instance()->RedirectPythonOutput, "ReportViewParams::getRedirectPythonOutput");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -712,7 +712,7 @@ const char *ReportViewParams::docRedirectPythonErrors() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getRedirectPythonErrors() {
-    return instance()->RedirectPythonErrors;
+    return ParameterWorkerScope::cached(instance()->RedirectPythonErrors, "ReportViewParams::getRedirectPythonErrors");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -741,7 +741,7 @@ const char *ReportViewParams::docMaxLines() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ReportViewParams::getMaxLines() {
-    return instance()->MaxLines;
+    return ParameterWorkerScope::cached(instance()->MaxLines, "ReportViewParams::getMaxLines");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -769,7 +769,7 @@ const char *ReportViewParams::doccheckShowReportViewOnWarning() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckShowReportViewOnWarning() {
-    return instance()->checkShowReportViewOnWarning;
+    return ParameterWorkerScope::cached(instance()->checkShowReportViewOnWarning, "ReportViewParams::getcheckShowReportViewOnWarning");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -797,7 +797,7 @@ const char *ReportViewParams::doccheckShowReportViewOnError() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckShowReportViewOnError() {
-    return instance()->checkShowReportViewOnError;
+    return ParameterWorkerScope::cached(instance()->checkShowReportViewOnError, "ReportViewParams::getcheckShowReportViewOnError");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -825,7 +825,7 @@ const char *ReportViewParams::doccheckShowReportViewOnNormalMessage() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckShowReportViewOnNormalMessage() {
-    return instance()->checkShowReportViewOnNormalMessage;
+    return ParameterWorkerScope::cached(instance()->checkShowReportViewOnNormalMessage, "ReportViewParams::getcheckShowReportViewOnNormalMessage");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -853,7 +853,7 @@ const char *ReportViewParams::doccheckShowReportViewOnLogMessage() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckShowReportViewOnLogMessage() {
-    return instance()->checkShowReportViewOnLogMessage;
+    return ParameterWorkerScope::cached(instance()->checkShowReportViewOnLogMessage, "ReportViewParams::getcheckShowReportViewOnLogMessage");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -881,7 +881,7 @@ const char *ReportViewParams::doccheckShowReportViewOnCritical() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckShowReportViewOnCritical() {
-    return instance()->checkShowReportViewOnCritical;
+    return ParameterWorkerScope::cached(instance()->checkShowReportViewOnCritical, "ReportViewParams::getcheckShowReportViewOnCritical");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -910,7 +910,7 @@ const char *ReportViewParams::doccheckShowReportTimecode() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & ReportViewParams::getcheckShowReportTimecode() {
-    return instance()->checkShowReportTimecode;
+    return ParameterWorkerScope::cached(instance()->checkShowReportTimecode, "ReportViewParams::getcheckShowReportTimecode");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -940,7 +940,7 @@ const char *ReportViewParams::docLogMessageSize() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ReportViewParams::getLogMessageSize() {
-    return instance()->LogMessageSize;
+    return ParameterWorkerScope::cached(instance()->LogMessageSize, "ReportViewParams::getLogMessageSize");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -971,7 +971,7 @@ const char *ReportViewParams::docDuplicateWindow() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ReportViewParams::getDuplicateWindow() {
-    return instance()->DuplicateWindow;
+    return ParameterWorkerScope::cached(instance()->DuplicateWindow, "ReportViewParams::getDuplicateWindow");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1002,7 +1002,7 @@ const char *ReportViewParams::docDuplicateKeyLength() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ReportViewParams::getDuplicateKeyLength() {
-    return instance()->DuplicateKeyLength;
+    return ParameterWorkerScope::cached(instance()->DuplicateKeyLength, "ReportViewParams::getDuplicateKeyLength");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1032,7 +1032,7 @@ const char *ReportViewParams::docDuplicateTimeout() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const long & ReportViewParams::getDuplicateTimeout() {
-    return instance()->DuplicateTimeout;
+    return ParameterWorkerScope::cached(instance()->DuplicateTimeout, "ReportViewParams::getDuplicateTimeout");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -1061,7 +1061,7 @@ const char *ReportViewParams::docCommandRedirect() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const QString & ReportViewParams::getCommandRedirect() {
-    return instance()->CommandRedirect;
+    return ParameterWorkerScope::cached(instance()->CommandRedirect, "ReportViewParams::getCommandRedirect");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

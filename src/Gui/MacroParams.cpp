@@ -225,7 +225,7 @@ const char *MacroParams::docMacroPath() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const std::string & MacroParams::getMacroPath() {
-    return instance()->MacroPath;
+    return ParameterWorkerScope::cached(instance()->MacroPath, "MacroParams::getMacroPath");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -255,7 +255,7 @@ const char *MacroParams::docLocalEnvironment() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MacroParams::getLocalEnvironment() {
-    return instance()->LocalEnvironment;
+    return ParameterWorkerScope::cached(instance()->LocalEnvironment, "MacroParams::getLocalEnvironment");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -284,7 +284,7 @@ const char *MacroParams::docRecordGui() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MacroParams::getRecordGui() {
-    return instance()->RecordGui;
+    return ParameterWorkerScope::cached(instance()->RecordGui, "MacroParams::getRecordGui");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -313,7 +313,7 @@ const char *MacroParams::docGuiAsComment() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MacroParams::getGuiAsComment() {
-    return instance()->GuiAsComment;
+    return ParameterWorkerScope::cached(instance()->GuiAsComment, "MacroParams::getGuiAsComment");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -342,7 +342,7 @@ const char *MacroParams::docScriptToPyConsole() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MacroParams::getScriptToPyConsole() {
-    return instance()->ScriptToPyConsole;
+    return ParameterWorkerScope::cached(instance()->ScriptToPyConsole, "MacroParams::getScriptToPyConsole");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -371,7 +371,7 @@ const char *MacroParams::docReplaceSpaces() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MacroParams::getReplaceSpaces() {
-    return instance()->ReplaceSpaces;
+    return ParameterWorkerScope::cached(instance()->ReplaceSpaces, "MacroParams::getReplaceSpaces");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -401,7 +401,7 @@ const char *MacroParams::docDuplicateFrom001() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MacroParams::getDuplicateFrom001() {
-    return instance()->DuplicateFrom001;
+    return ParameterWorkerScope::cached(instance()->DuplicateFrom001, "MacroParams::getDuplicateFrom001");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -430,7 +430,7 @@ const char *MacroParams::docDuplicateIgnoreExtraNote() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MacroParams::getDuplicateIgnoreExtraNote() {
-    return instance()->DuplicateIgnoreExtraNote;
+    return ParameterWorkerScope::cached(instance()->DuplicateIgnoreExtraNote, "MacroParams::getDuplicateIgnoreExtraNote");
 }
 
 // Auto generated code (Tools/params_utils.py:413)
@@ -460,7 +460,7 @@ const char *MacroParams::docShowWalkthroughMessage() {
 
 // Auto generated code (Tools/params_utils.py:405)
 const bool & MacroParams::getShowWalkthroughMessage() {
-    return instance()->ShowWalkthroughMessage;
+    return ParameterWorkerScope::cached(instance()->ShowWalkthroughMessage, "MacroParams::getShowWalkthroughMessage");
 }
 
 // Auto generated code (Tools/params_utils.py:413)

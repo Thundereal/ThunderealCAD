@@ -8,6 +8,7 @@
 
 #import <AppKit/AppKit.h>
 #include <QMenuBar>
+#include <QPointer>
 #include <QWidget>
 #include <QWindow>
 
@@ -20,6 +21,19 @@ struct MacTitleBarBackend::Impl {
     id willEnterObserver = nil;
     id willExitObserver = nil;
     id didExitObserver = nil;
+
+    // LOCAL DIVERGENCE from FreeCAD/FreeCAD#26766: what attach() found, so
+    // detach() puts back exactly that. Upstream's detach() undid none of it,
+    // which is enough on the way to destruction; switched to the native title
+    // bar at run time, the window kept its client under a transparent,
+    // titleless bar (frame geometry == geometry) until a restart.
+    QPointer<QWidget> window;
+    bool hadExpandedClientArea = false;
+    bool hadNoTitleBarBackground = false;
+    bool hadLayoutOnEntireRect = false;
+    bool savedNative = false;
+    BOOL hadTransparentTitlebar = NO;
+    NSWindowTitleVisibility hadTitleVisibility = NSWindowTitleVisible;
 };
 
 static void RemoveObserver(id __strong &token) {
@@ -36,12 +50,20 @@ MacTitleBarBackend::MacTitleBarBackend()
 
 MacTitleBarBackend::~MacTitleBarBackend()
 {
-    detach();
+    // Not detach(): the backend goes when the window does, and putting the
+    // window's flags back there would recreate a window part destroyed (the
+    // generic backend's destructor, likewise). Only what the backend holds.
+    release();
 }
 
 void MacTitleBarBackend::attach(QWidget *window)
 {
     if (!window) return;
+
+    d->window = window;
+    d->hadExpandedClientArea = window->windowFlags().testFlag(Qt::ExpandedClientAreaHint);
+    d->hadNoTitleBarBackground = window->windowFlags().testFlag(Qt::NoTitleBarBackgroundHint);
+    d->hadLayoutOnEntireRect = window->testAttribute(Qt::WA_LayoutOnEntireRect);
 
     // Set Qt 6.10 native titlebar flags
     window->setWindowFlags(window->windowFlags()
@@ -54,6 +76,9 @@ void MacTitleBarBackend::attach(QWidget *window)
     d->nsWindow = [nsView window];
     if (!d->nsWindow) return;
 
+    d->savedNative = true;
+    d->hadTransparentTitlebar = d->nsWindow.titlebarAppearsTransparent;
+    d->hadTitleVisibility = d->nsWindow.titleVisibility;
     d->nsWindow.titlebarAppearsTransparent = YES;
     d->nsWindow.titleVisibility = NSWindowTitleHidden;
 
@@ -108,6 +133,29 @@ void MacTitleBarBackend::attach(QWidget *window)
 }
 
 void MacTitleBarBackend::detach()
+{
+    // The NSWindow first, while it is the one attach() changed: the window
+    // flags below may give the widget a new one.
+    if (d->nsWindow && d->savedNative) {
+        if (!d->fullscreen)
+            setNativeControlsHidden(false);
+        d->nsWindow.titlebarAppearsTransparent = d->hadTransparentTitlebar;
+        d->nsWindow.titleVisibility = d->hadTitleVisibility;
+    }
+    release();
+    if (QWidget *window = d->window) {
+        window->setAttribute(Qt::WA_LayoutOnEntireRect, d->hadLayoutOnEntireRect);
+        Qt::WindowFlags flags = window->windowFlags();
+        flags.setFlag(Qt::ExpandedClientAreaHint, d->hadExpandedClientArea);
+        flags.setFlag(Qt::NoTitleBarBackgroundHint, d->hadNoTitleBarBackground);
+        if (flags != window->windowFlags())
+            window->setWindowFlags(flags);
+    }
+    d->window = nullptr;
+    d->savedNative = false;
+}
+
+void MacTitleBarBackend::release()
 {
     if (d->nsWindow && d->toolbar) {
         [d->nsWindow setToolbar:nil];

@@ -27,6 +27,9 @@ public:
 
 private:
     void setNativeControlsHidden(bool hidden);
+    /// What detach() and the destructor both drop: the toolbar, the
+    /// observers, the NSWindow pointer -- not the window's own state.
+    void release();
     struct Impl;
     std::unique_ptr<Impl> d;
 };

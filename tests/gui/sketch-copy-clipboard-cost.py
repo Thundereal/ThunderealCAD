@@ -129,8 +129,24 @@ def copy_time(count):
     FreeCADGui.ActiveDocument.setEdit(sk, 0)
     settle()
     FreeCADGui.Selection.clearSelection()
-    FreeCADGui.Selection.addSelection(sk, ["Edge%d" % (i + 1) for i in range(count)])
+    # In one call, as the user's box selection does (addSelections). The
+    # list form addSelection(obj, [subnames]) tells every observer of each
+    # edge in turn, and in sketch edit each of those redoes the sketch's
+    # highlight: 295 s for these 4000 edges on the Mac mini, 36.5 s on
+    # Windows, and the run ended before any copy was timed. What is
+    # measured is the copy, not that.
+    FreeCADGui.Selection.addSelections([(sk, "Edge%d" % (i + 1)) for i in range(count)])
     settle()
+    picked = FreeCADGui.Selection.getSelectionEx("", 0)
+    # the element names as mapped (';g1;SKT.Edge1'): the part after the last dot
+    names = [n.split(".")[-1]
+             for n in sum((list(s.SubElementNames) for s in picked if s.Object == sk), [])]
+    if not check("all %d edges are selected before the copies" % count,
+                 sorted(names) == sorted("Edge%d" % (i + 1) for i in range(count)),
+                 "%d selected" % len(names)):
+        FreeCADGui.ActiveDocument.resetEdit()
+        FreeCAD.closeDocument(doc.Name)
+        return None
     FreeCADGui.runCommand("Sketcher_CopyClipboard", 0)  # warm
     best = None
     for _ in range(3):
@@ -156,11 +172,13 @@ def run():
             "AutoSaveTimeout", 0)
         if round_trip():
             small = copy_time(SMALL)
-            large = copy_time(LARGE)
-            ratio = large / small if small > 0 else 0.0
-            check("%d elements take less than %g times as long as %d"
-                  % (LARGE, LIMIT, SMALL), 0.0 < ratio < LIMIT,
-                  "%.3f s and %.3f s: %.1f times" % (large, small, ratio))
+            # a selection that fell short has said so; nothing to time then
+            large = copy_time(LARGE) if small is not None else None
+            if small is not None and large is not None:
+                ratio = large / small if small > 0 else 0.0
+                check("%d elements take less than %g times as long as %d"
+                      % (LARGE, LIMIT, SMALL), 0.0 < ratio < LIMIT,
+                      "%.3f s and %.3f s: %.1f times" % (large, small, ratio))
     except Exception:
         note("ABORT:\n" + traceback.format_exc())
 

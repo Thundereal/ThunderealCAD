@@ -100,6 +100,24 @@ public:
                                      const std::string &last,
                                      bool *byTag = nullptr);
 
+    /** While on, an edge whose face on record is neither of its faces --
+     * an error otherwise ("the face on record as the first is no longer
+     * found") -- has its first face taken anew, as the faces are now, and
+     * the report view says so once. The user's act and never the
+     * recompute's own guess: the chamfer's task panel has it on from its
+     * opening, so its preview shows the chamfer, which Cancel takes back and
+     * OK keeps. Not saved. From Python, clearing the edge's entry of
+     * _FirstFaces (or the property) is the same.
+     */
+    void setRetakeLostFirstFaces(bool on)
+    {
+        retakeLostFirstFaces = on;
+    }
+    bool isRetakingLostFirstFaces() const
+    {
+        return retakeLostFirstFaces;
+    }
+
 protected:
     void Restore(Base::XMLReader &reader) override;
     void onDocumentRestored() override;
@@ -114,7 +132,11 @@ private:
                     const std::vector<Part::TopoShape> &edges,
                     std::vector<Part::TopoShape::ChamferInfo> *info,
                     bool record,
-                    std::vector<std::string> *lost = nullptr);
+                    std::vector<std::string> *lost = nullptr,
+                    std::vector<std::string> *retaken = nullptr);
+    /// The entries of _FirstFaces of edges no longer in Base
+    void dropFirstFacesOfEdgesGone();
+    bool retakeLostFirstFaces = false;
 
     std::vector<int> edgeIndices;
     /// ChamferInfo was read from the file being restored

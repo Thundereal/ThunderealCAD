@@ -1642,13 +1642,45 @@ void TaskChamferParameters::apply()
 
 TaskDlgChamferParameters::TaskDlgChamferParameters(ViewProviderChamfer *DressUpView)
     : TaskDlgDressUpParameters(DressUpView)
+    , chamfer(DressUpView->getObject())
 {
     parameter  = new TaskChamferParameters(DressUpView);
 
     Content.push_back(parameter);
+
+    // A chamfer whose face on record is lost (an error until the user says
+    // otherwise) is made again at once, so that the panel opens on its
+    // preview, the faces taken as they are now
+    retakeLostFirstFaces(true);
+    auto feature = chamfer.get<PartDesign::Chamfer>();
+    if (feature && feature->isError()) {
+        try {
+            feature->recomputeFeature();
+        }
+        catch (const Base::Exception &e) {
+            e.reportException();
+        }
+    }
 }
 
-TaskDlgChamferParameters::~TaskDlgChamferParameters() = default;
+TaskDlgChamferParameters::~TaskDlgChamferParameters()
+{
+    retakeLostFirstFaces(false);
+}
+
+void TaskDlgChamferParameters::retakeLostFirstFaces(bool on)
+{
+    if (auto feature = chamfer.get<PartDesign::Chamfer>())
+        feature->setRetakeLostFirstFaces(on);
+}
+
+bool TaskDlgChamferParameters::reject()
+{
+    // Off first: what the undo puts back is the record as it was, and the
+    // recompute after it must not take the faces anew again
+    retakeLostFirstFaces(false);
+    return TaskDlgDressUpParameters::reject();
+}
 
 //==== calls from the TaskView ===============================================================
 
@@ -1665,7 +1697,12 @@ bool TaskDlgChamferParameters::accept()
 {
     parameter->apply();
 
-    return TaskDlgDressUpParameters::accept();
+    // the recompute OK runs takes the lost faces anew and keeps them; off
+    // after it, once the dialog is done with (it stays open on a failure)
+    const bool done = TaskDlgDressUpParameters::accept();
+    if (done)
+        retakeLostFirstFaces(false);
+    return done;
 }
 
 #include "moc_TaskChamferParameters.cpp"

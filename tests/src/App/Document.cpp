@@ -6,6 +6,7 @@
 #include <filesystem>
 #ifdef _WIN32
 #include <process.h>
+#include <windows.h>
 #else
 #include <unistd.h>
 #endif
@@ -317,5 +318,81 @@ TEST_F(DocumentTest, aBackupPrunedByAnotherSaveFirstIsNotAnError)
     App::DocumentParams::setCountBackupFiles(count);
     App::DocumentParams::setUseFCBakExtension(fcbak);
 }
+
+#ifdef _WIN32
+namespace
+{
+HANDLE heldBackup = INVALID_HANDLE_VALUE;
+std::string heldBackupPath;
+/// Another program holding the listed backup open without delete sharing (a
+/// viewer, a virus scanner): the delete fails and the file stays
+void holdTheBackup(const std::string& path)
+{
+    if (heldBackup == INVALID_HANDLE_VALUE && path.size() > 6
+        && path.compare(path.size() - 6, 6, ".FCBak") == 0) {
+        heldBackup = CreateFileW(std::filesystem::u8path(path).c_str(),
+                                 GENERIC_READ,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                 nullptr,
+                                 OPEN_EXISTING,
+                                 FILE_ATTRIBUTE_NORMAL,
+                                 nullptr);
+        if (heldBackup != INVALID_HANDLE_VALUE) {
+            heldBackupPath = path;
+        }
+    }
+}
+}  // namespace
+
+// The other side of the rule above: a listed backup that cannot be removed
+// and is still there is an error, and the message names it. On Windows a file
+// another program holds open without FILE_SHARE_DELETE is one such.
+TEST_F(DocumentTest, aBackupHeldOpenByAnotherProgramIsStillAnError)
+{
+    const bool create = App::DocumentParams::getCreateBackupFiles();
+    const long count = App::DocumentParams::getCountBackupFiles();
+    const bool fcbak = App::DocumentParams::getUseFCBakExtension();
+    App::DocumentParams::setCreateBackupFiles(true);
+    App::DocumentParams::setCountBackupFiles(1);
+    App::DocumentParams::setUseFCBakExtension(true);
+    const std::string dir = Base::FileInfo::getTempPath() + "docsave-held-"
+        + std::to_string(_getpid()) + "/";
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::u8path(dir), ec);
+    ASSERT_FALSE(ec) << dir;
+    const std::string path = dir + "held.FCStd";
+
+    doc()->addObject("App::FeatureTest", "Obj");
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+    ASSERT_TRUE(doc()->save());  // the first file is kept as a backup
+    EXPECT_EQ(backupsIn(dir), 1);
+
+    heldBackup = INVALID_HANDLE_VALUE;
+    heldBackupPath.clear();
+    App::setBackupRemoveHookForTest(&holdTheBackup);
+    std::string what;
+    try {
+        doc()->save();
+    }
+    catch (const Base::Exception& e) {
+        what = e.what();
+    }
+    App::setBackupRemoveHookForTest(nullptr);
+    ASSERT_NE(heldBackup, INVALID_HANDLE_VALUE) << "no backup was listed for removal";
+    CloseHandle(heldBackup);
+    heldBackup = INVALID_HANDLE_VALUE;
+
+    EXPECT_THAT(what, testing::HasSubstr("error while managing backup history"));
+    const std::string name = std::filesystem::u8path(heldBackupPath).filename().string();
+    EXPECT_THAT(what, testing::HasSubstr(name)) << "the message names the file that stayed";
+    EXPECT_TRUE(Base::FileInfo(heldBackupPath).exists());
+    EXPECT_TRUE(Base::FileInfo(path).exists()) << "the save itself completed";
+
+    std::filesystem::remove_all(std::filesystem::u8path(dir), ec);
+    App::DocumentParams::setCreateBackupFiles(create);
+    App::DocumentParams::setCountBackupFiles(count);
+    App::DocumentParams::setUseFCBakExtension(fcbak);
+}
+#endif
 
 // NOLINTEND(readability-magic-numbers)

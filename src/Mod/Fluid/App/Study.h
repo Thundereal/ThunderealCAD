@@ -56,6 +56,14 @@ public:
     /// still changes, to this time at most. 0: ends at TimeEnd
     App::PropertyTime TimeMost;
     App::PropertyTime OutputInterval;
+    /// Of a fluid that fills its space: whether its heat is followed -- its
+    /// temperature carried by the flow and conducted, the flow not changed
+    /// by it (docs/FluidSimulation.md sec 14.27) -- what it has at the
+    /// start, how well it conducts and what a kilogram takes to warm
+    App::PropertyBool Heat;
+    App::PropertyTemperature Temperature;
+    App::PropertyThermalConductivity Conductivity;
+    App::PropertySpecificHeat SpecificHeat;
     /// Gravity, in the document's coordinates, mm/s^2
     App::PropertyVector Gravity;
     /// The size of what is to be resolved: a particle backend's spacing, a
@@ -214,6 +222,8 @@ public:
     /// start is the run's
     App::PropertyTime StartTime;
     App::PropertyTime EndTime;
+    /// What the fluid comes in at, of a study that follows its heat
+    App::PropertyTemperature Temperature;
 
     static const char* GivenEnums[];
 
@@ -262,6 +272,8 @@ public:
     App::PropertySpeed Speed;
     App::PropertyDensity Density;
     App::PropertyDynamicViscosity Viscosity;
+    /// What the stream comes at, of a study that follows the fluid's heat
+    App::PropertyTemperature Temperature;
     App::PropertyFloat Upstream;
     App::PropertyFloat Downstream;
     App::PropertyFloat Across;
@@ -308,9 +320,35 @@ public:
     }
 };
 
+/// Faces of one of a filled space's walls that are held at a temperature,
+/// or give the fluid so much heat an area (docs/FluidSimulation.md sec
+/// 14.27): the faces Faces names, or with none named all of the part's. The
+/// study's other walls let no heat through. A child of a Study that follows
+/// the fluid's heat.
+class FluidExport HeatedWall: public App::DocumentObject
+{
+    PROPERTY_HEADER_WITH_OVERRIDE(Fluid::HeatedWall);
+
+public:
+    HeatedWall();
+
+    App::PropertyLinkSubGlobal Faces;
+    App::PropertyEnumeration Given;
+    App::PropertyTemperature Temperature;
+    /// Into the fluid; less than nothing takes heat from it
+    App::PropertyHeatFlux HeatFlux;
+
+    static const char* GivenEnums[];
+
+    const char* getViewProviderName() const override
+    {
+        return "Gui::ViewProviderDocumentObject";
+    }
+};
+
 /// What a run reports at each frame and keeps: the height of the fluid's
-/// surface above Point, the pressure at it, or the fluid's force on Part
-/// along Direction. A child of a Study.
+/// surface above Point, the pressure or the temperature at it, or the
+/// fluid's force on Part along Direction. A child of a Study.
 class FluidExport Monitor: public App::DocumentObject
 {
     PROPERTY_HEADER_WITH_OVERRIDE(Fluid::Monitor);

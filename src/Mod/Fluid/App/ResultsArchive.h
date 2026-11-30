@@ -34,6 +34,9 @@
 //                                 the frames that have it -- a steady
 //                                 flow's last: each cell's centre, mm, its
 //                                 velocity, m/s, and its pressure, Pa
+//   openingTemperatures.npy  (frames, n)  float64, K: of a run that
+//                                 followed the fluid's heat, what the fluid
+//                                 crossing each opening had, mixed
 //   openings.npy  (frames, n, 2)  float64: of a steady flow, at each frame
 //                                 each inlet's then each outlet's mean
 //                                 pressure, Pa, and what goes through it,
@@ -93,6 +96,9 @@ struct ResultsIndex
     bool settled = false;
     std::vector<ArchivedOpening> openings;  // the inlets, then the outlets
     std::vector<double> flows;  // frames x openings x 2, as openings.npy
+    // frames x openings, as openingTemperatures.npy; none of a run that
+    // did not follow the fluid's heat
+    std::vector<double> openingTemperatures;
     std::vector<std::size_t> inside;  // the frames that have the fluid inside
     // The frames whose points and triangles the file does not repeat: they
     // are those of the last frame before them that is not listed here.

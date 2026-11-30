@@ -226,6 +226,20 @@ TEST(FluidModel, signatureFollowsTheModel)
     Model zero = model;
     zero.gravity[2] = 0.0;
     EXPECT_EQ(signature(other), signature(zero));
+    // heat not followed is no other model, whatever is said of it
+    other = model;
+    other.analysis = Analysis::Steady;
+    const auto filled = signature(other);
+    other.temperature = 350.0;
+    EXPECT_EQ(filled, signature(other));
+    other.heat = true;
+    const auto warm = signature(other);
+    EXPECT_NE(filled, warm);
+    other.temperature = 351.0;
+    EXPECT_NE(warm, signature(other));
+    other.temperature = 350.0;
+    other.heatedWalls.push_back({"Held", {}, HeatBy::Temperature, 310.0, 0.0});
+    EXPECT_NE(warm, signature(other));
     // a longest time not over the end is no other model; one over it is
     other = model;
     other.timeMost = model.timeEnd;
@@ -816,7 +830,7 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
             frame.points = {{0.0, 0.0, 0.0}, {0.001, 0.0, 0.0}, {0.0, 0.001, 0.0}};
             frame.triangles.push_back({0, 1, 2});
             frame.values = {100.0 * k, 50.0 * k, 0.25};
-            frame.openings = {{160.0 * k, 7.5e-6 * k}, {0.0, 7.5e-6 * k}};
+            frame.openings = {{160.0 * k, 7.5e-6 * k, 300.0}, {0.0, 7.5e-6 * k, 300.0 + 5.0 * k}};
             if (k == 1) {
                 // the fluid inside, of the last frame only
                 frame.centres = {{0.001, 0.002, 0.003}, {0.004, 0.005, 0.006}};
@@ -855,6 +869,11 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
         EXPECT_NEAR(read.flows[4], 160.0, 1e-12);
         EXPECT_NEAR(read.flows[5], 7.5e-6, 1e-18);
         EXPECT_NEAR(read.flows[6], 0.0, 1e-12);
+        // and, of a run that followed the fluid's heat, each one's
+        // temperature a frame, K
+        ASSERT_EQ(read.openingTemperatures.size(), 4U);
+        EXPECT_NEAR(read.openingTemperatures[2], 300.0, 1e-12);
+        EXPECT_NEAR(read.openingTemperatures[3], 305.0, 1e-12);
         const auto frame = reader.frame(1);
         ASSERT_EQ(frame.triangles.size(), 3U);
         ASSERT_EQ(frame.values.size(), 3U);

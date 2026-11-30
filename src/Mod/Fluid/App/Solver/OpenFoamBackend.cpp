@@ -532,19 +532,32 @@ private:
             return;
         }
         bool anyPressure = false;
+        bool anyTemperature = false;
         for (const auto& monitor : model.monitors) {
             anyPressure = anyPressure || monitor.kind == MonitorKind::Pressure;
+            anyTemperature = anyTemperature || monitor.kind == MonitorKind::Temperature;
         }
         std::vector<std::vector<double>> pressures;
         if (anyPressure) {
             pressures = OpenFoam::readTable(readFile(folder / "postProcessing/pressure/0/p"));
+        }
+        std::vector<std::vector<double>> temperatures;
+        if (anyTemperature) {
+            temperatures =
+                OpenFoam::readTable(readFile(folder / "postProcessing/temperature/0/T"));
         }
         std::vector<std::vector<std::vector<double>>> forces;
         for (const auto& name : made.forces) {
             forces.push_back(OpenFoam::readTable(
                 readFile(folder / "postProcessing" / name / "0" / "force.dat")));
         }
-        std::size_t rows = anyPressure ? pressures.size() : forces.front().size();
+        // the tables are a row a step each: the first there is gives the
+        // times, and no more rows are taken than the shortest has
+        const auto& timed = anyPressure ? pressures : anyTemperature ? temperatures : forces.front();
+        std::size_t rows = timed.size();
+        if (anyTemperature) {
+            rows = std::min(rows, temperatures.size());
+        }
         for (const auto& table : forces) {
             rows = std::min(rows, table.size());
         }
@@ -556,11 +569,18 @@ private:
         for (; sampled < rows; ++sampled) {
             std::vector<double> values;
             std::size_t p = 0;
+            std::size_t warm = 0;
             for (const auto& monitor : model.monitors) {
                 if (monitor.kind == MonitorKind::Pressure) {
                     const auto& row = pressures[sampled];
                     const std::size_t column = 1 + p++;
                     values.push_back(column < row.size() ? row[column] * liquid.density : nan);
+                    continue;
+                }
+                if (monitor.kind == MonitorKind::Temperature) {
+                    const auto& row = temperatures[sampled];
+                    const std::size_t column = 1 + warm++;
+                    values.push_back(column < row.size() ? row[column] : nan);
                     continue;
                 }
                 const auto which = static_cast<std::size_t>(
@@ -570,7 +590,7 @@ private:
                                                             monitor.direction)
                                      : nan);
             }
-            const double time = (anyPressure ? pressures : forces.front())[sampled].front();
+            const double time = timed[sampled].front();
             sink.sample(time, values);
             seen.resize(values.size());
             for (std::size_t j = 0; j < values.size(); ++j) {
@@ -667,6 +687,9 @@ private:
                 opening.pressure = valueAt("P") * liquid.density;
                 // the solver counts what leaves the mesh
                 opening.flow = k < model.inlets.size() ? -valueAt("Q") : valueAt("Q");
+                if (model.heat) {
+                    opening.temperature = valueAt("T");
+                }
                 frame.openings.push_back(opening);
             }
             if (unsteady()) {
@@ -875,6 +898,7 @@ Capabilities OpenFoamBackend::capabilities() const
     can.unsteady = true;
     // of a fluid filling its space; under a free surface the case says no
     can.forces = true;
+    can.heat = true;
     can.inProcess = false;
     return can;
 }

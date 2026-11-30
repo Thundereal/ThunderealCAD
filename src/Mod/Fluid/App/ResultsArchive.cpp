@@ -120,15 +120,19 @@ const char* kindName(Solver::ResultKind kind)
 
 const char* monitorName(Solver::MonitorKind kind)
 {
-    return kind == Solver::MonitorKind::Force      ? "Force"
-           : kind == Solver::MonitorKind::Pressure ? "Pressure"
-                                                   : "Height";
+    return kind == Solver::MonitorKind::Force         ? "Force"
+           : kind == Solver::MonitorKind::Pressure    ? "Pressure"
+           : kind == Solver::MonitorKind::Temperature ? "Temperature"
+                                                      : "Height";
 }
 }  // namespace
 
 const char* Fluid::unitOf(Solver::MonitorKind kind)
 {
-    return kind == Solver::MonitorKind::Force ? "N" : kind == Solver::MonitorKind::Pressure ? "Pa" : "mm";
+    return kind == Solver::MonitorKind::Force         ? "N"
+           : kind == Solver::MonitorKind::Pressure    ? "Pa"
+           : kind == Solver::MonitorKind::Temperature ? "K"
+                                                      : "mm";
 }
 
 EnergyVerdict Fluid::judge(const ResultsIndex& index)
@@ -198,6 +202,9 @@ struct ArchiveWriter::Private
     std::size_t bodies = 0;  // a frame, as the first frame has them
     std::vector<double> flows;
     std::size_t openings = 0;  // a frame, as the first frame has them
+    // each opening's temperature a frame, and whether any had one
+    std::vector<double> openingTemperatures;
+    bool openingsWarm = false;
     std::vector<std::size_t> inside;  // the frames written with the fluid inside
     std::array<double, 3> wallUnits {};  // the last frame's that had them
     // the cells' centres as last written whole: a frame of the same is
@@ -321,6 +328,8 @@ void ArchiveWriter::frame(const Solver::Frame& frame)
             k < frame.openings.size() ? frame.openings[k] : Solver::OpeningFlow();
         d->flows.push_back(opening.pressure);
         d->flows.push_back(opening.flow);
+        d->openingTemperatures.push_back(opening.temperature);
+        d->openingsWarm = d->openingsWarm || std::isfinite(opening.temperature);
     }
     for (std::size_t b = 0; b < d->bodies; ++b) {
         const Solver::Motion motion = b < frame.bodies.size() ? frame.bodies[b] : Solver::Motion();
@@ -384,7 +393,9 @@ std::vector<Solver::OpeningFlow> ArchiveWriter::lastOpenings() const
     }
     const std::size_t from = d->flows.size() - 2 * d->openings;
     for (std::size_t k = 0; k < d->openings; ++k) {
-        last.push_back({d->flows[from + 2 * k], d->flows[from + 2 * k + 1]});
+        last.push_back({d->flows[from + 2 * k],
+                        d->flows[from + 2 * k + 1],
+                        d->openingTemperatures[from / 2 + k]});
     }
     return last;
 }
@@ -513,6 +524,14 @@ void ArchiveWriter::close(ResultsIndex index)
                  {frames, d->openings, 2},
                  d->flows.data(),
                  d->flows.size() * sizeof(double));
+        if (d->openingsWarm) {
+            d->zip->putNextEntry("openingTemperatures.npy");
+            writeNpy(*d->zip,
+                     "<f8",
+                     {frames, d->openings},
+                     d->openingTemperatures.data(),
+                     d->openingTemperatures.size() * sizeof(double));
+        }
     }
     if (!d->residualFields.empty()) {
         d->zip->putNextEntry("residuals.npy");
@@ -596,7 +615,9 @@ ArchiveReader::ArchiveReader(const std::string& path)
                      ? Solver::MonitorKind::Force
                      : monitor.value("kind", std::string()) == "Pressure"
                            ? Solver::MonitorKind::Pressure
-                           : Solver::MonitorKind::Height,
+                           : monitor.value("kind", std::string()) == "Temperature"
+                                 ? Solver::MonitorKind::Temperature
+                                 : Solver::MonitorKind::Height,
                  monitor.value("reference", 0.0)});
         }
         std::vector<std::size_t> shape;
@@ -662,6 +683,14 @@ ArchiveReader::ArchiveReader(const std::string& path)
             d->index.flows = readNpy<double>(*flowsIn, "<f8", shape);
             if (d->index.flows.size() != d->index.times.size() * d->index.openings.size() * 2) {
                 THROWM(Base::RuntimeError, "the fluid results' openings do not match its frames");
+            }
+            if (auto warmIn = entry("openingTemperatures.npy")) {
+                d->index.openingTemperatures = readNpy<double>(*warmIn, "<f8", shape);
+                if (d->index.openingTemperatures.size()
+                    != d->index.times.size() * d->index.openings.size()) {
+                    THROWM(Base::RuntimeError,
+                           "the fluid results' openings' temperatures do not match its frames");
+                }
             }
         }
         if (auto residualsIn = entry("residuals.npy")) {

@@ -35,6 +35,7 @@ PyMOD_INIT_FUNC(FluidApp)
     Fluid::Inlet::init();
     Fluid::Outlet::init();
     Fluid::MovingWall::init();
+    Fluid::HeatedWall::init();
     Fluid::FreeStream::init();
 
     // The backends (docs/FluidSimulation.md sec 11.2), in the order a study

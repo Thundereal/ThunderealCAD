@@ -945,6 +945,117 @@ class TestSteady(unittest.TestCase):
             shutil.rmtree(folder, ignore_errors=True)
 
 
+class TestHeat(unittest.TestCase):
+    """The pipe of Pipe.py with the fluid's heat followed (sec 14.27): what
+    the model has of it, and what is refused."""
+
+    def setUp(self):
+        from FluidTests.Pipe import pipeStudy
+
+        self.doc = App.newDocument("FluidHeat")
+        self.study, self.inlet, self.outlet = pipeStudy(self.doc)
+        self.tube = self.doc.getObject("Tube")
+        self.inner = [
+            "Face%d" % (i + 1)
+            for i, face in enumerate(self.tube.Shape.Faces)
+            if face.Surface.TypeId == "Part::GeomCylinder" and abs(face.Surface.Radius - 5.0) < 1e-6
+        ]
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+
+    def test_the_heat_of_a_fluid_that_fills_its_space(self):
+        import math
+
+        # not followed: the model says so and nothing more, and is the same
+        # model whatever the study's temperature
+        model = self.study.buildModel()
+        self.assertFalse(model["Heat"])
+        self.assertNotIn("Temperature", model)
+        signature = model["Signature"]
+        self.study.Temperature = 350.0
+        self.assertEqual(self.study.buildModel()["Signature"], signature)
+
+        # followed: water's at 20 C unless said, the fluid 350 K at the
+        # start and coming in at the inlet's
+        self.study.Heat = True
+        self.inlet.Temperature = 320.0
+        model = self.study.buildModel()
+        self.assertTrue(model["Heat"])
+        self.assertNotEqual(model["Signature"], signature)
+        self.assertAlmostEqual(model["Temperature"], 350.0, places=9)
+        self.assertAlmostEqual(model["Conductivity"], 0.598, places=9)
+        self.assertAlmostEqual(model["SpecificHeat"], 4182.0, places=6)
+        self.assertAlmostEqual(model["Diffusivity"], 0.598 / (1000.0 * 4182.0), delta=1e-15)
+        self.assertAlmostEqual(model["Inlets"][0]["Temperature"], 320.0, places=9)
+        self.assertEqual(model["HeatedWalls"], [])
+        self.study.Conductivity = App.Units.Quantity(40.0, "W/m/K")
+        self.study.SpecificHeat = App.Units.Quantity(4000.0, "J/kg/K")
+        model = self.study.buildModel()
+        self.assertAlmostEqual(model["Diffusivity"], 1.0e-5, delta=1e-15)
+
+        # a heated wall by its faces: the pipe's inner face, held at 310 K
+        wall = FluidPlayback.addHeatedWall(self.study, self.tube, self.inner, temperature=310.0)
+        self.assertEqual(wall.Given, "Temperature")
+        model = self.study.buildModel()
+        (heated,) = model["HeatedWalls"]
+        self.assertEqual(heated["Source"], wall.Name)
+        self.assertEqual(heated["Given"], "Temperature")
+        self.assertAlmostEqual(heated["Temperature"], 310.0, places=9)
+        inside = 2.0 * math.pi * 5.0e-3 * 0.1
+        self.assertAlmostEqual(heated["Area"] / inside, 1.0, delta=0.005)
+        held = model["Signature"]
+        # or giving heat, W/m^2
+        wall.Given = "Heat flux"
+        wall.HeatFlux = App.Units.Quantity(50.0, "W/m^2")
+        model = self.study.buildModel()
+        self.assertEqual(model["HeatedWalls"][0]["Given"], "Heat flux")
+        self.assertAlmostEqual(model["HeatedWalls"][0]["HeatFlux"], 50.0, places=9)
+        self.assertNotEqual(model["Signature"], held)
+        # with no face named, all of the part the fluid touches: the same
+        wall.Faces = (self.tube, [])
+        model = self.study.buildModel()
+        self.assertAlmostEqual(model["HeatedWalls"][0]["Area"] / inside, 1.0, delta=0.005)
+        # a temperature at a point is a monitor
+        monitor = FluidPlayback.addMonitor(self.study, "Temperature", App.Vector(50, 0, 0))
+        self.assertEqual(self.study.buildModel()["Monitors"], 1)
+        self.assertEqual(monitor.Kind, "Temperature")
+
+    def test_what_heat_cannot_be(self):
+        wall = FluidPlayback.addHeatedWall(self.study, self.tube, self.inner, temperature=310.0)
+        self.assertTrue(self.study.Heat)
+        # a heated wall, or a temperature, of a study that does not follow heat
+        self.study.Heat = False
+        with self.assertRaisesRegex(ValueError, "follows the fluid's heat"):
+            self.study.buildModel()
+        self.study.Group = [o for o in self.study.Group if o != wall]
+        monitor = FluidPlayback.addMonitor(self.study, "Temperature", App.Vector(50, 0, 0))
+        with self.assertRaisesRegex(ValueError, "reports a temperature"):
+            self.study.buildModel()
+        self.study.Heat = True
+        self.study.buildModel()
+        self.study.Group = [o for o in self.study.Group if o != monitor] + [wall]
+        self.study.buildModel()
+        # a part that is no wall of the study
+        other = self.doc.addObject("Part::Feature", "Other")
+        other.Shape = Part.makeBox(1, 1, 1, App.Vector(0, 50, 0))
+        wall.Faces = (other, ["Face1"])
+        with self.assertRaisesRegex(ValueError, "not one of the study's walls"):
+            self.study.buildModel()
+        wall.Faces = (self.tube, self.inner)
+        # held at nothing
+        wall.Temperature = 0.0
+        with self.assertRaisesRegex(ValueError, "has no temperature"):
+            self.study.buildModel()
+        wall.Temperature = 310.0
+        # a force asked on the heated part
+        force = FluidPlayback.addForceMonitor(self.study, self.tube, App.Vector(1, 0, 0))
+        with self.assertRaisesRegex(ValueError, "force on a heated part"):
+            self.study.buildModel()
+        self.study.Group = [o for o in self.study.Group if o != force]
+        self.study.buildModel()
+
+
 class TestFreeStream(unittest.TestCase):
     """A sphere 10 mm across in a free stream along x at 2 mm/s
     (docs/FluidSimulation.md sec 14.20): the study makes the box around it,

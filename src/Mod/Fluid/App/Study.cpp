@@ -616,6 +616,17 @@ Study::Study()
                       "ends at its end");
     ADD_PROPERTY_TYPE(OutputInterval, (1.0e-2), "Study", App::Prop_None,
                       "The time between the frames the run keeps");
+    ADD_PROPERTY_TYPE(Heat, (false), "Study", App::Prop_None,
+                      "Of a fluid that fills its space: its heat is followed -- its "
+                      "temperature carried by the flow and conducted. The flow is not "
+                      "changed by it: warm fluid does not rise");
+    ADD_PROPERTY_TYPE(Temperature, (293.15), "Study", App::Prop_None,
+                      "The temperature the fluid has at the start");
+    ADD_PROPERTY_TYPE(Conductivity, (598.0), "Study", App::Prop_None,
+                      "How well the fluid conducts heat. Water's at 20 C");
+    ADD_PROPERTY_TYPE(SpecificHeat, (4182.0e6), "Study", App::Prop_None,
+                      "The heat a kilogram of the fluid takes to warm by a kelvin. Water's "
+                      "at 20 C");
     ADD_PROPERTY_TYPE(Gravity, (Base::Vector3d(0.0, 0.0, -9806.65)), "Study", App::Prop_None,
                       "Gravity, in the document's coordinates, mm/s^2");
     ADD_PROPERTY_TYPE(Resolution, (0.0), "Study", App::Prop_None,
@@ -735,6 +746,13 @@ Solver::Model Study::buildModel() const
         Part::TopoShape face;
     };
     std::vector<Moved> moving;
+    struct Heated
+    {
+        const HeatedWall* source;
+        const App::DocumentObject* part;
+        std::vector<TopoDS_Shape> faces;  // none: all of the part
+    };
+    std::vector<Heated> heated;
     // a fluid streaming past the walls: the box the study makes about
     // them, its sides the fluid slides along, and the walls' smallest side
     const FreeStream* stream = nullptr;
@@ -772,6 +790,9 @@ Solver::Model Study::buildModel() const
     std::vector<Asked> forces;
     const int pushedMark = 1 << 20;
     const int movingMark = 1 << 21;
+    const int heatedMark = 1 << 22;
+    model.heat = steady && Heat.getValue();
+    model.temperature = Temperature.getValue();
     Base::BoundBox3d space;
     double smallest = 0.0;
     for (auto* wall : Walls.getValues()) {
@@ -868,6 +889,7 @@ Solver::Model Study::buildModel() const
                               inlet->Viscosity.getValue() * 1.0e3};
             given.start = inlet->StartTime.getValue();
             given.end = inlet->EndTime.getValue();
+            given.temperature = inlet->Temperature.getValue();
             switch (inlet->Given.getValue()) {
                 case 1:
                     given.by = Solver::InletBy::FlowRate;
@@ -918,6 +940,38 @@ Solver::Model Study::buildModel() const
             }
             moving.push_back({wall, faceOf(wall, wall->Face)});
         }
+        else if (auto* warm = freecad_cast<HeatedWall*>(child)) {
+            if (!model.heat) {
+                FC_THROWM(Base::ValueError,
+                          warm->getFullLabel() << " is of a study that follows the fluid's "
+                                                  "heat: of a fluid that fills its space, "
+                                                  "with Heat on");
+            }
+            auto* owner = warm->Faces.getValue();
+            if (!owner) {
+                FC_THROWM(Base::ValueError, warm->getFullLabel() << " has no part");
+            }
+            if (warm->Given.getValue() == 0 && !(warm->Temperature.getValue() > 0.0)) {
+                FC_THROWM(Base::ValueError,
+                          warm->getFullLabel() << " has no temperature: it is held at more "
+                                                  "than absolute zero");
+            }
+            Heated one {warm, owner, {}};
+            for (const auto& sub : warm->Faces.getSubValues()) {
+                if (sub.empty()) {
+                    continue;
+                }
+                Part::TopoShape face = Part::Feature::getTopoShape(owner, sub.c_str(), true);
+                if (face.isNull() || face.countSubShapes("Face") != 1) {
+                    FC_THROWM(Base::ValueError,
+                              warm->getFullLabel() << ": " << sub << " of "
+                                                   << owner->getFullLabel()
+                                                   << " is not a face");
+                }
+                one.faces.push_back(face.getShape());
+            }
+            heated.push_back(one);
+        }
         else if (auto* given = freecad_cast<FreeStream*>(child)) {
             if (stream) {
                 FC_THROWM(Base::ValueError,
@@ -926,6 +980,20 @@ Solver::Model Study::buildModel() const
             stream = given;
         }
         else if (auto* monitor = freecad_cast<Monitor*>(child)) {
+            if (monitor->Kind.getValue() == 3) {
+                if (!model.heat) {
+                    FC_THROWM(Base::ValueError,
+                              monitor->getFullLabel()
+                                  << " reports a temperature: that is of a study that "
+                                     "follows the fluid's heat -- of a fluid that fills "
+                                     "its space, with Heat on");
+                }
+                const Base::Vector3d at = monitor->Point.getValue();
+                model.monitors.push_back({sourceOf(monitor, getDocument()),
+                                          Solver::MonitorKind::Temperature,
+                                          {at.x * 1.0e-3, at.y * 1.0e-3, at.z * 1.0e-3}});
+                continue;
+            }
             if (monitor->Kind.getValue() == 2) {
                 if (!monitor->Part.getValue()) {
                     FC_THROWM(Base::ValueError,
@@ -1119,6 +1187,7 @@ Solver::Model Study::buildModel() const
         given.material = {stream->Density.getValue() * 1.0e9,
                           stream->Viscosity.getValue() * 1.0e3};
         given.length = size * 1.0e-3;
+        given.temperature = stream->Temperature.getValue();
         std::size_t open = 0;
         for (int k = 0; k < 3; ++k) {
             const auto i = static_cast<std::size_t>((axis + k) % 3);
@@ -1231,6 +1300,32 @@ Solver::Model Study::buildModel() const
         // The walls a force is asked of: the space's faces that are theirs
         // are marked with the wall's place over this, and given their
         // patches once the monitors know their walls
+        // The heated walls: the faces named, or the wall's whole shape. A
+        // wall a force is asked of keeps one patch: it is not heated too
+        std::vector<std::vector<TopoDS_Shape>> heatedShapes;
+        for (const auto& one : heated) {
+            const auto wall = std::ranges::find_if(walls, [&](const auto& w) {
+                return w.source == one.part;
+            });
+            if (wall == walls.end()) {
+                FC_THROWM(Base::ValueError,
+                          one.source->getFullLabel() << "'s part is not one of the study's "
+                                                        "walls: "
+                                                     << one.part->getFullLabel());
+            }
+            for (const auto& asked : forces) {
+                if (asked.part == one.part) {
+                    FC_THROWM(Base::ValueError,
+                              one.source->getFullLabel()
+                                  << "'s part has a force asked on it ("
+                                  << asked.source->getFullLabel()
+                                  << "): a force on a heated part is not taken yet");
+                }
+            }
+            heatedShapes.push_back(one.faces.empty()
+                                       ? std::vector<TopoDS_Shape> {wall->shape.getShape()}
+                                       : one.faces);
+        }
         std::vector<std::size_t> pushed;
         for (const auto& asked : forces) {
             for (std::size_t k = 0; k < walls.size(); ++k) {
@@ -1293,9 +1388,28 @@ Solver::Model Study::buildModel() const
                             break;
                         }
                     }
-                    // the point is of a flat piece of the face: on a round
-                    // wall it is off the wall by what the pieces are
-                    for (std::size_t k = 0; k < pushed.size() && !isCrossed && !isSlid && !isMoved;
+                    // a heated wall's: one of its faces, or with none named
+                    // any of its part's. The point is of a flat piece of
+                    // the face: on a round wall it is off the wall by what
+                    // the pieces are
+                    bool isHeated = false;
+                    for (std::size_t k = 0;
+                         k < heated.size() && !isCrossed && !isSlid && !isMoved && !isHeated;
+                         ++k) {
+                        for (const auto& shape : heatedShapes[k]) {
+                            BRepExtrema_DistShapeShape gap(probe, shape);
+                            if (gap.IsDone() && gap.Value() < 1.5 * deflection + 1.0e-6) {
+                                for (std::size_t t = from; t < surfaces[i].triangles.size();
+                                     ++t) {
+                                    surfaces[i].patches[t] = heatedMark + static_cast<int>(k);
+                                }
+                                isHeated = true;
+                                break;
+                            }
+                        }
+                    }
+                    for (std::size_t k = 0;
+                         k < pushed.size() && !isCrossed && !isSlid && !isMoved && !isHeated;
                          ++k) {
                         BRepExtrema_DistShapeShape gap(probe, walls[pushed[k]].shape.getShape());
                         if (gap.IsDone() && gap.Value() < 1.5 * deflection + 1.0e-6) {
@@ -1458,7 +1572,11 @@ Solver::Model Study::buildModel() const
     const std::vector<int> forced = Solver::forcedWalls(model);
     const int afterSlides = static_cast<int>(inlets.size() + outlets.size()) + 2;
     for (auto& patch : model.domain.patches) {
-        if (patch >= movingMark) {
+        if (patch >= heatedMark) {
+            patch = afterSlides + static_cast<int>(forced.size() + moving.size())
+                + (patch - heatedMark);
+        }
+        else if (patch >= movingMark) {
             patch = afterSlides + static_cast<int>(forced.size()) + (patch - movingMark);
         }
         else if (patch >= pushedMark) {
@@ -1540,6 +1658,25 @@ Solver::Model Study::buildModel() const
         outlet.pressure = let.pressure;
         model.outlets.push_back(outlet);
     }
+    for (const auto& one : heated) {
+        Solver::HeatedWall warm;
+        warm.source = sourceOf(one.source, getDocument());
+        for (const auto& face : one.faces) {
+            const Solver::Surface piece = meshOf(Part::TopoShape(face), accuracy);
+            const int offset = static_cast<int>(warm.surface.points.size());
+            warm.surface.points.insert(warm.surface.points.end(),
+                                       piece.points.begin(),
+                                       piece.points.end());
+            for (const auto& t : piece.triangles) {
+                warm.surface.triangles.push_back({t[0] + offset, t[1] + offset, t[2] + offset});
+            }
+        }
+        warm.by = one.source->Given.getValue() == 1 ? Solver::HeatBy::Flux
+                                                    : Solver::HeatBy::Temperature;
+        warm.temperature = one.source->Temperature.getValue();
+        warm.flux = one.source->HeatFlux.getValue();  // kg/s^3, the document's: W/m^2
+        model.heatedWalls.push_back(warm);
+    }
     for (const auto& wall : moving) {
         Solver::MovingWall moved;
         moved.source = sourceOf(wall.source, getDocument());
@@ -1577,6 +1714,20 @@ Solver::Model Study::buildModel() const
     if (steady) {
         // the fluid's own box, not the walls'
         Solver::boxOf(model.domain, model.space.min, model.space.max);
+    }
+    if (model.heat) {
+        // the one fluid's, whatever says its density: W/(m K) and J/(kg K)
+        // of the document's mm kg/(s^3 K) and mm^2/(s^2 K)
+        const double conductivity = Conductivity.getValue() * 1.0e-3;
+        const double specificHeat = SpecificHeat.getValue() * 1.0e-6;
+        for (auto& inlet : model.inlets) {
+            inlet.material.conductivity = conductivity;
+            inlet.material.specificHeat = specificHeat;
+        }
+        for (auto& wall : model.movingWalls) {
+            wall.material.conductivity = conductivity;
+            wall.material.specificHeat = specificHeat;
+        }
     }
     return model;
 }
@@ -2006,14 +2157,15 @@ FreeBody::FreeBody()
 
 PROPERTY_SOURCE(Fluid::Monitor, App::DocumentObject)
 
-const char* Monitor::KindEnums[] = {"Height", "Pressure", "Force", nullptr};
+const char* Monitor::KindEnums[] = {"Height", "Pressure", "Force", "Temperature", nullptr};
 
 Monitor::Monitor()
 {
     ADD_PROPERTY_TYPE(Kind, (0L), "Monitor", App::Prop_None,
                       "Height: of the fluid's surface above the point, against gravity. "
                       "Pressure: at the point. Force: the fluid's on the part, along the "
-                      "direction");
+                      "direction. Temperature: at the point, of a study that follows the "
+                      "fluid's heat");
     Kind.setEnums(KindEnums);
     ADD_PROPERTY_TYPE(Point, (Base::Vector3d()), "Monitor", App::Prop_None,
                       "Where, in the document's coordinates");
@@ -2025,6 +2177,28 @@ Monitor::Monitor()
                       "A force in a free stream: the area its coefficient is taken over -- the "
                       "force over half the stream's density by its speed squared by this. 0: "
                       "the part's as the stream sees it");
+}
+
+// ============================== HeatedWall ==============================
+
+PROPERTY_SOURCE(Fluid::HeatedWall, App::DocumentObject)
+
+const char* HeatedWall::GivenEnums[] = {"Temperature", "Heat flux", nullptr};
+
+HeatedWall::HeatedWall()
+{
+    ADD_PROPERTY_TYPE(Faces, (nullptr), "HeatedWall", App::Prop_None,
+                      "The faces of a wall of the study that are heated; a part with no "
+                      "face named: all of it");
+    ADD_PROPERTY_TYPE(Given, (0L), "HeatedWall", App::Prop_None,
+                      "What the faces are given by: the temperature they are held at, or "
+                      "the heat they give the fluid an area");
+    Given.setEnums(GivenEnums);
+    ADD_PROPERTY_TYPE(Temperature, (293.15), "HeatedWall", App::Prop_None,
+                      "The temperature the faces are held at");
+    ADD_PROPERTY_TYPE(HeatFlux, (0.0), "HeatedWall", App::Prop_None,
+                      "The heat the faces give the fluid an area; less than nothing takes "
+                      "heat from it");
 }
 
 // ================================ Outlet ===============================
@@ -2056,6 +2230,9 @@ FreeStream::FreeStream()
     ADD_PROPERTY_TYPE(Density, (998.2e-9), "FreeStream", App::Prop_None, "The fluid's density");
     ADD_PROPERTY_TYPE(Viscosity, (1.002e-6), "FreeStream", App::Prop_None,
                       "The fluid's dynamic viscosity");
+    ADD_PROPERTY_TYPE(Temperature, (293.15), "FreeStream", App::Prop_None,
+                      "The temperature the stream comes at, of a study that follows the "
+                      "fluid's heat");
     ADD_PROPERTY_TYPE(Upstream, (5.0), "FreeStream", App::Prop_None,
                       "How far the box reaches upstream of the walls, in their size");
     ADD_PROPERTY_TYPE(Downstream, (15.0), "FreeStream", App::Prop_None,
@@ -2128,4 +2305,7 @@ Inlet::Inlet()
     ADD_PROPERTY_TYPE(StartTime, (0.0), "Inlet", App::Prop_None, "From when the fluid comes");
     ADD_PROPERTY_TYPE(EndTime, (0.0), "Inlet", App::Prop_None,
                       "Until when: not after the start, to the run's end");
+    ADD_PROPERTY_TYPE(Temperature, (293.15), "Inlet", App::Prop_None,
+                      "The temperature the fluid comes in at, of a study that follows its "
+                      "heat");
 }

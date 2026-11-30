@@ -185,6 +185,26 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
             hash.number(wall.material.density);
             hash.number(wall.material.viscosity);
         }
+        // a model whose heat is not followed is numbered as before
+        if (model.heat) {
+            hash.integer(1);
+            hash.number(model.temperature);
+            Material liquid;
+            if (liquidOf(model, liquid)) {
+                hash.number(liquid.conductivity);
+                hash.number(liquid.specificHeat);
+            }
+            for (const auto& inlet : model.inlets) {
+                hash.number(inlet.temperature);
+            }
+            for (const auto& wall : model.heatedWalls) {
+                hash.text(wall.source);
+                hash.surface(wall.surface);
+                hash.integer(static_cast<int>(wall.by));
+                hash.number(wall.temperature);
+                hash.number(wall.flux);
+            }
+        }
         // a laminar flow's number is what it was before there was a choice
         if (model.turbulence != Turbulence::Laminar) {
             hash.integer(static_cast<int>(model.turbulence));
@@ -265,6 +285,17 @@ int Fluid::Solver::forcedPatch(const Model& model, std::size_t which)
 int Fluid::Solver::movingPatch(const Model& model, std::size_t which)
 {
     return forcedPatch(model, forcedWalls(model).size()) + static_cast<int>(which);
+}
+
+int Fluid::Solver::heatedPatch(const Model& model, std::size_t which)
+{
+    return movingPatch(model, model.movingWalls.size()) + static_cast<int>(which);
+}
+
+double Fluid::Solver::diffusivityOf(const Material& material)
+{
+    const double held = material.density * material.specificHeat;
+    return held > 0.0 ? material.conductivity / held : 0.0;
 }
 
 double Fluid::Solver::widthOf(const Model& model, std::size_t inlet)

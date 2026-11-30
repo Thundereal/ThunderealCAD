@@ -462,6 +462,100 @@ TEST(OpenFoamCase, aFlowThroughTimeThatMayGoOn)
     EXPECT_FALSE(has(made.files["system/controlDict"], "type abort;"));
 }
 
+TEST(OpenFoamCase, theFluidsHeat)
+{
+    // sec 14.27: the temperature carried by the flow and conducted
+    Model model = ductModel();
+    Case made;
+    std::string why;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    // not followed: nothing of it in the case
+    EXPECT_EQ(made.files.count("0/T"), 0U);
+    EXPECT_FALSE(has(made.files["system/controlDict"], "scalarTransport"));
+    EXPECT_FALSE(has(made.files["system/fvSchemes"], "div(phi,T)"));
+    // and a heated wall or a temperature asked of it is refused
+    Model bad = model;
+    bad.heatedWalls.push_back({"Warm", {}, HeatBy::Temperature, 310.0, 0.0});
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "follows the fluid's heat: Warm")) << why;
+    bad = model;
+    bad.monitors.push_back({"T1", MonitorKind::Temperature, {0.05, 0.005, 0.005}});
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "follows the fluid's heat: T1")) << why;
+
+    model.heat = true;
+    model.temperature = 300.0;
+    model.inlets[0].temperature = 305.0;
+    model.inlets[0].material.conductivity = 0.5;
+    model.inlets[0].material.specificHeat = 4000.0;
+    EXPECT_NEAR(diffusivityOf(model.inlets[0].material), 1.25e-7, 1e-15);
+    // two heated walls, after the moving walls' patches: one held at a
+    // temperature, one giving heat
+    model.heatedWalls.push_back({"Held", {}, HeatBy::Temperature, 310.0, 0.0});
+    model.heatedWalls.push_back({"Giving", {}, HeatBy::Flux, 0.0, 50.0});
+    EXPECT_EQ(heatedPatch(model, 0), movingPatch(model, 0));
+    EXPECT_EQ(heatedPatch(model, 1), slidePatch(model) + 2);
+    model.domain.patches[0] = model.domain.patches[1] = heatedPatch(model, 0);
+    model.domain.patches[2] = model.domain.patches[3] = heatedPatch(model, 1);
+    model.monitors.push_back({"T1", MonitorKind::Temperature, {0.05, 0.005, 0.005}});
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    const std::string& heat = made.files["0/T"];
+    EXPECT_TRUE(has(heat, "dimensions [0 0 0 1 0 0 0];\ninternalField uniform 300;"));
+    EXPECT_TRUE(has(heat, "inlet0 { type fixedValue; value uniform 305; }"));
+    EXPECT_TRUE(has(heat, "outlet0 { type zeroGradient; }"));
+    EXPECT_TRUE(has(heat, "heated0 { type fixedValue; value uniform 310; }"));
+    // the flux over the conductivity: 50 / 0.5
+    EXPECT_TRUE(has(heat, "heated1 { type fixedGradient; gradient uniform 100; }"));
+    EXPECT_TRUE(has(heat, "\".*\" { type zeroGradient; }"));
+    const std::string& control = made.files["system/controlDict"];
+    EXPECT_TRUE(has(control,
+                    "    heat\n    {\n        type scalarTransport;\n"
+                    "        libs (solverFunctionObjects);\n        field T;\n"
+                    "        D 1.25e-07;"));
+    // solved before anything is read of it
+    EXPECT_LT(control.find("    heat\n"), control.find("    skin\n"));
+    EXPECT_TRUE(has(control, "    temperature\n    {\n        type probes;"));
+    EXPECT_TRUE(has(control, "fields (T);\n        probeLocations ( (0.05 0.005 0.005) );"));
+    for (const char* name : {"inlet0T", "outlet0T"}) {
+        EXPECT_TRUE(has(control, std::string("    ") + name + "\n")) << name;
+    }
+    EXPECT_TRUE(has(control, "operation weightedAverage;\n        weightField phi;"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"],
+                    "div(phi,T) bounded Gauss linearUpwind grad(T);"));
+    EXPECT_TRUE(has(made.files["system/fvSolution"],
+                    "T { solver PBiCGStab; preconditioner DILU; tolerance 1e-9; relTol 0; }"));
+    // each heated wall a patch, drawn fine as a wall is
+    const std::string& snappy = made.files["system/snappyHexMeshDict"];
+    EXPECT_TRUE(has(snappy, "heated0 { type triSurfaceMesh; file \"heated0.stl\"; }"));
+    EXPECT_TRUE(has(snappy, "heated1 { type triSurfaceMesh;"));
+    EXPECT_EQ(skinPatches(model),
+              (std::vector<std::string> {"wall", "inlet0", "outlet0", "heated0", "heated1"}));
+
+    // through time: what is drawn back in at an outlet comes as the fluid began
+    Model timed = model;
+    timed.analysis = Analysis::Unsteady;
+    timed.timeEnd = 4.0;
+    timed.outputInterval = 0.25;
+    ASSERT_TRUE(makeCase(timed, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/T"],
+                    "outlet0 { type inletOutlet; inletValue uniform 300; value uniform 300; }"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,T) Gauss linearUpwind grad(T);"));
+
+    // what it cannot be
+    bad = model;
+    bad.inlets[0].material.conductivity = 0.0;
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "conductivity")) << why;
+    bad = model;
+    bad.turbulence = Turbulence::KOmegaSST;
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "eddies")) << why;
+    bad = model;
+    bad.domain.patches[2] = bad.domain.patches[3] = 0;
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "touches nothing of the heated wall's faces: Giving")) << why;
+}
+
 TEST(OpenFoamCase, facesTheFluidSlidesAlong)
 {
     Model model = ductModel();

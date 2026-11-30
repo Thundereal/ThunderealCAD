@@ -160,22 +160,26 @@ def run():
         view.fitAll()
         settle(0.8)
         vp = sk.ViewObject
-        # A point placed by a click is as good as the pixel it lands on, and
-        # the points below take two clicks each (an arc's end is placed at the
-        # radius the start click gave, about the centre the first click gave):
-        # one and a half of the view's worst pixel in the plane, and never
-        # tighter than 0.3. Measured, the region fitted below gives 0.505 units
-        # a pixel in the XY plane at Linux's default 858x601 view (tolerances
-        # 0.76 and 0.076 rad) and 0.884 at the mini's 866x311 (1.33 and 0.133
-        # rad), measured on each box, 2026-11-30. With 0.3 fixed, misses of 0.2
-        # to 0.5 fell on whichever claim rounded past it (the mini at 866x311
-        # and 1280x401, Windows at 1003x300 and 400x319) -- the test's
-        # tolerance against the screen, not a pick. The NOTE line says what a
-        # pass on the view at hand cannot tell.
+        # A point placed by a click is as good as the pixel it lands on: the
+        # clicks are made at projected positions, so the error is the rounding
+        # to a whole pixel. The tolerance is one of the view's worst pixel in
+        # the plane, never tighter than 0.3 -- set from the misses measured,
+        # in pixels: on the mini 0.57 and 0.49 of a pixel at 0.884 units a
+        # pixel (866x311), 0.47 to 0.53 at 0.707 (1280x401); on Linux at 0.505
+        # (858x601) main's fixed 0.3 held, so under 0.6. One pixel covers the
+        # largest, 0.57, by 0.43 of a pixel. A turn the same way, a pixel over
+        # the radius of 10, never tighter than 0.05: its largest miss measured,
+        # 0.064 rad at 0.884 units a pixel, is 0.72 of a pixel at that radius,
+        # covered by 0.28. The resulting tolerances (2026-11-30): 0.505 units
+        # and 0.0505 rad on Linux's default view, 0.884 and 0.088 on the mini's.
+        # With 0.3 fixed, misses of 0.2 to 0.5 units fell on whichever claim
+        # rounded past it on small views (the mini, Windows at 1003x300 and
+        # 400x319) -- the test's tolerance against the screen, not a pick. The
+        # NOTE line says what a pass on the view at hand cannot tell.
         px_xy, px_yz = plane_pixels(vp)
-        tol_xy, tol_yz = max(0.3, 1.5 * px_xy), max(0.3, 1.5 * px_yz)
+        tol_xy, tol_yz = max(0.3, px_xy), max(0.3, px_yz)
         # an angle from clicks a pixel off at radius 10
-        tol_turn = max(0.05, 1.5 * px_xy / 10)
+        tol_turn = max(0.05, px_xy / 10)
         note("NOTE a pixel spans up to %.3f units in the XY plane and %.3f in YZ here: "
              "tolerances %.3f and %.3f, %.3f rad for a turn -- so a pass here cannot tell "
              "a point placed %.2f units off, or a turn %.3f rad off, from one placed right"

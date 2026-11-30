@@ -2479,6 +2479,182 @@ private Q_SLOTS:
         grp->SetInt("PanelPollMs", wasPoll);
     }
 
+    void test_panelMirrorPicturePoll()
+    {
+        // A picture in a window that gets no paints -- the monitor asleep, the
+        // session locked, the window covered -- still changes, and the client
+        // shows the panel regardless. The mirror grabbed a picture in sight
+        // only on the host's paint, so there its values went on (the poll,
+        // above) while its pictures froze at the last one painted. The poll
+        // now looks at a picture the host has not painted since its last
+        // grab; one that looks as it did keeps its image id, and nothing is
+        // sent for it.
+        Fw::Store& store = Fw::Store::instance();
+        store.reset();
+        Fw::PanelMirror& mirror = Fw::PanelMirror::instance();
+        QSignalSpy messages(&store, &Fw::Store::message);
+
+        ParameterGrp::handle grp =
+            App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Fw");
+        const long wasPoll = grp->GetInt("PanelPollMs", Fw::PanelMirror::defaultPollMs());
+        grp->SetInt("PanelPollMs", 20);
+
+        const int count = 6;
+        auto hand = new QWidget;
+        auto grid = new QGridLayout(hand);
+        QList<PaintedLeaf*> leaves;
+        for (int i = 0; i < count; ++i) {
+            auto leaf = new PaintedLeaf(hand);
+            leaf->setObjectName(QStringLiteral("painted%1").arg(i));
+            leaf->setMinimumSize(200, 150);
+            grid->addWidget(leaf, i / 3, i % 3);
+            leaves.append(leaf);
+        }
+        auto box = new Gui::TaskView::TaskBox(QStringLiteral("Pictures"), true, nullptr);
+        box->groupLayout()->addWidget(hand);
+        QWidget host;
+        auto hostLay = new QVBoxLayout(&host);
+        hostLay->addWidget(box);
+        host.show();
+        QCoreApplication::processEvents();
+
+        mirror.show(QStringLiteral("PictureDialog"), {box}, nullptr);
+        auto until = [](auto ready) {
+            QElapsedTimer elapsed;
+            elapsed.start();
+            do {
+                QTest::qWait(10);
+                if (ready()) {
+                    return true;
+                }
+            } while (elapsed.elapsed() < 2000);
+            return false;
+        };
+        auto pixmapOf = [&mirror](QWidget* w) {
+            Fw::Widget* model = mirror.modelOf(w);
+            return model ? model->property("pixmap").toString() : QString();
+        };
+        auto pixmapUpdates = [&messages]() {
+            int n = 0;
+            for (int i = 0; i < messages.count(); ++i) {
+                if (messages.at(i).at(1).toString() == QLatin1String("update")
+                    && messages.at(i).at(2).toMap().contains(QStringLiteral("q_pixmap"))) {
+                    ++n;
+                }
+            }
+            return n;
+        };
+        for (PaintedLeaf* leaf : leaves) {
+            QVERIFY(mirror.isPicture(leaf));
+        }
+        QVERIFY(until([&]() {
+            return pixmapOf(leaves.at(0)).startsWith(QLatin1String("img:"));
+        }));
+        // the host's own paints are over, and their grabs with them
+        QVERIFY(until([&]() {
+            return !mirror.grabPending();
+        }));
+        QTest::qWait(2 * Fw::PanelMirror::grabIntervalMs());
+
+        auto untilWithin = [](int ms, auto ready) {
+            QElapsedTimer elapsed;
+            elapsed.start();
+            do {
+                QTest::qWait(20);
+                if (ready()) {
+                    return true;
+                }
+            } while (elapsed.elapsed() < ms);
+            return false;
+        };
+        const int most = Fw::PanelMirror::maxLookIntervalMs();
+
+        // its state changed, and nothing told the window: no update(), so no
+        // paint -- what a window that gets no paints is like for every change.
+        // It is in the client within the most a picture waits for a look
+        const QString red = pixmapOf(leaves.at(0));
+        messages.clear();
+        leaves.at(0)->color = Qt::blue;
+        QVERIFY2(untilWithin(most + 1000,
+                             [&]() {
+                                 return pixmapOf(leaves.at(0)) != red;
+                             }),
+                 "a picture changed while the host did not paint it never reached the client");
+        const QString blue = pixmapOf(leaves.at(0));
+        int w = 0, h = 0;
+        const QByteArray png = Fw::ImageStore::instance().png(blue, &w, &h);
+        QVERIFY(!png.isEmpty());
+        QCOMPARE(QImage::fromData(png, "PNG").pixelColor(5, 5), QColor(Qt::blue));
+        QVERIFY(pixmapUpdates() >= 1);
+
+        // found changed, it is looked at again at the next poll: its wait is
+        // short again, while a picture that has only looked the same since
+        // the start waits longer by now
+        QVERIFY2(mirror.lookIntervalMs(leaves.at(0)) < mirror.lookIntervalMs(leaves.at(1)),
+                 qPrintable(QStringLiteral("the changed one waits %1 ms, an idle one %2 ms")
+                                .arg(mirror.lookIntervalMs(leaves.at(0)))
+                                .arg(mirror.lookIntervalMs(leaves.at(1)))));
+
+        // A look is the picture's render, paid on every host: one that finds
+        // nothing new is made less and less often, up to the most
+        int grew = 0;
+        int last = 0;
+        QVERIFY2(untilWithin(4 * most,
+                             [&]() {
+                                 const int now = mirror.lookIntervalMs(leaves.at(1));
+                                 if (now > last) {
+                                     ++grew;
+                                     last = now;
+                                 }
+                                 for (PaintedLeaf* leaf : leaves) {
+                                     if (mirror.lookIntervalMs(leaf) != most) {
+                                         return false;
+                                     }
+                                 }
+                                 return true;
+                             }),
+                 "an idle picture's wait never reached the most");
+        QVERIFY2(grew >= 3, qPrintable(QStringLiteral("its wait grew %1 times").arg(grew)));
+
+        // there, a picture is looked at once in that most, and none is sent
+        messages.clear();
+        const QVariantMap before = mirror.stats();
+        QElapsedTimer watched;
+        watched.start();
+        QTest::qWait(1000);
+        const QVariantMap after = mirror.stats();
+        const qint64 grabs = after.value(QStringLiteral("grabs")).toLongLong()
+            - before.value(QStringLiteral("grabs")).toLongLong();
+        QVERIFY2(grabs <= count,
+                 qPrintable(QStringLiteral("%1 looks at %2 idle pictures in %3 ms")
+                                .arg(grabs)
+                                .arg(count)
+                                .arg(watched.elapsed())));
+        QCOMPARE(pixmapUpdates(), 0);
+        QCOMPARE(pixmapOf(leaves.at(0)), blue);
+
+        // the host painting one puts its wait back
+        leaves.at(1)->update();
+        QVERIFY2(until([&]() {
+                     return mirror.lookIntervalMs(leaves.at(1)) < most;
+                 }),
+                 "a picture the host painted went on waiting the most");
+        // and one changed where nothing paints, waiting the most, is in the
+        // client within it
+        const QString was = pixmapOf(leaves.at(2));
+        QCOMPARE(mirror.lookIntervalMs(leaves.at(2)), most);
+        leaves.at(2)->color = Qt::green;
+        QVERIFY2(untilWithin(most + 1000,
+                             [&]() {
+                                 return pixmapOf(leaves.at(2)) != was;
+                             }),
+                 "a picture changed while it waited the most never reached the client");
+
+        mirror.stop();
+        delete box;
+        grp->SetInt("PanelPollMs", wasPoll);
+    }
+
     void test_panelMirrorDialogs()
     {
         // docs/Sandbox.md 7.19, M3: a top-level dialog shown while the

@@ -179,12 +179,32 @@ public:
     /// Re-read EVERY mirrored widget now, dirty or not (what the poll
     /// timer does).  The mirror's evidence that a value changed is the
     /// host's own painting, and a host that is not painting -- minimized,
-    /// occluded, a collapsed TaskBox, a tab it is not showing -- has none
-    /// to give, while the client renders the panel regardless.  Picture
-    /// grabs are left out: a grab forces a repaint and is the expensive
-    /// part, and a picture with nothing painting it has nothing new to
-    /// show (docs/Sandbox.md 8.4).
+    /// occluded, a collapsed TaskBox, a tab it is not showing, a session
+    /// locked or its monitor asleep -- has none to give, while the client
+    /// renders the panel regardless.  A picture is looked at too when the
+    /// host has not painted it since its last grab, whether it is out of
+    /// sight or in a window that gets no paints: at most once a grab
+    /// interval, and one that looks as it did keeps its image id, so
+    /// nothing is sent for it (docs/Sandbox.md 8.4).  One the host IS
+    /// painting is left to the flush its paint asks for.  A look costs the
+    /// picture's render and is paid on every host, so one that finds
+    /// nothing new doubles that picture's wait for the next -- two poll
+    /// intervals, four, up to maxLookIntervalMs() -- and a look that finds
+    /// a change, or the host's own paint, puts it back to every poll.  A
+    /// picture changed where nothing paints shows within that most, then.
     void poll();
+
+    /// The longest a picture nothing paints goes unlooked at.
+    static int maxLookIntervalMs()
+    {
+        return 4000;
+    }
+    /// How long this picture waits for its next look by the poll, 0 for
+    /// the next poll (tests).
+    int lookIntervalMs(QWidget* widget) const
+    {
+        return static_cast<int>(_lookEvery.value(widget, 0));
+    }
 
     /// How often that poll runs, 0 to leave it off.  Preferences/Fw,
     /// `PanelPollMs`; read once at `start`.
@@ -226,6 +246,12 @@ public:
     int grabCount() const
     {
         return _grabs;
+    }
+    /// Whether a grab the rate cap held back is still to come (tests: a
+    /// count read while one is pending moves by it).
+    bool grabPending() const
+    {
+        return _grabTimer.isActive() || !_pendingGrabs.isEmpty();
     }
 
     /// The counters behind sec 8's measurement (M4): what the watch
@@ -349,6 +375,14 @@ private:
     /// each picture's last grab: its pixels' hash and its image id, so a
     /// grab that finds nothing new encodes nothing
     QHash<QWidget*, std::pair<size_t, QString>> _grabbedAs;
+    /// the pictures the host has painted since their last grab: their
+    /// paint is their evidence, and the flush grabs them. One that is not
+    /// here has shown nothing since, and the poll looks at it
+    QSet<QWidget*> _paintedSinceGrab;
+    /// the poll's looks at a picture: when the last one was, and how long
+    /// the next waits (absent: the next poll)
+    QHash<QWidget*, qint64> _lookedAt;
+    QHash<QWidget*, qint64> _lookEvery;
     /// the task dialogs up (M5), in show order: each one's owner, class,
     /// boxes, button box and root
     QList<TaskRoot*> _tasks;

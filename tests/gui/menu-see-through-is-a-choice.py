@@ -54,25 +54,62 @@ def settle(seconds):
 
 
 def history_menu():
-    """The menu of the main menu's "Command history" entry, and the entries looked at."""
+    """The main menu's "Command history" entry -- its QAction, not its menu --
+    and the entries looked at.
+
+    The action is kept and its menu() asked for right where it is used: on
+    PySide 6.11.1 (the Mac mini) a QMenu wrapper -- one from allWidgets(), or
+    one that QAction.menu() returned -- reads "already deleted" once menu()
+    is called again or events run, though the C++ menu lives (CmdHistoryAction
+    keeps it for its whole life). A menu whose wrapper is gone is skipped
+    and counted."""
+    import shiboken6
+
+    # Walked from the menu bar, QAction to QAction, each menu read as it is
+    # fetched: going through allWidgets() instead, the dead wrappers there
+    # (13 in one run) were the Tools menu's own, and the entry was not found.
     seen = []
-    for widget in QtWidgets.QApplication.allWidgets():
-        if not isinstance(widget, (QtWidgets.QMenu, QtWidgets.QMenuBar)):
-            continue
-        for action in widget.actions():
+    skipped = 0
+    level = list(FreeCADGui.getMainWindow().menuBar().actions())
+    for _ in range(3):
+        below = []
+        for action in level:
             text = action.text().replace("&", "")
-            if action.menu() is None:
+            menu = action.menu()
+            if menu is None:
+                continue
+            if not shiboken6.isValid(menu):
+                skipped += 1
                 continue
             seen.append(text)
             if text.lower().startswith("command history"):
-                return action.menu(), seen
+                if skipped:
+                    note("INFO %d menu wrappers were gone when looked at, and skipped" % skipped)
+                return action, seen
+            below.extend(menu.actions())
+        level = below
+    if skipped:
+        note("INFO %d menu wrappers were gone when looked at, and skipped" % skipped)
     return None, seen
 
 
-def state(menu):
-    menu.aboutToShow.emit()
+def state(action):
+    action.menu().aboutToShow.emit()
     settle(0.3)
-    return menu.testAttribute(Qt.WA_TranslucentBackground), "background" in menu.styleSheet()
+    menu = action.menu()
+    # See-through is what setupMenuStyle() does for a sheet with a
+    # background: frameless, and a translucent background. The attribute
+    # alone does not tell it on macOS, where Qt's own style gives every
+    # polished QMenu WA_TranslucentBackground and WA_NoSystemBackground (its
+    # rounded corners; a bare PySide QMenu has both, the mini, 2026-12-01);
+    # the frameless hint is the program's own.
+    frameless = bool(menu.windowFlags() & Qt.FramelessWindowHint)
+    through = frameless and menu.testAttribute(Qt.WA_TranslucentBackground)
+    return through, "background" in menu.styleSheet()
+
+
+def sheet(action):
+    return action.menu().styleSheet()
 
 
 def run():
@@ -88,22 +125,22 @@ def run():
             main.GetString("StyleSheet", ""), main.GetString("MenuStyleSheet", ""),
             QtWidgets.QApplication.palette().brightText().color().name(),
             QtWidgets.QApplication.palette().text().color().name()))
-        menu, seen = history_menu()
-        if not check("Tools > Command history is a sub menu", menu is not None,
+        action, seen = history_menu()
+        if not check("Tools > Command history is a sub menu", action is not None,
                      "sub menus found: %s" % sorted(set(seen))[:80]):
             return
-        through, background = state(menu)
+        through, background = state(action)
         check("with no menu sheet chosen it is not see-through", not through)
         check("and its own sheet sets no background", not background,
-              " ".join(menu.styleSheet().split())[:120])
+              " ".join(sheet(action).split())[:120])
 
         main.SetString("MenuStyleSheet", "Dark.qss")
-        through, background = state(menu)
+        through, background = state(action)
         check("with Dark.qss chosen it is see-through", through and background)
-        check("and its text is not the palette's bright text", "bright-text" not in menu.styleSheet())
+        check("and its text is not the palette's bright text", "bright-text" not in sheet(action))
 
         main.SetString("MenuStyleSheet", "")
-        through, background = state(menu)
+        through, background = state(action)
         check("with the choice taken away it is not", not through and not background)
     except Exception:
         note("FAIL the test ran | " + traceback.format_exc().replace("\n", " | "))

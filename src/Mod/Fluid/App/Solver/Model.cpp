@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <numbers>
 
 #include "Model.h"
@@ -285,6 +286,85 @@ double Fluid::Solver::reynolds(const Model& model, std::size_t inlet)
     }
     const Inlet& from = model.inlets[inlet];
     return from.material.density * from.speed * widthOf(model, inlet) / from.material.viscosity;
+}
+
+double Fluid::Solver::shadowArea(const Surface& surface, const Vec3& along)
+{
+    const double length =
+        std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
+    if (!(length > 0.0) || surface.triangles.empty()) {
+        return 0.0;
+    }
+    const Vec3 w {along[0] / length, along[1] / length, along[2] / length};
+    // two axes square to it and to each other
+    const Vec3 other = std::abs(w[0]) < 0.9 ? Vec3 {1.0, 0.0, 0.0} : Vec3 {0.0, 1.0, 0.0};
+    Vec3 u {w[1] * other[2] - w[2] * other[1],
+            w[2] * other[0] - w[0] * other[2],
+            w[0] * other[1] - w[1] * other[0]};
+    const double ul = std::sqrt(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
+    u = {u[0] / ul, u[1] / ul, u[2] / ul};
+    const Vec3 v {w[1] * u[2] - w[2] * u[1], w[2] * u[0] - w[0] * u[2], w[0] * u[1] - w[1] * u[0]};
+    std::vector<std::array<double, 2>> flat;
+    flat.reserve(surface.points.size());
+    double lo[2] = {std::numeric_limits<double>::max(), std::numeric_limits<double>::max()};
+    double hi[2] = {std::numeric_limits<double>::lowest(), std::numeric_limits<double>::lowest()};
+    for (const Vec3& p : surface.points) {
+        flat.push_back({p[0] * u[0] + p[1] * u[1] + p[2] * u[2],
+                        p[0] * v[0] + p[1] * v[1] + p[2] * v[2]});
+        for (int k = 0; k < 2; ++k) {
+            lo[k] = std::min(lo[k], flat.back()[static_cast<std::size_t>(k)]);
+            hi[k] = std::max(hi[k], flat.back()[static_cast<std::size_t>(k)]);
+        }
+    }
+    const double longer = std::max(hi[0] - lo[0], hi[1] - lo[1]);
+    if (!(longer > 0.0)) {
+        return 0.0;
+    }
+    const double step = longer / 2048.0;
+    const auto cells = [step](double from, double to) {
+        return static_cast<long>(std::ceil((to - from) / step - 1.0e-9));
+    };
+    const long nx = std::max(cells(lo[0], hi[0]), 1L);
+    const long ny = std::max(cells(lo[1], hi[1]), 1L);
+    std::vector<char> shaded(static_cast<std::size_t>(nx * ny), 0);
+    for (const auto& t : surface.triangles) {
+        const auto& a = flat[static_cast<std::size_t>(t[0])];
+        const auto& b = flat[static_cast<std::size_t>(t[1])];
+        const auto& c = flat[static_cast<std::size_t>(t[2])];
+        const double twice = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if (twice == 0.0) {
+            continue;  // seen edge on
+        }
+        const double turn = twice > 0.0 ? 1.0 : -1.0;
+        // the points of the grid, the middles of its squares, the triangle
+        // holds: those on its edge too, so that two that share one leave none out
+        const auto first = [step](double at, double from) {
+            return static_cast<long>(std::ceil((at - from) / step - 0.5 - 1.0e-9));
+        };
+        const auto last = [step](double at, double from) {
+            return static_cast<long>(std::floor((at - from) / step - 0.5 + 1.0e-9));
+        };
+        const long i0 = std::max(first(std::min({a[0], b[0], c[0]}), lo[0]), 0L);
+        const long i1 = std::min(last(std::max({a[0], b[0], c[0]}), lo[0]), nx - 1);
+        const long j0 = std::max(first(std::min({a[1], b[1], c[1]}), lo[1]), 0L);
+        const long j1 = std::min(last(std::max({a[1], b[1], c[1]}), lo[1]), ny - 1);
+        const double slack = 1.0e-9 * step * step;
+        for (long j = j0; j <= j1; ++j) {
+            const double y = lo[1] + (static_cast<double>(j) + 0.5) * step;
+            for (long i = i0; i <= i1; ++i) {
+                const double x = lo[0] + (static_cast<double>(i) + 0.5) * step;
+                const auto side = [x, y, turn](const std::array<double, 2>& p,
+                                               const std::array<double, 2>& q) {
+                    return turn * ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]));
+                };
+                if (side(a, b) >= -slack && side(b, c) >= -slack && side(c, a) >= -slack) {
+                    shaded[static_cast<std::size_t>(j * nx + i)] = 1;
+                }
+            }
+        }
+    }
+    const auto count = std::count(shaded.begin(), shaded.end(), 1);
+    return static_cast<double>(count) * step * step;
 }
 
 double Fluid::Solver::volumeOf(const Surface& surface)

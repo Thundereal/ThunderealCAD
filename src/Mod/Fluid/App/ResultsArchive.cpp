@@ -430,6 +430,9 @@ void ArchiveWriter::close(ResultsIndex index)
         monitors.push_back({{"source", monitor.source},
                             {"kind", monitorName(monitor.kind)},
                             {"unit", unitOf(monitor.kind)}});
+        if (monitor.reference > 0.0) {
+            monitors.back()["reference"] = monitor.reference;
+        }
     }
     out["monitors"] = monitors;
     // as many as the frames have: a run that failed before it named them
@@ -593,7 +596,8 @@ ArchiveReader::ArchiveReader(const std::string& path)
                      ? Solver::MonitorKind::Force
                      : monitor.value("kind", std::string()) == "Pressure"
                            ? Solver::MonitorKind::Pressure
-                           : Solver::MonitorKind::Height});
+                           : Solver::MonitorKind::Height,
+                 monitor.value("reference", 0.0)});
         }
         std::vector<std::size_t> shape;
         auto timesIn = entry("times.npy");

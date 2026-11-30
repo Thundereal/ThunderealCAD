@@ -28,6 +28,7 @@
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/FileInfo.h>
+#include <Base/Parameter.h>
 #include <Base/Rotation.h>
 #include <Mod/Part/App/PartFeature.h>
 #include <Mod/Part/App/TopoShape.h>
@@ -1026,6 +1027,11 @@ Solver::Status Study::start(std::string& why)
     active = std::move(run);
     Status.setValue("Running");
     active->thread = std::thread([run = active.get()] {
+        // The parameters are the main thread's, and this is not it: what the
+        // run needs of them its session read when it was made. A read from
+        // here is named in the log, and refused where a rig lists this
+        // launcher in FC_PARAM_WORKER_STRICT (Base/Parameter.h)
+        ParameterWorkerScope scope("FluidRun");
         run->body();
     });
 #ifdef FLUID_WITH_ASSEMBLY

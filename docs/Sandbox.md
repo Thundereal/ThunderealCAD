@@ -10836,10 +10836,21 @@ mirror is running.  `PanelMirror::poll()` re-reads every mirrored widget
 -- not just the dirty ones, since the whole point is the widgets no
 event marked -- and `writeDiff` still sends only what differs, so a
 panel nothing has touched costs the reads and puts nothing on the wire.
-It skips the picture grabs on purpose: a grab forces a repaint and is
-the expensive part of a refresh, and a widget nothing is painting has
-no new picture to give.  The interval is `PanelPollMs` under
-`Preferences/Fw`, read once at `start`, default 500 ms; 0 turns it off.
+It skips the grab of a picture the host is painting: that paint asks
+the flush for it.  A picture the host is NOT painting it looks at -- one
+out of sight (a page not shown, since 2026-11-02), and since 2026-11-30
+one in sight in a window that gets no paints: the monitor asleep, the
+session locked, the window covered.  Its state changes all the same,
+and before that its values went on in the client while its pictures
+stood at the last one painted.  A look is the picture's render, paid on
+every host, so it backs off: a look that finds the same pixels doubles
+that picture's wait -- two poll intervals, four, up to 4 s
+(`maxLookIntervalMs`) -- and a look that finds a change, or the host's
+own paint, puts it back to every poll.  A picture changed where nothing
+paints is in the client within 4 s, then; one that looks as it did
+keeps its image id and nothing is sent.  The interval is `PanelPollMs`
+under `Preferences/Fw`, read once at `start`, default 500 ms; 0 turns it
+off.
 
 Measured on a deliberately unfriendly panel -- 43 models, one of them a
 400-row list, nothing painting it: **769 us per poll and 0 keys

@@ -643,6 +643,9 @@ void PanelMirror::idle()
     _grabbedAt.clear();
     _grabbedAs.clear();
     _pendingGrabs.clear();
+    _paintedSinceGrab.clear();
+    _lookedAt.clear();
+    _lookEvery.clear();
     _pictureCapTold = false;
     _dirty.clear();
 }
@@ -765,6 +768,11 @@ bool PanelMirror::eventFilter(QObject* watched, QEvent* event)
         closeRoot(w, true);
         return QObject::eventFilter(watched, event);
     }
+    // the host's own paint of a picture, not the one a grab's render makes
+    if (event->type() == QEvent::Paint && !_grabbing && _pictures.contains(w)) {
+        _paintedSinceGrab.insert(w);
+        _lookEvery.remove(w);  // painted again: the poll's next look is not put off
+    }
     switch (event->type()) {
         case QEvent::Paint:
         case QEvent::Show:
@@ -826,9 +834,41 @@ void PanelMirror::poll()
         if (it == _models.end() || !it.value())
             continue;
         ++_stats.widgetsRead;
-        // a picture nothing paints (a page out of sight) is looked at
-        // here; one that is painted is grabbed when it is
-        refresh(w, it.value(), false, !w->isVisible());
+        // a picture the host is not painting is looked at here: one out
+        // of sight (a page not shown), and one in sight that has had no
+        // paint since its last grab -- a window that gets none (the
+        // monitor asleep, the session locked, the window covered) keeps
+        // its pictures' states changing all the same. One that is painted
+        // is grabbed when it is, by the flush
+        bool look = false;
+        size_t was = 0;
+        bool hadOne = false;
+        if (_pictures.contains(w) && (!w->isVisible() || !_paintedSinceGrab.contains(w))) {
+            // when its wait is up, and never inside the rate cap: a look
+            // held back would come by the flush, its finding unknown here
+            const qint64 now = _clock.elapsed();
+            look = now - _lookedAt.value(w, -maxLookIntervalMs()) >= _lookEvery.value(w, 0)
+                && now - _grabbedAt.value(w, -grabIntervalMs()) >= grabIntervalMs();
+            auto before = _grabbedAs.constFind(w);
+            hadOne = before != _grabbedAs.constEnd();
+            was = hadOne ? before->first : 0;
+        }
+        const int grabsWere = _grabs;
+        refresh(w, it.value(), false, look);
+        if (look && _grabs != grabsWere && _pictures.contains(w)) {
+            // looked: the same as before waits twice as long for the next,
+            // up to the most; a change is looked for again at the next poll
+            _lookedAt.insert(w, _clock.elapsed());
+            auto after = _grabbedAs.constFind(w);
+            if (hadOne && after != _grabbedAs.constEnd() && after->first == was) {
+                const qint64 twice =
+                    2 * std::max<qint64>(_lookEvery.value(w, 0), _pollTimer.interval());
+                _lookEvery.insert(w, std::min<qint64>(twice, maxLookIntervalMs()));
+            }
+            else {
+                _lookEvery.remove(w);
+            }
+        }
     }
 }
 
@@ -1436,6 +1476,7 @@ QString PanelMirror::grabPicture(QWidget* real)
         return QString();
     }
     _grabbedAt.insert(real, now);
+    _paintedSinceGrab.remove(real);
     ++_grabs;
     ++_stats.grabs;
     QElapsedTimer grabClock;
@@ -1485,6 +1526,9 @@ void PanelMirror::forgetPicture(QWidget* real)
     _grabbedAt.remove(real);
     _pendingGrabs.remove(real);
     _grabbedAs.remove(real);
+    _paintedSinceGrab.remove(real);
+    _lookedAt.remove(real);
+    _lookEvery.remove(real);
 }
 
 void PanelMirror::refresh(QWidget* real, Widget* model, bool initial, bool allowGrab)
@@ -1498,9 +1542,8 @@ void PanelMirror::refresh(QWidget* real, Widget* model, bool initial, bool allow
     QVariantMap v = read(real, model);
     // what has no name to send and travels by image id (M2)
     if (_pictures.contains(real)) {
-        // a poll skips this for a widget on screen: grabPicture() forces a
-        // repaint, and a widget nothing is painting has no new picture to
-        // give anyway
+        // a poll skips this for a picture the host is painting: its
+        // paint asks the flush for the grab
         if (allowGrab) {
             const QString id = grabPicture(real);
             if (!id.isNull())

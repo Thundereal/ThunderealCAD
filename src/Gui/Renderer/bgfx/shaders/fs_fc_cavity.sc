@@ -97,6 +97,46 @@ bool fc_cavityStep(vec3 nA, vec3 nB, vec3 ab)
 	    && min(abs(offA), abs(offB)) > 0.05 * length(ab);
 }
 
+// Whether the prepass texel at uv (nz its content, n its normal) stands
+// alone: none of the eight texels about it has its normal, or one within
+// the turn a smooth surface makes from one texel to the next. A surface
+// that is seen at all is seen in more than one texel -- a face one texel
+// wide still runs on along itself -- so such a texel is not a surface the
+// pass can say anything about, and it is what the rasterizer leaves where
+// a silhouette edge passes exactly through a texel's centre: both faces of
+// the fold cover that centre at one depth, and the hidden one may win it.
+// The pass then found the fold between the two, rightly by its own rule,
+// and drew a tick of four pixels there that came and went as the camera
+// moved by a fraction of a pixel. Asked only where a crease is being found
+// already, so neither a flat face nor a curved one pays for it.
+bool fc_cavityAlone(vec2 uv, vec4 nz, vec3 n)
+{
+	for (int j = -1; j <= 1; ++j)
+	{
+		for (int i = -1; i <= 1; ++i)
+		{
+			if (i == 0 && j == 0)
+				continue;
+			// texture2DLod, not texture2D: this read sits in a loop
+			// that is left early, where a derivative has no meaning
+			// (HLSL refuses one there, or flattens the loop to make
+			// one). The prepass has the one level.
+			vec4 nzB = texture2DLod(s_texNormalZ,
+			    uv + vec2(float(i), float(j)) * u_cavityParams2.xy, 0.0);
+			if (nzB.w < 0.5)
+				continue;
+			vec2 enc = nzB.xy - nz.xy;
+			if (dot(enc, enc) < 1.0e-6)
+				return false;
+			vec3 dn = fc_octDecode(nzB.xy) - n;
+			// the turn below which fc_cavityNormal sees no crease
+			if (dot(dn, dn) < 0.011)
+				return false;
+		}
+	}
+	return true;
+}
+
 // The normal of the prepass texel at uv (nz is its content, n and p its
 // normal and view position), averaged over the texel's square.
 //
@@ -164,6 +204,9 @@ vec3 fc_cavityNormal(vec2 uv, vec4 nz, vec3 n, vec3 p, bool persp)
 		vec3 pB = fc_prepassViewPos(uvB, nzB.z, persp);
 		if (fc_cavityStep(n, nB, pB - p))
 			continue;
+		// a texel on its own is no face to weigh in
+		if (fc_cavityAlone(uvB, nzB, nB))
+			continue;
 		float g0 = dot(nB, p - pB);
 		vec2 g = pixel * (nB.xy - n.xy * (dot(nB, ray) / nRay));
 		float part = crease
@@ -229,6 +272,14 @@ void main()
 		vec3 nM = fc_octDecode(nzM.xy);
 		vec3 nP = fc_octDecode(nzP.xy);
 		if (fc_cavityStep(nM, nP, axis))
+			continue;
+		// Where the two turn by more than a smooth surface does, a
+		// crease is being found: not from a texel that stands alone
+		// (fc_cavityAlone). Asked there only, so that a curved face,
+		// whose every pair differs a little, pays nothing for it either.
+		vec3 turn = nM - nP;
+		if (dot(turn, turn) >= 0.011
+		    && (fc_cavityAlone(uvM, nzM, nM) || fc_cavityAlone(uvP, nzP, nP)))
 			continue;
 		nM = fc_cavityNormal(uvM, nzM, nM, pM, persp);
 		nP = fc_cavityNormal(uvP, nzP, nP, pP, persp);

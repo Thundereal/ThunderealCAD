@@ -40,6 +40,16 @@ cylinder's top; and for a ridge and a valley at a cavity radius of 3:
     surface ends before another, is not taken for a crease: nothing is
     darkened beside it, from a twentieth of its height up (the valley at
     its foot is a crease).
+  - nor is it at any other place of the pixel grid: the same, with the
+    camera moved sideways by an eighth of a pixel, seven times, under both
+    cameras. Where a silhouette edge passes exactly through a pixel's centre
+    both faces of the fold cover that centre at one depth, and the prepass
+    may hold the hidden one's normal there -- one pixel of a third surface,
+    about which the pass drew a tick of four pixels that came and went as
+    the camera moved (found 2026-11-30 on OpenGL and Metal, where the first
+    framing happens to put a centre on the edge; the claim above was
+    written on Direct3D 11 in a wider window, where it does not). The pass
+    takes no crease from a pixel none of the eight about it agrees with.
 And two that the change must leave alone:
   - the middle of a flat face is not darkened at all;
   - a ball at a cavity radius of 4, where the pass shades broad curvature
@@ -49,6 +59,7 @@ And two that the change must leave alone:
 """
 import math
 import os
+import re
 import time
 import traceback
 
@@ -251,6 +262,33 @@ def no_crease(view, dark, tag, lo=0.05):
               float(amount.max()) if len(amount) else -1.0, len(amount)))
 
 
+def nudged(view, short):
+    """The edge in front of the plate once more at each eighth of a pixel:
+    the camera moved sideways, so that every part of the pixel grid comes
+    to lie on the edge at some step."""
+    home = view.getCamera()
+    place = re.search(r"position\s+(\S+)\s+(\S+)\s+(\S+)", home)
+    eye = FreeCAD.Vector(*(float(place.group(i)) for i in (1, 2, 3)))
+    rows = float(view.getSize()[1])
+    high = re.search(r"\bheight\s+(\S+)", home)
+    if high:
+        pixel = float(high.group(1)) / rows
+    else:
+        # a pixel's size where the edge is
+        angle = float(re.search(r"heightAngle\s+(\S+)", home).group(1))
+        pixel = 2.0 * (FreeCAD.Vector(0, 0, 20) - eye).Length * math.tan(angle / 2.0) / rows
+    right = view.getCameraOrientation().multVec(FreeCAD.Vector(1, 0, 0))
+    for step in range(1, 8):
+        at = eye + right * (pixel * step / 8.0)
+        view.setCamera(home[:place.start()] + "position %r %r %r" % (at.x, at.y, at.z)
+                       + home[place.end():])
+        settle(0.3)
+        no_crease(view, darkening(view, "block-%s-moved%d" % (short, step)),
+                  "%s, the camera moved %d/8 px" % (short, step))
+    view.setCamera(home)
+    settle(0.3)
+
+
 def block():
     doc = FreeCAD.newDocument("CavityBlock")
     box = doc.addObject("Part::Box", "Block")
@@ -269,6 +307,7 @@ def block():
         for name, a, b in VALLEYS:
             crease(view, dark, "%s, valley %s" % (short, name), part(a, b))
         no_crease(view, dark, short)
+        nudged(view, short)
         if short == "ortho":
             x, y = project(view, dark, (20, 20, 40))
             patch = dark[int(y) - 8:int(y) + 9, int(x) - 8:int(x) + 9]

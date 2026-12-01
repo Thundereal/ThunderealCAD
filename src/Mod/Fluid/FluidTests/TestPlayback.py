@@ -191,6 +191,45 @@ class TestSteadyDoubts(unittest.TestCase):
         self.assertEqual(FluidPlayback.settling(self.residuals([], [], [])), [])
 
 
+class TestWarmthDoubts(unittest.TestCase):
+    """What the panel says of a fluid whose warmth changed its weight by
+    more than the way it was reckoned holds for (sec 14.31)."""
+
+    @staticmethod
+    def results(**changed):
+        results = {
+            "Steady": True,
+            "Settled": True,
+            "Heat": True,
+            "Buoyancy": True,
+            "Expansion": 3.4e-3,
+            "Warmth": (290.0, 310.0),
+        }
+        results.update(changed)
+        return results
+
+    def test_nothing_against_a_small_change(self):
+        # 6.8% of its weight between the coolest and the warmest
+        self.assertEqual(FluidPlayback.doubts(self.results()), [])
+        # nor of a fluid whose warmth did not change its weight, or of
+        # results that kept no temperatures
+        self.assertEqual(
+            FluidPlayback.doubts(self.results(Buoyancy=False, Warmth=(290.0, 390.0))), []
+        )
+        self.assertEqual(FluidPlayback.doubts(self.results(Warmth=None)), [])
+        self.assertEqual(FluidPlayback.doubts({"Steady": True, "Settled": True}), [])
+
+    def test_a_great_change_says_so(self):
+        (said,) = FluidPlayback.doubts(self.results(Warmth=(290.0, 340.0)))
+        self.assertIn("50 K", said)
+        self.assertIn("17%", said)
+        self.assertIn("10%", said)
+        self.assertEqual(FluidPlayback.warmthDoubts(self.results(Warmth=(290.0, 340.0))), [said])
+        # through time too
+        (again,) = FluidPlayback.doubts(self.results(Steady=False, Warmth=(290.0, 340.0)))
+        self.assertEqual(again, said)
+
+
 class TestFlowDoubts(unittest.TestCase):
     """What the panel says of a steady flow whose Reynolds number, or whose
     cells at the walls, do not go with the way its eddies were had."""

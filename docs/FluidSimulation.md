@@ -3729,9 +3729,60 @@ the two walls' heat, warm air on top). Written with the code, not run
 against the code before it.
 
 Open: nothing says when the temperatures are too far apart for
-Boussinesq's fluid; a pressure inlet with buoyancy; the panel's switch
+Boussinesq's fluid (done, sec 14.31); a pressure inlet with buoyancy; the panel's switch
 and the heated walls' rows have no test of their own; a cut made
 before the view is turned is hidden behind the face in front of it
 (seen making the square's picture); the wall-held pipe's 1.9% (sec
 14.29); eddies with heat; heat through a solid wall into the fluid
 beyond (conjugate); a Nusselt number of a cylinder in a stream.
+
+### 14.31 F3 step 5: a warning when the warmth changes the weight too much (2026-12-01)
+
+A fluid whose warmth changes its weight (sec 14.30) is reckoned with
+one density, one viscosity and one expansion, its weight changing in a
+straight line with its temperature. That is fair while the change is a
+small part of the weight. Results now keep what is needed to judge it,
+and the panel says so when it is not.
+
+- `ResultsIndex::buoyancy`, `expansion` (1/K) and `warmth` -- the
+  coolest and the warmest the fluid was at any frame, on the faces or
+  inside, K -- in the index json as `buoyancy`, `expansion`, `warmth`.
+  The writer gathers the two temperatures from the frames as it writes
+  them. `getResults()` has `Buoyancy`, `Expansion` and `Warmth` (a pair,
+  or None of results that kept no temperature or were made before).
+- `FluidPlayback.warmthDoubts(results)`, one of `doubts()`: when the
+  expansion times the kelvins between the two is over
+  `WEIGHT_CHANGE_UNDER`, 0.1, a sentence with the kelvins and the part
+  of the weight. Of a steady flow and of one through time alike.
+
+The mark of a tenth is the one commonly given for air (Gray and
+Giorgini 1976 have 28.6 K for air at 15 C, quoted from memory, which is
+a tenth by 1/T). It is not a measurement of ours. What it does not see:
+the fluid's other properties over the same kelvins. Water's expansion
+is some 2.1e-4 /K at 20 C and some 3.0e-4 at 30 C (from memory): its
+weight changes by a tenth only over hundreds of kelvins, and the one
+expansion the run used is off long before. No warning is given for
+that.
+
+Measured: the square of sec 14.30 at a Rayleigh number of 3e5 has its
+walls 45.4 K apart, 15% of the air's weight, and the panel says so (97
+s to run, 80 across; a Nusselt number of 6.34, compared with nothing).
+The square at 1e5 (15 K, 5%) and the test's at 1e4 say nothing. The
+rows of the table in sec 14.30 at 1e6 are of walls 151 K apart on a
+square 40 mm across and would be warned of today; they stand as a
+check of the solver against a benchmark reckoned the same way, not as
+air.
+
+Tests: `FluidArchive.aFieldOnFacesAndTheOpenings` (the three kept and
+read back, the fluid inside counted), `TestPlayback.TestWarmthDoubts`
+(nothing under the mark, without buoyancy or without temperatures; the
+sentence over it), `TestOpenFoamHeatedSquare` (the coolest and the
+warmest are the two walls within a thousandth of their half). Written
+with the code, not run against the code before it.
+
+Open: a pressure inlet with buoyancy; the panel's switch and the heated
+walls' rows have no test of their own; a cut made before the view is
+turned is hidden behind the face in front of it; the wall-held pipe's
+1.9% (sec 14.29); eddies with heat; heat through a solid wall into the
+fluid beyond (conjugate); a Nusselt number of a cylinder in a stream;
+properties that change with the temperature.

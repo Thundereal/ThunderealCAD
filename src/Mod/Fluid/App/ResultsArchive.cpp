@@ -206,6 +206,9 @@ struct ArchiveWriter::Private
     std::vector<double> openingTemperatures;
     bool openingsWarm = false;
     std::size_t heated = 0;  // the heated walls a frame, as the first has them
+    // the coolest and the warmest of the frames' temperatures so far
+    double coolest = std::numeric_limits<double>::infinity();
+    double warmest = -std::numeric_limits<double>::infinity();
     std::vector<double> wallHeats;
     std::vector<std::size_t> inside;  // the frames written with the fluid inside
     std::array<double, 3> wallUnits {};  // the last frame's that had them
@@ -282,13 +285,23 @@ void ArchiveWriter::frame(const Solver::Frame& frame)
         d->zip->putNextEntry(frameName(at, "values"));
         writeNpy(*d->zip, "<f4", {values.size()}, values.data(), values.size() * sizeof(float));
     }
+    const auto warmthOf = [this](const std::vector<double>& kelvins) {
+        for (double kelvin : kelvins) {
+            if (std::isfinite(kelvin)) {
+                d->coolest = std::min(d->coolest, kelvin);
+                d->warmest = std::max(d->warmest, kelvin);
+            }
+        }
+    };
     if (frame.temperatures.size() == frame.points.size() && !frame.temperatures.empty()) {
+        warmthOf(frame.temperatures);
         const std::vector<float> warm(frame.temperatures.begin(), frame.temperatures.end());
         d->zip->putNextEntry(frameName(at, "temperatures"));
         writeNpy(*d->zip, "<f4", {warm.size()}, warm.data(), warm.size() * sizeof(float));
     }
     if (frame.heats.size() == frame.centres.size() && !frame.heats.empty()
         && frame.pressures.size() == frame.centres.size()) {
+        warmthOf(frame.heats);
         const std::vector<float> warm(frame.heats.begin(), frame.heats.end());
         d->zip->putNextEntry(frameName(at, "heat"));
         writeNpy(*d->zip, "<f4", {warm.size()}, warm.data(), warm.size() * sizeof(float));
@@ -476,6 +489,13 @@ void ArchiveWriter::close(ResultsIndex index)
     }
     if (index.heat) {
         out["heat"] = true;
+        if (index.buoyancy) {
+            out["buoyancy"] = true;
+            out["expansion"] = index.expansion;
+        }
+        if (d->coolest <= d->warmest) {
+            out["warmth"] = std::array<double, 2> {d->coolest, d->warmest};
+        }
     }
     index.heatedWalls.resize(d->heated);
     if (d->heated > 0) {
@@ -684,6 +704,9 @@ ArchiveReader::ArchiveReader(const std::string& path)
         d->index.fed = index.value("fed", false);
         d->index.steady = index.value("steady", false);
         d->index.heat = index.value("heat", false);
+        d->index.buoyancy = index.value("buoyancy", false);
+        d->index.expansion = index.value("expansion", 0.0);
+        d->index.warmth = index.value("warmth", std::array<double, 2> {});
         d->index.settled = index.value("settled", false);
         d->index.turbulence = index.value("turbulence", std::string());
         d->index.reynolds = index.value("reynolds", 0.0);

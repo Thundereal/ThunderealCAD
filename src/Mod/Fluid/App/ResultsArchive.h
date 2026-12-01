@@ -114,6 +114,13 @@ struct ResultsIndex
     // fluid at each frame, W: frames x walls, as wallHeats.npy
     std::vector<std::string> heatedWalls;
     std::vector<double> wallHeats;
+    // Of a run that followed the fluid's heat: whether its warmth changed
+    // its weight, by how much of it a kelvin (1/K), and the coolest and
+    // the warmest the fluid was at any frame, on the faces or inside, K --
+    // both 0 in results that kept no temperature, or made before this was.
+    bool buoyancy = false;
+    double expansion = 0.0;
+    std::array<double, 2> warmth {};
     std::vector<std::size_t> inside;  // the frames that have the fluid inside
     // The frames whose points and triangles the file does not repeat: they
     // are those of the last frame before them that is not listed here.

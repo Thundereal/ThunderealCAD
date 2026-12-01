@@ -1223,6 +1223,37 @@ WALL_UNITS_TO = 1000.0
 LAYERS_UNDER = 1.0
 
 
+# A fluid whose warmth changes its weight is reckoned with one density, one
+# viscosity and one expansion, its weight changing in a straight line with
+# its temperature (Boussinesq's way): fair while the change is a small part
+# of the weight. A tenth is the mark commonly given; what the fluid's other
+# properties do over the same kelvins the results do not know.
+WEIGHT_CHANGE_UNDER = 0.1
+
+
+def warmthDoubts(results):
+    """What the kelvins between a run's coolest and warmest fluid have
+    against the way its warmth changed its weight, a sentence for the
+    user; none of a run whose warmth did not, or that kept no
+    temperatures."""
+    warmth = results.get("Warmth")
+    if not results.get("Buoyancy") or not warmth:
+        return []
+    apart = warmth[1] - warmth[0]
+    change = (results.get("Expansion") or 0.0) * apart
+    if change <= WEIGHT_CHANGE_UNDER:
+        return []
+    return [
+        translate(
+            "Fluid",
+            "The fluid's warmest and coolest were {:.3g} K apart, which changes its "
+            "weight by {:.0%}: the run took the change as small, with one density, "
+            "viscosity and expansion for all of it (over {:.0%} is not to be trusted). "
+            "Bring the temperatures closer together.",
+        ).format(apart, change, WEIGHT_CHANGE_UNDER)
+    ]
+
+
 def flowDoubts(results):
     """What a steady flow's Reynolds number and its cells at the walls have
     against the way its eddies were had, each a sentence for the user."""
@@ -1528,6 +1559,7 @@ def doubts(results):
     if results.get("Steady") and not results.get("Settled"):
         found.append(settlingDoubt(results))
     found.extend(flowDoubts(results))
+    found.extend(warmthDoubts(results))
     found.extend(stepDoubts(results))
     found.extend(cycleDoubts(results))
     energy = results.get("Energy")

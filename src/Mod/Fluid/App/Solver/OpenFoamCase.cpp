@@ -248,6 +248,19 @@ constexpr const char* buoyantSteadySolution =
     "}\n"
     "relaxationFactors { fields { p_rgh 0.7; } equations { U 0.3; T 0.7; } }\n";
 
+// The heat of a flow with its eddies modelled (sec 14.32): the same
+// solver, so the plain pressure step; relaxed as such a step commonly is,
+// which the heated pipe settled under in 321 steps -- with the buoyant
+// square's it took 1150, and with less it did not settle.
+constexpr const char* eddyHeatSolution =
+    "solvers\n{\n"
+    "    p_rgh { solver GAMG; smoother GaussSeidel; tolerance 1e-8; relTol 0.05; }\n"
+    "    \"(U|k|omega|T)\" { solver smoothSolver; smoother symGaussSeidel; tolerance 1e-9; "
+    "relTol 0.1; }\n"
+    "}\nSIMPLE\n{\n    nNonOrthogonalCorrectors 1;\n"
+    "}\n"
+    "relaxationFactors { fields { p_rgh 0.3; } equations { U 0.7; T 0.9; \"(k|omega)\" 0.7; } }\n";
+
 constexpr const char* buoyantTimeSolution =
     "solvers\n{\n"
     "    p_rgh { solver GAMG; smoother GaussSeidel; tolerance 1e-7; relTol 0.01; }\n"
@@ -387,8 +400,9 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             why = "the fluid's conductivity and specific heat must be positive";
             return false;
         }
-        if (model.turbulence != Turbulence::Laminar) {
-            why = "the heat of a flow with its eddies modelled is not followed yet";
+        if (model.turbulence != Turbulence::Laminar && model.buoyancy) {
+            why = "the heat of a flow with its eddies modelled whose warmth changes its "
+                  "weight is not followed yet";
             return false;
         }
     }
@@ -710,7 +724,8 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     // -- but where its warmth changes its weight the solver follows it
     // itself, the two being one settling
     const std::string held = pressureName(model);
-    const std::string heatFunction = model.heat && !model.buoyancy
+    const bool own = solvesHeat(model);
+    const std::string heatFunction = model.heat && !own
         ? "    heat\n    {\n        type scalarTransport;\n        libs (solverFunctionObjects);\n"
           "        field T;\n        D "
             + num(diffusivityOf(liquid)) + ";\n        nCorr 0;\n        schemesField T;\n    }\n"
@@ -762,12 +777,23 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                 << "\n    {\n        type grad;\n        libs (fieldFunctionObjects);\n"
                    "        field T;\n        result "
                 << slopeName << ";\n        writeControl none;\n    }\n";
+        const bool stirred = model.turbulence != Turbulence::Laminar;
+        if (stirred) {
+            // and what the eddies carry at the wall, by the wall's law:
+            // their diffusivity there times the same slope
+            control << "    " << eddySlopeName
+                    << "\n    {\n        type multiply;\n        libs (fieldFunctionObjects);\n"
+                       "        fields (alphat "
+                    << slopeName << ");\n        result " << eddySlopeName
+                    << ";\n        writeControl none;\n    }\n";
+        }
         for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
             const std::string name = "heated" + std::to_string(k);
             control << "    " << name
                     << "H\n    {\n        type surfaceFieldValue;\n"
                        "        libs (fieldFunctionObjects);\n"
                     << each << "        fields (" << slopeName
+                    << (stirred ? std::string(" ") + eddySlopeName : std::string())
                     << ");\n        operation areaNormalIntegrate;\n"
                        "        regionType patch;\n        name "
                     << name << ";\n        writeFields no;\n    }\n";
@@ -807,7 +833,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                 << ";\n        CofR (0 0 0);\n        log no;\n"
                 // the fluid's weight at rest pushes no wall here: the
                 // pressure is the one less it
-                << (model.buoyancy ? "        p p_rgh;\n" : "") << "    }\n";
+                << (own ? "        p p_rgh;\n" : "") << "    }\n";
     }
     // The fluid inside, each cell's own value at its centre: once, of a
     // steady flow as it is left; with every frame of one through time
@@ -837,15 +863,18 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     std::string schemes = unsteady ? timeSchemes : (eddies ? eddySchemes : steadySchemes);
     if (model.heat) {
         const std::string none = "    default none;\n";
+        // With the eddies modelled, upwind as their own fields are: the
+        // limited scheme never met its mark on the turbulent pipe, and
+        // the heat its wall gave was the same to 0.03% (sec 14.32)
         schemes.insert(schemes.find(none) + none.size(),
                        std::string("    div(phi,T) ") + (unsteady ? "" : "bounded ")
-                           + "Gauss limitedLinear 1;\n");
+                           + (eddies ? "Gauss upwind;\n" : "Gauss limitedLinear 1;\n"));
     }
     files["system/fvSchemes"] = dictionary("fvSchemes", schemes);
     // With no opening nothing holds the pressure at a value: it is held
     // at the point the mesher starts from, which is the fluid's
-    std::string solution = model.buoyancy
-        ? (unsteady ? buoyantTimeSolution : buoyantSteadySolution)
+    std::string solution = own
+        ? (unsteady ? buoyantTimeSolution : (eddies ? eddyHeatSolution : buoyantSteadySolution))
         : unsteady ? timeSolution : (eddies ? eddySolution : steadySolution);
     if (!unsteady) {
         const Residuals marks = residualMarks(model);
@@ -856,7 +885,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         const std::string loop = "SIMPLE\n{\n";
         solution.insert(solution.find(loop) + loop.size(), stop + " }\n");
     }
-    if (model.heat && !model.buoyancy) {
+    if (model.heat && !own) {
         // solved whole at each step: the temperature is then the one the
         // flow of that step would settle to, and when the flow has settled
         // so has it
@@ -879,16 +908,19 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     files["constant/transportProperties"] = dictionary(
         "transportProperties",
         "transportModel Newtonian;\nnu " + num(liquid.viscosity / liquid.density) + ";\n"
-            // lighter by its expansion each kelvin over what it starts at;
-            // the eddies' share of the heat is none, the flow laminar
-            + (model.buoyancy
-                   ? "beta " + num(liquid.expansion) + ";\nTRef " + num(model.temperature)
+            // lighter by its expansion each kelvin over what it starts at
+            // -- by nothing where its warmth does not change its weight;
+            // the eddies' share of the heat by their viscosity over Prt
+            + (own
+                   ? "beta " + (model.buoyancy ? num(liquid.expansion) : std::string("0"))
+                         + ";\nTRef " + num(model.temperature)
                          + ";\nPr " + num(liquid.viscosity / liquid.density / diffusivityOf(liquid))
                          + ";\nPrt 0.85;\n"
                    : std::string()));
-    if (model.buoyancy) {
+    if (own) {
         files["constant/g"] = header("uniformDimensionedVectorField", "g")
-            + "dimensions [0 1 -2 0 0 0 0];\nvalue " + vec(model.gravity) + ";\n";
+            + "dimensions [0 1 -2 0 0 0 0];\nvalue "
+            + (model.buoyancy ? vec(model.gravity) : std::string("(0 0 0)")) + ";\n";
     }
     files["constant/turbulenceProperties"] = dictionary(
         "turbulenceProperties",
@@ -902,7 +934,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     // Where the pressure is left to the flow: its slope across the face is
     // none -- but of a fluid whose warmth changes its weight the slope is
     // what holds that weight there
-    const std::string left = model.buoyancy
+    const std::string left = own
         ? " { type fixedFluxPressure; rho rhok; value uniform 0; }\n"
         : " { type zeroGradient; }\n";
     for (std::size_t i = 0; i < model.inlets.size(); ++i) {
@@ -986,6 +1018,18 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             if (!patch.heated) {
                 continue;
             }
+            if (patch.heated->by == HeatBy::Flux && eddies) {
+                // the eddies conduct at the wall too, by the wall's law:
+                // the slope is the flux over both, as the solver has them
+                // at each face
+                heat += "    " + patch.name + " { type exprMixed; valueExpr \""
+                    + num(model.temperature) + "\"; gradientExpr \"" + num(patch.heated->flux)
+                    + "/(" + num(liquid.density * liquid.specificHeat) + "*("
+                    + num(diffusivityOf(liquid)) + "+alphat))\"; fractionExpr \"0\"; "
+                      "value uniform "
+                    + num(model.temperature) + "; }\n";
+                continue;
+            }
             heat += "    " + patch.name
                 + (patch.heated->by == HeatBy::Temperature
                        ? " { type fixedValue; value uniform " + num(patch.heated->temperature)
@@ -999,16 +1043,31 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     files["0/" + held] = pressure
         + (slides ? "    " + std::string(slideName) + left : std::string()) + "    \".*\"" + left
         + "}\n";
-    if (model.buoyancy) {
+    if (own) {
         // the solver's own: the whole pressure, and the heat the eddies
-        // carry -- none, the flow laminar
-        const auto found = [](const char* name, const char* dimensions) {
+        // carry -- none where the flow is laminar; where they are
+        // modelled, at a wall by the wall's law for heat (Jayatilleke's),
+        // which holds whatever the fluid's Prandtl number
+        const auto found = [](const char* name, const char* dimensions, const std::string& at) {
             return header("volScalarField", name) + "dimensions " + dimensions
-                + ";\ninternalField uniform 0;\nboundaryField\n{\n"
-                  "    \".*\" { type calculated; value uniform 0; }\n}\n";
+                + ";\ninternalField uniform 0;\nboundaryField\n{\n" + at + "}\n";
         };
-        files["0/p"] = found("p", "[0 2 -2 0 0 0 0]");
-        files["0/alphat"] = found("alphat", "[0 2 -1 0 0 0 0]");
+        const std::string none = " { type calculated; value uniform 0; }\n";
+        files["0/p"] = found("p", "[0 2 -2 0 0 0 0]", "    \".*\"" + none);
+        std::string at;
+        if (eddies) {
+            for (std::size_t k = 0; k < model.inlets.size() + model.outlets.size(); ++k) {
+                at += "    " + openingName(model, k) + none;
+            }
+            if (slides) {
+                at += "    " + std::string(slideName) + none;
+            }
+            at += "    \".*\" { type alphatJayatillekeWallFunction; Prt 0.85; value uniform 0; }\n";
+        }
+        else {
+            at = "    \".*\"" + none;
+        }
+        files["0/alphat"] = found("alphat", "[0 2 -1 0 0 0 0]", at);
     }
     if (eddies) {
         // the fluid starts as the first inlet's comes; what flows back in
@@ -1120,15 +1179,20 @@ Fluid::Solver::OpenFoam::WallLayers Fluid::Solver::OpenFoam::wallLayers(const Mo
 std::string Fluid::Solver::OpenFoam::solverName(const Model& model)
 {
     const bool unsteady = model.analysis == Analysis::Unsteady;
-    if (model.buoyancy) {
+    if (solvesHeat(model)) {
         return unsteady ? "buoyantBoussinesqPimpleFoam" : "buoyantBoussinesqSimpleFoam";
     }
     return unsteady ? "pimpleFoam" : "simpleFoam";
 }
 
+bool Fluid::Solver::OpenFoam::solvesHeat(const Model& model)
+{
+    return model.buoyancy || (model.heat && model.turbulence != Turbulence::Laminar);
+}
+
 const char* Fluid::Solver::OpenFoam::pressureName(const Model& model)
 {
-    return model.buoyancy ? "p_rgh" : "p";
+    return solvesHeat(model) ? "p_rgh" : "p";
 }
 
 std::string Fluid::Solver::OpenFoam::openingName(const Model& model, std::size_t opening)
@@ -1668,6 +1732,12 @@ Fluid::Solver::OpenFoam::Residuals Fluid::Solver::OpenFoam::residualMarks(const 
         // the heated square's: the heat its walls gave stood still to five
         // figures there (sec 14.30)
         return {{"U", "p_rgh", "T"}, {1.0e-7, 1.0e-6, 1.0e-7}};
+    }
+    if (solvesHeat(model)) {
+        // the turbulent flows' own, and the temperature's: the heated
+        // pipe's met it some 90 steps before the flow met its own, the
+        // heat its wall gave within 0.03% of where it stood (sec 14.32)
+        return {{"U", "p_rgh", "k", "omega", "T"}, {1.0e-6, 1.0e-5, 1.0e-6, 1.0e-6, 1.0e-7}};
     }
     if (model.turbulence == Turbulence::KOmegaSST) {
         return {{"U", "p", "k", "omega"}, {1.0e-6, 1.0e-5, 1.0e-6, 1.0e-6}};

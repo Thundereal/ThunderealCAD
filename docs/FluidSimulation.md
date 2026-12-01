@@ -3786,3 +3786,100 @@ turned is hidden behind the face in front of it; the wall-held pipe's
 1.9% (sec 14.29); eddies with heat; heat through a solid wall into the
 fluid beyond (conjugate); a Nusselt number of a cylinder in a stream;
 properties that change with the temperature.
+
+### 14.32 F3 step 6: the heat of a flow with its eddies modelled (2026-12-01)
+
+A steady flow with `Turbulence` k-omega SST and `Heat` was refused
+(sec 14.27). It runs now. The eddies carry heat, and at a wall the
+cells are too coarse to show how: the heat has to have a wall's law of
+its own, as the friction has.
+
+**How.** The temperature is no longer a function run after simpleFoam's
+step (`scalarTransport` has no wall's law for heat). The solver is
+buoyantBoussinesqSimpleFoam with an expansion of 0 and a gravity of 0:
+it solves the temperature itself with the eddies' share of the heat
+(their viscosity over a turbulent Prandtl number of 0.85), and its
+`alphatJayatillekeWallFunction` is the wall's law, which takes the
+fluid's Prandtl number into account. `OpenFoam::solvesHeat(model)` says
+when the solver is that one: buoyancy (sec 14.30), or heat with eddies.
+Then the pressure field is `p_rgh` -- with no gravity the plain
+pressure -- and the residuals' chart names it so.
+
+- `0/alphat`: the wall's law at every wall, `calculated` at the
+  openings and the faces slid along.
+- A wall held at a temperature: `fixedValue`, as before. A wall giving
+  heat: the temperature's slope is the flux over what conducts at the
+  wall, which is the fluid's own diffusivity and the eddies' there, so
+  it cannot be a number written once: `exprMixed` with
+  `gradientExpr "q/(rho cp*(alpha+alphat))"`, evaluated by the solver
+  at each face and step. Nothing is compiled for it.
+- The heat a wall gives (sec 14.29): the slope by the conductivity, and
+  the slope by the eddies' diffusivity at the wall. A `multiply`
+  function object makes `eddySlope` = `alphat` x `warmthSlope`; each
+  heated wall's table has both sums, and the backend adds the second by
+  the density and the specific heat.
+- The temperature is carried `bounded Gauss upwind`, as k and omega
+  are. With `limitedLinear 1` (the laminar runs' scheme) its residual
+  stood at 2e-5 to 4e-5 for ever on the pipe below while its numbers
+  had stopped, so no mark for it could be trusted: at 1e-4 the run
+  stopped with the heat leaving 1.3% off. Upwind met 1e-7 some 90 steps
+  before the flow met its own marks, and the wall's heat was the same
+  to 0.03% (1119.42 W against 1119.05 W after 2000 steps of the
+  limited one). `linearUpwind` gave 3.4% less and an account that did
+  not close; `vanLeer` did not settle.
+- No consistent pressure step in this solver: `p_rgh` relaxed by 0.3,
+  U by 0.7, T by 0.9, k and omega by 0.7. The pipe settles in 321
+  steps and 18 s; the same flow without heat, on simpleFoam, in 186 and
+  7 s. With the buoyant square's relaxation (0.7 and 0.3) it took 1150
+  steps; with U at 0.9 it did not settle.
+- Marks: U 1e-6, p_rgh 1e-5, k and omega 1e-6, T 1e-7.
+- An inlet held at a pressure runs with it (it is refused only where
+  the warmth changes the weight).
+
+**Measured.** Water at 3 m/s in the pipe of sec 14.6, 10 mm inside and
+300 long, cells 1 mm, the first cell 25 to 80 wall units from the wall
+(53 in the mean), wall held 10 K over the inlet. Gnielinski's formula
+with Petukhov's friction factor is written from memory, not looked up.
+
+| | Reynolds | Prandtl | Nusselt, whole pipe | Gnielinski | wall's heat over heat leaving |
+|---|---|---|---|---|---|
+| wall functions | 29980 | 6.97 | 210.8 | 211.0 | 1.00003 |
+| wall functions | 29980 | 0.71 | 73.4 | 70.8 | 1.00003 |
+| wall layers, 1 m/s | 9993 | 6.97 | 84.6 | 79.3 | 1.00003 |
+| wall layers, 1 m/s | 9993 | 0.71 | 30.2 | 30.0 | 1.00006 |
+
+The Nusselt number is over the whole pipe, from how far the mixed
+temperature at the outlet has come towards the wall's. The formula is
+for a long pipe; a pipe's first widths give more. On a hand-made copy
+of the case the number between 15 and 27 widths in was 211.5 at a
+Prandtl number of 7 and 71.1 at 0.71. A wall told to give 20000 W/m^2
+is found giving 187.768 W, which is that flux over the wall's faces as
+the mesh has them (the model's faces are 0.35% larger: 188.434 W), and
+the water leaves with 187.760 W.
+
+**A flaw kept.** A ring of cells at the wall, 1848 of the pipe's 20631
+and all 0.29 mm from it, comes out colder than the water that comes
+in, by 0.41 K at the worst of the 10 K. No fluid there can be. It is
+the conduction term's correction for cells that are not square to the
+wall (`Gauss linear corrected`), where the temperature falls some
+8 K across one cell. Limiting the correction (`limited corrected 0.5`)
+removes it and takes 5.8% from the wall's heat (1054.8 W; 0.33: 1047.5;
+none: 1032.5), away from the formula. The correction is kept whole;
+the legend of a cut shows the 299.6 K. The laminar pipe of sec 14.27
+is 0.011 K under at its least; whether by the same cause was not
+looked at.
+
+Not done: eddies with heat where the warmth changes the weight
+(refused: nothing to check it against yet); through time (eddies are
+not modelled through time at all).
+
+Tests: `OpenFoamCase.theHeatOfATurbulentFlow` (the case's files; the
+pressure inlet; the refusal), `TestOpenFoamTurbulentHeatedPipe` (held
+wall: the Nusselt number within 3% of the formula, the wall's heat
+within 0.5% of what leaves; flux wall: found giving what it was told
+and the water leaving with it, each within 1%; 35 s the two). Written
+with the code, not run against the code before it. Run after:
+Fluid_tests_run 82, TestOpenFoamHeatedPipe 2, TestOpenFoamHeatedSquare
+1, TestOpenFoamPipe 9, TestStudy 57 (1 skipped).
+
+Open: as sec 14.31's, less eddies with heat; and the cold ring above.

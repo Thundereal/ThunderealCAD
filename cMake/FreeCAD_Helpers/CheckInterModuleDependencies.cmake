@@ -17,7 +17,12 @@ macro(CheckInterModuleDependencies)
         endif(${dependent})
     endfunction(REQUIRES_MODS)
 
-    REQUIRES_MODS(BUILD_AREA               BUILD_PART)
+    # Area's Python module reads DXF through Import's dxf.h (AreaDxf.cpp,
+    # libarea's read_dxf), and TechDraw writes DXF through Import's
+    # ImpExpDxfWrite (AppTechDrawPy.cpp): both link Import. Without these, a
+    # BUILD_IMPORT=OFF configure passed and the link failed on a bare
+    # Import.lib. Off with Area go CAM and BIM, which require it below.
+    REQUIRES_MODS(BUILD_AREA               BUILD_PART BUILD_IMPORT)
     # BIM needs the 2D area engine for opening subtractions. It takes it from
     # BUILD_AREA and not from BUILD_CAM, because REQUIRES_MODS turns a
     # dependent module off rather than erroring, so depending on an optional
@@ -47,5 +52,5 @@ macro(CheckInterModuleDependencies)
     REQUIRES_MODS(BUILD_SANDBOX            BUILD_PART BUILD_MESH)
     REQUIRES_MODS(BUILD_SKETCHER           BUILD_PART)
     REQUIRES_MODS(BUILD_SPREADSHEET        BUILD_DRAFT)
-    REQUIRES_MODS(BUILD_TECHDRAW           BUILD_PART BUILD_SPREADSHEET)
+    REQUIRES_MODS(BUILD_TECHDRAW           BUILD_PART BUILD_SPREADSHEET BUILD_IMPORT)
 endmacro(CheckInterModuleDependencies)

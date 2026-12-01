@@ -1,6 +1,10 @@
 # -------------------------------- Qt --------------------------------
 
-set(FREECAD_QT_COMPONENTS Core Concurrent Network Xml)
+# LinguistTools is a build tool, not a GUI library: it gives qt_add_translation,
+# which src/Base calls for its own translations (qt_find_and_add_translation
+# below) whatever BUILD_GUI says. Found only with the GUI, a BUILD_GUI=OFF
+# configure stopped at 'Unknown CMake command "qt_add_translation"'.
+set(FREECAD_QT_COMPONENTS Core Concurrent Network Xml LinguistTools)
 if (FREECAD_QT_MAJOR_VERSION EQUAL 5)
     list (APPEND FREECAD_QT_COMPONENTS XmlPatterns)
 elseif (FREECAD_QT_MAJOR_VERSION EQUAL 6)
@@ -16,7 +20,7 @@ if(BUILD_GUI)
             list (APPEND FREECAD_QT_COMPONENTS WinExtras)
         endif()
     endif()
-    list (APPEND FREECAD_QT_COMPONENTS OpenGL PrintSupport Svg UiTools Widgets LinguistTools)
+    list (APPEND FREECAD_QT_COMPONENTS OpenGL PrintSupport Svg UiTools Widgets)
     if (BUILD_WEB)
         # Not REQUIRED, unlike the components in the loop below: Qt WebEngine
         # is a separate package on most stacks and absent on some, and a

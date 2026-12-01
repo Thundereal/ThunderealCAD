@@ -7,9 +7,10 @@ add_subdirectory(App)
 # for. The revisit is underway: docs/CAMSimRenderPort.md ports its rendering
 # onto the FreeCADRenderer draw facade (Gui/Renderer/DrawDevice.h), stage by
 # stage; turn this on to work on that port.
-if(BUILD_CAM_SIMULATOR_GL)
+# It is a viewer: it links FreeCADGui, which BUILD_GUI=OFF does not build.
+if(BUILD_CAM_SIMULATOR_GL AND BUILD_GUI)
     add_subdirectory(AppGL)
-endif(BUILD_CAM_SIMULATOR_GL)
+endif()
 #if(BUILD_GUI)
 #     add_subdirectory(Gui)
 #endif(BUILD_GUI)

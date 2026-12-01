@@ -51,8 +51,12 @@ set(CMAKE_AUTOMOC ON)
 
 # A QtTest binary each, on the offscreen platform whatever the shell has
 # (QtTestPlatform.cpp: none of these needs a real window or GL; one that does
-# is not built through here)
+# is not built through here). Each links FreeCADGui, so a BUILD_GUI=OFF tree
+# builds none of them.
 function(setup_qt_test)
+    if(NOT BUILD_GUI)
+        return()
+    endif()
     foreach(_testname ${ARGN})
         add_executable(${_testname}_Tests_run ${_testname}.cpp
             ${CMAKE_SOURCE_DIR}/tests/QtTestPlatform.cpp)

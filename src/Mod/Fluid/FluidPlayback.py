@@ -42,6 +42,7 @@ class Frames:
         # for; and its openings
         self.steady = bool(results.get("Steady")) if self.valid else False
         self.openings = results.get("Openings", []) if self.valid else []
+        self.heatedWalls = results.get("HeatedWalls", []) if self.valid else []
         # of a run that followed the fluid's heat: the frames have the
         # temperature too
         self.heat = bool(results.get("Heat")) if self.valid else False
@@ -204,6 +205,15 @@ class Frames:
             opening["Temperature"][index] if "Temperature" in opening else None
             for opening in self.openings
         ]
+
+    def wallsHeat(self, index):
+        """Each heated wall at a frame: (label, what it gives the fluid, W --
+        under 0 where it takes heat from it)."""
+        rows = []
+        for wall in self.heatedWalls:
+            obj = wall["Object"]
+            rows.append((obj.Label if obj is not None else wall["Source"], wall["Heat"][index]))
+        return rows
 
     def openingsAt(self, index):
         """Each opening at a frame: (label, kind, its mean pressure Pa, what

@@ -75,6 +75,9 @@ struct Material
     // kelvin, J/(kg K). Water's at 20 C.
     double conductivity = 0.598;
     double specificHeat = 4182.0;
+    // Of a model whose fluid's warmth changes its weight (Model::buoyancy):
+    // the share of its volume a kelvin swells it by, 1/K. Water's at 20 C.
+    double expansion = 2.07e-4;
 };
 
 // A closed volume full of fluid when the run starts.
@@ -227,6 +230,14 @@ struct Model
     bool heat = false;
     double temperature = 293.15;
     std::vector<HeatedWall> heatedWalls;
+    // Of a model that follows the fluid's heat: whether its warmth changes
+    // its weight -- warmer than 'temperature' it is lighter by its
+    // expansion a kelvin and rises against gravity, cooler it sinks; its
+    // density is the same in all else (Boussinesq's, sec 14.30). And the
+    // fluid itself, of a model with neither an inlet nor a moving wall to
+    // say it: one moved by its warmth alone.
+    bool buoyancy = false;
+    Material filling;
     // The space the fluid fills, closed, its triangles wound outwards. Its
     // patches say what each triangle is: 0 a wall, 1 + i the model's inlet
     // i, 1 + the count of inlets + j its outlet j, and one more than the

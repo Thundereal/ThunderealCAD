@@ -426,6 +426,7 @@ public:
             first.triangles = model.domain.triangles;
             first.values.assign(first.points.size(), 0.0);
             first.openings.resize(model.inlets.size() + model.outlets.size());
+            first.wallHeats.assign(model.heatedWalls.size(), 0.0);
             liquidOf(model, liquid);
         }
         for (const auto& fluid : model.fluids) {
@@ -507,7 +508,7 @@ private:
             sink.residualFields(marks.fields, marks.marks);
             residualsStarted = true;
         }
-        std::ifstream in(folder / "log.simpleFoam", std::ios::binary);
+        std::ifstream in(folder / ("log." + OpenFoam::solverName(model)), std::ios::binary);
         if (!in) {
             return;
         }
@@ -539,7 +540,8 @@ private:
         }
         std::vector<std::vector<double>> pressures;
         if (anyPressure) {
-            pressures = OpenFoam::readTable(readFile(folder / "postProcessing/pressure/0/p"));
+            pressures = OpenFoam::readTable(readFile(
+                folder / "postProcessing/pressure/0" / OpenFoam::pressureName(model)));
         }
         std::vector<std::vector<double>> temperatures;
         if (anyTemperature) {
@@ -651,7 +653,7 @@ private:
                 const std::string& name = patches[k];
                 Frame patch;
                 whole = OpenFoam::readFieldVtk(readFile(times[i].second / (name + ".vtk")),
-                                               "p",
+                                               OpenFoam::pressureName(model),
                                                patch);
                 const int offset = static_cast<int>(frame.points.size());
                 frame.points.insert(frame.points.end(), patch.points.begin(), patch.points.end());
@@ -702,6 +704,19 @@ private:
                 }
                 frame.openings.push_back(opening);
             }
+            for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
+                // the slope summed over the wall, K m, out of the fluid:
+                // warmer at the wall is heat given
+                const auto table = OpenFoam::readTable(
+                    readFile(folder / "postProcessing" / ("heated" + std::to_string(k) + "H")
+                             / "0" / "surfaceFieldValue.dat"));
+                const auto* row = OpenFoam::rowAt(table,
+                                                  frame.time,
+                                                  unsteady() ? 0.5 * model.outputInterval : 0.5);
+                frame.wallHeats.push_back(row && row->size() > 1
+                                              ? (*row)[1] * liquid.conductivity
+                                              : std::numeric_limits<double>::quiet_NaN());
+            }
             if (unsteady()) {
                 if (!takeInside(frame, times[i].second.filename().string()) && !finished) {
                     return;  // the cells are not written yet
@@ -733,7 +748,9 @@ private:
             }
             Frame inside;
             if (!OpenFoam::readInside(
-                    readFile(entry.path() / (model.heat ? "cells_T_p_U.xy" : "cells_p_U.xy")),
+                    readFile(entry.path()
+                             / (std::string(model.heat ? "cells_T_" : "cells_")
+                                + OpenFoam::pressureName(model) + "_U.xy")),
                     inside,
                     model.heat)) {
                 continue;
@@ -755,7 +772,7 @@ private:
     // let it take.
     void takeStep(Frame& frame)
     {
-        std::ifstream in(folder / "log.pimpleFoam", std::ios::binary);
+        std::ifstream in(folder / ("log." + OpenFoam::solverName(model)), std::ios::binary);
         in.seekg(static_cast<std::streamoff>(logRead));
         const std::string text {std::istreambuf_iterator<char>(in),
                                 std::istreambuf_iterator<char>()};
@@ -913,6 +930,7 @@ Capabilities OpenFoamBackend::capabilities() const
     // of a fluid filling its space; under a free surface the case says no
     can.forces = true;
     can.heat = true;
+    can.buoyancy = true;
     can.inProcess = false;
     return can;
 }

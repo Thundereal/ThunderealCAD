@@ -129,6 +129,13 @@ class HeatedPipe:
             self.assertAlmostEqual(float(cut.temperature[near].mean()), centre, delta=0.05)
         self.assertEqual(frames.openingsWarmth(last), [into["Temperature"][-1], out["Temperature"][-1]])
         flow = out["Flow"][-1]
+        # what the wall gives the fluid is what the fluid leaves with
+        (given,) = _results["HeatedWalls"]
+        self.assertEqual(frames.wallsHeat(last), [(given["Object"].Label, given["Heat"][-1])])
+        left = DENSITY * SPECIFIC_HEAT * flow * (out["Temperature"][-1] - COMES_AT)
+        self.assertGreater(left, 0.0)
+        # (measured 1.9% over with cells of 0.5 mm, sec 14.29)
+        self.assertAlmostEqual(given["Heat"][-1] / left, 1.0, delta=0.03)
         for k in range(len(PLACES) - 1):
             fall = math.log((held - axis[k + 1]) / (held - axis[k]))
             nusselt = -flow / (math.pi * diffusivity) * fall / ((PLACES[k + 1] - PLACES[k]) * 1e-3)
@@ -154,6 +161,9 @@ class HeatedPipe:
         # all the wall gives leaves with the fluid
         left = carries * (out["Temperature"][-1] - into["Temperature"][-1])
         self.assertAlmostEqual(left / (flux * area), 1.0, delta=0.01)
+        # and the wall is found to give what it was told to
+        (given,) = _results["HeatedWalls"]
+        self.assertAlmostEqual(given["Heat"][-1] / (flux * area), 1.0, delta=0.01)
         # the fluid's mixed temperature at a place, by the heat given up to
         # it, is over the axis's by 7/24 q R / k
         over = 7.0 / 24.0 * flux * RADIUS * 1e-3 / CONDUCTIVITY

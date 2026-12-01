@@ -1056,6 +1056,56 @@ class TestHeat(unittest.TestCase):
         self.study.buildModel()
 
 
+
+class TestBuoyancy(unittest.TestCase):
+    """The heated square of HeatedSquare.py (sec 14.30): what the model has
+    of a fluid moved by its warmth, and what is refused."""
+
+    def setUp(self):
+        self.doc = App.newDocument("FluidBuoyancy")
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+
+    def test_a_fluid_moved_by_its_warmth_alone(self):
+        from FluidTests import HeatedSquare
+
+        study, warm, cool, deep = HeatedSquare.heatedSquare(self.doc)
+        model = study.buildModel()
+        self.assertTrue(model["Heat"])
+        self.assertTrue(model["Buoyancy"])
+        # the fluid is the study's own, with neither an inlet nor a moving wall
+        self.assertEqual(model["Inlets"], [])
+        self.assertAlmostEqual(model["Density"], HeatedSquare.DENSITY, places=9)
+        self.assertAlmostEqual(model["Viscosity"] / HeatedSquare.VISCOSITY, 1.0, places=9)
+        self.assertAlmostEqual(model["Expansion"] / HeatedSquare.EXPANSION, 1.0, places=9)
+        self.assertAlmostEqual(
+            model["Conductivity"] / HeatedSquare.CONDUCTIVITY, 1.0, places=9
+        )
+        half = 0.5 * HeatedSquare.between(1.0e5)
+        first, second = model["HeatedWalls"]
+        self.assertAlmostEqual(first["Temperature"], HeatedSquare.STARTS_AT + half, places=9)
+        self.assertAlmostEqual(second["Temperature"], HeatedSquare.STARTS_AT - half, places=9)
+        # each wall a side of the square, as deep as the fluid is
+        for wall in (first, second):
+            self.assertAlmostEqual(
+                wall["Area"] / (HeatedSquare.SIDE * deep * 1e-6), 1.0, delta=1e-6
+            )
+        # its expansion is a part of the model; without its warmth changing
+        # its weight it is not, and nothing moves the fluid
+        signature = model["Signature"]
+        study.Expansion = App.Units.Quantity(2.0 * HeatedSquare.EXPANSION, "1/K")
+        self.assertNotEqual(study.buildModel()["Signature"], signature)
+        study.Buoyancy = False
+        with self.assertRaisesRegex(ValueError, "needs an inlet or a moving wall"):
+            study.buildModel()
+        study.Buoyancy = True
+        self.doc.removeObject(warm.Name)
+        self.doc.removeObject(cool.Name)
+        self.doc.recompute()
+        with self.assertRaisesRegex(ValueError, "moved by its warmth alone needs a heated wall"):
+            study.buildModel()
+
 class TestFreeStream(unittest.TestCase):
     """A sphere 10 mm across in a free stream along x at 2 mm/s
     (docs/FluidSimulation.md sec 14.20): the study makes the box around it,

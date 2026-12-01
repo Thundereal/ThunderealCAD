@@ -3599,3 +3599,139 @@ grid half a cell apart over all of it, where the far cells are 2 mm);
 the commands and the panel's new rows have no test of their own; the
 heat through a wall as a number (a Nusselt number of the cylinder
 against Churchill and Bernstein's); the rest of sec 14.27's list.
+
+### 14.29 F3 step 3: the heat a wall gives, as a number (2026-12-01)
+
+Sec 14.28 left the heat through a wall to be worked out from the
+openings' temperatures. Each heated wall now has it at every frame.
+
+- **What is found**: the temperature's slope at the wall, summed over
+  the wall's faces, by the fluid's conductivity: W, over 0 where the wall
+  gives the fluid heat and under where it takes it. The solver's own
+  `wallHeatFlux` does not serve a fluid of one density (it asks for a
+  thermal model of the fluid), so the case keeps the temperature's
+  gradient as a field (`warmthSlope`, a `grad` function object run after
+  the heat is solved) and sums it over each heated wall's patch along
+  the faces' normals (`heated<k>H`, `surfaceFieldValue` with
+  `areaNormalIntegrate`). A gradient's value at a wall is the slope
+  between the wall and the cell at it, which is the heat the solver's
+  own equation has crossing there.
+- **Kept**: `Frame::wallHeats`, `wallHeats.npy` (frames x walls), the
+  index's `heatedWalls`; `Results["HeatedWalls"]`, each its `Object`,
+  `Source` and `Heat` a frame; `Frames.wallsHeat(index)`; a row a
+  heated wall in the panel's table. Files made before have none and
+  read as they did. The frame at the start has 0 for each: the first
+  build took the walls' count from that frame, which had none, and
+  kept nothing.
+- **Measured on the pipe of sec 14.27** (cells 0.5 mm): the wall told to
+  give 50 W/m^2 is found giving 0.31387 W, where its area as meshed by
+  the model's flat pieces makes 0.31411 W (0.08% under) and the fluid
+  leaves with 0.31368 W. The wall held 10 K over what comes in gives
+  307.4 W where the fluid leaves with 301.8 W more than it came with:
+  1.9% over. That gap is not explained: the inlet's face is held at
+  300 K right against a wall at 310 K, so some heat is conducted to that
+  face and not carried out, and the slope at the first cells after it is
+  the steepest there is; neither was measured apart.
+
+Tests: `FluidArchive.aFieldOnFacesAndTheOpenings`,
+`OpenFoamCase.theFluidsHeat`, `TestOpenFoamHeatedPipe` (both walls'
+heat against the fluid's). They were written with the code and not run
+against the code before it.
+
+### 14.30 F3 step 4: warm fluid rises (2026-12-01)
+
+Until here the fluid's heat rode on a flow it did not change (sec
+14.27). With `Study.Buoyancy` (the panel's "Warm fluid rises", under
+"Follow the fluid's heat") its warmth changes its weight: warmer than
+the study's `Temperature` it is lighter by `Expansion` a kelvin and
+rises against `Gravity`, cooler it sinks, and that moves the flow.
+
+- **What it is**: Boussinesq's fluid -- the density the same everywhere
+  but in its weight, which holds while Expansion times the kelvins
+  between the warmest and the coolest is a small share of 1. Nothing
+  checks that share. `Model::buoyancy`, `Material::expansion` (water's
+  at 20 C, 2.07e-4 a kelvin, from memory).
+- **The solver** is another: `buoyantBoussinesqSimpleFoam` steady and
+  `buoyantBoussinesqPimpleFoam` through time (`OpenFoam::solverName`),
+  which solve the temperature with the flow -- so no `scalarTransport`
+  function object -- and work with the pressure less the weight of the
+  fluid as warm as it is above the place, `p_rgh`
+  (`OpenFoam::pressureName`). That is the pressure the faces, the cut,
+  the openings and the pressure monitors of such a run have: with no
+  warmth it is the pressure the other runs of a fluid filling its space
+  have, the weight of the fluid at rest left out. A force asked of a
+  wall is by it too (`p p_rgh` to the forces). The case has
+  `constant/g`, `beta`, `TRef`, `Pr` (and `Prt`, not used: the flow is
+  laminar) with the viscosity, `0/p_rgh` -- held at an outlet, and with
+  the slope that holds the weight (`fixedFluxPressure`) at every face
+  the pressure is left to the flow -- and the solver's own `0/p` and
+  `0/alphat`. The steady solver has no consistent pressure step
+  (SIMPLEC), so the plain one with its relaxation: p_rgh 0.7, U 0.3,
+  T 0.7; it is held to U 1e-7, p_rgh 1e-6, T 1e-7.
+- **A fluid moved by its warmth alone**: with `Buoyancy` a study needs
+  neither an inlet nor a moving wall -- a heated wall will do, and is
+  asked for. The fluid's space is then the one the first heated wall
+  has a face of, and the fluid is the study's own: `Study.Density` and
+  `Study.Viscosity` (new; water's), `Model::filling`. With an inlet or
+  a moving wall the density and viscosity are theirs as before.
+- **Refused**: buoyancy with no gravity; an inlet held at a pressure
+  with it (the held pressure would have to be the whole one). Eddies
+  modelled with heat stay refused (sec 14.27).
+- **The first step through time** is sized as if the fluid had fallen
+  the height of its space lighter by all the kelvins there are between
+  the temperatures given, where no inlet or wall gives a speed.
+
+Measured, **the heated square** (`FluidTests/HeatedSquare.py`): a
+square 40 mm across full of air (Prandtl number 0.71), the wall at one
+side held warm and the one across cool, floor and roof letting no heat
+through, three cells deep with the fluid sliding along front and back;
+the kelvins between the walls chosen for the Rayleigh number. Against
+de Vahl Davis's 1983 benchmark, whose numbers are quoted here from
+memory: the Nusselt number (what the warm wall gives, sec 14.29, over
+what still air would conduct), and the greatest speed across the
+upright middle line and up the level one, by the diffusivity over the
+side.
+
+| Rayleigh | cells across | Nusselt | his | across | his | upright | his | steps |
+|---|---|---|---|---|---|---|---|---|
+| 1e3 | 80 | 1.117 | 1.118 | 3.636 | 3.649 | 3.682 | 3.697 | 8000, not settled |
+| 1e4 | 40 | 2.262 | 2.243 | 16.19 | 16.178 | 19.60 | 19.617 | 1709 |
+| 1e4 | 80 | 2.249 | 2.243 | 16.18 | 16.178 | 19.60 | 19.617 | 5538 |
+| 1e5 | 40 | 4.638 | 4.519 | 35.16 | 34.73 | 68.56 | 68.59 | 1164 |
+| 1e5 | 80 | 4.553 | 4.519 | 34.84 | 34.73 | 68.50 | 68.59 | 3953 |
+| 1e6 | 80 | 9.016 | 8.800 | 65.76 | 64.63 | 221.8 | 219.36 | 2822 |
+| 1e6 | 160 | 8.876 | 8.800 | 65.07 | 64.63 | 220.8 | 219.36 | 9835 |
+
+What the cool wall takes is what the warm one gives to seven figures.
+A case of the same square made by hand with the solver's own block
+mesh, 80 across, had 4.543 at 1e5. At 1e3 the residuals fall tenfold in
+some 3000 steps and the 8000 given were not enough for the marks; the
+numbers stood all the same. At 1e6 the layer at the walls is a few
+cells thick with 80 across, and the heat is 2.5% over; with 160 across
+(736 s to run) it is 0.9% over.
+
+**A warm rod in a tank** (the manual's `fluid/study/buoyancy`): still
+water at 20 C, 60 mm across and 120 high, a rod 10 mm thick held 10 K
+warmer 30 mm over the floor; a Rayleigh number of 1.4e5 by the rod's
+thickness, Prandtl 7.0; 40 s from rest, cells 0.5 mm, 56262 of them,
+194 s to run. The water at the rod rises as a plume with a cap, meets
+the roof, spreads and comes down the sides. 60 mm over the rod the
+water is 0.5 K warmer from 15.2 s; at 40 s the rod gives 0.319 W and
+the fastest water goes 13 mm/s. Nothing of it is compared with a
+measurement.
+
+Tests: `OpenFoamCase.aFluidMovedByItsWarmth` (the case, and what is
+refused), `FluidModel` signature (buoyancy and the expansion a part of
+the model only where heat is followed), `TestStudy.TestBuoyancy` (the
+model of the square; what is asked for), `TestOpenFoamHeatedSquare`
+(1e4, 40 across: the Nusselt number within 2%, the speeds within 1%,
+the two walls' heat, warm air on top). Written with the code, not run
+against the code before it.
+
+Open: nothing says when the temperatures are too far apart for
+Boussinesq's fluid; a pressure inlet with buoyancy; the panel's switch
+and the heated walls' rows have no test of their own; a cut made
+before the view is turned is hidden behind the face in front of it
+(seen making the square's picture); the wall-held pipe's 1.9% (sec
+14.29); eddies with heat; heat through a solid wall into the fluid
+beyond (conjugate); a Nusselt number of a cylinder in a stream.

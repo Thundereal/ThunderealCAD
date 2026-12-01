@@ -430,6 +430,12 @@ def test_lcs_vertex_pick():
     w, h = view.getSize()
     shown = "gap %.2f px, pick radius %g px, view %dx%d" % (gap, radius, w, h)
     check("an LCS on a vertex leaves a gap at its origin", gap > 1.5, shown)
+    # Beside the vertex the pick follows depth, not the gap (below): what is
+    # picked there is logged, not claimed, so a change in it shows.
+    for dx, dy in ((1, 0), (0, 1), (2, 2)):
+        side = view.getObjectInfo((x + dx, y + dy))
+        note("INFO %+d,%+d px from the vertex the pick takes %s; %s" % (
+            dx, dy, side and "%s.%s" % (side.get("Object"), side.get("Component")), shown))
     if gap <= radius:
         # A known limit for this release: on a short view the vertex cannot
         # be picked past the LCS. The program side (a floor for the gap, or

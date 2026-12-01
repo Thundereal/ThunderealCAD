@@ -153,6 +153,27 @@ struct MovingWall
     double rim = 0.0;
 };
 
+// A round region of a filled space that turns about its own axis, as the
+// space a fan's or a stirrer's blades sweep does (docs/FluidSimulation.md
+// sec 14.36): the fluid in it is followed as one turning with it sees it,
+// and the walls in it turn with it. Nothing of the mesh moves: the blades
+// stay where they are drawn, as if the flow were seen at one moment of the
+// turn. A cylinder from 'from' to 'to' (m, the middles of its ends) of
+// 'radius' (m), turning so many radians a second right-handed about the
+// line from 'from' to 'to'.
+struct TurningRegion
+{
+    std::string source;
+    Vec3 from {0.0, 0.0, 0.0};
+    Vec3 to {0.0, 0.0, 1.0};
+    double radius = 0.0;
+    double turning = 0.0;
+    Material material;  // the fluid's, when no inlet says it
+};
+
+// Whether a point is in a turning region.
+FluidExport bool inRegion(const TurningRegion& region, const Vec3& point);
+
 // What kind of flow the model is of.
 // What a heated wall's face is given by.
 enum class HeatBy
@@ -243,6 +264,8 @@ struct Model
     // Of a fluid that fills its space: the faces of its walls that move
     // along themselves.
     std::vector<MovingWall> movingWalls;
+    // Of a fluid that fills its space: the round regions of it that turn.
+    std::vector<TurningRegion> turningRegions;
     // Of a fluid that fills its space: whether its heat is followed -- its
     // temperature carried by the flow and conducted, the flow itself not
     // changed by it (sec 14.27) -- the temperature it has at the start, K,

@@ -1779,6 +1779,21 @@ def addTurningWall(study, part, face, revolutions, axis=None, centre=None):
     return wall
 
 
+def addTurningRegion(study, part, revolutions):
+    """The part, drawn as a cylinder, as a region of the fluid's space that
+    turns about the cylinder's axis: so many revolutions a minute,
+    right-handed about the axis as the part has it. The walls in it -- a
+    stirrer's or a fan's blades -- turn with it; nothing moves in the
+    picture, the flow being the one seen at one moment of the turn
+    (docs/FluidSimulation.md sec 14.36). The part is no wall of the study."""
+    region = study.Document.addObject("Fluid::TurningRegion", "TurningRegion")
+    region.Label = translate("Fluid", "Turning region {}").format(part.Label)
+    region.Region = part
+    region.Revolutions = revolutions
+    study.Group = study.Group + [region]
+    return region
+
+
 def axisOfFace(face):
     """The axis a face would turn about in itself and a point of it: a
     round face's own, or a flat one's through its middle and square to it.

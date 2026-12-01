@@ -34,6 +34,8 @@
 #include <TopTools_ListOfShape.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Face.hxx>
+#include <gp_Ax1.hxx>
+#include <gp_Cylinder.hxx>
 #include <gp_Mat.hxx>
 
 #include <App/Document.h>
@@ -757,6 +759,7 @@ Solver::Model Study::buildModel() const
         Part::TopoShape face;
     };
     std::vector<Moved> moving;
+    std::vector<const TurningRegion*> turning;
     struct Heated
     {
         const HeatedWall* source;
@@ -962,6 +965,28 @@ Solver::Model Study::buildModel() const
                                                   "than nothing");
             }
             moving.push_back({wall, faceOf(wall, wall->Face)});
+        }
+        else if (auto* region = freecad_cast<TurningRegion*>(child)) {
+            if (!steady) {
+                FC_THROWM(Base::ValueError,
+                          region->getFullLabel() << " is of a study whose fluid fills its "
+                                                    "space: a free surface has no turning "
+                                                    "region");
+            }
+            if (model.heat) {
+                FC_THROWM(Base::ValueError,
+                          region->getFullLabel() << ": a turning region in a flow whose "
+                                                    "heat is followed is not run yet");
+            }
+            if (!region->Region.getValue()) {
+                FC_THROWM(Base::ValueError, region->getFullLabel() << " has no part");
+            }
+            if (region->Revolutions.getValue() == 0.0) {
+                FC_THROWM(Base::ValueError,
+                          region->getFullLabel() << " has no revolutions: the region turns, "
+                                                    "one way or the other");
+            }
+            turning.push_back(region);
         }
         else if (auto* warm = freecad_cast<HeatedWall*>(child)) {
             if (!model.heat) {
@@ -1248,7 +1273,7 @@ Solver::Model Study::buildModel() const
         }
     }
     if (steady) {
-        if (inlets.empty() && moving.empty()) {
+        if (inlets.empty() && moving.empty() && turning.empty()) {
             if (!model.buoyancy) {
                 THROWM(Base::ValueError, "a steady flow needs an inlet or a moving wall");
             }
@@ -1530,6 +1555,23 @@ Solver::Model Study::buildModel() const
             }
             else if (!moving.empty()) {
                 found = movedIn[0];
+            }
+            else if (!turning.empty()) {
+                // or the first turning region is in
+                auto* part = turning.front()->Region.getValue();
+                const Part::TopoShape swept =
+                    part ? Part::Feature::getTopoShape(part) : Part::TopoShape();
+                for (std::size_t i = 0; i < spaces.size() && found < 0 && !swept.isNull(); ++i) {
+                    BRepExtrema_DistShapeShape gap(spaces[i], swept.getShape());
+                    if (gap.IsDone() && gap.Value() < 1.0e-6) {
+                        found = static_cast<int>(i);
+                    }
+                }
+                if (found < 0) {
+                    FC_THROWM(Base::ValueError,
+                              turning.front()->getFullLabel()
+                                  << " is in no closed space inside the walls");
+                }
             }
             else {
                 for (std::size_t k = 0; k < heated.size() && found < 0; ++k) {
@@ -1825,6 +1867,59 @@ Solver::Model Study::buildModel() const
         moved.velocity = {along.x, along.y, along.z};
         model.movingWalls.push_back(moved);
     }
+    for (const auto* region : turning) {
+        Solver::TurningRegion turned;
+        turned.source = sourceOf(region, getDocument());
+        turned.material = {region->Density.getValue() * 1.0e9,
+                           region->Viscosity.getValue() * 1.0e3};
+        auto* part = region->Region.getValue();
+        // The part is a cylinder: one round face says its axis and how wide
+        // it is, its corners how long, and it fills all of that
+        const Part::TopoShape shape = Part::Feature::getTopoShape(part);
+        bool round = false;
+        gp_Ax1 axis;
+        double radius = 0.0;
+        if (!shape.isNull()) {
+            for (TopExp_Explorer it(shape.getShape(), TopAbs_FACE); it.More(); it.Next()) {
+                BRepAdaptor_Surface surface(TopoDS::Face(it.Current()));
+                if (surface.GetType() == GeomAbs_Cylinder) {
+                    axis = surface.Cylinder().Axis();
+                    radius = surface.Cylinder().Radius();
+                    round = true;
+                    break;
+                }
+            }
+        }
+        double low = std::numeric_limits<double>::max();
+        double high = std::numeric_limits<double>::lowest();
+        if (round) {
+            for (TopExp_Explorer it(shape.getShape(), TopAbs_VERTEX); it.More(); it.Next()) {
+                const gp_Pnt at = BRep_Tool::Pnt(TopoDS::Vertex(it.Current()));
+                const double along = gp_Vec(axis.Location(), at).Dot(gp_Vec(axis.Direction()));
+                low = std::min(low, along);
+                high = std::max(high, along);
+            }
+        }
+        double volume = 0.0;
+        if (round && high > low) {
+            GProp_GProps props;
+            BRepGProp::VolumeProperties(shape.getShape(), props);
+            volume = props.Mass();
+        }
+        const double whole = std::numbers::pi * radius * radius * (high - low);
+        if (!round || !(high > low) || std::fabs(volume - whole) > 1.0e-3 * whole) {
+            FC_THROWM(Base::ValueError,
+                      region->getFullLabel() << "'s part is not a cylinder: a turning "
+                                                "region is a round one about its axis");
+        }
+        const gp_Pnt from = axis.Location().Translated(low * gp_Vec(axis.Direction()));
+        const gp_Pnt to = axis.Location().Translated(high * gp_Vec(axis.Direction()));
+        turned.from = {from.X() * 1.0e-3, from.Y() * 1.0e-3, from.Z() * 1.0e-3};  // m
+        turned.to = {to.X() * 1.0e-3, to.Y() * 1.0e-3, to.Z() * 1.0e-3};
+        turned.radius = radius * 1.0e-3;
+        turned.turning = region->Revolutions.getValue() * 2.0 * std::numbers::pi / 60.0;
+        model.turningRegions.push_back(turned);
+    }
     for (const auto& fluid : fluids) {
         model.fluids.push_back(
             {sourceOf(fluid.source, getDocument()), meshOf(fluid.shape, accuracy), fluid.material});
@@ -1849,6 +1944,10 @@ Solver::Model Study::buildModel() const
         for (auto& wall : model.movingWalls) {
             wall.material.conductivity = conductivity;
             wall.material.specificHeat = specificHeat;
+        }
+        for (auto& region : model.turningRegions) {
+            region.material.conductivity = conductivity;
+            region.material.specificHeat = specificHeat;
         }
         model.filling.conductivity = conductivity;
         model.filling.specificHeat = specificHeat;
@@ -1890,7 +1989,7 @@ Solver::Status Study::start(std::string& why)
     auto run = std::make_unique<Run>();
     run->model = buildModel();
     if (run->model.fluids.empty() && run->model.inlets.empty() && run->model.movingWalls.empty()
-        && !run->model.buoyancy) {
+        && run->model.turningRegions.empty() && !run->model.buoyancy) {
         why = "the study has no fluid";
         Status.setValue(why);
         return Solver::Status::Empty;
@@ -2398,6 +2497,23 @@ FreeStream::FreeStream()
                       "0: no further than the walls' own cells reach");
     ADD_PROPERTY_TYPE(WakeCell, (0.0), "FreeStream", App::Prop_None,
                       "How large the cells of the wake are; 0: twice the resolution");
+}
+
+// ============================= TurningRegion ============================
+
+PROPERTY_SOURCE(Fluid::TurningRegion, App::DocumentObject)
+
+TurningRegion::TurningRegion()
+{
+    ADD_PROPERTY_TYPE(Region, (nullptr), "TurningRegion", App::Prop_None,
+                      "A part drawn as a cylinder: where the region is, and the axis it "
+                      "turns about. The walls in it turn with it");
+    ADD_PROPERTY_TYPE(Revolutions, (0.0), "TurningRegion", App::Prop_None,
+                      "Revolutions a minute, right-handed about the cylinder's axis");
+    ADD_PROPERTY_TYPE(Density, (998.2e-9), "TurningRegion", App::Prop_None,
+                      "The fluid's density, of a study with no inlet to say it");
+    ADD_PROPERTY_TYPE(Viscosity, (1.002e-6), "TurningRegion", App::Prop_None,
+                      "The fluid's dynamic viscosity, of a study with no inlet to say it");
 }
 
 // ============================== MovingWall ==============================

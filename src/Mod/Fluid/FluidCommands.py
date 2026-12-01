@@ -419,6 +419,71 @@ class CommandAddMovingWall:
         doc.recompute()
 
 
+class CommandAddTurningRegion:
+    def GetResources(self):
+        return {
+            "Pixmap": FluidPlayback.iconPath("Fluid_AddTurningRegion.svg"),
+            "MenuText": QT_TRANSLATE_NOOP("Fluid_AddTurningRegion", "Turning Region"),
+            "ToolTip": QT_TRANSLATE_NOOP(
+                "Fluid_AddTurningRegion",
+                "The parts selected, each drawn as a cylinder, are regions of the "
+                "fluid's space that turn about the cylinder's axis at the revolutions "
+                "a minute that are asked for. The walls inside a region -- a "
+                "stirrer's or a fan's blades -- turn with it; the walls outside "
+                "stand still. Nothing moves in the picture: the flow is the one "
+                "seen at one moment of the turn. The cylinder is no wall: leave it "
+                "out of the study's walls, and end it between the blades and the "
+                "walls that stand still. A study of a free surface becomes one of a "
+                "steady flow.",
+            ),
+        }
+
+    def picked(self):
+        study = FluidPlayback.activeStudy(selected())
+        if study is None:
+            return None, []
+        return study, [
+            obj
+            for obj in FluidPlayback.solidsOf(selected())
+            if obj not in study.Walls and FluidPlayback.studyOf(obj) is None
+        ]
+
+    def IsActive(self):
+        return len(self.picked()[1]) > 0
+
+    def Activated(self):
+        study, parts = self.picked()
+        if not parts:
+            return
+        revolutions, ok = QtWidgets.QInputDialog.getDouble(
+            Gui.getMainWindow(),
+            translate("Fluid", "Turning Region"),
+            translate(
+                "Fluid", "Revolutions a minute, right-handed about the cylinder's axis:"
+            ),
+            60.0,
+            -1.0e6,
+            1.0e6,
+            3,
+        )
+        if not ok or revolutions == 0.0:
+            return
+        doc = study.Document
+        doc.openTransaction(translate("Fluid", "Add turning region"))
+        if study.Analysis == "Free surface":
+            study.Analysis = "Steady flow"
+            App.Console.PrintMessage(
+                translate("Fluid", "{} is now a study of a steady flow.").format(study.Label) + "\n"
+            )
+        for part in parts:
+            FluidPlayback.addTurningRegion(study, part, revolutions)
+            # seen through, the blades in it showing
+            if hasattr(part, "ViewObject") and hasattr(part.ViewObject, "Transparency"):
+                part.ViewObject.Transparency = 80
+        doc.commitTransaction()
+        doc.recompute()
+
+
 class CommandAddSlide:
     def GetResources(self):
         return {
@@ -2037,6 +2102,7 @@ Gui.addCommand("Fluid_AddBody", CommandAddBody())
 Gui.addCommand("Fluid_AddInlet", CommandAddInlet())
 Gui.addCommand("Fluid_AddOutlet", CommandAddOutlet())
 Gui.addCommand("Fluid_AddMovingWall", CommandAddMovingWall())
+Gui.addCommand("Fluid_AddTurningRegion", CommandAddTurningRegion())
 Gui.addCommand("Fluid_AddFreeStream", CommandAddFreeStream())
 Gui.addCommand("Fluid_AddSlide", CommandAddSlide())
 Gui.addCommand("Fluid_AddForceMonitor", CommandAddForceMonitor())

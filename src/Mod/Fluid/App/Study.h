@@ -338,6 +338,33 @@ public:
     }
 };
 
+/// A round region of a filled space that turns about its own axis, as the
+/// space a fan's or a stirrer's blades sweep does (docs/FluidSimulation.md
+/// sec 14.36). Region is a part drawn as a cylinder, which says where the
+/// region is and what it turns about; it is no wall. The walls in it -- the
+/// blades -- turn with it, Revolutions a minute, right-handed about the
+/// cylinder's axis as the part has it. Nothing moves in the picture: the
+/// flow is the one seen at one moment of the turn. Density and Viscosity
+/// are the fluid's where the study has no inlet to say them. A child of a
+/// Study.
+class FluidExport TurningRegion: public App::DocumentObject
+{
+    PROPERTY_HEADER_WITH_OVERRIDE(Fluid::TurningRegion);
+
+public:
+    TurningRegion();
+
+    App::PropertyLinkGlobal Region;
+    App::PropertyFloat Revolutions;
+    App::PropertyDensity Density;
+    App::PropertyDynamicViscosity Viscosity;
+
+    const char* getViewProviderName() const override
+    {
+        return "Gui::ViewProviderDocumentObject";
+    }
+};
+
 /// Faces of one of a filled space's walls that are held at a temperature,
 /// or give the fluid so much heat an area (docs/FluidSimulation.md sec
 /// 14.27): the faces Faces names, or with none named all of the part's. The

@@ -191,6 +191,17 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
             hash.number(wall.material.density);
             hash.number(wall.material.viscosity);
         }
+        // a model with none is numbered as before there were any
+        for (const auto& region : model.turningRegions) {
+            hash.text("turning region");
+            hash.text(region.source);
+            hash.vec(region.from);
+            hash.vec(region.to);
+            hash.number(region.radius);
+            hash.number(region.turning);
+            hash.number(region.material.density);
+            hash.number(region.material.viscosity);
+        }
         // a model whose heat is not followed is numbered as before
         if (model.heat) {
             hash.integer(1);
@@ -491,11 +502,37 @@ bool Fluid::Solver::liquidOf(const Model& model, Material& liquid)
         liquid = model.movingWalls.front().material;
         return true;
     }
+    if (!model.turningRegions.empty()) {
+        liquid = model.turningRegions.front().material;
+        return true;
+    }
     if (model.buoyancy) {
         liquid = model.filling;
         return true;
     }
     return false;
+}
+
+bool Fluid::Solver::inRegion(const TurningRegion& region, const Vec3& point)
+{
+    const Vec3 along {region.to[0] - region.from[0],
+                      region.to[1] - region.from[1],
+                      region.to[2] - region.from[2]};
+    const Vec3 out {point[0] - region.from[0], point[1] - region.from[1], point[2] - region.from[2]};
+    const double length2 = along[0] * along[0] + along[1] * along[1] + along[2] * along[2];
+    if (!(length2 > 0.0)) {
+        return false;
+    }
+    const double share = (out[0] * along[0] + out[1] * along[1] + out[2] * along[2]) / length2;
+    if (share < 0.0 || share > 1.0) {
+        return false;
+    }
+    double off2 = 0.0;
+    for (int i = 0; i < 3; ++i) {
+        const double d = out[i] - share * along[i];
+        off2 += d * d;
+    }
+    return off2 <= region.radius * region.radius;
 }
 
 bool Fluid::Solver::faceOf(const Inlet& inlet, double& area, Vec3& middle, double& slant)

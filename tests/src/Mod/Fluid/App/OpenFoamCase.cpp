@@ -1354,6 +1354,115 @@ TEST(OpenFoamCase, whatCannotBeASteadyFlow)
     EXPECT_FALSE(makeCase(model, {}, made, why));
 }
 
+TEST(OpenFoamCase, aSpaceStirredByATurningRegion)
+{
+    // the duct closed, and a round region across it turning about z (sec
+    // 14.36): what sets the fluid moving, and whose the fluid is
+    Model model = ductModel();
+    model.inlets.clear();
+    model.outlets.clear();
+    model.domain.patches.assign(model.domain.triangles.size(), 0);
+    Case plain;
+    std::string why;
+    EXPECT_FALSE(makeCase(model, {}, plain, why));
+    TurningRegion region;
+    region.source = "Swept";
+    region.from = {0.05, 0.005, 0.0};
+    region.to = {0.05, 0.005, 0.01};
+    region.radius = 0.004;
+    region.turning = -25.0;
+    region.material = {1000.0, 1.0e-3};
+    EXPECT_TRUE(inRegion(region, {0.052, 0.005, 0.005}));
+    EXPECT_FALSE(inRegion(region, {0.055, 0.005, 0.005}));
+    EXPECT_FALSE(inRegion(region, {0.052, 0.005, 0.011}));
+    const auto before = signature(model);
+    model.turningRegions.push_back(region);
+    EXPECT_NE(signature(model), before);
+    Material liquid;
+    ASSERT_TRUE(liquidOf(model, liquid));
+    EXPECT_EQ(liquid.viscosity, 1.0e-3);
+    Case made;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    // the cells' faces fitted to its round face, what is inside a zone
+    const std::string& mesher = made.files["system/snappyHexMeshDict"];
+    EXPECT_TRUE(has(mesher,
+                    "turning0 { type searchableCylinder; point1 (0.05 0.005 0); point2 "
+                    "(0.05 0.005 0.01); radius 0.004; }"))
+        << mesher;
+    EXPECT_TRUE(has(mesher,
+                    "turning0 { level (0 0); faceZone turning0; cellZone turning0; "
+                    "cellZoneInside inside; }"))
+        << mesher;
+    // the zone followed as one turning with it sees it; the walls in it
+    // turn with it, none named as standing still
+    const std::string& frame = made.files["constant/MRFProperties"];
+    EXPECT_TRUE(has(frame, "cellZone turning0;")) << frame;
+    EXPECT_TRUE(has(frame, "nonRotatingPatches ();"));
+    EXPECT_TRUE(has(frame, "origin (0.05 0.005 0);"));
+    EXPECT_TRUE(has(frame, "axis (0 0 1);"));
+    EXPECT_TRUE(has(frame, "omega -25;"));
+    EXPECT_TRUE(has(made.files["0/U"], "\".*\" { type noSlip; }"));
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "pRefValue 0;"));
+    // a model with none has no such file
+    EXPECT_FALSE(plain.files.contains("constant/MRFProperties"));
+    // through time the first step is by its rim's speed, 0.1 m/s
+    model.analysis = Analysis::Unsteady;
+    model.timeEnd = 1.0;
+    model.outputInterval = 0.1;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.002;"));
+    EXPECT_TRUE(made.files.contains("constant/MRFProperties"));
+    model.analysis = Analysis::Steady;
+
+    // what it cannot be
+    Model still = model;
+    still.turningRegions[0].turning = 0.0;
+    EXPECT_FALSE(makeCase(still, {}, made, why));
+    EXPECT_TRUE(has(why, "turns, one way or the other")) << why;
+    Model flat = model;
+    flat.turningRegions[0].to = flat.turningRegions[0].from;
+    EXPECT_FALSE(makeCase(flat, {}, made, why));
+    EXPECT_TRUE(has(why, "has no size")) << why;
+    Model warm = model;
+    warm.heat = true;
+    EXPECT_FALSE(makeCase(warm, {}, made, why));
+    EXPECT_TRUE(has(why, "heat is followed is not run yet")) << why;
+    // a wall's moving face in it: the walls in the region turn with it
+    Model both = model;
+    MovingWall lid;
+    lid.source = "Lid";
+    lid.velocity = {0.1, 0.0, 0.0};
+    lid.material = {1000.0, 1.0e-3};
+    lid.surface.points = {{0.049, 0.004, 0.01}, {0.051, 0.004, 0.01}, {0.05, 0.006, 0.01}};
+    lid.surface.triangles = {{0, 1, 2}};
+    both.movingWalls.push_back(lid);
+    both.domain.patches[2] = both.domain.patches[3] = movingPatch(both, 0);
+    EXPECT_FALSE(makeCase(both, {}, made, why));
+    EXPECT_TRUE(has(why, "in a turning region")) << why;
+    // but for one that turns as the region does about the same line: a
+    // shaft's face that goes on out of the region
+    Model shaft = both;
+    shaft.movingWalls[0].velocity = {0.0, 0.0, 0.0};
+    shaft.movingWalls[0].turns = true;
+    shaft.movingWalls[0].axis = {0.0, 0.0, -1.0};
+    shaft.movingWalls[0].centre = {0.05, 0.005, 0.02};
+    shaft.movingWalls[0].turning = 25.0;
+    shaft.movingWalls[0].rim = 0.025;
+    EXPECT_TRUE(makeCase(shaft, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/U"], "moving0 { type rotatingWallVelocity;"));
+    shaft.movingWalls[0].turning = -25.0;
+    EXPECT_FALSE(makeCase(shaft, {}, made, why));
+    EXPECT_TRUE(has(why, "moves another way")) << why;
+    shaft.movingWalls[0].turning = 25.0;
+    shaft.movingWalls[0].centre = {0.051, 0.005, 0.02};
+    EXPECT_FALSE(makeCase(shaft, {}, made, why));
+    shaft.movingWalls[0].centre = {0.05, 0.005, 0.02};
+    shaft.movingWalls[0].axis = {1.0, 0.0, 0.0};
+    EXPECT_FALSE(makeCase(shaft, {}, made, why));
+    both.turningRegions.clear();
+    EXPECT_TRUE(makeCase(both, {}, made, why)) << why;
+}
+
 TEST(OpenFoamCase, aSpaceStirredByAMovingWall)
 {
     // the duct closed: no way in or out, its roof (z 0.01) sliding along x

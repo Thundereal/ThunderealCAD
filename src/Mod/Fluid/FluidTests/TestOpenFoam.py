@@ -10,6 +10,7 @@ import unittest
 from FluidTests.Cavity import Cavity
 from FluidTests.Chimney import Chimney
 from FluidTests.Couette import Couette
+from FluidTests.Stirrer import Stirrer
 from FluidTests.Cylinder import Cylinder
 from FluidTests.Sphere import Sphere
 from FluidTests.DamBreak import DamBreak, G
@@ -60,6 +61,10 @@ class TestOpenFoamChimney(Chimney, unittest.TestCase):
 
 
 class TestOpenFoamCouette(Couette, unittest.TestCase):
+    BACKEND = "OpenFOAM"
+
+
+class TestOpenFoamStirrer(Stirrer, unittest.TestCase):
     BACKEND = "OpenFOAM"
 
 

@@ -24,6 +24,11 @@ manager) the test says so and claims nothing.
 
 Scored against the tree before the change: see the commit message.
 """
+# gui-test: window-manager
+# (scripts/gui-test.sh, Linux under Xvfb: a window maximizes only where a
+# window manager does it, so the launcher starts one for this test when it
+# finds one -- GT_WM, or openbox on PATH -- and without one the note above is
+# all the test says. No effect on macOS and Windows.)
 import os
 import sys
 import time

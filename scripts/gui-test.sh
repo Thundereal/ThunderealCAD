@@ -55,6 +55,19 @@
 #                                 holds only there -- it moves the pointer or
 #                                 asks who has the focus -- and says SKIP
 #                                 anywhere else.
+#   # gui-test: window-manager    Linux under Xvfb only: a window manager on
+#                                 the run's display, for a test that needs
+#                                 what only one gives -- a window that
+#                                 maximizes. GT_WM names the command, or
+#                                 openbox on PATH is taken; it starts on the
+#                                 display xvfb-run made (scripts/gui-test-wm.sh)
+#                                 and ends with the run. None found: the run
+#                                 says so in one line and goes on without --
+#                                 the test says itself what it then cannot
+#                                 claim. Only a marked test gets one: a window
+#                                 manager moves where a window lands and who
+#                                 has the focus, which every other test would
+#                                 see. macOS, Windows and --window: no effect.
 #
 # GT_SEED_CFG=<user.cfg>: the run's own profile starts from a copy of it (in
 # the run's isolated home, never the user's) -- for a preference the main
@@ -139,6 +152,26 @@ LINUX_PLATFORM=xcb
 if grep -q '^# gui-test: offscreen-only' "$SCRIPT"; then
     PLATFORM_ENV=(QT_QPA_PLATFORM=offscreen)
     LINUX_PLATFORM=offscreen
+fi
+# A window manager, for the script that asks for one and only under Xvfb:
+# WM_WRAP is empty everywhere else, and the Xvfb command line is then what it
+# was. The command is one word here (GT_WM, or openbox found on PATH); what
+# starts it on the run's display is scripts/gui-test-wm.sh, inside xvfb-run.
+WM_WRAP=()
+if grep -q '^# gui-test: window-manager' "$SCRIPT" && [ "$(uname -s)" != Darwin ] \
+        && [ "$WINDOW" = 0 ]; then
+    WM_CMD=${GT_WM:-}
+    if [ -z "$WM_CMD" ]; then
+        WM_CMD=$(command -v openbox 2>/dev/null || true)
+    fi
+    # its first word is what has to be there to run
+    if [ -n "$WM_CMD" ] && command -v "${WM_CMD%% *}" > /dev/null 2>&1; then
+        WM_WRAP=(bash "$REPO/scripts/gui-test-wm.sh" "$WM_CMD")
+        echo "gui-test: a window manager for this test: $WM_CMD"
+    else
+        echo "gui-test: this test asks for a window manager and none was found" \
+             "(GT_WM${GT_WM:+=$GT_WM}, or openbox on PATH): it runs without one"
+    fi
 fi
 # A slower build -- AddressSanitizer's, 2 to 3 times -- gets proportionally
 # longer than the test asks for: GT_TIMEOUT_SCALE=3 triples it.
@@ -379,6 +412,7 @@ else
         QT_QPA_PLATFORM="$LINUX_PLATFORM" \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         xvfb-run -a -s "-screen 0 1280x1024x24" \
+        "${WM_WRAP[@]}" \
         "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
         "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
         > "$LOG" 2>&1 </dev/null

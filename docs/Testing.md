@@ -1182,6 +1182,20 @@ On this box Xvfb and a window agree within 6 per cent on a settled
 frame, on both drivers; a LOAD on the D3D12 driver takes longer the
 larger the window is.
 
+**A window manager, for the test that asks** (2026-12-01). Xvfb has none, and
+a window does not maximize without one. A script with a line
+`# gui-test: window-manager` gets one on its run's display, Linux under Xvfb
+only: the command in `GT_WM`, or `openbox` on PATH, started by
+`scripts/gui-test-wm.sh` and gone with the run. With none found the launcher
+says so in one line and the test runs as before. Only
+`titlebar-switch-maximized.py` is marked -- 6 claims with one, a note and no
+claim without. openbox needs no sudo: `apt-get download openbox
+libobrender32v5 libobt2v5 libstartup-notification0 libxcb-util1 libimlib2t64`,
+`dpkg -x` each into one folder, and a `GT_WM` script that sets
+`LD_LIBRARY_PATH` to its `usr/lib/x86_64-linux-gnu`, `XDG_DATA_DIRS` and
+`XDG_CONFIG_DIRS` to its `usr/share` and `etc/xdg`, and execs its
+`usr/bin/openbox`.
+
 Ahead of the test's own script the harness hands FreeCAD
 `scripts/gui-test-profile.py`, which states what a test starts from where
 a default would otherwise decide it. One thing so far: no multisampling

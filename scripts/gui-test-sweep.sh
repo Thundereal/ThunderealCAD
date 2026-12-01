@@ -84,7 +84,11 @@ sweep_select() {
                     pid=${pid%/environ}
                     [ -O "$f" ] || continue
                     # the whole value, not a longer folder's that begins with it
-                    if tr '\0' '\n' < "$f" 2>/dev/null | grep -qxF -e "GT_OUT=$out"; then
+                    # (the braces: a process of this user's that may not be
+                    # read all the same -- the session's systemd -- fails at
+                    # the redirection, which is the shell's to report, and it
+                    # did on every run: "/proc/850/environ: Permission denied")
+                    if { tr '\0' '\n' < "$f"; } 2>/dev/null | grep -qxF -e "GT_OUT=$out"; then
                         echo "$pid"
                     fi
                 done

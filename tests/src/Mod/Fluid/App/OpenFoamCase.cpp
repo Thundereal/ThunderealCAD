@@ -567,13 +567,99 @@ TEST(OpenFoamCase, theFluidsHeat)
     EXPECT_FALSE(makeCase(bad, {}, made, why));
     EXPECT_TRUE(has(why, "conductivity")) << why;
     bad = model;
-    bad.turbulence = Turbulence::KOmegaSST;
-    EXPECT_FALSE(makeCase(bad, {}, made, why));
-    EXPECT_TRUE(has(why, "eddies")) << why;
-    bad = model;
     bad.domain.patches[2] = bad.domain.patches[3] = 0;
     EXPECT_FALSE(makeCase(bad, {}, made, why));
     EXPECT_TRUE(has(why, "touches nothing of the heated wall's faces: Giving")) << why;
+}
+
+TEST(OpenFoamCase, theHeatOfATurbulentFlow)
+{
+    // sec 14.32: with the eddies modelled the solver follows the heat
+    // itself, the eddies' share of it and the wall's law for it its own
+    Model model = ductModel();
+    model.heat = true;
+    model.temperature = 300.0;
+    model.inlets[0].temperature = 305.0;
+    model.inlets[0].material.conductivity = 0.5;
+    model.inlets[0].material.specificHeat = 4000.0;
+    model.heatedWalls.push_back({"Held", {}, HeatBy::Temperature, 310.0, 0.0});
+    model.heatedWalls.push_back({"Giving", {}, HeatBy::Flux, 0.0, 50.0});
+    model.domain.patches[0] = model.domain.patches[1] = heatedPatch(model, 0);
+    model.domain.patches[2] = model.domain.patches[3] = heatedPatch(model, 1);
+    EXPECT_FALSE(solvesHeat(model));
+    model.turbulence = Turbulence::KOmegaSST;
+    EXPECT_TRUE(solvesHeat(model));
+    Case made;
+    std::string why;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_EQ(solverName(model), "buoyantBoussinesqSimpleFoam");
+    EXPECT_STREQ(pressureName(model), "p_rgh");
+    const std::string& control = made.files["system/controlDict"];
+    EXPECT_TRUE(has(control, "application buoyantBoussinesqSimpleFoam;"));
+    EXPECT_FALSE(has(control, "scalarTransport"));
+    EXPECT_TRUE(has(control, "    yPlus\n"));
+    // its warmth does not change its weight: no expansion, no gravity
+    const std::string& fluid = made.files["constant/transportProperties"];
+    EXPECT_TRUE(has(fluid, "beta 0;\nTRef 300;\nPr 800;\nPrt 0.85;")) << fluid;
+    EXPECT_TRUE(has(made.files["constant/g"], "value (0 0 0);"));
+    // the eddies' share of the heat, with the wall's law for it at every wall
+    const std::string& eddies = made.files["0/alphat"];
+    EXPECT_TRUE(has(eddies, "inlet0 { type calculated; value uniform 0; }")) << eddies;
+    EXPECT_TRUE(has(eddies, "outlet0 { type calculated; value uniform 0; }"));
+    EXPECT_TRUE(has(eddies,
+                    "\".*\" { type alphatJayatillekeWallFunction; Prt 0.85; value uniform 0; }"));
+    // a wall held at a temperature as it was; one giving heat gives it
+    // through the fluid's own conduction and the eddies' at the wall: the
+    // flux over the heat a cubic metre takes a kelvin, 1000 x 4000, over
+    // the two diffusivities
+    const std::string& heat = made.files["0/T"];
+    EXPECT_TRUE(has(heat, "heated0 { type fixedValue; value uniform 310; }"));
+    EXPECT_TRUE(has(heat,
+                    "heated1 { type exprMixed; valueExpr \"300\"; gradientExpr "
+                    "\"50/(4000000*(1.25e-07+alphat))\"; fractionExpr \"0\"; "
+                    "value uniform 300; }"))
+        << heat;
+    // what a wall gives: the slope by the fluid's conduction, and the
+    // slope by the eddies' share at the wall
+    EXPECT_TRUE(has(control,
+                    "    eddySlope\n    {\n        type multiply;\n"
+                    "        libs (fieldFunctionObjects);\n        fields (alphat warmthSlope);\n"
+                    "        result eddySlope;"));
+    EXPECT_LT(control.find("    warmthSlope\n"), control.find("    eddySlope\n"));
+    EXPECT_LT(control.find("    eddySlope\n"), control.find("    heated0H\n"));
+    EXPECT_TRUE(has(control,
+                    "fields (warmthSlope eddySlope);\n        operation areaNormalIntegrate;\n"
+                    "        regionType patch;\n        name heated1;"));
+    // carried upwind as the eddies' own fields are; the plain pressure
+    // step with its relaxation, and the temperature one of the marks
+    const std::string& schemes = made.files["system/fvSchemes"];
+    EXPECT_TRUE(has(schemes, "div(phi,T) bounded Gauss upwind;")) << schemes;
+    EXPECT_TRUE(has(schemes, "div(phi,omega) bounded Gauss upwind;"));
+    const std::string& solution = made.files["system/fvSolution"];
+    EXPECT_TRUE(has(solution,
+                    "residualControl { U 1e-06; p_rgh 1e-05; k 1e-06; omega 1e-06; T 1e-07; }"))
+        << solution;
+    EXPECT_TRUE(has(solution,
+                    "fields { p_rgh 0.3; } equations { U 0.7; T 0.9; \"(k|omega)\" 0.7; }"));
+    EXPECT_FALSE(has(solution, "consistent"));
+    EXPECT_EQ(residualMarks(model).fields,
+              (std::vector<std::string> {"U", "p_rgh", "k", "omega", "T"}));
+    EXPECT_TRUE(has(made.files["0/p_rgh"], "outlet0 { type fixedValue; value uniform "));
+    EXPECT_TRUE(has(made.files["0/p"], "\".*\" { type calculated; value uniform 0; }"));
+    EXPECT_EQ(made.files.count("0/k"), 1U);
+
+    // an inlet held at a pressure is one of it
+    Model pressed = model;
+    pressed.inlets[0].by = InletBy::Pressure;
+    pressed.inlets[0].pressure = 100.0;
+    ASSERT_TRUE(makeCase(pressed, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/p_rgh"], "inlet0 { type totalPressure; p0 uniform 0.1;"));
+
+    // what it cannot be yet
+    Model bad = model;
+    bad.buoyancy = true;
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "eddies modelled whose warmth changes its weight")) << why;
 }
 
 TEST(OpenFoamCase, aFluidMovedByItsWarmth)

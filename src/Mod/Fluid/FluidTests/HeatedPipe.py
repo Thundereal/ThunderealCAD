@@ -170,3 +170,126 @@ class HeatedPipe:
         for x, centre in zip(PLACES, axis):
             mixed = COMES_AT + flux * area * (x / LENGTH) / carries
             self.assertAlmostEqual((mixed - centre) / over, 1.0, delta=0.03)
+
+
+# A turbulent flow's heat (sec 14.32): water at 3 m/s, a Reynolds number of
+# 30000 as in Pipe.py's turbulent pipe, 30 widths long.
+FAST = 3.0  # m/s
+LONG = 300.0  # mm
+WATER_VISCOSITY = 1.0e-3  # Pa s
+WATER_HEAT = 4182.0  # J/(kg K)
+WATER_CONDUCTIVITY = 0.6  # W/(m K): a Prandtl number of 6.97
+
+
+def gnielinski(reynolds, prandtl):
+    """The Nusselt number of a long smooth pipe's turbulent flow by
+    Gnielinski's formula, with Petukhov's friction factor (both written
+    from memory, sec 14.32)."""
+    friction = (0.79 * math.log(reynolds) - 1.64) ** -2
+    return (
+        friction / 8.0 * (reynolds - 1000.0) * prandtl
+        / (1.0 + 12.7 * math.sqrt(friction / 8.0) * (prandtl ** (2.0 / 3.0) - 1.0))
+    )
+
+
+def turbulentHeatedPipe(doc, backend, conductivity=WATER_CONDUCTIVITY):
+    """Pipe.py's turbulent pipe with the fluid's heat followed: the study,
+    its tube and the names of the tube's inner faces."""
+    study, inlet, _outlet = pipeStudy(doc, LONG, FAST * 1000.0, DENSITY, WATER_VISCOSITY)
+    study.Backend = backend
+    study.Turbulence = "k-omega SST"
+    study.Resolution = 1.0
+    study.Heat = True
+    study.Temperature = COMES_AT
+    study.Conductivity = App.Units.Quantity(conductivity, "W/m/K")
+    study.SpecificHeat = App.Units.Quantity(WATER_HEAT, "J/kg/K")
+    inlet.Temperature = COMES_AT
+    tube = doc.getObject("Tube")
+    inner = [
+        "Face%d" % (i + 1)
+        for i, face in enumerate(tube.Shape.Faces)
+        if face.Surface.TypeId == "Part::GeomCylinder"
+        and abs(face.Surface.Radius - RADIUS) < 1e-6
+    ]
+    return study, tube, inner
+
+
+class TurbulentHeatedPipe:
+    """A test class is this and unittest.TestCase, and sets BACKEND."""
+
+    BACKEND = ""
+
+    def setUp(self):
+        found = backendNamed(self.BACKEND)
+        if found is None or not found["Available"]:
+            self.skipTest(f"no {self.BACKEND} on this machine")
+        if not found["Steady"] or not found["Heat"]:
+            self.skipTest(f"{self.BACKEND} follows no heat in a steady flow")
+        self.doc = App.newDocument("FluidTurbulentHeatedPipe")
+        self.study, self.tube, self.inner = turbulentHeatedPipe(self.doc, self.BACKEND)
+
+    def tearDown(self):
+        if hasattr(self, "doc"):
+            App.closeDocument(self.doc.Name)
+
+    def ran(self):
+        self.doc.recompute()
+        model = self.study.buildModel()
+        self.assertEqual(model["Turbulence"], "KOmegaSST")
+        self.assertTrue(model["Heat"])
+        self.assertEqual(self.study.run(), 0, self.study.Status)
+        results = self.study.getResults()
+        self.assertTrue(results["Settled"])
+        self.assertEqual(results["Turbulence"], "KOmegaSST")
+        self.assertTrue(results["Heat"])
+        self.assertFalse(results["Buoyancy"])
+        self.assertEqual(FluidPlayback.doubts(results), [])
+        # it settled by the temperature too
+        fields, _marks, _rows = FluidPlayback.residualsOf(results["Residuals"])
+        self.assertEqual(fields, ["U", "p_rgh", "k", "omega", "T"])
+        into, out = results["Openings"]
+        self.assertAlmostEqual(into["Temperature"][-1], COMES_AT, delta=1e-6)
+        (given,) = results["HeatedWalls"]
+        carries = DENSITY * WATER_HEAT * out["Flow"][-1]  # W/K
+        return model, results, given["Heat"][-1], carries, out["Temperature"][-1]
+
+    def test_a_wall_held_at_a_temperature(self):
+        """Measured (sec 14.32): the wall gives 0.03% under what the fluid
+        leaves with; the Nusselt number over the whole pipe 211, where
+        Gnielinski's formula has 212 for a long pipe."""
+        held = 310.0
+        FluidPlayback.addHeatedWall(self.study, self.tube, self.inner, temperature=held)
+        model, results, given, carries, leaves = self.ran()
+        self.assertGreater(leaves, COMES_AT + 0.5)
+        self.assertLess(leaves, held)
+        # what the wall gives the fluid is what the fluid leaves with
+        self.assertAlmostEqual(given / (carries * (leaves - COMES_AT)), 1.0, delta=0.005)
+        # the Nusselt number over the pipe, by how far the fluid has come
+        # towards the wall's temperature: ln(theta in / theta out) =
+        # Nu pi alpha L / Q
+        diffusivity = model["Diffusivity"]
+        flow = carries / (DENSITY * WATER_HEAT)
+        nusselt = (
+            flow / (math.pi * diffusivity * LONG * 1e-3)
+            * math.log((held - COMES_AT) / (held - leaves))
+        )
+        reynolds = results["Reynolds"]
+        prandtl = WATER_VISCOSITY / DENSITY / diffusivity
+        self.assertAlmostEqual(prandtl, 6.97, delta=0.01)
+        self.assertAlmostEqual(nusselt / gnielinski(reynolds, prandtl), 1.0, delta=0.03)
+        # in layers it would be 3.66
+        self.assertGreater(nusselt, 100.0)
+        # the pressure it is shown with is the plain one: what the pipe
+        # loses, as Pipe.py's turbulent pipe has it
+        self.assertGreater(results["Openings"][0]["Pressure"][-1], 1000.0)
+
+    def test_a_wall_giving_heat(self):
+        """Measured (sec 14.32): the wall found giving what it was told to
+        the last figure kept, the fluid leaving with 0.06% less."""
+        flux = 20000.0  # W/m^2
+        FluidPlayback.addHeatedWall(self.study, self.tube, self.inner, heatFlux=flux)
+        model, _results, given, carries, leaves = self.ran()
+        (wall,) = model["HeatedWalls"]
+        told = flux * wall["Area"]
+        self.assertAlmostEqual(given / told, 1.0, delta=0.01)
+        self.assertAlmostEqual(carries * (leaves - COMES_AT) / told, 1.0, delta=0.01)

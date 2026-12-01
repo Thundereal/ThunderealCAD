@@ -331,6 +331,9 @@ public:
     App::PropertyVector Axis;
     App::PropertyVector Centre;
     App::PropertyFloat Revolutions;
+    /// A revolute joint of an assembly, or the motion giving its speed: a
+    /// face that turns turns as the joint does, and Revolutions is not read
+    App::PropertyLinkGlobal Joint;
 
     const char* getViewProviderName() const override
     {
@@ -356,6 +359,9 @@ public:
 
     App::PropertyLinkGlobal Region;
     App::PropertyFloat Revolutions;
+    /// A revolute joint of an assembly, or the motion giving its speed: the
+    /// region turns as the joint does, and Revolutions is not read
+    App::PropertyLinkGlobal Joint;
     App::PropertyDensity Density;
     App::PropertyDynamicViscosity Viscosity;
 

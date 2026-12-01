@@ -384,14 +384,6 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             why = "without gravity the fluid's warmth does not change its weight";
             return false;
         }
-        for (const auto& inlet : model.inlets) {
-            if (inlet.by == InletBy::Pressure) {
-                why = "an inlet held at a pressure, of a fluid whose warmth changes its "
-                      "weight, is not run yet: "
-                    + inlet.source;
-                return false;
-            }
-        }
     }
     if (model.heat) {
         // The heat is carried by the flow and conducted, the flow not
@@ -724,7 +716,22 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     // -- but where its warmth changes its weight the solver follows it
     // itself, the two being one settling
     const std::string held = pressureName(model);
+    const std::string shown = shownPressureName(model);
     const bool own = solvesHeat(model);
+    // What is read of a fluid whose warmth changes its weight is its
+    // pressure over what the surroundings, still and as warm as the fluid
+    // began, have at the same height (sec 14.33): the solver's p_rgh is
+    // that less (rhok - 1) gh, which is nothing only where the fluid is as
+    // warm as it began. Made of the solver's own fields in three steps, so
+    // that the faces have their own values and not their cells'.
+    const std::string shownFunction = model.buoyancy
+        ? "    weighed { type multiply; libs (fieldFunctionObjects); fields (rhok gh); "
+          "result weighed; writeControl none; }\n"
+          "    whole { type add; libs (fieldFunctionObjects); fields (p_rgh weighed); "
+          "result whole; writeControl none; }\n"
+          "    " + shown + " { type subtract; libs (fieldFunctionObjects); fields (whole gh); "
+          "result " + shown + "; writeControl none; }\n"
+        : std::string();
     const std::string heatFunction = model.heat && !own
         ? "    heat\n    {\n        type scalarTransport;\n        libs (solverFunctionObjects);\n"
           "        field T;\n        D "
@@ -732,12 +739,12 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         : std::string();
     control << "purgeWrite 1;\nwriteFormat binary;\nwritePrecision 8;\ntimeFormat general;\n"
             << "timePrecision 10;\nrunTimeModifiable no;\nfunctions\n{\n"
-            << heatFunction
+            << heatFunction << shownFunction
             << "    skin\n    {\n        type surfaces;\n        libs (sampling);\n"
                "        writeControl writeTime;\n        surfaceFormat vtk;\n"
                "        formatOptions { vtk { format ascii; legacy true; } }\n"
                "        fields ("
-            << held << (model.heat ? " T" : "") << ");\n        interpolationScheme cellPoint;\n"
+            << shown << (model.heat ? " T" : "") << ");\n        interpolationScheme cellPoint;\n"
                "        surfaces\n        {\n";
     for (const auto& name : skinPatches(model)) {
         control << "            " << name << " { type patch; patches (" << name
@@ -762,7 +769,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             control << "    " << patch.name << what
                     << "\n    {\n        type surfaceFieldValue;\n"
                        "        libs (fieldFunctionObjects);\n"
-                    << each << "        fields (" << (*what == 'P' ? held.c_str() : "phi")
+                    << each << "        fields (" << (*what == 'P' ? shown.c_str() : "phi")
                     << ");\n        operation " << (*what == 'P' ? "areaAverage" : "sum")
                     << ";\n        regionType patch;\n        name " << patch.name
                     << ";\n        writeFields no;\n    }\n";
@@ -807,7 +814,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     }
     if (!probes.empty()) {
         control << "    pressure\n    {\n        type probes;\n        libs (sampling);\n"
-                << each << "        fields (" << held << ");\n        probeLocations (" << probes
+                << each << "        fields (" << shown << ");\n        probeLocations (" << probes
                 << " );\n    }\n";
     }
     std::string warm;
@@ -832,8 +839,8 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                 << ");\n        rho rhoInf;\n        rhoInf " << num(liquid.density)
                 << ";\n        CofR (0 0 0);\n        log no;\n"
                 // the fluid's weight at rest pushes no wall here: the
-                // pressure is the one less it
-                << (own ? "        p p_rgh;\n" : "") << "    }\n";
+                // pressure is the one over the still surroundings'
+                << (own ? "        p " + shown + ";\n" : std::string()) << "    }\n";
     }
     // The fluid inside, each cell's own value at its centre: once, of a
     // steady flow as it is left; with every frame of one through time
@@ -841,7 +848,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             << "        writeControl " << (unsteady ? "writeTime" : "onEnd")
             << ";\n        setFormat raw;\n"
                "        interpolationScheme cell;\n        fields ("
-            << held << (model.heat ? " T U" : " U") << ");\n"
+            << shown << (model.heat ? " T U" : " U") << ");\n"
                "        sets { cells { type cellCentre; } }\n    }\n";
     if (goesOn(model)) {
         // The run ends when the file of this name is put in its folder, the
@@ -937,6 +944,22 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     const std::string left = own
         ? " { type fixedFluxPressure; rho rhok; value uniform 0; }\n"
         : " { type zeroGradient; }\n";
+    // Where the pressure is held, it is held over the surroundings': those
+    // are still and as warm as the fluid began, so their pressure grows
+    // downwards by that fluid's weight. The solver's p_rgh there is then
+    // the held one and (1 - rhok) gh -- the fluid at the opening being
+    // lighter or heavier than the surroundings beside it (sec 14.33)
+    const auto heldAt = [&](double pascals, bool total) {
+        const std::string value = num(pascals / liquid.density);
+        if (!model.buoyancy) {
+            return total ? " { type totalPressure; p0 uniform " + value + "; value uniform "
+                               + value + "; }\n"
+                         : " { type fixedValue; value uniform " + value + "; }\n";
+        }
+        return " { type exprMixed; fractionExpr \"1\"; gradientExpr \"0\"; valueExpr \""
+            + value + " + (1 - rhok)*gh" + (total ? " - 0.5*neg(phi)*magSqr(U)" : "")
+            + "\"; value uniform " + value + "; }\n";
+    };
     for (std::size_t i = 0; i < model.inlets.size(); ++i) {
         const Inlet& inlet = model.inlets[i];
         const std::string name = openingName(model, i);
@@ -953,11 +976,9 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             case InletBy::Pressure: {
                 // the total pressure held: what comes in is what the flow
                 // lets in, square to the face
-                const std::string held = num(inlet.pressure / liquid.density);
                 velocity += "    " + name
                     + " { type pressureInletVelocity; value uniform (0 0 0); }\n";
-                pressure += "    " + name + " { type totalPressure; p0 uniform " + held
-                    + "; value uniform " + held + "; }\n";
+                pressure += "    " + name + heldAt(inlet.pressure, true);
                 break;
             }
             case InletBy::Speed:
@@ -978,8 +999,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             + (unsteady ? " { type inletOutlet; inletValue uniform (0 0 0); "
                           "value uniform (0 0 0); }\n"
                         : " { type zeroGradient; }\n");
-        pressure += "    " + name + " { type fixedValue; value uniform "
-            + num(model.outlets[j].pressure / liquid.density) + "; }\n";
+        pressure += "    " + name + heldAt(model.outlets[j].pressure, false);
     }
     // What the fluid slides along is a plain patch with the sliding said in
     // the fields: a patch of the mesher's 'symmetry' type is not drawn
@@ -1193,6 +1213,11 @@ bool Fluid::Solver::OpenFoam::solvesHeat(const Model& model)
 const char* Fluid::Solver::OpenFoam::pressureName(const Model& model)
 {
     return solvesHeat(model) ? "p_rgh" : "p";
+}
+
+const char* Fluid::Solver::OpenFoam::shownPressureName(const Model& model)
+{
+    return model.buoyancy ? "pOver" : pressureName(model);
 }
 
 std::string Fluid::Solver::OpenFoam::openingName(const Model& model, std::size_t opening)
@@ -1729,6 +1754,28 @@ Fluid::Solver::OpenFoam::Residuals Fluid::Solver::OpenFoam::residualMarks(const 
         return {};
     }
     if (model.buoyancy) {
+        // Where every wall and inlet that has a temperature has the same
+        // one, the fluid ends all at it, and the temperature's residual --
+        // which is over how far the field is from even -- is then of
+        // nothing: it stood at 0.18 on the warm pipe (sec 14.33). The flow
+        // there waits on the temperature through its weight, so its own
+        // marks hold the run
+        bool even = true;
+        const double* first = nullptr;
+        const auto same = [&](const double& warmth) {
+            first = first ? first : &warmth;
+            even = even && warmth == *first;
+        };
+        for (const auto& inlet : model.inlets) {
+            same(inlet.temperature);
+        }
+        for (const auto& wall : model.heatedWalls) {
+            even = even && wall.by == HeatBy::Temperature;
+            same(wall.temperature);
+        }
+        if (even) {
+            return {{"U", "p_rgh"}, {1.0e-7, 1.0e-6}};
+        }
         // the heated square's: the heat its walls gave stood still to five
         // figures there (sec 14.30)
         return {{"U", "p_rgh", "T"}, {1.0e-7, 1.0e-6, 1.0e-7}};

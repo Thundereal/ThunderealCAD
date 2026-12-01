@@ -882,7 +882,10 @@ Solver::Model Study::buildModel() const
                                       << " is given by its pressure: that is of a fluid that "
                                          "fills its space, not of a free surface");
                     }
-                    if (!(inlet->Pressure.getValue() > 0.0)) {
+                    // (a fluid whose warmth changes its weight is drawn in
+                    // by that alone: a chimney's draft, sec 14.33)
+                    if (!(inlet->Pressure.getValue() > 0.0)
+                        && !(Buoyancy.getValue() && inlet->Pressure.getValue() == 0.0)) {
                         FC_THROWM(Base::ValueError,
                                   inlet->getFullLabel()
                                       << " has no pressure: the fluid is pushed in by more "

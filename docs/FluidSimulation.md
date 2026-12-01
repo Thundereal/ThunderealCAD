@@ -3883,3 +3883,94 @@ Fluid_tests_run 82, TestOpenFoamHeatedPipe 2, TestOpenFoamHeatedSquare
 1, TestOpenFoamPipe 9, TestStudy 57 (1 skipped).
 
 Open: as sec 14.31's, less eddies with heat; and the cold ring above.
+
+### 14.33 F3 step 7: pressures held and read over the surroundings', where warmth changes the weight (2026-12-01)
+
+**A fault of sec 14.30, mended.** The solver of a fluid whose warmth
+changes its weight works with `p_rgh`, the pressure less the weight of
+the fluid above the place *as warm as it is there*. Sec 14.30 held an
+outlet's `p_rgh` at the outlet's pressure and gave `p_rgh` as the
+pressure of the faces, the cut, the openings and the monitors. Both
+are right only where the fluid is as warm as it began. Measured on a
+pipe standing against gravity, 100 mm high, the fluid pushed up it at
+20 mm/s: 6.919 Pa at its foot whether the fluid came in as warm as the
+study began or 10 K warmer, where the warmer column is lighter than
+the surroundings beside it by 6.374 Pa.
+
+- **The surroundings** of a study with `Buoyancy` are still, and as
+  warm as the study begins (`Study.Temperature`): their pressure grows
+  downwards by that fluid's weight. An opening held at a pressure is
+  held that much over the surroundings' at each of its heights.
+- **In the case** the solver's `p_rgh` at such an opening is then the
+  held pressure and `(1 - rhok) gh`, `rhok` being the fluid's weight
+  over what it began with and `gh` gravity by the place, both the
+  solver's own fields: `exprMixed` with `fractionExpr "1"`. (OpenFOAM
+  v2412 says at the start of the run that `exprMixed` is to go in
+  some later version, in favour of `uniformMixed`; that one takes no
+  field of the run. Sec 14.32's flux wall uses it too.)
+- **An inlet held at a pressure** is now run with `Buoyancy`: the same,
+  less the pressure of the motion of what comes in
+  (`- 0.5*neg(phi)*magSqr(U)`). Its pressure may be none over the
+  surroundings': the fluid is then drawn in by its warmth alone
+  (`Study::buildModel` refused 0 before, and still does without
+  `Buoyancy`).
+- **What is read** is `pOver`, the pressure over the surroundings' at
+  the same height: `p_rgh + rhok gh - gh`, made at every step by three
+  function objects (`multiply`, `add`, `subtract`: `weighed`, `whole`,
+  `pOver`), first in the list (`OpenFoam::shownPressureName`). The
+  faces, the cut, the openings, the pressure monitors and the force on
+  a part are by it. One expression function object (`exprField`) was
+  tried first and not taken: its faces took their cells' values, the
+  outlet reading -3e-6 m^2/s^2 where it is held at 0.
+- **Where the fluid ends all at one temperature** -- every inlet and
+  heated wall that has one having the same, and no wall giving heat --
+  the temperature's residual is of nothing (0.18 at the end of the
+  pipe above, never falling) and is left out of what the run is held
+  to (`residualMarks`): the flow's own marks hold it, the flow waiting
+  on the temperature through its weight.
+
+**Measured** on the pipe of `FluidTests/Pipe.py` (10 mm wide, 100 mm
+high, gravity against its axis; 1000 kg/m^3, 0.01 Pa s, expansion
+6.5e-4 /K, surroundings 300 K, the fluid coming in at 310 K; the draft
+by the formula 6.37432 Pa):
+
+| cells | at its foot, pushed at 20 mm/s, cool | the same, warm | less by | drawn by the draft alone | steps, seconds |
+|---|---|---|---|---|---|
+| 0.5 mm | 6.91875 Pa | 0.54442 Pa | 6.37434 Pa | 18.69 mm/s | 2834, 93 s |
+| 1 mm | 6.80161 Pa | 0.42732 Pa | 6.37430 Pa | 18.72 mm/s | 901, 9 s |
+
+The outlet reads 1e-14 Pa. The speed the draft alone makes, by the
+pipe-flow formula -- friction 32 viscosity speed height / width^2 and
+2.33 times the motion's pressure for the entry -- is 18.65 mm/s; the
+2.33 is from memory (what is published has 2.24 to 2.33), not looked
+up. The fluid at the foot reads -0.200 Pa: under the surroundings' by
+its motion's pressure. The draft's run is slow to settle: the speed is
+within 4% at step 1000 and 0.07% at 2000 on the finer cells.
+
+Also measured, of sec 14.27's heat with no weight change: a warm
+cylinder across a steady stream (the cylinder of sec 14.14 held 10 K
+over the stream, Prandtl number 0.7). The Nusselt number is 2.444 at a
+Reynolds number of 20 and 3.253 at 40 on 0.25 mm cells (2.448 and
+3.265 on 0.5 mm), against 2.465 and 3.283 that I hold from memory as
+Bharti, Chhabra and Eswaran's for an open stream -- not looked up.
+Not made a test.
+
+Not done: two outlets at different heights were not run (the case
+that sec 14.30's fault would have split wrongly). The force on a part
+by `pOver` runs (a cylinder in a warm stream) and is checked against
+nothing. A force on a heated part stays refused. Eddies with heat and
+weight change stay refused.
+
+Tests: `OpenFoamCase.aFluidMovedByItsWarmth` (the three function
+objects, what is read, the outlet's and the pressure inlet's
+conditions, the marks of a fluid ending even),
+`OpenFoamCase` force test (`p pOver`), `TestOpenFoamChimney` (the warm
+column takes less by the draft within 0.1%, the outlet reads 0; the
+draft alone within 1% of the formula; 16 s the two). Before the
+change: the warm and the cool pipe read the same 6.919 Pa and the
+pressure inlet was refused (run by hand, not as these tests). After:
+Fluid_tests_run 82, TestOpenFoamChimney 2, TestOpenFoamHeatedSquare 1,
+TestOpenFoamHeatedPipe 2, TestOpenFoamTurbulentHeatedPipe 2,
+TestOpenFoamPipe 9, TestStudy 57 (1 skipped).
+
+Open: as sec 14.32's, less the pressure inlet with weight change.

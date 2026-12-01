@@ -541,7 +541,7 @@ private:
         std::vector<std::vector<double>> pressures;
         if (anyPressure) {
             pressures = OpenFoam::readTable(readFile(
-                folder / "postProcessing/pressure/0" / OpenFoam::pressureName(model)));
+                folder / "postProcessing/pressure/0" / OpenFoam::shownPressureName(model)));
         }
         std::vector<std::vector<double>> temperatures;
         if (anyTemperature) {
@@ -653,7 +653,7 @@ private:
                 const std::string& name = patches[k];
                 Frame patch;
                 whole = OpenFoam::readFieldVtk(readFile(times[i].second / (name + ".vtk")),
-                                               OpenFoam::pressureName(model),
+                                               OpenFoam::shownPressureName(model),
                                                patch);
                 const int offset = static_cast<int>(frame.points.size());
                 frame.points.insert(frame.points.end(), patch.points.begin(), patch.points.end());
@@ -759,7 +759,7 @@ private:
             if (!OpenFoam::readInside(
                     readFile(entry.path()
                              / (std::string(model.heat ? "cells_T_" : "cells_")
-                                + OpenFoam::pressureName(model) + "_U.xy")),
+                                + OpenFoam::shownPressureName(model) + "_U.xy")),
                     inside,
                     model.heat)) {
                 continue;

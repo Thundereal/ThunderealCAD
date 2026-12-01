@@ -152,6 +152,16 @@ inline constexpr const char* slopeName = "warmthSlope";
 // its log's name too (log.<name>), and the field it has the pressure in:
 // of a fluid whose warmth changes its weight, the pressure less the
 // weight of the fluid as warm as it is above the place.
+// Whether the solver follows the fluid's heat itself (not a function
+// after its step, sec 14.27): where its warmth changes its weight, and
+// where its eddies are modelled -- they carry heat, and the wall's law
+// for it is the solver's (sec 14.32). Its pressure is then p_rgh, which
+// with no weight changed is the plain one.
+FluidExport bool solvesHeat(const Model& model);
+// The field heated wall k's second sum is of where the eddies are
+// modelled: the slope by the eddies' diffusivity at the wall, K m^2/s;
+// by the heat a cubic metre of the fluid takes a kelvin, W.
+inline constexpr const char* eddySlopeName = "eddySlope";
 FluidExport std::string solverName(const Model& model);
 FluidExport const char* pressureName(const Model& model);
 

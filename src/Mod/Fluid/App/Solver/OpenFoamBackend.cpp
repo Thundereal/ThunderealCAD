@@ -713,9 +713,18 @@ private:
                 const auto* row = OpenFoam::rowAt(table,
                                                   frame.time,
                                                   unsteady() ? 0.5 * model.outputInterval : 0.5);
-                frame.wallHeats.push_back(row && row->size() > 1
-                                              ? (*row)[1] * liquid.conductivity
-                                              : std::numeric_limits<double>::quiet_NaN());
+                // -- and, with the eddies modelled, the slope by their
+                // diffusivity at the wall, K m^2/s
+                double given = std::numeric_limits<double>::quiet_NaN();
+                if (row && row->size() > 1) {
+                    given = (*row)[1] * liquid.conductivity;
+                    if (model.turbulence != Turbulence::Laminar) {
+                        given = row->size() > 2
+                            ? given + (*row)[2] * liquid.density * liquid.specificHeat
+                            : std::numeric_limits<double>::quiet_NaN();
+                    }
+                }
+                frame.wallHeats.push_back(given);
             }
             if (unsteady()) {
                 if (!takeInside(frame, times[i].second.filename().string()) && !finished) {

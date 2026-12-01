@@ -11,7 +11,7 @@ from FluidTests.Cavity import Cavity
 from FluidTests.Cylinder import Cylinder
 from FluidTests.Sphere import Sphere
 from FluidTests.DamBreak import DamBreak, G
-from FluidTests.HeatedPipe import HeatedPipe
+from FluidTests.HeatedPipe import HeatedPipe, TurbulentHeatedPipe
 from FluidTests.HeatedSquare import HeatedSquare
 from FluidTests.Pipe import Pipe
 from FluidTests.Shedding import Shedding
@@ -42,6 +42,10 @@ class TestOpenFoamPipe(Pipe, unittest.TestCase):
 
 
 class TestOpenFoamHeatedPipe(HeatedPipe, unittest.TestCase):
+    BACKEND = "OpenFOAM"
+
+
+class TestOpenFoamTurbulentHeatedPipe(TurbulentHeatedPipe, unittest.TestCase):
     BACKEND = "OpenFOAM"
 
 

@@ -1423,10 +1423,22 @@ TEST(OpenFoamCase, aSpaceStirredByATurningRegion)
     flat.turningRegions[0].to = flat.turningRegions[0].from;
     EXPECT_FALSE(makeCase(flat, {}, made, why));
     EXPECT_TRUE(has(why, "has no size")) << why;
+    // the fluid's heat is carried in it, by the flow as the region sees
+    // it; not where the warmth changes the fluid's weight, nor with eddies
     Model warm = model;
     warm.heat = true;
+    ASSERT_TRUE(makeCase(warm, {}, made, why)) << why;
+    EXPECT_TRUE(made.files.contains("constant/MRFProperties"));
+    EXPECT_TRUE(has(made.files["system/controlDict"], "type scalarTransport;"));
+    EXPECT_TRUE(has(made.steps.back().command, "simpleFoam"));
+    EXPECT_FALSE(has(made.steps.back().command, "buoyant"));
+    warm.buoyancy = true;
     EXPECT_FALSE(makeCase(warm, {}, made, why));
-    EXPECT_TRUE(has(why, "heat is followed is not run yet")) << why;
+    EXPECT_TRUE(has(why, "a turning region is not run yet")) << why;
+    warm.buoyancy = false;
+    warm.turbulence = Turbulence::KOmegaSST;
+    EXPECT_FALSE(makeCase(warm, {}, made, why));
+    EXPECT_TRUE(has(why, "a turning region is not run yet")) << why;
     // a wall's moving face in it: the walls in the region turn with it
     Model both = model;
     MovingWall lid;

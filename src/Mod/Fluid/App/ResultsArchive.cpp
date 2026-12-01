@@ -121,6 +121,7 @@ const char* kindName(Solver::ResultKind kind)
 const char* monitorName(Solver::MonitorKind kind)
 {
     return kind == Solver::MonitorKind::Force         ? "Force"
+           : kind == Solver::MonitorKind::Torque      ? "Torque"
            : kind == Solver::MonitorKind::Pressure    ? "Pressure"
            : kind == Solver::MonitorKind::Temperature ? "Temperature"
                                                       : "Height";
@@ -130,6 +131,7 @@ const char* monitorName(Solver::MonitorKind kind)
 const char* Fluid::unitOf(Solver::MonitorKind kind)
 {
     return kind == Solver::MonitorKind::Force         ? "N"
+           : kind == Solver::MonitorKind::Torque      ? "N m"
            : kind == Solver::MonitorKind::Pressure    ? "Pa"
            : kind == Solver::MonitorKind::Temperature ? "K"
                                                       : "mm";
@@ -667,6 +669,8 @@ ArchiveReader::ArchiveReader(const std::string& path)
                 {monitor.value("source", std::string()),
                  monitor.value("kind", std::string()) == "Force"
                      ? Solver::MonitorKind::Force
+                     : monitor.value("kind", std::string()) == "Torque"
+                           ? Solver::MonitorKind::Torque
                      : monitor.value("kind", std::string()) == "Pressure"
                            ? Solver::MonitorKind::Pressure
                            : monitor.value("kind", std::string()) == "Temperature"

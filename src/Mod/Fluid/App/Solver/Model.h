@@ -143,6 +143,9 @@ struct MovingWall
     // One that turns: about the line through centre (m) along axis (a unit
     // vector), so many radians a second, right-handed about the axis. Its
     // velocity is then nothing, and rim the fastest any of it moves, m/s.
+    // The wall its face is of, as its place in the model's walls (-1: not
+    // said): a force or a torque asked of that wall takes this face in
+    int wall = -1;
     bool turns = false;
     Vec3 axis {0.0, 0.0, 1.0};
     Vec3 centre {0.0, 0.0, 0.0};
@@ -202,7 +205,16 @@ enum class MonitorKind
     Pressure,  // at point, Pa, over the surroundings'
     Force,     // the fluid's on a wall, along direction, N
     Temperature,  // at point, K, of a model that follows the fluid's heat
+    Torque,    // the fluid's on a wall, about the line through point along
+               // direction, right-handed, N m (sec 14.35)
 };
+
+// Whether a monitor of that kind is of a wall: the fluid's force on it, or
+// its torque.
+inline bool ofAWall(MonitorKind kind)
+{
+    return kind == MonitorKind::Force || kind == MonitorKind::Torque;
+}
 
 struct Monitor
 {

@@ -454,7 +454,9 @@ class CommandAddForceMonitor:
                 "Fluid_AddForceMonitor",
                 "Reports at each frame the fluid's force on the walls selected, along "
                 "a direction: the way the study's first inlet sends its fluid, or "
-                "against gravity. Its Direction can be set afterwards.",
+                "against gravity. Its Direction can be set afterwards. With its Kind "
+                "set to Torque it reports the fluid's torque on the wall instead, about "
+                "the line through its Point along its Direction.",
             ),
         }
 

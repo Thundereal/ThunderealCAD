@@ -1872,6 +1872,20 @@ def addForceMonitor(study, part, direction):
     return monitor
 
 
+def addTorqueMonitor(study, part, axis, point=None):
+    """A monitor of the fluid's torque on a wall of the study, about the
+    line through a point (mm; the origin with none given) along an axis,
+    right-handed (docs/FluidSimulation.md sec 14.35)."""
+    monitor = study.Document.addObject("Fluid::Monitor", "Torque")
+    monitor.Label = translate("Fluid", "Torque on {}").format(part.Label)
+    monitor.Kind = "Torque"
+    monitor.Part = part
+    monitor.Direction = axis
+    monitor.Point = point if point is not None else App.Vector(0, 0, 0)
+    study.Group = study.Group + [monitor]
+    return monitor
+
+
 def forceDirection(study):
     """The way a new force monitor looks: the way the study's first inlet
     sends its fluid, or with none against gravity, or with neither +Z."""

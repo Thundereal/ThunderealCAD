@@ -4231,5 +4231,10 @@ no such object. After: Fluid_tests_run 83, TestOpenFoamCouette 5,
 TestOpenFoamStirrer 2, TestStudy 57 (1 skipped), TestOpenFoamCavity 2,
 TestOpenFoamCylinder 4, TestOpenFoamPipe 9.
 
+A torque monitor has a command of its own now, **Torque Monitor**
+(`Fluid_AddTorqueMonitor`): about the first turning region's axis, or
+the first turning wall's, or Z through the origin
+(`FluidPlayback.torqueAxis(study)`).
+
 Open: motion from a joint's speed; the force and torque back to
-Assembly as loads; a Torque command of its own.
+Assembly as loads.

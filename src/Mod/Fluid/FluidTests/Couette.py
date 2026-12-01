@@ -138,6 +138,14 @@ class Couette:
 
     def test_what_a_turning_wall_cannot_be(self):
         study, turning, _deep = couetteStudy(self.doc, self.BACKEND)
+        # a new torque monitor is about the wall's axis; with nothing
+        # turning, about Z
+        axis, point = FluidPlayback.torqueAxis(study)
+        self.assertLess((axis - App.Vector(0, 1, 0)).Length, 1e-12)
+        self.assertLess(axis.cross(point).Length, 1e-12)
+        turning.Turns = False
+        self.assertEqual(FluidPlayback.torqueAxis(study)[0], App.Vector(0, 0, 1))
+        turning.Turns = True
         turning.Revolutions = 0.0
         with self.assertRaises(ValueError) as none:
             study.buildModel()
@@ -244,6 +252,10 @@ class Couette:
     def test_what_a_turning_region_cannot_be(self):
         study, region, _deep = couetteStudy(self.doc, self.BACKEND, region=7.5)
         swept = region.Region
+        # a new torque monitor is about the region's axis
+        axis, point = FluidPlayback.torqueAxis(study)
+        self.assertLess((axis - App.Vector(0, 1, 0)).Length, 1e-12)
+        self.assertLess(axis.cross(point).Length, 1e-12)
         region.Revolutions = 0.0
         with self.assertRaises(ValueError) as none:
             study.buildModel()

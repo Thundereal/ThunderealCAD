@@ -1901,6 +1901,21 @@ def addTorqueMonitor(study, part, axis, point=None):
     return monitor
 
 
+def torqueAxis(study):
+    """The line a new torque monitor is about, its direction and a point
+    of it (mm): the study's first turning region's axis, or with none its
+    first turning wall's, or with neither +Z through the origin."""
+    for child in study.Group:
+        if child.isDerivedFrom("Fluid::TurningRegion") and child.Region is not None:
+            for face in child.Region.Shape.Faces:
+                if face.Surface.TypeId == "Part::GeomCylinder":
+                    return App.Vector(face.Surface.Axis), App.Vector(face.Surface.Center)
+    for child in study.Group:
+        if child.isDerivedFrom("Fluid::MovingWall") and child.Turns and child.Axis.Length > 0:
+            return App.Vector(child.Axis).normalize(), App.Vector(child.Centre)
+    return App.Vector(0, 0, 1), App.Vector(0, 0, 0)
+
+
 def forceDirection(study):
     """The way a new force monitor looks: the way the study's first inlet
     sends its fluid, or with none against gravity, or with neither +Z."""

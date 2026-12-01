@@ -240,6 +240,26 @@ TEST(FluidModel, signatureFollowsTheModel)
     other.temperature = 350.0;
     other.heatedWalls.push_back({"Held", {}, HeatBy::Temperature, 310.0, 0.0});
     EXPECT_NE(warm, signature(other));
+    // nor is the fluid's warmth changing its weight, without its heat
+    // followed; with it, it is another model, and its expansion a part of it
+    other = model;
+    other.analysis = Analysis::Steady;
+    other.buoyancy = true;
+    EXPECT_EQ(filled, signature(other));
+    other.heat = true;
+    other.temperature = 350.0;
+    const auto rising = signature(other);
+    EXPECT_NE(warm, rising);
+    // with nothing else to say the fluid it is the model's own
+    other.fluids.clear();
+    const auto own = signature(other);
+    other.filling.expansion = 3.0e-3;
+    Material liquid;
+    ASSERT_TRUE(liquidOf(other, liquid));
+    EXPECT_EQ(liquid.expansion, 3.0e-3);
+    EXPECT_NE(own, signature(other));
+    other.buoyancy = false;
+    EXPECT_FALSE(liquidOf(other, liquid));
     // a longest time not over the end is no other model; one over it is
     other = model;
     other.timeMost = model.timeEnd;
@@ -819,6 +839,7 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
     index.settled = true;
     index.openings = {{"Doc#Inlet", false}, {"Doc#Outlet", true}};
     index.heat = true;
+    index.heatedWalls = {"Doc#Warm", "Doc#Cool"};
     index.turbulence = "KOmegaSST";
     index.reynolds = 30000.0;
     index.wallLayers = 17;
@@ -833,6 +854,7 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
             frame.values = {100.0 * k, 50.0 * k, 0.25};
             frame.temperatures = {300.0, 300.0 + k, 310.0};
             frame.openings = {{160.0 * k, 7.5e-6 * k, 300.0}, {0.0, 7.5e-6 * k, 300.0 + 5.0 * k}};
+            frame.wallHeats = {2.5 * k, -1.25};
             if (k == 1) {
                 // the fluid inside, of the last frame only
                 frame.centres = {{0.001, 0.002, 0.003}, {0.004, 0.005, 0.006}};
@@ -863,6 +885,9 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
         EXPECT_EQ(read.kind, ResultKind::Fields);
         EXPECT_TRUE(read.steady);
         EXPECT_TRUE(read.settled);
+        // what each heated wall gave the fluid, W: frames x walls
+        EXPECT_EQ(read.heatedWalls, (std::vector<std::string> {"Doc#Warm", "Doc#Cool"}));
+        EXPECT_EQ(read.wallHeats, (std::vector<double> {0.0, -1.25, 2.5, -1.25}));
         ASSERT_EQ(read.openings.size(), 2U);
         EXPECT_EQ(read.openings[0].source, "Doc#Inlet");
         EXPECT_FALSE(read.openings[0].outlet);

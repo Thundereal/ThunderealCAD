@@ -140,6 +140,7 @@ private:
             entry.setItem("Inlets", Py::Boolean(can.inlets));
             entry.setItem("Forces", Py::Boolean(can.forces));
             entry.setItem("Heat", Py::Boolean(can.heat));
+            entry.setItem("Buoyancy", Py::Boolean(can.buoyancy));
             entry.setItem("Steady", Py::Boolean(can.steady));
             entry.setItem("Unsteady", Py::Boolean(can.unsteady));
             entry.setItem("Mechanisms", Py::Boolean(can.drivenWalls));

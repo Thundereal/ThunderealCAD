@@ -204,6 +204,16 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
                 hash.number(wall.temperature);
                 hash.number(wall.flux);
             }
+            // and one whose warmth leaves its weight alone as before that
+            if (model.buoyancy) {
+                hash.integer(2);
+                if (liquidOf(model, liquid)) {
+                    hash.number(liquid.expansion);
+                    hash.number(liquid.density);
+                    hash.number(liquid.viscosity);
+                }
+                hash.vec(model.gravity);
+            }
         }
         // a laminar flow's number is what it was before there was a choice
         if (model.turbulence != Turbulence::Laminar) {
@@ -474,6 +484,10 @@ bool Fluid::Solver::liquidOf(const Model& model, Material& liquid)
     }
     if (!model.movingWalls.empty()) {
         liquid = model.movingWalls.front().material;
+        return true;
+    }
+    if (model.buoyancy) {
+        liquid = model.filling;
         return true;
     }
     return false;

@@ -137,6 +137,11 @@ PyObject* StudyPy::buildModel(PyObject* args) const
             ret.setItem("Conductivity", Py::Float(liquid.conductivity));
             ret.setItem("SpecificHeat", Py::Float(liquid.specificHeat));
             ret.setItem("Diffusivity", Py::Float(Solver::diffusivityOf(liquid)));
+            // and whether its warmth changes its weight (sec 14.30)
+            ret.setItem("Buoyancy", Py::Boolean(model.buoyancy));
+            ret.setItem("Expansion", Py::Float(liquid.expansion));
+            ret.setItem("Density", Py::Float(liquid.density));
+            ret.setItem("Viscosity", Py::Float(liquid.viscosity));
             Py::List heated;
             const std::vector<double> areas = Solver::patchAreas(
                 model.domain,
@@ -490,6 +495,25 @@ PyObject* StudyPy::getResults(PyObject* args) const
                 openings.append(opening);
             }
             ret.setItem("Openings", openings);
+        }
+        if (!index.heatedWalls.empty()) {
+            // what each heated wall gave the fluid at each frame, W
+            Py::List walls;
+            const std::size_t count = index.heatedWalls.size();
+            const std::size_t frames = index.wallHeats.size() / count;
+            for (std::size_t k = 0; k < count; ++k) {
+                Py::Dict wall;
+                auto* obj = objectOf(index.heatedWalls[k], getStudyPtr()->getDocument());
+                wall.setItem("Object", obj ? Py::asObject(obj->getPyObject()) : Py::None());
+                wall.setItem("Source", Py::String(index.heatedWalls[k]));
+                Py::List heats;
+                for (std::size_t f = 0; f < frames; ++f) {
+                    heats.append(Py::Float(index.wallHeats[f * count + k]));
+                }
+                wall.setItem("Heat", heats);
+                walls.append(wall);
+            }
+            ret.setItem("HeatedWalls", walls);
         }
         if (!index.energy.empty()) {
             Py::Dict energy;

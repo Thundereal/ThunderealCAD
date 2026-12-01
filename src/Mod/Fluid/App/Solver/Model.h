@@ -132,13 +132,22 @@ struct Outlet
 
 // A face of a wall that moves along itself, as a belt or a cavity's lid
 // does (docs/FluidSimulation.md sec 14.16): the fluid at it goes with it.
-// The wall stays where it is; only its face moves.
+// The wall stays where it is; only its face moves. Or a face that turns in
+// itself about an axis, as a shaft's or a disc's does (sec 14.34).
 struct MovingWall
 {
     std::string source;
     Surface surface;                   // the face: its triangles
     Vec3 velocity {0.0, 0.0, 0.0};     // m/s, along the face
     Material material;                 // the fluid's, when no inlet says it
+    // One that turns: about the line through centre (m) along axis (a unit
+    // vector), so many radians a second, right-handed about the axis. Its
+    // velocity is then nothing, and rim the fastest any of it moves, m/s.
+    bool turns = false;
+    Vec3 axis {0.0, 0.0, 1.0};
+    Vec3 centre {0.0, 0.0, 0.0};
+    double turning = 0.0;
+    double rim = 0.0;
 };
 
 // What kind of flow the model is of.

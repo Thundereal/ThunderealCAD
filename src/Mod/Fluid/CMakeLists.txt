@@ -58,6 +58,7 @@ SET(FluidTests_SRCS
     FluidTests/Cylinder.py
     FluidTests/HeatedPipe.py
     FluidTests/Chimney.py
+    FluidTests/Couette.py
     FluidTests/HeatedSquare.py
     FluidTests/Sphere.py
     FluidTests/Mechanism.py

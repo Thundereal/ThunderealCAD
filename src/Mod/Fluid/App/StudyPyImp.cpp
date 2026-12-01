@@ -247,6 +247,19 @@ PyObject* StudyPy::buildModel(PyObject* args) const
                               Py::TupleN(Py::Float(wall.velocity[0]),
                                          Py::Float(wall.velocity[1]),
                                          Py::Float(wall.velocity[2])));
+                if (wall.turns) {
+                    // rad/s about the axis through the centre (m)
+                    entry.setItem("Turning", Py::Float(wall.turning));
+                    entry.setItem("Axis",
+                                  Py::TupleN(Py::Float(wall.axis[0]),
+                                             Py::Float(wall.axis[1]),
+                                             Py::Float(wall.axis[2])));
+                    entry.setItem("Centre",
+                                  Py::TupleN(Py::Float(wall.centre[0]),
+                                             Py::Float(wall.centre[1]),
+                                             Py::Float(wall.centre[2])));
+                    entry.setItem("Rim", Py::Float(wall.rim));
+                }
                 // the area of its face the fluid's space has
                 entry.setItem("Area",
                               Py::Float(Solver::patchAreas(

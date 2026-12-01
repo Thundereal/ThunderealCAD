@@ -323,6 +323,14 @@ public:
     App::PropertyVector Direction;
     App::PropertyDensity Density;
     App::PropertyDynamicViscosity Viscosity;
+    /// The face turns in itself instead (docs/FluidSimulation.md sec
+    /// 14.34), as a shaft's or a disc's: about the line through Centre along
+    /// Axis, Revolutions a minute, right-handed about the axis. Speed and
+    /// Direction are then not read.
+    App::PropertyBool Turns;
+    App::PropertyVector Axis;
+    App::PropertyVector Centre;
+    App::PropertyFloat Revolutions;
 
     const char* getViewProviderName() const override
     {

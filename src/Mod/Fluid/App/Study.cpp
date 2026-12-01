@@ -949,7 +949,14 @@ Solver::Model Study::buildModel() const
                           wall->getFullLabel() << " is of a study whose fluid fills its "
                                                   "space: a free surface's walls stand still");
             }
-            if (!(wall->Speed.getValue() > 0.0)) {
+            if (wall->Turns.getValue()) {
+                if (wall->Revolutions.getValue() == 0.0) {
+                    FC_THROWM(Base::ValueError,
+                              wall->getFullLabel() << " has no revolutions: the face "
+                                                      "turns, one way or the other");
+                }
+            }
+            else if (!(wall->Speed.getValue() > 0.0)) {
                 FC_THROWM(Base::ValueError,
                           wall->getFullLabel() << " has no speed: the face moves at more "
                                                   "than nothing");
@@ -1261,7 +1268,9 @@ Solver::Model Study::buildModel() const
             crossed.emplace_back(let.source, let.face.getShape());
         }
         for (const auto& wall : moving) {
-            if (!flat(wall.face)) {
+            // (one that turns is round about its axis: looked at with its
+            // triangles, below)
+            if (!wall.source->Turns.getValue() && !flat(wall.face)) {
                 FC_THROWM(Base::ValueError,
                           wall.source->getFullLabel() << "'s face is not flat: a face that "
                                                          "moves along itself is a flat one");
@@ -1403,7 +1412,12 @@ Solver::Model Study::buildModel() const
                     bool isMoved = false;
                     for (std::size_t k = 0; k < moving.size() && !isCrossed && !isSlid; ++k) {
                         BRepExtrema_DistShapeShape gap(probe, moving[k].face.getShape());
-                        if (gap.IsDone() && gap.Value() < 1.0e-6) {
+                        // (a round face's point is off it by what its flat
+                        // pieces are, as a heated wall's below)
+                        const double off = moving[k].source->Turns.getValue()
+                            ? 1.5 * deflection + 1.0e-6
+                            : 1.0e-6;
+                        if (gap.IsDone() && gap.Value() < off) {
                             for (std::size_t t = from; t < surfaces[i].triangles.size(); ++t) {
                                 surfaces[i].patches[t] = movingMark + static_cast<int>(k);
                             }
@@ -1727,6 +1741,46 @@ Solver::Model Study::buildModel() const
         Solver::MovingWall moved;
         moved.source = sourceOf(wall.source, getDocument());
         moved.surface = meshOf(wall.face, accuracy);
+        moved.material = {wall.source->Density.getValue() * 1.0e9,
+                          wall.source->Viscosity.getValue() * 1.0e3};
+        if (wall.source->Turns.getValue()) {
+            Base::Vector3d axis = wall.source->Axis.getValue();
+            if (!(axis.Length() > 1.0e-9)) {
+                FC_THROWM(Base::ValueError,
+                          wall.source->getFullLabel() << " turns about no axis");
+            }
+            axis.Normalize();
+            const Base::Vector3d centre = wall.source->Centre.getValue() * 1.0e-3;  // m
+            // It turns in itself: nowhere towards the fluid or away from
+            // it. A face's triangles lie a little off a round face, by a
+            // sixth of the angle each spans at most.
+            double rim = 0.0;
+            for (const auto& t : moved.surface.triangles) {
+                Base::Vector3d corner[3];
+                for (int i = 0; i < 3; ++i) {
+                    const auto& p = moved.surface.points[static_cast<std::size_t>(t[i])];
+                    corner[i] = Base::Vector3d(p[0], p[1], p[2]);
+                    rim = std::max(rim, axis.Cross(corner[i] - centre).Length());
+                }
+                Base::Vector3d across = (corner[1] - corner[0]).Cross(corner[2] - corner[0]);
+                const Base::Vector3d goes =
+                    axis.Cross((corner[0] + corner[1] + corner[2]) / 3.0 - centre);
+                if (across.Length() > 0.0 && goes.Length() > 0.0
+                    && std::fabs(across.Dot(goes)) > 0.1 * across.Length() * goes.Length()) {
+                    FC_THROWM(Base::ValueError,
+                              wall.source->getFullLabel()
+                                  << "'s face is not round about its axis: a face that "
+                                     "turns turns in itself");
+                }
+            }
+            moved.turns = true;
+            moved.axis = {axis.x, axis.y, axis.z};
+            moved.centre = {centre.x, centre.y, centre.z};
+            moved.turning = wall.source->Revolutions.getValue() * 2.0 * std::numbers::pi / 60.0;
+            moved.rim = rim * std::fabs(moved.turning);
+            model.movingWalls.push_back(moved);
+            continue;
+        }
         Base::Vector3d normal;
         bool hasArea = false;
         if (!flatOf(moved.surface, normal, hasArea) || !hasArea) {
@@ -1745,8 +1799,6 @@ Solver::Model Study::buildModel() const
         along.Normalize();
         along *= wall.source->Speed.getValue() * 1.0e-3;  // m/s
         moved.velocity = {along.x, along.y, along.z};
-        moved.material = {wall.source->Density.getValue() * 1.0e9,
-                          wall.source->Viscosity.getValue() * 1.0e3};
         model.movingWalls.push_back(moved);
     }
     for (const auto& fluid : fluids) {
@@ -2338,6 +2390,15 @@ MovingWall::MovingWall()
                       "The fluid's density, where the study has no inlet to say it");
     ADD_PROPERTY_TYPE(Viscosity, (1.002e-6), "MovingWall", App::Prop_None,
                       "The fluid's dynamic viscosity, where the study has no inlet to say it");
+    ADD_PROPERTY_TYPE(Turns, (false), "MovingWall", App::Prop_None,
+                      "The face turns in itself about an axis, as a shaft's does, instead "
+                      "of moving along itself");
+    ADD_PROPERTY_TYPE(Axis, (Base::Vector3d(0.0, 0.0, 1.0)), "MovingWall", App::Prop_None,
+                      "The axis a face that turns turns about, in the document's coordinates");
+    ADD_PROPERTY_TYPE(Centre, (Base::Vector3d(0.0, 0.0, 0.0)), "MovingWall", App::Prop_None,
+                      "A point of the axis, mm");
+    ADD_PROPERTY_TYPE(Revolutions, (0.0), "MovingWall", App::Prop_None,
+                      "Revolutions a minute of a face that turns, right-handed about the axis");
 }
 
 // ================================ Inlet ================================

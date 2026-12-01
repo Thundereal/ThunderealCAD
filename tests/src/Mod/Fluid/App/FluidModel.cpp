@@ -506,6 +506,19 @@ TEST(FluidModel, aSteadyFlowsParts)
     other.movingWalls[0].velocity = {0.1, 0.0, 0.0};
     other.movingWalls[0].material.viscosity = 2.0e-3;
     EXPECT_NE(moved, signature(other));
+    // one that turns, and about what and how fast
+    other.movingWalls[0].material.viscosity = 1.0e-3;
+    other.movingWalls[0].turns = true;
+    const auto turned = signature(other);
+    EXPECT_NE(moved, turned);
+    other.movingWalls[0].turning = 3.0;
+    EXPECT_NE(turned, signature(other));
+    other.movingWalls[0].turning = 0.0;
+    other.movingWalls[0].axis = {1.0, 0.0, 0.0};
+    EXPECT_NE(turned, signature(other));
+    other.movingWalls[0].axis = {0.0, 0.0, 1.0};
+    other.movingWalls[0].centre = {0.0, 0.1, 0.0};
+    EXPECT_NE(turned, signature(other));
     other = steady;
     other.outlets.push_back({"Outlet", {}, 0.0});
     const auto withOutlet = signature(other);

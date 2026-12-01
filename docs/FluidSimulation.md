@@ -3974,3 +3974,66 @@ TestOpenFoamHeatedPipe 2, TestOpenFoamTurbulentHeatedPipe 2,
 TestOpenFoamPipe 9, TestStudy 57 (1 skipped).
 
 Open: as sec 14.32's, less the pressure inlet with weight change.
+
+### 14.34 F4: a wall that turns in itself (2026-12-01)
+
+The first of the rotating parts: a face that turns about an axis while
+its wall stays where it is, as a shaft's round face or a disc's flat
+one does. The fluid at each place of it goes at that place's speed
+about the axis. Nothing of the mesh moves, so it is right only for a
+face that turns in itself: a round face about its own axis. A blade
+or anything that sweeps through the fluid is not this; that is the
+rotating region, not built.
+
+- **In the study**: `Fluid::MovingWall` (sec 14.16) gains `Turns`,
+  `Axis`, `Centre` (mm, a point of the axis) and `Revolutions` (a
+  minute, right-handed about the axis; negative the other way). With
+  `Turns` its `Speed` and `Direction` are not read.
+  `FluidPlayback.addTurningWall(study, part, face, revolutions)` takes
+  the face's own axis (`axisOfFace`: a round face's, or a flat one's
+  through its middle and square to it). The Moving Wall command asks a
+  round face selected for its revolutions a minute and makes it one
+  that turns; a flat face still moves along itself, and turns by its
+  `Turns` property.
+- **In the model**: `Solver::MovingWall::turns`, `axis`, `centre` (m),
+  `turning` (rad/s) and `rim`, the fastest any of the face moves, which
+  sizes the first step of a run through time. A model with no wall
+  that turns is numbered as before. `Study.buildModel()` gives
+  `Turning`, `Axis`, `Centre` and `Rim` with such a wall.
+- **In the case**: `rotatingWallVelocity` with `origin`, `axis`,
+  `omega`.
+- **Refused**: no revolutions; no axis; a face not round about its
+  axis -- any triangle of it that the turning would carry towards the
+  fluid or away, by more than a tenth of its speed (a round face's
+  triangles are off it by a sixth of the angle each spans at most).
+- The space a round moving face is of is found with the same margin a
+  heated round wall's is (1.5 times what its flat pieces are off it).
+
+**Measured**: a shaft 10 mm across at 60 revolutions a minute in a
+still bore 20 mm across, the fluid sliding along the two ends (1000
+kg/m^3, 0.01 Pa s; a Reynolds number of 16), against Couette's closed
+form, the fluid going round at A r + B / r. What the cells' speed
+round the axis is off by, over the shaft's rim speed of 31.4 mm/s:
+
+| cells | cells in all | off in the mean | at the worst cell | most along the radius | steps, seconds |
+|---|---|---|---|---|---|
+| 1 mm | 472 | 2.0% | 5.7% | 4.7% | 82, under 1 s |
+| 0.5 mm | 1864 | 0.64% | 2.2% | 2.2% | 238, 2 s |
+| 0.25 mm | 7504 | 0.25% | 0.92% | 1.6% | 832, 10 s |
+
+Not done: the torque on a part (no monitor of it yet; the force
+function object writes the moments, which nothing reads); a flat disc
+turning was not run; with eddies modelled and through time it is
+allowed and not measured; a rotating region.
+
+Tests: `OpenFoamCase.aSpaceStirredByAMovingWall` (the condition, the
+first step through time), `FluidModel` signature test (numbered by
+what it turns about and how fast), `TestOpenFoamCouette` (the profile
+within 1.2% in the mean and 4% at the worst on 0.5 mm cells; what a
+turning wall cannot be; 2 s). Before the change a round face was
+refused as not flat. After: Fluid_tests_run 82, TestOpenFoamCouette 2,
+TestOpenFoamCavity 2.
+
+Open: the torque monitor next, checked on this case against
+4 pi viscosity rate R1^2 R2^2 / (R2^2 - R1^2) a length; then the
+rotating region.

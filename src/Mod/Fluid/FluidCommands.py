@@ -349,7 +349,10 @@ class CommandAddMovingWall:
                 "asked for, as a belt or a cavity's lid does, and the fluid at them "
                 "goes with them. The way is along each face's longest straight edge; "
                 "Direction can be set afterwards. A space with no inlet is stirred by "
-                "these alone. A study of a free surface becomes one of a steady flow.",
+                "these alone. A study of a free surface becomes one of a steady flow. "
+                "Round faces selected turn in themselves instead, as a shaft's does, "
+                "about their own axis at the revolutions a minute that are asked for; "
+                "a flat face is made to turn by its Turns property.",
             ),
         }
 
@@ -359,17 +362,48 @@ class CommandAddMovingWall:
     def Activated(self):
         study = FluidPlayback.activeStudy(selected())
         faces = facesPicked()
-        speed, ok = QtWidgets.QInputDialog.getDouble(
-            Gui.getMainWindow(),
-            translate("Fluid", "Moving Wall"),
-            translate("Fluid", "How fast the face moves, m/s:"),
-            1.0,
-            1.0e-6,
-            1.0e4,
-            4,
-        )
-        if not ok:
+        # a round face cannot move along itself: it turns in itself
+        flat = [
+            (part, face)
+            for part, face in faces
+            if part.getSubObject(face).Surface.TypeId == "Part::GeomPlane"
+        ]
+        round_ = [
+            (part, face)
+            for part, face in faces
+            if (part, face) not in flat
+            and FluidPlayback.axisOfFace(part.getSubObject(face))[0] is not None
+        ]
+        if not flat and not round_:
             return
+        speed = revolutions = 0.0
+        if flat:
+            speed, ok = QtWidgets.QInputDialog.getDouble(
+                Gui.getMainWindow(),
+                translate("Fluid", "Moving Wall"),
+                translate("Fluid", "How fast the face moves, m/s:"),
+                1.0,
+                1.0e-6,
+                1.0e4,
+                4,
+            )
+            if not ok:
+                return
+        if round_:
+            revolutions, ok = QtWidgets.QInputDialog.getDouble(
+                Gui.getMainWindow(),
+                translate("Fluid", "Moving Wall"),
+                translate(
+                    "Fluid",
+                    "Revolutions a minute of the round face, right-handed about its axis:",
+                ),
+                60.0,
+                -1.0e6,
+                1.0e6,
+                3,
+            )
+            if not ok:
+                return
         doc = study.Document
         doc.openTransaction(translate("Fluid", "Add moving wall"))
         if study.Analysis == "Free surface":
@@ -377,8 +411,10 @@ class CommandAddMovingWall:
             App.Console.PrintMessage(
                 translate("Fluid", "{} is now a study of a steady flow.").format(study.Label) + "\n"
             )
-        for part, face in faces:
+        for part, face in flat:
             FluidPlayback.addMovingWall(study, part, face, speed * 1000.0)
+        for part, face in round_:
+            FluidPlayback.addTurningWall(study, part, face, revolutions)
         doc.commitTransaction()
         doc.recompute()
 

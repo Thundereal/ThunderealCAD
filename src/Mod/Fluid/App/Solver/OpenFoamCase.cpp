@@ -376,8 +376,12 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             why = "a turning region turns, one way or the other";
             return false;
         }
-        if (model.heat) {
-            why = "a turning region in a flow whose heat is followed is not run yet";
+        if (solvesHeat(model)) {
+            // carried by the function object the heat goes with the flow
+            // as the region sees it; the solvers that take the fluid's
+            // weight from its warmth are not measured with a region
+            why = "a turning region is not run yet in a flow whose warmth changes the "
+                  "fluid's weight, or whose heat is followed with its eddies modelled";
             return false;
         }
         // What is in the region turns with it: a wall's moving face in it

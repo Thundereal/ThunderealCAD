@@ -13,7 +13,8 @@ still selects the whole element.
 
 Driven with real clicks on the icon (its rectangle from the same style call
 the delegate paints with); the pop-up is answered by setting its action and
-pressing Return. The active part is read from the Name column.
+pressing Return (on macOS, after a mouse move posted to it: see
+popup_menu()). The active part is read from the Name column.
 
 Sketch: a line (Vertex1, Vertex2), a circle (Vertex3), an arc (Vertex4 start,
 Vertex5 end, Vertex6 centre) and a point (Vertex7).
@@ -105,13 +106,48 @@ def icon_center(tree, item):
     return rect.center()
 
 
+def popup_menu():
+    """The menu the click opened, laid out and the active pop-up.
+
+    On macOS (cocoa, the Mac mini 2026-12-01) a QMenu exec'd from a test's
+    click is shown 0 px tall and is not the active pop-up until it gets
+    input; a key sent to it then does nothing. A mouse move posted to it
+    lays it out and makes it the active pop-up within 400 ms (probed:
+    QTest.mouseMove does the same; activateWindow does not; triggering an
+    action and closing the menu leaves exec() with no answer). Elsewhere it
+    is already both, and the move changes nothing that matters: the entry
+    to pick is set right after."""
+    import shiboken6
+
+    menu = QtWidgets.QApplication.activePopupWidget()
+    if not (isinstance(menu, QtWidgets.QMenu) and shiboken6.isValid(menu)):
+        menu = None
+        for w in QtWidgets.QApplication.topLevelWidgets():
+            if isinstance(w, QtWidgets.QMenu) and shiboken6.isValid(w) and w.isVisible():
+                menu = w
+                break
+    if menu is None:
+        return None
+    if QtWidgets.QApplication.activePopupWidget() is not menu or menu.height() == 0:
+        p = QtCore.QPointF(menu.width() / 2.0, 10.0)
+        QtCore.QCoreApplication.postEvent(menu, QtGui.QMouseEvent(
+            QtCore.QEvent.MouseMove, p, QtCore.QPointF(menu.mapToGlobal(p.toPoint())),
+            QtCore.Qt.NoButton, QtCore.Qt.NoButton, QtCore.Qt.NoModifier))
+        end = time.monotonic() + 2.0
+        while time.monotonic() < end and (
+                QtWidgets.QApplication.activePopupWidget() is not menu or menu.height() == 0):
+            QtCore.QCoreApplication.processEvents()
+            time.sleep(0.01)
+    return menu
+
+
 def open_menu(tree, item, pick=None, ctrl=False):
     """Click the row's icon; return the menu's entries, picking `pick`."""
     seen = {}
 
     def answer():
-        menu = QtWidgets.QApplication.activePopupWidget()
-        if not isinstance(menu, QtWidgets.QMenu):
+        menu = popup_menu()
+        if menu is None:
             seen["entries"] = None
             return
         seen["entries"] = [a.text() for a in menu.actions()]

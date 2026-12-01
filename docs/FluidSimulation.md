@@ -4335,3 +4335,79 @@ Written before the code was built; they could not be run against the
 old code, which has no `Joint` property and no `loadFromMonitor`.
 After: TestOpenFoamDriven 6, TestOpenFoamStirrer 2, TestOpenFoamCouette
 5, TestStudy 57 (1 skipped), Fluid_tests_run 83.
+
+### 14.38 F4: heat in a turning region (2026-12-02)
+
+A turning region in a flow whose heat is followed was refused (sec
+14.36). It runs now where the heat is carried by the function object
+beside `simpleFoam` or `pimpleFoam` (a laminar flow, the fluid's weight
+left alone). It is still refused where `solvesHeat()` is true -- the
+warmth changing the fluid's weight, or heat with the eddies modelled --
+which go to the buoyant solvers and are not measured with a region.
+
+Nothing had to be written for it but the refusal taken away. In a
+solver with a turning zone `phi` is the flux as the zone sees it (the
+pressure step makes it so), and the function object carries `T` with
+`phi`. Measured before building, by hand on a kept case: shaft, bore
+and all the fluid in one region (solid rotation), the bore's wall 310
+K where x > 0 and 300 K where x < 0, D = 1e-6 m^2/s (a Peclet number
+near 600): the temperature by eighths of the turn is that of D = 1
+(conduction alone) within 0.3 K of 10. Carried by the flow one
+standing still sees, it would have been stirred to 305 all round.
+
+Measured through the study (shaft 5 mm, bore 10 mm, 60 revolutions a
+minute, three cells deep; the heat capacity water's, k = 60 W/m/K, a
+Peclet number of 44 by the bore's radius):
+
+| case | cells | heat, W | against |
+|---|---|---|---|
+| shaft 310 K, bore 300 K, region to 7.5 mm | 0.5 mm | 8.2233 | closed form 8.1583: 0.8% over |
+| the same | 0.25 mm | 4.0895 | 4.0791: 0.26% over |
+| all in the region, bore's halves 310 and 300 K | 0.5 mm | 2.54703 | at 0.6 rev/min 2.54683: 0.008% apart |
+
+(The closed form is 2 pi k L dT / ln(R2/R1); the depth L is three
+cells, so the finer case is half as deep.)
+
+**With water's own conduction it reads far over, and that is not the
+region.** k = 0.6 W/m/K, a Peclet number of 4379: the shaft-to-bore
+heat reads 61% over the closed form on 0.5 mm cells and 89% over on
+0.25 mm; at 0.6 revolutions a minute (44) it is 0.8% over again. By
+hand on the kept 0.5 mm case, the heat at the shaft against the same
+case turned a hundred times slower:
+
+| the temperature carried by | with the region | a plain turning wall, no region |
+|---|---|---|
+| `limitedLinear 1` (what the case writes) | 60% over | 74% over |
+| `linearUpwind grad(T)` | 16% over | 18% over |
+| `linear` | 16% over | not run |
+| `upwind` | 3.8 times | not run |
+| `linear` without `bounded` | 39% over | not run |
+
+So the cells smear heat across a flow that goes round them, more the
+cruder the scheme, with or without a region; the region is a little
+the better of the two. `vanLeer` blew up at step 146. `leastSquares`
+gradients and `linear` for the velocity changed it by under 2%. A
+flow that only goes round is the worst case for this: the true heat
+across is conduction alone, and any smearing shows whole. Where the
+flow really carries the heat (a paddle) the share is unmeasured.
+
+Open, from this:
+
+- Carrying the temperature by `linearUpwind` everywhere. It cut the
+  error here by four, but it is not bounded and it would move every
+  heat validation (secs 14.27 on); not tried on them.
+- A heated face that also turns (a warm shaft as a turning wall): the
+  turning face is a patch of its own and the heated wall then "touches
+  nothing" of the fluid. Met while trying the comparison above through
+  the study; it was made by hand instead.
+- A kept heat case keeps every step's folder (seen in the kept case:
+  1 to 246). Not looked into.
+
+Tests: `TestOpenFoamCouette.test_heat_crosses_a_turning_region_as_it_conducts`
+(within 2% of the closed form), `test_warmth_turns_with_a_turning_region`
+(60 against 0.6 revolutions a minute within 1%),
+`test_what_a_turning_region_cannot_be` (heat built, buoyancy refused),
+`OpenFoamCase.aSpaceStirredByATurningRegion` (the case with heat, the
+two refusals). Before: both new tests are refused by the old code
+("not run yet"), and the two changed ones assert that refusal. After:
+TestOpenFoamCouette 7, Fluid_tests_run 83.

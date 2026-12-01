@@ -33,7 +33,10 @@ def couetteStudy(doc, backend, cell=0.5, region=None):
     deep = 3.0 * cell
     block = doc.addObject("Part::Feature", "Block")
     block.Shape = Part.makeBox(
-        2 * (BORE + wall), deep + 2 * wall, 2 * (BORE + wall), vector(-BORE - wall, -wall, -BORE - wall)
+        2 * (BORE + wall),
+        deep + 2 * wall,
+        2 * (BORE + wall),
+        vector(-BORE - wall, -wall, -BORE - wall),
     ).cut(Part.makeCylinder(BORE, deep, vector(0, 0, 0), along))
     shaft = doc.addObject("Part::Feature", "Shaft")
     shaft.Shape = Part.makeCylinder(SHAFT, deep, vector(0, 0, 0), along)
@@ -194,8 +197,15 @@ class Couette:
         self.assertEqual(found[push]["Kind"], "Force")
         rate = REVOLUTIONS * 2.0 * math.pi / 60.0
         closed = (
-            4.0 * math.pi * VISCOSITY * rate * (SHAFT * BORE) ** 2 / (BORE**2 - SHAFT**2)
-            * 1e-6 * deep * 1e-3
+            4.0
+            * math.pi
+            * VISCOSITY
+            * rate
+            * (SHAFT * BORE) ** 2
+            / (BORE**2 - SHAFT**2)
+            * 1e-6
+            * deep
+            * 1e-3
         )
         self.assertAlmostEqual(closed, 3.948e-8, delta=1e-11)
         self.assertAlmostEqual(found[onShaft]["Values"][-1], -closed, delta=0.01 * closed)
@@ -242,12 +252,112 @@ class Couette:
         self.assertLess(outwards, 0.04)
         rate = REVOLUTIONS * 2.0 * math.pi / 60.0
         closed = (
-            4.0 * math.pi * VISCOSITY * rate * (SHAFT * BORE) ** 2 / (BORE**2 - SHAFT**2)
-            * 1e-6 * deep * 1e-3
+            4.0
+            * math.pi
+            * VISCOSITY
+            * rate
+            * (SHAFT * BORE) ** 2
+            / (BORE**2 - SHAFT**2)
+            * 1e-6
+            * deep
+            * 1e-3
         )
         found = {monitor["Object"]: monitor["Values"][-1] for monitor in results["Monitors"]}
         self.assertAlmostEqual(found[onShaft], -closed, delta=0.015 * closed)
         self.assertAlmostEqual(found[onBore], closed, delta=0.03 * closed)
+
+    def warmed(self, study, conductivity):
+        """The study follows its fluid's heat, the fluid conducting that
+        much (W/m/K) with water's heat capacity, its weight left alone."""
+        study.Heat = True
+        study.Buoyancy = False
+        study.Temperature = 300.0
+        study.SpecificHeat = App.Units.Quantity(4182.0, "J/kg/K")
+        study.Conductivity = App.Units.Quantity(conductivity, "W/m/K")
+
+    def heats(self, study):
+        self.doc.recompute()
+        self.assertEqual(study.run(), 0, study.Status)
+        results = study.getResults()
+        self.assertTrue(results["Settled"])
+        self.assertEqual(FluidPlayback.doubts(results), [])
+        return [wall["Heat"][-1] for wall in results["HeatedWalls"]]
+
+    def test_heat_crosses_a_turning_region_as_it_conducts(self):
+        """The shaft 10 K warmer than the bore, the fluid out to 7.5 mm a
+        turning region: the fluid goes round and carries no heat across,
+        so the heat is 2 pi k L dT / ln(R2 / R1). Measured with k = 60
+        W/m/K (a Peclet number of 44 by the bore's radius): 0.8% over on
+        0.5 mm cells, 0.26% over on 0.25 mm. With water's 0.6 (4379) the
+        cells smear the heat across the round flow and it reads 61% over,
+        as it does 74% over with a plain turning wall in the region's
+        place (docs/FluidSimulation.md sec 14.38): not tested here."""
+        conductivity = 60.0
+        study, _region, deep = couetteStudy(self.doc, self.BACKEND, 0.5, 7.5)
+        self.warmed(study, conductivity)
+        FluidPlayback.addHeatedWall(study, self.doc.getObject("Shaft"), temperature=310.0)
+        FluidPlayback.addHeatedWall(study, self.doc.getObject("Block"), temperature=300.0)
+        given, taken = self.heats(study)
+        closed = 2.0 * math.pi * conductivity * deep * 1e-3 * 10.0 / math.log(BORE / SHAFT)
+        self.assertAlmostEqual(given, closed, delta=0.02 * closed)
+        self.assertAlmostEqual(taken, -given, delta=1e-4 * closed)
+
+    def test_warmth_turns_with_a_turning_region(self):
+        """Everything in the region, the bore's one half 10 K warmer than
+        the other: the fluid turns with the walls as one piece, so the
+        warm half stays warm and the heat from half to half is the still
+        fluid's. Measured (k = 60 W/m/K): 2.54703 W at 60 revolutions a
+        minute against 2.54683 W at 0.6, 0.008% apart. Carried by the
+        flow as one standing still sees it, the warmth would be stirred
+        round and the heat many times that."""
+        vector = App.Vector
+
+        def halves(revolutions):
+            doc = App.newDocument("FluidCouetteHalves")
+            try:
+                study, region, deep = couetteStudy(doc, self.BACKEND, 0.5, 12.0)
+                region.Revolutions = revolutions
+                warm = doc.getObject("Block")
+                cold = doc.addObject("Part::Feature", "Cold")
+                wall = 2.0
+
+                def half(left):
+                    return Part.makeBox(
+                        BORE + wall,
+                        deep + 2 * wall,
+                        2 * (BORE + wall),
+                        vector(left, -wall, -BORE - wall),
+                    ).cut(Part.makeCylinder(BORE, deep, vector(0, 0, 0), vector(0, 1, 0)))
+
+                def ends(part):
+                    return tuple(
+                        "Face%d" % (i + 1)
+                        for i, face in enumerate(part.Shape.Faces)
+                        if face.Surface.TypeId == "Part::GeomPlane"
+                        and face.BoundBox.YLength < 1e-9
+                        and face.BoundBox.XLength < BORE + 1e-6
+                    )
+
+                warm.Shape = half(0.0)
+                cold.Shape = half(-BORE - wall)
+                study.Walls = [warm, cold, doc.getObject("Shaft")]
+                study.Slides = [(warm, ends(warm)), (cold, ends(cold))]
+                self.warmed(study, 60.0)
+                FluidPlayback.addHeatedWall(study, warm, temperature=310.0)
+                FluidPlayback.addHeatedWall(study, cold, temperature=300.0)
+                doc.recompute()
+                self.assertEqual(study.run(), 0, study.Status)
+                results = study.getResults()
+                self.assertTrue(results["Settled"])
+                return [wall["Heat"][-1] for wall in results["HeatedWalls"]]
+            finally:
+                App.closeDocument(doc.Name)
+
+        fast, fastTaken = halves(REVOLUTIONS)
+        slow, _taken = halves(REVOLUTIONS / 100.0)
+        self.assertGreater(slow, 1.0)
+        self.assertAlmostEqual(fast, slow, delta=0.01 * slow)
+        self.assertAlmostEqual(fastTaken, -fast, delta=1e-4 * fast)
 
     def test_what_a_turning_region_cannot_be(self):
         study, region, _deep = couetteStudy(self.doc, self.BACKEND, region=7.5)
@@ -285,8 +395,12 @@ class Couette:
             study.buildModel()
         self.assertIn("is in no closed space inside the walls", str(outside.exception))
         swept.Shape = whole
-        # the fluid's heat is not followed in one yet
+        # the fluid's heat is followed in one, but not where its warmth
+        # changes its weight, nor with its eddies modelled
         study.Heat = True
+        study.Buoyancy = False
+        self.assertTrue(study.buildModel()["Heat"])
+        study.Buoyancy = True
         with self.assertRaises(ValueError) as warm:
             study.buildModel()
         self.assertIn("not run yet", str(warm.exception))

@@ -1091,10 +1091,12 @@ Solver::Model Study::buildModel() const
                                                     "space: a free surface has no turning "
                                                     "region");
             }
-            if (model.heat) {
+            if (Solver::OpenFoam::solvesHeat(model)) {
                 FC_THROWM(Base::ValueError,
-                          region->getFullLabel() << ": a turning region in a flow whose "
-                                                    "heat is followed is not run yet");
+                          region->getFullLabel()
+                              << ": a turning region is not run yet in a flow whose warmth "
+                                 "changes the fluid's weight, or whose heat is followed "
+                                 "with its eddies modelled");
             }
             if (!region->Region.getValue()) {
                 FC_THROWM(Base::ValueError, region->getFullLabel() << " has no part");

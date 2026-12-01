@@ -1758,6 +1758,44 @@ def addMovingWall(study, part, face, speed, direction=None):
     return wall
 
 
+def addTurningWall(study, part, face, revolutions, axis=None, centre=None):
+    """The face (by its name, 'Face2') of the part as one that turns in
+    itself, as a shaft's or a disc's does: so many revolutions a minute,
+    right-handed about the axis, the fluid at it going with it
+    (docs/FluidSimulation.md sec 14.34). With no axis given the face's own:
+    a round face's, or a flat one's through its middle and square to it."""
+    wall = study.Document.addObject("Fluid::MovingWall", "TurningWall")
+    wall.Label = translate("Fluid", "Turning wall at {} of {}").format(face, part.Label)
+    wall.Face = (part, [face])
+    wall.Turns = True
+    wall.Revolutions = revolutions
+    if axis is None or centre is None:
+        ownAxis, ownCentre = axisOfFace(part.getSubObject(face))
+        axis = ownAxis if axis is None else axis
+        centre = ownCentre if centre is None else centre
+    wall.Axis = axis
+    wall.Centre = centre
+    study.Group = study.Group + [wall]
+    return wall
+
+
+def axisOfFace(face):
+    """The axis a face would turn about in itself and a point of it: a
+    round face's own, or a flat one's through its middle and square to it.
+    None and None of a face with neither."""
+    surface = face.Surface
+    if surface.TypeId == "Part::GeomPlane":
+        return surface.Axis, face.CenterOfMass
+    try:
+        return surface.Axis, surface.Center
+    except AttributeError:
+        pass
+    try:
+        return surface.Axis, surface.Location
+    except AttributeError:
+        return None, None
+
+
 def alongFace(face):
     """The way along a face's longest straight edge, or x when it has none."""
     best = None

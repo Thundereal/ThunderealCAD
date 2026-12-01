@@ -182,6 +182,12 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
             hash.text(wall.source);
             hash.surface(wall.surface);
             hash.vec(wall.velocity);
+            // one that does not turn is numbered as before any did
+            if (wall.turns) {
+                hash.vec(wall.axis);
+                hash.vec(wall.centre);
+                hash.number(wall.turning);
+            }
             hash.number(wall.material.density);
             hash.number(wall.material.viscosity);
         }

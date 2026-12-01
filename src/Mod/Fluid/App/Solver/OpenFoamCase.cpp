@@ -668,6 +668,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         for (const auto& wall : model.movingWalls) {
             const Vec3& v = wall.velocity;
             fastest = std::max(fastest, std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
+            fastest = std::max(fastest, wall.rim);
         }
         if (model.buoyancy) {
             // and a fluid moved by its warmth as if it had fallen the
@@ -1008,9 +1009,15 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         return slides ? "    " + std::string(slideName) + " { type " + how + "; }\n"
                       : std::string();
     };
-    // a wall that moves along itself carries the fluid at it with it
+    // a wall that moves along itself carries the fluid at it with it; one
+    // that turns, each place of it at its own speed about the axis
     for (const auto& patch : patches) {
-        if (patch.moving) {
+        if (patch.moving && patch.moving->turns) {
+            velocity += "    " + patch.name + " { type rotatingWallVelocity; origin "
+                + vec(patch.moving->centre) + "; axis " + vec(patch.moving->axis) + "; omega "
+                + num(patch.moving->turning) + "; value uniform (0 0 0); }\n";
+        }
+        else if (patch.moving) {
             velocity += "    " + patch.name + " { type fixedValue; value uniform "
                 + vec(patch.moving->velocity) + "; }\n";
         }

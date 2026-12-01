@@ -1917,6 +1917,10 @@ Solver::Status Study::start(std::string& why)
     run->index.kind = steadyRun ? Solver::ResultKind::Fields : backend->capabilities().results;
     run->index.steady = run->model.analysis == Solver::Analysis::Steady;
     run->index.heat = run->model.heat;
+    run->index.buoyancy = run->model.buoyancy;
+    if (Solver::Material liquid; run->model.buoyancy && Solver::liquidOf(run->model, liquid)) {
+        run->index.expansion = liquid.expansion;
+    }
     if (run->model.turbulence == Solver::Turbulence::KOmegaSST) {
         run->index.turbulence = "KOmegaSST";
         const Solver::OpenFoam::WallLayers layers =

@@ -137,6 +137,14 @@ class HeatedSquare:
         results = study.getResults()
         self.assertTrue(results["Settled"])
         self.assertEqual(FluidPlayback.doubts(results), [])
+        # its warmth changed its weight; the coolest and the warmest the
+        # air was are the two walls
+        self.assertTrue(results["Buoyancy"])
+        self.assertAlmostEqual(results["Expansion"] / EXPANSION, 1.0, places=9)
+        half = 0.5 * between(rayleigh)
+        coolest, warmest = results["Warmth"]
+        self.assertAlmostEqual(coolest, STARTS_AT - half, delta=1e-3 * half)
+        self.assertAlmostEqual(warmest, STARTS_AT + half, delta=1e-3 * half)
         gives, takes = results["HeatedWalls"]
         self.assertEqual(gives["Object"], warm)
         self.assertEqual(takes["Object"], cool)

@@ -840,6 +840,8 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
     index.openings = {{"Doc#Inlet", false}, {"Doc#Outlet", true}};
     index.heat = true;
     index.heatedWalls = {"Doc#Warm", "Doc#Cool"};
+    index.buoyancy = true;
+    index.expansion = 3.4e-3;
     index.turbulence = "KOmegaSST";
     index.reynolds = 30000.0;
     index.wallLayers = 17;
@@ -860,7 +862,7 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
                 frame.centres = {{0.001, 0.002, 0.003}, {0.004, 0.005, 0.006}};
                 frame.velocities = {{0.1, 0.0, 0.0}, {0.2, -0.1, 0.05}};
                 frame.pressures = {12.5, 3.0};
-                frame.heats = {301.0, 302.5};
+                frame.heats = {299.5, 302.5};
                 frame.wallUnits = {12.0, 79.0, 53.0};
             }
             writer.frame(frame);
@@ -888,6 +890,12 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
         // what each heated wall gave the fluid, W: frames x walls
         EXPECT_EQ(read.heatedWalls, (std::vector<std::string> {"Doc#Warm", "Doc#Cool"}));
         EXPECT_EQ(read.wallHeats, (std::vector<double> {0.0, -1.25, 2.5, -1.25}));
+        // whether its warmth changed its weight and by how much a kelvin,
+        // and the coolest and the warmest the fluid was at any frame, on
+        // the faces or inside
+        EXPECT_TRUE(read.buoyancy);
+        EXPECT_EQ(read.expansion, 3.4e-3);
+        EXPECT_EQ(read.warmth, (std::array<double, 2> {299.5, 310.0}));
         ASSERT_EQ(read.openings.size(), 2U);
         EXPECT_EQ(read.openings[0].source, "Doc#Inlet");
         EXPECT_FALSE(read.openings[0].outlet);
@@ -916,7 +924,7 @@ TEST(FluidArchive, aFieldOnFacesAndTheOpenings)
         // the temperature a point of the faces, and a cell of the inside
         EXPECT_TRUE(read.heat);
         EXPECT_EQ(frame.temperatures, (std::vector<float> {300.0F, 301.0F, 310.0F}));
-        EXPECT_EQ(frame.insideTemperatures, (std::vector<float> {301.0F, 302.5F}));
+        EXPECT_EQ(frame.insideTemperatures, (std::vector<float> {299.5F, 302.5F}));
         EXPECT_EQ(reader.frame(0).temperatures, (std::vector<float> {300.0F, 300.0F, 310.0F}));
         EXPECT_TRUE(reader.frame(0).insideTemperatures.empty());
         // how the eddies were had, and what says whether to believe it

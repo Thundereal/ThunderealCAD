@@ -37,6 +37,7 @@ from FluidTests.TestPlayback import (
     TestDoubts,
     TestSteadyDoubts,
     TestFlowDoubts,
+    TestWarmthDoubts,
     TestTracers,
     TestCuts,
     TestFrames,
@@ -52,6 +53,7 @@ True if TestResults else False
 True if TestFrames else False
 True if TestDoubts else False
 True if TestFlowDoubts else False
+True if TestWarmthDoubts else False
 True if TestTracers else False
 True if TestCuts else False
 True if TestSetUp else False

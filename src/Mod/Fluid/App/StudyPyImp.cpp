@@ -437,6 +437,17 @@ PyObject* StudyPy::getResults(PyObject* args) const
         ret.setItem("Bodies", bodies);
         ret.setItem("Steady", Py::Boolean(index.steady));
         ret.setItem("Heat", Py::Boolean(index.heat));
+        ret.setItem("Buoyancy", Py::Boolean(index.buoyancy));
+        ret.setItem("Expansion", Py::Float(index.expansion));
+        if (index.warmth[0] > 0.0 && index.warmth[0] <= index.warmth[1]) {
+            Py::Tuple warmth(2);
+            warmth.setItem(0, Py::Float(index.warmth[0]));
+            warmth.setItem(1, Py::Float(index.warmth[1]));
+            ret.setItem("Warmth", warmth);
+        }
+        else {
+            ret.setItem("Warmth", Py::None());
+        }
         ret.setItem("Settled", Py::Boolean(index.settled));
         ret.setItem("Turbulence",
                     Py::String(index.turbulence.empty() ? "Laminar" : index.turbulence));

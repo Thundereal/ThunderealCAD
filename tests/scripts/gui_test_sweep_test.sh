@@ -14,6 +14,19 @@
 #     GT_OUT=<out>2 is not;
 #   - the dry run names what it would end and ends nothing.
 set -u
+# With no HOME (env -i), the account's home, as scripts/gui-test.sh takes it:
+# the sweep refuses the $HOME of its environment, and the launcher's sweep
+# always runs with that home set -- the "$HOME selects nothing" claim is
+# about the folder the real sweep protects, not some made one
+if [ -z "${HOME:-}" ]; then
+    HOME=$(cd ~ 2>/dev/null && pwd -P)
+    if [ -z "$HOME" ]; then
+        echo "FAIL HOME is not set, and this account has no home directory"
+        exit 2
+    fi
+    export HOME
+    echo "HOME was not set; the account's home is taken: $HOME"
+fi
 # The interpreter for the processes that carry GT_OUT: not a system binary
 # -- macOS's ps -E shows no environment of /usr/bin's or /bin's (ctest passes
 # the build's Python)

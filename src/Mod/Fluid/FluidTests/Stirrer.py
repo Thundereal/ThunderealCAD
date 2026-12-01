@@ -21,21 +21,26 @@ DENSITY = 1000.0  # kg/m^3
 VISCOSITY = 0.01  # Pa s: a Reynolds number of 23 by the tip's speed and radius
 
 
-def stirrerStudy(doc, backend, cell=0.5, region=8.0):
+def stirrerStudy(doc, backend, cell=0.5, region=8.0, into=None):
     """A paddle along x turning about y in a round tank, three cells deep
     in y, the fluid sliding along the tank's two ends; the fluid out to the
-    region's radius (mm) a turning region. Returns the study, the region,
-    the monitors of the torque on the paddle and on the tank about the
-    axis, and the depth, mm."""
+    region's radius (mm) a turning region. The tank and the paddle are
+    made in the assembly `into` when one is given. Returns the study, the
+    region, the monitors of the torque on the paddle and on the tank about
+    the axis, and the depth, mm."""
     vector = App.Vector
     along = vector(0, 1, 0)
     wall = 2.0
     deep = 3.0 * cell
-    block = doc.addObject("Part::Feature", "Tank")
+    make = doc.addObject if into is None else into.newObject
+    block = make("Part::Feature", "Tank")
     block.Shape = Part.makeBox(
-        2 * (TANK + wall), deep + 2 * wall, 2 * (TANK + wall), vector(-TANK - wall, -wall, -TANK - wall)
+        2 * (TANK + wall),
+        deep + 2 * wall,
+        2 * (TANK + wall),
+        vector(-TANK - wall, -wall, -TANK - wall),
     ).cut(Part.makeCylinder(TANK, deep, vector(0, 0, 0), along))
-    paddle = doc.addObject("Part::Feature", "Paddle")
+    paddle = make("Part::Feature", "Paddle")
     paddle.Shape = Part.makeBox(2 * PADDLE, deep, THICK, vector(-PADDLE, 0, -THICK / 2))
     swept = doc.addObject("Part::Feature", "Swept")
     swept.Shape = Part.makeCylinder(region, deep, vector(0, 0, 0), along)

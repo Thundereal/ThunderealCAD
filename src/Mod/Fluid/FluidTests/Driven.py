@@ -267,6 +267,16 @@ class Driven:
             self.assertEqual(len(motor), 1)
             self.assertAlmostEqual(abs(motor[0]), abs(value) * 1e6, delta=1e-6 * abs(value) * 1e6)
             assembly.updateForFrame(0)
+        # a load that says another value than the run is said so
+        self.assertEqual(FluidPlayback.loadDoubts(study), [])
+        load.FluidValue = 2.0 * value
+        self.assertTrue(FluidPlayback.loadIsStale(load))
+        said = FluidPlayback.loadDoubts(study)
+        self.assertEqual(len(said), 1)
+        self.assertIn(load.Label, said[0])
+        self.assertNotIn(other.Label, said[0])
+        FluidPlayback.loadFromMonitor(onPaddle)
+        self.assertEqual(FluidPlayback.loadDoubts(study), [])
         # the study changed since: the load is the old run's
         study.Resolution = 0.6
         self.doc.recompute()

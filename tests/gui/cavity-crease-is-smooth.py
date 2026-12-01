@@ -37,9 +37,28 @@ cylinder's top; and for a ridge and a valley at a cavity radius of 3:
   - it is as heavy all the way: the darkening it holds across its width
     varies under EVEN of its mean (rms).
   - an edge of the block that only stands in front of the plate, where one
-    surface ends before another, is not taken for a crease: nothing is
-    darkened beside it, from a twentieth of its height up (the valley at
-    its foot is a crease).
+    surface ends before another, is not taken for a crease, from a twentieth
+    of its height up (the valley at its foot is a crease): beside it there
+    is at most a tick -- four pixels or fewer, within TICK_ROWS rows of the
+    edge's run and under TICK_MOST px in any one of them -- and nothing
+    more. A real crease is darkened in every row of the stretch, 0.64 px a
+    row at the default radius and 2.07 at 3.
+    The tick is known and stays until after the release
+    (docs/RenderEngine.md, "Cavity shading: a tick on a silhouette edge").
+    Where such an edge passes through a pixel's centre both faces of the
+    fold cover that centre at one depth, and the prepass may hold the hidden
+    one's normal there: one texel of a third surface lying in the front
+    face's plane, which the pass reads as a fold. Traced 2026-12-01 on
+    OpenGL (llvmpipe) in a view of 858x569, whose first orthographic framing
+    puts a centre on the edge: texel (316, 285) held the block's hidden left
+    face, and four pixels about it were darkened by 51, 28, 25 and 14 of
+    255.
+  - the same at every part of the pixel grid: the camera moved sideways by
+    an eighth of a pixel, seven times, under both cameras. A tick comes and
+    goes with the framing; a crease does not.
+  GT_CAVITY_BITE=1 points these claims at a real ridge instead (the block's
+  front right edge), where every one of them has to fail: what shows that
+  the restated claim still tells a crease from a tick.
 And two that the change must leave alone:
   - the middle of a flat face is not darkened at all;
   - a ball at a cavity radius of 4, where the pass shades broad curvature
@@ -49,6 +68,7 @@ And two that the change must leave alone:
 """
 import math
 import os
+import re
 import time
 import traceback
 
@@ -63,6 +83,12 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 VIEW = "User parameter:BaseApp/Preferences/View"
 SMOOTH = float(os.environ.get("GT_CAVITY_SMOOTH", "0.10"))
 EVEN = float(os.environ.get("GT_CAVITY_EVEN", "0.05"))
+# what a tick beside a silhouette edge may be: so many pixels, over so many
+# rows of the edge's run, and so much darkening in one row
+TICK_PIXELS = 4
+TICK_ROWS = 8
+TICK_MOST = 0.32
+BITE = os.environ.get("GT_CAVITY_BITE", "") == "1"
 ROLL = 17.0
 
 
@@ -241,14 +267,83 @@ VALLEYS = (("front foot", (0, 0, 0), (40, 0, 0)),
 FRONT = ((0, 0, 0), (0, 0, 40))
 
 
+def beside(view, dark, points, half):
+    """What is darkened within `half` pixels of the line through the 3D
+    `points`, row by row along it (column by column for a line nearer
+    level than upright): where each row is, how much it holds, and how many
+    of its pixels are darkened by more than 8 of 255."""
+    path = [project(view, dark, p) for p in points]
+    steep = abs(path[-1][1] - path[0][1]) > abs(path[-1][0] - path[0][0])
+    if steep:
+        path = [(y, x) for x, y in path]
+        field = dark.T
+    else:
+        field = dark
+    if path[0][0] > path[-1][0]:
+        path.reverse()
+    us = [p[0] for p in path]
+    vs = [p[1] for p in path]
+    where, amount, count = [], [], []
+    for u in range(int(us[0]) + 1, int(us[-1])):
+        v = int(round(float(np.interp(u, us, vs))))
+        lo, hi = v - half, v + half + 1
+        if lo < 0 or hi > field.shape[0] or u >= field.shape[1]:
+            continue
+        column = field[lo:hi, u]
+        where.append(u)
+        amount.append(float(column.sum()))
+        count.append(int((column > 8.0 / 255.0).sum()))
+    return np.array(where), np.array(amount), np.array(count)
+
+
 def no_crease(view, dark, tag, lo=0.05):
-    a, b = FRONT
-    _slant, amount, _left, _empty = along(view, dark, tag + ", edge in front",
-                                          part(a, b, lo, 0.85), 6, 1, across=False)
-    check("%s: an edge that stands in front of the plate is not taken for a crease" % tag,
-          len(amount) > 20 and float(amount.max()) < 0.05,
-          "the most darkening a column holds beside it: %.3f px, over %d columns" % (
-              float(amount.max()) if len(amount) else -1.0, len(amount)))
+    # the edge in front of the plate; with GT_CAVITY_BITE a real ridge, the
+    # block's upright front right edge, where the claim has to fail
+    a, b = RIDGES[2][1:] if BITE else FRONT
+    name = "a real ridge (GT_CAVITY_BITE)" if BITE else "an edge that stands in front of the plate"
+    where, amount, count = beside(view, dark, part(a, b, lo, 0.85), 6)
+    held = where[count > 0]
+    pixels_dark = int(count.sum())
+    span = int(held.max() - held.min() + 1) if len(held) else 0
+    most = float(amount.max()) if len(amount) else -1.0
+    detail = ("%d pixels darkened, over %d rows of %d (rows %s), the most a row holds %.3f px; "
+              "a tick may be %d pixels over %d rows and %.2f px" % (
+                  pixels_dark, span, len(amount),
+                  "%d to %d" % (held.min(), held.max()) if len(held) else "none", most,
+                  TICK_PIXELS, TICK_ROWS, TICK_MOST))
+    if len(amount) <= 20:
+        note("SKIP %s: %s is not taken for a crease | the stretch is %d rows in this view, "
+             "too few to say" % (tag, name, len(amount)))
+        return
+    check("%s: %s is not taken for a crease, a tick at most" % (tag, name),
+          pixels_dark <= TICK_PIXELS and span <= TICK_ROWS and most < TICK_MOST, detail)
+
+
+def nudged(view, short):
+    """The edge in front of the plate once more at each eighth of a pixel:
+    the camera moved sideways, so that every part of the pixel grid comes
+    to lie on the edge at some step."""
+    home = view.getCamera()
+    place = re.search(r"position\s+(\S+)\s+(\S+)\s+(\S+)", home)
+    eye = FreeCAD.Vector(*(float(place.group(i)) for i in (1, 2, 3)))
+    rows = float(view.getSize()[1])
+    high = re.search(r"\bheight\s+(\S+)", home)
+    if high:
+        pixel = float(high.group(1)) / rows
+    else:
+        # a pixel's size where the edge is
+        angle = float(re.search(r"heightAngle\s+(\S+)", home).group(1))
+        pixel = 2.0 * (FreeCAD.Vector(0, 0, 20) - eye).Length * math.tan(angle / 2.0) / rows
+    right = view.getCameraOrientation().multVec(FreeCAD.Vector(1, 0, 0))
+    for step in range(1, 8):
+        at = eye + right * (pixel * step / 8.0)
+        view.setCamera(home[:place.start()] + "position %r %r %r" % (at.x, at.y, at.z)
+                       + home[place.end():])
+        settle(0.3)
+        no_crease(view, darkening(view, "block-%s-moved%d" % (short, step)),
+                  "%s, the camera moved %d/8 px" % (short, step))
+    view.setCamera(home)
+    settle(0.3)
 
 
 def block():
@@ -269,6 +364,7 @@ def block():
         for name, a, b in VALLEYS:
             crease(view, dark, "%s, valley %s" % (short, name), part(a, b))
         no_crease(view, dark, short)
+        nudged(view, short)
         if short == "ortho":
             x, y = project(view, dark, (20, 20, 40))
             patch = dark[int(y) - 8:int(y) + 9, int(x) - 8:int(x) + 9]

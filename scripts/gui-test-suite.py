@@ -24,6 +24,13 @@ Two things keep that comparison about the profile and not the rig:
   its BaseApp/LogLevels group taken out, as the test profile has none, so a
   profile logging at a higher level does not count as new log lines.
 
+A test's registered ENVIRONMENT -- set_property(TEST <name> [APPEND] PROPERTY
+ENVIRONMENT ...) or set_tests_properties(<names> PROPERTIES ENVIRONMENT ...) in
+the same file, what ctest gives it on Linux -- is given to its run here too
+(registered_env below says which entries, and who wins over the caller). The
+suite starts by listing every test that has one, and names any entry it cannot
+apply; each test's line after its verdict says what it was given.
+
 A run already in --out with its verdict is not run again (--again to redo):
 a suite of hours can be stopped and picked up.
 
@@ -60,11 +67,15 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STALE_VIEWER = runpy.run_path(os.path.join(REPO, "scripts", "wasm-viewer-source.py"))["STALE"]
 
 
+def cmake_text(cmake):
+    """tests/gui/CMakeLists.txt with its comments taken out"""
+    with open(cmake, encoding="utf-8") as f:
+        return re.sub(r"#[^\n]*", "", f.read())
+
+
 def registered(cmake):
     """(name, script, timeout) of each fc_add_gui_test, in the file's order"""
-    with open(cmake, encoding="utf-8") as f:
-        text = f.read()
-    text = re.sub(r"#[^\n]*", "", text)
+    text = cmake_text(cmake)
     tests = []
     for m in re.finditer(r"fc_add_gui_test\(\s*(\S+)\s+(\S+)([^)]*)\)", text):
         name, script, rest = m.groups()
@@ -75,6 +86,98 @@ def registered(cmake):
     return tests
 
 
+# A test's registered ENVIRONMENT is its own condition: ctest gives it on Linux,
+# and until 2026-12-01 this suite read only fc_add_gui_test and ran without it --
+# GuiSketchHiDpiSizes got no QT_SCALE_FACTOR and failed its precondition, the GL
+# sketch label tests ran on the default renderer, GuiTaskPanelKeptSheetView ran
+# its default kind and GuiTitleBarKeepsItsRoom never had its seed profile.
+#
+# Who wins, key by key:
+# - the registration over the caller's environment: a key a test registers is
+#   the condition it is about (a caller's QT_SCALE_FACTOR=1 must not make the
+#   HiDpi test vacuous);
+# - the suite over the registration for the keys it sets itself (SUITE_KEYS);
+#   FC_BUILD=${CMAKE_BINARY_DIR}, in every registration, is the suite's --build
+#   or gui-test.cmd's default build anyway;
+# - never from a registration: the keys that point a run at a profile other
+#   than its own made home (PROFILE_KEYS). The suite clears them for every
+#   normal run to keep the real profile out of reach, and that stands. A seed
+#   (GT_SEED_CFG) is applied: it is a file copied INTO the test's own home, and
+#   gui-test.cmd fails a run whose seed is not there.
+# An entry not applied for any other reason -- a variable other than KNOWN, a
+# generator expression, one of those keys -- is named at the start of the run.
+# LD_PRELOAD alone is left out without a word: a Linux loader variable, and the
+# tests that need it say SKIP here.
+SUITE_KEYS = {"GT_CHECKS", "FC_PYTHON", "GT_DESKTOP_NAME", "FC_RUNNER", "FC_BUILD"}
+PROFILE_KEYS = {"GT_CLONE", "GT_NO_PROFILE", "GT_ADDONS", "GT_EXPECT_OLD", "FREECAD_USER_HOME"}
+
+
+def cmake_args(body):
+    """The arguments of a CMake command's body, quoted ones unquoted"""
+    return [m.group(1) if m.group(1) is not None else m.group(2)
+            for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|([^\s"]+)', body)]
+
+
+def registered_env(text, build):
+    """({test: [(key, value)]}, [(test, entry, why not applied)]) from the
+    ENVIRONMENT properties in `text` (cmake_text), `build` standing for
+    ${CMAKE_BINARY_DIR}"""
+    found = {}
+    # a body runs to the first ")" outside a quoted argument
+    body = r'((?:"(?:[^"\\]|\\.)*"|[^")])*)\)'
+    for m in re.finditer(r"set_property\s*\(\s*TEST\s+" + body, text):
+        a = cmake_args(m.group(1))
+        if "PROPERTY" not in a or a[a.index("PROPERTY") + 1:a.index("PROPERTY") + 2] != [
+                "ENVIRONMENT"]:
+            continue
+        i = a.index("PROPERTY")
+        for name in a[:i]:
+            if name not in ("APPEND", "APPEND_STRING"):
+                found.setdefault(name, []).extend(a[i + 2:])
+    for m in re.finditer(r"set_tests_properties\s*\(" + body, text):
+        a = cmake_args(m.group(1))
+        if "PROPERTIES" not in a:
+            continue
+        i = a.index("PROPERTIES")
+        pairs = a[i + 1:]
+        for k in range(0, len(pairs) - 1, 2):
+            if pairs[k] == "ENVIRONMENT":
+                for name in a[:i]:
+                    found.setdefault(name, []).append(pairs[k + 1])
+    known = {
+        "CMAKE_CURRENT_SOURCE_DIR": os.path.join(REPO, "tests", "gui"),
+        "CMAKE_SOURCE_DIR": REPO,
+        "CMAKE_BINARY_DIR": build,
+    }
+    env, dropped = {}, []
+    for name, values in found.items():
+        for value in values:
+            for entry in value.split(";"):
+                key, _, val = entry.partition("=")
+                if not key or key == "LD_PRELOAD":
+                    continue
+                if key == "FC_BUILD":
+                    continue
+                why = None
+                unknown = [v for v in re.findall(r"\$\{(\w+)\}", val) if v not in known]
+                if "$<" in val:
+                    why = "a generator expression"
+                elif unknown:
+                    why = "${%s} is not known here" % unknown[0]
+                elif key in PROFILE_KEYS:
+                    why = "a key that points a run at another profile"
+                elif key in SUITE_KEYS:
+                    why = "a key the suite sets itself"
+                if why:
+                    dropped.append((name, entry, why))
+                    continue
+                if "${" in val:
+                    val = os.path.normpath(
+                        re.sub(r"\$\{(\w+)\}", lambda v: known[v.group(1)], val))
+                env.setdefault(name, []).append((key, val))
+    return env, dropped
+
+
 def read(path):
     if not os.path.exists(path):
         return []
@@ -82,7 +185,7 @@ def read(path):
         return [line.rstrip("\r\n") for line in f]
 
 
-def run_one(args, name, script, timeout, mode, desktop):
+def run_one(args, name, script, timeout, mode, desktop, test_env=()):
     out = os.path.join(args.out, mode, name)
     verdict_file = os.path.join(out, "suite-verdict.txt")
     if os.path.exists(verdict_file) and not args.again:
@@ -103,6 +206,9 @@ def run_one(args, name, script, timeout, mode, desktop):
         env["GT_CLONE"] = args.clone
         if args.addons:
             env["GT_ADDONS"] = args.addons
+    # the test's registered environment, after the clears above and over the
+    # caller's (registered_env: none of its keys is one cleared for the profile)
+    env.update(dict(test_env))
     os.makedirs(os.path.dirname(out), exist_ok=True)
     started = time.time()
     try:
@@ -128,6 +234,7 @@ def run_one(args, name, script, timeout, mode, desktop):
         # the browser tests' one line for a viewer the tree has moved past
         # (scripts/wasm-viewer-source.py): counted apart from real failures
         "stale_viewer": any(l.startswith(STALE_VIEWER) for l in fails),
+        "env": ["%s=%s" % kv for kv in test_env],
     }
     os.makedirs(out, exist_ok=True)
     with open(verdict_file, "w", encoding="utf-8") as f:
@@ -292,9 +399,28 @@ def main():
     # patterns separated by "+" or ",": cmd takes a "|" for a pipe, and a
     # comma for the end of an argument
     patterns = [p for p in re.split(r"[+,]", args.filter) if p] or [""]
-    tests = [t for t in registered(os.path.join(REPO, "tests", "gui", "CMakeLists.txt"))
+    cmake = os.path.join(REPO, "tests", "gui", "CMakeLists.txt")
+    every = registered(cmake)
+    tests = [t for t in every
              if any(re.search(p, t[0]) for p in patterns)
              and os.path.exists(os.path.join(REPO, "tests", "gui", t[1]))]
+    # The registered environments, listed in full at the start whatever the
+    # filter: a set_property added to the file shows up here on its next run.
+    build = args.build or os.environ.get("FC_BUILD") or os.path.join(
+        REPO, "build", "win-relwithdebinfo-801")
+    names = {t[0] for t in every}
+    test_envs, dropped = registered_env(cmake_text(cmake), build)
+    test_envs = {n: kv for n, kv in test_envs.items() if n in names}
+    in_run = {t[0] for t in tests}
+    print("registered environment: %d of %d tests, %d of them in this run (a key a test"
+          " registers wins over the caller's; the profile keys are never taken from it)" % (
+              len(test_envs), len(every), len(in_run & set(test_envs))), flush=True)
+    for n, kv in sorted(test_envs.items()):
+        print("  %s%s: %s" % (n, "" if n in in_run else " (not in this run)",
+                              " ".join("%s=%s" % e for e in kv)), flush=True)
+    for n, entry, why in dropped:
+        if n in names:
+            print("  NOT APPLIED %s: %s -- %s" % (n, entry, why), flush=True)
     os.makedirs(args.out, exist_ok=True)
     if "clone" in modes:
         # One copy taken at the start, and every clone run made from it: the
@@ -327,7 +453,7 @@ def main():
             with lock:
                 desktop = free.pop()
             try:
-                run_one(args, name, script, timeout, mode, desktop)
+                run_one(args, name, script, timeout, mode, desktop, test_envs.get(name, ()))
             finally:
                 with lock:
                     free.append(desktop)
@@ -337,6 +463,9 @@ def main():
                         done[0], len(work), mode, name,
                         "PASS" if v and v["passed"] else
                         "SKIP" if v and v.get("skipped") else "FAIL"), flush=True)
+                    if v and v.get("env"):
+                        print("          with its registered environment: %s"
+                              % " ".join(v["env"]), flush=True)
 
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
             list(pool.map(job, work))

@@ -6,6 +6,7 @@ from FluidTests.TestStudy import (
     TestInlets,
     TestSteady,
     TestHeat,
+    TestBuoyancy,
     TestFreeStream,
     TestStudy,
     TestResults,
@@ -17,6 +18,7 @@ from FluidTests.TestOpenFoam import (
     TestOpenFoamSphere,
     TestOpenFoamDamBreak,
     TestOpenFoamHeatedPipe,
+    TestOpenFoamHeatedSquare,
     TestOpenFoamPipe,
     TestOpenFoamShedding,
     TestOpenFoamStep,
@@ -67,10 +69,12 @@ True if TestInlets else False
 True if TestSplishJet else False
 True if TestSteady else False
 True if TestHeat else False
+True if TestBuoyancy else False
 True if TestFreeStream else False
 True if TestSplishMechanism else False
 True if TestOpenFoamPipe else False
 True if TestOpenFoamHeatedPipe else False
+True if TestOpenFoamHeatedSquare else False
 True if TestOpenFoamStep else False
 True if TestOpenFoamShedding else False
 True if TestOpenFoamCavity else False

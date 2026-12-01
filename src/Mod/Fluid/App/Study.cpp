@@ -627,6 +627,17 @@ Study::Study()
     ADD_PROPERTY_TYPE(SpecificHeat, (4182.0e6), "Study", App::Prop_None,
                       "The heat a kilogram of the fluid takes to warm by a kelvin. Water's "
                       "at 20 C");
+    ADD_PROPERTY_TYPE(Buoyancy, (false), "Study", App::Prop_None,
+                      "Of a study that follows the fluid's heat: its warmth changes its "
+                      "weight -- warmer than it starts it is lighter and rises against "
+                      "Gravity, cooler it sinks -- and so the flow");
+    ADD_PROPERTY_TYPE(Expansion, (2.07e-4), "Study", App::Prop_None,
+                      "The share of its volume a kelvin swells the fluid by. Water's at 20 C");
+    ADD_PROPERTY_TYPE(Density, (998.2e-9), "Study", App::Prop_None,
+                      "The fluid's density, of a study with neither an inlet nor a moving "
+                      "wall to say it: one whose fluid is moved by its warmth alone");
+    ADD_PROPERTY_TYPE(Viscosity, (1.002e-6), "Study", App::Prop_None,
+                      "The fluid's dynamic viscosity, of such a study");
     ADD_PROPERTY_TYPE(Gravity, (Base::Vector3d(0.0, 0.0, -9806.65)), "Study", App::Prop_None,
                       "Gravity, in the document's coordinates, mm/s^2");
     ADD_PROPERTY_TYPE(Resolution, (0.0), "Study", App::Prop_None,
@@ -792,6 +803,8 @@ Solver::Model Study::buildModel() const
     const int movingMark = 1 << 21;
     const int heatedMark = 1 << 22;
     model.heat = steady && Heat.getValue();
+    model.buoyancy = model.heat && Buoyancy.getValue();
+    model.filling = {Density.getValue() * 1.0e9, Viscosity.getValue() * 1.0e3};
     model.temperature = Temperature.getValue();
     Base::BoundBox3d space;
     double smallest = 0.0;
@@ -1209,7 +1222,13 @@ Solver::Model Study::buildModel() const
     }
     if (steady) {
         if (inlets.empty() && moving.empty()) {
-            THROWM(Base::ValueError, "a steady flow needs an inlet or a moving wall");
+            if (!model.buoyancy) {
+                THROWM(Base::ValueError, "a steady flow needs an inlet or a moving wall");
+            }
+            // or its warmth, which a wall has to give it
+            if (heated.empty()) {
+                THROWM(Base::ValueError, "a fluid moved by its warmth alone needs a heated wall");
+            }
         }
         if (!inlets.empty() && outlets.empty()) {
             THROWM(Base::ValueError, "a steady flow with an inlet needs an outlet");
@@ -1276,6 +1295,8 @@ Solver::Model Study::buildModel() const
         // and the space each moving wall's face is of: with no opening, the
         // first one's is the fluid's
         std::vector<int> movedIn(moving.size(), -1);
+        // and the space each heated wall has a face of: the first it is found in
+        std::vector<int> heatedIn(heated.size(), -1);
         // The faces the fluid slides along, each where it stands
         std::vector<TopoDS_Shape> slid;
         {
@@ -1403,6 +1424,9 @@ Solver::Model Study::buildModel() const
                                      ++t) {
                                     surfaces[i].patches[t] = heatedMark + static_cast<int>(k);
                                 }
+                                if (heatedIn[k] < 0) {
+                                    heatedIn[k] = static_cast<int>(i);
+                                }
                                 isHeated = true;
                                 break;
                             }
@@ -1463,7 +1487,26 @@ Solver::Model Study::buildModel() const
                                   << "'s face is of another space than the fluid's");
                 }
             }
-            const auto which = static_cast<std::size_t>(crossed.empty() ? movedIn[0] : spaceOf[0]);
+            // The fluid's space: the one its openings are onto, or its
+            // moving walls are of -- or, of a fluid moved by its warmth
+            // alone, the first heated wall's
+            int found = -1;
+            if (!crossed.empty()) {
+                found = spaceOf[0];
+            }
+            else if (!moving.empty()) {
+                found = movedIn[0];
+            }
+            else {
+                for (std::size_t k = 0; k < heated.size() && found < 0; ++k) {
+                    found = heatedIn[k];
+                }
+                if (found < 0) {
+                    THROWM(Base::ValueError,
+                           "no heated wall has a face of a closed space inside the walls");
+                }
+            }
+            const auto which = static_cast<std::size_t>(found);
             model.domain = std::move(surfaces[which]);
             // The spaces the fluid is not in may be smaller: once they are
             // out, the pieces are as fine as the fluid's own space asks
@@ -1728,6 +1771,17 @@ Solver::Model Study::buildModel() const
             wall.material.conductivity = conductivity;
             wall.material.specificHeat = specificHeat;
         }
+        model.filling.conductivity = conductivity;
+        model.filling.specificHeat = specificHeat;
+        // 1/K as the document has it
+        const double expansion = Expansion.getValue();
+        for (auto& inlet : model.inlets) {
+            inlet.material.expansion = expansion;
+        }
+        for (auto& wall : model.movingWalls) {
+            wall.material.expansion = expansion;
+        }
+        model.filling.expansion = expansion;
     }
     return model;
 }
@@ -1756,7 +1810,8 @@ Solver::Status Study::start(std::string& why)
     }
     auto run = std::make_unique<Run>();
     run->model = buildModel();
-    if (run->model.fluids.empty() && run->model.inlets.empty() && run->model.movingWalls.empty()) {
+    if (run->model.fluids.empty() && run->model.inlets.empty() && run->model.movingWalls.empty()
+        && !run->model.buoyancy) {
         why = "the study has no fluid";
         Status.setValue(why);
         return Solver::Status::Empty;
@@ -1881,6 +1936,9 @@ Solver::Status Study::start(std::string& why)
         for (const auto& outlet : run->model.outlets) {
             run->index.openings.push_back({outlet.source, true});
         }
+    }
+    for (const auto& wall : run->model.heatedWalls) {
+        run->index.heatedWalls.push_back(wall.source);
     }
     run->index.signature = Solver::signature(run->model);
     run->index.spacing = run->model.resolution * 1000.0;

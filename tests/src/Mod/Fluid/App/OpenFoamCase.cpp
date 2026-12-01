@@ -474,6 +474,7 @@ TEST(OpenFoamCase, theFluidsHeat)
     EXPECT_TRUE(has(made.files["system/controlDict"], "fields (p U);"));
     EXPECT_EQ(made.files.count("0/T"), 0U);
     EXPECT_FALSE(has(made.files["system/controlDict"], "scalarTransport"));
+    EXPECT_FALSE(has(made.files["system/controlDict"], "warmthSlope"));
     EXPECT_FALSE(has(made.files["system/fvSchemes"], "div(phi,T)"));
     // and a heated wall or a temperature asked of it is refused
     Model bad = model;
@@ -522,6 +523,20 @@ TEST(OpenFoamCase, theFluidsHeat)
         EXPECT_TRUE(has(control, std::string("    ") + name + "\n")) << name;
     }
     EXPECT_TRUE(has(control, "operation weightedAverage;\n        weightField phi;"));
+    // what each heated wall gives: the temperature's slope, kept as a
+    // field after the heat is solved, summed over the wall's faces
+    EXPECT_TRUE(has(control,
+                    "    warmthSlope\n    {\n        type grad;\n"
+                    "        libs (fieldFunctionObjects);\n        field T;\n"
+                    "        result warmthSlope;"));
+    EXPECT_LT(control.find("    heat\n"), control.find("    warmthSlope\n"));
+    for (const char* name : {"heated0H", "heated1H"}) {
+        EXPECT_LT(control.find("    warmthSlope\n"), control.find(std::string("    ") + name + "\n"))
+            << name;
+    }
+    EXPECT_TRUE(has(control,
+                    "fields (warmthSlope);\n        operation areaNormalIntegrate;\n"
+                    "        regionType patch;\n        name heated1;"));
     EXPECT_TRUE(has(made.files["system/fvSchemes"],
                     "div(phi,T) bounded Gauss limitedLinear 1;"));
     EXPECT_TRUE(has(made.files["system/fvSolution"],
@@ -559,6 +574,114 @@ TEST(OpenFoamCase, theFluidsHeat)
     bad.domain.patches[2] = bad.domain.patches[3] = 0;
     EXPECT_FALSE(makeCase(bad, {}, made, why));
     EXPECT_TRUE(has(why, "touches nothing of the heated wall's faces: Giving")) << why;
+}
+
+TEST(OpenFoamCase, aFluidMovedByItsWarmth)
+{
+    // sec 14.30: warmer than it starts the fluid is lighter and rises
+    Model model = ductModel();
+    model.heat = true;
+    model.temperature = 300.0;
+    model.inlets[0].temperature = 305.0;
+    model.inlets[0].material.conductivity = 0.5;
+    model.inlets[0].material.specificHeat = 4000.0;
+    model.inlets[0].material.expansion = 2.5e-4;
+    model.heatedWalls.push_back({"Held", {}, HeatBy::Temperature, 310.0, 0.0});
+    model.domain.patches[0] = model.domain.patches[1] = heatedPatch(model, 0);
+    Case made;
+    std::string why;
+    // its weight left alone: the solver and the pressure as they were
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_EQ(solverName(model), "simpleFoam");
+    EXPECT_STREQ(pressureName(model), "p");
+    EXPECT_EQ(made.files.count("constant/g"), 0U);
+    EXPECT_FALSE(has(made.files["constant/transportProperties"], "beta"));
+
+    model.buoyancy = true;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_EQ(solverName(model), "buoyantBoussinesqSimpleFoam");
+    EXPECT_STREQ(pressureName(model), "p_rgh");
+    EXPECT_EQ(made.steps.back().name, "buoyantBoussinesqSimpleFoam");
+    const std::string& control = made.files["system/controlDict"];
+    EXPECT_TRUE(has(control, "application buoyantBoussinesqSimpleFoam;"));
+    // the solver follows the heat itself; what is kept is of its pressure,
+    // the one less the fluid's weight
+    EXPECT_FALSE(has(control, "scalarTransport"));
+    EXPECT_TRUE(has(control, "fields (p_rgh T);\n        interpolationScheme cellPoint;"));
+    EXPECT_TRUE(has(control, "interpolationScheme cell;\n        fields (p_rgh T U);"));
+    EXPECT_TRUE(has(control, "fields (p_rgh);\n        operation areaAverage;"));
+    EXPECT_TRUE(has(control, "    warmthSlope\n"));
+    // lighter by its expansion a kelvin over what it starts at; the
+    // Prandtl number here 0.1 / 0.5 * 4000
+    const std::string& fluid = made.files["constant/transportProperties"];
+    EXPECT_TRUE(has(fluid, "beta 0.00025;\nTRef 300;\nPr 800;\nPrt 0.85;")) << fluid;
+    EXPECT_TRUE(has(made.files["constant/g"], "value (0 0 -9.80665);"));
+    // the pressure's slope at a face left to the flow holds the weight there
+    const std::string& pressure = made.files["0/p_rgh"];
+    EXPECT_TRUE(has(pressure, "inlet0 { type fixedFluxPressure; rho rhok; value uniform 0; }"));
+    EXPECT_TRUE(has(pressure, "outlet0 { type fixedValue; value uniform "));
+    EXPECT_TRUE(has(pressure, "\".*\" { type fixedFluxPressure; rho rhok; value uniform 0; }"));
+    EXPECT_TRUE(has(made.files["0/p"], "\".*\" { type calculated; value uniform 0; }"));
+    EXPECT_TRUE(has(made.files["0/alphat"], "dimensions [0 2 -1 0 0 0 0];"));
+    EXPECT_TRUE(has(made.files["0/T"], "heated0 { type fixedValue; value uniform 310; }"));
+    const std::string& solution = made.files["system/fvSolution"];
+    EXPECT_TRUE(has(solution, "p_rgh { solver GAMG;"));
+    EXPECT_TRUE(has(solution, "residualControl { U 1e-07; p_rgh 1e-06; T 1e-07; }")) << solution;
+    EXPECT_TRUE(has(solution, "fields { p_rgh 0.7; } equations { U 0.3; T 0.7; }"));
+    EXPECT_FALSE(has(solution, "consistent"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,T) bounded Gauss limitedLinear 1;"));
+    EXPECT_EQ(residualMarks(model).fields, (std::vector<std::string> {"U", "p_rgh", "T"}));
+
+    // with neither an inlet nor a moving wall the heated wall moves the
+    // fluid, which is the model's own; the pressure held at a point
+    Model closed = model;
+    closed.inlets.clear();
+    closed.outlets.clear();
+    for (auto& patch : closed.domain.patches) {
+        patch = patch == heatedPatch(model, 0) ? heatedPatch(closed, 0) : 0;
+    }
+    closed.filling = {1.2, 1.8e-5, 0.0255, 1005.0, 3.3e-3};
+    ASSERT_TRUE(makeCase(closed, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["constant/transportProperties"], "nu 1.5e-05;\nbeta 0.0033;"));
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "pRefPoint"));
+    Model bad = closed;
+    bad.heatedWalls.clear();
+    for (auto& patch : bad.domain.patches) {
+        patch = 0;
+    }
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "moved by its warmth alone needs a heated wall")) << why;
+    bad = closed;
+    bad.buoyancy = false;
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "needs an inlet or a moving wall")) << why;
+
+    // through time
+    Model timed = closed;
+    timed.analysis = Analysis::Unsteady;
+    timed.timeEnd = 4.0;
+    timed.outputInterval = 0.25;
+    ASSERT_TRUE(makeCase(timed, {}, made, why)) << why;
+    EXPECT_EQ(made.steps.back().name, "buoyantBoussinesqPimpleFoam");
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "p_rghFinal { $p_rgh; relTol 0; }"));
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "\"(U|UFinal|T|TFinal)\""));
+
+    // what it cannot be
+    bad = model;
+    bad.heat = false;
+    bad.heatedWalls.clear();
+    bad.domain.patches[0] = bad.domain.patches[1] = 0;
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "only where its heat is followed")) << why;
+    bad = model;
+    bad.gravity = {0.0, 0.0, 0.0};
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "without gravity")) << why;
+    bad = model;
+    bad.inlets[0].by = InletBy::Pressure;
+    bad.inlets[0].pressure = 100.0;
+    EXPECT_FALSE(makeCase(bad, {}, made, why));
+    EXPECT_TRUE(has(why, "held at a pressure")) << why;
 }
 
 TEST(OpenFoamCase, facesTheFluidSlidesAlong)

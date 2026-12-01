@@ -205,6 +205,8 @@ struct ArchiveWriter::Private
     // each opening's temperature a frame, and whether any had one
     std::vector<double> openingTemperatures;
     bool openingsWarm = false;
+    std::size_t heated = 0;  // the heated walls a frame, as the first has them
+    std::vector<double> wallHeats;
     std::vector<std::size_t> inside;  // the frames written with the fluid inside
     std::array<double, 3> wallUnits {};  // the last frame's that had them
     // the cells' centres as last written whole: a frame of the same is
@@ -333,6 +335,12 @@ void ArchiveWriter::frame(const Solver::Frame& frame)
     if (at == 0) {
         d->bodies = frame.bodies.size();
         d->openings = frame.openings.size();
+        d->heated = frame.wallHeats.size();
+    }
+    for (std::size_t k = 0; k < d->heated; ++k) {
+        d->wallHeats.push_back(k < frame.wallHeats.size()
+                                   ? frame.wallHeats[k]
+                                   : std::numeric_limits<double>::quiet_NaN());
     }
     for (std::size_t k = 0; k < d->openings; ++k) {
         const Solver::OpeningFlow opening =
@@ -469,6 +477,10 @@ void ArchiveWriter::close(ResultsIndex index)
     if (index.heat) {
         out["heat"] = true;
     }
+    index.heatedWalls.resize(d->heated);
+    if (d->heated > 0) {
+        out["heatedWalls"] = index.heatedWalls;
+    }
     index.openings.resize(d->openings);
     if (d->openings > 0) {
         json openings = json::array();
@@ -546,6 +558,14 @@ void ArchiveWriter::close(ResultsIndex index)
                      d->openingTemperatures.data(),
                      d->openingTemperatures.size() * sizeof(double));
         }
+    }
+    if (d->heated > 0) {
+        d->zip->putNextEntry("wallHeats.npy");
+        writeNpy(*d->zip,
+                 "<f8",
+                 {frames, d->heated},
+                 d->wallHeats.data(),
+                 d->wallHeats.size() * sizeof(double));
     }
     if (!d->residualFields.empty()) {
         d->zip->putNextEntry("residuals.npy");
@@ -706,6 +726,21 @@ ArchiveReader::ArchiveReader(const std::string& path)
                     THROWM(Base::RuntimeError,
                            "the fluid results' openings' temperatures do not match its frames");
                 }
+            }
+        }
+        if (index.contains("heatedWalls")) {
+            d->index.heatedWalls = index.at("heatedWalls").get<std::vector<std::string>>();
+        }
+        if (!d->index.heatedWalls.empty()) {
+            auto heatsIn = entry("wallHeats.npy");
+            if (!heatsIn) {
+                THROWM(Base::RuntimeError, "the fluid results have nothing of the heated walls");
+            }
+            d->index.wallHeats = readNpy<double>(*heatsIn, "<f8", shape);
+            if (d->index.wallHeats.size()
+                != d->index.times.size() * d->index.heatedWalls.size()) {
+                THROWM(Base::RuntimeError,
+                       "the fluid results' heated walls do not match its frames");
             }
         }
         if (auto residualsIn = entry("residuals.npy")) {

@@ -43,6 +43,8 @@
 //   openingTemperatures.npy  (frames, n)  float64, K: of a run that
 //                                 followed the fluid's heat, what the fluid
 //                                 crossing each opening had, mixed
+//   wallHeats.npy (frames, n)     float64, W: of such a run, what each
+//                                 heated wall gave the fluid
 //   openings.npy  (frames, n, 2)  float64: of a steady flow, at each frame
 //                                 each inlet's then each outlet's mean
 //                                 pressure, Pa, and what goes through it,
@@ -108,6 +110,10 @@ struct ResultsIndex
     // frames x openings, as openingTemperatures.npy; none of a run that
     // did not follow the fluid's heat
     std::vector<double> openingTemperatures;
+    // The heated walls, as the model names them, and what each gave the
+    // fluid at each frame, W: frames x walls, as wallHeats.npy
+    std::vector<std::string> heatedWalls;
+    std::vector<double> wallHeats;
     std::vector<std::size_t> inside;  // the frames that have the fluid inside
     // The frames whose points and triangles the file does not repeat: they
     // are those of the last frame before them that is not listed here.

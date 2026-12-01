@@ -45,6 +45,8 @@ struct Capabilities
     bool freeBodies = false;   // walls moved by the fluid
     bool drivenWalls = false;  // walls moved from outside as the run goes
     bool heat = false;
+    // and, of one whose heat it follows, let its warmth change its weight
+    bool buoyancy = false;
     bool steady = false;
     bool unsteady = false;  // one fluid filling its space, through time
     bool repeatable = false;  // the same model gives the same frames, bit for bit
@@ -86,6 +88,9 @@ struct Frame
     std::vector<double> values;
     // Of a steady flow: each inlet of the model, then each outlet.
     std::vector<OpeningFlow> openings;
+    // Of a run that follows the fluid's heat: what each heated wall of the
+    // model gives the fluid, W -- under 0 where it takes heat from it.
+    std::vector<double> wallHeats;
     // Fields, of the frames that have it -- a steady flow's last: the fluid
     // inside, at the centre of each cell of the solver's, its velocity
     // there, m/s, and its pressure, Pa, over the surroundings'.

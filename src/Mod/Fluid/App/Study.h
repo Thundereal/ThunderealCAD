@@ -64,6 +64,16 @@ public:
     App::PropertyTemperature Temperature;
     App::PropertyThermalConductivity Conductivity;
     App::PropertySpecificHeat SpecificHeat;
+    /// Of a study that follows the fluid's heat: whether its warmth changes
+    /// its weight -- warm fluid rises against Gravity, cool sinks
+    /// (docs/FluidSimulation.md sec 14.30) -- and the share of its volume
+    /// a kelvin swells it by
+    App::PropertyBool Buoyancy;
+    App::PropertyVolumetricThermalExpansionCoefficient Expansion;
+    /// The fluid's, of a study with neither an inlet nor a moving wall to
+    /// say them: one whose fluid is moved by its warmth alone
+    App::PropertyDensity Density;
+    App::PropertyDynamicViscosity Viscosity;
     /// Gravity, in the document's coordinates, mm/s^2
     App::PropertyVector Gravity;
     /// The size of what is to be resolved: a particle backend's spacing, a

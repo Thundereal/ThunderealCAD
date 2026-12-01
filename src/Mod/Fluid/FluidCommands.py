@@ -970,6 +970,22 @@ class TaskFluidStudy:
         self.startsAt.setToolTip(translate("Fluid", "The temperature the fluid has at the start."))
         self.startsAt.setValue(study.Temperature.Value)
         settings.addRow(translate("Fluid", "Starts at"), self.startsAt)
+        self.buoyancy = QtWidgets.QCheckBox(translate("Fluid", "Warm fluid rises"))
+        self.buoyancy.setObjectName("FluidBuoyancy")
+        self.buoyancy.setToolTip(
+            translate(
+                "Fluid",
+                "The fluid's warmth changes its weight: warmer than it starts it is "
+                "lighter and rises against gravity, cooler it sinks, and the flow "
+                "is moved by that. Its density is taken the same in all else, which "
+                "holds while the temperatures are a small share of what would "
+                "swell it by its own volume. How much a kelvin swells it is the "
+                "study's Expansion; with neither an inlet nor a moving wall its "
+                "density and viscosity are the study's too.",
+            )
+        )
+        self.buoyancy.setChecked(study.Buoyancy)
+        settings.addRow(self.buoyancy)
         self.heat.toggled.connect(self.showKind)
         self.iterations = QtWidgets.QSpinBox()
         self.iterations.setRange(1, 1000000)
@@ -1239,6 +1255,7 @@ class TaskFluidStudy:
         self.settings.setRowVisible(self.timeMost, not steady and not free)
         self.settings.setRowVisible(self.heat, not free)
         self.settings.setRowVisible(self.startsAt, not free and self.heat.isChecked())
+        self.settings.setRowVisible(self.buoyancy, not free and self.heat.isChecked())
         self.settings.setRowVisible(self.mechanism, free and self.mechanism.count() > 1)
         self.settings.setRowVisible(self.iterations, steady)
         self.settings.setRowVisible(self.turbulence, steady)
@@ -1312,6 +1329,8 @@ class TaskFluidStudy:
             study.Heat = self.heat.isChecked()
         if abs(study.Temperature.Value - self.startsAt.value()) > 1e-9:
             study.Temperature = self.startsAt.value()
+        if study.Buoyancy != self.buoyancy.isChecked():
+            study.Buoyancy = self.buoyancy.isChecked()
         name = self.mechanism.currentData()
         chosen = study.Document.getObject(name) if name else None
         if chosen is not None or study.Mechanism is not None:
@@ -1530,6 +1549,8 @@ class TaskFluidStudy:
                 self.frames.openingsAt(index), self.frames.openingsWarmth(index)
             )
         ]
+        # a heated wall: what it gives the fluid
+        rows += [(label, "{:.6g} W".format(heat)) for label, heat in self.frames.wallsHeat(index)]
         self.table.setRowCount(len(rows))
         for row, (label, text) in enumerate(rows):
             self.table.setItem(row, 0, QtWidgets.QTableWidgetItem(label))

@@ -142,6 +142,19 @@ FluidExport std::string openingName(const Model& model, std::size_t opening);
 FluidExport bool goesOn(const Model& model);
 inline constexpr const char* stopFile = "stopNow";
 
+// The field a case that follows heat with heated walls keeps the
+// temperature's slope in, K/m; what heated wall k gives the fluid is
+// written under postProcessing/heated<k>H as that slope summed over the
+// wall's faces, K m: by the fluid's conductivity, W.
+inline constexpr const char* slopeName = "warmthSlope";
+
+// The solver a flow of a fluid that fills its space is run by, which is
+// its log's name too (log.<name>), and the field it has the pressure in:
+// of a fluid whose warmth changes its weight, the pressure less the
+// weight of the fluid as warm as it is above the place.
+FluidExport std::string solverName(const Model& model);
+FluidExport const char* pressureName(const Model& model);
+
 // The patches of a filled space's case whose pressure is written on the
 // faces, in the case's order: the walls no force is asked of when the
 // fluid touches any of them, the openings, what the fluid slides along,

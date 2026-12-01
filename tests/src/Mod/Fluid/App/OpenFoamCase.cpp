@@ -1196,6 +1196,39 @@ TEST(OpenFoamCase, theForceOnAPartOfAFilledSpace)
                     "        CofR (0 0 0);\n        log no;\n    }\n"));
     EXPECT_TRUE(has(control, "        patches (forced1);\n"));
     EXPECT_FALSE(has(control, "force2"));
+    // A torque is asked of a wall as a force is (sec 14.35), and a moving
+    // face that is of the wall is summed with the wall's own patch
+    Model turned = model;
+    turned.monitors.back().kind = MonitorKind::Torque;
+    EXPECT_EQ(forcedWalls(turned), (std::vector<int> {1, 0}));
+    MovingWall face;
+    face.source = "Face";
+    face.velocity = {0.1, 0.0, 0.0};
+    face.wall = 0;
+    turned.movingWalls.push_back(face);
+    // the duct's sides (y 0, y 0.01) the moving face's
+    turned.domain.patches[4] = turned.domain.patches[5] = movingPatch(turned, 0);
+    Case summed;
+    ASSERT_TRUE(makeCase(turned, {}, summed, why)) << why;
+    EXPECT_TRUE(has(summed.files["system/controlDict"], "        patches (forced0);\n"));
+    EXPECT_TRUE(has(summed.files["system/controlDict"], "        patches (forced1 moving0);\n"))
+        << summed.files["system/controlDict"];
+    // a wall the fluid touches by its moving face alone has no patch of
+    // its own, and its force is over that face
+    turned.domain.patches[0] = turned.domain.patches[1] = movingPatch(turned, 0);
+    ASSERT_TRUE(makeCase(turned, {}, summed, why)) << why;
+    EXPECT_TRUE(has(summed.files["system/controlDict"], "        patches (moving0);\n"))
+        << summed.files["system/controlDict"];
+    EXPECT_EQ(summed.files.count("constant/triSurface/forced1.stl"), 0U);
+    EXPECT_FALSE(has(summed.files["system/snappyHexMeshDict"], "forced1"));
+    EXPECT_EQ(skinPatches(turned),
+              (std::vector<std::string> {"wall", "inlet0", "outlet0", "forced0", "moving0"}));
+    EXPECT_EQ(summed.forces, (std::vector<std::string> {"force0", "force1"}));
+    // with no moving face of it, a wall the fluid touches nothing of is refused
+    turned.movingWalls[0].wall = -1;
+    EXPECT_FALSE(makeCase(turned, {}, summed, why));
+    EXPECT_TRUE(has(why, "touches nothing of the part a force is asked on")) << why;
+
     // of a fluid whose warmth changes its weight, by its pressure over
     // the still surroundings' (sec 14.33)
     Model warm = model;
@@ -1280,6 +1313,20 @@ TEST(OpenFoamCase, theForcesReadBack)
     EXPECT_NEAR(forceAlong(rows[1], {0.0, 0.6, 0.8}), -0.48 + 1.92, 1e-12);
     // a row cut short
     EXPECT_TRUE(std::isnan(forceAlong({1.0, 0.3, -0.4}, {1.0, 0.0, 0.0})));
+
+    // The torque about a line (sec 14.35): the moment table's row is about
+    // the origin. A force of 2 N along y at (3, 0, 0) m: 6 N m about z
+    // through the origin, and none about z through where it pushes
+    const std::vector<double> force {1.0, 0.0, 2.0, 0.0};
+    const std::vector<double> moment {1.0, 0.0, 0.0, 6.0};
+    EXPECT_NEAR(torqueAbout(force, moment, {0.0, 0.0, 0.0}, {0.0, 0.0, 1.0}), 6.0, 1e-12);
+    EXPECT_NEAR(torqueAbout(force, moment, {3.0, 0.0, 0.0}, {0.0, 0.0, 1.0}), 0.0, 1e-12);
+    EXPECT_NEAR(torqueAbout(force, moment, {1.0, 5.0, 7.0}, {0.0, 0.0, 1.0}), 4.0, 1e-12);
+    EXPECT_NEAR(torqueAbout(force, moment, {1.0, 5.0, 7.0}, {0.0, 0.0, -1.0}), -4.0, 1e-12);
+    // about x through (0, 0, 7): the force along y, 7 m under it, turns
+    // about x by -7 x 2 less than about the origin
+    EXPECT_NEAR(torqueAbout(force, moment, {0.0, 0.0, 7.0}, {1.0, 0.0, 0.0}), 14.0, 1e-12);
+    EXPECT_TRUE(std::isnan(torqueAbout({1.0, 0.0}, moment, {0.0, 0.0, 0.0}, {0.0, 0.0, 1.0})));
 }
 
 TEST(OpenFoamCase, whatCannotBeASteadyFlow)

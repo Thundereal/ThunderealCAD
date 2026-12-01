@@ -4034,6 +4034,67 @@ turning wall cannot be; 2 s). Before the change a round face was
 refused as not flat. After: Fluid_tests_run 82, TestOpenFoamCouette 2,
 TestOpenFoamCavity 2.
 
-Open: the torque monitor next, checked on this case against
-4 pi viscosity rate R1^2 R2^2 / (R2^2 - R1^2) a length; then the
-rotating region.
+Open: the torque monitor (sec 14.35); then the rotating region.
+
+### 14.35 F4: the torque on a part (2026-12-01)
+
+A fifth kind of monitor, `Torque`: the fluid's torque on a wall of the
+study about the line through `Point` along `Direction`, right-handed,
+in N m. Of a fluid that fills its space; of a free surface it is
+refused.
+
+- **In the study**: `Fluid::Monitor.Kind` gains `Torque`, with `Part`,
+  `Direction` (the axis) and `Point` (a point of it, mm).
+  `FluidPlayback.addTorqueMonitor(study, part, axis, point=None)`. No
+  command of its own: the Force Monitor command's monitor is made one
+  by its `Kind`.
+- **In the model**: `MonitorKind::Torque` (after the others, so the
+  kinds kept in files stay what they were); `Solver::ofAWall(kind)` is
+  true of a force and of a torque, and `forcedWalls` takes both. A
+  torque has no coefficient.
+- **Read** from the `moment.dat` the force function object writes
+  beside `force.dat`, which is about the origin:
+  `OpenFoam::torqueAbout(force, moment, point, direction)` takes
+  point x force from it. Read only when a torque is asked.
+- **A wall's moving faces are of its force now.** A moving face (sec
+  14.16, 14.34) has a patch of its own, and a force asked of its wall
+  was summed over the wall's other faces only -- the drag on the
+  moving face left out, unsaid. `Solver::MovingWall::wall` says which
+  wall the face is of, and the force function object sums over the
+  wall's patch and those faces'. A wall the fluid touches by its
+  moving faces alone (the shaft here) has no patch of its own, where
+  before the study refused it as a part the fluid touches nothing of.
+
+**Measured** on sec 14.34's shaft and bore, against the closed form
+4 pi viscosity rate R1^2 R2^2 / (R2^2 - R1^2) a length -- 2.632e-5 N m
+a metre here, the fluid three cells deep:
+
+| cells | closed form | on the shaft | off | on the bore | off |
+|---|---|---|---|---|---|
+| 1 mm | 7.896e-8 N m | -7.858e-8 | 0.5% | 7.840e-8 | 0.7% |
+| 0.5 mm | 3.948e-8 N m | -3.945e-8 | 0.08% | 3.927e-8 | 0.5% |
+| 0.25 mm | 1.974e-8 N m | -1.975e-8 | 0.07% | 1.970e-8 | 0.2% |
+
+The shaft's is against its turning and the bore's the way the shaft
+turns. About a line 5 mm beside the axis the shaft's torque is the
+same to 0.003%, the fluid pushing the shaft 3e-10 N in all.
+
+Not done: the torque's chart is the monitors' own, with no power
+(torque by rate) worked out; a torque through time and with eddies
+modelled is allowed and not measured; the cavity's lid (a force on a
+part with a face moving along itself) was not run again for what its
+force now takes in.
+
+Tests: `OpenFoamCase.theForcesReadBack` (`torqueAbout`),
+`OpenFoamCase.theForceOnAPartOfAFilledSpace` (a torque's wall, the
+patches summed, a wall with its moving face alone),
+`FluidModel` signature test, `TestStudy.test_what_cannot_be_a_force_is_named`
+(a free surface), `TestOpenFoamCouette.test_the_torque_on_the_shaft_and_on_the_bore`
+(within 1% and 1.5%). Written with the code; before it a torque could
+not be asked, and a force on the shaft was refused. After:
+Fluid_tests_run 82, TestOpenFoamCouette 3, TestStudy 57 (1 skipped),
+TestOpenFoamCylinder 4, TestOpenFoamCavity 2, TestOpenFoamPipe 9.
+
+Open: the rotating region (blades that sweep through the fluid);
+motion from a joint's speed; the force and torque back to Assembly as
+loads.

@@ -129,6 +129,13 @@ FluidExport bool readWallUnits(const std::string& text,
 // A row of a force table -- the time, then the force's three parts, N --
 // taken along a unit vector. NaN of a row cut short.
 FluidExport double forceAlong(const std::vector<double>& row, const Vec3& direction);
+// The same step's rows of a wall's force table and of its moment table --
+// the time, then the moment about the origin, N m -- as the torque about
+// the line through a point (m) along a unit vector, right-handed, N m.
+FluidExport double torqueAbout(const std::vector<double>& force,
+                               const std::vector<double>& moment,
+                               const Vec3& point,
+                               const Vec3& direction);
 
 // The name of a steady case's patch for an opening: the model's inlets
 // first, then its outlets.

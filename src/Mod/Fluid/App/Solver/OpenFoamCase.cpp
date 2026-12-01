@@ -552,9 +552,31 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
            << (layers.count > 0 ? "true" : "false") << ";\ngeometry\n{\n";
     const std::vector<double> areas = patchAreas(
         model.domain, static_cast<std::size_t>(heatedPatch(model, model.heatedWalls.size())));
+    // What each force is summed over: the wall's own patch, and the moving
+    // faces that are of the wall, which have patches of their own. A wall
+    // the fluid touches by its moving faces alone has no patch of its own.
+    std::vector<std::string> summed(forced.size());
+    for (std::size_t j = 0; j < forced.size(); ++j) {
+        for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
+            if (model.movingWalls[k].wall == forced[j]) {
+                summed[j] += " moving" + std::to_string(k);
+            }
+        }
+    }
+    std::vector<Patch> kept;
     for (const auto& patch : patches) {
         const std::string& name = patch.name;
         const Surface piece = patchOf(model.domain, patch.of);
+        const bool ofForce = patch.wall && !patch.moving && !patch.heated && patch.of != 0;
+        if (ofForce) {
+            const auto j = static_cast<std::size_t>(patch.of - forcedPatch(model, 0));
+            if (piece.triangles.empty() && !summed[j].empty()) {
+                summed[j].erase(0, 1);
+                continue;
+            }
+            summed[j] = name + summed[j];
+        }
+        kept.push_back(patch);
         if (patch.wall) {
             if (piece.triangles.empty() && patch.moving) {
                 why = "the fluid touches nothing of the moving wall's face: "
@@ -568,7 +590,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             }
             if (piece.triangles.empty() && patch.of != 0) {
                 for (const auto& monitor : model.monitors) {
-                    if (monitor.kind == MonitorKind::Force
+                    if (ofAWall(monitor.kind)
                         && monitor.wall == forced[static_cast<std::size_t>(
                                patch.of - forcedPatch(model, 0))]) {
                         why = "the fluid touches nothing of the part a force is asked on: "
@@ -582,6 +604,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         files["constant/triSurface/" + name + ".stl"] = stlOf(piece, name);
         snappy << "    " << name << " { type triSurfaceMesh; file \"" << name << ".stl\"; }\n";
     }
+    patches = kept;
     // the boxes the cells are finer in: so many of the walls' levels as
     // bring the far cells down to theirs
     std::ostringstream regions;
@@ -836,7 +859,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     for (std::size_t j = 0; j < forced.size(); ++j) {
         control << "    " << made.forces[j]
                 << "\n    {\n        type forces;\n        libs (forces);\n"
-                << each << "        patches (forced" << j
+                << each << "        patches (" << summed[j]
                 << ");\n        rho rhoInf;\n        rhoInf " << num(liquid.density)
                 << ";\n        CofR (0 0 0);\n        log no;\n"
                 // the fluid's weight at rest pushes no wall here: the
@@ -1252,8 +1275,12 @@ std::vector<std::string> Fluid::Solver::OpenFoam::skinPatches(const Model& model
     if (anySlide(model)) {
         names.emplace_back(slideName);
     }
+    // (a wall the fluid touches by its moving faces alone has no patch of
+    // its own)
     for (std::size_t j = 0; j < forcedWalls(model).size(); ++j) {
-        names.push_back("forced" + std::to_string(j));
+        if (!patchOf(model.domain, forcedPatch(model, j)).triangles.empty()) {
+            names.push_back("forced" + std::to_string(j));
+        }
     }
     for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
         names.push_back("moving" + std::to_string(k));
@@ -1612,6 +1639,22 @@ double Fluid::Solver::OpenFoam::forceAlong(const std::vector<double>& row, const
         return std::numeric_limits<double>::quiet_NaN();
     }
     return row[1] * direction[0] + row[2] * direction[1] + row[3] * direction[2];
+}
+
+double Fluid::Solver::OpenFoam::torqueAbout(const std::vector<double>& force,
+                                            const std::vector<double>& moment,
+                                            const Vec3& point,
+                                            const Vec3& direction)
+{
+    if (force.size() < 4 || moment.size() < 4) {
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+    // about the point: the moment about the origin less point x force
+    const Vec3 arm {point[1] * force[3] - point[2] * force[2],
+                    point[2] * force[1] - point[0] * force[3],
+                    point[0] * force[2] - point[1] * force[1]};
+    return (moment[1] - arm[0]) * direction[0] + (moment[2] - arm[1]) * direction[1]
+        + (moment[3] - arm[2]) * direction[2];
 }
 
 bool Fluid::Solver::OpenFoam::readWallUnits(const std::string& text,

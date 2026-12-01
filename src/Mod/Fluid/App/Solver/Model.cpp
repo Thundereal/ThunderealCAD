@@ -257,7 +257,7 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
         hash.text(monitor.source);
         hash.integer(static_cast<int>(monitor.kind));
         hash.vec(monitor.point);
-        if (monitor.kind == MonitorKind::Force) {
+        if (ofAWall(monitor.kind)) {
             hash.integer(monitor.wall);
             hash.vec(monitor.direction);
         }
@@ -285,8 +285,7 @@ std::vector<int> Fluid::Solver::forcedWalls(const Model& model)
 {
     std::vector<int> walls;
     for (const auto& monitor : model.monitors) {
-        if (monitor.kind == MonitorKind::Force
-            && std::ranges::find(walls, monitor.wall) == walls.end()) {
+        if (ofAWall(monitor.kind) && std::ranges::find(walls, monitor.wall) == walls.end()) {
             walls.push_back(monitor.wall);
         }
     }

@@ -248,13 +248,26 @@ def run():
                 menu = QtWidgets.QApplication.activePopupWidget()
                 if menu is None:
                     return
-                subs = [a.menu() for a in menu.actions() if a.text() == "Layer"]
-                if subs:
-                    seen["ticked"] = [a.text() for a in subs[0].actions() if a.isChecked()]
-                    for a in subs[0].actions():
-                        if a.text() == entry:
-                            a.trigger()
-                menu.close()
+                try:
+                    # The Layer entry's QAction is kept, and its menu() asked
+                    # for once, right where it is read: on PySide 6.11.1 (the
+                    # Mac mini) a QMenu wrapper that QAction.menu() returned
+                    # reads "already deleted" while the C++ menu lives, and
+                    # the error left this pop-up open for good.
+                    import shiboken6
+
+                    layer = [a for a in menu.actions() if a.text() == "Layer"]
+                    sub = layer[0].menu() if layer else None
+                    if sub is not None and shiboken6.isValid(sub):
+                        entries = list(sub.actions())
+                        seen["ticked"] = [a.text() for a in entries if a.isChecked()]
+                        for a in entries:
+                            if a.text() == entry:
+                                a.trigger()
+                    elif layer:
+                        note("INFO the Layer menu's wrapper was gone when looked at")
+                finally:
+                    menu.close()
 
             QtCore.QTimer.singleShot(300, answer)
             rect = tree.visualItemRect(tree.topLevelItem(row))

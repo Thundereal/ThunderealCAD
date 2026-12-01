@@ -4393,9 +4393,46 @@ flow really carries the heat (a paddle) the share is unmeasured.
 
 Open, from this:
 
-- Carrying the temperature by `linearUpwind` everywhere. It cut the
-  error here by four, but it is not bounded and it would move every
-  heat validation (secs 14.27 on); not tried on them.
+- Carrying the temperature by `linearUpwind` everywhere. Tried on the
+  validations on 2026-12-02 as a local build, NOT taken as the default
+  (it moves recorded numbers; the choice is open). What was measured
+  on a stirred tank (a 12 mm paddle at 60 revolutions a minute in a
+  20 mm bore, tank 310 K, paddle 300 K, 0.5 mm cells, water):
+
+  | carried by | run | residual of T at the end | heat over the last 50 steps |
+  |---|---|---|---|
+  | `limitedLinear 1` (what the case writes) | 239 s | 0.40 | 3.396 to 3.491 (2.8%) |
+  | `linearUpwind grad(T)` | 41 s | 1.3e-8 | 3.0673, still |
+  | the same, `grad(T) cellLimited Gauss linear 1` | 42 s | 1.6e-8 | 3.2515, still |
+  | `upwind` | 41 s | 1.2e-8 | 3.6476, still |
+  | `linear` | blew up at step 186 | | |
+
+  (The heat is the function object's own sum, not yet by the density
+  and the specific heat.) The flow is the same in each, 647 steps. So
+  the limited scheme is why a heat run is slow: its limiter depends on
+  the temperature, each step's solve starts from a matrix the last
+  step's answer does not fit (residual 0.40 for ever), it takes 606
+  iterations a step in the mean, some stopped at the 1000 allowed, and
+  the heat read is whichever step the flow stopped at. The others
+  settle and take 35 iterations.
+
+  The validations with each (0.5 mm cells unless said):
+
+  | | `limitedLinear 1` | `linearUpwind` | `linearUpwind`, gradient limited |
+  |---|---|---|---|
+  | heated pipe, coldest cell (300 K comes in) | passes (within 0.05 K) | 299.76 K, test fails | passes |
+  | heated square, chimney, Couette classes | pass | pass | pass |
+  | warm cylinder, Nusselt at Re 20 / 40 | 2.4480 / 3.2653 | not run | 2.4428 / 3.2476 |
+  | the same, 0.25 mm | 2.4437 / 3.2530 | not run | 2.4394 / 3.2390 |
+  | ring above, conducting fluid (Peclet 44) | 0.80% over | 1.00% over | 0.66% over |
+  | the same, 0.25 mm | 0.26% over | 0.29% over | 0.11% over |
+  | ring above, water (Peclet 4379) | 61% over | 17% over | 16% over |
+  | the same, 0.25 mm | 89% over | 4.1% over | 3.9% over |
+  | stirred tank's run | 238 s | 38 s | 40 s |
+
+  The gradient-limited one passes every heat test as it stands, with
+  the warm cylinder's Nusselt numbers 0.2% to 0.5% lower than recorded
+  in sec 14.27. The trial's patch is not in the tree.
 - A heated face that also turns (a warm shaft as a turning wall): the
   turning face is a patch of its own and the heated wall then "touches
   nothing" of the fluid. Met while trying the comparison above through

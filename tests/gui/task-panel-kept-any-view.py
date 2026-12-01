@@ -251,6 +251,10 @@ def build():
                                          "Templates", "A4_LandscapeTD.svg")
         page.Template = template
     doc.recompute()
+    # Which kind this run is, from the object the document holds (not from
+    # GT_KIND, so a run that lost its variable says so): both kinds name it
+    # Sheet, and their PASS lines read the same
+    note("NOTE kind: the view's object is a %s" % doc.getObject("Sheet").TypeId)
     settle(500)
     open_sheet_view()
 

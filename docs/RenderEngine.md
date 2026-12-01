@@ -380,6 +380,43 @@ Two things about it are deliberate:
   0.18 to 0.26 px rms from a line (a perfect staircase gives 0.29) and
   strays 0.01 to 0.04 now, with the same darkening across it.
 
+**Cavity shading: a tick on a silhouette edge (known, not fixed before the
+release).** Beside an edge where one surface only ends in front of another
+-- no crease -- the pass now and then darkens a tick of up to four pixels.
+
+- What it is: where such an edge passes through a pixel's centre, both
+  faces of the fold behind it cover that centre at one depth, and the
+  prepass may keep the HIDDEN face there, its normal turned to the eye. That
+  is one texel of a third surface on the edge, and it lies in the front
+  face's plane. The pass has two tests against reading across a silhouette,
+  and neither refuses it: the depth step to that texel is that of the face
+  itself (9% of the limit where it was traced; `FC_CAVITY_STEEP`), and
+  `fc_cavityStep` finds the texel on the front face's plane, not behind it
+  (offsets 0.78 and 0.00). So the pair is taken as one folded surface.
+- When it shows: only at a framing that puts a pixel centre on the edge. It
+  comes and goes with an eighth of a pixel of camera movement, under either
+  camera, and in principle on any backend. Traced 2026-12-01 on OpenGL
+  (llvmpipe, Mesa 25.2.8), a 40 mm block on a plate in a view of 858x569,
+  isometric rolled 17 degrees: under the orthographic camera texel
+  (316, 285) held the block's hidden left face, and under the perspective
+  one a tick appeared with the camera 6/8 px to the right; the other 13
+  framings of the sweep had none. Found first on 2026-11-30 on another box.
+- Size: at the default radius four pixels, darkened by 51, 28, 25 and 14 of
+  255 where it was traced (0.20 px summed across the edge in the worst
+  row); at a radius of 3 four pixels over five rows. A real crease is
+  darkened in every row, 0.64 px a row (2.07 at a radius of 3).
+- Why it is not fixed: the fix that exists -- a pixel none of its eight
+  neighbours agrees with gives no crease -- is on the side branch
+  `cavity-lone-texel` (`8ce1c7194c`), and every form of it cost 2 to 5
+  times the pass on real GPUs. It waits for after the release. The cause is
+  in the prepass (which face a tie at a shared edge leaves in the texel),
+  not in the cavity shader, and ambient occlusion and the outlines read the
+  same buffer; neither was checked for it.
+- What holds it: `tests/gui/cavity-crease-is-smooth.py` claims a tick at
+  most (4 pixels, within 8 rows, under 0.32 px a row) at 8 framings an
+  eighth of a pixel apart under both cameras, and `GT_CAVITY_BITE=1` points
+  the same claims at a real ridge, where all of them fail.
+
 ### Matcap shading
 
 `Render_Matcap` replaces the lit shading with a fixed studio welded to

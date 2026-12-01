@@ -4300,7 +4300,9 @@ again for the same monitor it changes that load.
   (`FluidValue`), two properties added to it.
   `FluidPlayback.loadIsStale(load)` says whether the monitor is gone,
   the study changed since its run, or a later run gave another value.
-  Nothing shows that in the window yet.
+  The study's panel says, with its other warnings, which loads are of
+  an earlier run (`FluidPlayback.loadDoubts(study)`); the tree does
+  not mark them.
 
 Refused: a monitor that is no force or torque; a part in no assembly;
 a study that has not run with the monitor.
@@ -4321,7 +4323,7 @@ the paddle already is.
 
 Not done: a speed that changes (needs the two runs together); a
 Cylindrical joint's turn; the force's line; power; a mark in the tree
-or the panel of a load that is stale; the load following the part as
+of a load that is stale; the load following the part as
 it turns (it is constant in the assembly's axes, right for a torque
 about a fixed hinge).
 

@@ -1593,6 +1593,8 @@ class TaskFluidStudy:
         valid = self.frames.valid
         results = self.study.getResults() if valid else {}
         found = FluidPlayback.doubts(results) if valid else []
+        if valid:
+            found = found + FluidPlayback.loadDoubts(self.study)
         # of a flow through time: the solver's step at each frame
         self.steps = results.get("Steps") or []
         # of a steady flow: how it settled, the steps it took

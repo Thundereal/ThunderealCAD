@@ -2048,6 +2048,31 @@ def loadIsStale(load):
     return monitorSettled(study, monitor) != load.FluidValue
 
 
+def loadDoubts(study):
+    """Of a study with results: the loads made of its monitors
+    (loadFromMonitor) that are not what the last run says any more, a
+    sentence for the user. A study changed since its run is said
+    elsewhere."""
+    behind = []
+    for child in study.Group:
+        if not child.isDerivedFrom("Fluid::Monitor"):
+            continue
+        load = monitorLoad(child)
+        if load is None:
+            continue
+        value = monitorSettled(study, child)
+        if value is not None and value != load.FluidValue:
+            behind.append(load.Label)
+    if not behind:
+        return []
+    return [
+        translate(
+            "Fluid",
+            "In the assembly, {} is of an earlier run: Load to Assembly makes it this run's.",
+        ).format(", ".join(behind))
+    ]
+
+
 def forceDirection(study):
     """The way a new force monitor looks: the way the study's first inlet
     sends its fluid, or with none against gravity, or with neither +Z."""

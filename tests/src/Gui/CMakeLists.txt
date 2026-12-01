@@ -56,11 +56,13 @@ add_custom_command(
     DEPENDS ${_fw_test_ui} ${CMAKE_SOURCE_DIR}/src/Tools/fwuic.py
     COMMENT "fwuic: TaskPanel_OrthoArray.ui as host widget models")
 setup_qt_test(FormWidgets)
-target_sources(FormWidgets_Tests_run PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/fwui_TaskPanel_OrthoArray.h)
-target_include_directories(FormWidgets_Tests_run PRIVATE
-    ${CMAKE_CURRENT_BINARY_DIR}
-    ${CMAKE_SOURCE_DIR}/src/Gui)
-target_compile_definitions(FormWidgets_Tests_run PRIVATE FW_TEST_UI_FILE="${_fw_test_ui}")
+if(TARGET FormWidgets_Tests_run)  # not made without BUILD_GUI (setup_qt_test)
+    target_sources(FormWidgets_Tests_run PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/fwui_TaskPanel_OrthoArray.h)
+    target_include_directories(FormWidgets_Tests_run PRIVATE
+        ${CMAKE_CURRENT_BINARY_DIR}
+        ${CMAKE_SOURCE_DIR}/src/Gui)
+    target_compile_definitions(FormWidgets_Tests_run PRIVATE FW_TEST_UI_FILE="${_fw_test_ui}")
+endif()
 
 # The omni search layer without its box (docs/OmniSearch.md): the input
 # grammar, object and property resolution over a document, the parameter

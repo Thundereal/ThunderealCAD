@@ -517,6 +517,8 @@ TEST(OpenFoamCase, theFluidsHeat)
                     "        D 1.25e-07;"));
     // solved before anything is read of it
     EXPECT_LT(control.find("    heat\n"), control.find("    skin\n"));
+    // written with the flow's own frames, not a folder of its own each step
+    EXPECT_TRUE(has(control, "schemesField T;\n        writeControl writeTime;\n    }"));
     EXPECT_TRUE(has(control, "    temperature\n    {\n        type probes;"));
     EXPECT_TRUE(has(control, "fields (T);\n        probeLocations ( (0.05 0.005 0.005) );"));
     for (const char* name : {"inlet0T", "outlet0T"}) {

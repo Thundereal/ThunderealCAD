@@ -4400,8 +4400,12 @@ Open, from this:
   turning face is a patch of its own and the heated wall then "touches
   nothing" of the fluid. Met while trying the comparison above through
   the study; it was made by hand instead.
-- A kept heat case keeps every step's folder (seen in the kept case:
-  1 to 246). Not looked into.
+- A kept heat case kept every step's folder (seen in the kept case:
+  1 to 246): the function object that carries the temperature wrote it
+  at every step, having no `writeControl`. It is now written with the
+  flow's frames (`writeControl writeTime`); the stirred tank's kept
+  case went from 249 entries to 8. It was not what made heat runs slow
+  (the warm cylinder of sec 14.27: 34 s before, 33 s after).
 
 Tests: `TestOpenFoamCouette.test_heat_crosses_a_turning_region_as_it_conducts`
 (within 2% of the closed form), `test_warmth_turns_with_a_turning_region`

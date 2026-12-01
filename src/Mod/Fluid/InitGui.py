@@ -26,6 +26,7 @@ class FluidWorkbench(Workbench):
             "Fluid_AddInlet",
             "Fluid_AddOutlet",
             "Fluid_AddMovingWall",
+            "Fluid_AddTurningRegion",
             "Fluid_AddFreeStream",
             "Fluid_AddSlide",
             "Fluid_AddHeatedWall",

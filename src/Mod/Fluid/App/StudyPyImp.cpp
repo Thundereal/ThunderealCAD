@@ -238,6 +238,24 @@ PyObject* StudyPy::buildModel(PyObject* args) const
                 outlets.append(outlet);
             }
             ret.setItem("Outlets", outlets);
+            Py::List turning;
+            for (const auto& region : model.turningRegions) {
+                // m, and rad/s about the line from From to To
+                Py::Dict entry;
+                entry.setItem("Source", Py::String(region.source));
+                entry.setItem("From",
+                              Py::TupleN(Py::Float(region.from[0]),
+                                         Py::Float(region.from[1]),
+                                         Py::Float(region.from[2])));
+                entry.setItem("To",
+                              Py::TupleN(Py::Float(region.to[0]),
+                                         Py::Float(region.to[1]),
+                                         Py::Float(region.to[2])));
+                entry.setItem("Radius", Py::Float(region.radius));
+                entry.setItem("Turning", Py::Float(region.turning));
+                turning.append(entry);
+            }
+            ret.setItem("TurningRegions", turning);
             Py::List moving;
             for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
                 const Solver::MovingWall& wall = model.movingWalls[k];

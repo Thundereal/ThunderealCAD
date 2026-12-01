@@ -348,7 +348,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     }
     // What sets the fluid moving: an inlet, or a wall that moves along
     // itself; what comes in has to have a way out
-    if (model.inlets.empty() && model.movingWalls.empty()) {
+    if (model.inlets.empty() && model.movingWalls.empty() && model.turningRegions.empty()) {
         if (!model.buoyancy) {
             why = "a steady flow needs an inlet or a moving wall";
             return false;
@@ -362,6 +362,68 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     if (!model.inlets.empty() && model.outlets.empty()) {
         why = "a steady flow with an inlet needs an outlet";
         return false;
+    }
+    for (const auto& region : model.turningRegions) {
+        const Vec3 along {region.to[0] - region.from[0],
+                          region.to[1] - region.from[1],
+                          region.to[2] - region.from[2]};
+        if (!(region.radius > 0.0)
+            || !(along[0] * along[0] + along[1] * along[1] + along[2] * along[2] > 0.0)) {
+            why = "a turning region is a cylinder, and this one has no size";
+            return false;
+        }
+        if (region.turning == 0.0) {
+            why = "a turning region turns, one way or the other";
+            return false;
+        }
+        if (model.heat) {
+            why = "a turning region in a flow whose heat is followed is not run yet";
+            return false;
+        }
+        // What is in the region turns with it: a wall's moving face in it
+        // can only be one that turns as the region does, about the same
+        // line -- a shaft's that goes on out of the region
+        const double length =
+            std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
+        for (const auto& wall : model.movingWalls) {
+            if (wall.turns) {
+                const Vec3 off {wall.centre[0] - region.from[0],
+                                wall.centre[1] - region.from[1],
+                                wall.centre[2] - region.from[2]};
+                const double lined =
+                    (wall.axis[0] * along[0] + wall.axis[1] * along[1] + wall.axis[2] * along[2])
+                    / length;
+                const double share =
+                    (off[0] * along[0] + off[1] * along[1] + off[2] * along[2]) / (length * length);
+                double beside = 0.0;
+                for (int c = 0; c < 3; ++c) {
+                    const double d = off[c] - share * along[c];
+                    beside += d * d;
+                }
+                // (an axis the other way round with its turning the other
+                // way is the same turning)
+                if (std::fabs(std::fabs(lined) - 1.0) < 1.0e-9
+                    && std::sqrt(beside) < 1.0e-9 * std::max(region.radius, 1.0e-6) + 1.0e-12
+                    && std::fabs(wall.turning * lined - region.turning)
+                        < 1.0e-9 * std::fabs(region.turning)) {
+                    continue;
+                }
+            }
+            for (const auto& t : wall.surface.triangles) {
+                Vec3 middle {0.0, 0.0, 0.0};
+                for (int i = 0; i < 3; ++i) {
+                    const Vec3& corner = wall.surface.points[static_cast<std::size_t>(t[i])];
+                    for (int c = 0; c < 3; ++c) {
+                        middle[c] += corner[c] / 3.0;
+                    }
+                }
+                if (inRegion(region, middle)) {
+                    why = "a moving wall's face is in a turning region and moves another "
+                          "way: the walls in the region turn with it";
+                    return false;
+                }
+            }
+        }
     }
     Material liquid;
     liquidOf(model, liquid);
@@ -621,6 +683,17 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                << vec(box.max) << "; }\n";
         regions << " finer" << k << " { mode inside; levels ((1e15 " << level << ")); }";
     }
+    // A turning region's round face is a surface the cells' faces are
+    // fitted to, as they are to a wall, and what is inside it a zone of
+    // the mesh. (Left to the cells whose middles are in the region, its
+    // edge goes in steps, and the fluid at the steps is thrown about: the
+    // shaft in its bore was then off by 27% of the rim's speed at the
+    // worst cell, 3% fitted -- sec 14.36.)
+    for (std::size_t r = 0; r < model.turningRegions.size(); ++r) {
+        const TurningRegion& region = model.turningRegions[r];
+        snappy << "    turning" << r << " { type searchableCylinder; point1 " << vec(region.from)
+               << "; point2 " << vec(region.to) << "; radius " << num(region.radius) << "; }\n";
+    }
     snappy << "}\ncastellatedMeshControls\n{\n"
               "    maxLocalCells 4000000;\n    maxGlobalCells 16000000;\n"
               "    minRefinementCells 0;\n    nCellsBetweenLevels "
@@ -630,6 +703,11 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         const int level = patch.wall ? levels : 0;
         snappy << "        " << patch.name << " { level (" << level << " " << level
                << "); patchInfo { type " << (patch.wall ? "wall" : "patch") << "; } }\n";
+    }
+    for (std::size_t r = 0; r < model.turningRegions.size(); ++r) {
+        snappy << "        turning" << r << " { level (" << levels << " " << levels
+               << "); faceZone turning" << r << "; cellZone turning" << r
+               << "; cellZoneInside inside; }\n";
     }
     snappy << "    }\n    resolveFeatureAngle 30;\n    refinementRegions {" << regions.str()
            << "}\n    locationInMesh " << vec(made.inside)
@@ -692,6 +770,9 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             const Vec3& v = wall.velocity;
             fastest = std::max(fastest, std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]));
             fastest = std::max(fastest, wall.rim);
+        }
+        for (const auto& region : model.turningRegions) {
+            fastest = std::max(fastest, std::fabs(region.turning) * region.radius);
         }
         if (model.buoyancy) {
             // and a fluid moved by its warmth as if it had fallen the
@@ -1171,6 +1252,27 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
 
     made.steps.push_back({"blockMesh", "blockMesh"});
     made.steps.push_back({"snappyHexMesh", "snappyHexMesh -overwrite"});
+    if (!model.turningRegions.empty()) {
+        // The solver follows the fluid in a region's zone as one turning
+        // with it sees it. The walls' faces on the zone's cells turn with
+        // it: none is named as standing still.
+        std::ostringstream zones;
+        for (std::size_t r = 0; r < model.turningRegions.size(); ++r) {
+            const TurningRegion& region = model.turningRegions[r];
+            const std::string name = "turning" + std::to_string(r);
+            const Vec3 along {region.to[0] - region.from[0],
+                              region.to[1] - region.from[1],
+                              region.to[2] - region.from[2]};
+            const double length =
+                std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
+            zones << name << "\n{\n    cellZone " << name
+                  << ";\n    active yes;\n    nonRotatingPatches ();\n    origin "
+                  << vec(region.from) << ";\n    axis "
+                  << vec({along[0] / length, along[1] / length, along[2] / length})
+                  << ";\n    omega " << num(region.turning) << ";\n}\n";
+        }
+        files["constant/MRFProperties"] = dictionary("MRFProperties", zones.str());
+    }
     const std::string solver = solverName(model);
     if (options.processes > 1) {
         made.steps.push_back({"decomposePar", "decomposePar"});

@@ -4098,3 +4098,138 @@ TestOpenFoamCylinder 4, TestOpenFoamCavity 2, TestOpenFoamPipe 9.
 Open: the rotating region (blades that sweep through the fluid);
 motion from a joint's speed; the force and torque back to Assembly as
 loads.
+
+### 14.36 F4: a region that turns (2026-12-01)
+
+Blades sweep through the fluid, which a wall that turns in itself (sec
+14.34) cannot do. A `TurningRegion` is a round region of a filled
+space about the blades: the fluid in it is followed as one turning with
+the region sees it, and the walls in it turn with it. Nothing of the
+mesh moves -- the blades stay where they are drawn, and the flow is
+the one seen at one moment of the turn (a "frozen rotor"). That is
+exact where everything outside the region is round about its axis (a
+paddle in a round tank), and an approximation where it is not (a
+tank with baffles, a fan before a strut): what passes each blade as it
+goes by is not followed.
+
+- **In the study**: `Fluid::TurningRegion`, a child of the study, with
+  `Region` (a part drawn as a cylinder; no wall of the study),
+  `Revolutions` (a minute, right-handed about the cylinder's axis as
+  the part has it), and the fluid's `Density` and `Viscosity` for a
+  study with no inlet. The part's one round face says the axis and the
+  radius, its corners the two ends; it is refused unless its volume is
+  that cylinder's to a thousandth. The command **Turning Region**
+  (`Fluid_AddTurningRegion`) makes one of each selected solid that is
+  no wall; `FluidPlayback.addTurningRegion(study, part, revolutions)`.
+  With neither an opening nor a moving wall, the fluid's space is the
+  one the first region is in.
+- **In the model**: `Solver::TurningRegion` -- `from`, `to` (the
+  middles of the ends, m), `radius`, `turning` (rad/s), `material` --
+  in `Model::turningRegions`; `Solver::inRegion(region, point)`. A
+  model with none is numbered as before.
+- **On OpenFOAM**: the region is a `searchableCylinder` among the
+  mesher's surfaces with a `faceZone` and a `cellZone` (`turning<r>`),
+  so the cells' faces are fitted to its round face as they are to a
+  wall; `constant/MRFProperties` names the zone, its origin, axis and
+  omega, with no patch named as standing still -- the walls' faces on
+  the zone's cells turn, the others do not. simpleFoam and pimpleFoam
+  read the file themselves. The region's surface is refined as the
+  walls are.
+- **The zone's edge has to be fitted.** Tried first: the cells whose
+  middles are in the cylinder (`topoSet`, `cylinderToCell`), no surface
+  for the mesher. The torque was right (0.09% off on the shaft), but
+  the edge went in steps and the fluid at the steps was thrown about:
+
+  | shaft in its bore, 0.5 mm, region to 7.5 mm | speed off, mean | worst cell | along the radius |
+  |---|---|---|---|
+  | cells by their middles | 5.4% | 27% | 17% |
+  | faces fitted to the cylinder | 1.0% | 3.0% | 1.8% |
+
+  (of the shaft's rim speed).
+- **Refused**: no part; no revolutions; a part that is no cylinder; a
+  region in no space of the fluid's; a free surface; a study that
+  follows the fluid's heat ("not run yet": the buoyant solvers were
+  not tried with it); a wall's moving face in the region that moves
+  another way than the region turns. A face that turns about the
+  region's own line at its rate is let be -- a shaft's that goes on out
+  of the region, which outside it needs its turning wall to turn at
+  all.
+
+**Measured**, the shaft in its bore of sec 14.34 with the shaft a
+plain wall and the fluid out to 7.5 mm a region, against Couette's
+closed form:
+
+| cells | speed off, mean | worst cell | torque on the shaft | on the bore |
+|---|---|---|---|---|
+| 1 mm | 2.5% | 6.4% | 3.5% under | 4.8% under |
+| 0.5 mm | 1.0% | 3.0% | 0.4% under | 1.2% under |
+| 0.25 mm | 0.47% | 6.0% | 0.4% over | 0.6% over |
+
+(the turning wall's own: 2.0%, 0.64%, 0.25% in the mean, and the
+torque within 0.5%, 0.08%, 0.07%). With the region out to 6 mm and to
+9 mm on 0.5 mm cells the shaft's torque is 0.8% under and 1.5% over.
+With the region wider than the bore the bore turns too and the fluid
+goes round as one piece, as it should: the torque on the shaft is
+0.9% of the closed form's.
+
+A flat paddle 12 mm long and 1 mm thick in a round tank 20 mm across
+(`FluidTests/Stirrer.py`), three cells deep, 60 revolutions a minute,
+1000 kg/m^3 and 0.01 Pa s. There is no closed form; the tank must be
+turned as hard as the paddle is held back, and where the region ends
+should not matter:
+
+| cells | region to | on the paddle, N m a metre | on the tank over that |
+|---|---|---|---|
+| 1 mm | 8 mm | -2.648e-5 | 1.0% more |
+| 0.5 mm | 7 mm | -2.523e-5 | 0.9% more |
+| 0.5 mm | 8 mm | -2.601e-5 | 1.3% more |
+| 0.5 mm | 9 mm | -2.686e-5 | 2.8% more |
+| 0.25 mm | 7 mm | -2.664e-5 | 0.7% less |
+| 0.25 mm | 8 mm | -2.711e-5 | 1.8% more |
+| 0.25 mm | 9 mm | -2.784e-5 | 3.9% more |
+
+So the region's end moves the paddle's torque by 2 to 3% either way
+of the middle one, on both cell sizes, and the two torques differ by
+up to 4%: the turning frame's edge does not keep the fluid's turning as the
+rest of the mesh does. The nearer the edge to the tank, the worse.
+
+The same paddle on a shaft 3 mm across in a closed tank 12 mm high
+(the manual's example; the region 6 mm high about the paddle, the
+shaft's face a turning wall), in three dimensions:
+
+| cells | count | steps | on the stirrer, N m | on the tank over that |
+|---|---|---|---|---|
+| 1 mm | 3277 | 2000, not settled | -4.48e-8 | nothing like it |
+| 0.5 mm | 28040 | 679 | -8.025e-8 | 2.2% less |
+| 0.25 mm | 230564 | 2000, not quite settled | -7.935e-8 | 0.3% less |
+
+On 1 mm the paddle is one cell thick and the run does not settle
+(residual of U at 0.34): too coarse to say anything. On 0.25 mm the
+2000 steps given ran out with U at 4.4e-7 of the 1e-8 it is held to,
+still falling; the panel said to give it 3000, which was not run. The
+two finer ones' torques are 1.1% apart. The fastest fluid is at 40
+and 43 mm/s, the tip's speed being 37.7.
+
+Not done: a region that is no cylinder (a cone, a ring about a hub);
+the cells really moving (a sliding mesh), which a tank with baffles or
+a fan and its struts need to be right in time; a region with the
+fluid's heat; a region with eddies modelled in a closed tank (a
+turbulent flow's eddies are sized by an inlet, sec 14.6) -- with an
+inlet it is allowed and not measured; through time it is allowed and
+not measured; a region an inlet or an outlet opens into is allowed and
+not run; power (torque by rate) is not worked out.
+
+Tests: `OpenFoamCase.aSpaceStirredByATurningRegion` (the mesher's
+surface and zone, the frame's file, the first step through time, the
+refusals, a shaft's face let be), `TestOpenFoamCouette.test_a_turning_region_turns_the_shaft`
+(mean under 2%, worst under 6%, torques within 1.5% and 3%),
+`test_what_a_turning_region_cannot_be`,
+`TestOpenFoamStirrer.test_the_tank_is_turned_as_hard_as_the_paddle_is_held`
+(within 3%) and `test_where_the_region_ends_changes_little` (7 mm
+against 9 mm within 10%). Written with the code; before it there was
+no such object. After: Fluid_tests_run 83, TestOpenFoamCouette 5,
+TestOpenFoamStirrer 2, TestStudy 57 (1 skipped), TestOpenFoamCavity 2,
+TestOpenFoamCylinder 4, TestOpenFoamPipe 9.
+
+Open: motion from a joint's speed; the force and torque back to
+Assembly as loads; a Torque command of its own.

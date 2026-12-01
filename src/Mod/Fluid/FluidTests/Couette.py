@@ -20,10 +20,13 @@ DENSITY = 1000.0  # kg/m^3
 VISCOSITY = 0.01  # Pa s: a Reynolds number of 16 by the shaft's rim and radius
 
 
-def couetteStudy(doc, backend, cell=0.5):
+def couetteStudy(doc, backend, cell=0.5, region=None):
     """A shaft along y in a bore, three cells deep in y, the fluid sliding
     along the bore's two ends; the shaft's round face turning. Returns the
-    study, the turning wall and the depth, mm."""
+    study, the turning wall and the depth, mm. With a region (its radius,
+    mm) the shaft's face is left a plain wall and the fluid out to that
+    radius is a turning region instead, which the shaft then turns with
+    (sec 14.36); the region is returned in the wall's place."""
     vector = App.Vector
     along = vector(0, 1, 0)
     wall = 2.0
@@ -56,7 +59,12 @@ def couetteStudy(doc, backend, cell=0.5):
     study.Walls = [block, shaft]
     study.Resolution = cell
     study.Slides = [(block, tuple(ends()))]
-    turning = FluidPlayback.addTurningWall(study, shaft, round_[0], REVOLUTIONS)
+    if region is None:
+        turning = FluidPlayback.addTurningWall(study, shaft, round_[0], REVOLUTIONS)
+    else:
+        swept = doc.addObject("Part::Feature", "Swept")
+        swept.Shape = Part.makeCylinder(region, deep, vector(0, 0, 0), along)
+        turning = FluidPlayback.addTurningRegion(study, swept, REVOLUTIONS)
     turning.Density = App.Units.Quantity(DENSITY, "kg/m^3")
     turning.Viscosity = App.Units.Quantity(VISCOSITY, "Pa*s")
     doc.recompute()
@@ -193,3 +201,85 @@ class Couette:
         # kept with the file, and read back as what it is
         again = study.getResults()
         self.assertEqual([m["Kind"] for m in again["Monitors"]], ["Torque"] * 3 + ["Force"])
+
+    def test_a_turning_region_turns_the_shaft(self):
+        """The shaft a plain wall, the fluid out to 7.5 mm a turning region
+        (sec 14.36): the same flow. Measured on 0.5 mm cells: the speed off
+        by 1.0% of the rim's in the mean and 3.0% at the worst cell; the
+        torque on the shaft 0.4% under, on the bore 1.2% under (2.5%, 6.4%,
+        3.5% and 4.8% on 1 mm; 0.47%, 6.0%, 0.4% over and 0.6% over on
+        0.25 mm)."""
+        study, region, deep = couetteStudy(self.doc, self.BACKEND, region=7.5)
+        along = App.Vector(0, 1, 0)
+        onShaft = FluidPlayback.addTorqueMonitor(study, self.doc.getObject("Shaft"), along)
+        onBore = FluidPlayback.addTorqueMonitor(study, self.doc.getObject("Block"), along)
+        self.doc.recompute()
+        model = study.buildModel()
+        self.assertEqual(model["MovingWalls"], [])
+        turned = model["TurningRegions"][0]
+        self.assertEqual(turned["Source"], region.Name)
+        self.assertEqual(turned["From"], (0.0, 0.0, 0.0))
+        self.assertAlmostEqual(turned["To"][1], deep * 1e-3, delta=1e-12)
+        self.assertAlmostEqual(turned["Radius"], 7.5e-3, delta=1e-12)
+        self.assertAlmostEqual(turned["Turning"], 2.0 * math.pi, delta=1e-12)
+        self.assertEqual(study.run(), 0, study.Status)
+        results = study.getResults()
+        self.assertTrue(results["Settled"])
+        self.assertEqual(FluidPlayback.doubts(results), [])
+        frames = FluidPlayback.Frames(study)
+        mean, worst, outwards, cells = offCouette(frames, len(frames) - 1)
+        self.assertGreater(cells, 1500)
+        self.assertLess(mean, 0.02)
+        self.assertLess(worst, 0.06)
+        self.assertLess(outwards, 0.04)
+        rate = REVOLUTIONS * 2.0 * math.pi / 60.0
+        closed = (
+            4.0 * math.pi * VISCOSITY * rate * (SHAFT * BORE) ** 2 / (BORE**2 - SHAFT**2)
+            * 1e-6 * deep * 1e-3
+        )
+        found = {monitor["Object"]: monitor["Values"][-1] for monitor in results["Monitors"]}
+        self.assertAlmostEqual(found[onShaft], -closed, delta=0.015 * closed)
+        self.assertAlmostEqual(found[onBore], closed, delta=0.03 * closed)
+
+    def test_what_a_turning_region_cannot_be(self):
+        study, region, _deep = couetteStudy(self.doc, self.BACKEND, region=7.5)
+        swept = region.Region
+        region.Revolutions = 0.0
+        with self.assertRaises(ValueError) as none:
+            study.buildModel()
+        self.assertIn("has no revolutions", str(none.exception))
+        region.Revolutions = -REVOLUTIONS
+        self.assertAlmostEqual(
+            study.buildModel()["TurningRegions"][0]["Turning"], -2.0 * math.pi, delta=1e-12
+        )
+        region.Region = None
+        with self.assertRaises(ValueError) as nothing:
+            study.buildModel()
+        self.assertIn("has no part", str(nothing.exception))
+        # a box, and a cylinder with a piece out of it, are no cylinders
+        region.Region = swept
+        whole = swept.Shape
+        swept.Shape = Part.makeBox(4, 1.5, 4, App.Vector(5.5, 0, -2))
+        with self.assertRaises(ValueError) as box:
+            study.buildModel()
+        self.assertIn("is not a cylinder", str(box.exception))
+        swept.Shape = whole.cut(Part.makeBox(4, 1.5, 4, App.Vector(5.5, 0, -2)))
+        with self.assertRaises(ValueError) as cut:
+            study.buildModel()
+        self.assertIn("is not a cylinder", str(cut.exception))
+        # one off in the solid of the walls is in no space of the fluid's
+        swept.Shape = Part.makeCylinder(0.5, 1.0, App.Vector(11, -1.5, 11), App.Vector(0, 1, 0))
+        with self.assertRaises(ValueError) as outside:
+            study.buildModel()
+        self.assertIn("is in no closed space inside the walls", str(outside.exception))
+        swept.Shape = whole
+        # the fluid's heat is not followed in one yet
+        study.Heat = True
+        with self.assertRaises(ValueError) as warm:
+            study.buildModel()
+        self.assertIn("not run yet", str(warm.exception))
+        study.Heat = False
+        study.Analysis = "Free surface"
+        with self.assertRaises(ValueError) as free:
+            study.buildModel()
+        self.assertIn("a free surface has no turning region", str(free.exception))

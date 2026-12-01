@@ -519,9 +519,7 @@ class CommandAddForceMonitor:
                 "Fluid_AddForceMonitor",
                 "Reports at each frame the fluid's force on the walls selected, along "
                 "a direction: the way the study's first inlet sends its fluid, or "
-                "against gravity. Its Direction can be set afterwards. With its Kind "
-                "set to Torque it reports the fluid's torque on the wall instead, about "
-                "the line through its Point along its Direction.",
+                "against gravity. Its Direction can be set afterwards.",
             ),
         }
 
@@ -541,6 +539,31 @@ class CommandAddForceMonitor:
         along = FluidPlayback.forceDirection(study)
         for part in walls:
             FluidPlayback.addForceMonitor(study, part, along)
+        doc.commitTransaction()
+        doc.recompute()
+
+
+class CommandAddTorqueMonitor(CommandAddForceMonitor):
+    def GetResources(self):
+        return {
+            "Pixmap": FluidPlayback.iconPath("Fluid_AddTorqueMonitor.svg"),
+            "MenuText": QT_TRANSLATE_NOOP("Fluid_AddTorqueMonitor", "Torque Monitor"),
+            "ToolTip": QT_TRANSLATE_NOOP(
+                "Fluid_AddTorqueMonitor",
+                "Reports at each step the fluid's torque on the walls selected, about "
+                "a line, right-handed: the axis of the study's first turning region, "
+                "or of its first turning wall, or Z through the origin. Its Direction "
+                "and Point can be set afterwards. For a fluid that fills its space.",
+            ),
+        }
+
+    def Activated(self):
+        study, walls = self.walls()
+        doc = study.Document
+        doc.openTransaction(translate("Fluid", "Add torque monitor"))
+        axis, point = FluidPlayback.torqueAxis(study)
+        for part in walls:
+            FluidPlayback.addTorqueMonitor(study, part, axis, point)
         doc.commitTransaction()
         doc.recompute()
 
@@ -2106,6 +2129,7 @@ Gui.addCommand("Fluid_AddTurningRegion", CommandAddTurningRegion())
 Gui.addCommand("Fluid_AddFreeStream", CommandAddFreeStream())
 Gui.addCommand("Fluid_AddSlide", CommandAddSlide())
 Gui.addCommand("Fluid_AddForceMonitor", CommandAddForceMonitor())
+Gui.addCommand("Fluid_AddTorqueMonitor", CommandAddTorqueMonitor())
 Gui.addCommand("Fluid_AddMonitor", CommandAddMonitor())
 Gui.addCommand("Fluid_AddPressureMonitor", CommandAddPressureMonitor())
 Gui.addCommand("Fluid_AddTemperatureMonitor", CommandAddTemperatureMonitor())

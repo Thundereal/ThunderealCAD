@@ -2853,13 +2853,15 @@ fc_add_gui_test(GuiPreferencesEnterInAnEditBox_tests_run
 fc_add_gui_test(GuiOverlayTitleButtonsTheme_tests_run
                 overlay-title-buttons-theme.py
                 --timeout 240)
-# The Light and Dark packs switch the window to the custom title bar, which
-# makes it a new native window. Under Xvfb, with no window manager, getting it
-# active again is a race the X server's focus timestamps decide, lost under
-# load: no overlaid panel had the focus and none showed its title. The
-# window's own title bar is not what this test is about.
-set_tests_properties(GuiOverlayTitleButtonsTheme_tests_run PROPERTIES ENVIRONMENT
-                     "FC_BUILD=${CMAKE_BINARY_DIR};CUSTOMTITLEBARKIT_MODE=native")
+# The Light and Dark packs switch the window to the custom title bar, and this
+# test runs through that switch: it is what guards the window being Qt's
+# active window again after it. On X11 it was not -- no overlaid panel had the
+# focus and none showed its title, 30 PASS 2 FAIL in every run under Xvfb and
+# under a window manager alike (2026-12-01; not a race lost under load, as
+# this comment said while the test was registered with
+# CUSTOMTITLEBARKIT_MODE=native to stay clear of it). Fixed in
+# CustomTitleBarWindow::setMode, and the test is registered without the
+# variable since.
 
 # The navigation cube slides along its edge, out from under an overlaid dock
 # or a task panel shown over its view, and back when the panel goes; the

@@ -414,6 +414,8 @@ PyObject* StudyPy::getResults(PyObject* args) const
             monitor.setItem("Kind",
                             Py::String(index.monitors[m].kind == Solver::MonitorKind::Force
                                            ? "Force"
+                                           : index.monitors[m].kind == Solver::MonitorKind::Torque
+                                               ? "Torque"
                                            : index.monitors[m].kind
                                                    == Solver::MonitorKind::Pressure
                                                ? "Pressure"

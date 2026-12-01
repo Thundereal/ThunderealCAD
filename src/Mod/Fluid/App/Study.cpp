@@ -1017,23 +1017,40 @@ Solver::Model Study::buildModel() const
                                           {at.x * 1.0e-3, at.y * 1.0e-3, at.z * 1.0e-3}});
                 continue;
             }
-            if (monitor->Kind.getValue() == 2) {
+            if (monitor->Kind.getValue() == 2 || monitor->Kind.getValue() == 4) {
+                const bool torque = monitor->Kind.getValue() == 4;
+                if (torque && !steady) {
+                    FC_THROWM(Base::ValueError,
+                              monitor->getFullLabel()
+                                  << " reports a torque: that is of a fluid that fills "
+                                     "its space, not of a free surface");
+                }
                 if (!monitor->Part.getValue()) {
                     FC_THROWM(Base::ValueError,
-                              monitor->getFullLabel() << " has no part to report the force on");
+                              monitor->getFullLabel()
+                                  << " has no part to report the "
+                                  << (torque ? "torque" : "force") << " on");
                 }
                 if (!(monitor->Direction.getValue().Length() > 0.0)) {
                     FC_THROWM(Base::ValueError,
                               monitor->getFullLabel()
-                                  << " has no direction to take the force along");
+                                  << (torque ? " has no axis to take the torque about"
+                                             : " has no direction to take the force along"));
                 }
                 // which wall it is, once they all are known
                 forces.push_back({monitor, monitor->Part.getValue()});
-                model.monitors.push_back(
-                    {sourceOf(monitor, getDocument()), Solver::MonitorKind::Force, {}});
+                model.monitors.push_back({sourceOf(monitor, getDocument()),
+                                          torque ? Solver::MonitorKind::Torque
+                                                 : Solver::MonitorKind::Force,
+                                          {}});
                 Base::Vector3d along = monitor->Direction.getValue();
                 along.Normalize();
                 model.monitors.back().direction = {along.x, along.y, along.z};
+                if (torque) {
+                    // a point of the axis
+                    const Base::Vector3d at = monitor->Point.getValue();
+                    model.monitors.back().point = {at.x * 1.0e-3, at.y * 1.0e-3, at.z * 1.0e-3};
+                }
                 continue;
             }
             const Base::Vector3d p = monitor->Point.getValue();
@@ -1622,7 +1639,9 @@ Solver::Model Study::buildModel() const
         for (auto& monitor : model.monitors) {
             if (monitor.source == sourceOf(asked.source, getDocument())) {
                 monitor.wall = found;
-                monitor.reference = reference;
+                // (a torque has no coefficient)
+                monitor.reference =
+                    monitor.kind == Solver::MonitorKind::Force ? reference : 0.0;
             }
         }
     }
@@ -1743,6 +1762,11 @@ Solver::Model Study::buildModel() const
         moved.surface = meshOf(wall.face, accuracy);
         moved.material = {wall.source->Density.getValue() * 1.0e9,
                           wall.source->Viscosity.getValue() * 1.0e3};
+        for (std::size_t k = 0; k < walls.size(); ++k) {
+            if (walls[k].source == wall.source->Face.getValue()) {
+                moved.wall = static_cast<int>(k);
+            }
+        }
         if (wall.source->Turns.getValue()) {
             Base::Vector3d axis = wall.source->Axis.getValue();
             if (!(axis.Length() > 1.0e-9)) {
@@ -1958,7 +1982,7 @@ Solver::Status Study::start(std::string& why)
         return Solver::Status::Unsupported;
     }
     for (const auto& monitor : run->model.monitors) {
-        if (monitor.kind == Solver::MonitorKind::Force && !backend->capabilities().forces) {
+        if (Solver::ofAWall(monitor.kind) && !backend->capabilities().forces) {
             why = backend->label() + " cannot report the force on a part";
             Status.setValue(std::string(statusText(Solver::Status::Unsupported)) + ": " + why);
             return Solver::Status::Unsupported;
@@ -2275,7 +2299,8 @@ FreeBody::FreeBody()
 
 PROPERTY_SOURCE(Fluid::Monitor, App::DocumentObject)
 
-const char* Monitor::KindEnums[] = {"Height", "Pressure", "Force", "Temperature", nullptr};
+const char* Monitor::KindEnums[] = {"Height",      "Pressure", "Force",
+                                    "Temperature", "Torque",   nullptr};
 
 Monitor::Monitor()
 {
@@ -2283,7 +2308,8 @@ Monitor::Monitor()
                       "Height: of the fluid's surface above the point, against gravity. "
                       "Pressure: at the point. Force: the fluid's on the part, along the "
                       "direction. Temperature: at the point, of a study that follows the "
-                      "fluid's heat");
+                      "fluid's heat. Torque: the fluid's on the part, about the line "
+                      "through the point along the direction, right-handed");
     Kind.setEnums(KindEnums);
     ADD_PROPERTY_TYPE(Point, (Base::Vector3d()), "Monitor", App::Prop_None,
                       "Where, in the document's coordinates");

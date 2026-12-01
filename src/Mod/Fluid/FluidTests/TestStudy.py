@@ -614,6 +614,12 @@ class TestInlets(unittest.TestCase):
         with self.assertRaises(ValueError) as raised:
             self.study.buildModel()
         self.assertIn("no direction", str(raised.exception))
+        # a torque is of a fluid that fills its space (sec 14.35)
+        self.force.Direction = App.Vector(1, 0, 0)
+        self.force.Kind = "Torque"
+        with self.assertRaises(ValueError) as raised:
+            self.study.buildModel()
+        self.assertIn("reports a torque", str(raised.exception))
 
     def test_the_fluid_is_all_the_inlets(self):
         self.assertEqual(self.study.run(), 0, self.study.Status)

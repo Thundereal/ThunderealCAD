@@ -549,9 +549,18 @@ private:
                 OpenFoam::readTable(readFile(folder / "postProcessing/temperature/0/T"));
         }
         std::vector<std::vector<std::vector<double>>> forces;
+        std::vector<std::vector<std::vector<double>>> moments;
+        bool anyTorque = false;
+        for (const auto& monitor : model.monitors) {
+            anyTorque = anyTorque || monitor.kind == MonitorKind::Torque;
+        }
         for (const auto& name : made.forces) {
             forces.push_back(OpenFoam::readTable(
                 readFile(folder / "postProcessing" / name / "0" / "force.dat")));
+            if (anyTorque) {
+                moments.push_back(OpenFoam::readTable(
+                    readFile(folder / "postProcessing" / name / "0" / "moment.dat")));
+            }
         }
         // the tables are a row a step each: the first there is gives the
         // times, and no more rows are taken than the shortest has
@@ -561,6 +570,9 @@ private:
             rows = std::min(rows, temperatures.size());
         }
         for (const auto& table : forces) {
+            rows = std::min(rows, table.size());
+        }
+        for (const auto& table : moments) {
             rows = std::min(rows, table.size());
         }
         if (!finished && rows > 0) {
@@ -587,6 +599,15 @@ private:
                 }
                 const auto which = static_cast<std::size_t>(
                     std::ranges::find(forced, monitor.wall) - forced.begin());
+                if (monitor.kind == MonitorKind::Torque) {
+                    values.push_back(which < moments.size()
+                                         ? OpenFoam::torqueAbout(forces[which][sampled],
+                                                                 moments[which][sampled],
+                                                                 monitor.point,
+                                                                 monitor.direction)
+                                         : nan);
+                    continue;
+                }
                 values.push_back(which < forces.size()
                                      ? OpenFoam::forceAlong(forces[which][sampled],
                                                             monitor.direction)

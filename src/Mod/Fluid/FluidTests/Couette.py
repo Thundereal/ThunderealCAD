@@ -152,3 +152,44 @@ class Couette:
         with self.assertRaises(ValueError) as nothing:
             study.buildModel()
         self.assertIn("turns about no axis", str(nothing.exception))
+
+    def test_the_torque_on_the_shaft_and_on_the_bore(self):
+        """Measured on 0.5 mm cells against 4 pi viscosity rate R1^2 R2^2 /
+        (R2^2 - R1^2) a length, 3.948e-8 N m here: on the shaft 0.08%
+        under, against its turning; on the bore 0.5% under, the way the
+        shaft turns (sec 14.35)."""
+        study, _turning, deep = couetteStudy(self.doc, self.BACKEND)
+        shaft = self.doc.getObject("Shaft")
+        along = App.Vector(0, 1, 0)
+        onShaft = FluidPlayback.addTorqueMonitor(study, shaft, along)
+        onBore = FluidPlayback.addTorqueMonitor(study, self.doc.getObject("Block"), along)
+        # about a line beside the axis: the same, the fluid pushing the
+        # shaft no way in all
+        beside = FluidPlayback.addTorqueMonitor(study, shaft, along, App.Vector(3, 0, 4))
+        push = FluidPlayback.addForceMonitor(study, shaft, App.Vector(1, 0, 0))
+        self.doc.recompute()
+        self.assertEqual(study.run(), 0, study.Status)
+        results = study.getResults()
+        self.assertTrue(results["Settled"])
+        found = {monitor["Object"]: monitor for monitor in results["Monitors"]}
+        for monitor in (onShaft, onBore, beside):
+            self.assertEqual(found[monitor]["Kind"], "Torque")
+            self.assertEqual(found[monitor]["Unit"], "N m")
+        self.assertEqual(found[push]["Kind"], "Force")
+        rate = REVOLUTIONS * 2.0 * math.pi / 60.0
+        closed = (
+            4.0 * math.pi * VISCOSITY * rate * (SHAFT * BORE) ** 2 / (BORE**2 - SHAFT**2)
+            * 1e-6 * deep * 1e-3
+        )
+        self.assertAlmostEqual(closed, 3.948e-8, delta=1e-11)
+        self.assertAlmostEqual(found[onShaft]["Values"][-1], -closed, delta=0.01 * closed)
+        self.assertAlmostEqual(found[onBore]["Values"][-1], closed, delta=0.015 * closed)
+        self.assertAlmostEqual(
+            found[beside]["Values"][-1], found[onShaft]["Values"][-1], delta=0.001 * closed
+        )
+        # (the push is of the cells' unevenness: 3.4e-10 N, the shaft's drag
+        # round its rim being 7.9e-6 N)
+        self.assertLess(abs(found[push]["Values"][-1]), 1e-8)
+        # kept with the file, and read back as what it is
+        again = study.getResults()
+        self.assertEqual([m["Kind"] for m in again["Monitors"]], ["Torque"] * 3 + ["Force"])

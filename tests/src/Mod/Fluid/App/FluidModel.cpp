@@ -410,6 +410,23 @@ TEST(FluidModel, inletsAndForces)
     changed = model;
     changed.monitors[0].direction = {0.0, 1.0, 0.0};
     EXPECT_NE(signature(changed), forced);
+    // a torque is of a wall too, about its line
+    changed = model;
+    changed.monitors[0].kind = MonitorKind::Torque;
+    const std::uint64_t turned = signature(changed);
+    EXPECT_NE(turned, forced);
+    EXPECT_TRUE(ofAWall(MonitorKind::Torque));
+    EXPECT_TRUE(ofAWall(MonitorKind::Force));
+    EXPECT_FALSE(ofAWall(MonitorKind::Pressure));
+    EXPECT_EQ(forcedWalls(changed), (std::vector<int> {0}));
+    changed.monitors[0].direction = {0.0, 1.0, 0.0};
+    EXPECT_NE(signature(changed), turned);
+    changed.monitors[0].direction = {1.0, 0.0, 0.0};
+    changed.monitors[0].point = {0.0, 0.0, 0.1};
+    EXPECT_NE(signature(changed), turned);
+    changed.monitors[0].point = {0.0, 0.0, 0.0};
+    changed.monitors[0].wall = 1;
+    EXPECT_NE(signature(changed), turned);
 }
 
 namespace

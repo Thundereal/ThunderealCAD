@@ -844,7 +844,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     const std::string heatFunction = model.heat && !own
         ? "    heat\n    {\n        type scalarTransport;\n        libs (solverFunctionObjects);\n"
           "        field T;\n        D "
-            + num(diffusivityOf(liquid)) + ";\n        nCorr 0;\n        schemesField T;\n    }\n"
+            + num(diffusivityOf(liquid)) + ";\n        nCorr 0;\n        schemesField T;\n        writeControl writeTime;\n    }\n"
         : std::string();
     control << "purgeWrite 1;\nwriteFormat binary;\nwritePrecision 8;\ntimeFormat general;\n"
             << "timePrecision 10;\nrunTimeModifiable no;\nfunctions\n{\n"

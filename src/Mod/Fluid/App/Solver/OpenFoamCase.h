@@ -164,6 +164,10 @@ FluidExport bool solvesHeat(const Model& model);
 inline constexpr const char* eddySlopeName = "eddySlope";
 FluidExport std::string solverName(const Model& model);
 FluidExport const char* pressureName(const Model& model);
+// The field read of the run: the solver's own; or, of a fluid whose warmth
+// changes its weight, its pressure over the still surroundings' at the
+// same height, which the case makes at every step (sec 14.33).
+FluidExport const char* shownPressureName(const Model& model);
 
 // The patches of a filled space's case whose pressure is written on the
 // faces, in the case's order: the walls no force is asked of when the

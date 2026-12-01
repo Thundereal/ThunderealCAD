@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# The flow between a shaft that turns and the still bore around it
+# (docs/FluidSimulation.md sec 14.34), for every backend that runs a steady
+# flow: Couette's closed form, the fluid going round at A r + B / r with
+# A = -w R1^2 / (R2^2 - R1^2) and B = w R1^2 R2^2 / (R2^2 - R1^2).
+
+import math
+
+import FreeCAD as App
+import Part
+
+import FluidPlayback
+from FluidTests.DamBreak import backendNamed
+
+SHAFT = 5.0  # mm, its radius
+BORE = 10.0  # mm, its radius
+REVOLUTIONS = 60.0  # a minute
+DENSITY = 1000.0  # kg/m^3
+VISCOSITY = 0.01  # Pa s: a Reynolds number of 16 by the shaft's rim and radius
+
+
+def couetteStudy(doc, backend, cell=0.5):
+    """A shaft along y in a bore, three cells deep in y, the fluid sliding
+    along the bore's two ends; the shaft's round face turning. Returns the
+    study, the turning wall and the depth, mm."""
+    vector = App.Vector
+    along = vector(0, 1, 0)
+    wall = 2.0
+    deep = 3.0 * cell
+    block = doc.addObject("Part::Feature", "Block")
+    block.Shape = Part.makeBox(
+        2 * (BORE + wall), deep + 2 * wall, 2 * (BORE + wall), vector(-BORE - wall, -wall, -BORE - wall)
+    ).cut(Part.makeCylinder(BORE, deep, vector(0, 0, 0), along))
+    shaft = doc.addObject("Part::Feature", "Shaft")
+    shaft.Shape = Part.makeCylinder(SHAFT, deep, vector(0, 0, 0), along)
+
+    def ends():
+        for i, face in enumerate(block.Shape.Faces):
+            box = face.BoundBox
+            if (
+                face.Surface.TypeId == "Part::GeomPlane"
+                and box.YLength < 1e-9
+                and box.XLength < 2 * BORE + 1e-6
+            ):
+                yield "Face%d" % (i + 1)
+
+    round_ = [
+        "Face%d" % (i + 1)
+        for i, face in enumerate(shaft.Shape.Faces)
+        if face.Surface.TypeId == "Part::GeomCylinder"
+    ]
+    study = doc.addObject("Fluid::Study", "Study")
+    study.Analysis = "Steady flow"
+    study.Backend = backend
+    study.Walls = [block, shaft]
+    study.Resolution = cell
+    study.Slides = [(block, tuple(ends()))]
+    turning = FluidPlayback.addTurningWall(study, shaft, round_[0], REVOLUTIONS)
+    turning.Density = App.Units.Quantity(DENSITY, "kg/m^3")
+    turning.Viscosity = App.Units.Quantity(VISCOSITY, "Pa*s")
+    doc.recompute()
+    return study, turning, deep
+
+
+def goesRound(radius):
+    """How fast the fluid goes round at that radius (mm), mm/s, the way
+    the shaft turns."""
+    rate = REVOLUTIONS * 2.0 * math.pi / 60.0
+    between = BORE**2 - SHAFT**2
+    return rate * SHAFT**2 * (BORE**2 / radius - radius) / between
+
+
+def offCouette(frames, index):
+    """The cells' speed round the axis against the closed form: the mean
+    and the largest of what they are off by, over the shaft's rim speed;
+    and the largest speed along the radius, over the same."""
+    import numpy
+
+    points, velocity, _pressure = frames.insideOf(index)
+    points = points.astype(numpy.float64)
+    velocity = velocity.astype(numpy.float64) * 1e3  # mm/s
+    radius = numpy.hypot(points[:, 0], points[:, 2])
+    # right-handed about +y: at +z the fluid goes along +x
+    round_ = (velocity[:, 0] * points[:, 2] - velocity[:, 2] * points[:, 0]) / radius
+    outwards = (velocity[:, 0] * points[:, 0] + velocity[:, 2] * points[:, 2]) / radius
+    rim = goesRound(SHAFT)
+    off = numpy.abs(round_ - goesRound(radius)) / rim
+    return float(off.mean()), float(off.max()), float(numpy.abs(outwards).max() / rim), len(points)
+
+
+class Couette:
+    """A test class is this and unittest.TestCase, and sets BACKEND."""
+
+    BACKEND = ""
+
+    def setUp(self):
+        found = backendNamed(self.BACKEND)
+        if found is None or not found["Available"]:
+            self.skipTest(f"no {self.BACKEND} on this machine")
+        if not found["Steady"]:
+            self.skipTest(f"{self.BACKEND} runs no steady flow")
+        self.doc = App.newDocument("FluidCouette")
+
+    def tearDown(self):
+        if hasattr(self, "doc"):
+            App.closeDocument(self.doc.Name)
+
+    def test_the_fluid_goes_round_as_couettes(self):
+        """Measured on 0.5 mm cells: off by 0.64% of the shaft's rim speed
+        in the mean and 2.2% at the worst cell; 2.2% of it at the most
+        along the radius (2.0%, 5.7% and 4.7% on 1 mm; 0.25%, 0.92% and
+        1.6% on 0.25 mm)."""
+        study, turning, _deep = couetteStudy(self.doc, self.BACKEND)
+        moved = study.buildModel()["MovingWalls"][0]
+        self.assertAlmostEqual(moved["Turning"], 2.0 * math.pi, delta=1e-12)
+        self.assertEqual(moved["Axis"], (0.0, 1.0, 0.0))
+        self.assertEqual(moved["Velocity"], (0.0, 0.0, 0.0))
+        self.assertAlmostEqual(moved["Rim"], 1e-3 * goesRound(SHAFT), delta=1e-9)
+        self.assertEqual(study.run(), 0, study.Status)
+        results = study.getResults()
+        self.assertTrue(results["Settled"])
+        self.assertEqual(FluidPlayback.doubts(results), [])
+        frames = FluidPlayback.Frames(study)
+        mean, worst, outwards, cells = offCouette(frames, len(frames) - 1)
+        self.assertGreater(cells, 1500)
+        self.assertLess(mean, 0.012)
+        self.assertLess(worst, 0.04)
+        self.assertLess(outwards, 0.04)
+
+    def test_what_a_turning_wall_cannot_be(self):
+        study, turning, _deep = couetteStudy(self.doc, self.BACKEND)
+        turning.Revolutions = 0.0
+        with self.assertRaises(ValueError) as none:
+            study.buildModel()
+        self.assertIn("has no revolutions", str(none.exception))
+        turning.Revolutions = -REVOLUTIONS
+        self.assertAlmostEqual(
+            study.buildModel()["MovingWalls"][0]["Turning"], -2.0 * math.pi, delta=1e-12
+        )
+        # about an axis its face is not round about, it would push the fluid
+        turning.Axis = App.Vector(1, 0, 0)
+        with self.assertRaises(ValueError) as across:
+            study.buildModel()
+        self.assertIn("is not round about its axis", str(across.exception))
+        turning.Axis = App.Vector(0, 1, 0)
+        turning.Centre = App.Vector(2, 0, 0)
+        with self.assertRaises(ValueError) as off:
+            study.buildModel()
+        self.assertIn("is not round about its axis", str(off.exception))
+        turning.Axis = App.Vector(0, 0, 0)
+        with self.assertRaises(ValueError) as nothing:
+            study.buildModel()
+        self.assertIn("turns about no axis", str(nothing.exception))

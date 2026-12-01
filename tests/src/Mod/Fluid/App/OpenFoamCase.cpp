@@ -1360,6 +1360,26 @@ TEST(OpenFoamCase, aSpaceStirredByAMovingWall)
     EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.002;"));
     model.analysis = Analysis::Steady;
 
+    // a wall that turns in itself (sec 14.34): each place of it at its own
+    // speed about the axis; through time the first step by its rim's
+    Model turned = model;
+    turned.movingWalls[0].velocity = {0.0, 0.0, 0.0};
+    turned.movingWalls[0].turns = true;
+    turned.movingWalls[0].axis = {0.0, 0.0, 1.0};
+    turned.movingWalls[0].centre = {0.05, 0.005, 0.0};
+    turned.movingWalls[0].turning = -2.5;
+    turned.movingWalls[0].rim = 0.1;
+    ASSERT_TRUE(makeCase(turned, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/U"],
+                    "moving0 { type rotatingWallVelocity; origin (0.05 0.005 0); "
+                    "axis (0 0 1); omega -2.5; value uniform (0 0 0); }"))
+        << made.files["0/U"];
+    turned.analysis = Analysis::Unsteady;
+    turned.timeEnd = 1.0;
+    turned.outputInterval = 0.1;
+    ASSERT_TRUE(makeCase(turned, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.002;"));
+
     // an opening as well: the pressure is the outlet's
     model = ductModel();
     model.movingWalls.push_back(lid);

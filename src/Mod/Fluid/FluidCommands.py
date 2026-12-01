@@ -568,6 +568,54 @@ class CommandAddTorqueMonitor(CommandAddForceMonitor):
         doc.recompute()
 
 
+class CommandLoadToAssembly:
+    def GetResources(self):
+        return {
+            "Pixmap": FluidPlayback.iconPath("Fluid_LoadToAssembly.svg"),
+            "MenuText": QT_TRANSLATE_NOOP("Fluid_LoadToAssembly", "Load to Assembly"),
+            "ToolTip": QT_TRANSLATE_NOOP(
+                "Fluid_LoadToAssembly",
+                "Makes of the force and torque monitors selected, or of all of the "
+                "study's, applied loads on their parts in the assembly the parts are "
+                "in, with what the monitors said at the end of the last run; done "
+                "again, it changes those loads. Nothing runs together: after another "
+                "run of the fluid the loads are the old run's until this is done again.",
+            ),
+        }
+
+    def monitors(self):
+        chosen = selected()
+        study = FluidPlayback.activeStudy(chosen)
+        if study is None:
+            return []
+        found = [
+            child
+            for child in study.Group
+            if child.isDerivedFrom("Fluid::Monitor")
+            and child.Kind in ("Force", "Torque")
+            and child.Part is not None
+            and FluidPlayback.componentOf(child.Part)[0] is not None
+        ]
+        picked = [child for child in found if child in chosen]
+        return picked or found
+
+    def IsActive(self):
+        return len(self.monitors()) > 0
+
+    def Activated(self):
+        refused = []
+        for monitor in self.monitors():
+            try:
+                FluidPlayback.loadFromMonitor(monitor)
+            except ValueError as error:
+                refused.append(str(error))
+        App.ActiveDocument.recompute()
+        if refused:
+            QtWidgets.QMessageBox.warning(
+                Gui.getMainWindow(), translate("Fluid", "Load to Assembly"), "\n".join(refused)
+            )
+
+
 class CommandAddMonitor:
     kind = "Height"
 
@@ -2130,6 +2178,7 @@ Gui.addCommand("Fluid_AddFreeStream", CommandAddFreeStream())
 Gui.addCommand("Fluid_AddSlide", CommandAddSlide())
 Gui.addCommand("Fluid_AddForceMonitor", CommandAddForceMonitor())
 Gui.addCommand("Fluid_AddTorqueMonitor", CommandAddTorqueMonitor())
+Gui.addCommand("Fluid_LoadToAssembly", CommandLoadToAssembly())
 Gui.addCommand("Fluid_AddMonitor", CommandAddMonitor())
 Gui.addCommand("Fluid_AddPressureMonitor", CommandAddPressureMonitor())
 Gui.addCommand("Fluid_AddTemperatureMonitor", CommandAddTemperatureMonitor())

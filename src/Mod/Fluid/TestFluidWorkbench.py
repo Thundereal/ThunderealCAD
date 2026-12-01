@@ -21,6 +21,7 @@ from FluidTests.TestOpenFoam import (
     TestOpenFoamChimney,
     TestOpenFoamCouette,
     TestOpenFoamStirrer,
+    TestOpenFoamDriven,
     TestOpenFoamHeatedSquare,
     TestOpenFoamTurbulentHeatedPipe,
     TestOpenFoamPipe,
@@ -83,6 +84,7 @@ True if TestOpenFoamHeatedPipe else False
 True if TestOpenFoamChimney else False
 True if TestOpenFoamCouette else False
 True if TestOpenFoamStirrer else False
+True if TestOpenFoamDriven else False
 True if TestOpenFoamHeatedSquare else False
 True if TestOpenFoamTurbulentHeatedPipe else False
 True if TestOpenFoamStep else False

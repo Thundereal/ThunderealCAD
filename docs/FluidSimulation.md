@@ -4236,5 +4236,100 @@ A torque monitor has a command of its own now, **Torque Monitor**
 the first turning wall's, or Z through the origin
 (`FluidPlayback.torqueAxis(study)`).
 
-Open: motion from a joint's speed; the force and torque back to
-Assembly as loads.
+### 14.37 F4: the speed from a joint, the load back to Assembly (2026-12-01)
+
+The fluid and an assembly, one way at a time and by hand (the user's
+choice of three: this, the two runs stepping together, or leaving it).
+Nothing runs together. The two runs stepping together is the free
+surface's `Mechanism` (sec 12.9); for a filled space it needs the flow
+in time with cells that really turn, which is not built.
+
+**The speed in.** `TurningRegion` and `MovingWall` (one that turns)
+have a `Joint`: a Revolute joint of an assembly, or the motion giving
+its speed. With it set `Revolutions` is not read; the speed and the
+way round are worked out each time the study's model is built
+(`turningOf()` in `App/Study.cpp`), so the model's signature follows
+the motion and a run made before the motion changed shows as stale.
+
+- The motion is an `Assembly::Motion` with `MotionType` Angular and
+  `Control` Speed. Its `Formula` is parsed by Assembly's own
+  `Solver::FormulaTree`, must not depend on time, and gives rad/s.
+- Named by the joint, the motion is the one such motion of that joint
+  in its document. With none, or more than one, the study is refused
+  and says to name the motion.
+- The joint's line is its first side's frame's z, through the frame's
+  origin, in the document's coordinates. It has to be the region's
+  cylinder's axis (or the wall's `Axis` through `Centre`): parallel
+  within 1e-6 of the cosine, and within 1e-3 mm + 1e-4 of the radius
+  of it. Else "turns about another line".
+- The way round. A motion turns the joint's second part against its
+  first, right-handed about that z. So that is the fluid's turning,
+  unless it is the second part that is held to the ground
+  (`AssemblyObject::isPartGrounded`) and the first is not: then the
+  first part is the one that turns, the other way. Checked against
+  Assembly's own Dynamic run of the same motion (Chrono), with the
+  tank the joint's first part and with the paddle its first: the
+  paddle's turn over 0.05 s about +y is the model's `Turning` in both,
+  +6.2832 and -6.2832 rad/s.
+
+Refused: a joint that is no Revolute one; a motion that is no Angular
+speed; a formula that is not valid, changes in time, or gives 0; a
+joint in no assembly; another line; a build with no Assembly module.
+Only the C++ joint and motion (`Assembly::Joint`, `Assembly::Motion`)
+are read, not upstream's Python ones.
+
+**The load back.** `FluidPlayback.loadFromMonitor(monitor)` and the
+command **Load to Assembly** (`Fluid_LoadToAssembly`, on the force and
+torque monitors selected, or all of the study's whose part is in an
+assembly) make an `Assembly::AppliedLoad` on the monitor's part's
+component, in the assembly's Physics group, ticked in its Dynamic and
+Static studies as any new load is (`CommandCreateLoad.newLoad`). Done
+again for the same monitor it changes that load.
+
+- The value is the monitor's last of a steady flow; of a flow through
+  time the mean over the later half of the run.
+- `Kind` is the monitor's, `DirectionAxes` Assembly, `Direction` the
+  monitor's (turned over for a negative value), `Magnitude` the size
+  in N m or N, `Profile` empty: a constant load that does not turn
+  with the part.
+- A torque is exact about the monitor's line. A force monitor keeps
+  only the force along its direction, not where the fluid presses: the
+  force is put through the middle of the part's volume. Where that
+  matters, add a torque monitor about the line that matters.
+- The load remembers the monitor (`FluidMonitor`) and the value
+  (`FluidValue`), two properties added to it.
+  `FluidPlayback.loadIsStale(load)` says whether the monitor is gone,
+  the study changed since its run, or a later run gave another value.
+  Nothing shows that in the window yet.
+
+Refused: a monitor that is no force or torque; a part in no assembly;
+a study that has not run with the monitor.
+
+Measured, the stirrer of sec 14.36 (0.5 mm cells, region to 8 mm) with
+the tank grounded and the paddle hinged to it at the bore's rim, the
+hinge turned at `2*pi` rad/s: the same torque on the paddle as with 60
+revolutions given, -3.90e-8 N m (-2.60e-5 a metre of depth). As a load
+on the paddle, Assembly's Dynamic run (no gravity) then needs 3.899e-8
+N m of the motion to keep the speed, the load's size to 1e-6 of it;
+before the load it needed -2.8e-12 mN mm, nothing.
+
+A trap met in the test: hinged at the bore's round face, whose frame
+is at the middle of the bore's depth, to the paddle's end face, the
+assembly's solve moved the paddle half the depth along the axis and
+the torque came out 10% off. The hinge is at the bore's rim now, where
+the paddle already is.
+
+Not done: a speed that changes (needs the two runs together); a
+Cylindrical joint's turn; the force's line; power; a mark in the tree
+or the panel of a load that is stale; the load following the part as
+it turns (it is constant in the assembly's axes, right for a torque
+about a fixed hinge).
+
+Tests: `TestOpenFoamDriven` (6): `test_the_region_turns_as_the_joint_does`,
+`test_the_motion_can_be_named_itself`, `test_what_a_joint_cannot_give`,
+`test_a_face_that_turns_takes_a_joint_too`,
+`test_the_torque_goes_back_as_a_load`, `test_what_cannot_go_back`.
+Written before the code was built; they could not be run against the
+old code, which has no `Joint` property and no `loadFromMonitor`.
+After: TestOpenFoamDriven 6, TestOpenFoamStirrer 2, TestOpenFoamCouette
+5, TestStudy 57 (1 skipped), Fluid_tests_run 83.

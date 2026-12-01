@@ -1916,6 +1916,138 @@ def torqueAxis(study):
     return App.Vector(0, 0, 1), App.Vector(0, 0, 0)
 
 
+def componentOf(part):
+    """The assembly a part is in and the component of it the part is or is
+    in, a child of the assembly; None and None of a part in none."""
+    for parent in part.InListRecursive:
+        if not parent.isDerivedFrom("Assembly::AssemblyObject"):
+            continue
+        for child in parent.Group:
+            if child == part or part in child.OutListRecursive:
+                return parent, child
+    return None, None
+
+
+def monitorLoad(monitor):
+    """The applied load made of a monitor (loadFromMonitor), or None."""
+    for obj in monitor.Document.Objects:
+        if obj.isDerivedFrom("Assembly::AppliedLoad") and (
+            getattr(obj, "FluidMonitor", "") == monitor.Name
+        ):
+            return obj
+    return None
+
+
+def monitorSettled(study, monitor):
+    """What a monitor of a run says the fluid does to its part in the end:
+    of a steady flow its last value, of a flow through time the mean over
+    the later half of the run. None of a study with no results, or with
+    none of this monitor's."""
+    results = study.getResults()
+    if not results or not results.get("Frames"):
+        return None
+    for entry in results.get("Monitors") or []:
+        if entry.get("Object") == monitor and entry.get("Values"):
+            values = [float(v) for v in entry["Values"]]
+            if results.get("Steady"):
+                return values[-1]
+            later = values[len(values) // 2 :]
+            return sum(later) / len(later)
+    return None
+
+
+def loadFromMonitor(monitor):
+    """The fluid's force or torque on a part, as a force or torque monitor
+    of a study that has run reports it, as an applied load on that part in
+    its assembly (docs/FluidSimulation.md sec 14.37): made the first time,
+    changed after. A torque is about the monitor's line; a force is put
+    through the middle of the part's volume, where the fluid presses not
+    being kept. The load is in the assembly's axes and turns with nothing;
+    it remembers the monitor and the value (loadIsStale). Returns the load."""
+    study = studyOf(monitor)
+    if study is None or monitor.Kind not in ("Force", "Torque"):
+        raise ValueError(
+            translate("Fluid", "{} reports no force or a torque on a part").format(monitor.Label)
+        )
+    part = monitor.Part
+    assembly, component = componentOf(part) if part is not None else (None, None)
+    if assembly is None:
+        raise ValueError(
+            translate("Fluid", "{}'s part is in no assembly").format(monitor.Label)
+        )
+    value = monitorSettled(study, monitor)
+    if value is None:
+        raise ValueError(
+            translate("Fluid", "{}'s study has not run with it").format(monitor.Label)
+        )
+    import CommandCreateLoad
+
+    along = App.Vector(monitor.Direction)
+    if along.Length < 1e-9:
+        raise ValueError(translate("Fluid", "{} has no direction").format(monitor.Label))
+    along.normalize()
+    torque = monitor.Kind == "Torque"
+    at = App.Vector(monitor.Point) if torque else part.Shape.CenterOfMass
+    # the document's coordinates to the assembly's, and to the component's
+    inAssembly = assembly.getGlobalPlacement().inverse()
+    along = inAssembly.Rotation.multVec(along)
+    at = component.Placement.inverse().multVec(inAssembly.multVec(at))
+    doc = monitor.Document
+    doc.openTransaction(translate("Fluid", "Load to Assembly"))
+    try:
+        load = monitorLoad(monitor)
+        if load is None:
+            load = CommandCreateLoad.newLoad(assembly, monitor.Kind)
+            load.Label = translate("Fluid", "Fluid's {} on {}").format(
+                translate("Fluid", "torque") if torque else translate("Fluid", "force"),
+                part.Label,
+            )
+            load.addProperty(
+                "App::PropertyString",
+                "FluidMonitor",
+                "Fluid",
+                "The fluid study's monitor this load was made of",
+            )
+            load.addProperty(
+                "App::PropertyFloat",
+                "FluidValue",
+                "Fluid",
+                "What the monitor said when the load was made, N or N m along its direction",
+            )
+            load.FluidMonitor = monitor.Name
+        load.Kind = monitor.Kind
+        if load.Binding is not None:
+            load.clearEnd()
+        load.Component = component
+        load.Frame = App.Placement(at, App.Rotation())
+        load.DirectionAxes = "Assembly"
+        load.Direction = along if value >= 0.0 else -along
+        load.Magnitude = App.Units.Quantity(abs(value), "N*m" if torque else "N")
+        load.Profile = ""
+        load.FluidValue = value
+        CommandCreateLoad.recomputeFramed(load)
+    finally:
+        doc.commitTransaction()
+    return load
+
+
+def loadIsStale(load):
+    """Whether a load made of a monitor is no longer what the fluid study
+    says: the monitor is gone, the study changed since its run, or a later
+    run gave another value."""
+    name = getattr(load, "FluidMonitor", "")
+    monitor = load.Document.getObject(name) if name else None
+    study = studyOf(monitor)
+    if study is None:
+        return True
+    try:
+        if study.isStale():
+            return True
+    except Exception:
+        return True
+    return monitorSettled(study, monitor) != load.FluidValue
+
+
 def forceDirection(study):
     """The way a new force monitor looks: the way the study's first inlet
     sends its fluid, or with none against gravity, or with neither +Z."""

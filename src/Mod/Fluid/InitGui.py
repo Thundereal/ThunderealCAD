@@ -35,6 +35,7 @@ class FluidWorkbench(Workbench):
             "Fluid_AddTemperatureMonitor",
             "Fluid_AddForceMonitor",
             "Fluid_AddTorqueMonitor",
+            "Fluid_LoadToAssembly",
             "Fluid_Mechanism",
             "Fluid_RunStudy",
         ]

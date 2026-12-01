@@ -52,8 +52,10 @@
 #include "Study.h"
 #ifdef FLUID_WITH_ASSEMBLY
 # include <Mod/Assembly/App/AssemblyObject.h>
+# include <Mod/Assembly/App/Joint.h>
 # include <Mod/Assembly/App/Simulation.h>
 # include <Mod/Assembly/App/Solver/Backend.h>
+# include <Mod/Assembly/App/Solver/Formula.h>
 #endif
 #include "StudyPy.h"
 
@@ -380,6 +382,122 @@ const char* statusText(Solver::Status status)
             return "Failed";
     }
 }
+
+// How fast a turning region or a face that turns goes round, rad/s
+// right-handed about its line -- `axis`, a unit vector, through `point`
+// (mm), both in the document's coordinates: its Revolutions, or with a
+// joint named the joint's (docs/FluidSimulation.md sec 14.37). The joint
+// is a Revolute one of an assembly, or the motion giving its speed, an
+// Angular one with Control Speed whose formula does not change in time;
+// named by itself, the one such motion of it in its document. It turns
+// about the same line, within `within` (mm) of it. A motion turns the
+// joint's second part against its first; the first turns the other way
+// when it is the second that is held to the ground.
+double turningOf(const App::DocumentObject* owner,
+                 App::DocumentObject* drive,
+                 double revolutions,
+                 const Base::Vector3d& axis,
+                 const Base::Vector3d& point,
+                 double within)
+{
+    if (!drive) {
+        return revolutions * 2.0 * std::numbers::pi / 60.0;
+    }
+#ifndef FLUID_WITH_ASSEMBLY
+    (void)axis;
+    (void)point;
+    (void)within;
+    FC_THROWM(Base::ValueError,
+              owner->getFullLabel() << " names a joint, and this build has no Assembly "
+                                       "module to read it");
+#else
+    auto* motion = freecad_cast<Assembly::Motion*>(drive);
+    auto* joint = freecad_cast<Assembly::Joint*>(motion ? motion->Joint.getValue() : drive);
+    if (!joint) {
+        FC_THROWM(Base::ValueError,
+                  owner->getFullLabel() << "'s Joint is no joint of an assembly, nor a "
+                                           "motion of one");
+    }
+    auto givesSpeed = [](const Assembly::Motion* one) {
+        return std::string(one->MotionType.getValueAsString()) == "Angular"
+            && std::string(one->Control.getValueAsString()) == "Speed";
+    };
+    if (motion) {
+        if (!givesSpeed(motion)) {
+            FC_THROWM(Base::ValueError,
+                      owner->getFullLabel()
+                          << ": " << motion->getFullLabel()
+                          << " gives no turning speed: an Angular motion with Control "
+                             "Speed does");
+        }
+    }
+    else {
+        int found = 0;
+        for (auto* obj : joint->getDocument()->getObjectsOfType<Assembly::Motion>()) {
+            if (obj->Joint.getValue() == joint && givesSpeed(obj)) {
+                motion = obj;
+                ++found;
+            }
+        }
+        if (found != 1) {
+            FC_THROWM(Base::ValueError,
+                      owner->getFullLabel()
+                          << ": " << joint->getFullLabel()
+                          << (found == 0 ? " has no motion giving its speed: an Angular "
+                                           "motion of it with Control Speed"
+                                         : " has more than one motion giving its speed: "
+                                           "name the motion meant instead of the joint"));
+        }
+    }
+    if (std::string(joint->JointType.getValueAsString()) != "Revolute") {
+        FC_THROWM(Base::ValueError,
+                  owner->getFullLabel() << ": " << joint->getFullLabel()
+                                        << " is no Revolute joint");
+    }
+    Assembly::Solver::FormulaError error;
+    const auto formula = Assembly::Solver::FormulaTree::parse(motion->Formula.getValue(), &error);
+    if (!formula) {
+        FC_THROWM(Base::ValueError,
+                  owner->getFullLabel() << ": the formula of " << motion->getFullLabel()
+                                        << " is not valid: " << error.describe());
+    }
+    if (formula->dependsOnTime()) {
+        FC_THROWM(Base::ValueError,
+                  owner->getFullLabel()
+                      << ": the speed of " << motion->getFullLabel()
+                      << " changes in time, and what turns in the fluid turns at one speed");
+    }
+    double rate = formula->value(0.0);  // rad/s
+    if (!std::isfinite(rate) || rate == 0.0) {
+        FC_THROWM(Base::ValueError,
+                  owner->getFullLabel() << ": " << motion->getFullLabel()
+                                        << " gives no speed: the joint turns, one way or "
+                                           "the other");
+    }
+    auto* assembly = joint->getAssembly();
+    if (!assembly) {
+        FC_THROWM(Base::ValueError,
+                  owner->getFullLabel() << ": " << joint->getFullLabel()
+                                        << " is in no assembly");
+    }
+    auto* first = joint->getComponent(1);
+    auto* second = joint->getComponent(2);
+    if (second && assembly->isPartGrounded(second) && !(first && assembly->isPartGrounded(first))) {
+        rate = -rate;
+    }
+    const Base::Placement frame = App::GeoFeature::getGlobalPlacement(assembly) * joint->getFrame(1);
+    const Base::Vector3d about = frame.getRotation().multVec(Base::Vector3d(0.0, 0.0, 1.0));
+    const double same = about.Dot(axis);
+    const Base::Vector3d off = frame.getPosition() - point;
+    if (std::fabs(same) < 1.0 - 1.0e-6 || (off - axis * off.Dot(axis)).Length() > within) {
+        FC_THROWM(Base::ValueError,
+                  owner->getFullLabel() << ": " << joint->getFullLabel()
+                                        << " turns about another line");
+    }
+    return same > 0.0 ? rate : -rate;
+#endif
+}
+
 }  // namespace
 
 // The run in its thread: the frames go straight into the archive.
@@ -953,7 +1071,7 @@ Solver::Model Study::buildModel() const
                                                   "space: a free surface's walls stand still");
             }
             if (wall->Turns.getValue()) {
-                if (wall->Revolutions.getValue() == 0.0) {
+                if (!wall->Joint.getValue() && wall->Revolutions.getValue() == 0.0) {
                     FC_THROWM(Base::ValueError,
                               wall->getFullLabel() << " has no revolutions: the face "
                                                       "turns, one way or the other");
@@ -981,7 +1099,7 @@ Solver::Model Study::buildModel() const
             if (!region->Region.getValue()) {
                 FC_THROWM(Base::ValueError, region->getFullLabel() << " has no part");
             }
-            if (region->Revolutions.getValue() == 0.0) {
+            if (!region->Joint.getValue() && region->Revolutions.getValue() == 0.0) {
                 FC_THROWM(Base::ValueError,
                           region->getFullLabel() << " has no revolutions: the region turns, "
                                                     "one way or the other");
@@ -1842,7 +1960,12 @@ Solver::Model Study::buildModel() const
             moved.turns = true;
             moved.axis = {axis.x, axis.y, axis.z};
             moved.centre = {centre.x, centre.y, centre.z};
-            moved.turning = wall.source->Revolutions.getValue() * 2.0 * std::numbers::pi / 60.0;
+            moved.turning = turningOf(wall.source,
+                                      wall.source->Joint.getValue(),
+                                      wall.source->Revolutions.getValue(),
+                                      axis,
+                                      wall.source->Centre.getValue(),
+                                      1.0e-3 + 1.0e-4 * rim * 1.0e3);
             moved.rim = rim * std::fabs(moved.turning);
             model.movingWalls.push_back(moved);
             continue;
@@ -1917,7 +2040,14 @@ Solver::Model Study::buildModel() const
         turned.from = {from.X() * 1.0e-3, from.Y() * 1.0e-3, from.Z() * 1.0e-3};  // m
         turned.to = {to.X() * 1.0e-3, to.Y() * 1.0e-3, to.Z() * 1.0e-3};
         turned.radius = radius * 1.0e-3;
-        turned.turning = region->Revolutions.getValue() * 2.0 * std::numbers::pi / 60.0;
+        turned.turning = turningOf(region,
+                                   region->Joint.getValue(),
+                                   region->Revolutions.getValue(),
+                                   Base::Vector3d(axis.Direction().X(),
+                                                  axis.Direction().Y(),
+                                                  axis.Direction().Z()),
+                                   Base::Vector3d(from.X(), from.Y(), from.Z()),
+                                   1.0e-3 + 1.0e-4 * radius);
         model.turningRegions.push_back(turned);
     }
     for (const auto& fluid : fluids) {
@@ -2510,6 +2640,10 @@ TurningRegion::TurningRegion()
                       "turns about. The walls in it turn with it");
     ADD_PROPERTY_TYPE(Revolutions, (0.0), "TurningRegion", App::Prop_None,
                       "Revolutions a minute, right-handed about the cylinder's axis");
+    ADD_PROPERTY_TYPE(Joint, (nullptr), "TurningRegion", App::Prop_None,
+                      "A revolute joint of an assembly, or the motion giving its speed: "
+                      "the region turns as the joint does, about the same line, and "
+                      "Revolutions is not read");
     ADD_PROPERTY_TYPE(Density, (998.2e-9), "TurningRegion", App::Prop_None,
                       "The fluid's density, of a study with no inlet to say it");
     ADD_PROPERTY_TYPE(Viscosity, (1.002e-6), "TurningRegion", App::Prop_None,
@@ -2541,6 +2675,10 @@ MovingWall::MovingWall()
                       "A point of the axis, mm");
     ADD_PROPERTY_TYPE(Revolutions, (0.0), "MovingWall", App::Prop_None,
                       "Revolutions a minute of a face that turns, right-handed about the axis");
+    ADD_PROPERTY_TYPE(Joint, (nullptr), "MovingWall", App::Prop_None,
+                      "A revolute joint of an assembly, or the motion giving its speed: a "
+                      "face that turns turns as the joint does, about the same line, and "
+                      "Revolutions is not read");
 }
 
 // ================================ Inlet ================================

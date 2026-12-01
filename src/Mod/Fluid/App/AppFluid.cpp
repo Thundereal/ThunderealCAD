@@ -35,6 +35,7 @@ PyMOD_INIT_FUNC(FluidApp)
     Fluid::Inlet::init();
     Fluid::Outlet::init();
     Fluid::MovingWall::init();
+    Fluid::TurningRegion::init();
     Fluid::HeatedWall::init();
     Fluid::FreeStream::init();
 

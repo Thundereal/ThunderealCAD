@@ -6,6 +6,9 @@
 #include "customtitlebarkit/MenuIntegration.h"
 #include "platform/PlatformTitleBarBackend.h"
 
+#ifdef Q_OS_LINUX
+#include <QApplication>
+#endif
 #include <QChildEvent>
 #include <QEvent>
 #include <QMenu>
@@ -364,6 +367,29 @@ void CustomTitleBarWindow::setMode(Mode newMode)
         show();
         if (wasActive)
             activateWindow();
+#ifdef Q_OS_LINUX
+        // X11 (the xcb platform) only; Wayland is left as it is, not measured.
+        // The X input focus never leaves the window across the flag change,
+        // so Qt keeps it as the focus window and announces nothing, and
+        // QApplication, whose active window the hide cleared, is not told to
+        // take it back: activeWindow() and focusWidget() stayed null from a
+        // Native -> Custom switch on, under Xvfb and under openbox alike
+        // (2026-12-01). Keys still arrived; what reads the focus widget did
+        // not work -- an overlaid panel showed no title on focus. Measured:
+        // activateWindow() and QWindow::requestActivate() do nothing here,
+        // right after the show, on the first expose or seconds later; only
+        // an X focus that really leaves and returns restores it, or this
+        // call. QApplication::setActiveWindow() is deprecated since Qt 6.5
+        // and is the one thing shown to work.
+        if (wasActive && QGuiApplication::platformName() == QLatin1String("xcb")
+            && !QApplication::activeWindow() && windowHandle()
+            && QGuiApplication::focusWindow() == windowHandle()) {
+            QT_WARNING_PUSH
+            QT_WARNING_DISABLE_DEPRECATED
+            QApplication::setActiveWindow(this);
+            QT_WARNING_POP
+        }
+#endif
     }
 #endif
 

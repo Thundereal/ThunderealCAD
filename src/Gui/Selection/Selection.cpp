@@ -24,6 +24,7 @@
 #include "PreCompiled.h"
 
 #ifndef _PreComp_
+# include <optional>
 # include <boost/algorithm/string/predicate.hpp>
 # include <QApplication>
 # include <QString>
@@ -360,6 +361,9 @@ bool SelectionNoTopParentCheck::enabled() {
 // -------------------------------------------
 
 static int _PauseNotification;
+// Set while Python's addSelection(obj, [subnames]) ends its batch:
+// flushNotifications() leaves the selection stack to it.
+static bool _FlushKeepsStack;
 
 SelectionPauseNotification::SelectionPauseNotification() {
     ++_PauseNotification;
@@ -734,7 +738,8 @@ void SelectionSingleton::flushNotifications()
     NotificationQueue.pop_back();
     notify(std::move(chg));
 
-    _selStackPush(_SelList.size() > 0);
+    if (!_FlushKeepsStack)
+        _selStackPush(_SelList.size() > 0);
 }
 
 bool SelectionSingleton::hasPickedList() const
@@ -2480,7 +2485,14 @@ PyMethodDef SelectionSingleton::Methods[] = {
      "y : float\n    Coordinate `y` of the point to pick.\n"
      "z : float\n    Coordinate `z` of the point to pick.\n"
      "subNames : list of str\n    List of subelement names.\n"
-     "clear : bool\n    Clear preselection."},
+     "clear : bool\n    Clear preselection.\n"
+     "\n"
+     "With a list of subNames the names are added as one batch, and observers\n"
+     "are told once all of them are in: each name as an addSelection() call\n"
+     "or, from MaxSelectionNotification names on (BaseApp/Preferences/View,\n"
+     "100), one setSelection() call in place of all of them -- see\n"
+     "addObserver(). A selection gate that refuses a name shows its message;\n"
+     "the other names are added."},
     {"addSelections",        (PyCFunction) SelectionSingleton::sAddSelections, METH_VARARGS,
      "Add a number of objects to the selection\n"
      "addSelections(sels : Sequence[DocumentObject|Tuple[DocumentObject, String]])"},
@@ -2617,7 +2629,21 @@ PyMethodDef SelectionSingleton::Methods[] = {
      "Install an observer.\n"
      "\n"
      "object : object\n    Python object instance.\n"
-     "resolve : int"},
+     "resolve : int\n"
+     "\n"
+     "Each of the object's methods below is called, if it has it, on a change:\n"
+     "addSelection(doc, obj, sub, pnt), removeSelection(doc, obj, sub),\n"
+     "setSelection(doc), clearSelection(doc), setPreselection(doc, obj, sub),\n"
+     "removePreselection(doc, obj, sub), pickedListChanged().\n"
+     "\n"
+     "setSelection() stands for many changes at once, in place of their\n"
+     "addSelection() calls: a box selection, addSelections(), or\n"
+     "addSelection(obj, subNames) of MaxSelectionNotification names or more\n"
+     "(BaseApp/Preferences/View, 100). An observer that follows the selection\n"
+     "needs it, and reads the whole selection again there\n"
+     "(Gui.Selection.getSelectionEx()). A batch's addSelection() calls come\n"
+     "after all of it is in: the selection an observer reads then holds the\n"
+     "whole batch."},
     {"removeObserver",      (PyCFunction) SelectionSingleton::sRemSelObserver, METH_VARARGS,
      "removeObserver(object) -> None\n"
      "\n"
@@ -2766,11 +2792,51 @@ PyObject *SelectionSingleton::sAddSelection(PyObject * /*self*/, PyObject *args)
         try {
             if (PyTuple_Check(sequence) || PyList_Check(sequence)) {
                 Py::Sequence list(sequence);
-                for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it) {
-                    std::string subname = static_cast<std::string>(Py::String(*it));
-                    Selection().addSelection(docObj->getDocument()->getName(),
-                                             docObj->getNameInDocument(),
-                                             subname.c_str(), 0, 0, 0, nullptr, Base::asBoolean(clearPreselect));
+                std::vector<std::string> subnames;
+                subnames.reserve(list.size());
+                for (Py::Sequence::iterator it = list.begin(); it != list.end(); ++it)
+                    subnames.push_back(static_cast<std::string>(Py::String(*it)));
+
+                // One batch. Added one at a time, every observer was told once
+                // per name, each in its turn: 3000 edges of a sketch in edit
+                // took 41 s (addSelections(), 0.68 s). Held, they are told
+                // when all are in -- each as an AddSelection, or from
+                // MaxSelectionNotification names on as one SetSelection
+                // (notify()). Each name is added as addSelection() adds it: a
+                // gate refusing one shows its message, unlike addSelections(),
+                // which is quiet.
+                //
+                // The stack is left as one at a time leaves it: under
+                // RecordSelection, outside another batch, the first name added
+                // to an empty selection starts an entry and every later one
+                // overwrites it -- unless that entry was already the first name
+                // alone, which is then the one grown. The flush's own push
+                // (whatever RecordSelection says, and overwriting) is not made.
+                auto &sel = Selection();
+                const bool record = TreeParams::getRecordSelection() && !_SelStackLock
+                                    && !SelectionPauseNotification::enabled();
+                const bool wasEmpty = sel._SelList.empty();
+                std::optional<App::SubObjectT> first;
+                {
+                    Base::StateLocker keepStack(_FlushKeepsStack, true);
+                    // after the locker, so that its end -- the flush -- comes first
+                    SelectionPauseNotification pause;
+                    for (const auto &sub : subnames) {
+                        auto size = sel._SelList.size();
+                        sel.addSelection(docObj->getDocument()->getName(),
+                                         docObj->getNameInDocument(), sub.c_str(),
+                                         0, 0, 0, nullptr, Base::asBoolean(clearPreselect));
+                        if (!first && sel._SelList.size() > size) {
+                            const auto &added = sel._SelList.get<0>().back();
+                            first.emplace(added.DocName.c_str(), added.FeatName.c_str(),
+                                          added.SubName.c_str());
+                        }
+                    }
+                }
+                if (record && first && !sel._SelList.empty()) {
+                    sel._selStackPush(!wasEmpty
+                        || (!sel._SelStackBack.empty()
+                            && sel._SelStackBack.back() == SelStackItem{*first}));
                 }
                 Py_Return;
             }

@@ -113,3 +113,54 @@ class Stirrer:
         outer, _tank = self.torques(9.0)
         self.assertLess(inner, 0.0)
         self.assertLess(abs(outer - inner), 0.10 * abs(inner))
+
+    def test_through_time_the_cells_turn(self):
+        """Through time the region's cells turn with the paddle (sec
+        14.44). A flat paddle in a round tank looks the same from the
+        paddle whenever it is looked at, so once the flow has come round
+        the torques are the steady study's. Measured on 0.5 mm cells over
+        the last quarter second of 2: on the paddle -2.637e-5 N m a metre,
+        1.4% over the steady -2.601e-5; on the tank 4.6% under the
+        paddle's (2.2% and 2.9% on 0.25 mm). The paddle's goes 3% either
+        way as the cells pass each other."""
+        import numpy
+
+        study, _turning, onPaddle, onTank, deep = stirrerStudy(self.doc, self.BACKEND, 0.5, 8.0)
+        study.Analysis = "Flow in time"
+        study.TimeEnd = 2.0
+        study.OutputInterval = 0.125
+        self.doc.recompute()
+        self.assertEqual(study.run(), 0, study.Status)
+        results = study.getResults()
+        self.assertEqual(FluidPlayback.doubts(results), [])
+        times = numpy.array(results["MonitorTimes"])
+        late = times > 1.75
+        self.assertGreater(int(late.sum()), 20)
+        found = {
+            monitor["Object"]: numpy.array(monitor["Values"])[late] / (deep * 1e-3)
+            for monitor in results["Monitors"]
+        }
+        paddle = float(found[onPaddle].mean())
+        tank = float(found[onTank].mean())
+        self.assertAlmostEqual(paddle, -2.60e-5, delta=0.05 * 2.60e-5)
+        self.assertAlmostEqual(tank, -paddle, delta=0.08 * abs(paddle))
+        self.assertLess(float(numpy.ptp(found[onPaddle])), 0.10 * abs(paddle))
+        # the paddle's faces are where it has turned to in each frame: an
+        # eighth of a turn on between two, its tip 6 mm out
+        frames = FluidPlayback.Frames(study)
+        last = len(frames) - 1
+        self.assertEqual(last, 16)
+        now, _triangles, _pressure = frames.field(last)
+        before, _triangles, _pressure = frames.field(last - 1)
+        self.assertEqual(len(now), len(before))
+        moved = numpy.abs(now - before).max(axis=1)
+        self.assertGreater(float(moved.max()), 3.0)
+        # and the tank's are where they were
+        out = (now[:, 0] ** 2 + now[:, 2] ** 2) ** 0.5 > TANK - 0.3
+        self.assertGreater(int(out.sum()), 50)
+        self.assertLess(float(moved[out].max()), 1e-3)
+        # the cells inside turn too: as many in each frame, not where they were
+        cells, _velocity, _inside = frames.insideOf(last)
+        earlier, _velocity, _inside = frames.insideOf(last - 1)
+        self.assertEqual(len(cells), len(earlier))
+        self.assertGreater(float(numpy.abs(cells - earlier).max()), 3.0)

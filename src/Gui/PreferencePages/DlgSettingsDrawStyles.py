@@ -99,6 +99,34 @@ ShadowParams = ('Shadow', [_ViewParams[name] for name in (
     'Shadow'
 )
 
+# The view property each Shadow setting is synchronized into (ShadowSync).
+# The Shadow_* view properties went with the draw style (1175430921): the
+# ground and the map's own knobs are RenderShadow_* now, seeded from these
+# same keys (Gui::materializeShadowRenderParams()), so a sync writes those
+# -- _shadowPropertyMap in View3DInventorViewer.cpp is the rename. Not
+# here: ShadowSpotLight, ShadowLightColor and ShadowLightIntensity. Their
+# view properties, Render_LightSpot/LightColor/LightIntensity, are seeded
+# from RenderParams LightSpot/LightColor/LightIntensity, not from these
+# keys, so writing these into an open view would give it a light no new
+# view gets.
+ShadowViewProperties = {
+    'ShowGround': 'RenderShadow_ShowGround',
+    'GroundBackFaceCull': 'RenderShadow_GroundBackFaceCull',
+    'GroundColor': 'RenderShadow_GroundColor',
+    'GroundScale': 'RenderShadow_GroundSizeScale',
+    'GroundTransparency': 'RenderShadow_GroundTransparency',
+    'GroundTexture': 'RenderShadow_GroundTexture',
+    'GroundTextureSize': 'RenderShadow_GroundTextureSize',
+    'GroundBumpMap': 'RenderShadow_GroundBumpMap',
+    'GroundShading': 'RenderShadow_GroundShading',
+    'Precision': 'RenderShadow_Precision',
+    'SmoothBorder': 'RenderShadow_SmoothBorder',
+    'SpreadSize': 'RenderShadow_SpreadSize',
+    'SpreadSampleSize': 'RenderShadow_SpreadSampleSize',
+    'Epsilon': 'RenderShadow_Epsilon',
+    'Threshold': 'RenderShadow_Threshold',
+}
+
 ParamGroup = (
     ('General', [_ViewParams[name] for name in (
         'DefaultDrawStyle',
@@ -157,10 +185,16 @@ void DlgSettingsDrawStyles::onParamChanged(const char *sReason)
 ''')
         for i, param in enumerate(params[1:]):
             param_name = param.name[len(prefix):]
+            if prefix == 'Shadow':
+                prop_name = ShadowViewProperties.get(param_name)
+                if not prop_name:
+                    continue
+            else:
+                prop_name = f'{prefix}_{param_name}'
             cog.out(f'''
         if (passThrough || boost::equals(sReason+{len(prefix)}, "{param_name}")) {{
             setViewProperty<{param.PropertyType}>(ViewParams::get{prefix}Sync(),
-                                                  "{prefix}_{param_name}",
+                                                  "{prop_name}",
                                                   ViewParams::get{param.name}());
             if (!passThrough)
                 return;

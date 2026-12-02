@@ -3137,3 +3137,10 @@ fc_add_gui_test(GuiTitleBarKeepsItsRoom_tests_run title-bar-keeps-its-room.py
                 --timeout 180)
 set_property(TEST GuiTitleBarKeepsItsRoom_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/title-bar-custom.user.cfg")
+
+# The Draw Styles page's Shadow "Synchronize" reaches the views it names:
+# it wrote Shadow_* view properties, which the views have not had since
+# the Shadow draw style was retired; they are RenderShadow_* now.
+fc_add_gui_test(GuiDrawStylesShadowSync_tests_run
+                draw-styles-shadow-sync.py
+                --timeout 300)

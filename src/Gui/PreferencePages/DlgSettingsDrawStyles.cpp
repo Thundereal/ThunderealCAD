@@ -1162,7 +1162,7 @@ void DlgSettingsDrawStyles::changeEvent(QEvent *e)
 // Auto generated code (Tools/params_utils.py:735)
 #include "moc_DlgSettingsDrawStyles.cpp"
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:141)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:169)
 bool DlgSettingsDrawStyles::Active;
 //[[[end]]]
 
@@ -1220,7 +1220,7 @@ import DlgSettingsDrawStyles
 DlgSettingsDrawStyles.define_end()
 ]]]*/
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:147)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:175)
 void DlgSettingsDrawStyles::onParamChanged(const char *sReason)
 {
     if (!Active)
@@ -1331,128 +1331,107 @@ void DlgSettingsDrawStyles::onParamChanged(const char *sReason)
     else if (ViewParams::getShadowSync() != 0 && boost::starts_with(sReason, "Shadow")) {
         bool passThrough = boost::equals(sReason+6, "ShadowSync");
 
-        if (passThrough || boost::equals(sReason+6, "SpotLight")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getShadowSync(),
-                                                  "Shadow_SpotLight",
-                                                  ViewParams::getShadowSpotLight());
-            if (!passThrough)
-                return;
-        }
-        if (passThrough || boost::equals(sReason+6, "LightColor")) {
-            setViewProperty<App::PropertyColor>(ViewParams::getShadowSync(),
-                                                  "Shadow_LightColor",
-                                                  ViewParams::getShadowLightColor());
-            if (!passThrough)
-                return;
-        }
-        if (passThrough || boost::equals(sReason+6, "LightIntensity")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "Shadow_LightIntensity",
-                                                  ViewParams::getShadowLightIntensity());
-            if (!passThrough)
-                return;
-        }
         if (passThrough || boost::equals(sReason+6, "ShowGround")) {
             setViewProperty<App::PropertyBool>(ViewParams::getShadowSync(),
-                                                  "Shadow_ShowGround",
+                                                  "RenderShadow_ShowGround",
                                                   ViewParams::getShadowShowGround());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "GroundBackFaceCull")) {
             setViewProperty<App::PropertyBool>(ViewParams::getShadowSync(),
-                                                  "Shadow_GroundBackFaceCull",
+                                                  "RenderShadow_GroundBackFaceCull",
                                                   ViewParams::getShadowGroundBackFaceCull());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "GroundColor")) {
             setViewProperty<App::PropertyColor>(ViewParams::getShadowSync(),
-                                                  "Shadow_GroundColor",
+                                                  "RenderShadow_GroundColor",
                                                   ViewParams::getShadowGroundColor());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "GroundScale")) {
             setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "Shadow_GroundScale",
+                                                  "RenderShadow_GroundSizeScale",
                                                   ViewParams::getShadowGroundScale());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "GroundTransparency")) {
             setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "Shadow_GroundTransparency",
+                                                  "RenderShadow_GroundTransparency",
                                                   ViewParams::getShadowGroundTransparency());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "GroundTexture")) {
             setViewProperty<App::PropertyFileIncluded>(ViewParams::getShadowSync(),
-                                                  "Shadow_GroundTexture",
+                                                  "RenderShadow_GroundTexture",
                                                   ViewParams::getShadowGroundTexture());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "GroundTextureSize")) {
             setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "Shadow_GroundTextureSize",
+                                                  "RenderShadow_GroundTextureSize",
                                                   ViewParams::getShadowGroundTextureSize());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "GroundBumpMap")) {
             setViewProperty<App::PropertyFileIncluded>(ViewParams::getShadowSync(),
-                                                  "Shadow_GroundBumpMap",
+                                                  "RenderShadow_GroundBumpMap",
                                                   ViewParams::getShadowGroundBumpMap());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "GroundShading")) {
             setViewProperty<App::PropertyBool>(ViewParams::getShadowSync(),
-                                                  "Shadow_GroundShading",
+                                                  "RenderShadow_GroundShading",
                                                   ViewParams::getShadowGroundShading());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "Precision")) {
             setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "Shadow_Precision",
+                                                  "RenderShadow_Precision",
                                                   ViewParams::getShadowPrecision());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "SmoothBorder")) {
             setViewProperty<App::PropertyInteger>(ViewParams::getShadowSync(),
-                                                  "Shadow_SmoothBorder",
+                                                  "RenderShadow_SmoothBorder",
                                                   ViewParams::getShadowSmoothBorder());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "SpreadSize")) {
             setViewProperty<App::PropertyInteger>(ViewParams::getShadowSync(),
-                                                  "Shadow_SpreadSize",
+                                                  "RenderShadow_SpreadSize",
                                                   ViewParams::getShadowSpreadSize());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "SpreadSampleSize")) {
             setViewProperty<App::PropertyInteger>(ViewParams::getShadowSync(),
-                                                  "Shadow_SpreadSampleSize",
+                                                  "RenderShadow_SpreadSampleSize",
                                                   ViewParams::getShadowSpreadSampleSize());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "Epsilon")) {
             setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "Shadow_Epsilon",
+                                                  "RenderShadow_Epsilon",
                                                   ViewParams::getShadowEpsilon());
             if (!passThrough)
                 return;
         }
         if (passThrough || boost::equals(sReason+6, "Threshold")) {
             setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "Shadow_Threshold",
+                                                  "RenderShadow_Threshold",
                                                   ViewParams::getShadowThreshold());
             if (!passThrough)
                 return;

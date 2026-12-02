@@ -20,10 +20,11 @@ user meets it.
     123a1c80e1 -- it jumped to the origin), and its base looks like the
     box, per-face colours too (upstream aea8919598 -- it came out grey);
   - an LCS attached to a vertex leaves a gap at its origin, so the vertex
-    can still be picked (upstream 51f546f1f6) -- the gap is checked in
-    every view; the pick at the vertex only where the gap is wider than
-    the pick radius (the LCS is drawn at a fixed screen size, so a short
-    view has a small gap), and said to be skipped elsewhere;
+    can still be picked (upstream 51f546f1f6) -- the gap is checked, and
+    the pick at the vertex through the selection (the pointer moved there,
+    then a click) takes the vertex on a 100 and a 10 box in a 300 px view,
+    where the axes start inside the pick radius (the LCS is drawn at a
+    fixed screen size, so a short view has a small gap);
   - a sketch picked as a Draft's neutral plane is taken (upstream
     51f4ad7432);
   - the Hole panel chooses what a hole is centred on, a sketch's points
@@ -386,12 +387,65 @@ def test_body_from_base():
         events()
 
 
+def view_height(view, target):
+    """The 3D view brought to about `target` pixels tall by the main window's
+    height."""
+    mw = FreeCADGui.getMainWindow()
+    mw.showNormal()
+    for _ in range(8):
+        h = view.getSize()[1]
+        if abs(h - target) <= 1:
+            break
+        g = mw.geometry()
+        mw.setGeometry(QtCore.QRect(g.x(), g.y(), g.width(), g.height() + (target - h)))
+        events(20)
+        settle(100)
+    return view.getSize()[1]
+
+
+def selection_pick(view, x, y):
+    """What the selection takes at a pixel, as the user gets it: the pointer
+    moved there (the preselection), then a click (the selection) -- events
+    sent to the view's scene, so offscreen as well."""
+    from pivy import coin
+    manager = view.getViewer().getSoEventManager()
+    FreeCADGui.Selection.clearSelection()
+    for dx, wait in ((40, 100), (1, 100), (0, 300)):
+        move = coin.SoLocation2Event()
+        move.setPosition(coin.SbVec2s(int(x) + dx, int(y)))
+        manager.processEvent(move)
+        settle(wait)
+    pre = FreeCADGui.Selection.getPreselection()
+    pre = "%s.%s" % (pre.ObjectName, ".".join(pre.SubElementNames)) if pre.Object else ""
+    for state in (coin.SoButtonEvent.DOWN, coin.SoButtonEvent.UP):
+        press = coin.SoMouseButtonEvent()
+        press.setButton(coin.SoMouseButtonEvent.BUTTON1)
+        press.setState(state)
+        press.setPosition(coin.SbVec2s(int(x), int(y)))
+        manager.processEvent(press)
+        settle(100)
+    sel = ["%s.%s" % (s.ObjectName, ".".join(s.SubElementNames))
+           for s in FreeCADGui.Selection.getSelectionEx("", 0)]
+    FreeCADGui.Selection.clearSelection()
+    return pre, sel
+
+
 def test_lcs_vertex_pick():
+    # The 100 box in a 300 px view is the case the vertex was lost in: the
+    # axes start 2.6 units from it, inside the pick radius, and the
+    # selection let a vertex take the pick from its body's nearer hit only
+    # within 0.447 units. The 10 box (0.27 units) is the control.
+    for edge in (100, 10):
+        lcs_vertex_pick(edge, 300)
+
+
+def lcs_vertex_pick(edge, height):
     doc, body = new_body("PDLcsPick")
     box = doc.addObject("PartDesign::AdditiveBox", "Box")
     body.addObject(box)
+    box.Length = box.Width = box.Height = edge
     doc.recompute()
-    corner = V(10, 10, 10)
+    corner = V(edge, edge, edge)
     vertex = [i for i, v in enumerate(box.Shape.Vertexes, 1)
               if (v.Point - corner).Length < 1e-6][0]
     lcs = doc.addObject("PartDesign::CoordinateSystem", "LCS")
@@ -400,6 +454,7 @@ def test_lcs_vertex_pick():
     lcs.MapMode = "Translate"
     doc.recompute()
     view = FreeCADGui.ActiveDocument.ActiveView
+    view_height(view, height)
     view.viewIsometric()
     view.fitAll()
     events()
@@ -428,30 +483,26 @@ def test_lcs_vertex_pick():
             lo, hi = (lo, mid) if reaches(mid) else (mid, hi)
         gap = hi
     w, h = view.getSize()
-    shown = "gap %.2f px, pick radius %g px, view %dx%d" % (gap, radius, w, h)
+    shown = "box %g, gap %.2f px, pick radius %g px, view %dx%d" % (edge, gap, radius, w, h)
     check("an LCS on a vertex leaves a gap at its origin", gap > 1.5, shown)
-    # Beside the vertex the pick follows depth, not the gap (below): what is
-    # picked there is logged, not claimed, so a change in it shows.
+    # Beside the vertex a plain ray pick (getObjectInfo, without the
+    # selection's priorities) follows depth: logged, not claimed.
     for dx, dy in ((1, 0), (0, 1), (2, 2)):
         side = view.getObjectInfo((x + dx, y + dy))
-        note("INFO %+d,%+d px from the vertex the pick takes %s; %s" % (
+        note("INFO %+d,%+d px from the vertex a plain ray pick takes %s; %s" % (
             dx, dy, side and "%s.%s" % (side.get("Object"), side.get("Component")), shown))
-    if gap <= radius:
-        # A known limit for this release: on a short view the vertex cannot
-        # be picked past the LCS. The program side (a floor for the gap, or
-        # the vertex winning inside the radius) is for after it.
-        note("SKIP an LCS on a vertex leaves the vertex to pick: its axes are inside the "
-             "pick radius of the vertex, %s" % shown)
-    else:
-        # At the vertex's own pixel only. A point beside it is a matter of
-        # depth, not of the gap: the pick takes the nearest hit along the
-        # ray among all within the radius, and 2 px off the vertex the LCS
-        # won in a 407 px view (axes 3.48 px away) and the box in a 438 one
-        # (3.41 px).
-        hit = view.getObjectInfo((x, y))
-        got = hit and hit.get("Object")
-        check("an LCS on a vertex leaves the vertex to pick", got == box.Name,
-              "%s; %s" % (hit and "%s.%s" % (got, hit.get("Component")), shown))
+    # At the vertex's own pixel, through the selection: the vertex, whether
+    # or not the axes start inside the pick radius -- a datum's line gives
+    # way to a vertex there (SoFCUnifiedSelection::setYieldsToVertex). The
+    # view's y runs up, the scene events' too.
+    vx, vy = view.getPointOnViewport(corner)
+    pre, sel = selection_pick(view, vx, vy)
+    name = "Vertex%d" % vertex
+    got = "pre %s, sel %s; %s" % (pre, sel, shown)
+    check("an LCS on a vertex leaves the vertex to pick: preselected",
+          ".Box." in ("." + pre) and pre.endswith(name), got)
+    check("an LCS on a vertex leaves the vertex to pick: selected",
+          len(sel) == 1 and ".Box." in ("." + sel[0]) and sel[0].endswith(name), got)
     FreeCAD.closeDocument(doc.Name)
     events()
 

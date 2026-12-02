@@ -467,6 +467,12 @@ private:
     float lastDist;
     /// The face an edge or a vertex in its plane took the pick from
     std::unique_ptr<SoPickedPoint> planeFace;
+    /// The pick merged without the lines that give way to a vertex
+    /// (SoFCUnifiedSelection::setYieldsToVertex()), and its state
+    std::unique_ptr<SoPickedPointList> shadowList;
+    std::unique_ptr<SoPickedPoint> shadowPlaneFace;
+    int shadowPriority = 0;
+    float shadowDist = 0.f;
     float lastBackDist;
     int backFaceOrder = 0;
     PickMode pickMode = PickMode::FrontFace;

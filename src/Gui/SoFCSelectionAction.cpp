@@ -1576,23 +1576,32 @@ SoFCRayPickAction::SoFCRayPickAction(const SbViewportRegion &vp)
 {
     skipFace = false;
     ppList.reset(new SoPickedPointList);
+    shadowList.reset(new SoPickedPointList);
 }
 
 SoFCRayPickAction::~SoFCRayPickAction()
 {}
 
 const SoPickedPointList &SoFCRayPickAction::getPrioPickedPointList() const {
-    if(ppList->getLength())
+    if(ppList->getLength()) {
+        // a datum's line gives way to the vertex the pick has without it
+        if (shadowList->getLength()
+                && SoFCUnifiedSelection::yieldsToVertex((*ppList)[0])
+                && SoFCUnifiedSelection::getPriority((*shadowList)[0]) == 3)
+            return *shadowList;
         return *ppList;
+    }
     return getPickedPointList();
 }
 
 void SoFCRayPickAction::cleanup() {
     reset();
     ppList->truncate(0);
+    shadowList->truncate(0);
     faceDistances.clear();
     skipFace = false;
     planeFace.reset();
+    shadowPlaneFace.reset();
 }
 
 void SoFCRayPickAction::beginTraversal(SoNode * node) {
@@ -1698,6 +1707,47 @@ void SoFCRayPickAction::doPick(SoNode *node)
     tempList->truncate(0);
 }
 
+// Whether a hit takes a single pick from the hit held, outside the back face
+// modes. A planeFace is remembered across the calls of one pick.
+static bool takesPick(const SoPickedPoint *pp, float dist, int p,
+                      const SoPickedPoint *held, float heldDist, int heldPriority,
+                      std::unique_ptr<SoPickedPoint> &planeFace)
+{
+    const SbVec3f &pos = pp->getPoint();
+    bool replace = dist < heldDist
+            || (p > heldPriority && pos.equals(held->getPoint(),0.01f));
+    // Two hits of one priority at one depth: the distance says nothing
+    // (it is rounding, and the visiting order besides), so a coplanar
+    // overlay -- a sketch's face on a solid's face -- wins either way
+    // round, as it is the one drawn in front.
+    if (p == heldPriority
+            && SoFCUnifiedSelection::isCoplanarDepth(dist, heldDist)) {
+        bool overlay = SoFCUnifiedSelection::isCoplanarOverlay(pp->getPath());
+        if (overlay != SoFCUnifiedSelection::isCoplanarOverlay(held->getPath()))
+            replace = overlay;
+    }
+    // An edge or a vertex in the plane of a face is not behind it,
+    // wherever along the view its nearest point is: it takes the pick
+    // from the face, and keeps it from one, whichever came first.
+    // The face is remembered, so that a vertex can take the pick
+    // from an edge in the same plane as well.
+    else if (p > heldPriority
+            && SoFCUnifiedSelection::isInFacePlane(held, pp)) {
+        planeFace.reset(held->copy());
+        replace = true;
+    }
+    else if (p > heldPriority && planeFace
+            && SoFCUnifiedSelection::isInFacePlane(planeFace.get(), pp)) {
+        replace = true;
+    }
+    else if (p < heldPriority
+            && SoFCUnifiedSelection::isInFacePlane(pp, held)) {
+        planeFace.reset(pp->copy());
+        replace = false;
+    }
+    return replace;
+}
+
 void SoFCRayPickAction::afterPick(const SoPickedPointList &pps) {
     SoPickedPoint *pp = nullptr;
     SoPickedPoint *ppFace = nullptr;
@@ -1785,7 +1835,26 @@ void SoFCRayPickAction::afterPick(const SoPickedPointList &pps) {
     const SbVec3f &pos = pp->getPoint();
     float dist = getDistance(this,pos);
     int p = SoFCUnifiedSelection::getPriority(pp);
-    
+
+    // The same merge without the datums' lines (setYieldsToVertex()), on
+    // the pick that merges here -- one hit kept, front faces. Its answer is
+    // taken where the merge below ends on such a line and this one on a
+    // vertex (getPrioPickedPointList()).
+    if (!isPickAll() && pickMode == PickMode::FrontFace
+            && !SoFCUnifiedSelection::yieldsToVertex(pp)) {
+        if (!shadowList->getLength()) {
+            shadowList->append(pp->copy());
+            shadowPriority = p;
+            shadowDist = dist;
+        }
+        else if (takesPick(pp, dist, p, (*shadowList)[0], shadowDist, shadowPriority,
+                           shadowPlaneFace)) {
+            shadowList->set(0, pp->copy());
+            shadowPriority = p;
+            shadowDist = dist;
+        }
+    }
+
     if ((pickMode == PickMode::EdgeVertexOrFrontFace
                 || pickMode == PickMode::EdgeVertexOrFrontFace)
             && pp != ppFace
@@ -1843,37 +1912,7 @@ void SoFCRayPickAction::afterPick(const SoPickedPointList &pps) {
         }
     }
     else if (pickMode != PickMode::BackFace) {
-        bool replace = dist < lastDist
-                || (p > lastPriority && pos.equals((*ppList)[0]->getPoint(),0.01f));
-        // Two hits of one priority at one depth: the distance says nothing
-        // (it is rounding, and the visiting order besides), so a coplanar
-        // overlay -- a sketch's face on a solid's face -- wins either way
-        // round, as it is the one drawn in front.
-        if (p == lastPriority
-                && SoFCUnifiedSelection::isCoplanarDepth(dist, lastDist)) {
-            bool overlay = SoFCUnifiedSelection::isCoplanarOverlay(pp->getPath());
-            if (overlay != SoFCUnifiedSelection::isCoplanarOverlay((*ppList)[0]->getPath()))
-                replace = overlay;
-        }
-        // An edge or a vertex in the plane of a face is not behind it,
-        // wherever along the view its nearest point is: it takes the pick
-        // from the face, and keeps it from one, whichever came first.
-        // The face is remembered, so that a vertex can take the pick
-        // from an edge in the same plane as well.
-        else if (p > lastPriority
-                && SoFCUnifiedSelection::isInFacePlane((*ppList)[0], pp)) {
-            planeFace.reset((*ppList)[0]->copy());
-            replace = true;
-        }
-        else if (p > lastPriority && planeFace
-                && SoFCUnifiedSelection::isInFacePlane(planeFace.get(), pp)) {
-            replace = true;
-        }
-        else if (p < lastPriority
-                && SoFCUnifiedSelection::isInFacePlane(pp, (*ppList)[0])) {
-            planeFace.reset(pp->copy());
-            replace = false;
-        }
+        bool replace = takesPick(pp, dist, p, (*ppList)[0], lastDist, lastPriority, planeFace);
         if(replace) {
             if (pp == ppFace && !skipFace) {
                 lastPriority = p;

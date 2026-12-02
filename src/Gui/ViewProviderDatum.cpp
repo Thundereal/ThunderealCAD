@@ -113,6 +113,7 @@ ViewProviderDatum::ViewProviderDatum () {
 
 
 ViewProviderDatum::~ViewProviderDatum () {
+    SoFCUnifiedSelection::setYieldsToVertex(getRoot(), false);
     pScale->unref ();
     pZoom->unref ();
     pFont->unref ();
@@ -263,6 +264,10 @@ private:
 void ViewProviderDatum::attach(App::DocumentObject* pcObject)
 {
     ViewProviderGeometryObject::attach(pcObject);
+    // An axis or a plane's border gives way to a vertex within the pick
+    // radius: the vertex an origin's axes start at is the corner of a box
+    // on the origin.
+    SoFCUnifiedSelection::setYieldsToVertex(getRoot(), true);
 
     float defaultSz = ViewProviderCoordinateSystem::baseSize();
     float sz = Size.getValue () / defaultSz;

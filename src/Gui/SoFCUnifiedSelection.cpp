@@ -682,6 +682,39 @@ bool SoFCUnifiedSelection::isCoplanarOverlay(const SoPath *path)
     return false;
 }
 
+// The nodes whose lines give way to a vertex, by address: one per datum
+// shown. Asked of a line hit only.
+static std::unordered_set<const SoNode*> &vertexYielders()
+{
+    static std::unordered_set<const SoNode*> nodes;
+    return nodes;
+}
+
+void SoFCUnifiedSelection::setYieldsToVertex(const SoNode *node, bool enable)
+{
+    if (!node)
+        return;
+    if (enable)
+        vertexYielders().insert(node);
+    else
+        vertexYielders().erase(node);
+}
+
+bool SoFCUnifiedSelection::yieldsToVertex(const SoPickedPoint *pp)
+{
+    const auto &nodes = vertexYielders();
+    if (!pp || nodes.empty() || getPriority(pp) != 2)
+        return false;
+    auto full = static_cast<const SoFullPath*>(pp->getPath());
+    if (!full)
+        return false;
+    for (int i = 0, c = full->getLength(); i < c; ++i) {
+        if (nodes.count(full->getNode(i)))
+            return true;
+    }
+    return false;
+}
+
 bool SoFCUnifiedSelection::isCoplanarDepth(float dist1, float dist2)
 {
     // Two faces in one plane are hit through different triangles, so the
@@ -827,8 +860,12 @@ SoFCUnifiedSelection::Private::getPickedInfo(std::vector<PickedInfo> &ret,
         }
 
         if(singlePick) {
-            // the object hit first stays the one a change is told from
-            if (!coplanar)
+            // the object hit first stays the one a change is told from. A
+            // datum's line is not that object: what lies behind it is
+            // gathered up to the next object's end, for
+            // postProcessPickedList() to see whether a vertex there takes
+            // the pick from the line.
+            if (!coplanar && !yieldsToVertex(info.pp))
                 last_vp = vp;
             if(copy) info.copy();
             ret.push_back(std::move(info));
@@ -1295,33 +1332,62 @@ SoFCUnifiedSelection::Private::postProcessPickedList(std::vector<PickedInfo> &re
     // it was the nearer hit: from outside the face in a view square to
     // it, from one side on a slanted one.
 
-    const SoPickedPoint *first = ret[0].pp;
-    int picked_prio = getPriority(first);
-    auto last_vpd = ret[0].vpd;
-    const SbVec3f& picked_pt = first->getPoint();
-    auto itPicked = ret.begin();
-    for(auto it=ret.begin()+1;it!=ret.end();++it) {
-        auto &info = *it;
-        int cur_prio = getPriority(info.pp);
-        const SbVec3f& cur_pt = info.pp->getPoint();
+    // The choice among the hits given (indices into ret, in ray order), the
+    // first of them taken as the hit first.
+    auto choose = [&ret](const std::vector<std::size_t> &hits) {
+        const SoPickedPoint *first = ret[hits[0]].pp;
+        int picked_prio = getPriority(first);
+        auto last_vpd = ret[hits[0]].vpd;
+        const SbVec3f& picked_pt = first->getPoint();
+        std::size_t picked = hits[0];
+        for (std::size_t n = 1; n < hits.size(); ++n) {
+            auto &info = ret[hits[n]];
+            int cur_prio = getPriority(info.pp);
+            const SbVec3f& cur_pt = info.pp->getPoint();
 
-        if (cur_prio > picked_prio) {
-            if ((last_vpd == info.vpd && picked_pt.equals(cur_pt, 0.2F))
-                    || isInFacePlane(first, info.pp)) {
-                itPicked = it;
-                picked_prio = cur_prio;
+            if (cur_prio > picked_prio) {
+                if ((last_vpd == info.vpd && picked_pt.equals(cur_pt, 0.2F))
+                        || isInFacePlane(first, info.pp)) {
+                    picked = hits[n];
+                    picked_prio = cur_prio;
+                }
+            }
+            else if (cur_prio == picked_prio && picked == hits[0]
+                        && beatsCoplanarFace(first, info.pp)) {
+                picked = hits[n];
+            }
+            else if (last_vpd != info.vpd && !isInFacePlane(first, info.pp)) {
+                // another object, behind the first: the search ends
+                break;
             }
         }
-        else if (cur_prio == picked_prio && itPicked == ret.begin()
-                    && beatsCoplanarFace(first, info.pp)) {
-            itPicked = it;
+        return picked;
+    };
+
+    std::vector<std::size_t> hits(ret.size());
+    for (std::size_t i = 0; i < hits.size(); ++i)
+        hits[i] = i;
+    std::size_t picked = choose(hits);
+
+    // A datum's line gives way to a vertex the pick takes without it
+    // (setYieldsToVertex()): asked again without the datums' lines, the
+    // choice above has the vertex if it is the vertex that can be picked
+    // there, and the line keeps the pick if it is anything else -- a face
+    // in front of a vertex, a model's edge, nothing at all.
+    if (yieldsToVertex(ret[picked].pp)) {
+        std::vector<std::size_t> rest;
+        for (std::size_t i : hits) {
+            if (!yieldsToVertex(ret[i].pp))
+                rest.push_back(i);
         }
-        else if (last_vpd != info.vpd && !isInFacePlane(first, info.pp)) {
-            // another object, behind the first: the search ends
-            break;
+        if (!rest.empty()) {
+            std::size_t other = choose(rest);
+            if (getPriority(ret[other].pp) == 3)
+                picked = other;
         }
     }
 
+    auto itPicked = ret.begin() + picked;
     if(itPicked != ret.begin()) {
         PickedInfo tmp(std::move(*itPicked));
         *itPicked = std::move(*ret.begin());

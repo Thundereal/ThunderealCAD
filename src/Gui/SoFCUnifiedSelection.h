@@ -227,6 +227,25 @@ public:
      */
     static bool beatsCoplanarFace(const SoPickedPoint *face, const SoPickedPoint *other);
 
+    /** Declare the lines under a node ones that give way to a vertex
+     *
+     * A datum's lines -- an origin's or a coordinate system's axes, a datum
+     * line, a plane's border -- are drawn where a model's vertices are: an
+     * LCS attached to a vertex starts its axes at it, an origin's axes at
+     * the corner of a box on the origin. Depth does not say which of the two
+     * a pick at the vertex means; the vertex is what can be picked nowhere
+     * else, while the line goes on beyond the pick radius. So within the
+     * pick radius a vertex takes the pick from a declared line, whatever
+     * their order along the view, and such a line never takes it from a
+     * vertex. Faces and the edges of a model are not affected.
+     *
+     * The node is held by address only. Whoever declares it takes the
+     * declaration back before the node goes away.
+     */
+    static void setYieldsToVertex(const SoNode *node, bool enable);
+    /// Whether a hit is a line under a node declared to give way to a vertex
+    static bool yieldsToVertex(const SoPickedPoint *pp);
+
     static bool getShowSelectionBoundingBox();
 
     void setDocument(Document *);

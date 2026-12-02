@@ -4580,9 +4580,13 @@ shown and their pictures kept in 233 s, 1.2 s a frame, where the
 recording before took some 11 s a frame; the stills are the same
 pictures (a mean difference of 0.09 of 255 a channel).
 
-Open: the 0.5 s is the same whatever the plane -- the cells are put in
-their cubes anew for each cut, not kept from one frame's cut to the
-next.
+Open: the 0.5 s is the same whatever the plane. (First put down here
+to the cells being put in their cubes anew for each cut. Measured
+2026-12-03, that is 0.01 s of it: reading the frame 0.014 s, the cubes
+0.012 s, the cells' sizes over the squares 0.11 s, the squares and
+their points' values 0.37 s, the triangles 0.02 s. Keeping the cubes
+between cuts would save nothing worth having; the values at the points
+are the cost, some 2 us each.)
 
 Tests: `FluidSection.squaresAsLargeAsTheCellsUnderThem` (a box of 0.5
 and 2 mm cells: every point over the small, every fourth over the
@@ -4675,3 +4679,97 @@ does not build against the old code (no `wall` member); the Python
 tests were not run against it -- it refuses such a model with the
 message above, which the old `TestHeat` asserted. After: Fluid_tests_run 88,
 TestOpenFoamHeatedPipe 3, TestHeat 2.
+
+### 14.44 F4: through time a turning region's cells turn (2026-12-03)
+
+A steady flow with a turning region (sec 14.36) is the flow seen from a
+frame turning with the blades, the blades held where they stand. That
+is all there is to say of a paddle in a round tank; it is not what
+happens in a tank with baffles, where the fluid meets a blade and a
+baffle in turn. Through time (**Flow in time**) the region was until
+now the same frame, "allowed and not measured". Now its cells turn.
+
+What the case is, through time, where the model has turning regions
+(`OpenFoam::makeCase`; a steady flow's case is as it was):
+
+- The mesher makes the region's round face a face of the mesh on both
+  its sides (`faceType boundary`), and `createPatch` (a step of its
+  own, `system/createPatchDict`) makes the two sides the patches
+  `turningNIn` and `turningNOut` of a `cyclicAMI` pair: the fluid
+  passes from one to the other wherever they lie on each other, as
+  they slide.
+- `constant/dynamicMeshDict`: the zone's cells turn whole about the
+  region's axis (`multiSolidBodyMotionSolver`, a `rotatingMotion` a
+  region). There is no `MRFProperties`.
+- Every field has the two patches as `cyclicAMI`. The walls carry the
+  fluid as their cells move (`movingWallVelocity`: a wall on still
+  cells at no speed, one on turning cells at its own).
+- `fvSolution`: `correctPhi yes` and a solver for `pcorr` -- the
+  fluxes are set right for the cells as moved before each step.
+- A turning wall whose face is part in the region and part out of it
+  (a shaft that goes on out, sec 14.36): its faces on the turning
+  cells are made a patch of their own once the mesh is there,
+  `movingKTurned` (`topoSet` by the zone's cells, then `createPatch
+  -dict system/turnedPatchDict`), which goes as its cells do; the rest
+  keeps `rotatingWallVelocity`. Left as one patch turned by the wall's
+  rule the solver stopped at the first step of a closed tank
+  ("Continuity error cannot be removed by adjusting the outflow"): the
+  wall's speed at a face and what the moving cell sweeps differ by a
+  little, and nothing in a closed space can take that up. What is
+  summed over the face -- a force, a heated wall's heat, the pressure
+  drawn -- is summed over both (`"movingK(Turned)?"`).
+
+The frames have the walls where they have turned to, and the cells
+inside where they are; the file keeps the cells' centres whole in each
+frame that they differ in (sec 14.12), which is every frame here.
+
+Measured, the paddle of sec 14.36 in its round tank (`Stirrer.py`),
+where the steady flow is the whole answer; the torques a metre of
+depth over the last quarter second of 3 s:
+
+| cells | steady, on the paddle | through time | on the tank over the paddle's, through time |
+|---|---|---|---|
+| 0.5 mm | -2.601e-5 N m | -2.636e-5, 1.4% over | 4.6% less |
+| 0.25 mm | -2.711e-5 N m | -2.769e-5, 2.2% over | 2.9% less |
+
+The paddle's torque goes 3% either way of its mean on 0.5 mm cells and
+2% on 0.25 mm as the turning cells pass the still ones. The tank is
+turned less hard than the paddle is held, and finer cells close that
+gap by a third: what the two patches pass on is not all of it (the
+solver's own count of how much of each face lies on the other side
+goes from 0.9988 to 1.0005 on the 0.5 mm cells; in three dimensions
+from 0.94 to 1.07). The run of 3 s took 9 s on 0.5 mm cells (2428
+cells) and 78 s on 0.25 mm.
+
+The manual's stirred tank in three dimensions (a shaft out of the
+region, 28,040 cells of 0.5 mm): 2 s of flow in 167 s on one process,
+1 s in 43 s on three; with the fluid's heat followed as well, 174 s,
+the torque on the stirrer the same to three digits (-1.036e-7 and
+-1.036e-7 N m), not yet settled at 2 s.
+
+A tank with four baffles (the manual's `turning-region/baffles.py`:
+the same paddle, baffles 2 mm in from the wall at 45 degrees to the
+paddle as drawn, the region out to 7 mm, 9456 cells of 0.25 mm, 4 s in
+87 s): over the last turn the paddle is held by 3.193e-5 N m a metre
+on the mean, between 2.939e-5 and 3.387e-5, and the tank turned by
+3.072e-5, between 1.638e-5 and 3.904e-5. The steady flow of the same
+tank, the paddle where it is drawn: 3.157e-5 on the paddle, 3.173e-5
+on the tank.
+
+Not done: two outer correctors a step were not tried against one; a
+region with eddies modelled through time (through time no eddies are
+modelled at all, sec 14.11); a fluid whose warmth changes its weight
+(refused with a region, as before); the parts in the 3D view stand
+still while the frames' faces turn -- a study's own pictures are
+right, the document's shapes are not moved.
+
+Tests: `OpenFoamCase.aSpaceStirredByATurningRegion` (through time: no
+frame's file, the mesher's two-sided face, the two patches, the cells'
+motion, the walls' rule, the fields' patches, the flux correction; a
+shaft's face split; a steady flow's case as before),
+`TestOpenFoamStirrer.test_through_time_the_cells_turn` (the paddle's
+torque within 5% of the steady one, the tank's within 8% of the
+paddle's, the swing under 10%, the paddle's faces and the cells moved
+between two frames, the tank's not). Before: neither was run against the
+old code; its own test asserted `MRFProperties` through time, which
+the new one asserts is not there.

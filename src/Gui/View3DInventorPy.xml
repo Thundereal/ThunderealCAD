@@ -435,6 +435,11 @@ dictionary also contains the coordinates of the appropriate 3d point of
 the underlying geometry in the scenegraph.
 
 If no geometry was found 'None' is returned, instead.
+
+This is a plain ray pick: the hit nearest along the view, without the
+selection's priorities (a vertex over an edge over a face, a datum's line
+giving way to a vertex), so it may name another element than a click there
+would select.
         </UserDocu>
       </Documentation>
     </Methode>

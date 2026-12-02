@@ -1294,7 +1294,19 @@ SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
             info.copy();
     }
     this->rayPickAction.cleanup();
+    // Every hit is wanted, to choose among them here. As the action is left
+    // by the passes above it hands over one: with HiddenLineSelectionOnTop
+    // off it keeps the nearest along the view only, and with it on it merges
+    // the hits of the nodes it picks itself into one. So for this pick it
+    // keeps all and merges none (pick-all, front faces), and is put back as
+    // it was.
+    const bool pickAll = this->rayPickAction.isPickAll();
+    const auto pickMode = this->rayPickAction.getPickMode();
+    this->rayPickAction.setPickMode(SoFCRayPickAction::PickMode::FrontFace);
+    this->rayPickAction.setPickAll(true);
     manager.doThroughPick(&this->rayPickAction, pathAboveRoot());
+    this->rayPickAction.setPickMode(pickMode);
+    this->rayPickAction.setPickAll(pickAll);
     const SoPickedPointList &hits = this->rayPickAction.getPrioPickedPointList();
 
     // How far from the pointer a hit is drawn, in pixels. With the view's
@@ -1323,28 +1335,38 @@ SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
         return std::hypot(x - float(pos[0]), y - float(pos[1]));
     };
 
-    // the list is in the order of the ray: an earlier hit keeps a tie
-    int nearest = -1, nearestPrio = 0;
-    float nearestOff = 0.0F;
+    // The list is in the order of the ray: an earlier hit keeps a tie. What
+    // is chosen may not be pickable (no view provider, or kept out by an
+    // object in edit): then the next by the same rule is, not nothing. No
+    // test reaches that: an unselectable object's lines are not offered here.
+    std::vector<std::pair<int, float>> lines; // index, pixels off the pointer
     for (int i = 0, count = hits.getLength(); i < count; ++i) {
-        int prio = SoFCUnifiedSelection::getPriority(hits[i]);
-        if (prio <= 1)
-            continue;
-        float off = offPointer(hits[i]);
-        if (nearest < 0 || prio > nearestPrio
-                || (prio == nearestPrio && off < nearestOff - 0.5F)) {
-            nearest = i;
-            nearestPrio = prio;
-            nearestOff = off;
-        }
+        if (SoFCUnifiedSelection::getPriority(hits[i]) > 1)
+            lines.emplace_back(i, offPointer(hits[i]));
     }
-    if (nearest >= 0) {
+    while (!lines.empty()) {
+        std::size_t nearest = 0;
+        int nearestPrio = SoFCUnifiedSelection::getPriority(hits[lines[0].first]);
+        for (std::size_t i = 1; i < lines.size(); ++i) {
+            int prio = SoFCUnifiedSelection::getPriority(hits[lines[i].first]);
+            // no test reaches the vertex clause: no vertex is picked
+            // through a face yet
+            if (prio > nearestPrio
+                    || (prio == nearestPrio
+                        && lines[i].second < lines[nearest].second - 0.5F)) {
+                nearest = i;
+                nearestPrio = prio;
+            }
+        }
         SoPickedPointList one;
-        one.append(hits[nearest]->copy());
+        one.append(hits[lines[nearest].first]->copy());
         std::vector<PickedInfo> through;
         getPickedInfo(through, one, true, true, filter);
-        if (!through.empty() && through.front().vpd)
+        if (!through.empty() && through.front().vpd) {
             ret = std::move(through);
+            break;
+        }
+        lines.erase(lines.begin() + nearest);
     }
     this->rayPickAction.cleanup();
 }

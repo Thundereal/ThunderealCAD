@@ -38,27 +38,26 @@ cylinder's top; and for a ridge and a valley at a cavity radius of 3:
     varies under EVEN of its mean (rms).
   - an edge of the block that only stands in front of the plate, where one
     surface ends before another, is not taken for a crease, from a twentieth
-    of its height up (the valley at its foot is a crease): beside it there
-    is at most a tick -- four pixels or fewer, within TICK_ROWS rows of the
-    edge's run and under TICK_MOST px in any one of them -- and nothing
-    more. A real crease is darkened in every row of the stretch, 0.64 px a
-    row at the default radius and 2.07 at 3.
-    The tick is known and stays until after the release
-    (docs/RenderEngine.md, "Cavity shading: a tick on a silhouette edge").
-    Where such an edge passes through a pixel's centre both faces of the
-    fold cover that centre at one depth, and the prepass may hold the hidden
-    one's normal there: one texel of a third surface lying in the front
-    face's plane, which the pass reads as a fold. Traced 2026-12-01 on
-    OpenGL (llvmpipe) in a view of 858x569, whose first orthographic framing
-    puts a centre on the edge: texel (316, 285) held the block's hidden left
-    face, and four pixels about it were darkened by 51, 28, 25 and 14 of
-    255.
+    of its height up (the valley at its foot is a crease): beside it no
+    pixel is darkened (by more than 8 of 255), and no row of the edge's run
+    holds NOTHING px of darkening. A real crease is darkened in every row
+    of the stretch, 0.64 px a row at the default radius and 2.07 at 3.
+    There used to be a tick there, four pixels in 3 of the 17 framings
+    below: where such an edge passes through a pixel's centre both faces of
+    the fold cover that centre, the hidden one can be the nearer by a
+    rounding, and the prepass held its normal -- one texel of a third
+    surface lying in the front face's plane, which the pass read as a fold.
+    Traced on OpenGL (llvmpipe) in a view of 858x569, whose first
+    orthographic framing puts a centre on the edge: texel (316, 285) held
+    the block's hidden left face. The prepass marks such a texel now and
+    the pass does not read it (docs/RenderEngine.md, "Cavity shading: a
+    hidden face on a silhouette edge").
   - the same at every part of the pixel grid: the camera moved sideways by
-    an eighth of a pixel, seven times, under both cameras. A tick comes and
-    goes with the framing; a crease does not.
+    an eighth of a pixel, seven times, under both cameras. The tick came
+    and went with the framing; a crease does not.
   GT_CAVITY_BITE=1 points these claims at a real ridge instead (the block's
   front right edge), where every one of them has to fail: what shows that
-  the restated claim still tells a crease from a tick.
+  the claim can fail.
 And two that the change must leave alone:
   - the middle of a flat face is not darkened at all;
   - a ball at a cavity radius of 4, where the pass shades broad curvature
@@ -83,11 +82,9 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 VIEW = "User parameter:BaseApp/Preferences/View"
 SMOOTH = float(os.environ.get("GT_CAVITY_SMOOTH", "0.10"))
 EVEN = float(os.environ.get("GT_CAVITY_EVEN", "0.05"))
-# what a tick beside a silhouette edge may be: so many pixels, over so many
-# rows of the edge's run, and so much darkening in one row
-TICK_PIXELS = 4
-TICK_ROWS = 8
-TICK_MOST = 0.32
+# beside a silhouette edge no pixel is darkened, and a row of the edge's run
+# holds less than this (measured 0.000 px in every framing; a crease 0.63)
+NOTHING = 0.02
 BITE = os.environ.get("GT_CAVITY_BITE", "") == "1"
 ROLL = 17.0
 
@@ -307,16 +304,16 @@ def no_crease(view, dark, tag, lo=0.05):
     span = int(held.max() - held.min() + 1) if len(held) else 0
     most = float(amount.max()) if len(amount) else -1.0
     detail = ("%d pixels darkened, over %d rows of %d (rows %s), the most a row holds %.3f px; "
-              "a tick may be %d pixels over %d rows and %.2f px" % (
+              "no pixel may be, and a row may hold under %.2f px" % (
                   pixels_dark, span, len(amount),
                   "%d to %d" % (held.min(), held.max()) if len(held) else "none", most,
-                  TICK_PIXELS, TICK_ROWS, TICK_MOST))
+                  NOTHING))
     if len(amount) <= 20:
         note("SKIP %s: %s is not taken for a crease | the stretch is %d rows in this view, "
              "too few to say" % (tag, name, len(amount)))
         return
-    check("%s: %s is not taken for a crease, a tick at most" % (tag, name),
-          pixels_dark <= TICK_PIXELS and span <= TICK_ROWS and most < TICK_MOST, detail)
+    check("%s: %s is not taken for a crease, nothing is darkened beside it" % (tag, name),
+          pixels_dark == 0 and most < NOTHING, detail)
 
 
 def nudged(view, short):

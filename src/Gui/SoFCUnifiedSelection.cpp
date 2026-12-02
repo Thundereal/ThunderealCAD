@@ -89,6 +89,8 @@
 #include <boost/algorithm/string/predicate.hpp>
 
 #include <Inventor/SoRenderManager.h>
+#include <Inventor/SbViewVolume.h>
+#include <Inventor/nodes/SoCamera.h>
 
 #include <QApplication>
 #include <QPointer>
@@ -107,6 +109,7 @@
 #include <Base/Tools.h>
 #include <Base/UnitsApi.h>
 
+#include "Utilities.h"
 #include "View3DInventorViewer.h"
 #include "Inventor/SoFCRenderCacheManager.h"
 #include "Inventor/SoFCDiffuseElement.h"
@@ -374,7 +377,9 @@ public:
 
     void getPickedInfoInSession(std::vector<PickedInfo> &, Filter &filter) const;
 
-    void pickThroughFace(std::vector<PickedInfo> &, Filter &filter) const;
+    void pickThroughFace(std::vector<PickedInfo> &, Filter &filter,
+                         const SbVec2s &pos, const SbViewportRegion &viewport,
+                         ViewerContext *view) const;
 
     SoPath *pathAboveRoot() const;
 
@@ -1249,13 +1254,16 @@ SoFCUnifiedSelection::Private::getPickedList(const SbVec2s &pos,
     if(this->rayPickAction.isPickAll())
         postProcessPickedList(ret, _singlePick);
     if (_singlePick && singlePick && !pickBackFace)
-        pickThroughFace(ret, filter);
+        pickThroughFace(ret, filter, pos, viewport, view);
     return ret;
 }
 
 void
 SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
-                                               Filter &filter) const
+                                               Filter &filter,
+                                               const SbVec2s &pos,
+                                               const SbViewportRegion &viewport,
+                                               ViewerContext *view) const
 {
     // A datum's dashed lines are drawn through whatever is in front of them
     // and are picked through it: with an origin inside its body there was no
@@ -1268,6 +1276,14 @@ SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
     // the face. From a face only -- between such a line and another edge or
     // vertex the nearer has it, as between any two, and that the passes
     // above have already settled.
+    //
+    // Which of them, where several are within the pick radius: the one
+    // nearest to the pointer on the screen, a vertex before a line. Not the
+    // first along the view: a datum plane's border runs beside the axis that
+    // lies in it and, on a slanted view, in front of it, so with the pointer
+    // on an origin's axis the pick was the plane -- the axis could not be
+    // picked at all while its planes were shown. Two within half a pixel of
+    // each other are a tie, and the nearer along the view has it as before.
     if (ret.empty() || !ret.front().pp || !useRenderer()
             || SoFCUnifiedSelection::getPriority(ret.front().pp) > 1)
         return;
@@ -1280,17 +1296,55 @@ SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
     this->rayPickAction.cleanup();
     manager.doThroughPick(&this->rayPickAction, pathAboveRoot());
     const SoPickedPointList &hits = this->rayPickAction.getPrioPickedPointList();
+
+    // How far from the pointer a hit is drawn, in pixels. With the view's
+    // camera to hand the hit's point is projected, fractions of a pixel
+    // kept; a view-less root's client view answers in whole pixels.
+    const SbVec2s &size = viewport.getViewportSizePixels();
+    const SbVec2s &origin = viewport.getViewportOriginPixels();
+    const SoCamera *camera = pcViewer && pcViewer->getSoRenderManager()
+        ? pcViewer->getSoRenderManager()->getCamera() : nullptr;
+    SbViewVolume volume;
+    if (camera)
+        volume = getMappedViewVolume(camera, viewport.getViewportAspectRatio());
+    auto offPointer = [&](const SoPickedPoint *pp) {
+        float x, y;
+        if (camera) {
+            SbVec3f screen;
+            volume.projectToScreen(pp->getPoint(), screen);
+            x = screen[0] * float(size[0]) + float(origin[0]);
+            y = screen[1] * float(size[1]) + float(origin[1]);
+        }
+        else {
+            SbVec2s at = view->getPointOnViewport(pp->getPoint());
+            x = float(at[0]);
+            y = float(at[1]);
+        }
+        return std::hypot(x - float(pos[0]), y - float(pos[1]));
+    };
+
+    // the list is in the order of the ray: an earlier hit keeps a tie
+    int nearest = -1, nearestPrio = 0;
+    float nearestOff = 0.0F;
     for (int i = 0, count = hits.getLength(); i < count; ++i) {
-        if (SoFCUnifiedSelection::getPriority(hits[i]) <= 1)
+        int prio = SoFCUnifiedSelection::getPriority(hits[i]);
+        if (prio <= 1)
             continue;
-        // the nearest edge or vertex: the list is in the order of the ray
-        SoPickedPointList nearest;
-        nearest.append(hits[i]->copy());
+        float off = offPointer(hits[i]);
+        if (nearest < 0 || prio > nearestPrio
+                || (prio == nearestPrio && off < nearestOff - 0.5F)) {
+            nearest = i;
+            nearestPrio = prio;
+            nearestOff = off;
+        }
+    }
+    if (nearest >= 0) {
+        SoPickedPointList one;
+        one.append(hits[nearest]->copy());
         std::vector<PickedInfo> through;
-        getPickedInfo(through, nearest, true, true, filter);
+        getPickedInfo(through, one, true, true, filter);
         if (!through.empty() && through.front().vpd)
             ret = std::move(through);
-        break;
     }
     this->rayPickAction.cleanup();
 }

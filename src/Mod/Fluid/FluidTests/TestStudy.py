@@ -1054,12 +1054,14 @@ class TestHeat(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "has no temperature"):
             self.study.buildModel()
         wall.Temperature = 310.0
-        # a force asked on the heated part
-        force = FluidPlayback.addForceMonitor(self.study, self.tube, App.Vector(1, 0, 0))
-        with self.assertRaisesRegex(ValueError, "force on a heated part"):
-            self.study.buildModel()
-        self.study.Group = [o for o in self.study.Group if o != force]
-        self.study.buildModel()
+        # a force asked on the heated part: the fluid touches the tube by
+        # its heated faces alone, which stay the heated wall's
+        heatedArea = self.study.buildModel()["HeatedWalls"][0]["Area"]
+        FluidPlayback.addForceMonitor(self.study, self.tube, App.Vector(1, 0, 0))
+        model = self.study.buildModel()
+        self.assertEqual(len(model["Domain"]["Forced"]), 1)
+        self.assertAlmostEqual(model["Domain"]["Forced"][0], 0.0, delta=1e-12)
+        self.assertAlmostEqual(model["HeatedWalls"][0]["Area"], heatedArea, delta=1e-12)
 
 
 

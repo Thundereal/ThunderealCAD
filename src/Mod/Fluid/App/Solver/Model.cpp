@@ -225,6 +225,12 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
                 hash.integer(static_cast<int>(wall.by));
                 hash.number(wall.temperature);
                 hash.number(wall.flux);
+                // one of no wall a force is asked of is numbered as before
+                // such a wall could be heated
+                if (std::ranges::count(forcedWalls(model), wall.wall) > 0) {
+                    hash.text("forced too");
+                    hash.integer(wall.wall);
+                }
             }
             // and one whose warmth leaves its weight alone as before that
             if (model.buoyancy) {

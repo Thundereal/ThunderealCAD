@@ -637,6 +637,17 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             }
         }
     }
+    // and the wall's heated faces, the patches of the heated walls that
+    // are of it (those the fluid touches: one had by moving faces alone
+    // has no patch, and the moving faces are counted above)
+    for (std::size_t j = 0; j < forced.size(); ++j) {
+        for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
+            if (model.heatedWalls[k].wall == forced[j]
+                && !patchOf(model.domain, heatedPatch(model, k)).triangles.empty()) {
+                summed[j] += " heated" + std::to_string(k);
+            }
+        }
+    }
     // Likewise what each heated wall's heat is summed over: its own patch,
     // and the moving faces that are its too (a warm shaft that turns). One
     // the fluid touches by such faces alone has no patch of its own.

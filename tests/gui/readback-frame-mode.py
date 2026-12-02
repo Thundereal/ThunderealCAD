@@ -276,6 +276,157 @@ def resize(view, tag):
             "%d of %d samples differ" % (n, (first.width() // 2) * (first.height() // 2)))
 
 
+FRAMES = {"n": 0, "hooked": None, "t0": None, "ms": []}
+DRAIN = re.compile(r"render readback drain: .*")
+
+
+class PaintStart(QtCore.QObject):
+    def eventFilter(self, obj, event):
+        if event.type() == QtCore.QEvent.Paint:
+            FRAMES["t0"] = time.perf_counter()
+        return False
+
+
+def swapped():
+    FRAMES["n"] += 1
+    if FRAMES["t0"] is not None:
+        FRAMES["ms"].append(1000.0 * (time.perf_counter() - FRAMES["t0"]))
+        FRAMES["t0"] = None
+
+
+def count_frames():
+    """Count the frames the view's GL widget swaps (QOpenGLWidget.frameSwapped):
+    the host's frames, one per paint, whatever the backend does inside one;
+    and time each, from its paint event to its swap."""
+    w = gl_widget()
+    if FRAMES["hooked"] is not w:
+        FRAMES["filter"] = PaintStart()
+        w.installEventFilter(FRAMES["filter"])
+        w.frameSwapped.connect(swapped)
+        FRAMES["hooked"] = w
+
+
+def drains():
+    """The renderer's drain lines so far (Render/DebugTiming): a waiting
+    frame that dropped a copy at the size the view had left."""
+    log = os.path.join(OUT, "run.log")
+    if not os.path.exists(log):
+        return []
+    flush_stdio()
+    with open(log, errors="replace") as f:
+        return DRAIN.findall(f.read())
+
+
+def next_frame(timeout=2.0):
+    """Run the event loop until the view has swapped one more frame."""
+    want = FRAMES["n"] + 1
+    end = time.monotonic() + timeout
+    while FRAMES["n"] < want and time.monotonic() < end:
+        QtCore.QCoreApplication.processEvents()
+        time.sleep(0.001)
+    return FRAMES["n"] >= want
+
+
+def settled_claim(view, tag, what):
+    """The view holds, a second after `what`, the picture it holds four
+    redraws later."""
+    first = held("%s-%s-0" % (tag, what.replace(" ", "-")))
+    redraws(view)
+    later = held("%s-%s-1" % (tag, what.replace(" ", "-")))
+    n = differing(first, later)
+    check("%s: a second after %s the view holds its settled picture" % (tag, what), n == 0,
+          "%d of %d samples differ; view %dx%d" % (
+              n, (first.width() // 2) * (first.height() // 2), first.width(), first.height()))
+
+
+def restore(view, size):
+    FreeCADGui.getMainWindow().resize(*size)
+    settle(1.0)
+    redraws(view)
+
+
+def one_width(view, tag):
+    """A new size the screen cannot clamp: the width alone."""
+    mw = FreeCADGui.getMainWindow()
+    base = (mw.width(), mw.height())
+    restore(view, base)
+    mw.resize(base[0] + 60, base[1])
+    settle(1.0)
+    settled_claim(view, tag, "one width-only resize")
+    restore(view, base)
+
+
+def two_sizes(view, tag):
+    """Two sizes in consecutive frames -- a size, one frame drawn at it,
+    another size -- the way a window manager that clamps the window gives a
+    view two sizes for one resize (the Mac mini's 1280x720 screen does:
+    886x654, then 886x311). The second size meets the first one's copy still
+    in flight. What the frames of it cost is noted: how many there were, the
+    longest from its paint to its swap, and the renderer's drain lines."""
+    mw = FreeCADGui.getMainWindow()
+    base = (mw.width(), mw.height())
+    restore(view, base)
+    before = len(drains())
+    FRAMES["ms"] = []
+    start = FRAMES["n"]
+    mw.resize(base[0] + 80, base[1])
+    drawn = next_frame()
+    mw.resize(base[0] + 40, base[1])
+    settle(1.0)
+    frames, ms = FRAMES["n"] - start, list(FRAMES["ms"])
+    lines = drains()[before:]
+    if not drawn:
+        note("NOTE %s: no frame was drawn between the two sizes" % tag)
+    note("NOTE %s two sizes: %d frames, the longest %.1f ms (%s); drains: %s" % (
+        tag, frames, max(ms) if ms else 0.0, ", ".join("%.1f" % m for m in ms),
+        "; ".join(lines) if lines else "none"))
+    settled_claim(view, tag, "two sizes in consecutive frames")
+    restore(view, base)
+
+
+def spin_then_resize(view, tag):
+    """An animated run that ends in a resize: the spin stopped and the width
+    changed in one turn of the event loop, so the first still frame is drawn
+    at the new size while the spin's last copy is still in flight."""
+    mw = FreeCADGui.getMainWindow()
+    base = (mw.width(), mw.height())
+    view.startAnimating(0, 0, 1, 0.3)
+    settle(2.0)
+    view.stopAnimating()
+    mw.resize(base[0] + 60, base[1])
+    settle(1.0)
+    settled_claim(view, tag, "a spin that ends in a resize")
+    restore(view, base)
+    view.viewIsometric()
+    view.fitAll()
+    settle(1.0)
+
+
+def frame_counts(view, tag):
+    """How many frames an interaction takes: an orbit of twenty fixed steps,
+    and four static redraws. Noted, to be compared between two builds."""
+    from pivy import coin
+
+    redraws(view)
+    settle(0.5)
+    cam = view.getCameraNode()
+    start = FRAMES["n"]
+    for _ in range(20):
+        cam.orientation.setValue(
+            cam.orientation.getValue() * coin.SbRotation(coin.SbVec3f(0, 0, 1), 0.03))
+        settle(0.1)
+    settle(1.0)
+    orbit = FRAMES["n"] - start
+    start = FRAMES["n"]
+    redraws(view)
+    settle(1.0)
+    static = FRAMES["n"] - start
+    note("NOTE %s frames: an orbit of 20 steps %d, 4 static redraws %d" % (tag, orbit, static))
+    view.viewIsometric()
+    view.fitAll()
+    settle(1.0)
+
+
 def spin(view, tag, readback, waits):
     before = len(report())
     view.startAnimating(0, 0, 1, 0.3)
@@ -336,13 +487,33 @@ def run():
             settle(0.5)
             tag = "mode%d" % mode
             note("-- %s" % MODES[mode])
-            hover(view, tag)
-            wheel(view, tag)
-            resize(view, tag)
+            count_frames()
+            steady = {}
+
+            def counted(name, fn, *a):
+                n = len(drains())
+                fn(*a)
+                steady[name] = len(drains()) - n
+
+            counted("hover", hover, view, tag)
+            counted("wheel", wheel, view, tag)
+            counted("three resizes", resize, view, tag)
             view.viewIsometric()
             view.fitAll()
             settle(1.0)
-            spin(view, tag, readback, waits)
+            counted("one width-only resize", one_width, view, tag)
+            two_sizes(view, tag)
+            spin_then_resize(view, tag)
+            counted("frame counts", frame_counts, view, tag)
+            counted("spin", spin, view, tag, readback, waits)
+            # A drain is for a waiting frame at a size the ring is not at,
+            # with a copy in flight. Mode 2 meets that in the three
+            # resizes where the screen clamps the window; nothing else here
+            # may drain at all.
+            if mode == 2:
+                steady.pop("three resizes")
+            check("%s: no copy is drained where the view keeps its size or takes one" % tag,
+                  not any(steady.values()), steady)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

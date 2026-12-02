@@ -2204,9 +2204,12 @@ bool BGFXView::ensureReadbackTarget()
     // A copy in flight owns its buffer: bgfx writes into it from the
     // render thread, at a frame that has not arrived. Resizing or
     // freeing it here would hand that thread a dangling pointer. The
-    // frames that follow drain the ring and one of them rebuilds it.
-    if (readbackInFlight())
+    // frames that follow drain the ring and one of them rebuilds it --
+    // or, for a frame that waits, drainReadback does it at once.
+    if (readbackInFlight()) {
+        readbackDeferred = true;
         return false;
+    }
     for (auto &slot : readbackSlots)
         if (bgfx::isValid(slot.tex))
             bgfx::destroy(slot.tex);
@@ -2240,6 +2243,7 @@ bool BGFXView::ensureReadbackTarget()
 void BGFXView::queueReadbackComposite()
 {
     const int64_t t0 = bx::getHPCounter();
+    readbackDeferred = false;
     if (!ensureReadbackTarget())
         return;
     // A free slot, or none -- the ring is sized so that the steady
@@ -2327,6 +2331,89 @@ uint32_t BGFXView::syncReadback(uint32_t frameNum, bool wait,
     }
     readbackStats.waitMs += 1000.0 * double(bx::getHPCounter() - t0)
         / double(bx::getHPFrequency());
+    return frameNum;
+}
+
+uint32_t BGFXView::drainReadback(uint32_t frameNum, bool report,
+                                 const std::function<void()> &spun)
+{
+    // A view that changes size twice in a row -- a window manager that
+    // clamps the window to the screen gives the view the size asked for
+    // and then the one it gets, one frame apart -- meets the first
+    // size's copy still in flight at the second, and the ring cannot be
+    // rebuilt under it (ensureReadbackTarget). A pipelined frame shows
+    // the previous image then, as it does anyway. But the frame that
+    // waits -- the settling frame after a run, a still frame in modes 0
+    // and 1 -- used to wait for that OLD copy, show it, and report the
+    // screen caught up: a picture of the frame before, at the size
+    // before, left standing until something drew again. Here the old
+    // copies are waited out and dropped, and this frame's own image is
+    // copied instead: the boundary has just drawn it, and nothing has
+    // drawn over its targets since.
+    if (!readbackDeferred)
+        return frameNum;
+    readbackDeferred = false;
+    const unsigned fromW = readbackW;
+    const unsigned fromH = readbackH;
+    uint32_t want = 0;
+    for (const auto &slot : readbackSlots)
+        if (slot.readyFrame > want)
+            want = slot.readyFrame;
+    const uint32_t start = frameNum;
+    const int64_t t0 = bx::getHPCounter();
+    for (int i = 0; i < kReadbackSyncMaxFrames && frameNum < want; ++i) {
+        frameNum = bgfx::frame();
+        if (spun)
+            spun();
+    }
+    const auto ms = [&] {
+        return 1000.0 * double(bx::getHPCounter() - t0)
+            / double(bx::getHPFrequency());
+    };
+    if (frameNum < want) {
+        // A copy that has not landed in the ceiling's frames is a fault
+        // somewhere else; the frame goes on as it did before this
+        // existed (the previous image, nothing trailing), so nothing
+        // here repeats.
+        static bool warned = false;
+        if (!warned) {
+            warned = true;
+            RENDER_WARN("readback composite: a copy at " << fromW << "x" << fromH
+                        << " had not landed after " << kReadbackSyncMaxFrames
+                        << " frames; this frame shows the previous image");
+        }
+        if (report)
+            FC_RENDER_MSG("render readback drain: a copy at %ux%u for a view of %ux%u "
+                          "had not landed after %u frames, %.2f ms -- given up\n",
+                          fromW, fromH, unsigned(width), unsigned(height),
+                          unsigned(frameNum - start), ms());
+        readbackStats.waitMs += ms();
+        return frameNum;
+    }
+    // Landed: bgfx writes to none of these buffers any more. Unread --
+    // a picture at the old size is not what this frame shows.
+    for (auto &slot : readbackSlots) {
+        slot.readyFrame = 0;
+        slot.queuedFrame = 0;
+    }
+    queueReadbackComposite();
+    bool queued = false;
+    for (const auto &slot : readbackSlots)
+        if (slot.readyFrame)
+            queued = true;
+    if (queued) {
+        frameNum = bgfx::frame();
+        if (spun)
+            spun();
+        noteReadbackFrame(frameNum);
+    }
+    readbackStats.waitMs += ms();
+    if (report)
+        FC_RENDER_MSG("render readback drain: a copy at %ux%u for a view of %ux%u; "
+                      "%u frames spun, %.2f ms, this frame's copy %s\n",
+                      fromW, fromH, unsigned(width), unsigned(height),
+                      unsigned(frameNum - start), ms(),
+                      queued ? "queued" : "NOT queued");
     return frameNum;
 }
 

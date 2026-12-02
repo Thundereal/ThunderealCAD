@@ -6727,6 +6727,12 @@ public:
     bgfx::TextureFormat::Enum readbackFormat = bgfx::TextureFormat::Count;
     uint16_t readbackW = 0;
     uint16_t readbackH = 0;
+    /// This frame's copy was not queued: the ring is at another size
+    /// (or format) than the view, and a copy of the old one is still in
+    /// flight, so the ring could not be rebuilt (ensureReadbackTarget).
+    /// A frame that waits drains it (drainReadback); a pipelined one
+    /// shows the previous image, as it would anyway.
+    bool readbackDeferred = false;
     /// RGBA8 top-down image the upload takes, when the readback itself
     /// is not already that (the HDR scene colour is half-float).
     std::vector<unsigned char> readbackRGBA;
@@ -6837,6 +6843,17 @@ public:
     /// statistics.
     uint32_t syncReadback(uint32_t frameNum, bool wait,
                           const std::function<void()> &spun = {});
+    /// For a frame that waits and whose copy was deferred
+    /// (readbackDeferred): spin until the old size's copies have landed,
+    /// drop them unread, rebuild the ring at the view's size and queue
+    /// this frame's finished image, which the frame boundary just drew
+    /// and nothing has drawn over. Returns the frame reached; the
+    /// caller's syncReadback then waits for that copy as for any other.
+    /// Bounded by the same ceiling as syncReadback: a copy that never
+    /// lands leaves the frame as it was before this existed.
+    /// \a report: print what it cost (Render/DebugTiming).
+    uint32_t drainReadback(uint32_t frameNum, bool report,
+                           const std::function<void()> &spun = {});
     /// Upload whatever has landed and draw it into the caller's bound
     /// framebuffer. Same destination rect convention as blit().
     void blitReadback(uint32_t frameNum, int dstX, int dstY, int dstH);

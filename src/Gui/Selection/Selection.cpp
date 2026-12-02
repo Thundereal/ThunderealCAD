@@ -24,7 +24,6 @@
 #include "PreCompiled.h"
 
 #ifndef _PreComp_
-# include <optional>
 # include <boost/algorithm/string/predicate.hpp>
 # include <QApplication>
 # include <QString>
@@ -361,9 +360,16 @@ bool SelectionNoTopParentCheck::enabled() {
 // -------------------------------------------
 
 static int _PauseNotification;
-// Set while Python's addSelection(obj, [subnames]) ends its batch:
-// flushNotifications() leaves the selection stack to it.
-static bool _FlushKeepsStack;
+// The selection stack while notifications are held. A push asked for then
+// -- by an addition, or by a removal that leaves something selected, each
+// under RecordSelection and outside a walk of the stack -- is made once,
+// when they are let go (flushNotifications()), with the selection the batch
+// ends on. The first one asked for decides between a new entry and the
+// newest one grown, as it would have one change at a time: a box or a tree
+// click that starts from an empty selection gets an entry of its own, one
+// that adds to a selection (Ctrl) grows the newest. -1: none asked for.
+static int _PendingStackPush = -1;
+static SelectionSingleton *_PendingStackOwner;
 
 SelectionPauseNotification::SelectionPauseNotification() {
     ++_PauseNotification;
@@ -731,15 +737,30 @@ void SelectionSingleton::notify(SelectionChanges &&Chng)
 
 void SelectionSingleton::flushNotifications()
 {
-    if(Notifying || SelectionPauseNotification::enabled()
-                 || NotificationQueue.empty())
+    if (SelectionPauseNotification::enabled())
+        return;
+    // The batch's stack push, before its notifications as one change at a
+    // time pushes before it notifies -- and made even while an observer is
+    // being told (Notifying): a batch an observer makes is recorded too.
+    // (Until 2026-12 this was an unconditional _selStackPush(true) after the
+    // notifications: every batch overwrote the newest entry whatever
+    // RecordSelection said, and the selection before a box selection or a
+    // tree click was lost to Std_SelBack. 607e9d387f had moved it here from
+    // setSelection(), which pushed under RecordSelection and overwrote only
+    // a selection that was there before.)
+    if (_PendingStackPush >= 0) {
+        auto owner = _PendingStackOwner;
+        bool overwrite = _PendingStackPush > 0;
+        _PendingStackPush = -1;
+        _PendingStackOwner = nullptr;
+        if (owner)
+            owner->_selStackPush(overwrite);
+    }
+    if (Notifying || NotificationQueue.empty())
         return;
     auto chg = NotificationQueue.back();
     NotificationQueue.pop_back();
     notify(std::move(chg));
-
-    if (!_FlushKeepsStack)
-        _selStackPush(_SelList.size() > 0);
 }
 
 bool SelectionSingleton::hasPickedList() const
@@ -1519,7 +1540,20 @@ void SelectionSingleton::selStackPush(bool clearForward, bool overwrite) {
 }
 
 void SelectionSingleton::_selStackPush(bool overwrite) {
-    if (SelectionPauseNotification::enabled() || _SelList.empty())
+    if (SelectionPauseNotification::enabled()) {
+        // Held for flushNotifications(): the first push of the batch decides.
+        // Not one change at a time's check of the newest entry against the
+        // selection so far, though: a box whose first element is the face
+        // clicked before it would find that face's entry and grow it,
+        // losing the face. The push at the flush checks against the
+        // selection the batch ends on.
+        if (_PendingStackPush < 0 && !_SelList.empty()) {
+            _PendingStackPush = overwrite ? 1 : 0;
+            _PendingStackOwner = this;
+        }
+        return;
+    }
+    if (_SelList.empty())
         return;
     if(_SelStackBack.size() >= ViewParams::getSelectionStackSize())
         _SelStackBack.pop_front();
@@ -2804,39 +2838,15 @@ PyObject *SelectionSingleton::sAddSelection(PyObject * /*self*/, PyObject *args)
                 // MaxSelectionNotification names on as one SetSelection
                 // (notify()). Each name is added as addSelection() adds it: a
                 // gate refusing one shows its message, unlike addSelections(),
-                // which is quiet.
-                //
-                // The stack is left as one at a time leaves it: under
-                // RecordSelection, outside another batch, the first name added
-                // to an empty selection starts an entry and every later one
-                // overwrites it -- unless that entry was already the first name
-                // alone, which is then the one grown. The flush's own push
-                // (whatever RecordSelection says, and overwriting) is not made.
-                auto &sel = Selection();
-                const bool record = TreeParams::getRecordSelection() && !_SelStackLock
-                                    && !SelectionPauseNotification::enabled();
-                const bool wasEmpty = sel._SelList.empty();
-                std::optional<App::SubObjectT> first;
+                // which is quiet. The selection stack is left as one at a time
+                // leaves it (flushNotifications()).
                 {
-                    Base::StateLocker keepStack(_FlushKeepsStack, true);
-                    // after the locker, so that its end -- the flush -- comes first
+                    auto &sel = Selection();
                     SelectionPauseNotification pause;
-                    for (const auto &sub : subnames) {
-                        auto size = sel._SelList.size();
+                    for (const auto &sub : subnames)
                         sel.addSelection(docObj->getDocument()->getName(),
                                          docObj->getNameInDocument(), sub.c_str(),
                                          0, 0, 0, nullptr, Base::asBoolean(clearPreselect));
-                        if (!first && sel._SelList.size() > size) {
-                            const auto &added = sel._SelList.get<0>().back();
-                            first.emplace(added.DocName.c_str(), added.FeatName.c_str(),
-                                          added.SubName.c_str());
-                        }
-                    }
-                }
-                if (record && first && !sel._SelList.empty()) {
-                    sel._selStackPush(!wasEmpty
-                        || (!sel._SelStackBack.empty()
-                            && sel._SelStackBack.back() == SelStackItem{*first}));
                 }
                 Py_Return;
             }

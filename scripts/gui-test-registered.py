@@ -30,13 +30,30 @@ Rules it keeps, as the Windows suite does:
 What a regular expression cannot know it says: registrations inside an if()
 block are run all the same, and the header names them with their condition.
 Each of them has to end in SKIP or PASS on its own where the condition is false
-(the Linux-only clock pair says SKIP, for one).
+(the chess import says SKIP without the MaterialX submodule).
+
+A test that registers an entry this runner cannot give -- a generator
+expression ($<TARGET_FILE:...>), a variable it does not know, a key that points
+a run at another profile, or LD_PRELOAD -- is NOT RUN: one line naming the
+entry and why, counted on its own, neither a pass, a failure nor a skip. Run
+without it, it would test something other than its registration asks (the
+clock pair needs its preloaded shim; under ctest a missing one fails loudly,
+and rightly). That holds everywhere, so the clock pair is NOT RUN on every
+platform.
+
+Before the first test it checks what gui-test.sh needs and it can see: the
+launcher, <repo>/.conda/run.sh, the FreeCAD binary of the build gui-test.sh
+will use, each selected script, and each registered seed profile
+(GT_SEED_CFG). Anything missing is a setup error, not a row of failures: one
+line, exit 2, nothing run. What gui-test.sh decides for itself -- its display,
+xvfb-run on Linux -- it is left to decide.
 
 Nothing here is platform-specific beyond what gui-test.sh decides: a bare
 Linux box can run the set the same way.
 
-Exit 0 when every selected test has a verdict and passed or skipped; 1
-otherwise; 2 for a usage error or a lock held by another run.
+Exit 0 when every selected test has a verdict and passed, skipped or was not
+run; 1 otherwise; 2 for a usage error, a setup error or a lock held by another
+run.
 """
 import argparse
 import fcntl
@@ -110,6 +127,63 @@ def conditional(text):
             if conds:
                 found[body.split()[0]] = " and ".join(conds)
     return found
+
+
+def preloads(text):
+    """{test: [entry]} for every LD_PRELOAD entry registered in `text`, which
+    registered_env leaves out without a word"""
+    found = {}
+    body = r'((?:"(?:[^"\\]|\\.)*"|[^")])*)\)'
+    for m in re.finditer(r"set_property\s*\(\s*TEST\s+" + body, text):
+        a = SUITE["cmake_args"](m.group(1))
+        if "PROPERTY" not in a or a[a.index("PROPERTY") + 1:a.index("PROPERTY") + 2] != [
+                "ENVIRONMENT"]:
+            continue
+        i = a.index("PROPERTY")
+        for name in a[:i]:
+            if name in ("APPEND", "APPEND_STRING"):
+                continue
+            for value in a[i + 2:]:
+                for entry in value.split(";"):
+                    if entry.startswith("LD_PRELOAD="):
+                        found.setdefault(name, []).append(entry)
+    for m in re.finditer(r"set_tests_properties\s*\(" + body, text):
+        a = SUITE["cmake_args"](m.group(1))
+        if "PROPERTIES" not in a:
+            continue
+        i = a.index("PROPERTIES")
+        pairs = a[i + 1:]
+        for k in range(0, len(pairs) - 1, 2):
+            if pairs[k] == "ENVIRONMENT":
+                for entry in pairs[k + 1].split(";"):
+                    if entry.startswith("LD_PRELOAD="):
+                        for name in a[:i]:
+                            found.setdefault(name, []).append(entry)
+    return found
+
+
+def preflight(chosen, env_of, base_env):
+    """What gui-test.sh needs and this can see; [] when all is there"""
+    missing = []
+    run_sh = os.path.join(REPO, ".conda", "run.sh")
+    if not os.access(LAUNCHER, os.X_OK):
+        missing.append("the launcher %s (not executable or not there)" % LAUNCHER)
+    if not os.access(run_sh, os.X_OK):
+        missing.append("%s, which gui-test.sh runs FreeCAD through" % run_sh)
+    # the build gui-test.sh will take: GT_FC_BUILD, FC_BUILD, its default
+    build = base_env.get("GT_FC_BUILD") or base_env.get("FC_BUILD") \
+        or os.path.join(REPO, "build", "conda-relwithdebinfo-801")
+    fcbin = os.path.join(build, "bin", "FreeCAD")
+    if not os.access(fcbin, os.X_OK):
+        missing.append("a FreeCAD binary at %s (--build, or FC_BUILD)" % fcbin)
+    for name, script, _ in chosen:
+        path = os.path.join(REPO, "tests", "gui", script)
+        if not os.path.isfile(path):
+            missing.append("%s's script %s" % (name, path))
+        for key, val in env_of.get(name, []):
+            if key == "GT_SEED_CFG" and not os.path.isfile(val):
+                missing.append("%s's seed profile %s" % (name, val))
+    return missing
 
 
 def counts(result):
@@ -191,6 +265,17 @@ def main():
     env_of, dropped = SUITE["registered_env"](
         text, build or os.path.join(REPO, "build", "conda-relwithdebinfo-801"))
     conds = conditional(text)
+    not_run = {}
+    for name, entry, why in dropped:
+        not_run.setdefault(name, []).append((entry, why))
+    for name, entries in preloads(text).items():
+        for entry in entries:
+            not_run.setdefault(name, []).append(
+                (entry, "a loader variable this runner does not set"))
+    # only the GUI tests: the file registers a plain one or two beside them
+    names = {t[0] for t in tests}
+    not_run = {k: v for k, v in not_run.items() if k in names}
+    conds = {k: v for k, v in conds.items() if k not in not_run}
     sel = re.compile(args.filter) if args.filter else None
     chosen = [t for t in tests if not sel or sel.search(t[0])]
 
@@ -212,10 +297,11 @@ def main():
     head.append("registered environment (%d tests):" % len(env_of))
     for name in sorted(env_of):
         head.append("  %s: %s" % (name, given_text(env_of[name])))
-    if dropped:
-        head.append("registered but not applied:")
-        for name, entry, why in dropped:
-            head.append("  %s: %s -- %s" % (name, entry, why))
+    if not_run:
+        head.append("NOT RUN, registered with an entry this runner cannot give:")
+        for name in sorted(not_run):
+            head.append("  %s: %s" % (name, "; ".join(
+                "%s -- %s" % ew for ew in not_run[name])))
     if conds:
         head.append("inside an if() this runner does not evaluate -- run all the same, each "
                     "must end in SKIP or PASS on its own where its condition is false:")
@@ -227,6 +313,11 @@ def main():
             print("%s %s %d" % (name, script, timeout))
         return 0
 
+    missing = preflight(chosen, env_of, base_env)
+    if missing:
+        print("SETUP: gui-test.sh cannot run here, nothing was run -- missing: "
+              + "; ".join(missing))
+        return 2
     os.makedirs(args.out, exist_ok=True)
     lock_path = os.path.join(tempfile.gettempdir(), "gui-test-registered.%d.lock" % os.getuid())
     lock = open(lock_path, "w")
@@ -242,7 +333,11 @@ def main():
     lines = []
     for i, (name, script, timeout) in enumerate(chosen, 1):
         done = os.path.join(args.out, name + ".verdict")
-        if os.path.exists(done) and not args.again:
+        if name in not_run:
+            entry, why = not_run[name][0]
+            line = "NOT RUN %s: needs %s, which this runner cannot give (%s)" % (
+                name, entry, why)
+        elif os.path.exists(done) and not args.again:
             with open(done) as f:
                 line = f.read().strip() + " [from an earlier run]"
         else:
@@ -250,17 +345,19 @@ def main():
         lines.append(line)
         print("[%d/%d] %s" % (i, len(chosen), line), flush=True)
 
-    tally = {"PASS": 0, "SKIP": 0, "FAIL": 0}
+    tally = {"PASS": 0, "SKIP": 0, "FAIL": 0, "NOT RUN": 0}
     for line in lines:
         m = re.match(r"\S+: (PASS|SKIP|FAIL) ", line)
         if m:
             tally[m.group(1)] += 1
-    total = "%d passed, %d skipped, %d failed, of %d" % (
-        tally["PASS"], tally["SKIP"], tally["FAIL"], len(chosen))
+        elif line.startswith("NOT RUN "):
+            tally["NOT RUN"] += 1
+    total = "%d passed, %d skipped, %d failed, %d not run, of %d" % (
+        tally["PASS"], tally["SKIP"], tally["FAIL"], tally["NOT RUN"], len(chosen))
     with open(os.path.join(args.out, "summary.txt"), "w") as f:
         f.write("\n".join(lines + [total]) + "\n")
     print(total)
-    return 0 if tally["PASS"] + tally["SKIP"] == len(chosen) else 1
+    return 0 if tally["PASS"] + tally["SKIP"] + tally["NOT RUN"] == len(chosen) else 1
 
 
 if __name__ == "__main__":

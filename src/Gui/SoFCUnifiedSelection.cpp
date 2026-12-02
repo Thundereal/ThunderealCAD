@@ -1299,7 +1299,10 @@ SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
     // off it keeps the nearest along the view only, and with it on it merges
     // the hits of the nodes it picks itself into one. So for this pick it
     // keeps all and merges none (pick-all, front faces), and is put back as
-    // it was.
+    // it was. setPickMode() also sets the action's back face order to 0, here
+    // and again in the restore, and there is no getter to save it by: that
+    // is harmless only because this runs only when pickBackFace is 0 (see
+    // the call), so the order was 0 already.
     const bool pickAll = this->rayPickAction.isPickAll();
     const auto pickMode = this->rayPickAction.getPickMode();
     this->rayPickAction.setPickMode(SoFCRayPickAction::PickMode::FrontFace);

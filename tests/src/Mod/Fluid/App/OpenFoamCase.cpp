@@ -1420,8 +1420,110 @@ TEST(OpenFoamCase, aSpaceStirredByATurningRegion)
     model.outputInterval = 0.1;
     ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
     EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.002;"));
-    EXPECT_TRUE(made.files.contains("constant/MRFProperties"));
+    // and the zone's cells turn (sec 14.44): no frame to see them from,
+    // the round face two patches the fluid passes between as they slide
+    EXPECT_FALSE(made.files.contains("constant/MRFProperties"));
+    EXPECT_TRUE(has(made.files["system/snappyHexMeshDict"],
+                    "turning0 { level (0 0); faceType boundary; faceZone turning0; "
+                    "cellZone turning0; cellZoneInside inside; }"))
+        << made.files["system/snappyHexMeshDict"];
+    const std::string& joined = made.files["system/createPatchDict"];
+    EXPECT_TRUE(has(joined,
+                    "{ name turning0In; patchInfo { type cyclicAMI; matchTolerance 0.0001; "
+                    "neighbourPatch turning0Out; transform noOrdering; } constructFrom "
+                    "patches; patches (turning0); }"))
+        << joined;
+    EXPECT_TRUE(has(joined, "neighbourPatch turning0In; transform noOrdering; } constructFrom "
+                            "patches; patches (turning0_slave); }"))
+        << joined;
+    ASSERT_GE(made.steps.size(), 4U);
+    EXPECT_EQ(made.steps[1].name, "snappyHexMesh");
+    EXPECT_EQ(made.steps[2].command, "createPatch -overwrite");
+    EXPECT_TRUE(has(made.steps.back().command, "pimpleFoam"));
+    const std::string& motion = made.files["constant/dynamicMeshDict"];
+    EXPECT_TRUE(has(motion, "dynamicFvMesh dynamicMotionSolverFvMesh;")) << motion;
+    EXPECT_TRUE(has(motion, "solver multiSolidBodyMotionSolver;")) << motion;
+    EXPECT_TRUE(has(motion,
+                    "turning0 { solidBodyMotionFunction rotatingMotion; rotatingMotionCoeffs "
+                    "{ origin (0.05 0.005 0); axis (0 0 1); omega -25; } }"))
+        << motion;
+    // the walls carry the fluid as their cells move, the still ones not
+    // at all; the two patches pass every field on
+    EXPECT_TRUE(has(made.files["0/U"],
+                    "\".*\" { type movingWallVelocity; value uniform (0 0 0); }"));
+    for (const char* field : {"0/U", "0/p"}) {
+        EXPECT_TRUE(has(made.files[field], "turning0In { type cyclicAMI; value $internalField; }"))
+            << field;
+        EXPECT_TRUE(has(made.files[field], "turning0Out { type cyclicAMI; value $internalField; }"))
+            << field;
+    }
+    // the fluxes are set right for the cells as moved, at each step
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "correctPhi yes;"));
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "\"pcorr.*\" {"));
+    // neither patch is one the fluid touches a wall by
+    EXPECT_FALSE(has(made.files["system/controlDict"], "patches (turning0"));
+    EXPECT_FALSE(made.files.contains("system/topoSetDict"));
+    // A shaft's face that turns with the region and goes on out of it:
+    // its faces on the turning cells a patch of their own, going as their
+    // cells do; those on the still cells turned as before
+    {
+        Model shafted = model;
+        MovingWall shaft;
+        shaft.source = "Shaft";
+        shaft.turns = true;
+        shaft.axis = {0.0, 0.0, 1.0};
+        shaft.centre = {0.05, 0.005, 0.0};
+        shaft.turning = -25.0;
+        shaft.material = {1000.0, 1.0e-3};
+        shaft.wall = 0;
+        shafted.movingWalls.push_back(shaft);
+        shafted.walls.push_back(
+            {"Duct", boxSurface({0.0, 0.0, -0.001}, {0.1, 0.01, 0.0}), {}, {}});
+        Monitor twist {"Twist", MonitorKind::Force, {}};
+        twist.wall = 0;
+        twist.direction = {1.0, 0.0, 0.0};
+        shafted.monitors.push_back(twist);
+        shafted.domain.patches[0] = shafted.domain.patches[1] = movingPatch(shafted, 0);
+        Case split;
+        ASSERT_TRUE(makeCase(shafted, {}, split, why)) << why;
+        const std::string& sets = split.files["system/topoSetDict"];
+        EXPECT_TRUE(has(sets, "{ name turned; type cellSet; action new; source zoneToCell; "
+                              "zone turning0; }"))
+            << sets;
+        EXPECT_TRUE(has(sets, "{ name moving0Turned; type faceSet; action new; source "
+                              "patchToFace; patch moving0; }"));
+        EXPECT_TRUE(has(sets, "{ name moving0Turned; type faceSet; action subset; source "
+                              "cellToFace; set turned; option all; }"));
+        EXPECT_TRUE(has(split.files["system/turnedPatchDict"],
+                        "{ name moving0Turned; patchInfo { type wall; } constructFrom set; "
+                        "set moving0Turned; }"));
+        ASSERT_GE(split.steps.size(), 6U);
+        EXPECT_EQ(split.steps[3].command, "topoSet");
+        EXPECT_EQ(split.steps[4].command, "createPatch -overwrite -dict system/turnedPatchDict");
+        EXPECT_TRUE(has(split.files["0/U"], "moving0 { type rotatingWallVelocity;"));
+        EXPECT_TRUE(has(split.files["0/U"],
+                        "moving0Turned { type movingWallVelocity; value uniform (0 0 0); }"));
+        const std::string& control = split.files["system/controlDict"];
+        EXPECT_TRUE(has(control, "moving0 { type patch; patches (\"moving0(Turned)?\"); "
+                                 "interpolate true; }"))
+            << control;
+        EXPECT_TRUE(has(control, "\"moving0(Turned)?\");\n        rho rhoInf;")) << control;
+        // a steady flow's is one patch
+        shafted.analysis = Analysis::Steady;
+        ASSERT_TRUE(makeCase(shafted, {}, split, why)) << why;
+        EXPECT_FALSE(split.files.contains("system/topoSetDict"));
+        EXPECT_FALSE(has(split.files["0/U"], "Turned"));
+        EXPECT_TRUE(has(split.files["system/controlDict"], "patches (moving0);"));
+    }
+    // with the fluid's heat the temperature passes too
+    model.heat = true;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/T"], "turning0In { type cyclicAMI; value $internalField; }"));
+    model.heat = false;
     model.analysis = Analysis::Steady;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_FALSE(made.files.contains("constant/dynamicMeshDict"));
+    EXPECT_FALSE(made.files.contains("system/createPatchDict"));
 
     // what it cannot be
     Model still = model;

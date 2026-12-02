@@ -573,6 +573,23 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         return false;
     }
     const std::size_t openings = model.inlets.size() + model.outlets.size();
+    // Through time a turning region's cells turn (sec 14.44); a steady
+    // flow is the one seen from a frame turning with them (sec 14.36)
+    const bool sliding = unsteady && !model.turningRegions.empty();
+    // A turning wall's face may then be part on cells that turn and part
+    // on still ones (a shaft that goes on out of the region). Its faces on
+    // the turning cells are made a patch of their own, "...Turned", once
+    // the mesh is there: they go as their cells do, to the last digit --
+    // the solver stops at a closed space whose walls let through what the
+    // moving cells do not account for. What is summed over the face is
+    // summed over both.
+    const auto split = [&](std::size_t k) {
+        return sliding && model.movingWalls[k].turns;
+    };
+    const auto movingOver = [&](std::size_t k) {
+        const std::string name = "moving" + std::to_string(k);
+        return split(k) ? "\"" + name + "(Turned)?\"" : name;
+    };
     // Each patch of the mesh: its name, which of the domain's it is, and
     // whether the fluid holds to it
     struct Patch
@@ -633,7 +650,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     for (std::size_t j = 0; j < forced.size(); ++j) {
         for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
             if (model.movingWalls[k].wall == forced[j]) {
-                summed[j] += " moving" + std::to_string(k);
+                summed[j] += " " + movingOver(k);
             }
         }
     }
@@ -655,8 +672,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
         const int warm = model.movingWalls[k].heated;
         if (warm >= 0 && static_cast<std::size_t>(warm) < model.heatedWalls.size()) {
-            made.heatedOver[static_cast<std::size_t>(warm)].push_back("moving"
-                                                                      + std::to_string(k));
+            made.heatedOver[static_cast<std::size_t>(warm)].push_back(movingOver(k));
         }
     }
     std::vector<Patch> kept;
@@ -747,9 +763,11 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                << "); patchInfo { type " << (patch.wall ? "wall" : "patch") << "; } }\n";
     }
     for (std::size_t r = 0; r < model.turningRegions.size(); ++r) {
-        snappy << "        turning" << r << " { level (" << levels << " " << levels
-               << "); faceZone turning" << r << "; cellZone turning" << r
-               << "; cellZoneInside inside; }\n";
+        // (through time its round face is the two patches the turning
+        // cells slide along the still ones by)
+        snappy << "        turning" << r << " { level (" << levels << " " << levels << "); "
+               << (sliding ? "faceType boundary; " : "") << "faceZone turning" << r
+               << "; cellZone turning" << r << "; cellZoneInside inside; }\n";
     }
     snappy << "    }\n    resolveFeatureAngle 30;\n    refinementRegions {" << regions.str()
            << "}\n    locationInMesh " << vec(made.inside)
@@ -894,7 +912,13 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             << shown << (model.heat ? " T" : "") << ");\n        interpolationScheme cellPoint;\n"
                "        surfaces\n        {\n";
     for (const auto& name : skinPatches(model)) {
-        control << "            " << name << " { type patch; patches (" << name
+        std::string over = name;
+        for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
+            if (name == "moving" + std::to_string(k)) {
+                over = movingOver(k);
+            }
+        }
+        control << "            " << name << " { type patch; patches (" << over
                 << "); interpolate true; }\n";
     }
     control << "        }\n    }\n";
@@ -1069,6 +1093,16 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                         "    T { solver PBiCGStab; preconditioner DILU; tolerance 1e-9; "
                         "relTol 0; }\n");
     }
+    if (sliding) {
+        // the cells having moved, the fluxes through their faces are set
+        // right before each step: a pressure-like unknown's equation
+        const std::string solvers = "solvers\n{\n";
+        solution.insert(solution.find(solvers) + solvers.size(),
+                        "    \"pcorr.*\" { solver GAMG; smoother GaussSeidel; tolerance 1e-3; "
+                        "relTol 0; }\n");
+        const std::string loop = "PIMPLE\n{\n";
+        solution.insert(solution.find(loop) + loop.size(), "    correctPhi yes;\n");
+    }
     if (model.outlets.empty()) {
         const std::string loop = unsteady ? "PIMPLE\n{\n" : "SIMPLE\n{\n";
         const auto at = solution.find(loop);
@@ -1183,6 +1217,10 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             velocity += "    " + patch.name + " { type rotatingWallVelocity; origin "
                 + vec(patch.moving->centre) + "; axis " + vec(patch.moving->axis) + "; omega "
                 + num(patch.moving->turning) + "; value uniform (0 0 0); }\n";
+            if (sliding) {
+                velocity += "    " + patch.name
+                    + "Turned { type movingWallVelocity; value uniform (0 0 0); }\n";
+            }
         }
         else if (patch.moving) {
             velocity += "    " + patch.name + " { type fixedValue; value uniform "
@@ -1224,17 +1262,38 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                     + num(model.temperature) + "; }\n";
                 continue;
             }
-            heat += "    " + patch.name
-                + (patch.heated->by == HeatBy::Temperature
-                       ? " { type fixedValue; value uniform " + num(patch.heated->temperature)
-                             + "; }\n"
-                       : " { type fixedGradient; gradient uniform "
-                             + num(patch.heated->flux / liquid.conductivity) + "; }\n");
+            const std::string given = patch.heated->by == HeatBy::Temperature
+                ? " { type fixedValue; value uniform " + num(patch.heated->temperature) + "; }\n"
+                : " { type fixedGradient; gradient uniform "
+                      + num(patch.heated->flux / liquid.conductivity) + "; }\n";
+            heat += "    " + patch.name + given;
+            if (sliding && patch.moving && patch.moving->turns) {
+                heat += "    " + patch.name + "Turned" + given;
+            }
         }
         files["0/T"] = heat + slid("zeroGradient") + "    \".*\" { type zeroGradient; }\n}\n";
     }
-    files["0/U"] = velocity + slid("slip") + "    \".*\" { type noSlip; }\n}\n";
-    files["0/" + held] = pressure
+    // what passes between a turning region's two patches: every field
+    std::string passed;
+    if (sliding) {
+        for (std::size_t r = 0; r < model.turningRegions.size(); ++r) {
+            for (const char* side : {"In", "Out"}) {
+                passed += "    turning" + std::to_string(r) + side
+                    + " { type cyclicAMI; value $internalField; }\n";
+            }
+        }
+        if (model.heat) {
+            std::string& heat = files["0/T"];
+            const std::string at = "boundaryField\n{\n";
+            heat.insert(heat.find(at) + at.size(), passed);
+        }
+    }
+    // (a wall on cells that turn carries the fluid with it, each face at
+    // the speed it moves with; one on still cells at none)
+    files["0/U"] = velocity + passed + slid("slip")
+        + (sliding ? "    \".*\" { type movingWallVelocity; value uniform (0 0 0); }\n}\n"
+                   : "    \".*\" { type noSlip; }\n}\n");
+    files["0/" + held] = pressure + passed
         + (slides ? "    " + std::string(slideName) + left : std::string()) + "    \".*\"" + left
         + "}\n";
     if (own) {
@@ -1315,7 +1374,79 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
 
     made.steps.push_back({"blockMesh", "blockMesh"});
     made.steps.push_back({"snappyHexMesh", "snappyHexMesh -overwrite"});
-    if (!model.turningRegions.empty()) {
+    if (sliding) {
+        // The zone's cells turn about the region's axis, whole, and the
+        // walls' faces on them with them. The region's round face is two
+        // patches, one of the turning cells and one of the still, which
+        // the fluid passes between wherever they lie on each other.
+        std::ostringstream joined;
+        std::ostringstream motion;
+        for (std::size_t r = 0; r < model.turningRegions.size(); ++r) {
+            const TurningRegion& region = model.turningRegions[r];
+            const std::string name = "turning" + std::to_string(r);
+            const Vec3 along {region.to[0] - region.from[0],
+                              region.to[1] - region.from[1],
+                              region.to[2] - region.from[2]};
+            const double length =
+                std::sqrt(along[0] * along[0] + along[1] * along[1] + along[2] * along[2]);
+            const auto side = [&](const std::string& one,
+                                  const std::string& other,
+                                  const std::string& from) {
+                joined << "    { name " << one
+                       << "; patchInfo { type cyclicAMI; matchTolerance 0.0001; neighbourPatch "
+                       << other << "; transform noOrdering; } constructFrom patches; patches ("
+                       << from << "); }\n";
+            };
+            side(name + "In", name + "Out", name);
+            side(name + "Out", name + "In", name + "_slave");
+            motion << "    " << name
+                   << " { solidBodyMotionFunction rotatingMotion; rotatingMotionCoeffs { origin "
+                   << vec(region.from) << "; axis "
+                   << vec({along[0] / length, along[1] / length, along[2] / length})
+                   << "; omega " << num(region.turning) << "; } }\n";
+        }
+        files["system/createPatchDict"] = dictionary(
+            "createPatchDict",
+            "pointSync false;\npatches\n(\n" + joined.str() + ");\n");
+        files["constant/dynamicMeshDict"] = dictionary(
+            "dynamicMeshDict",
+            "dynamicFvMesh dynamicMotionSolverFvMesh;\nmotionSolverLibs (fvMotionSolvers);\n"
+            "solver multiSolidBodyMotionSolver;\nmultiSolidBodyMotionSolverCoeffs\n{\n"
+                + motion.str() + "}\n");
+        made.steps.push_back({"createPatch", "createPatch -overwrite"});
+        // the turning walls' faces on the turning cells, patches of their own
+        std::ostringstream sets;
+        std::ostringstream turned;
+        for (std::size_t r = 0; r < model.turningRegions.size(); ++r) {
+            sets << "    { name turned; type cellSet; action " << (r ? "add" : "new")
+                 << "; source zoneToCell; zone turning" << r << "; }\n";
+        }
+        bool any = false;
+        for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
+            if (!split(k)) {
+                continue;
+            }
+            any = true;
+            const std::string name = "moving" + std::to_string(k);
+            sets << "    { name " << name << "Turned; type faceSet; action new; source "
+                 << "patchToFace; patch " << name << "; }\n    { name " << name
+                 << "Turned; type faceSet; action subset; source cellToFace; set turned; "
+                    "option all; }\n";
+            turned << "    { name " << name << "Turned; patchInfo { type wall; } constructFrom "
+                   << "set; set " << name << "Turned; }\n";
+        }
+        if (any) {
+            files["system/topoSetDict"] =
+                dictionary("topoSetDict", "actions\n(\n" + sets.str() + ");\n");
+            files["system/turnedPatchDict"] = dictionary(
+                "createPatchDict",
+                "pointSync false;\npatches\n(\n" + turned.str() + ");\n");
+            made.steps.push_back({"topoSet", "topoSet"});
+            made.steps.push_back(
+                {"turnedPatch", "createPatch -overwrite -dict system/turnedPatchDict"});
+        }
+    }
+    else if (!model.turningRegions.empty()) {
         // The solver follows the fluid in a region's zone as one turning
         // with it sees it. The walls' faces on the zone's cells turn with
         // it: none is named as standing still.

@@ -19,16 +19,18 @@ WIDTH = 10.0  # mm, across the cylinder
 VISCOSITY = 1.0e-6  # m^2/s, the fluid's, over its density
 
 
-def sheddingStudy(doc, reynolds=100.0, before=40.0, after=110.0, half=40.0, cell=1.0, off=0.0):
+def sheddingStudy(
+    doc, reynolds=100.0, before=40.0, after=110.0, half=40.0, cell=1.0, off=0.0, cells=3.0
+):
     """A cylinder across a channel along x, its axis along y at x 0 and z
     'off': the channel 'before' long up to the axis and 'after' behind it,
-    'half' high each way, three cells deep. The fluid slides along every
+    'half' high each way, 'cells' cells deep. The fluid slides along every
     face of the channel -- the cylinder alone holds it -- and comes in
     through a lid at the first end. Returns the study and the stream's
     speed in mm/s."""
     vector = App.Vector
     wall = 2.0
-    deep = 3.0 * cell
+    deep = cells * cell
     speed = reynolds * VISCOSITY / (WIDTH * 1.0e-3) * 1000.0
     space = Part.makeBox(before + after, deep, 2.0 * half, vector(-before, 0, -half)).cut(
         Part.makeCylinder(WIDTH / 2.0, deep + 2.0, vector(0, -1, off), vector(0, 1, 0))
@@ -117,6 +119,21 @@ class Shedding:
     def tearDown(self):
         if hasattr(self, "doc"):
             App.closeDocument(self.doc.Name)
+
+    def test_a_channel_one_layer_of_cells_fits_is_refused_in_plain_words(self):
+        # two cells deep: whole cells are laid across the box, one layer of
+        # them is in the channel and the mesher throws every cell of it
+        # away. The solver would fail next with "Unable to set reference
+        # cell for field p"; the run stops at the mesh, saying why
+        study, _speed = sheddingStudy(self.doc, before=20.0, after=30.0, half=15.0, cells=2.0)
+        study.Backend = self.BACKEND
+        study.TimeEnd = 1.0
+        study.OutputInterval = 0.5
+        self.doc.recompute()
+        self.assertNotEqual(study.run(), 0)
+        self.assertIn("too thin for cells of this size", study.Status)
+        self.assertIn("Use smaller cells", study.Status)
+        self.assertNotIn("reference cell", study.Status)
 
     def test_eddies_leave_a_cylinder_in_turn_as_often_as_measured(self):
         import numpy

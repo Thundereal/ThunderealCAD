@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <limits>
 #include <sstream>
 
@@ -1941,6 +1942,22 @@ Fluid::Solver::OpenFoam::rowAt(const std::vector<std::vector<double>>& table,
         }
     }
     return best;
+}
+
+bool Fluid::Solver::OpenFoam::meshLost(const std::string& log, long& kept, long& left)
+{
+    kept = 0;
+    left = 0;
+    const std::string keeping = "Selected for keeping : ";
+    const auto first = log.find(keeping);
+    const std::string cells = "cells:";
+    const auto last = log.rfind(cells);
+    if (first == std::string::npos || last == std::string::npos) {
+        return false;
+    }
+    kept = std::strtol(log.c_str() + first + keeping.size(), nullptr, 10);
+    left = std::strtol(log.c_str() + last + cells.size(), nullptr, 10);
+    return kept > 0 && left * 10 < kept;
 }
 
 double Fluid::Solver::OpenFoam::lastTimeOf(const std::string& log)

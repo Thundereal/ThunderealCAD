@@ -202,6 +202,14 @@ FluidExport const std::vector<double>* rowAt(const std::vector<std::vector<doubl
 // Negative when there is none.
 FluidExport double lastTimeOf(const std::string& log);
 
+// Whether the mesher lost the fluid: of its log, how many cells it first
+// kept as the fluid's ("Selected for keeping : N cells.") and how many the
+// mesh it ended with has (the last "cells:N"). true when it ended with
+// under a tenth of them -- a space so thin that one layer of cells fits
+// has every cell of it thrown away, and the solver then fails saying
+// nothing of why. false when the log has not both counts.
+FluidExport bool meshLost(const std::string& log, long& kept, long& left);
+
 // The fields a steady flow's solver settles by, and the mark each is held
 // to: it stops at the first step whose first initial residual of every
 // field is under its mark (docs/FluidSimulation.md sec 14.17). None of a

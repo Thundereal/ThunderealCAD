@@ -1988,8 +1988,7 @@ class TaskFluidStudy:
             if self.cutArrows.isChecked():
                 # some thirty arrows along the cut's longer side, the
                 # fastest as long as they are apart
-                span = int((cut.grid.max(axis=0) - cut.grid.min(axis=0)).max()) + 1
-                every = max(int(round(span / 30.0)), 1)
+                every = FluidPlayback.arrowsEvery(cut)
                 arrows = FluidPlayback.arrowsOf(cut, every, 0.9 * every * cut.step)
             shown = {"Speed": cut.speed, "Temperature": lambda: cut.temperature}.get(
                 shows, lambda: cut.pressure

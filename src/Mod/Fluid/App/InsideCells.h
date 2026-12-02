@@ -42,6 +42,24 @@ public:
         return {inside[c * 7], inside[c * 7 + 1], inside[c * 7 + 2]};
     }
 
+    double sideOf() const
+    {
+        return side;
+    }
+
+    // How far the nearest other cell's centre is from a cell's; no nearer
+    // than the cubes about it reach, the largest number there is.
+    double nearestTo(std::size_t c) const
+    {
+        double nearest = std::numeric_limits<double>::max();
+        about(at(c), [&](std::size_t other, double away) {
+            if (other != c && away < nearest) {
+                nearest = away;
+            }
+        });
+        return nearest;
+    }
+
     // Each cell in the cubes about the point: its place in the kept rows
     // and how far its centre is.
     template<typename Each>
@@ -268,6 +286,25 @@ public:
             return true;
         }
         return far->valueAt(where, value, nullptr, fifth);
+    }
+
+    // The cells' size about a cell: how far the nearest other's centre
+    // is, and no more than the largest cubes' side. What is within a
+    // cube's side of a point is in the cubes about it, so a nearest found
+    // that near is the nearest there is.
+    double sizeAt(std::size_t c) const
+    {
+        const double most = far ? far->sideOf() : fine.sideOf();
+        double nearest = fine.nearestTo(c);
+        if (far && !(nearest <= fine.sideOf())) {
+            nearest = far->nearestTo(c);
+        }
+        return std::min(nearest, most);
+    }
+
+    V3 at(std::size_t c) const
+    {
+        return fine.at(c);
     }
 
 private:

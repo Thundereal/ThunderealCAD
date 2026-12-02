@@ -758,6 +758,7 @@ PyObject* StudyPy::getSection(PyObject* args) const
                         reinterpret_cast<const char*>(section.grid.data()),
                         static_cast<Py_ssize_t>(section.grid.size() * sizeof(std::int32_t)))));
         ret.setItem("Step", Py::Float(step));
+        ret.setItem("Coarsest", Py::Long(section.coarsest));
         return Py::new_reference_to(ret);
     }
     PY_CATCH

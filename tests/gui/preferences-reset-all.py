@@ -37,10 +37,12 @@ Claims, on a maximized window under the Light theme with a document open,
     and the migration, run as the next start runs it with the startup
     workbench stored as the preferences' OK stores it, leaves the Start
     page switched on;
-  - after the Light theme is applied again: the workbench toolbar is shown,
-    in the title bar; the view has its backend.
+  - after the Light theme is applied again: the window is maximized again
+    (its title bar switch over), the workbench toolbar is shown, in the
+    title bar; the view has its backend.
 """
 import os
+import time
 import traceback
 
 import FreeCAD
@@ -109,12 +111,46 @@ def start():
 def theme():
     if not FreeCADGui.applyTheme("Light"):
         raise RuntimeError("the Light theme was refused")
+    THEMED[0] = time.monotonic()
+
+
+# How long the steps after a theme wait for the window to be maximized again.
+# The theme switches the title bar, and a maximized window is first put in the
+# normal state for the switch and maximized again after it (MainWindow::
+# applyTitleBarParams()); the toolbar takes its place in the title bar at the
+# end of the same switch. That took 1.7 s here alone or beside two TechDraw
+# page tests, and 4.4-5.3 s with every core busy as well: the steps' fixed 6 s
+# was all but used up, and a slower machine went past it ("not maximized").
+SWITCH_BOUND = 30.0
+THEMED = [None]  # when the last theme() returned
+
+
+def switched(step):
+    """Wait, events running, until the window is maximized again after a
+    theme's title bar switch; say how long it took. True if it is."""
+    t0 = time.monotonic()
+    while not mw().isMaximized() and time.monotonic() - t0 < SWITCH_BOUND:
+        QTest.qWait(50)
+    waited = time.monotonic() - t0
+    if mw().isMaximized():
+        since = time.monotonic() - THEMED[0]
+        if waited < 0.1:
+            note("NOTE %s: the window was already maximized again when the step ran, %.1f s"
+                 " after the theme was applied" % (step, since))
+        else:
+            note("NOTE %s: the window was maximized again %.1f s after the theme was applied,"
+                 " after %.1f s of waiting here (bound %.0f s)"
+                 % (step, since, waited, SWITCH_BOUND))
+        return True
+    note("NOTE %s: the window was still not maximized after %.0f s" % (step, SWITCH_BOUND))
+    return False
 
 
 def before():
-    tb = toolbar()
-    if not check("the window is maximized", mw().isMaximized()):
+    if not check("the window is maximized", switched("before"),
+                 "not within %.0f s of the step" % SWITCH_BOUND):
         raise RuntimeError("not maximized")
+    tb = toolbar()
     check("before: the workbench toolbar is shown, in the title bar",
           tb is not None and tb.isVisible() and where(tb) == "MenuBarLeftArea",
           "visible %s in %s" % (tb.isVisible(), where(tb)) if tb else "no toolbar")
@@ -204,6 +240,8 @@ def next_start():
 
 
 def after_theme():
+    check("after the theme: the window is maximized again", switched("after the theme"),
+          "not within %.0f s of the step" % SWITCH_BOUND)
     tb = toolbar()
     check("after the theme: the workbench toolbar is shown, in the title bar",
           tb is not None and tb.isVisible() and where(tb) == "MenuBarLeftArea",

@@ -14,7 +14,14 @@ follow: the face in front was nearer and took it. The edges and vertices under
 that dashed part are picked through what is in front now; a face never is.
 
 A body holding a box that encloses its origin, the origin shown. Claims, the
-pointer at a point of the X axis inside the box:
+pointer at a point of the X axis inside the box. The axis is not drawn from
+the origin: it starts some way out (19.4 of the model in the view here, 14
+to 15 pixels), and before that start there is no axis under the pointer --
+the nearest drawn line has the pick there, which may be a plane's border
+(under a perspective camera, 12 pixels from the origin, it was: borders 3.2
+pixels off, the axis's end 3.5; traced on Windows 2026-12-02). So where
+the axis starts is read off the scene, and the four points are taken beyond
+it:
   - the X axis is what is under the pointer, not the box -- and not a plane
     of the origin either. A plane is drawn as a quarter set off from the
     axes, and the border of the XZ plane runs beside the X axis, 3.7 pixels
@@ -29,6 +36,18 @@ pointer at a point of the X axis inside the box:
     border the nearer of the two: the plane three quarters of the way to
     the border, the axis a quarter of the way;
   - the same three under a perspective camera;
+  - the same three with HiddenLineSelectionOnTop off. The pick action then
+    keeps one hit, the nearest along the view, and the pick through a face
+    was handed that one alone -- the border, 4 of 4 points again -- with
+    nothing to choose from; it asks for every hit itself now;
+  - a second body, unselectable, its X axis 2 pixels beside the first
+    one's and the pointer on it: the first body's axis is picked, not the
+    face in front. (An unselectable object's lines are not among those
+    offered through a face, so this does not reach the pick's retry -- the
+    line chosen first refused, the next by the same rule taken. Nothing
+    here does: a refusal needs a hit with no view provider or one kept out
+    by an object in edit, and no run of this test met one, traced
+    2026-12-02.)
   - beside it, on the box's face and off every line of the origin, the box is
     -- although a plane of the origin lies behind that point too;
   - the box hidden: inside a plane of the origin, off its lines, the plane is
@@ -134,11 +153,13 @@ def start():
     FreeCADGui.Selection.clearSelection()
 
 
-def axis(camera):
+def axis(camera, tag=None):
     """The claims at the X axis and at the XZ plane's border beside it, under
     the camera the view has; returns the pixels 150 along x take."""
     view = S["view"]
-    tag = "" if camera == "Orthographic" else "under a perspective camera: "
+    name = camera.lower() if tag is None else "merged"
+    if tag is None:
+        tag = "" if camera == "Orthographic" else "under a perspective camera: "
     # where the axis is drawn: its length on the screen is the datum's, not
     # the model's, so a point of it is found from the screen -- a tenth of
     # the way from the origin towards a point far along x
@@ -147,16 +168,33 @@ def axis(camera):
     length = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5
     note(tag + "the origin at (%.0f, %.0f), 150 along x at (%.0f, %.0f): %.0f pixels"
          % (x0, y0, x1, y1, length))
+    # Where the drawn axis starts. A pointer before the start has the
+    # axis's end within the pick radius, and that hit's x is the start.
+    start = None
+    for step in range(2, 30):
+        px, py = view.getPointOnViewport(V(150.0 * step / max(length, 1.0), 0, 0))
+        ends = [d for d in (view.getObjectsInfo((int(px), int(py))) or [])
+                if d.get("Object") == S["x"]]
+        if ends:
+            start = float(ends[0]["x"]) * length / 150.0
+            note(tag + "the X axis is drawn from %.3f along x, %.1f pixels from the origin "
+                 "(first met %d pixels out)" % (float(ends[0]["x"]), start, step))
+            break
+    if start is None or start + 2.0 > 30.0:
+        note("SKIP " + tag + "the X axis picked through the box | where the axis starts was "
+             "not found within 30 pixels of the origin (%s)" % start)
+        return length
+    first = int(start + 2.0) + 1
     hits = []
-    for step in (12, 20, 28, 36):
+    for step in (first, first + (36 - first) // 3, first + 2 * (36 - first) // 3, 36):
         point = V(150.0 * step / max(length, 1.0), 0, 0)
         got, pos = at(point)
         hits.append((step, got, pos))
     note(tag + "along the x axis, by pixels from the origin: %s" % hits)
     on_axis = [h for h in hits if h[1] and ("." + S["x"] + ".") in ("." + h[1] + ".")]
     check(tag + "the X axis is picked through the box, where it is seen dashed, at each "
-          "of the four points", len(on_axis) == len(hits), [(h[0], h[1]) for h in hits])
-    FreeCADGui.getMainWindow().grab().save(os.path.join(OUT, "on-the-axis-%s.png" % camera.lower()))
+          "of four points beyond its drawn start", len(on_axis) == len(hits), [(h[0], h[1]) for h in hits])
+    FreeCADGui.getMainWindow().grab().save(os.path.join(OUT, "on-the-axis-%s.png" % name))
 
     # The XZ plane's border beside the axis. How far from the axis it runs
     # is the datum's doing (a size on the screen), so it is read off the
@@ -193,6 +231,48 @@ def axis(camera):
 def look():
     view = S["view"]
     length = axis("Orthographic")
+
+    # The pick that keeps one hit: the preference is on by default
+    VIEW.SetBool("HiddenLineSelectionOnTop", False)
+    settle(500)
+    try:
+        axis("Orthographic", "with HiddenLineSelectionOnTop off: ")
+    finally:
+        VIEW.SetBool("HiddenLineSelectionOnTop", True)
+        settle(500)
+
+    # A line that may not be picked nearest to the pointer: a second body,
+    # unselectable, with its X axis alone shown 2 pixels beside the first
+    # one's. Its line is not offered through the face, and the first body's
+    # axis has the pick.
+    doc = FreeCAD.getDocument("DatumPick")
+    shy = doc.addObject("PartDesign::Body", "Shy")
+    drop = 2.0 * 150.0 / max(length, 1.0)
+    shy.Placement.Base = V(0, 0, -drop)
+    doc.recompute()
+    shy.Origin.ViewObject.Visibility = True
+    for feature in shy.Origin.OriginFeatures:
+        feature.ViewObject.Visibility = feature.Role == "X_Axis"
+    settle(1200)
+    try:
+        point = V(150.0 * 29 / max(length, 1.0), 0, -drop)
+        got, pos = at(point)
+        note("the second body selectable, the pointer on its X axis: %s at %s" % (got, pos))
+        if not (got and got.startswith("Shy.")):
+            note("SKIP the nearest line an unselectable body's | the second body's axis is not what is "
+                 "picked there while it is selectable (%s)" % got)
+        else:
+            shy.ViewObject.Selectable = False
+            settle(500)
+            got, pos = at(point)
+            check("the nearest line being an unselectable body's, the first body's axis is "
+                  "picked, not the face in front", got is not None and got.startswith("Body.Origin."),
+                  (got, pos))
+    finally:
+        shy.removeObjectsFromDocument()
+        doc.removeObject("Shy")
+        doc.recompute()
+        settle(800)
 
     # off every line of the origin: a point of the box's top face above the
     # XY plane's inside, well away from the axes and from the plane's border

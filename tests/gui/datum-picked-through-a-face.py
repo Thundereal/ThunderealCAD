@@ -47,7 +47,10 @@ it:
     line chosen first refused, the next by the same rule taken. Nothing
     here does: a refusal needs a hit with no view provider or one kept out
     by an object in edit, and no run of this test met one, traced
-    2026-12-02.)
+    2026-12-02. A sketch in edit does not give one either: it takes the
+    pointer itself, and the pick through a face is not entered at all --
+    with the pointer on a border of the origin there, none of 104 entries
+    of that pick in a run was made with an object in edit.)
   - beside it, on the box's face and off every line of the origin, the box is
     -- although a plane of the origin lies behind that point too;
   - the box hidden: inside a plane of the origin, off its lines, the plane is
@@ -200,13 +203,23 @@ def axis(camera, tag=None):
     # is the datum's doing (a size on the screen), so it is read off the
     # scene: of everything along the view at a point of the axis, the XZ
     # plane's hit is on that border, and its z is the border's.
+    # Looked for at the axis's pixel first and then up to 8 pixels above
+    # and below it: under a perspective camera the border can run farther
+    # from the axis than the pick radius reaches (Windows, 2026-12-02).
     x = 150.0 * 28 / max(length, 1.0)
     px, py = view.getPointOnViewport(V(x, 0, 0))
-    border = [d for d in (view.getObjectsInfo((int(px), int(py))) or [])
-              if d.get("Object") == "XZ_Plane"]
+    border = []
+    for k in (0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8):
+        border = [d for d in (view.getObjectsInfo((int(px), int(py) + k)) or [])
+                  if d.get("Object") == "XZ_Plane"]
+        if border:
+            if k:
+                note(tag + "the XZ plane is first met %d pixels %s the axis's pixel"
+                     % (abs(k), "above" if k > 0 else "below"))
+            break
     if not border:
         note("SKIP " + tag + "the border of the XZ plane beside the axis | nothing of the XZ plane is "
-             "along the view at (%d, %d)" % (px, py))
+             "along the view within 8 pixels above or below (%d, %d)" % (px, py))
     else:
         off = float(border[0]["z"])
         bx, by = view.getPointOnViewport(V(x, 0, off))

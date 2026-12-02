@@ -1799,3 +1799,31 @@ TEST(OpenFoamCase, theCellsTheBoxsFacesCutHaveTheirCentresOutside)
         }
     }
 }
+
+TEST(OpenFoamCase, aMeshThatLostTheFluid)
+{
+    long kept = 0;
+    long left = 0;
+    // a channel two cells deep: one layer of cells is in it, and they go
+    const std::string thin =
+        "Keeping all cells containing inside points\nSelected for keeping : 60780 cells.\n"
+        "After introducing baffles : cells:60780  faces:243436  points:82304\n"
+        "Selected for keeping : 1 cells.\nAfter subsetting : cells:1  faces:6  points:8\n"
+        "Snapped mesh : cells:1  faces:6  points:8\nFinished meshing without any errors\n";
+    EXPECT_TRUE(meshLost(thin, kept, left));
+    EXPECT_EQ(kept, 60780);
+    EXPECT_EQ(left, 1);
+    // one that kept them, refined at the walls
+    const std::string whole =
+        "Selected for keeping : 60780 cells.\nRefined mesh : cells:182340  faces:9  points:8\n"
+        "Snapped mesh : cells:182340  faces:9  points:8\n";
+    EXPECT_FALSE(meshLost(whole, kept, left));
+    EXPECT_EQ(left, 182340);
+    // and one that lost the cells cut by the faces, no more
+    EXPECT_FALSE(meshLost("Selected for keeping : 3000 cells.\nSnapped mesh : cells:1100  faces:1\n",
+                          kept,
+                          left));
+    // no counts: nothing to say
+    EXPECT_FALSE(meshLost("Create time\n", kept, left));
+    EXPECT_FALSE(meshLost("Selected for keeping : 60780 cells.\n", kept, left));
+}

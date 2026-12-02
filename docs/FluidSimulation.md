@@ -4594,3 +4594,41 @@ against the old cut (the new member alone added)
 `squaresAsLargeAsTheCellsUnderThem` fails -- 2112 points, none
 skipped; `evenCellsKeepTheWholeGrid` passes. After: Fluid_tests_run 86,
 TestPlayback 48.
+
+### 14.42 A space one layer of cells fits: refused at the mesh (2026-12-03)
+
+Found re-recording the vortex street's video (the manual's script had
+its channel two cells deep; the test's has three): the run failed at
+the solver's first step with "Unable to set reference cell for field p
+... Please supply either pRefCell or pRefPoint", which says nothing a
+user can act on.
+
+What happens: since sec 14.13 whole cells are laid across the box, so
+a channel 2 mm deep with 1 mm cells has one layer of cells wholly in it
+(their centres at 1.0 mm; the next at -0.04 and 2.04, outside). Every
+cell of that layer has all its corners on the faces, the mesher counts
+each as a problem cell and takes them out: of 60,780 cells first kept
+it ended with 1. The pressure's outlet then has no face, and the solver
+asks for a reference.
+
+- `OpenFoam::meshLost(log, kept, left)`: of the mesher's log, the cells
+  it first kept as the fluid's ("Selected for keeping : N cells.") and
+  those of the mesh it ended with (the last "cells:N"); true under a
+  tenth.
+- The backend asks it after the mesher's step and stops there: "the
+  mesher kept 1 of the fluid's 60780 cells: somewhere the fluid's space
+  is too thin for cells of this size -- under three of them across. Use
+  smaller cells. The case is kept in ...".
+
+Not done: a space thin in one place only (a narrow gap in a large
+room) loses its cells there and keeps the rest; that is not found by
+this, the count being of the whole. Meshing a two-cell space as two
+layers (as before sec 14.13) is not tried.
+
+Tests: `OpenFoamCase.aMeshThatLostTheFluid`,
+`TestOpenFoamShedding.test_a_channel_one_layer_of_cells_fits_is_refused_in_plain_words`.
+Before: the C++ test does not link against the old code (no
+`meshLost`); the Python test was not run against it -- the same
+channel in the manual's script failed there with the solver's message
+above. After: Fluid_tests_run 87, the Python test passes.
+

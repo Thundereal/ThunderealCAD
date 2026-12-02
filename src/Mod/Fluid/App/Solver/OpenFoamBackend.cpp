@@ -465,6 +465,19 @@ public:
                     + tailOf(folder / ("log." + step.name));
                 return Status::Failed;
             }
+            long kept = 0;
+            long left = 0;
+            if (step.name == "snappyHexMesh"
+                && OpenFoam::meshLost(readFile(folder / ("log." + step.name)), kept, left)) {
+                // the solver would fail next, saying nothing of why
+                keep = true;
+                why = "the mesher kept " + std::to_string(left) + " of the fluid's "
+                    + std::to_string(kept)
+                    + " cells: somewhere the fluid's space is too thin for cells of this size "
+                      "-- under three of them across. Use smaller cells. The case is kept in "
+                    + folder.string() + ".";
+                return Status::Failed;
+            }
             if (step.solver) {
                 emit(sink, true);
             }

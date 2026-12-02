@@ -885,6 +885,8 @@ Solver::Model Study::buildModel() const
         std::vector<TopoDS_Shape> faces;  // none: all of the part
     };
     std::vector<Heated> heated;
+    // the heated wall each moving wall's face is one of too (-1: none)
+    std::vector<int> alsoHeated;
     // a fluid streaming past the walls: the box the study makes about
     // them, its sides the fluid slides along, and the walls' smallest side
     const FreeStream* stream = nullptr;
@@ -1469,6 +1471,7 @@ Solver::Model Study::buildModel() const
         // and the space each moving wall's face is of: with no opening, the
         // first one's is the fluid's
         std::vector<int> movedIn(moving.size(), -1);
+        alsoHeated.assign(moving.size(), -1);
         // and the space each heated wall has a face of: the first it is found in
         std::vector<int> heatedIn(heated.size(), -1);
         // The faces the fluid slides along, each where it stands
@@ -1585,6 +1588,23 @@ Solver::Model Study::buildModel() const
                             }
                             movedIn[k] = static_cast<int>(i);
                             isMoved = true;
+                            // a heated wall's as well (a warm shaft that
+                            // turns): the face stays the moving wall's,
+                            // which then has that wall's heat
+                            for (std::size_t h = 0; h < heated.size() && alsoHeated[k] < 0;
+                                 ++h) {
+                                for (const auto& shape : heatedShapes[h]) {
+                                    BRepExtrema_DistShapeShape warm(probe, shape);
+                                    if (warm.IsDone()
+                                        && warm.Value() < 1.5 * deflection + 1.0e-6) {
+                                        alsoHeated[k] = static_cast<int>(h);
+                                        if (heatedIn[h] < 0) {
+                                            heatedIn[h] = static_cast<int>(i);
+                                        }
+                                        break;
+                                    }
+                                }
+                            }
                             break;
                         }
                     }
@@ -1924,6 +1944,10 @@ Solver::Model Study::buildModel() const
         moved.surface = meshOf(wall.face, accuracy);
         moved.material = {wall.source->Density.getValue() * 1.0e9,
                           wall.source->Viscosity.getValue() * 1.0e3};
+        if (const auto at = static_cast<std::size_t>(&wall - moving.data());
+            at < alsoHeated.size()) {
+            moved.heated = alsoHeated[at];
+        }
         for (std::size_t k = 0; k < walls.size(); ++k) {
             if (walls[k].source == wall.source->Face.getValue()) {
                 moved.wall = static_cast<int>(k);

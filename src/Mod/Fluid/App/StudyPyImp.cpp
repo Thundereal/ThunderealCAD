@@ -155,9 +155,14 @@ PyObject* StudyPy::buildModel(PyObject* args) const
                                                                        : "Temperature"));
                 one.setItem("Temperature", Py::Float(wall.temperature));
                 one.setItem("HeatFlux", Py::Float(wall.flux));
-                one.setItem("Area",
-                            Py::Float(areas[static_cast<std::size_t>(
-                                Solver::heatedPatch(model, k))]));
+                // its own faces', and the moving faces' that are its too
+                double area = areas[static_cast<std::size_t>(Solver::heatedPatch(model, k))];
+                for (std::size_t j = 0; j < model.movingWalls.size(); ++j) {
+                    if (model.movingWalls[j].heated == static_cast<int>(k)) {
+                        area += areas[static_cast<std::size_t>(Solver::movingPatch(model, j))];
+                    }
+                }
+                one.setItem("Area", Py::Float(area));
                 heated.append(one);
             }
             ret.setItem("HeatedWalls", heated);

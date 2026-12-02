@@ -302,6 +302,24 @@ class Couette:
         self.assertAlmostEqual(given, closed, delta=0.02 * closed)
         self.assertAlmostEqual(taken, -given, delta=1e-4 * closed)
 
+    def test_a_warm_shaft_that_turns(self):
+        """The shaft's round face a turning wall and held 10 K warmer than
+        the bore: the one face is both. The fluid goes round and carries
+        no heat across, so the heat is 2 pi k L dT / ln(R2 / R1), with
+        k = 60 W/m/K as above."""
+        conductivity = 60.0
+        study, _wall, deep = couetteStudy(self.doc, self.BACKEND, 0.5)
+        self.warmed(study, conductivity)
+        FluidPlayback.addHeatedWall(study, self.doc.getObject("Shaft"), temperature=310.0)
+        FluidPlayback.addHeatedWall(study, self.doc.getObject("Block"), temperature=300.0)
+        given, taken = self.heats(study)
+        closed = 2.0 * math.pi * conductivity * deep * 1e-3 * 10.0 / math.log(BORE / SHAFT)
+        self.assertAlmostEqual(given, closed, delta=0.02 * closed)
+        self.assertAlmostEqual(taken, -given, delta=1e-4 * closed)
+        model = study.buildModel()
+        round_ = 2.0 * math.pi * SHAFT * deep * 1e-6
+        self.assertAlmostEqual(model["HeatedWalls"][0]["Area"], round_, delta=0.01 * round_)
+
     def test_warmth_turns_with_a_turning_region(self):
         """Everything in the region, the bore's one half 10 K warmer than
         the other: the fluid turns with the walls as one piece, so the

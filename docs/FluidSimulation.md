@@ -4441,7 +4441,7 @@ Open, from this:
 - A heated face that also turns (a warm shaft as a turning wall): the
   turning face is a patch of its own and the heated wall then "touches
   nothing" of the fluid. Met while trying the comparison above through
-  the study; it was made by hand instead.
+  the study; it was made by hand instead. Built: sec 14.40.
 - A kept heat case kept every step's folder (seen in the kept case:
   1 to 246): the function object that carries the temperature wrote it
   at every step, having no `writeControl`. It is now written with the
@@ -4497,3 +4497,43 @@ fail on the old code. After: Fluid_tests_run 83; TestHeat 2,
 TestBuoyancy 1, TestOpenFoamHeatedPipe 2, TestOpenFoamTurbulentHeatedPipe
 2, TestOpenFoamHeatedSquare 1, TestOpenFoamChimney 2,
 TestOpenFoamCouette 7, none changed.
+
+### 14.40 A face that is heated and moves (2026-12-02)
+
+A warm shaft that turns: the face is a moving (or turning) wall's and
+one of a heated wall's. It was refused ("the fluid touches nothing of
+the heated wall's faces"), the moving wall having taken the face.
+
+- **The model.** `MovingWall::heated`: the heated wall the face is one
+  of too, as its place in the model's (-1: none). The study finds it
+  where it gives a boundary piece to a moving wall, by the same test a
+  heated wall's faces are found by. The domain's patches are as they
+  were: the face is the moving wall's. The model's number takes it in
+  only when there is one.
+- **The case.** The patch `moving<k>` has the heated wall's `T`
+  (held, or the slope of its flux) beside its own `U`. The heated
+  wall's heat is summed over `names (heated<h> moving<k> ...)`; one the
+  fluid touches by moving faces alone has no patch or surface of its
+  own, as a forced wall has none (sec 14.14). `Case::heatedOver` says
+  which. A heated wall with only its own patch is written `name
+  heated<h>` as before.
+- `buildModel()`'s `HeatedWalls[..]["Area"]` counts the moving faces.
+- **Measured** (the shaft of sec 14.35 at 60 revolutions a minute, 10 K
+  warmer than the bore, against 2 pi k L dT / ln(R2/R1)): with k = 60
+  W/m/K 8.18349 W against 8.15825 (0.31% over) on 0.5 mm cells,
+  4.08585 against 4.07912 (0.16%) on 0.25 mm; with water's 0.6,
+  0.089625 against 0.081583 (9.9% over) and 0.042045 against 0.040791
+  (3.1%). The warm stirrer of sec 14.38, whose shaft is a turning wall
+  of the heated stirrer, reads 2.419 W where it read 1.951 W with the
+  shaft's face left unheated.
+
+Not done: a moving face that is of two heated walls takes the first;
+a force on a heated part is still not taken (sec 14.27).
+
+Tests: `OpenFoamCase.aHeatedFaceThatAlsoMoves` (the patch's two
+fields, the sum's patches, no patch of its own, the refusal kept),
+`TestOpenFoamCouette.test_a_warm_shaft_that_turns` (within 2% of the
+closed form, the area). Before: the Python test is refused by the old
+code ("touches nothing of the heated wall's faces"); the C++ test
+does not build against it (no `heated` member). After:
+Fluid_tests_run 84, TestOpenFoamCouette 8, TestOpenFoamHeatedPipe 2.

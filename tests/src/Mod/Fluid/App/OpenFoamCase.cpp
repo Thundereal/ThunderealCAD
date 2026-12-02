@@ -3,6 +3,7 @@
 // A fluid model written as an OpenFOAM case, and what OpenFOAM writes read
 // back (docs/FluidSimulation.md sec 12, S2). Text only: no OpenFOAM is run.
 
+#include <algorithm>
 #include <numbers>
 #include <gtest/gtest.h>
 
@@ -1585,6 +1586,56 @@ TEST(OpenFoamCase, aSpaceStirredByAMovingWall)
     model.turbulence = Turbulence::KOmegaSST;
     EXPECT_FALSE(makeCase(model, {}, made, why));
     EXPECT_TRUE(has(why, "turbulent")) << why;
+}
+
+TEST(OpenFoamCase, aHeatedFaceThatAlsoMoves)
+{
+    // the duct, its roof sliding along x and held at 310 K: the one face
+    // is the moving wall's patch, which then has the temperature too
+    Model model = ductModel();
+    model.heat = true;
+    model.temperature = 300.0;
+    model.inlets[0].temperature = 300.0;
+    model.inlets[0].material.conductivity = 0.5;
+    model.inlets[0].material.specificHeat = 4000.0;
+    MovingWall lid;
+    lid.source = "Lid";
+    lid.velocity = {0.1, 0.0, 0.0};
+    lid.material = {1000.0, 1.0e-3};
+    lid.heated = 0;
+    model.movingWalls.push_back(lid);
+    model.heatedWalls.push_back({"Held", {}, HeatBy::Temperature, 310.0, 0.0});
+    model.domain.patches[2] = model.domain.patches[3] = movingPatch(model, 0);
+    Case made;
+    std::string why;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/U"], "moving0 { type fixedValue; value uniform (0.1 0 0); }"));
+    EXPECT_TRUE(has(made.files["0/T"], "moving0 { type fixedValue; value uniform 310; }"));
+    EXPECT_FALSE(has(made.files["0/T"], "heated0"));
+    // the heated wall has no faces but the moving one: no patch of its
+    // own, and its heat is summed over the moving wall's
+    EXPECT_EQ(made.files.count("constant/triSurface/heated0.stl"), 0U);
+    const std::string& control = made.files["system/controlDict"];
+    EXPECT_TRUE(has(control, "    heated0H\n    {\n        type surfaceFieldValue;"));
+    EXPECT_TRUE(has(control, "regionType patch;\n        names (moving0);")) << control;
+    const std::vector<std::string> skin = skinPatches(model);
+    EXPECT_EQ(std::ranges::count(skin, "heated0"), 0);
+    EXPECT_EQ(std::ranges::count(skin, "moving0"), 1);
+
+    // with a face of its own as well, over both
+    model.domain.patches[0] = model.domain.patches[1] = heatedPatch(model, 0);
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/T"], "heated0 { type fixedValue; value uniform 310; }"));
+    EXPECT_TRUE(has(made.files["0/T"], "moving0 { type fixedValue; value uniform 310; }"));
+    EXPECT_TRUE(has(made.files["system/controlDict"],
+                    "regionType patch;\n        names (heated0 moving0);"));
+    EXPECT_EQ(std::ranges::count(skinPatches(model), "heated0"), 1);
+
+    // a heated wall the fluid touches nothing of is still refused
+    model.movingWalls[0].heated = -1;
+    model.domain.patches[0] = model.domain.patches[1] = 0;
+    EXPECT_FALSE(makeCase(model, {}, made, why));
+    EXPECT_TRUE(has(why, "touches nothing of the heated wall's faces: Held")) << why;
 }
 
 TEST(OpenFoamCase, aFacesPressureReadBack)

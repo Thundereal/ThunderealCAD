@@ -190,6 +190,11 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
             }
             hash.number(wall.material.density);
             hash.number(wall.material.viscosity);
+            // one that is no heated wall's is numbered as before any was
+            if (wall.heated >= 0) {
+                hash.text("heated too");
+                hash.integer(wall.heated);
+            }
         }
         // a model with none is numbered as before there were any
         for (const auto& region : model.turningRegions) {

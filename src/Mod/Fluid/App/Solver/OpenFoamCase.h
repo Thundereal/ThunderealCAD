@@ -47,6 +47,9 @@ struct Case
     // the wall by its patch's name, m^2.
     std::vector<std::string> forces;
     std::map<std::string, double> wallAreas;
+    // The patches each heated wall's heat is summed over, by the wall's
+    // place in the model's: its own, and the moving faces that are its too.
+    std::vector<std::vector<std::string>> heatedOver;
 };
 
 // The case of a model. why says what is wrong when it returns false: no

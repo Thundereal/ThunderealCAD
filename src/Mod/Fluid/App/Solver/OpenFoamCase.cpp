@@ -602,8 +602,15 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     }
     // and each wall that moves along itself
     for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
-        patches.push_back({"moving" + std::to_string(k), movingPatch(model, k), true,
-                           &model.movingWalls[k]});
+        const int warm = model.movingWalls[k].heated;
+        patches.push_back(
+            {"moving" + std::to_string(k),
+             movingPatch(model, k),
+             true,
+             &model.movingWalls[k],
+             warm >= 0 && static_cast<std::size_t>(warm) < model.heatedWalls.size()
+                 ? &model.heatedWalls[static_cast<std::size_t>(warm)]
+                 : nullptr});
     }
     // and each heated one
     for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
@@ -629,11 +636,30 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             }
         }
     }
+    // Likewise what each heated wall's heat is summed over: its own patch,
+    // and the moving faces that are its too (a warm shaft that turns). One
+    // the fluid touches by such faces alone has no patch of its own.
+    made.heatedOver.assign(model.heatedWalls.size(), {});
+    for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
+        const int warm = model.movingWalls[k].heated;
+        if (warm >= 0 && static_cast<std::size_t>(warm) < model.heatedWalls.size()) {
+            made.heatedOver[static_cast<std::size_t>(warm)].push_back("moving"
+                                                                      + std::to_string(k));
+        }
+    }
     std::vector<Patch> kept;
     for (const auto& patch : patches) {
         const std::string& name = patch.name;
         const Surface piece = patchOf(model.domain, patch.of);
         const bool ofForce = patch.wall && !patch.moving && !patch.heated && patch.of != 0;
+        if (patch.heated && !patch.moving) {
+            auto& over = made.heatedOver[static_cast<std::size_t>(
+                patch.of - heatedPatch(model, 0))];
+            if (piece.triangles.empty() && !over.empty()) {
+                continue;
+            }
+            over.insert(over.begin(), name);
+        }
         if (ofForce) {
             const auto j = static_cast<std::size_t>(patch.of - forcedPatch(model, 0));
             if (piece.triangles.empty() && !summed[j].empty()) {
@@ -649,7 +675,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                     + patch.moving->source;
                 return false;
             }
-            if (piece.triangles.empty() && patch.heated) {
+            if (piece.triangles.empty() && patch.heated && !patch.moving) {
                 why = "the fluid touches nothing of the heated wall's faces: "
                     + patch.heated->source;
                 return false;
@@ -905,14 +931,25 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         }
         for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
             const std::string name = "heated" + std::to_string(k);
+            // over its own patch -- named alone as it was before a moving
+            // face could be heated -- or over those it has
+            const auto& over = made.heatedOver[k];
+            std::string where = "name " + name;
+            if (over.size() != 1 || over.front() != name) {
+                where = "names (";
+                for (std::size_t i = 0; i < over.size(); ++i) {
+                    where += (i ? " " : "") + over[i];
+                }
+                where += ")";
+            }
             control << "    " << name
                     << "H\n    {\n        type surfaceFieldValue;\n"
                        "        libs (fieldFunctionObjects);\n"
                     << each << "        fields (" << slopeName
                     << (stirred ? std::string(" ") + eddySlopeName : std::string())
                     << ");\n        operation areaNormalIntegrate;\n"
-                       "        regionType patch;\n        name "
-                    << name << ";\n        writeFields no;\n    }\n";
+                       "        regionType patch;\n        "
+                    << where << ";\n        writeFields no;\n    }\n";
         }
     }
     std::string probes;
@@ -1401,8 +1438,14 @@ std::vector<std::string> Fluid::Solver::OpenFoam::skinPatches(const Model& model
     for (std::size_t k = 0; k < model.movingWalls.size(); ++k) {
         names.push_back("moving" + std::to_string(k));
     }
+    // (nor has a heated wall the fluid touches by moving faces alone)
     for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
-        names.push_back("heated" + std::to_string(k));
+        if (!patchOf(model.domain, heatedPatch(model, k)).triangles.empty()
+            || std::ranges::none_of(model.movingWalls, [k](const MovingWall& wall) {
+                   return wall.heated == static_cast<int>(k);
+               })) {
+            names.push_back("heated" + std::to_string(k));
+        }
     }
     return names;
 }

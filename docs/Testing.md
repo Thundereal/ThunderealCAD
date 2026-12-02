@@ -1614,9 +1614,15 @@ xvfb-run** (2026-12-02): `scripts/gui-test-registered.py --out <dir>
 registered ENVIRONMENT (QT_SCALE_FACTOR=2, GT_KIND=sheet, a seed profile and
 the rest) -- strictly one at a time, in a home of its own, with the keys that
 point a run at another profile cleared. Its header names every registered
-variable it gives and any it cannot, and the tests inside an `if()` it does not
-evaluate (the Linux-only clock pair, which says SKIP elsewhere; the chess
-import, which needs the MaterialX submodule). A test with a verdict in
+variable it gives, and the tests inside an `if()` it does not evaluate, which
+it runs all the same (the chess import, which says SKIP without the MaterialX
+submodule). A test registered with an entry it cannot give -- a generator
+expression, an unknown variable, a profile key, `LD_PRELOAD` -- is NOT RUN,
+one line naming the entry, counted apart and not a failure: the clock pair,
+whose shim it cannot preload, on every platform. Before the first test it
+checks what `gui-test.sh` needs and it can see (the launcher, `.conda/run.sh`,
+the build's FreeCAD binary, the scripts, any seed profile); a missing one is
+one SETUP line and exit 2, not a row of failures. A test with a verdict in
 `--out` is not run again, so a run of hours can be stopped and picked up. On
 macOS the tests draw on the logged-in screen (`gui-test.sh`), so it is a run
 to start on purpose, not a step of a plain `ctest`.

@@ -15,7 +15,18 @@ that dashed part are picked through what is in front now; a face never is.
 
 A body holding a box that encloses its origin, the origin shown. Claims, the
 pointer at a point of the X axis inside the box:
-  - the X axis is what is under the pointer, not the box;
+  - the X axis is what is under the pointer, not the box -- and not a plane
+    of the origin either. A plane is drawn as a quarter set off from the
+    axes, and the border of the XZ plane runs beside the X axis, 3.7 pixels
+    from it in this view and in front of it; the pick through a face took
+    the first line along the view, so with the planes shown the answer at
+    every point of the axis was the plane (2026-12-02, 4 of 4 points). It
+    takes the line nearest to the pointer now, a vertex before a line (no
+    claim on a vertex here: neither the origin's point nor a datum point is
+    among what is picked through a face, so there is none to point at);
+  - on that border the plane is picked, and between the axis and the
+    border the nearer of the two: the plane three quarters of the way to
+    the border, the axis a quarter of the way;
   - beside it, on the box's face and off every line of the origin, the box is
     -- although a plane of the origin lies behind that point too;
   - the box hidden: inside a plane of the origin, off its lines, the plane is
@@ -25,14 +36,14 @@ pointer at a point of the X axis inside the box:
 Needs the renderer, so a screen: both picks go along paths the render cache
 manager keeps, and offscreen there is no render engine to make it capture
 any. The pointer is not moved: a move is sent to the view as an event of the
-scene.
+scene. Under QT_QPA_PLATFORM=offscreen it says SKIP.
 """
 import os
 import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore
+from PySide import QtCore, QtGui
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -89,6 +100,12 @@ def at(point):
 
 
 def start():
+    if QtGui.QGuiApplication.platformName() == "offscreen":
+        note("SKIP a datum's dashed lines are picked through a face | the platform is "
+             "offscreen: no render engine draws there, and the pick goes along paths it "
+             "keeps; run on a screen (xvfb is one)")
+        STEPS[:] = []
+        return
     FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt("AutoSaveTimeout", 0)
     VIEW.SetBool("EnablePreselection", True)
     doc = FreeCAD.newDocument("DatumPick")
@@ -132,6 +149,36 @@ def look():
     check("the X axis is picked through the box, where it is seen dashed", bool(on_axis),
           [(h[0], h[1]) for h in hits])
     FreeCADGui.getMainWindow().grab().save(os.path.join(OUT, "on-the-axis.png"))
+
+    # The XZ plane's border beside the axis. How far from the axis it runs
+    # is the datum's doing (a size on the screen), so it is read off the
+    # scene: of everything along the view at a point of the axis, the XZ
+    # plane's hit is on that border, and its z is the border's.
+    x = 150.0 * 28 / max(length, 1.0)
+    px, py = view.getPointOnViewport(V(x, 0, 0))
+    border = [d for d in (view.getObjectsInfo((int(px), int(py))) or [])
+              if d.get("Object") == "XZ_Plane"]
+    if not border:
+        note("SKIP the border of the XZ plane beside the axis | nothing of the XZ plane is "
+             "along the view at (%d, %d)" % (px, py))
+    else:
+        off = float(border[0]["z"])
+        bx, by = view.getPointOnViewport(V(x, 0, off))
+        gap = ((bx - px) ** 2 + (by - py) ** 2) ** 0.5
+        note("the XZ plane's border runs %.3f beside the axis, %.1f pixels" % (off, gap))
+        got, pos = at(V(x, 0, off))
+        check("on the XZ plane's border the plane is picked",
+              got is not None and ".XZ_Plane." in ("." + got + "."), (got, pos))
+        if gap < 3.0:
+            note("SKIP between the axis and the border | they are %.1f pixels apart in this "
+                 "view, too few to stand between" % gap)
+        else:
+            got, pos = at(V(x, 0, 0.75 * off))
+            check("three quarters of the way from the axis to the border the plane is picked",
+                  got is not None and ".XZ_Plane." in ("." + got + "."), (got, pos))
+            got, pos = at(V(x, 0, 0.25 * off))
+            check("a quarter of the way from the axis to the border the axis is picked",
+                  got is not None and ("." + S["x"] + ".") in ("." + got + "."), (got, pos))
 
     # off every line of the origin: a point of the box's top face above the
     # XY plane's inside, well away from the axes and from the plane's border

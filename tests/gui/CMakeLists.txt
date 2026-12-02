@@ -392,6 +392,14 @@ fc_add_gui_test(GuiFilletCornerVertexPick_tests_run fillet-corner-vertex-pick.py
 fc_add_gui_test(GuiPickVertexOverDatum_tests_run pick-vertex-over-datum.py
                 --timeout 300)
 
+# An origin's axis is picked where it is seen dashed through a solid, with
+# the origin's planes shown: the pick through a face takes the line nearest
+# to the pointer, where it took the first along the view -- the border of
+# the plane the axis lies in, which runs beside it and in front of it.
+fc_add_gui_test(GuiDatumPickedThroughAFace_tests_run
+                datum-picked-through-a-face.py
+                --timeout 180)
+
 # Entry 207, the hands-on of 2026-10-21: an object in error is revealed in
 # the tree along its object path, not under a row that only groups it.
 fc_add_gui_test(GuiTreeRevealObjectPath_tests_run tree-reveal-object-path.py

@@ -540,7 +540,9 @@ TEST(OpenFoamCase, theFluidsHeat)
                     "fields (warmthSlope);\n        operation areaNormalIntegrate;\n"
                     "        regionType patch;\n        name heated1;"));
     EXPECT_TRUE(has(made.files["system/fvSchemes"],
-                    "div(phi,T) bounded Gauss limitedLinear 1;"));
+                    "div(phi,T) bounded Gauss linearUpwind grad(T);"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"],
+                    "gradSchemes { default Gauss linear; grad(T) cellLimited Gauss linear 1; }"));
     EXPECT_TRUE(has(made.files["system/fvSolution"],
                     "T { solver PBiCGStab; preconditioner DILU; tolerance 1e-9; relTol 0; }"));
     // each heated wall a patch, drawn fine as a wall is
@@ -561,7 +563,9 @@ TEST(OpenFoamCase, theFluidsHeat)
     ASSERT_TRUE(makeCase(timed, {}, made, why)) << why;
     EXPECT_TRUE(has(made.files["0/T"],
                     "outlet0 { type inletOutlet; inletValue uniform 300; value uniform 300; }"));
-    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,T) Gauss limitedLinear 1;"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,T) Gauss linearUpwind grad(T);"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"],
+                    "gradSchemes { default Gauss linear; grad(T) cellLimited Gauss linear 1; }"));
 
     // what it cannot be
     bad = model;
@@ -734,7 +738,9 @@ TEST(OpenFoamCase, aFluidMovedByItsWarmth)
     EXPECT_TRUE(has(solution, "residualControl { U 1e-07; p_rgh 1e-06; T 1e-07; }")) << solution;
     EXPECT_TRUE(has(solution, "fields { p_rgh 0.7; } equations { U 0.3; T 0.7; }"));
     EXPECT_FALSE(has(solution, "consistent"));
-    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,T) bounded Gauss limitedLinear 1;"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,T) bounded Gauss linearUpwind grad(T);"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"],
+                    "gradSchemes { default Gauss linear; grad(T) cellLimited Gauss linear 1; }"));
     EXPECT_EQ(residualMarks(model).fields, (std::vector<std::string> {"U", "p_rgh", "T"}));
 
     // with neither an inlet nor a moving wall the heated wall moves the

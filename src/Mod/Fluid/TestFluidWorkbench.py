@@ -45,6 +45,7 @@ from FluidTests.TestPlayback import (
     TestWarmthDoubts,
     TestTracers,
     TestCuts,
+    TestCutArrows,
     TestFrames,
     TestMovedParts,
     TestSetUp,
@@ -61,6 +62,7 @@ True if TestFlowDoubts else False
 True if TestWarmthDoubts else False
 True if TestTracers else False
 True if TestCuts else False
+True if TestCutArrows else False
 True if TestSetUp else False
 True if TestFrameView else False
 True if TestOpenFoamDamBreak else False

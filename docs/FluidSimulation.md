@@ -3596,7 +3596,8 @@ written); `TestOpenFoamHeatedPipe` (the faces' and the cells'
 temperatures between what comes in and the wall, the cut's on the axis
 what the monitors have).
 
-Open: a cut of a large box is slow whatever it shows (3.7 s here: a
+Open: a cut of a large box is slow whatever it shows (since sec 14.41
+its squares are as large as the cells; it was 3.7 s here: a
 grid half a cell apart over all of it, where the far cells are 2 mm);
 the commands and the panel's new rows have no test of their own; the
 heat through a wall as a number (a Nusselt number of the cylinder
@@ -4537,3 +4538,59 @@ closed form, the area). Before: the Python test is refused by the old
 code ("touches nothing of the heated wall's faces"); the C++ test
 does not build against it (no `heated` member). After:
 Fluid_tests_run 84, TestOpenFoamCouette 8, TestOpenFoamHeatedPipe 2.
+
+### 14.41 A cut's squares as large as the cells under them (2026-12-02)
+
+A cut was a grid half a wall cell apart over all of the plane the fluid
+has. In a free stream that is most of it for nothing: the warm cylinder
+of sec 14.28 has 0.5 mm cells at the cylinder, 1 mm in the wake and
+2 mm in the rest of a 360 x 410 mm box, and its cut was 2,361,795
+points for 89,368 cells -- 3.6 s to make, and the window some 11 s a
+frame with it.
+
+- **The squares.** Where the study has far cells coarser than the
+  walls' (`farReach > reach`, a free stream), the plane is laid in
+  squares of 2, 4, 8 or 16 steps a side -- the largest that keeps the
+  grid half a far cell apart. One stays whole where its four corners
+  are in the fluid with a cell near and the cells under it are twice
+  its side or more; else its four quarters are asked the same, down to
+  a step. So the grid is half a cell apart everywhere, as it was at the
+  walls, and a step apart along the faces.
+- **The cells' size** at a place is how far a cell's centre is from the
+  nearest other's (`CellLookup::sizeAt`); a cell counts over the
+  squares within its own size of its centre, if the plane passes within
+  that of it. A large cell beside small ones counts as smaller (its
+  nearest neighbour is a small one), so the squares grow a cell later
+  than the cells do.
+- **No triangle's side passes another's corner.** A square beside
+  smaller ones is cut from its middle to each point on its sides; one
+  among its like is two triangles as before.
+- The values at a point are had as before (sec 14.20): a point of the
+  new cut has what the same point of the old had.
+- `Section::coarsest`, `getSection()["Coarsest"]`, `Cut.coarsest`: how
+  many steps a side the largest squares have. Each of the grid's points
+  that many steps apart is had wherever the fluid is, so the arrows are
+  drawn a whole number of those apart (`FluidPlayback.arrowsEvery`).
+- A study with cells of one size (no free stream) has every point of
+  the grid, in the order it had: nothing of its cuts has changed.
+
+Measured, the warm cylinder's cut along the stream: 167,797 points,
+0.5 s (was 2,361,795 and 3.6 s). In the window, the video's 200 frames
+shown and their pictures kept in 233 s, 1.2 s a frame, where the
+recording before took some 11 s a frame; the stills are the same
+pictures (a mean difference of 0.09 of 255 a channel).
+
+Open: the 0.5 s is the same whatever the plane -- the cells are put in
+their cubes anew for each cut, not kept from one frame's cut to the
+next.
+
+Tests: `FluidSection.squaresAsLargeAsTheCellsUnderThem` (a box of 0.5
+and 2 mm cells: every point over the small, every fourth over the
+large, an even flow had exactly, the triangles covering the box once
+with no side had by one triangle alone but on the rim),
+`FluidSection.evenCellsKeepTheWholeGrid`,
+`TestCutArrows.test_arrows_on_the_largest_squares_corners`. Before:
+against the old cut (the new member alone added)
+`squaresAsLargeAsTheCellsUnderThem` fails -- 2112 points, none
+skipped; `evenCellsKeepTheWholeGrid` passes. After: Fluid_tests_run 86,
+TestPlayback 48.

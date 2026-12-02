@@ -1066,6 +1066,16 @@ fc_add_gui_test(GuiSketchBulkSelection_tests_run
                 sketch-bulk-selection.py
                 --timeout 180)
 
+# Gui.Selection.addSelection(obj, [subnames]) adds the list as one batch: an
+# observer is told once all are in (one SetSelection from
+# MaxSelectionNotification names on), where it was told per name -- 3000
+# edges of a sketch in edit took 41 s, against 0.68 s for addSelections().
+# The gate's message and the
+# selection stack stay as adding them one at a time leaves them.
+fc_add_gui_test(GuiSelectionListBatch_tests_run
+                selection-list-batch.py
+                --timeout 300)
+
 # The Sketcher's grid display preferences reach the grid. The grid
 # extension reads no preference itself and takes its look from setters,
 # which upstream calls from ViewProviderSketch's ParameterObserver; this

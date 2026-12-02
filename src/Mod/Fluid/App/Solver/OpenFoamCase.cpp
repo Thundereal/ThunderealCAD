@@ -984,7 +984,17 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         // the heat its wall gave was the same to 0.03% (sec 14.32)
         schemes.insert(schemes.find(none) + none.size(),
                        std::string("    div(phi,T) ") + (unsteady ? "" : "bounded ")
-                           + (eddies ? "Gauss upwind;\n" : "Gauss limitedLinear 1;\n"));
+                           + (eddies ? "Gauss upwind;\n" : "Gauss linearUpwind grad(T);\n"));
+        if (!eddies) {
+            // The slope it leans on is held between the neighbours'
+            // values, which keeps the temperature within what comes in
+            // and what the walls hold. A scheme limited by the
+            // temperature itself (limitedLinear) never settled where
+            // the flow goes round: sec 14.39
+            const std::string slopes = "gradSchemes { default Gauss linear;";
+            schemes.insert(schemes.find(slopes) + slopes.size(),
+                           " grad(T) cellLimited Gauss linear 1;");
+        }
     }
     files["system/fvSchemes"] = dictionary("fvSchemes", schemes);
     // With no opening nothing holds the pressure at a value: it is held

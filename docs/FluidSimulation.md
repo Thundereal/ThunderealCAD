@@ -3573,7 +3573,9 @@ the field itself was not kept.
   measured with `linearUpwind`, as the velocity has): with that the
   heated pipe's coldest cell was 0.24 K under the 300 K that comes in,
   of the 10 K to the wall; limited, 0.011 K. The Nusselt number is the
-  same to four figures (3.665), the flux's profile too.
+  same to four figures (3.665), the flux's profile too. (Since sec
+  14.39 it is `linearUpwind` again, with the slope it leans on
+  limited.)
 - **A warm cylinder in a stream** (the cylinder of sec 14.22 held at
   310 K in a stream at 300 K, a Reynolds number of 100, a Prandtl
   number of 1, the wake's cells 1 mm for 10 diameters; 100 s from rest,
@@ -3953,7 +3955,8 @@ over the stream, Prandtl number 0.7). The Nusselt number is 2.444 at a
 Reynolds number of 20 and 3.253 at 40 on 0.25 mm cells (2.448 and
 3.265 on 0.5 mm), against 2.465 and 3.283 that I hold from memory as
 Bharti, Chhabra and Eswaran's for an open stream -- not looked up.
-Not made a test.
+Not made a test. (With sec 14.39's scheme: 2.439 and 3.239 on 0.25 mm
+cells, 2.443 and 3.248 on 0.5 mm.)
 
 Not done: two outlets at different heights were not run (the case
 that sec 14.30's fault would have split wrongly). The force on a part
@@ -4394,8 +4397,10 @@ flow really carries the heat (a paddle) the share is unmeasured.
 Open, from this:
 
 - Carrying the temperature by `linearUpwind` everywhere. Tried on the
-  validations on 2026-12-02 as a local build, NOT taken as the default
-  (it moves recorded numbers; the choice is open). What was measured
+  validations on 2026-12-02 as a local build; the gradient-limited one
+  was then taken as the default (sec 14.39; the user's ruling), so "what
+  the case writes" in this section's tables is what it wrote before
+  that. What was measured
   on a stirred tank (a 12 mm paddle at 60 revolutions a minute in a
   20 mm bore, tank 310 K, paddle 300 K, 0.5 mm cells, water):
 
@@ -4432,7 +4437,7 @@ Open, from this:
 
   The gradient-limited one passes every heat test as it stands, with
   the warm cylinder's Nusselt numbers 0.2% to 0.5% lower than recorded
-  in sec 14.27. The trial's patch is not in the tree.
+  in sec 14.27.
 - A heated face that also turns (a warm shaft as a turning wall): the
   turning face is a patch of its own and the heated wall then "touches
   nothing" of the fluid. Met while trying the comparison above through
@@ -4452,3 +4457,43 @@ Tests: `TestOpenFoamCouette.test_heat_crosses_a_turning_region_as_it_conducts`
 two refusals). Before: both new tests are refused by the old code
 ("not run yet"), and the two changed ones assert that refusal. After:
 TestOpenFoamCouette 7, Fluid_tests_run 83.
+
+### 14.39 The temperature carried by `linearUpwind`, its slope limited (2026-12-02)
+
+Ruled by the user on 2026-12-02 ("Yes"), on sec 14.38's measurements.
+
+- **What is written.** For a flow in layers (with or without the
+  fluid's weight changing, steady or in time) `div(phi,T)` is now
+  `[bounded] Gauss linearUpwind grad(T)` and `gradSchemes` has
+  `grad(T) cellLimited Gauss linear 1`. It was `limitedLinear 1`. With
+  the eddies modelled it is `upwind` as before (sec 14.32).
+- **Why.** `limitedLinear` limits by the temperature itself, and where
+  the flow goes round (a stirred tank) the steady solve never settled:
+  residual 0.40 at every step, 606 iterations a step, the heat read
+  moving 2.8% from step to step, 238 s where the flow alone takes 24 s.
+  `linearUpwind` settles (40 s), and with the slope held between the
+  neighbours' values the heated pipe's coldest cell stays within the
+  0.05 K its test allows (bare `linearUpwind`: 0.24 K under).
+- **What moved** (all in sec 14.38's table): the warm cylinder's
+  Nusselt numbers 0.2% to 0.4% lower (2.4428 / 3.2476 on 0.5 mm cells,
+  2.4394 / 3.2390 on 0.25 mm); the ring of sec 14.38 with a conducting
+  fluid 0.66% over the closed form (was 0.80%) and 0.11% on 0.25 mm
+  (was 0.26%), with water 16% over (was 61%) and 3.9% on 0.25 mm (was
+  89%); the turning halves 2.54593 W against 2.54576 W, 0.007% apart.
+  The stirred tank reads 1.951 W where the last step of the unsettled
+  run read 2.040 W.
+- **A run in time** (the warm cylinder at a Reynolds number of 100,
+  0.5 mm cells, 30 s from rest, 84 s to run): the temperature one
+  diameter behind stays between 300.00001 and 303.07 K, three behind
+  between 300.0 and 302.50 K, the stream coming at 300 K. Not compared
+  with the old scheme's run.
+- **Not measured again:** the heated pipe's Nusselt number (3.665, sec
+  14.27), the heated square's and the chimney's numbers. Their tests
+  pass with the marks they had.
+
+Tests: `OpenFoamCase.theFluidsHeat` and `aFluidMovedByItsWarmth` (the
+scheme and the slope's limit, steady and in time). Before: 2 of 83
+fail on the old code. After: Fluid_tests_run 83; TestHeat 2,
+TestBuoyancy 1, TestOpenFoamHeatedPipe 2, TestOpenFoamTurbulentHeatedPipe
+2, TestOpenFoamHeatedSquare 1, TestOpenFoamChimney 2,
+TestOpenFoamCouette 7, none changed.

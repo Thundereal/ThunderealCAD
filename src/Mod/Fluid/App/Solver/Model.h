@@ -146,6 +146,10 @@ struct MovingWall
     // The wall its face is of, as its place in the model's walls (-1: not
     // said): a force or a torque asked of that wall takes this face in
     int wall = -1;
+    // The heated wall its face is one of too, as its place in the model's
+    // heated walls (-1: none): the face is this wall's patch, which then
+    // has that wall's temperature or heat, and that wall's heat takes it in
+    int heated = -1;
     bool turns = false;
     Vec3 axis {0.0, 0.0, 1.0};
     Vec3 centre {0.0, 0.0, 0.0};

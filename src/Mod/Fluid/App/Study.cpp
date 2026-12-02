@@ -1499,7 +1499,8 @@ Solver::Model Study::buildModel() const
         // are marked with the wall's place over this, and given their
         // patches once the monitors know their walls
         // The heated walls: the faces named, or the wall's whole shape. A
-        // wall a force is asked of keeps one patch: it is not heated too
+        // heated face of a wall a force is asked of stays the heated
+        // wall's, and the force is summed over it too
         std::vector<std::vector<TopoDS_Shape>> heatedShapes;
         for (const auto& one : heated) {
             const auto wall = std::ranges::find_if(walls, [&](const auto& w) {
@@ -1510,15 +1511,6 @@ Solver::Model Study::buildModel() const
                           one.source->getFullLabel() << "'s part is not one of the study's "
                                                         "walls: "
                                                      << one.part->getFullLabel());
-            }
-            for (const auto& asked : forces) {
-                if (asked.part == one.part) {
-                    FC_THROWM(Base::ValueError,
-                              one.source->getFullLabel()
-                                  << "'s part has a force asked on it ("
-                                  << asked.source->getFullLabel()
-                                  << "): a force on a heated part is not taken yet");
-                }
             }
             heatedShapes.push_back(one.faces.empty()
                                        ? std::vector<TopoDS_Shape> {wall->shape.getShape()}
@@ -1936,6 +1928,11 @@ Solver::Model Study::buildModel() const
                                                     : Solver::HeatBy::Temperature;
         warm.temperature = one.source->Temperature.getValue();
         warm.flux = one.source->HeatFlux.getValue();  // kg/s^3, the document's: W/m^2
+        for (std::size_t k = 0; k < walls.size(); ++k) {
+            if (walls[k].source == one.part) {
+                warm.wall = static_cast<int>(k);
+            }
+        }
         model.heatedWalls.push_back(warm);
     }
     for (const auto& wall : moving) {

@@ -1638,6 +1638,63 @@ TEST(OpenFoamCase, aHeatedFaceThatAlsoMoves)
     EXPECT_TRUE(has(why, "touches nothing of the heated wall's faces: Held")) << why;
 }
 
+TEST(OpenFoamCase, aForceOnAHeatedWall)
+{
+    // the duct, its floor the duct's and its roof the lid's; the lid is
+    // held at 310 K and a force is asked of it: the roof stays the heated
+    // wall's patch, and the force is summed over that
+    Model model = ductModel();
+    model.heat = true;
+    model.temperature = 300.0;
+    model.inlets[0].temperature = 300.0;
+    model.inlets[0].material.conductivity = 0.5;
+    model.inlets[0].material.specificHeat = 4000.0;
+    model.walls.push_back({"Duct", boxSurface({0.0, 0.0, -0.001}, {0.1, 0.01, 0.0}), {}, {}});
+    model.walls.push_back({"Lid", boxSurface({0.0, 0.0, 0.01}, {0.1, 0.01, 0.011}), {}, {}});
+    Monitor drag {"Drag", MonitorKind::Force, {}};
+    drag.wall = 1;
+    drag.direction = {1.0, 0.0, 0.0};
+    model.monitors.push_back(drag);
+    HeatedWall held {"Held", {}, HeatBy::Temperature, 310.0, 0.0};
+    held.wall = 1;
+    model.heatedWalls.push_back(held);
+    model.domain.patches[2] = model.domain.patches[3] = heatedPatch(model, 0);
+    Case made;
+    std::string why;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_EQ(made.forces, (std::vector<std::string> {"force0"}));
+    // the fluid touches the lid by its heated face alone: no patch of the
+    // force's own
+    EXPECT_EQ(made.files.count("constant/triSurface/forced0.stl"), 0U);
+    EXPECT_EQ(made.files.count("constant/triSurface/heated0.stl"), 1U);
+    EXPECT_TRUE(has(made.files["0/T"], "heated0 { type fixedValue; value uniform 310; }"));
+    EXPECT_FALSE(has(made.files["0/T"], "forced0"));
+    const std::string& control = made.files["system/controlDict"];
+    EXPECT_TRUE(has(control, "type forces;\n        libs (forces);")) << control;
+    EXPECT_TRUE(has(control, "        patches (heated0);")) << control;
+    const std::vector<std::string> skin = skinPatches(model);
+    EXPECT_EQ(std::ranges::count(skin, "forced0"), 0);
+    EXPECT_EQ(std::ranges::count(skin, "heated0"), 1);
+
+    // half of the roof heated, the other half not: the force over both
+    model.domain.patches[3] = forcedPatch(model, 0);
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_EQ(made.files.count("constant/triSurface/forced0.stl"), 1U);
+    EXPECT_TRUE(has(made.files["system/controlDict"], "        patches (forced0 heated0);"))
+        << made.files["system/controlDict"];
+    EXPECT_FALSE(has(made.files["0/T"], "forced0 { type fixedValue"));
+
+    // a heated wall of another part is none of the force's
+    model.heatedWalls[0].wall = 0;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["system/controlDict"], "        patches (forced0);"));
+
+    // and the part the fluid touches nothing of is still refused
+    model.domain.patches[3] = heatedPatch(model, 0);
+    EXPECT_FALSE(makeCase(model, {}, made, why));
+    EXPECT_TRUE(has(why, "touches nothing of the part a force is asked on: Drag")) << why;
+}
+
 TEST(OpenFoamCase, aFacesPressureReadBack)
 {
     const std::string text = "# vtk DataFile Version 2.0\ntime='110'\nASCII\nDATASET POLYDATA\n"

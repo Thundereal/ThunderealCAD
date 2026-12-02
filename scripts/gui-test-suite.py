@@ -297,8 +297,9 @@ def summarise(args, tests, modes):
             continue
         row = {"name": name, "script": script}
         for m in modes:
-            # a skip fails nothing: it counts with the passes in the tables,
-            # and apart in its own line
+            # a skip fails nothing: row[m] is True for it, as for a pass
+            # (summary.json, which gui-test-attribute.py reads, keeps that
+            # meaning); the counts below tell the two apart by _skipped
             row[m] = v[m]["passed"] or v[m].get("skipped", False)
             row[m + "_skipped"] = v[m].get("skipped", False)
             row[m + "_stale"] = v[m].get("stale_viewer", False)
@@ -337,12 +338,16 @@ def summarise(args, tests, modes):
         lines.append("The clone's LogLevels taken out, as the test profile has none: %s." %
                      ", ".join(pinned))
     if "clone" in modes and "normal" in modes:
-        both = count(lambda r: r["normal"] and r["clone"])
+        both = count(lambda r: r["normal"] and r["clone"]
+                     and not r["normal_skipped"] and not r["clone_skipped"])
+        skip_some = count(lambda r: r["normal"] and r["clone"]
+                          and (r["normal_skipped"] or r["clone_skipped"]))
         only_clone = count(lambda r: r["normal"] and not r["clone"])
         only_normal = count(lambda r: not r["normal"] and r["clone"])
         neither = count(lambda r: not r["normal"] and not r["clone"])
         lines += ["", "| | tests |", "|---|---|",
                   "| pass in both | %d |" % len(both),
+                  "| skip in some mode, fail in neither | %d |" % len(skip_some),
                   "| fail only under the clone | %d |" % len(only_clone),
                   "| fail only on the test profile | %d |" % len(only_normal),
                   "| fail in both | %d |" % len(neither), ""]
@@ -366,9 +371,12 @@ def summarise(args, tests, modes):
         for key, n in sorted(cfg_keys.items(), key=lambda kv: -kv[1]):
             lines.append("- %d: %s" % (n, key[len("end | "):]))
     else:
+        # a skip is neither a pass nor a failure (docs/Testing.md, "A GUI
+        # test's skip"): counted apart, so one SKIP is not "1 pass"
         for m in modes:
-            lines.append("%s: %d pass, %d fail" % (
-                m, len(count(lambda r: r[m])), len(count(lambda r: not r[m]))))
+            lines.append("%s: %d pass, %d skip, %d fail" % (
+                m, len(count(lambda r: r[m] and not r[m + "_skipped"])),
+                len(count(lambda r: r[m + "_skipped"])), len(count(lambda r: not r[m]))))
     with open(os.path.join(args.out, "summary.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     with open(os.path.join(args.out, "summary.json"), "w", encoding="utf-8") as f:

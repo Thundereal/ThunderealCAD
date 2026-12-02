@@ -21,12 +21,14 @@ pointer at a point of the X axis inside the box:
     from it in this view and in front of it; the pick through a face took
     the first line along the view, so with the planes shown the answer at
     every point of the axis was the plane (2026-12-02, 4 of 4 points). It
-    takes the line nearest to the pointer now, a vertex before a line (no
+    takes the line nearest to the pointer now -- measured on the screen,
+    the hit projected with the view's camera -- a vertex before a line (no
     claim on a vertex here: neither the origin's point nor a datum point is
     among what is picked through a face, so there is none to point at);
   - on that border the plane is picked, and between the axis and the
     border the nearer of the two: the plane three quarters of the way to
     the border, the axis a quarter of the way;
+  - the same three under a perspective camera;
   - beside it, on the box's face and off every line of the origin, the box is
     -- although a plane of the origin lies behind that point too;
   - the box hidden: inside a plane of the origin, off its lines, the plane is
@@ -37,6 +39,9 @@ Needs the renderer, so a screen: both picks go along paths the render cache
 manager keeps, and offscreen there is no render engine to make it capture
 any. The pointer is not moved: a move is sent to the view as an event of the
 scene. Under QT_QPA_PLATFORM=offscreen it says SKIP.
+
+Not exercised here: a view-less root (the headless serve source), where the
+client's view places a hit in whole pixels.
 """
 import os
 import traceback
@@ -129,26 +134,29 @@ def start():
     FreeCADGui.Selection.clearSelection()
 
 
-def look():
+def axis(camera):
+    """The claims at the X axis and at the XZ plane's border beside it, under
+    the camera the view has; returns the pixels 150 along x take."""
     view = S["view"]
+    tag = "" if camera == "Orthographic" else "under a perspective camera: "
     # where the axis is drawn: its length on the screen is the datum's, not
     # the model's, so a point of it is found from the screen -- a tenth of
     # the way from the origin towards a point far along x
     x0, y0 = view.getPointOnViewport(V(0, 0, 0))
     x1, y1 = view.getPointOnViewport(V(150, 0, 0))
     length = ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5
-    note("the origin at (%.0f, %.0f), 150 along x at (%.0f, %.0f): %.0f pixels"
+    note(tag + "the origin at (%.0f, %.0f), 150 along x at (%.0f, %.0f): %.0f pixels"
          % (x0, y0, x1, y1, length))
     hits = []
     for step in (12, 20, 28, 36):
         point = V(150.0 * step / max(length, 1.0), 0, 0)
         got, pos = at(point)
         hits.append((step, got, pos))
-    note("along the x axis, by pixels from the origin: %s" % hits)
+    note(tag + "along the x axis, by pixels from the origin: %s" % hits)
     on_axis = [h for h in hits if h[1] and ("." + S["x"] + ".") in ("." + h[1] + ".")]
-    check("the X axis is picked through the box, where it is seen dashed", bool(on_axis),
-          [(h[0], h[1]) for h in hits])
-    FreeCADGui.getMainWindow().grab().save(os.path.join(OUT, "on-the-axis.png"))
+    check(tag + "the X axis is picked through the box, where it is seen dashed, at each "
+          "of the four points", len(on_axis) == len(hits), [(h[0], h[1]) for h in hits])
+    FreeCADGui.getMainWindow().grab().save(os.path.join(OUT, "on-the-axis-%s.png" % camera.lower()))
 
     # The XZ plane's border beside the axis. How far from the axis it runs
     # is the datum's doing (a size on the screen), so it is read off the
@@ -159,26 +167,32 @@ def look():
     border = [d for d in (view.getObjectsInfo((int(px), int(py))) or [])
               if d.get("Object") == "XZ_Plane"]
     if not border:
-        note("SKIP the border of the XZ plane beside the axis | nothing of the XZ plane is "
+        note("SKIP " + tag + "the border of the XZ plane beside the axis | nothing of the XZ plane is "
              "along the view at (%d, %d)" % (px, py))
     else:
         off = float(border[0]["z"])
         bx, by = view.getPointOnViewport(V(x, 0, off))
         gap = ((bx - px) ** 2 + (by - py) ** 2) ** 0.5
-        note("the XZ plane's border runs %.3f beside the axis, %.1f pixels" % (off, gap))
+        note(tag + "the XZ plane's border runs %.3f beside the axis, %.1f pixels" % (off, gap))
         got, pos = at(V(x, 0, off))
-        check("on the XZ plane's border the plane is picked",
+        check(tag + "on the XZ plane's border the plane is picked",
               got is not None and ".XZ_Plane." in ("." + got + "."), (got, pos))
         if gap < 3.0:
-            note("SKIP between the axis and the border | they are %.1f pixels apart in this "
+            note("SKIP " + tag + "between the axis and the border | they are %.1f pixels apart in this "
                  "view, too few to stand between" % gap)
         else:
             got, pos = at(V(x, 0, 0.75 * off))
-            check("three quarters of the way from the axis to the border the plane is picked",
+            check(tag + "three quarters of the way from the axis to the border the plane is picked",
                   got is not None and ".XZ_Plane." in ("." + got + "."), (got, pos))
             got, pos = at(V(x, 0, 0.25 * off))
-            check("a quarter of the way from the axis to the border the axis is picked",
+            check(tag + "a quarter of the way from the axis to the border the axis is picked",
                   got is not None and ("." + S["x"] + ".") in ("." + got + "."), (got, pos))
+    return length
+
+
+def look():
+    view = S["view"]
+    length = axis("Orthographic")
 
     # off every line of the origin: a point of the box's top face above the
     # XY plane's inside, well away from the axes and from the plane's border
@@ -200,6 +214,17 @@ def look():
     # that point of the screen)
     check("with the box hidden, inside a plane of the origin and off its lines, a plane is picked",
           got is not None and "_Plane" in got, (got, pos))
+
+    # The same axis and border under a perspective camera: which line is
+    # nearest to the pointer is measured where the lines are drawn, with the
+    # view's camera, whichever it is.
+    FreeCAD.getDocument("DatumPick").getObject("Box").ViewObject.Visibility = True
+    view.setCameraType("Perspective")
+    settle(800)
+    view.fitAll()
+    settle(2000)
+    FreeCADGui.Selection.clearSelection()
+    axis("Perspective")
 
 
 def finish():

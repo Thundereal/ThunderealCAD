@@ -992,7 +992,12 @@ bool BGFXView::submitPrepassInstanced(const Render::DrawCall &draw,
         fprintf(stderr,
                 "bgfx submit instanced prepass cache=%llx n=%u\n",
                 (unsigned long long)draw.mesh->cacheId, count);
-    bgfx::submit(vid(ViewAOPrepass), m_progPrepassInst);
+    // As submitPrepass: a closed solid's faces seen from behind are
+    // marked for the cavity pass.
+    const bool solid = mat.numclipplanes == 0 && mat.solidshape
+        && bgfx::isValid(m_progPrepassSolidInst);
+    bgfx::submit(vid(ViewAOPrepass),
+                 solid ? m_progPrepassSolidInst : m_progPrepassInst);
     ++drawcount;
     return true;
 }

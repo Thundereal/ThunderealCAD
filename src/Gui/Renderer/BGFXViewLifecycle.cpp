@@ -1447,15 +1447,20 @@ void BGFXView::init(bool keepShared)
         ensureProgram(m_progPrepass, "vs_fc_prepass", "fs_fc_prepass");
         ensureProgram(m_progPrepassClip, "vs_fc_prepass_clip",
                       "fs_fc_prepass_clip");
+        ensureProgram(m_progPrepassSolid, "vs_fc_prepass",
+                      "fs_fc_prepass_solid");
         // Medium interval depth writers: prepass layout with the
         // body's appearance slot in .x.
         ensureProgram(m_progMedDepth, "vs_fc_prepass", "fs_fc_meddepth");
         ensureProgram(m_progMedDepthClip, "vs_fc_prepass_clip",
                       "fs_fc_meddepth_clip");
         ensureUniform(u_mediumSlot, "u_mediumSlot", bgfx::UniformType::Vec4);
-        if (m_instancing)
+        if (m_instancing) {
             ensureProgram(m_progPrepassInst, "vs_fc_prepass_inst",
                           "fs_fc_prepass");
+            ensureProgram(m_progPrepassSolidInst, "vs_fc_prepass_inst",
+                          "fs_fc_prepass_solid");
+        }
         ensureProgram(m_progSsao, "vs_fc_comp", "fs_fc_ssao");
         ensureProgram(m_progGtao, "vs_fc_comp", "fs_fc_gtao");
         ensureProgram(m_progGtaoBlur, "vs_fc_comp", "fs_fc_gtao_blur");

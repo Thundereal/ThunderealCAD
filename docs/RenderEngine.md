@@ -380,42 +380,52 @@ Two things about it are deliberate:
   0.18 to 0.26 px rms from a line (a perfect staircase gives 0.29) and
   strays 0.01 to 0.04 now, with the same darkening across it.
 
-**Cavity shading: a tick on a silhouette edge (known, not fixed before the
-release).** Beside an edge where one surface only ends in front of another
--- no crease -- the pass now and then darkens a tick of up to four pixels.
+**Cavity shading: a hidden face on a silhouette edge.** Beside an edge
+where one surface only ends in front of another -- no crease -- the pass
+now and then darkened a tick of up to four pixels. Fixed at its source, the
+prepass, 2026-12-02.
 
-- What it is: where such an edge passes through a pixel's centre, both
-  faces of the fold behind it cover that centre at one depth, and the
-  prepass may keep the HIDDEN face there, its normal turned to the eye. That
-  is one texel of a third surface on the edge, and it lies in the front
-  face's plane. The pass has two tests against reading across a silhouette,
-  and neither refuses it: the depth step to that texel is that of the face
-  itself (9% of the limit where it was traced; `FC_CAVITY_STEEP`), and
-  `fc_cavityStep` finds the texel on the front face's plane, not behind it
-  (offsets 0.78 and 0.00). So the pair is taken as one folded surface.
-- When it shows: only at a framing that puts a pixel centre on the edge. It
-  comes and goes with an eighth of a pixel of camera movement, under either
-  camera, and in principle on any backend. Traced 2026-12-01 on OpenGL
-  (llvmpipe, Mesa 25.2.8), a 40 mm block on a plate in a view of 858x569,
-  isometric rolled 17 degrees: under the orthographic camera texel
-  (316, 285) held the block's hidden left face, and under the perspective
-  one a tick appeared with the camera 6/8 px to the right; the other 13
-  framings of the sweep had none. Found first on 2026-11-30 on another box.
-- Size: at the default radius four pixels, darkened by 51, 28, 25 and 14 of
-  255 where it was traced (0.20 px summed across the edge in the worst
-  row); at a radius of 3 four pixels over five rows. A real crease is
-  darkened in every row, 0.64 px a row (2.07 at a radius of 3).
-- Why it is not fixed: the fix that exists -- a pixel none of its eight
-  neighbours agrees with gives no crease -- is on the side branch
-  `cavity-lone-texel` (`8ce1c7194c`), and every form of it cost 2 to 5
-  times the pass on real GPUs. It waits for after the release. The cause is
-  in the prepass (which face a tie at a shared edge leaves in the texel),
-  not in the cavity shader, and ambient occlusion and the outlines read the
-  same buffer; neither was checked for it.
-- What holds it: `tests/gui/cavity-crease-is-smooth.py` claims a tick at
-  most (4 pixels, within 8 rows, under 0.32 px a row) at 8 framings an
-  eighth of a pixel apart under both cameras, and `GT_CAVITY_BITE=1` points
-  the same claims at a real ridge, where all of them fail.
+- The cause: a solid is drawn with no back-face culling (on purpose, since
+  2021: `SoFCRenderCache.cpp`, "material.culling"), so the prepass
+  rasterizes both faces of a fold, and its shader turns the normal of the
+  one seen from behind to the eye and writes it like any other. Where a
+  silhouette edge passes through a pixel's centre both faces cover that
+  centre, at depths a rounding apart, and the HIDDEN one can be the nearer.
+  It is not the order of the triangles: with the depth test at
+  less-or-equal the same texels were lost. The texel then holds a third
+  surface lying in the front face's plane, and neither of the pass's tests
+  against reading across a silhouette refuses it (the depth step is that of
+  the face itself, 9% of `FC_CAVITY_STEEP` where it was traced, and
+  `fc_cavityStep` finds the texel on the front face's plane). Traced
+  2026-12-01 and 02 on OpenGL (llvmpipe, Mesa 25.2.8), a 40 mm block on a
+  plate in a view of 858x569: texel (316, 285) held the block's hidden left
+  face, and 3 of 17 framings an eighth of a pixel apart had a tick of four
+  pixels, darkened by 51, 28, 25 and 14 of 255.
+- The fix: the prepass MARKS such a fragment instead of losing it. A draw
+  of a closed solid (`Material::solidshape`) with no clip plane goes
+  through `fs_fc_prepass_solid` (and its instanced pair), which writes
+  `.w = 0.75` where it had to turn the normal, 1 elsewhere; the cavity
+  pass asks for `.w >= 0.9` (`FC_CAVITY_SEEN`) where it asked for 0.5, so a
+  marked texel is to it what the background is. Every other reader of the
+  prepass -- ambient occlusion and its depth pyramid and blur, volumetrics,
+  caustics, the bloom emitters, the water and glass depth test, the debug
+  views -- tests `.w` against 0.5 and reads the texel as before; the
+  target is sampled by point everywhere and no pass averages `.w`. No
+  texture read and no pass is added.
+- What is not marked: open shells and anything two-sided that is not a
+  closed solid, clipped draws (the clip variant; a section shows the inside
+  of a solid, and its creases stay), section caps, the ground, the media.
+- The loss: on an unclipped closed solid whose faces are really SEEN from
+  behind -- the camera inside it, or a solid with faces oriented the wrong
+  way round -- cavity shading draws no creases on those faces. Ambient
+  occlusion and the rest are unchanged there.
+- The side branch `cavity-lone-texel` (`8ce1c7194c`) fixed it in the pass
+  instead (a pixel none of its eight neighbours agrees with gives no
+  crease) at 2 to 5 times the pass's cost on real GPUs, and was not taken.
+- What holds it: `tests/gui/cavity-crease-is-smooth.py` claims nothing
+  darkened beside such an edge at 8 framings an eighth of a pixel apart
+  under both cameras, and `GT_CAVITY_BITE=1` points the same claims at a
+  real ridge, where all of them fail.
 
 ### Matcap shading
 

@@ -287,9 +287,9 @@ class Couette:
         """The shaft 10 K warmer than the bore, the fluid out to 7.5 mm a
         turning region: the fluid goes round and carries no heat across,
         so the heat is 2 pi k L dT / ln(R2 / R1). Measured with k = 60
-        W/m/K (a Peclet number of 44 by the bore's radius): 0.8% over on
-        0.5 mm cells, 0.26% over on 0.25 mm. With water's 0.6 (4379) the
-        cells smear the heat across the round flow and it reads 61% over,
+        W/m/K (a Peclet number of 44 by the bore's radius): 0.66% over on
+        0.5 mm cells, 0.11% over on 0.25 mm. With water's 0.6 (4379) the
+        cells smear the heat across the round flow and it reads 16% over,
         as it does 74% over with a plain turning wall in the region's
         place (docs/FluidSimulation.md sec 14.38): not tested here."""
         conductivity = 60.0
@@ -306,8 +306,8 @@ class Couette:
         """Everything in the region, the bore's one half 10 K warmer than
         the other: the fluid turns with the walls as one piece, so the
         warm half stays warm and the heat from half to half is the still
-        fluid's. Measured (k = 60 W/m/K): 2.54703 W at 60 revolutions a
-        minute against 2.54683 W at 0.6, 0.008% apart. Carried by the
+        fluid's. Measured (k = 60 W/m/K): 2.54593 W at 60 revolutions a
+        minute against 2.54576 W at 0.6, 0.007% apart. Carried by the
         flow as one standing still sees it, the warmth would be stirred
         round and the heat many times that."""
         vector = App.Vector

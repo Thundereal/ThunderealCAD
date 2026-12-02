@@ -439,6 +439,37 @@ def twoPaths():
     return FluidPlayback.Paths(points, speeds, numpy.array([0, 5, 8], dtype=numpy.int32), 0.001)
 
 
+class TestCutArrows(unittest.TestCase):
+    """How far apart a cut's arrows are."""
+
+    def test_arrows_on_the_largest_squares_corners(self):
+        import numpy
+
+        cut = flatCut()
+        # 5 points along: some thirty arrows would be each point
+        self.assertEqual(FluidPlayback.arrowsEvery(cut), 1)
+        self.assertEqual(FluidPlayback.arrowsEvery(cut, 2), 2)
+        # where the far cells' squares are 4 steps a side, only their
+        # corners are had everywhere: whole squares apart
+        cut.coarsest = 4
+        self.assertEqual(FluidPlayback.arrowsEvery(cut), 4)
+        cut.grid = cut.grid * 40
+        self.assertEqual(FluidPlayback.arrowsEvery(cut), 8)
+        self.assertEqual(FluidPlayback.arrowsEvery(cut, 16), 12)
+        none = FluidPlayback.Cut(
+            numpy.zeros((0, 3), dtype=numpy.float32),
+            numpy.zeros((0, 3), dtype=numpy.int32),
+            numpy.zeros((0, 3), dtype=numpy.float32),
+            numpy.zeros(0, dtype=numpy.float32),
+            numpy.zeros((0, 3), dtype=numpy.float32),
+            numpy.zeros((0, 2), dtype=numpy.int32),
+            1.0,
+            (0, 0, 0),
+            (0, 0, 1),
+        )
+        self.assertEqual(FluidPlayback.arrowsEvery(none), 1)
+
+
 class TestTracers(unittest.TestCase):
     """Tracers in a steady flow: where they are let go, where they are at a
     tick, and the faces they are seen before."""

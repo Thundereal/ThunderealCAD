@@ -168,9 +168,13 @@ class Study(DocumentObject):
         (bytes: float32 x, y, z each, m/s), Pressure (bytes: float32, Pa),
         Outline (bytes: float32, six a piece: the two ends, mm, of where the
         plane cuts a face the fluid touches), Grid (bytes: int32, two a
-        point: how many steps along the plane's two axes it is) and Step
+        point: how many steps along the plane's two axes it is), Step
         (mm, between the grid's points: as given, or half the run's
-        resolution). Count is 0
+        resolution) and Coarsest (how many steps a side the largest
+        squares have: where a free stream's cells are coarser than the
+        walls', only every so many of the grid's points is had, as the
+        cells there allow; each point that many steps apart both ways is
+        had wherever the fluid is). Count is 0
         where the plane misses the fluid or the frame has none kept.
         """
         ...

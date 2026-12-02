@@ -34,6 +34,12 @@ struct Section
     // two ends, mm.
     std::vector<float> outline;
     double step = 0.0;  // between the grid's points, mm
+    // How many steps a side the largest squares have: one, and where a
+    // free stream's far cells are coarser than the walls', more -- the
+    // squares are as large as the cells under them allow, and only every
+    // so many of the grid's points is had there. Each of the grid's points
+    // that many steps apart both ways is had wherever the fluid is.
+    int coarsest = 1;
 };
 
 // Cuts the frame's fluid by the plane through 'base' (mm) across 'normal'.

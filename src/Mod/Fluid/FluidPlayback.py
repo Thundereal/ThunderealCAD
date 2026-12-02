@@ -151,6 +151,7 @@ class Frames:
             numpy.frombuffer(cut["Temperature"], dtype=numpy.float32)
             if "Temperature" in cut
             else None,
+            cut.get("Coarsest", 1),
         )
 
     def paths(self, index, seeds, interval=0.0, most=2000):
@@ -269,9 +270,13 @@ class Cut:
         base,
         across,
         temperature=None,
+        coarsest=1,
     ):
         # K at each point, (n,): of a run that followed the fluid's heat
         self.temperature = temperature
+        # how many steps a side the largest squares have: where the cells
+        # are coarse only every so many of the grid's points is had
+        self.coarsest = max(int(coarsest), 1)
         self.base = base
         self.across = across
         self.points = points
@@ -1138,6 +1143,17 @@ def facingAway(points, triangles, looking):
     a, b, c = (points[triangles[:, k]] for k in range(3))
     out = numpy.cross(b - a, c - a)
     return triangles[out @ numpy.asarray(tuple(looking), dtype=numpy.float64) > 0.0]
+
+
+def arrowsEvery(cut, across=30):
+    """Every how many points of the cut's grid an arrow is drawn for some
+    'across' arrows along its longer side: a whole number of its largest
+    squares, whose corners are the points had everywhere."""
+    if len(cut) == 0:
+        return cut.coarsest
+    span = int((cut.grid.max(axis=0) - cut.grid.min(axis=0)).max()) + 1
+    every = max(int(round(span / float(across))), 1)
+    return -(-every // cut.coarsest) * cut.coarsest
 
 
 def arrowsOf(cut, every, fastest):

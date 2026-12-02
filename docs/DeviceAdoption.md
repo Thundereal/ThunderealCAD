@@ -466,6 +466,30 @@ on any backend.
   whichever form is used: waiting adds two nearly empty boundaries and no
   GPU synchronisation that was not already paid. Not measured on the other
   read-back backends.
+- **A copy at a size the view has left is drained, not shown** (2026-12-02).
+  The ring cannot be rebuilt while a copy is in flight (bgfx still owes that
+  buffer a write), so a frame at a new size with an old copy in flight queues
+  nothing of its own: the copy is *deferred*. Pipelined, that frame shows the
+  previous image, as a pipelined frame does anyway. But a view can change size
+  twice in two frames -- a window manager that clamps the window to the screen
+  gives it the size asked for and then the one it gets (the Mac mini's
+  1280x720 screen: 886x654, then 886x311) -- and then the frame that waits,
+  the settling frame after the run, met the first size's copy still in
+  flight: it waited for that OLD copy, showed it, and reported the screen
+  caught up, so a picture of the frame before at the size before stayed until
+  something drew again (`GuiReadbackFrameMode`, `Pipelined`, three resizes
+  on Metal; mode 1 by its own route, a spin that ends in a resize). Now a
+  frame that waits and was deferred drains (`BGFXView::drainReadback`): it
+  spins frames until the old copies land, drops them unread, rebuilds the
+  ring at its size and copies its own image, which its frame boundary has
+  just drawn and nothing has drawn over, and `syncReadback` waits for that
+  copy as for any other. It costs only where it happens -- a waiting frame,
+  a ring at another size, a copy in flight; the steady path does one flag
+  test more -- and it is bounded by the ceiling `syncReadback` has
+  (`kReadbackSyncMaxFrames`): a copy that never lands leaves the frame as it
+  was before, the previous image and nothing trailing, with one warning.
+  With `Render/DebugTiming` each drain prints a `render readback drain` line
+  with the frames it spun and its time.
 - **Except for a capture, which is always serialized** (2026-09-27).
   `renderOffscreen()` is read once, straight after its frame, and nothing
   redraws it later, so a pipelined capture is the PREVIOUS request's frame.

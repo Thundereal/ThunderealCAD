@@ -7193,11 +7193,16 @@ bool BGFXRenderer::Private::render(const QColor &col,
         const int forced = BGFXView::readbackSyncForced();
         const bool wait = capture
             || (forced < 0 ? !framePipelined : forced > 0);
-        frameNum = view->syncReadback(
-            frameNum, wait,
-            debugconf.frameTiming
-                ? std::function<void()>([&] { frameStatsOf(false); })
-                : std::function<void()>());
+        const std::function<void()> spun = debugconf.frameTiming
+            ? std::function<void()>([&] { frameStatsOf(false); })
+            : std::function<void()>();
+        // A frame that waits and could not queue its copy -- the ring is
+        // still at a size the view just left, with a copy of it in
+        // flight -- drains that copy and queues its own; a pipelined one
+        // leaves it to the frames after (BGFXView::drainReadback).
+        if (wait)
+            frameNum = view->drainReadback(frameNum, debugconf.frameTiming, spun);
+        frameNum = view->syncReadback(frameNum, wait, spun);
         // Forced pipelined is a measurement of that form alone: it
         // reports nothing to settle, or the host's settling frame would
         // be pipelined too and ask for the next one without end.

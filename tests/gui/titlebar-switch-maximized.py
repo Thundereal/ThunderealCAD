@@ -60,6 +60,12 @@ def settle(seconds=0.3):
         time.sleep(0.01)
 
 
+# How long a title bar switch may take (see switch() in run()), and how long
+# the window's geometry has to stay put for the switch to count as over.
+SWITCH_BOUND = 30.0
+STEADY = 0.5
+
+
 class NothingToJudge(Exception):
     """The display cannot show what the claims are about."""
 
@@ -90,12 +96,42 @@ def run():
     try:
         mw = FreeCADGui.getMainWindow()
 
-        def switch(on):
-            params.SetBool("CustomTitleBar", on)
-            settle(1.0)
-
         def geometry():
             return mw.geometry().getRect()
+
+        def switch(on):
+            """Switch the custom title bar and wait, events running, for the
+            switch to be over: the title bar there or gone as asked, the
+            window maximized again if it was (on Windows a maximized window
+            is put in the normal state for the switch and maximized again
+            after it, MainWindow::applyTitleBarParams()), and its geometry
+            unchanged for STEADY s -- bounded at SWITCH_BOUND s. A fixed 1 s
+            settle stood here, which a loaded machine can outrun. Waits for
+            the state, not for the geometry the claims want: a window left in
+            the wrong place stays there and is judged as before."""
+            maximized = mw.isMaximized()
+            params.SetBool("CustomTitleBar", on)
+            t0 = time.monotonic()
+            over = last = since = None
+            while time.monotonic() - t0 < SWITCH_BOUND:
+                settle(0.05)
+                now = time.monotonic()
+                if (title_bar() is not None) != on or (maximized and not mw.isMaximized()):
+                    over = last = None
+                    continue
+                if over is None:
+                    over = now - t0
+                if geometry() != last:
+                    last, since = geometry(), now
+                elif now - since >= STEADY:
+                    note("NOTE switched %s: over %.1f s after it was asked, the geometry"
+                         " steady from %.1f s (bound %.0f s)"
+                         % ("on" if on else "off", over, since - t0, SWITCH_BOUND))
+                    return
+            check("the title bar switch %s is over within %.0f s" % ("on" if on else "off",
+                                                                     SWITCH_BOUND), False,
+                  "title bar shown %s, maximized %s (was %s), geometry %s" % (
+                      title_bar() is not None, mw.isMaximized(), maximized, geometry()))
 
         switch(True)
         mw.showNormal()

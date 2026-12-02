@@ -91,6 +91,7 @@
 #include <Inventor/SoRenderManager.h>
 #include <Inventor/SbViewVolume.h>
 #include <Inventor/nodes/SoCamera.h>
+#include <Inventor/nodes/SoSphere.h>
 
 #include <QApplication>
 #include <QPointer>
@@ -1273,9 +1274,13 @@ SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
     // the scene; the one over the scene keeps the nearest hit, the face
     // again. So a pick that has ended on a face asks the nodes drawn that
     // way by themselves: an edge or a vertex of theirs takes the pick from
-    // the face. From a face only -- between such a line and another edge or
-    // vertex the nearer has it, as between any two, and that the passes
-    // above have already settled.
+    // the face, and so does a datum point (an origin's point, a datum point
+    // of Part) with the pointer on its mark. That one is no vertex to the
+    // pick: it is drawn as a small sphere, hit by the ray itself and not
+    // within a radius of it, and its hit carries no detail. It ranks as a
+    // vertex here, before a line. From a face only -- between such a line
+    // and another edge or vertex the nearer has it, as between any two, and
+    // that the passes above have already settled.
     //
     // Which of them, where several are within the pick radius: the one
     // nearest to the pointer on the screen, a vertex before a line. Not the
@@ -1342,18 +1347,27 @@ SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
     // is chosen may not be pickable (no view provider, or kept out by an
     // object in edit): then the next by the same rule is, not nothing. No
     // test reaches that: an unselectable object's lines are not offered here.
+    //
+    // A datum point's sphere is told by its node: a hit without a detail
+    // may as well be a label's box, which is not picked through a face.
+    auto priority = [](const SoPickedPoint *pp) {
+        int prio = SoFCUnifiedSelection::getPriority(pp);
+        if (prio == 0 && !pp->getDetail() && pp->getPath()
+                && pp->getPath()->getTail()->isOfType(SoSphere::getClassTypeId()))
+            prio = 3;
+        return prio;
+    };
     std::vector<std::pair<int, float>> lines; // index, pixels off the pointer
     for (int i = 0, count = hits.getLength(); i < count; ++i) {
-        if (SoFCUnifiedSelection::getPriority(hits[i]) > 1)
+        if (priority(hits[i]) > 1)
             lines.emplace_back(i, offPointer(hits[i]));
     }
     while (!lines.empty()) {
         std::size_t nearest = 0;
-        int nearestPrio = SoFCUnifiedSelection::getPriority(hits[lines[0].first]);
+        int nearestPrio = priority(hits[lines[0].first]);
         for (std::size_t i = 1; i < lines.size(); ++i) {
-            int prio = SoFCUnifiedSelection::getPriority(hits[lines[i].first]);
-            // no test reaches the vertex clause: no vertex is picked
-            // through a face yet
+            int prio = priority(hits[lines[i].first]);
+            // a datum point before a line (GuiDatumPointPickedThroughAFace)
             if (prio > nearestPrio
                     || (prio == nearestPrio
                         && lines[i].second < lines[nearest].second - 0.5F)) {

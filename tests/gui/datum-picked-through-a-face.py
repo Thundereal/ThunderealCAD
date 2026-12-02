@@ -30,8 +30,8 @@ it:
     every point of the axis was the plane (2026-12-02, 4 of 4 points). It
     takes the line nearest to the pointer now -- measured on the screen,
     the hit projected with the view's camera -- a vertex before a line (no
-    claim on a vertex here: neither the origin's point nor a datum point is
-    among what is picked through a face, so there is none to point at);
+    claim on a vertex here; a datum point picked through a face, and before
+    a line, is datum-point-picked-through-a-face.py's);
   - on that border the plane is picked, and between the axis and the
     border the nearer of the two: the plane three quarters of the way to
     the border, the axis a quarter of the way;

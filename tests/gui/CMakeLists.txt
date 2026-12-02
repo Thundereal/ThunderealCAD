@@ -400,6 +400,15 @@ fc_add_gui_test(GuiDatumPickedThroughAFace_tests_run
                 datum-picked-through-a-face.py
                 --timeout 180)
 
+# The user, 2026-12-03: "Yes support datume point picking too". An origin's
+# point and a datum point of Part are picked where they are seen through a
+# solid, on their mark -- the pixels they are picked on with the solid
+# hidden; a datum point before a datum line, the solid's own vertex before
+# both.
+fc_add_gui_test(GuiDatumPointPickedThroughAFace_tests_run
+                datum-point-picked-through-a-face.py
+                --timeout 400)
+
 # Entry 207, the hands-on of 2026-10-21: an object in error is revealed in
 # the tree along its object path, not under a row that only groups it.
 fc_add_gui_test(GuiTreeRevealObjectPath_tests_run tree-reveal-object-path.py

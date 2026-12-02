@@ -195,6 +195,9 @@ struct HeatedWall
     HeatBy by = HeatBy::Temperature;
     double temperature = 293.15;  // K
     double flux = 0.0;            // W/m^2, into the fluid
+    // The wall its faces are of, as its place in the model's walls (-1: not
+    // said): a force or a torque asked of that wall takes these faces in
+    int wall = -1;
 };
 
 enum class Analysis

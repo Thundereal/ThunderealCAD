@@ -141,6 +141,28 @@ class HeatedPipe:
             nusselt = -flow / (math.pi * diffusivity) * fall / ((PLACES[k + 1] - PLACES[k]) * 1e-3)
             self.assertAlmostEqual(nusselt / 3.657, 1.0, delta=0.01)
 
+    def test_the_force_on_the_heated_wall(self):
+        """The tube held at a temperature and its drag asked: the flow's
+        weight is left alone, so the drag is the pipe's of Pipe.py, by
+        the pressure the fluid loses less what its motion takes."""
+        held = 310.0
+        FluidPlayback.addHeatedWall(self.study, self.tube, self.inner, temperature=held)
+        along = FluidPlayback.addForceMonitor(self.study, self.tube, App.Vector(1, 0, 0))
+        across = FluidPlayback.addForceMonitor(self.study, self.tube, App.Vector(0, 0, 1))
+        results, _axis, into, out = self.ran()
+        found = {monitor["Object"]: monitor for monitor in results["Monitors"]}
+        self.assertEqual((found[along]["Kind"], found[along]["Unit"]), ("Force", "N"))
+        face = math.pi * (RADIUS * 1e-3) ** 2
+        lost = (into["Pressure"][-1] - out["Pressure"][-1]) * face
+        taken = DENSITY * (SPEED * 1e-3) ** 2 * face / 3.0
+        drag = found[along]["Values"][-1]
+        self.assertAlmostEqual(drag / (lost - taken), 1.0, delta=0.015)
+        self.assertLess(abs(found[across]["Values"][-1]), 1e-4 * drag)
+        # and the wall's heat is had as without the force
+        (given,) = results["HeatedWalls"]
+        left = DENSITY * SPECIFIC_HEAT * out["Flow"][-1] * (out["Temperature"][-1] - COMES_AT)
+        self.assertAlmostEqual(given["Heat"][-1] / left, 1.0, delta=0.03)
+
     def test_a_wall_giving_heat(self):
         """Measured within 0.7% at each place, the heat that leaves with
         the fluid 0.1% under what the wall gives (sec 14.27)."""

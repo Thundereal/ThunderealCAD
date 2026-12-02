@@ -4632,3 +4632,46 @@ Before: the C++ test does not link against the old code (no
 channel in the manual's script failed there with the solver's message
 above. After: Fluid_tests_run 87, the Python test passes.
 
+
+### 14.43 A force on a heated part (2026-12-03)
+
+Asked together they were refused since sec 14.27 ("a force on a heated
+part is not taken yet"): a wall a force is asked of had one patch, and
+a heated wall another, and a face could be of one only.
+
+Now the face stays the heated wall's, and the force is summed over it
+too -- as it already was over a wall's moving faces (sec 14.35).
+
+- `Solver::HeatedWall::wall`: the wall its faces are of, as its place
+  in the model's walls. `Study` sets it from the heated wall's part.
+- `OpenFoam::makeCase`: a force's `patches` are the wall's own patch,
+  its moving faces' and now the patches of the heated walls that are of
+  it. A part the fluid touches by its heated faces alone has no
+  `forcedN` patch (`Domain["Forced"]` is 0 for it), as one touched by
+  moving faces alone has none.
+- The signature takes the heated wall's wall in only where a force is
+  asked of that wall: every other heated model is numbered as before.
+
+Measured: the cylinder of sec 14.22 at a Reynolds number of 40, cells
+of 0.5 mm, steady, its weight left alone. Unheated the drag is
+7.3808027e-07 N (coefficient 1.53742); held at 310 K in a stream at
+300 K it is 7.3808027e-07 N, and the wall's heat is had as well
+(2.893 W at a Prandtl number of 1). The same to eight digits, as it
+must be: with the weight left alone the warmth does not act on the
+flow.
+
+Not measured: a fluid whose warmth changes its weight (the force is
+then by the pressure of sec 14.33, written to the forces as before
+this); a turbulent flow.
+
+Tests: `OpenFoamCase.aForceOnAHeatedWall` (the force over the heated
+patch alone, over both with a face of each, a heated wall of another
+part left out, the refusal of a part the fluid does not touch kept),
+`TestOpenFoamHeatedPipe.test_the_force_on_the_heated_wall` (the heated
+tube's drag within 1.5% of the pressure lost less the momentum taken,
+nothing across, the heat as without the force), `TestHeat` (the model
+built, no area left to the force's own patch). Before: the C++ test
+does not build against the old code (no `wall` member); the Python
+tests were not run against it -- it refuses such a model with the
+message above, which the old `TestHeat` asserted. After: Fluid_tests_run 88,
+TestOpenFoamHeatedPipe 3, TestHeat 2.

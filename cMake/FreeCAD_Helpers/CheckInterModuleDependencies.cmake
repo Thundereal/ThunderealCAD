@@ -40,6 +40,7 @@ macro(CheckInterModuleDependencies)
     # turned on by BUILD_FEM alone. Requiring it here silently disabled
     # MeshPart on every build without FEM, and with it OpenSCAD, FlatMesh and
     # BIM's SH3D importer.
+    REQUIRES_MODS(BUILD_MEASURE            BUILD_PART)
     REQUIRES_MODS(BUILD_MESH_PART          BUILD_PART BUILD_MESH)
     REQUIRES_MODS(BUILD_FLAT_MESH          BUILD_MESH_PART)
     REQUIRES_MODS(BUILD_OPENSCAD           BUILD_MESH_PART BUILD_DRAFT)
@@ -52,5 +53,7 @@ macro(CheckInterModuleDependencies)
     REQUIRES_MODS(BUILD_SANDBOX            BUILD_PART BUILD_MESH)
     REQUIRES_MODS(BUILD_SKETCHER           BUILD_PART)
     REQUIRES_MODS(BUILD_SPREADSHEET        BUILD_DRAFT)
-    REQUIRES_MODS(BUILD_TECHDRAW           BUILD_PART BUILD_SPREADSHEET BUILD_IMPORT)
+    # TechDraw links Measure (DrawViewDimension, DrawViewBalloon) and loads it
+    # at import; Measure needs only Part.
+    REQUIRES_MODS(BUILD_TECHDRAW           BUILD_PART BUILD_SPREADSHEET BUILD_IMPORT BUILD_MEASURE)
 endmacro(CheckInterModuleDependencies)

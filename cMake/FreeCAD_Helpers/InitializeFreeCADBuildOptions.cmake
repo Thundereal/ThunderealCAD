@@ -160,6 +160,10 @@ macro(InitializeFreeCADBuildOptions)
     option(BUILD_INSPECTION "Build the FreeCAD inspection module" ON)
     option(BUILD_JTREADER "Build the FreeCAD jt reader module" OFF)
     option(BUILD_MATERIAL "Build the FreeCAD material module" ON)
+    # Its own option, as upstream names it: it was built only inside
+    # BUILD_TECHDRAW, so anything that turned TechDraw off took Measure with it
+    # without a line. TechDraw links it and requires it.
+    option(BUILD_MEASURE "Build the FreeCAD Measure module" ON)
     option(BUILD_MESH "Build the FreeCAD mesh module" ON)
     option(BUILD_MESH_PART "Build the FreeCAD mesh part module" ON)
     option(BUILD_FLAT_MESH "Build the FreeCAD flat mesh module" ON)

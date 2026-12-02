@@ -54,6 +54,10 @@ if(BUILD_MATERIAL)
   add_subdirectory(Material)
 endif(BUILD_MATERIAL)
 
+if(BUILD_MEASURE)
+  add_subdirectory(Measure)
+endif(BUILD_MEASURE)
+
 if(BUILD_MESH)
   add_subdirectory(Mesh)
 endif(BUILD_MESH)
@@ -135,7 +139,6 @@ if(BUILD_PMI)
 endif(BUILD_PMI)
 
 if(BUILD_TECHDRAW)
-    add_subdirectory(Measure)
     add_subdirectory(TechDraw)
 endif(BUILD_TECHDRAW)
 

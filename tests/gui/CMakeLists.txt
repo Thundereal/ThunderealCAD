@@ -1076,6 +1076,14 @@ fc_add_gui_test(GuiSelectionListBatch_tests_run
                 selection-list-batch.py
                 --timeout 300)
 
+# A batch of selection changes -- a box selection, a click in the tree,
+# addSelections() -- leaves the selection history as one change at a time
+# does: its end overwrote the newest entry whatever RecordSelection said, so
+# Std_SelBack after a box or a second tree click found nothing to go back to.
+fc_add_gui_test(GuiSelectionStackAfterBatch_tests_run
+                selection-stack-after-batch.py
+                --timeout 240)
+
 # The Sketcher's grid display preferences reach the grid. The grid
 # extension reads no preference itself and takes its look from setters,
 # which upstream calls from ViewProviderSketch's ParameterObserver; this

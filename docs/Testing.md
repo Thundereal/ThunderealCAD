@@ -1605,6 +1605,22 @@ driver minus xvfb and `timeout`:
     .conda/run.sh build/mac-relwithdebinfo-801/bin/FreeCAD \
         --user-cfg "$OUT/.iso/user.cfg" tests/gui/serve-selection-echo.py
 
+**The whole set where ctest has none of it -- macOS, or a Linux box without
+xvfb-run** (2026-12-02): `scripts/gui-test-registered.py --out <dir>
+[--build build/mac-relwithdebinfo-801] [--filter <regex>] [--again]
+[--list]`. It reads the registrations with `scripts/gui-test-suite.py`'s own
+`registered()` and `registered_env()` and runs each test as ctest would --
+`gui-test.sh <script> <dir>/<name> --timeout N`, FC_BUILD and the test's
+registered ENVIRONMENT (QT_SCALE_FACTOR=2, GT_KIND=sheet, a seed profile and
+the rest) -- strictly one at a time, in a home of its own, with the keys that
+point a run at another profile cleared. Its header names every registered
+variable it gives and any it cannot, and the tests inside an `if()` it does not
+evaluate (the Linux-only clock pair, which says SKIP elsewhere; the chess
+import, which needs the MaterialX submodule). A test with a verdict in
+`--out` is not run again, so a run of hours can be stopped and picked up. On
+macOS the tests draw on the logged-in screen (`gui-test.sh`), so it is a run
+to start on purpose, not a step of a plain `ctest`.
+
 **The Safari leg of the browser console** is macOS-only and takes no browser
 tooling at all -- no puppeteer, no Chrome, no WebDriver. `open -a Safari`
 opens the same gate page the C4 driver does, the page drives the panel itself

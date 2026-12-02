@@ -127,28 +127,32 @@ THEMED = [None]  # when the last theme() returned
 
 def switched(step):
     """Wait, events running, until the window is maximized again after a
-    theme's title bar switch; say how long it took. True if it is."""
+    theme's title bar switch. Returns (maximized, what was measured), and
+    says the same in a NOTE line. The step starts some seconds after the
+    theme, so a window already maximized then says only that the switch was
+    over by that time, not how long it took."""
     t0 = time.monotonic()
     while not mw().isMaximized() and time.monotonic() - t0 < SWITCH_BOUND:
         QTest.qWait(50)
     waited = time.monotonic() - t0
-    if mw().isMaximized():
-        since = time.monotonic() - THEMED[0]
-        if waited < 0.1:
-            note("NOTE %s: the window was already maximized again when the step ran, %.1f s"
-                 " after the theme was applied" % (step, since))
-        else:
-            note("NOTE %s: the window was maximized again %.1f s after the theme was applied,"
-                 " after %.1f s of waiting here (bound %.0f s)"
-                 % (step, since, waited, SWITCH_BOUND))
-        return True
-    note("NOTE %s: the window was still not maximized after %.0f s" % (step, SWITCH_BOUND))
-    return False
+    since = time.monotonic() - THEMED[0]
+    ok = mw().isMaximized()
+    if not ok:
+        what = ("not maximized within %.0f s of the step, %.1f s after the theme was applied"
+                % (SWITCH_BOUND, since))
+    elif waited < 0.1:
+        what = ("already maximized when the step ran, %.1f s after the theme was applied"
+                " (waited 0.0 s here, bound %.0f s)" % (since, SWITCH_BOUND))
+    else:
+        what = ("maximized %.1f s after the theme was applied (waited %.1f s here, bound %.0f s)"
+                % (since, waited, SWITCH_BOUND))
+    note("NOTE %s: the window was %s" % (step, what))
+    return ok, what
 
 
 def before():
-    if not check("the window is maximized", switched("before"),
-                 "not within %.0f s of the step" % SWITCH_BOUND):
+    ok, what = switched("before")
+    if not check("the window is maximized", ok, what):
         raise RuntimeError("not maximized")
     tb = toolbar()
     check("before: the workbench toolbar is shown, in the title bar",
@@ -240,8 +244,8 @@ def next_start():
 
 
 def after_theme():
-    check("after the theme: the window is maximized again", switched("after the theme"),
-          "not within %.0f s of the step" % SWITCH_BOUND)
+    ok, what = switched("after the theme")
+    check("after the theme: the window is maximized again", ok, what)
     tb = toolbar()
     check("after the theme: the workbench toolbar is shown, in the title bar",
           tb is not None and tb.isVisible() and where(tb) == "MenuBarLeftArea",

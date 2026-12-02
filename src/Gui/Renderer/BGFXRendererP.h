@@ -5469,6 +5469,8 @@ public:
         fn(u_mediumSlot, LifeProgram);
         fn(m_progPrepass, LifeProgram);
         fn(m_progPrepassClip, LifeProgram);
+        fn(m_progPrepassSolid, LifeProgram);
+        fn(m_progPrepassSolidInst, LifeProgram);
         fn(m_progMedDepth, LifeProgram);
         fn(m_progMedDepthClip, LifeProgram);
         fn(m_progPrepassInst, LifeProgram);
@@ -7729,6 +7731,11 @@ public:
     int aoMipCount = 0;   // 0 = no pyramid (R32F/R16F not renderable)
     bgfx::ProgramHandle m_progPrepass = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle m_progPrepassClip = BGFX_INVALID_HANDLE;
+    // The unclipped prepass for a closed solid's draw: a fragment seen
+    // from behind is marked for the cavity pass (fc_prepass_fs.sh,
+    // SOLID_MARK).
+    bgfx::ProgramHandle m_progPrepassSolid = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle m_progPrepassSolidInst = BGFX_INVALID_HANDLE;
     // Medium (water/glass/cloud/fire) interval depth writers: the
     // prepass layout with the body's appearance slot stamped into .x
     // (fs_fc_meddepth); u_mediumSlot.x carries the slot per submit.

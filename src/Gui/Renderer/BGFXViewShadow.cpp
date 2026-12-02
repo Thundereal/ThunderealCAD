@@ -770,8 +770,14 @@ void BGFXView::submitPrepass(const Render::DrawCall &draw)
     if (mat.culling && !mat.twoside)
         state |= mat.ccw ? BGFX_STATE_CULL_CW : BGFX_STATE_CULL_CCW;
     bgfx::setState(state);
+    // A closed solid nothing clips: its faces seen from behind are
+    // marked, so that the cavity pass does not take a hidden one that
+    // won a texel on a silhouette edge for a fold (fc_prepass_fs.sh).
+    const bool solid = !clipped && mat.solidshape
+        && bgfx::isValid(m_progPrepassSolid);
     bgfx::submit(vid(ViewAOPrepass),
-                 clipped ? m_progPrepassClip : m_progPrepass);
+                 clipped ? m_progPrepassClip
+                         : solid ? m_progPrepassSolid : m_progPrepass);
     ++drawcount;
 }
 

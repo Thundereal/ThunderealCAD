@@ -5,6 +5,19 @@
  * .w = 1 marks a written fragment; the target clears to 0, so .w = 0
  * identifies the background in the AO pass. Included by
  * fs_fc_prepass.sc and fs_fc_prepass_clip.sc (CLIP_PLANES defined).
+ *
+ * SOLID_MARK (fs_fc_prepass_solid.sc, the draws of closed solids with
+ * no clip plane): a fragment whose normal had to be turned to face the
+ * viewer writes .w = 0.75 instead. Of a closed solid that is a face seen
+ * from behind, which the faces in front of it hide -- but where a
+ * silhouette edge runs through a pixel's centre the two faces of the
+ * fold cover that centre at depths a rounding apart, nothing culls the
+ * hidden one, and it can win the texel. Every reader tests .w against
+ * 0.5 and reads such a texel as written; the cavity pass alone tests
+ * against 0.9 and takes it for no surface, where it used to find a fold
+ * between the hidden face's normal and the seen face's
+ * (docs/RenderEngine.md, "Cavity shading: a hidden face on a silhouette
+ * edge").
  */
 
 #include "fc_matrix.sh"
@@ -46,7 +59,13 @@ void main()
 	// offset would flip normals of surfaces near the eye plane.
 	vec3 n = normalize(v_normal);
 	vec3 viewdir = FC_MTX(u_proj, 2, 3) != 0.0 ? v_vpos : vec3(0.0, 0.0, -1.0);
+	float written = 1.0;
 	if (dot(n, viewdir) > 0.0)
+	{
 		n = -n;
-	gl_FragColor = vec4(octEncode(n), -v_vpos.z, 1.0);
+#ifdef SOLID_MARK
+		written = 0.75;
+#endif
+	}
+	gl_FragColor = vec4(octEncode(n), -v_vpos.z, written);
 }

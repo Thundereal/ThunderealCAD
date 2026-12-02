@@ -62,6 +62,14 @@ $input v_texcoord0
 
 SAMPLER2D(s_texNormalZ, 0);
 
+// What a prepass texel's .w has to reach to be a surface here. 1 is a
+// written texel and 0 the background; 0.75 is a closed solid's face seen
+// from behind (SOLID_MARK in fc_prepass_fs.sh), which is to this pass what
+// the background is: a hidden face that won a texel on a silhouette edge
+// lies in no fold with the face that is seen there. The other readers of
+// the prepass test against 0.5 and take such a texel as written.
+#define FC_CAVITY_SEEN 0.9
+
 uniform vec4 u_cavityParams;
 uniform vec4 u_cavityParams2;
 
@@ -147,7 +155,7 @@ vec3 fc_cavityNormal(vec2 uv, vec4 nz, vec3 n, vec3 p, bool persp)
 		vec4 nzB = texture2D(s_texNormalZ, uvB);
 		// The same tests the pairs below make: off the geometry or
 		// across a depth step is not the same surface.
-		if (nzB.w < 0.5 || abs(nzB.z - nz.z)
+		if (nzB.w < FC_CAVITY_SEEN || abs(nzB.z - nz.z)
 		        > FC_CAVITY_STEEP * (k < 2 ? pixel.x : pixel.y))
 			continue;
 		// The same face, read off the encoded normals before anything
@@ -183,7 +191,7 @@ void main()
 	vec4 cnz = texture2D(s_texNormalZ, v_texcoord0);
 	// No geometry here: multiply by white so the background, and every
 	// pass that already composited into it, is left exactly as it was.
-	if (cnz.w < 0.5)
+	if (cnz.w < FC_CAVITY_SEEN)
 	{
 		gl_FragColor = vec4_splat(1.0);
 		return;
@@ -216,7 +224,7 @@ void main()
 		// Both sides must be on the same surface, otherwise the pair
 		// says nothing -- fall back to the centre, which contributes 0.
 		float most = (i == 0) ? reach.x : reach.y;
-		if (nzM.w < 0.5 || nzP.w < 0.5
+		if (nzM.w < FC_CAVITY_SEEN || nzP.w < FC_CAVITY_SEEN
 		    || abs(nzM.z - cz) > most
 		    || abs(nzP.z - cz) > most)
 			continue;

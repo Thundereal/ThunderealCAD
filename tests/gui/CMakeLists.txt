@@ -385,6 +385,13 @@ fc_add_gui_test(GuiFilletGroupsAndPreviewMenu_tests_run fillet-groups-and-previe
 fc_add_gui_test(GuiFilletCornerVertexPick_tests_run fillet-corner-vertex-pick.py
                 --timeout 200)
 
+# A vertex is picked where a datum's line starts at it or passes in front of
+# it within the pick radius: an LCS on a box's vertex in a short view, an
+# origin's axes on a box's corner, a datum line in front; the line keeps the
+# pick in front of a face or of nothing.
+fc_add_gui_test(GuiPickVertexOverDatum_tests_run pick-vertex-over-datum.py
+                --timeout 300)
+
 # Entry 207, the hands-on of 2026-10-21: an object in error is revealed in
 # the tree along its object path, not under a row that only groups it.
 fc_add_gui_test(GuiTreeRevealObjectPath_tests_run tree-reveal-object-path.py

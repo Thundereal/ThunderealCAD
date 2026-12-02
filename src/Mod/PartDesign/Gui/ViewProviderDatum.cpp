@@ -62,6 +62,7 @@
 #include <Gui/Document.h>
 #include <Gui/InventorBase.h>
 #include <Gui/MDIView.h>
+#include <Gui/SoFCUnifiedSelection.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
 #include <Gui/ViewProviderCoordinateSystem.h>
@@ -107,6 +108,7 @@ ViewProviderDatum::ViewProviderDatum()
 
 ViewProviderDatum::~ViewProviderDatum()
 {
+    Gui::SoFCUnifiedSelection::setYieldsToVertex(getRoot(), false);
     pShapeSep->unref();
     pPickStyle->unref();
 }
@@ -114,6 +116,10 @@ ViewProviderDatum::~ViewProviderDatum()
 void ViewProviderDatum::attach(App::DocumentObject *obj)
 {
     Gui::ViewProviderGeometryObject::attach ( obj );
+    // Its lines -- an LCS's axes, a datum line, a datum plane's border --
+    // give way to a vertex within the pick radius: an LCS attached to a
+    // vertex starts its axes at it.
+    Gui::SoFCUnifiedSelection::setYieldsToVertex(getRoot(), true);
 
     // TODO remove this field (2015-09-08, Fat-Zer)
     App::DocumentObject* o = getObject();

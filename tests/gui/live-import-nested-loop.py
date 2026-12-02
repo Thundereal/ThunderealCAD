@@ -77,6 +77,11 @@ reverting the TreeRank exemption: the run then reports the refusal and
 dies on the next tick. (That was the form before the re-aim; the
 re-aimed one was not run against the exemption reverted, where its own
 write of the ranks would be the first thing refused.)
+
+The chess set comes from the MaterialX submodule. Without it the test is
+registered only by readers that do not evaluate the if() around it
+(scripts/gui-test-suite.py, scripts/gui-test-registered.py), and it says
+SKIP with the path before anything else runs.
 """
 import os
 import time
@@ -311,6 +316,11 @@ def finish():
 
 
 def run():
+    if not os.path.isfile(GLB):
+        note("SKIP: no chess set to import at %s -- the MaterialX submodule is not "
+             "checked out" % GLB)
+        finish()
+        return
     try:
         # The animated fit is the nested loop this test is about: on, as a
         # user has it by default. The profile has already run and set it off

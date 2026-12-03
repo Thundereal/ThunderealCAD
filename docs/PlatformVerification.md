@@ -227,6 +227,11 @@ GL to install; Qt uses Cocoa and Metal, bgfx uses Metal). On Intel use
   expat fmt pybind11 numpy matplotlib-base lark
 printf 'qt6-main ==6.11.1\npyside6 ==6.11.1\npython ==3.12.*\n' \
   > ~/works/sw/fcad/.conda/freecad/conda-meta/pinned
+~/miniforge3/bin/conda install -y -p ~/works/sw/fcad/.conda/freecad --override-channels \
+  -c realthunder -c conda-forge \
+  "realthunder::eigen=5.0.1=*_103" "realthunder::eigen-abi=5.0.1.<profile>=*_103"
+printf 'eigen=5.0.1=*_103\neigen-abi=5.0.1.<profile>=*_103\n' \
+  >> ~/works/sw/fcad/.conda/freecad/conda-meta/pinned   # docs/DevEnvironment.md, "Eigen: our build 103"
 cd ~/works/sw/fcad/.conda/freecad
 ln -sfn share/PySide6/typesystems typesystems    # the pyside6 CMake-config quirk, as on Linux
 ln -sfn share/PySide6/glue glue

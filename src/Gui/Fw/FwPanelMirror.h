@@ -181,20 +181,23 @@ public:
     /// host's own painting, and a host that is not painting -- minimized,
     /// occluded, a collapsed TaskBox, a tab it is not showing, a session
     /// locked or its monitor asleep -- has none to give, while the client
-    /// renders the panel regardless.  A picture is looked at too when the
-    /// host has not painted it since its last grab, whether it is out of
-    /// sight or in a window that gets no paints: at most once a grab
-    /// interval, and one that looks as it did keeps its image id, so
-    /// nothing is sent for it (docs/Sandbox.md 8.4).  One the host IS
-    /// painting is left to the flush its paint asks for.  A look costs the
-    /// picture's render and is paid on every host, so one that finds
-    /// nothing new doubles that picture's wait for the next -- two poll
-    /// intervals, four, up to maxLookIntervalMs() -- and a look that finds
-    /// a change, or the host's own paint, puts it back to every poll.  A
-    /// picture changed where nothing paints shows within that most, then.
+    /// renders the panel regardless.  A picture the host is not painting
+    /// is looked at too, at most once a grab interval, and one that looks
+    /// as it did keeps its image id, so nothing is sent for it
+    /// (docs/Sandbox.md 8.4).  One OUT OF SIGHT (a page not shown -- a
+    /// served user's own panel on the desktop) at every poll: nothing
+    /// announces its changes, a hidden widget's update() posts no paint.
+    /// One IN SIGHT that has had no paint since its last grab -- a window
+    /// that gets none -- costs its render on every host for nothing while
+    /// the window is merely idle, so a look that finds nothing new doubles
+    /// that picture's wait for the next -- two poll intervals, four, up to
+    /// maxLookIntervalMs() -- and a look that finds a change, or the
+    /// host's own paint, puts it back to every poll.  One the host IS
+    /// painting is left to the flush its paint asks for.
     void poll();
 
-    /// The longest a picture nothing paints goes unlooked at.
+    /// The longest a picture in sight that nothing paints goes unlooked
+    /// at; one out of sight is looked at every poll.
     static int maxLookIntervalMs()
     {
         return 4000;

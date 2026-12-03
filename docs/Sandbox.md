@@ -10842,13 +10842,19 @@ out of sight (a page not shown, since 2026-11-02), and since 2026-11-30
 one in sight in a window that gets no paints: the monitor asleep, the
 session locked, the window covered.  Its state changes all the same,
 and before that its values went on in the client while its pictures
-stood at the last one painted.  A look is the picture's render, paid on
-every host, so it backs off: a look that finds the same pixels doubles
-that picture's wait -- two poll intervals, four, up to 4 s
-(`maxLookIntervalMs`) -- and a look that finds a change, or the host's
-own paint, puts it back to every poll.  A picture changed where nothing
-paints is in the client within 4 s, then; one that looks as it did
-keeps its image id and nothing is sent.  The interval is `PanelPollMs`
+stood at the last one painted.  One out of sight is looked at every
+poll, under the rate cap: nothing announces its changes (a hidden
+widget's update() posts no paint), and a served user's own panel is such
+a page on the desktop.  One in sight that nothing paints backs off, a
+look being the picture's render, paid on every host: a look that finds
+the same pixels doubles that picture's wait -- two poll intervals, four,
+up to 4 s (`maxLookIntervalMs`) -- and a look that finds a change, or
+the host's own paint, puts it back to every poll.  So a picture changed
+on a page not shown is in the client within a poll, and one changed in
+a window that gets no paints within 4 s.  (2026-11-30 to 12-03 the
+back-off held for the pages not shown too, and a served user waited up
+to 4 s for those pictures: GuiServePanelPicture failed.)  One that looks
+as it did keeps its image id and nothing is sent.  The interval is `PanelPollMs`
 under `Preferences/Fw`, read once at `start`, default 500 ms; 0 turns it
 off.
 

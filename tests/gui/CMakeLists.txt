@@ -409,6 +409,13 @@ fc_add_gui_test(GuiDatumPointPickedThroughAFace_tests_run
                 datum-point-picked-through-a-face.py
                 --timeout 400)
 
+# Found 2026-12-04: once an object had left a body (deleted, the undo of its
+# creation, moved to another body) no datum of that body was picked through a
+# face any more -- the render cache took a kept pick path cut short for dead.
+fc_add_gui_test(GuiPickThroughFaceAfterRemoval_tests_run
+                pick-through-face-after-removal.py
+                --timeout 400)
+
 # Entry 207, the hands-on of 2026-10-21: an object in error is revealed in
 # the tree along its object path, not under a row that only groups it.
 fc_add_gui_test(GuiTreeRevealObjectPath_tests_run tree-reveal-object-path.py

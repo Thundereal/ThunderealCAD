@@ -77,6 +77,58 @@ def sheddingStudy(
     return study, speed
 
 
+def gapStudy(doc, gap, cell=0.5):
+    """A channel along x, 40 mm long and 10 high, three cells deep, with a
+    plate 2 mm thick across it at x 18 that leaves a gap that high (mm) at
+    the floor: a steady flow in at the first end and out at the last, the
+    fluid sliding along the channel's two sides."""
+    vector = App.Vector
+    wall, deep, half, length = 2.0, 3.0 * cell, 5.0, 40.0
+    space = Part.makeBox(length, deep, 2 * half, vector(0, 0, -half)).cut(
+        Part.makeBox(2.0, deep + 2, 2 * half, vector(18, -1, -half + gap))
+    )
+    block = doc.addObject("Part::Feature", "Block")
+    block.Shape = Part.makeBox(
+        length, deep + 2 * wall, 2 * half + 2 * wall, vector(0, -wall, -half - wall)
+    ).cut(space)
+    first = doc.addObject("Part::Feature", "First")
+    first.Shape = Part.makeBox(
+        wall, deep + 2 * wall, 2 * half + 2 * wall, vector(-wall, -wall, -half - wall)
+    )
+    last = doc.addObject("Part::Feature", "Last")
+    last.Shape = Part.makeBox(
+        wall, deep + 2 * wall, 2 * half + 2 * wall, vector(length, -wall, -half - wall)
+    )
+
+    def faceAt(obj, x):
+        for i, face in enumerate(obj.Shape.Faces):
+            box = face.BoundBox
+            if abs(box.XMin - x) < 1e-9 and abs(box.XMax - x) < 1e-9:
+                return "Face%d" % (i + 1)
+        raise AssertionError("no face at x %g" % x)
+
+    study = doc.addObject("Fluid::Study", "Study")
+    study.Analysis = "Steady flow"
+    study.Walls = [block, first, last]
+    study.Resolution = cell
+    slid = []
+    for i, face in enumerate(block.Shape.Faces):
+        box = face.BoundBox
+        if (
+            face.Surface.TypeId == "Part::GeomPlane"
+            and box.YLength < 1e-9
+            and -1e-6 < box.YMin < deep + 1e-6
+        ):
+            slid.append("Face%d" % (i + 1))
+    study.Slides = [(block, tuple(slid))]
+    inlet = FluidPlayback.addInlet(study, first, faceAt(first, 0.0), 10.0)
+    inlet.Density = App.Units.Quantity(1000.0, "kg/m^3")
+    inlet.Viscosity = App.Units.Quantity(0.01, "Pa*s")
+    FluidPlayback.addOutlet(study, last, faceAt(last, length))
+    doc.recompute()
+    return study
+
+
 def acrossBehind(frames, place):
     """The fluid's speed across the stream (along z, m/s) at the cell
     nearest a place, mm, at each frame that keeps the fluid inside, and
@@ -134,6 +186,24 @@ class Shedding:
         self.assertIn("too thin for cells of this size", study.Status)
         self.assertIn("Use smaller cells", study.Status)
         self.assertNotIn("reference cell", study.Status)
+
+    def test_a_gap_the_cells_close_is_refused_in_plain_words(self):
+        # a gap one cell high under a plate: no cell is in it, the mesh is
+        # the outlet's side alone, and the solver would fail next with "No
+        # matching patches: (inlet0)"; the run stops at the mesh, saying why
+        study = gapStudy(self.doc, 0.5)
+        study.Backend = self.BACKEND
+        self.assertNotEqual(study.run(), 0)
+        self.assertIn("the mesh has no face of", study.Status)
+        self.assertIn("Inlet", study.Status)
+        self.assertIn("Use smaller cells", study.Status)
+        self.assertNotIn("matching patches", study.Status)
+        App.closeDocument(self.doc.Name)
+        # six cells high, it runs
+        self.doc = App.newDocument("FluidShedding")
+        study = gapStudy(self.doc, 3.0)
+        study.Backend = self.BACKEND
+        self.assertEqual(study.run(), 0, study.Status)
 
     def test_eddies_leave_a_cylinder_in_turn_as_often_as_measured(self):
         import numpy

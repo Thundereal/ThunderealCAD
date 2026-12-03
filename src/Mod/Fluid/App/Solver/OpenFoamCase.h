@@ -210,6 +210,14 @@ FluidExport double lastTimeOf(const std::string& log);
 // nothing of why. false when the log has not both counts.
 FluidExport bool meshLost(const std::string& log, long& kept, long& left);
 
+// The openings the mesh has no face of: of the mesh's boundary file
+// (constant/polyMesh/boundary), the sources of the model's inlets and
+// outlets whose patch is not there or has no face. A gap that cells of
+// this size close cuts the fluid's space in two, the mesher keeps the side
+// its inside point is in, and the solver then fails naming a patch
+// (docs/FluidSimulation.md sec 14.46). None when the file is empty.
+FluidExport std::vector<std::string> openingsLost(const Model& model, const std::string& boundary);
+
 // The fields a steady flow's solver settles by, and the mark each is held
 // to: it stops at the first step whose first initial residual of every
 // field is under its mark (docs/FluidSimulation.md sec 14.17). None of a

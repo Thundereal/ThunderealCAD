@@ -1959,6 +1959,33 @@ TEST(OpenFoamCase, theCellsTheBoxsFacesCutHaveTheirCentresOutside)
     }
 }
 
+TEST(OpenFoamCase, aMeshThatLostAnOpening)
+{
+    Fluid::Solver::Model model;
+    model.inlets.resize(2);
+    model.inlets[0].source = "Inlet";
+    model.inlets[1].source = "Second inlet";
+    model.outlets.resize(1);
+    model.outlets[0].source = "Outlet";
+    const auto patch = [](const std::string& name, int faces) {
+        return "    " + name + "\n    {\n        type            patch;\n        nFaces          "
+            + std::to_string(faces) + ";\n        startFace       3682;\n    }\n";
+    };
+    // every opening has its faces
+    const std::string whole = "4\n(\n" + patch("wall", 194) + patch("inlet0", 40)
+        + patch("inlet1", 12) + patch("outlet0", 40) + ")\n";
+    EXPECT_TRUE(openingsLost(model, whole).empty());
+    // a gap the cells close: the mesh is the outlet's side alone
+    const std::string shut = "2\n(\n" + patch("wall", 194) + patch("outlet0", 40) + ")\n";
+    EXPECT_EQ(openingsLost(model, shut), (std::vector<std::string> {"Inlet", "Second inlet"}));
+    // a patch left with no face is lost as well, and inlet1 is not inlet10
+    const std::string empty = "4\n(\n" + patch("wall", 194) + patch("inlet0", 40)
+        + patch("inlet10", 12) + patch("outlet0", 0) + ")\n";
+    EXPECT_EQ(openingsLost(model, empty), (std::vector<std::string> {"Second inlet", "Outlet"}));
+    // no file read: nothing is said
+    EXPECT_TRUE(openingsLost(model, "").empty());
+}
+
 TEST(OpenFoamCase, aMeshThatLostTheFluid)
 {
     long kept = 0;

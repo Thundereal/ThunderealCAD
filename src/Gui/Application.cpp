@@ -3140,19 +3140,18 @@ void preAppSetup()
                                 "plugin (PreferXcbOnWsl)\n");
         }
         // Any other Wayland session with an X server (Xwayland) beside it:
-        // xcb too. Natively on Wayland the program starts (desktop GL is asked
-        // for by name, and the renderer's warm-up no longer falls back to
-        // Vulkan), but on NVIDIA the 3D view stays black while bgfx's own
-        // frame is right, and Coin and the render cache's GL renderer crash at
-        // the first view (docs/DevEnvironment.md, "Native Wayland"). Through
-        // Xwayland everything works. No preference: an explicit
+        // xcb too, until native Wayland has been looked at as long as xcb
+        // has. Natively it now starts and draws on NVIDIA as on Mesa (desktop
+        // GL asked for by name, the 3D view's widget included, and no Vulkan
+        // fallback in the warm-up); what still differs is listed in
+        // docs/DevEnvironment.md, "Native Wayland". No preference: an explicit
         // QT_QPA_PLATFORM=wayland is the way back to native Wayland, and a
         // session with no X server (no DISPLAY) stays native.
         else if (!underWsl) {
             qputenv("QT_QPA_PLATFORM", "xcb");
             Base::Console().Log("Init: a Wayland session with an X server: using the xcb"
                                 " platform plugin (Xwayland); QT_QPA_PLATFORM=wayland runs"
-                                " natively, where on NVIDIA the 3D view is black\n");
+                                " natively\n");
         }
     }
 #endif

@@ -1921,7 +1921,7 @@ $RUN gdb --args ~/works/sw/fcad/build/conda-relwithdebinfo-801/bin/FreeCADCmd sc
   measured on both plugins, a bare launch gets llvmpipe and the d3d12 driver env
   gets D3D12, with `MESA_D3D12_DEFAULT_ADAPTER_NAME` deciding the adapter
   (unset picks the AMD iGPU; `=NVIDIA` picks the RTX 3070 Ti).
-- **Native Wayland: a known issue, so xcb is the default on a Wayland session.**
+- **Native Wayland, and why xcb is the default on a Wayland session.**
   `preAppSetup()` puts `QT_QPA_PLATFORM=xcb` on any Linux session where
   `WAYLAND_DISPLAY` and `DISPLAY` are both set and `QT_QPA_PLATFORM` is not -- the
   program runs through Xwayland, where everything works. `QT_QPA_PLATFORM=wayland`
@@ -1934,25 +1934,40 @@ $RUN gdb --args ~/works/sw/fcad/build/conda-relwithdebinfo-801/bin/FreeCADCmd sc
     SIGABRT in libvulkan. Now the default format asks for desktop GL by name (4.6
     compatibility, as on xcb) and the GL warm-up has no fallback (branch
     wayland-desktop-gl). Mesa's Wayland default is desktop GL, so this was NVIDIA's.
-  - It starts, but on NVIDIA the 3D view is black: `QOpenGLWidget.grabFramebuffer()`
-    gives 2 colours (black but for a 132x132 white patch at the bottom left) while
-    bgfx's own frame (`saveRenderDump`) shows the scene, NaviCube and gradient. On
-    llvmpipe (no GPU) the same grab is right (318 colours).
-  - Coin and the render cache's own GL renderer do not work on NVIDIA Wayland, even
-    on that desktop GL 4.6 context: Coin warns `cc_glglue_instance(): Error when
-    setting up the GL context` and `OpenGL driver doesn't support z-buffer
-    offsetting`, then SIGSEGV on a null `glClientActiveTexture` in
-    `SoFCVertexCacheP::enableArrays` (`SoFCVertexCache.cpp:3099`). Legacy crashes at
-    the first 3D view, as does an OpenGL ES context (`QT_OPENGL=es2`). `COIN_EGL=1`
-    changes nothing; one glvnd (conda's libGL/libGLX/libEGL/libGLdispatch) is loaded.
-  - On Mesa all of it works natively: on the same box's Intel UHD 630 alone (the
-    NVIDIA device nodes hidden) the context is desktop GL 4.6, the widget's grab
-    shows the scene (322 colours), and Legacy and bgfx - OpenGL with MSAA, PBR,
-    water and volumetrics all draw (GuiBgfxGlMsaaViewDrawn's claims, on Wayland).
-    llvmpipe likewise. Both defects above are NVIDIA's.
+  - Then it started, but on NVIDIA the 3D view was black -- its grabbed framebuffer
+    2 colours, black but for a 132x132 patch, while bgfx's own frame was right --
+    and Coin and the render cache's GL renderer crashed at the first view (SIGSEGV
+    on a null vertex array entry point in `SoFCVertexCacheP::enableArrays`; Coin
+    had warned `Error when setting up the GL context` and `OpenGL driver doesn't
+    support z-buffer offsetting`). One cause for both: the view's GL widget was
+    given a format built from scratch (`QtGLFormat()`), so its renderable type was
+    "default" -- OpenGL ES 3.2 on NVIDIA's EGL, which shared no objects with the
+    desktop GL contexts (the frame never reached it) and which Coin's glue reads as
+    GL 0.0 ("OpenGL ES 3.2" parsed with atoi). Fixed (branch wayland-view-desktop-gl):
+    the widget takes the default format's renderable type when its caller left it
+    unset (QuarterWidget's CustomGLWidget), and the render cache draws nothing,
+    with one error line, on a context without vertex arrays instead of calling a
+    null pointer. On NVIDIA native Wayland the view's context is now desktop GL 4.6
+    compatibility sharing with the rest, the widget shows the scene in bgfx and in
+    Legacy, a render dump, the NaviCube and the overlay panels draw, and
+    `saveImage` works in both.
+  - OpenGL ES asked for (`QT_OPENGL=es2`, NVIDIA): the start goes on, bgfx says it
+    cannot run on ES, and a 3D view draws nothing (Coin has no fixed-function GL
+    there); the render cache says so once per context in the Report view.
+  - On Mesa all of it worked natively before the fixes too: on the same box's Intel
+    UHD 630 alone (the NVIDIA device nodes hidden) the context is desktop GL 4.6,
+    the widget's grab shows the scene (322 colours), and Legacy and bgfx - OpenGL
+    with MSAA, PBR, water and volumetrics all draw; llvmpipe likewise. Mesa's
+    Wayland default is desktop GL, so only NVIDIA met the ES contexts.
+  - What still differs natively (2026-12-03, dell's desktop): Qt reports a device
+    pixel ratio of 1.0 and a 1920x1080 screen where the same desktop gives 1.24
+    and 1549x871 under Xwayland, so the UI is smaller natively. With the custom
+    title bar the window's geometry reads (-3, -30, ...). Not investigated.
   The GUI tests `GuiWaylandDesktopGL` and `GuiWaylandAskedES` run the program
   natively on a private headless GNOME Shell (`# gui-test: wayland`,
-  `scripts/gui-test-wayland.sh`); `GuiWaylandSessionTakesXcb` checks the default.
+  `scripts/gui-test-wayland.sh`) -- they catch the ES contexts only on NVIDIA;
+  `ViewGLFormat_tests_run` checks the view widget's requested format on any box;
+  `GuiWaylandSessionTakesXcb` checks the default.
 
 ### The state a correct box reaches
 

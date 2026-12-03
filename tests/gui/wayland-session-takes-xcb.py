@@ -1,10 +1,9 @@
 # gui-test: wayland-session
 """On a Wayland session with an X server beside it, the program takes xcb.
 
-Natively on Wayland the program now starts (GuiWaylandDesktopGL), but on
-NVIDIA its 3D view stays black and Coin and the render cache's GL renderer
-crash at the first view (docs/DevEnvironment.md, "Native Wayland"). Through
-Xwayland everything works, so Gui::preAppSetup puts QT_QPA_PLATFORM=xcb when
+Natively on Wayland the program starts and draws (GuiWaylandDesktopGL), but
+it has been looked at far less than through Xwayland (docs/DevEnvironment.md,
+"Native Wayland"), so Gui::preAppSetup puts QT_QPA_PLATFORM=xcb when
 WAYLAND_DISPLAY and DISPLAY are both set and QT_QPA_PLATFORM is not -- on any
 Linux session, as it already did under WSL.
 

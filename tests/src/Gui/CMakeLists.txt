@@ -298,6 +298,29 @@ if(TARGET FreeCADGui)
     add_test(NAME OnViewParameter_tests_run
              COMMAND OnViewParameter_tests_run)
 
+    # The GL format a 3D view asks for (QuarterWidget's CustomGLWidget): a
+    # format its caller built from scratch takes the default format's
+    # renderable type. Widgets built and never shown, under the offscreen
+    # platform the test asks for itself: no display and no GPU, so the
+    # format is checked on every box, where the context it leads to (ES on
+    # NVIDIA's Wayland EGL) is seen only there.
+    add_executable(ViewGLFormat_tests_run
+                   ${CMAKE_CURRENT_SOURCE_DIR}/ViewGLFormat.cpp)
+    target_include_directories(ViewGLFormat_tests_run PRIVATE
+        ${CMAKE_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/src
+        ${CMAKE_BINARY_DIR}/src
+        ${Python3_INCLUDE_DIRS}
+        ${XercesC_INCLUDE_DIRS}
+        ${COIN3D_INCLUDE_DIRS}
+        ${Boost_INCLUDE_DIRS})
+    target_link_libraries(ViewGLFormat_tests_run
+                          gtest_main FreeCADGui FreeCADApp FreeCADBase
+                          ${QtCore_LIBRARIES} ${QtWidgets_LIBRARIES}
+                          ${QtOpenGLWidgets_LIBRARIES})
+    add_test(NAME ViewGLFormat_tests_run
+             COMMAND ViewGLFormat_tests_run)
+
     # The expression editor (src/Gui/ExpressionEditorView.h): the text
     # form's parse, and its dump and apply over a live document, the line
     # diff, and the formats the expression highlighter gives. A highlighter

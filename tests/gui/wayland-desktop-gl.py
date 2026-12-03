@@ -1,42 +1,49 @@
 # gui-test: wayland
-"""FreeCAD starts as a native Wayland client: no crash in the renderer's warm-up.
+"""FreeCAD as a native Wayland client: it starts, and its 3D view draws.
 
-On native Wayland, Qt gives a QOpenGLContext of the default format OpenGL ES
-(3.2 on NVIDIA), where X11 gives desktop OpenGL. bgfx's desktop GL backend
-refused that context (no ARB_framebuffer_object) and, with bgfx's fallback
-on, went on to Vulkan with the same Init -- whose platformData.context, the
-EGL context, Vulkan takes for an external VkDevice. The start's warm-up
-crashed there: SIGBUS, SIGSEGV or SIGABRT inside libvulkan, whichever the
-garbage handle met (dell, RTX 3060, GNOME 50, 2026-12-03).
+On native Wayland, Qt gives a context of a format that names no renderable
+type OpenGL ES (3.2 on NVIDIA's EGL), where X11 gives desktop OpenGL. Three
+things went wrong with that on NVIDIA (dell, RTX 3060, GNOME 50, 2026-12-03):
+  - the start: bgfx's desktop GL backend refused the ES context and, with
+    bgfx's fallback on, went on to Vulkan with the same Init, whose
+    platformData.context -- the EGL context -- Vulkan takes for a VkDevice:
+    SIGBUS, SIGSEGV or SIGABRT inside libvulkan in the warm-up. Fixed by the
+    default format asking for desktop GL and the warm-up having no fallback;
+  - the 3D view's widget built its format from scratch, so it was still ES:
+    it shared nothing with the desktop GL contexts, and the renderer's frame
+    never reached it (a black view, 2 colours);
+  - and Coin read its GL version as 0.0 ("OpenGL ES 3.2"), bound no vertex
+    array entry points, and the render cache called a null one at the first
+    draw (Legacy: SIGSEGV). Fixed by the widget taking the default format's
+    renderable type, and by the render cache drawing nothing -- with one
+    line -- on a context without vertex arrays.
 
 Two legs, one script, run by gui-test.sh on a private headless GNOME Shell:
 
   - by default: the session's GL context is desktop OpenGL; a 3D view of a
     box has bgfx - OpenGL as its backend (the render dump's sidecar says
-    so), and the renderer's own frame shows the box.
+    so) and the renderer's frame shows the box; the view's own context is
+    desktop GL sharing with the rest, and the widget itself shows the box
+    (its framebuffer against the same view without it), in bgfx - OpenGL and
+    in Legacy.
   - with QT_OPENGL=es2 in the environment (an explicit ask for OpenGL ES,
     which FreeCAD leaves alone): the context is OpenGL ES, the start gets
-    past the warm-up, and the log says why bgfx was not used. No 3D view is
-    opened in this leg: with an ES context the render cache's own GL
-    renderer cannot draw either (below). Where the platform's Wayland
-    default is desktop GL anyway -- Mesa, llvmpipe included -- there is no
-    ES context to show and the leg says SKIP.
+    past the warm-up and the log says why bgfx was not used; a Legacy 3D
+    view opens without a crash and the log says why it draws nothing. Where
+    the platform's Wayland default is desktop GL anyway -- Mesa, llvmpipe
+    included -- there is no ES context to show and the leg says SKIP.
 
 Without a GPU the compositor runs on llvmpipe (mutter's surfaceless
-renderer) and the default leg runs there too. The crash itself was NVIDIA's:
-Mesa's Wayland default is desktop GL, so there the warm-up never met an ES
-context.
+renderer) and the default leg runs there too, but passes before the fixes
+as well: Mesa's Wayland default is desktop GL, so only an NVIDIA box sees
+the ES contexts. ViewGLFormat_tests_run checks the widget's requested format
+on any box.
 
-Before the fix neither leg gets this far: FreeCAD dies in the warm-up, the
-result has no DONE. Off Wayland (Windows, a run not under the launcher's
-compositor) the test says SKIP.
-
-Not claimed, and written as NOTE lines for the record: what the 3D widget
-itself shows on Wayland. Its grabbed framebuffer is black but for one patch
-while the renderer's frame is right; Coin warns of a GL context it cannot
-read, and the render cache's GL renderer (Legacy, or an ES context) crashes
-in SoFCVertexCache::enableArrays on a null glClientActiveTexture. Those are
-defects of their own, outside this fix.
+Before the fixes: the start crashes in the warm-up (no DONE); with only the
+start fixed, the view's context is "OpenGL ES 3.2, sharing False", the
+widget's grab 2 colours, and Legacy crashes; the ES leg crashes at its
+Legacy view until the render cache's guard. Off Wayland (Windows, a run not
+under the launcher's compositor) the test says SKIP.
 """
 import glob
 import json
@@ -54,6 +61,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 VIEW = "User parameter:BaseApp/Preferences/View"
 ES_ASKED = os.environ.get("QT_OPENGL", "").lower() == "es2"
 ES_LINE = "the GL context is OpenGL ES, which this renderer's GL backend cannot run on"
+NO_ARRAYS = "has no vertex arrays; the render cache draws nothing on it"
 state = {"done": False}
 
 
@@ -116,6 +124,20 @@ def es_leg():
     check("the start got past the renderer's warm-up", True)
     check("the log says why bgfx was not used", ES_LINE in run_log(),
           "looked for: " + ES_LINE)
+    # A 3D view through Coin's own renderer on that ES context: the render
+    # cache finds no vertex arrays there and draws nothing -- and says so --
+    # where it called a null entry point (SIGSEGV)
+    FreeCAD.ParamGet(VIEW).GetGroup("Render").SetString("Type", "Legacy")
+    doc = FreeCAD.newDocument("WaylandES")
+    doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    settle(2.0)
+    FreeCADGui.ActiveDocument.ActiveView.fitAll()
+    settle(1.0)
+    check("a Legacy 3D view on the ES context draws without a crash", True)
+    check("the log says why nothing is drawn", NO_ARRAYS in run_log(),
+          "looked for: " + NO_ARRAYS)
+    FreeCAD.closeDocument(doc.Name)
 
 
 def default_leg():
@@ -160,15 +182,69 @@ def default_leg():
     box.Visibility = True
     settle(0.5)
 
+    gl = view_widget()
+    ctx = gl.context() if gl else None
+    shared = QtGui.QOpenGLContext.globalShareContext()
+    check("the 3D view's own context is desktop GL and shares with the rest",
+          ctx is not None and not ctx.isOpenGLES()
+          and QtGui.QOpenGLContext.areSharing(ctx, shared),
+          context_desc(ctx))
+    # what the window shows: the widget's own framebuffer, the box against
+    # the same view without it
+    check("the 3D view widget shows the box (bgfx - OpenGL)",
+          widget_shows(gl, box, "grab") > 5.0)
+    FreeCAD.closeDocument(doc.Name)
+    settle(0.5)
+
+    # Coin's own renderer, through the render cache, in the same kind of view
+    prefs.GetGroup("Render").SetString("Type", "Legacy")
+    doc = FreeCAD.newDocument("WaylandLegacy")
+    box = doc.addObject("Part::Box", "Box")
+    box.Length = box.Width = box.Height = 10
+    doc.recompute()
+    settle(1.0)
+    view = FreeCADGui.ActiveDocument.ActiveView
+    view.viewIsometric()
+    view.fitAll()
+    settle(2.0)
+    check("the 3D view widget shows the box (Legacy)",
+          widget_shows(view_widget(), box, "legacy") > 5.0)
+    FreeCAD.closeDocument(doc.Name)
+    prefs.GetGroup("Render").SetString("Type", "bgfx - OpenGL")
+
+
+def view_widget():
     mdi = [w for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QWidget)
            if w.metaObject().className() == "Gui::View3DInventor" and w.isVisible()]
     gl = mdi[-1].findChildren(QtOpenGLWidgets.QOpenGLWidget) if mdi else []
-    if gl:
-        img = gl[0].grabFramebuffer()
-        img.save(os.path.join(OUT, "grab.png"))
-        note("NOTE the widget's grabbed framebuffer (not claimed): %d colours,"
-             " %.1f%% unlike the corner" % colours(img))
-    FreeCAD.closeDocument(doc.Name)
+    return gl[0] if gl else None
+
+
+def context_desc(ctx):
+    if ctx is None:
+        return "no context"
+    f = ctx.format()
+    return "%s %d.%d, sharing %s" % (
+        "OpenGL ES" if ctx.isOpenGLES() else "OpenGL", f.majorVersion(), f.minorVersion(),
+        QtGui.QOpenGLContext.areSharing(ctx, QtGui.QOpenGLContext.globalShareContext()))
+
+
+def widget_shows(gl, box, tag):
+    """percent of samples where the widget's framebuffer with the box differs from without"""
+    if gl is None:
+        return 0.0
+    with_box = gl.grabFramebuffer()
+    with_box.save(os.path.join(OUT, tag + ".png"))
+    box.Visibility = False
+    settle(1.0)
+    without = gl.grabFramebuffer()
+    without.save(os.path.join(OUT, tag + "-empty.png"))
+    box.Visibility = True
+    settle(0.5)
+    share = differ(with_box, without)
+    note("NOTE %s: %d colours, %.1f%% of the samples differ from the view without the box"
+         % (tag, colours(with_box)[0], share))
+    return share
 
 
 def run():

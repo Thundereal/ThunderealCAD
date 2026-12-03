@@ -224,6 +224,7 @@ void Gui::SoFCDB::init()
     SoFCFaceSet                     ::initClass();
     SoFCSelectionRoot               ::initClass();
     SoFCPathAnnotation              ::initClass();
+    SoFCDatumPointMark              ::initClass();
     SoFCDetail                      ::initClass();
     SoFCFaceDetail                  ::initClass();
     SoFCLineDetail                  ::initClass();
@@ -326,6 +327,7 @@ void Gui::SoFCDB::finish()
     SoFCSeparator                   ::finish();
     SoFCSelectionRoot               ::finish();
     SoFCPathAnnotation              ::finish();
+    SoFCDatumPointMark              ::finish();
     SoFCRenderCache                 ::cleanup();
     SoFCVertexCache                 ::cleanup();
     

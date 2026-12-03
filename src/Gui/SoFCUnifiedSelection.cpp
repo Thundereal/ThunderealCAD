@@ -91,7 +91,6 @@
 #include <Inventor/SoRenderManager.h>
 #include <Inventor/SbViewVolume.h>
 #include <Inventor/nodes/SoCamera.h>
-#include <Inventor/nodes/SoSphere.h>
 
 #include <QApplication>
 #include <QPointer>
@@ -709,10 +708,17 @@ void SoFCUnifiedSelection::setYieldsToVertex(const SoNode *node, bool enable)
 bool SoFCUnifiedSelection::yieldsToVertex(const SoPickedPoint *pp)
 {
     const auto &nodes = vertexYielders();
-    if (!pp || nodes.empty() || getPriority(pp) != 2)
+    if (!pp || nodes.empty())
         return false;
     auto full = static_cast<const SoFullPath*>(pp->getPath());
-    if (!full)
+    if (!full || !full->getLength())
+        return false;
+    // a datum's line, and a datum point's mark: a vertex to the pick since
+    // it has the pick radius, it took the corner of a box on its origin
+    // from the box (GuiPickVertexOverDatum)
+    int prio = getPriority(pp);
+    if (prio != 2 && !(prio == 3
+                && full->getTail()->isOfType(SoFCDatumPointMark::getClassTypeId())))
         return false;
     for (int i = 0, c = full->getLength(); i < c; ++i) {
         if (nodes.count(full->getNode(i)))
@@ -1275,10 +1281,9 @@ SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
     // again. So a pick that has ended on a face asks the nodes drawn that
     // way by themselves: an edge or a vertex of theirs takes the pick from
     // the face, and so does a datum point (an origin's point, a datum point
-    // of Part) with the pointer on its mark. That one is no vertex to the
-    // pick: it is drawn as a small sphere, hit by the ray itself and not
-    // within a radius of it, and its hit carries no detail. It ranks as a
-    // vertex here, before a line. From a face only -- between such a line
+    // of Part) within the pick radius of the pointer: its mark answers the
+    // pick as a vertex does (SoFCDatumPointMark), and ranks as one here,
+    // before a line. From a face only -- between such a line
     // and another edge or vertex the nearer has it, as between any two, and
     // that the passes above have already settled.
     //
@@ -1348,14 +1353,9 @@ SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
     // object in edit): then the next by the same rule is, not nothing. No
     // test reaches that: an unselectable object's lines are not offered here.
     //
-    // A datum point's sphere is told by its node: a hit without a detail
-    // may as well be a label's box, which is not picked through a face.
+    // A datum point is a vertex here by its hit (SoFCDatumPointMark).
     auto priority = [](const SoPickedPoint *pp) {
-        int prio = SoFCUnifiedSelection::getPriority(pp);
-        if (prio == 0 && !pp->getDetail() && pp->getPath()
-                && pp->getPath()->getTail()->isOfType(SoSphere::getClassTypeId()))
-            prio = 3;
-        return prio;
+        return SoFCUnifiedSelection::getPriority(pp);
     };
     std::vector<std::pair<int, float>> lines; // index, pixels off the pointer
     for (int i = 0, count = hits.getLength(); i < count; ++i) {
@@ -4643,6 +4643,44 @@ void FCDepthFunc::set(int32_t f) {
     if(!dtest && !glIsEnabled(GL_DEPTH_TEST)) {
         dtest = true;
         glEnable(GL_DEPTH_TEST);
+    }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+
+SO_NODE_SOURCE(SoFCDatumPointMark)
+
+SoFCDatumPointMark::SoFCDatumPointMark()
+{
+    SO_NODE_CONSTRUCTOR(SoFCDatumPointMark);
+}
+
+SoFCDatumPointMark::~SoFCDatumPointMark() = default;
+
+void SoFCDatumPointMark::finish()
+{
+    atexit_cleanup();
+}
+
+void SoFCDatumPointMark::initClass()
+{
+    SO_NODE_INIT_CLASS(SoFCDatumPointMark,SoSphere,"Sphere");
+}
+
+void SoFCDatumPointMark::rayPick(SoRayPickAction *action)
+{
+    if (!shouldRayPick(action))
+        return;
+    // as a point set's vertex: within the action's radius of the ray
+    action->setObjectSpace();
+    const SbVec3f centre(0.0F, 0.0F, 0.0F);
+    if (!action->intersect(centre))
+        return;
+    SoPickedPoint *pp = action->addIntersection(centre);
+    if (pp) {
+        auto detail = new SoPointDetail;
+        detail->setCoordinateIndex(0);
+        pp->setDetail(detail, this);
     }
 }
 

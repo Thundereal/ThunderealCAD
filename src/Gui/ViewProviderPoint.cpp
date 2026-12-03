@@ -31,13 +31,13 @@
 # include <Inventor/nodes/SoPickStyle.h>
 # include <Inventor/nodes/SoSeparator.h>
 # include <Inventor/nodes/SoSwitch.h>
-# include <Inventor/nodes/SoSphere.h>
 # include <Inventor/nodes/SoTranslation.h>
 #endif
 
 #include <App/Application.h>
 
 #include "ViewProviderPoint.h"
+#include "SoFCUnifiedSelection.h"
 #include "ViewProviderCoordinateSystem.h"
 
 
@@ -72,7 +72,8 @@ void ViewProviderPoint::attach ( App::DocumentObject *obj ) {
     static const double radius = App::GetApplication()
             .GetParameterGroupByPath ("User parameter:BaseApp/Preferences/View")
             ->GetFloat ("DatumPointSize", Gui::ViewParams::defaultDatumPointSize());
-    auto sphere = new SoSphere ();
+    // (picked as a vertex, within the pick radius: SoFCDatumPointMark)
+    auto sphere = new SoFCDatumPointMark ();
     sphere->radius.setValue ( static_cast<float>(radius) );
     sep->addChild ( sphere );
 

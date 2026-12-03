@@ -1167,6 +1167,26 @@ Solver::Model Study::buildModel() const
                 }
                 one.faces.push_back(face.getShape());
             }
+            // A face two heated walls name would be the first's, and the
+            // other's temperature or heat left out without a word
+            for (const auto& other : heated) {
+                if (other.part != owner) {
+                    continue;
+                }
+                const auto& mine = warm->Faces.getSubValues();
+                const auto& theirs = other.source->Faces.getSubValues();
+                const bool shared = one.faces.empty() || other.faces.empty()
+                    || std::ranges::any_of(mine, [&](const std::string& sub) {
+                           return !sub.empty() && std::ranges::count(theirs, sub) > 0;
+                       });
+                if (shared) {
+                    FC_THROWM(Base::ValueError,
+                              warm->getFullLabel()
+                                  << " and " << other.source->getFullLabel()
+                                  << " heat the same face of " << owner->getFullLabel()
+                                  << ": a face is heated one way");
+                }
+            }
             heated.push_back(one);
         }
         else if (auto* given = freecad_cast<FreeStream*>(child)) {

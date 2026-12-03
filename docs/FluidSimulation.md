@@ -4985,3 +4985,23 @@ that nothing moves); the fourth was written after. After: TestPlayback
 52 pass. The panel's hiding once
 has no test of its own; the manual's script shows it.
 
+### 14.49 A face heated twice is refused (2026-12-03)
+
+Each piece of a wall's face went to the first heated wall it was found
+on (a moving wall's face likewise took the first heated wall's heat),
+so of two heated walls naming one face the second's temperature or
+heat was left out of the case without a word -- the same kind of
+silence as two fluids for one space (sec 14.45).
+
+`Study::buildModel` now refuses it when the heated walls are gathered:
+two of the same part that both name a face by the same name, or of
+which either names no face (all of the part), with "A and B heat the
+same face of P: a face is heated one way". Faces are compared by their
+names on the part, so two parts whose faces lie on each other are not
+seen; nor is a face named through a link and directly.
+
+Tests: `TestStudy.TestHeat.test_a_face_heated_twice_is_refused` (the
+same faces twice; all of the part and its faces; one shared face).
+Before, against the old code: it fails (1 of TestHeat's 3). After:
+TestHeat 3 pass.
+

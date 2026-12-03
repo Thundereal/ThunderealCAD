@@ -5047,3 +5047,78 @@ the old code: the Python test fails (the run ends with code 0); the C++
 test does not link there (no `meshVolume`). After: Fluid_tests_run 90,
 the Python test passes.
 
+### 14.51 A flow through time with its eddies modelled (2026-12-03)
+
+Through time a study ran laminar whatever its `Turbulence` said, and
+the case writer refused the model if it was asked otherwise. Now the
+choice counts for a Flow in time as for a steady flow: `pimpleFoam`
+with `RASModel kOmegaSST`, the walls by the same wall functions, k and
+omega starting and coming in as the steady flow has them.
+
+- `Study::buildModel`: the model's turbulence is the study's for both
+  analyses of a fluid that fills its space. A document whose study was
+  set turbulent and then to Flow in time ran laminar before and runs
+  turbulent now (its signature changes: its kept results are stale).
+- The case: the through-time schemes with `div(phi,k)` and
+  `div(phi,omega)` upwind and `wallDist`; a solver for k and omega and
+  their Final forms (smoothSolver, 1e-8, relTol 0); the yPlus function
+  object at the run's end as in the steady case.
+- The backend reads the wall units at the end of a run through time
+  too; `FluidPlayback.flowDoubts` says of a turbulent run through time
+  what it says of a steady one (a laminar run through time is still not
+  asked: it has its own eddies as far as its cells show them).
+- The panel shows Flow and Layers at the walls for a Flow in time.
+- Refused still: with the fluid's heat followed, and with a turning
+  region ("... is not run yet with the fluid's heat followed, nor with
+  a turning region"); and, as before, with no inlet.
+
+Measured.
+
+The turbulent pipe of sec 14.6 (Reynolds 30000, 300 mm, 1 mm cells)
+from rest: its friction over Haaland's is 0.9836 from 0.125 s on to
+0.5 s (90 s of running); the steady flow's is 0.9837 (9 s). Wall units
+24.8 to 80.2, mean 53.1, both.
+
+The step of sec 14.9 with 60 mm before it and 150 behind, 20 wide,
+Reynolds 30000 by Armaly's measure, 1 mm cells (31179), where the flow
+at the floor turns forwards along the middle, in step heights:
+
+| run | turns forwards at |
+|---|---|
+| steady (settled at step 1931) | 3.00 |
+| steady, run on to step 8000 with no stop | 2.99 |
+| through time, largest Courant number 1 | 2.55 from 0.65 s to 1 s |
+| the same, Courant number 0.25, from 0.4 s on | 2.33 at 0.7 s |
+| the same, three passes a step with k and omega in each | 2.55 |
+| the same, `ddtCorr no` | 2.62, 2.77, 2.68 at 0.5, 0.6, 0.7 s |
+
+So the flow through time settles 15% short of the steady one, more so
+with a smaller step, and going over the step more often changes
+nothing. The same step in layers at Reynolds 400:
+
+| cells | steady | through time |
+|---|---|---|
+| 1 mm | 5.97 | 5.69 (from 12 s to 20 s) |
+| 0.5 mm | 8.04 | 8.04 (at 12 s, 8.03 at 10.8 s) |
+
+It is there with no eddies modelled, and gone on cells half the size:
+what the flow through time settles to depends on the time step where
+the cells are too coarse for the flow (five to the step's height
+here), not on the eddies' model. The turbulent pair on 0.5 mm cells
+was not run (its first cells would be some 25 wall units from the
+wall, under the wall model's range). Nothing warns of this; the
+manual's page says it.
+
+Not done: heat or a turning region with it; a closed tank (no inlet to
+size the eddies); the steps' size is not the user's to set.
+
+Tests: `OpenFoamCase.filesOfAFlowThroughTime` (the case's files with
+the eddies modelled, where it asked for a refusal before);
+`TestOpenFoamPipe.test_through_time_a_turbulent_pipe_comes_to_the_steady_one`
+(0.2 s, within 3% of Haaland's and still to a thousandth over its last
+tenth; 43 s); `TestFlowDoubts.test_through_time_the_eddies_modelled_are_asked_the_same`.
+Before: none of the three was run against the old code; by reading it
+the first two fail there (the case is refused) and the third too
+(nothing was said of a run through time). After: Fluid_tests_run 90,
+TestPlayback 53, the pipe test passes.
+

@@ -1381,6 +1381,8 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
 
     made.steps.push_back({"blockMesh", "blockMesh"});
     made.steps.push_back({"snappyHexMesh", "snappyHexMesh -overwrite"});
+    // for the volume the cells fill (meshShare)
+    made.steps.push_back({"checkMesh", "checkMesh -noTopology"});
     if (sliding) {
         // The zone's cells turn about the region's axis, whole, and the
         // walls' faces on them with them. The region's round face is two
@@ -2107,6 +2109,16 @@ bool Fluid::Solver::OpenFoam::meshLost(const std::string& log, long& kept, long&
     kept = std::strtol(log.c_str() + first + keeping.size(), nullptr, 10);
     left = std::strtol(log.c_str() + last + cells.size(), nullptr, 10);
     return kept > 0 && left * 10 < kept;
+}
+
+double Fluid::Solver::OpenFoam::meshVolume(const std::string& log)
+{
+    const std::string key = "Total volume = ";
+    const auto at = log.find(key);
+    if (at == std::string::npos) {
+        return 0.0;
+    }
+    return std::strtod(log.c_str() + at + key.size(), nullptr);
 }
 
 std::vector<std::string> Fluid::Solver::OpenFoam::openingsLost(const Model& model,

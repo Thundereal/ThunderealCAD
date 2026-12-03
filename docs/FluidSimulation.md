@@ -4882,7 +4882,8 @@ Not done: a warning for a passage that few cells cross -- it needs the
 mesh looked at for cells with walls on two opposite sides, which
 nothing does yet. A gap closed between two parts of the space neither
 of which has an opening (a dead pocket) is not found by this: the
-pocket is dropped and the rest runs.
+pocket is dropped and the rest runs. (Since sec 14.50 a pocket of a
+twentieth of the space or more is refused.)
 
 Tests: `OpenFoamCase.aMeshThatLostAnOpening`,
 `TestOpenFoamShedding.test_a_gap_the_cells_close_is_refused_in_plain_words`
@@ -5004,4 +5005,45 @@ Tests: `TestStudy.TestHeat.test_a_face_heated_twice_is_refused` (the
 same faces twice; all of the part and its faces; one shared face).
 Before, against the old code: it fails (1 of TestHeat's 3). After:
 TestHeat 3 pass.
+
+### 14.50 A pocket the cells cut off: refused at the mesh (2026-12-03)
+
+The gap of sec 14.46 closed with no opening behind it: a part of the
+fluid's space joined to the rest by a slot under two cells wide has no
+cell reachable from the rest, the mesher leaves it out, and the run
+went on as if it were no part of the space -- no word of it, and no
+flow, heat or pressure in it.
+
+After snappyHexMesh a steady or through-time case now runs
+`checkMesh -noTopology` (a step of its own, log.checkMesh), whose
+"Total volume" is the volume the cells fill, and the backend holds it
+against the volume of the model's own surface of the space
+(`volumeOf(model.domain)`). Under 95% the run stops: "the cells fill
+N% of the fluid's space: cells of this size close the way to a part of
+it -- somewhere a gap is under two of them across -- and that part is
+left out. Use smaller cells. The case is kept in ...".
+
+Where 95% comes from. A whole mesh does not fill the space exactly:
+round walls are met by cells' flat faces. Over the 40 meshes the
+`FluidTests.TestOpenFoam` module makes, the cells fill between 98.72%
+(the pipe) and 100.002% of the space. A twentieth is some four times
+the most seen missing there; a much coarser round space than any of
+those could come near it, which is why it is not tighter.
+
+Measured: the channel of sec 14.46 with a pocket 10 mm by 5 walled off
+under its roof, open by a slot in its floor, 0.5 mm cells. Slot 0.25 mm
+wide: the cells fill 86.2% (the pocket is 13.8% of the space) -- before
+this the run ended with code 0, now it is refused. Slot 2 mm wide: it
+runs. checkMesh took 0.11 s on a mesh of 28040 cells.
+
+Not done: a pocket under a twentieth of the space is not noticed; the
+part left out is not named or shown; a free-surface study is not
+checked.
+
+Tests: `OpenFoamCase.theVolumeTheCellsFill` (the log's line read);
+`TestOpenFoamShedding.test_a_pocket_the_cells_cut_off_is_refused_in_plain_words`;
+three C++ tests of the cases' steps count one more. Before, against
+the old code: the Python test fails (the run ends with code 0); the C++
+test does not link there (no `meshVolume`). After: Fluid_tests_run 90,
+the Python test passes.
 

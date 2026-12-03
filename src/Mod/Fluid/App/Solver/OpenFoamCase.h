@@ -210,6 +210,9 @@ FluidExport double lastTimeOf(const std::string& log);
 // nothing of why. false when the log has not both counts.
 FluidExport bool meshLost(const std::string& log, long& kept, long& left);
 
+// The volume checkMesh's log says the cells fill, m^3; 0 when it says none.
+FluidExport double meshVolume(const std::string& log);
+
 // The openings the mesh has no face of: of the mesh's boundary file
 // (constant/polyMesh/boundary), the sources of the model's inlets and
 // outlets whose patch is not there or has no face. A gap that cells of

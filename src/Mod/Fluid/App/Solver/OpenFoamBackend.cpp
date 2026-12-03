@@ -496,6 +496,25 @@ public:
                     return Status::Failed;
                 }
             }
+            if (step.name == "checkMesh" && steady()) {
+                // A part of the space the cells cut off from the rest is
+                // left out of the mesh and the run goes on without it. The
+                // cells of a whole mesh fill the space to its curved
+                // walls' flat pieces: 98.7% of it at the least over the
+                // tests' cases (docs/FluidSimulation.md sec 14.50)
+                const double cells = OpenFoam::meshVolume(readFile(folder / "log.checkMesh"));
+                const double space = volumeOf(model.domain);
+                if (cells > 0.0 && space > 0.0 && cells < 0.95 * space) {
+                    keep = true;
+                    why = "the cells fill "
+                        + std::to_string(static_cast<int>(std::lround(100.0 * cells / space)))
+                        + "% of the fluid's space: cells of this size close the way to a "
+                          "part of it -- somewhere a gap is under two of them across -- and "
+                          "that part is left out. Use smaller cells. The case is kept in "
+                        + folder.string() + ".";
+                    return Status::Failed;
+                }
+            }
             if (step.solver) {
                 emit(sink, true);
             }

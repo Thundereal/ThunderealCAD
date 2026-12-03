@@ -343,10 +343,30 @@ def gone():
     d.recompute()
     d.commitTransaction()
     pump(80)
-    pre, sel, pos = pick(at)
+    # A point made at this place of the test is, in about one run of five on
+    # Linux, not picked through the face at all -- not at once and not in 20
+    # tries, with this fix and on the code before it alike (2026-12-04). In
+    # such a run nothing captures the new point's path for the pick through
+    # a face; why is not known, and it is another defect than the one
+    # claimed here. So the point is asked up to 20 times, a tenth of a second
+    # apart, how often is written every run, and its claims SKIP when it is
+    # never picked. The day that defect is fixed the SKIP is to become a
+    # claim: a point just made is picked through the face.
+    first = None
+    for tries in range(1, 21):
+        pre, sel, pos = pick(at)
+        if first is None:
+            first = "pre %s, sel %s" % (pre, sel)
+        if both(pre, sel, "PartPoint"):
+            break
+        pump(10)
+    note("INFO a datum point of Part just made behind the face: picked through it at try %d of "
+         "20; the first answer was %s" % (tries, first))
     if not both(pre, sel, "PartPoint"):
-        note("SKIP a datum point of Part deleted and brought back | it is not picked through "
-             "the face to begin with (pre %s, sel %s at %s)" % (pre, sel, pos))
+        note("SKIP a datum point of Part deleted and brought back | the point just made is not "
+             "picked through the face in 20 tries (pre %s, sel %s at %s): another defect than "
+             "the one claimed here, on the code before this fix too, about one run in five on "
+             "Linux, being traced" % (pre, sel, pos))
         return
     face = lambda pre, sel: (".Box.Face" in pre and len(sel) == 1 and "Face" in sel[0]
                              and ".Box." in sel[0])

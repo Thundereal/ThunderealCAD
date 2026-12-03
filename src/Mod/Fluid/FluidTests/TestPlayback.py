@@ -6,6 +6,7 @@
 import unittest
 
 import FreeCAD as App
+import Part
 
 import FluidPlayback
 from FluidTests.TestStudy import FluidCase, G
@@ -1012,3 +1013,86 @@ class TestFrameView(unittest.TestCase):
         self.assertEqual(view.mist.numPoints.getValue(), 0)
         self.assertEqual(view.faces.coordIndex.getNum(), 8)
         view.remove()
+
+
+class TestTurnedParts(unittest.TestCase):
+    """The walls in a turning region, turned in the view with a run through
+    time (docs/FluidSimulation.md sec 14.48): the paddle of Stirrer.py at 60
+    revolutions a minute about y."""
+
+    class Kept:
+        """What MovedParts reads of the kept frames."""
+
+        def __init__(self, study, steady):
+            self.study = study
+            self.valid = True
+            self.steady = steady
+            self.times = [0.0, 0.25, 0.5]
+            self.bodies = []
+
+        def __len__(self):
+            return len(self.times)
+
+        def motions(self, index):
+            return []
+
+    def setUp(self):
+        from FluidTests.Stirrer import stirrerStudy
+
+        self.doc = App.newDocument("FluidTurnedParts")
+        self.study = stirrerStudy(self.doc, "OpenFOAM")[0]
+        self.tank = self.doc.getObject("Tank")
+        self.paddle = self.doc.getObject("Paddle")
+
+    def tearDown(self):
+        App.closeDocument(self.doc.Name)
+
+    def tip(self):
+        return self.paddle.Placement.multVec(App.Vector(6, 0, 0))
+
+    def test_through_time_the_paddle_turns_and_is_put_back(self):
+        self.study.Analysis = "Flow in time"
+        self.doc.recompute()
+        moved = FluidPlayback.MovedParts(self.Kept(self.study, False))
+        # a quarter of a turn, right-handed about y: x goes to -z
+        moved.show(1)
+        self.assertLess((self.tip() - App.Vector(0, 0, -6)).Length, 1e-9)
+        self.assertEqual(self.tank.Placement, App.Placement())
+        # from where it stood, not from where the last frame put it
+        moved.show(2)
+        self.assertLess((self.tip() - App.Vector(-6, 0, 0)).Length, 1e-9)
+        moved.show(0)
+        self.assertLess((self.tip() - App.Vector(6, 0, 0)).Length, 1e-9)
+        moved.show(1)
+        moved.restore()
+        self.assertEqual(self.paddle.Placement, App.Placement())
+        self.assertFalse(self.doc.getObject("Swept").Placement != App.Placement())
+
+    def test_a_settled_flow_is_of_one_moment(self):
+        # the flow at one moment of the turn: nothing turns in the picture
+        moved = FluidPlayback.MovedParts(self.Kept(self.study, True))
+        moved.show(1)
+        self.assertEqual(self.paddle.Placement, App.Placement())
+
+    def test_what_reaches_past_the_region_stands(self):
+        # a paddle longer than the region is wide is no part of it
+        self.study.Analysis = "Flow in time"
+        self.doc.getObject("Swept").Shape = Part.makeCylinder(
+            4.0, 1.5, App.Vector(0, 0, 0), App.Vector(0, 1, 0)
+        )
+        self.doc.recompute()
+        moved = FluidPlayback.MovedParts(self.Kept(self.study, False))
+        moved.show(1)
+        self.assertEqual(self.paddle.Placement, App.Placement())
+
+    def test_a_shaft_out_of_the_regions_end_turns_with_its_blades(self):
+        self.study.Analysis = "Flow in time"
+        self.paddle.Shape = self.paddle.Shape.fuse(
+            Part.makeCylinder(0.5, 5.0, App.Vector(0, 0, 0), App.Vector(0, 1, 0))
+        )
+        moved = FluidPlayback.MovedParts(self.Kept(self.study, False))
+        moved.show(1)
+        self.assertLess((self.tip() - App.Vector(0, 0, -6)).Length, 1e-9)
+        moved.restore()
+        self.assertEqual(self.paddle.Placement, App.Placement())
+

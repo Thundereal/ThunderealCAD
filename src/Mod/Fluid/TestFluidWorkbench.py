@@ -48,6 +48,7 @@ from FluidTests.TestPlayback import (
     TestCutArrows,
     TestFrames,
     TestMovedParts,
+    TestTurnedParts,
     TestSetUp,
     TestFrameView,
 )
@@ -96,3 +97,4 @@ True if TestOpenFoamCylinder else False
 True if TestOpenFoamSphere else False
 True if TestColors else False
 True if TestSteadyDoubts else False
+True if TestTurnedParts else False

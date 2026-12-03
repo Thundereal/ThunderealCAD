@@ -1698,6 +1698,26 @@ def openingName(face):
     return face
 
 
+def takeFluid(study, made):
+    """Of a study whose fluid fills its space: the density and viscosity
+    of what already says them there (an inlet, a free stream, a moving
+    wall, a turning region) given to the one just made, since one fluid
+    fills the space and a study naming two is refused
+    (docs/FluidSimulation.md sec 14.45)."""
+    if study.Analysis == "Free surface":
+        return
+    for other in study.Group:
+        if other.TypeId in (
+            "Fluid::Inlet",
+            "Fluid::FreeStream",
+            "Fluid::MovingWall",
+            "Fluid::TurningRegion",
+        ):
+            made.Density = other.Density
+            made.Viscosity = other.Viscosity
+            return
+
+
 def addInlet(study, part, face, speed=None, flowRate=None, pressure=None):
     """The face (by its name, 'Face2') of the part as one the fluid comes
     in through, out of the part's solid -- or, of a fluid that fills its
@@ -1720,6 +1740,7 @@ def addInlet(study, part, face, speed=None, flowRate=None, pressure=None):
         inlet.Pressure = App.Units.Quantity(pressure, "Pa")
     else:
         inlet.Velocity = App.Units.Quantity(speed, "mm/s")
+    takeFluid(study, inlet)
     study.Group = study.Group + [inlet]
     return inlet
 
@@ -1754,6 +1775,7 @@ def addFreeStream(study, speed, direction=None, flat="No"):
         stream.Across = 20.0
     if study.Analysis == "Free surface":
         study.Analysis = "Steady flow"
+    takeFluid(study, stream)
     study.Group = study.Group + [stream]
     return stream
 
@@ -1770,6 +1792,7 @@ def addMovingWall(study, part, face, speed, direction=None):
     if direction is None:
         direction = alongFace(part.getSubObject(face))
     wall.Direction = direction
+    takeFluid(study, wall)
     study.Group = study.Group + [wall]
     return wall
 
@@ -1791,6 +1814,7 @@ def addTurningWall(study, part, face, revolutions, axis=None, centre=None):
         centre = ownCentre if centre is None else centre
     wall.Axis = axis
     wall.Centre = centre
+    takeFluid(study, wall)
     study.Group = study.Group + [wall]
     return wall
 
@@ -1806,6 +1830,7 @@ def addTurningRegion(study, part, revolutions):
     region.Label = translate("Fluid", "Turning region {}").format(part.Label)
     region.Region = part
     region.Revolutions = revolutions
+    takeFluid(study, region)
     study.Group = study.Group + [region]
     return region
 

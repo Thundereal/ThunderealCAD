@@ -897,6 +897,31 @@ Solver::Model Study::buildModel() const
     double streamThickness = 0.0;  // of a flat one: the walls' along that axis, mm
     // one fluid filling the space inside the walls: settled, or through time
     const bool steady = Analysis.getValue() != 0;
+    // What fills its space is one fluid, said by each inlet, stream, moving
+    // wall and turning region: the first's is the case's (liquidOf), so
+    // another's that differs would be left out without a word
+    const App::DocumentObject* fluidBy = nullptr;
+    Solver::Material fluidGiven;
+    const auto oneFluid = [&](const App::DocumentObject* by, const Solver::Material& given) {
+        if (!steady) {
+            return;
+        }
+        if (!fluidBy) {
+            fluidBy = by;
+            fluidGiven = given;
+            return;
+        }
+        const auto differs = [](double one, double other) {
+            return std::fabs(one - other) > 1.0e-9 * std::max(std::fabs(one), std::fabs(other));
+        };
+        if (differs(given.density, fluidGiven.density)
+            || differs(given.viscosity, fluidGiven.viscosity)) {
+            FC_THROWM(Base::ValueError,
+                      by->getFullLabel()
+                          << " is of a fluid of another density or viscosity than "
+                          << fluidBy->getFullLabel() << "'s: one fluid fills the space");
+        }
+    };
     model.analysis = analysisOf(Analysis.getValue());
     model.iterations = static_cast<int>(Iterations.getValue());
     model.turbulence = Analysis.getValue() == 1 && Turbulence.getValue() == 1 ? Solver::Turbulence::KOmegaSST
@@ -1027,6 +1052,7 @@ Solver::Model Study::buildModel() const
             given.speed = inlet->Velocity.getValue() * 1.0e-3;
             given.material = {inlet->Density.getValue() * 1.0e9,
                               inlet->Viscosity.getValue() * 1.0e3};
+            oneFluid(inlet, given.material);
             given.start = inlet->StartTime.getValue();
             given.end = inlet->EndTime.getValue();
             given.temperature = inlet->Temperature.getValue();
@@ -1374,6 +1400,7 @@ Solver::Model Study::buildModel() const
         given.speed = stream->Speed.getValue() * 1.0e-3;  // m/s
         given.material = {stream->Density.getValue() * 1.0e9,
                           stream->Viscosity.getValue() * 1.0e3};
+        oneFluid(stream, given.material);
         given.length = size * 1.0e-3;
         given.temperature = stream->Temperature.getValue();
         std::size_t open = 0;
@@ -1942,6 +1969,7 @@ Solver::Model Study::buildModel() const
         moved.surface = meshOf(wall.face, accuracy);
         moved.material = {wall.source->Density.getValue() * 1.0e9,
                           wall.source->Viscosity.getValue() * 1.0e3};
+        oneFluid(wall.source, moved.material);
         if (const auto at = static_cast<std::size_t>(&wall - moving.data());
             at < alsoHeated.size()) {
             moved.heated = alsoHeated[at];
@@ -2019,6 +2047,7 @@ Solver::Model Study::buildModel() const
         turned.source = sourceOf(region, getDocument());
         turned.material = {region->Density.getValue() * 1.0e9,
                            region->Viscosity.getValue() * 1.0e3};
+        oneFluid(region, turned.material);
         auto* part = region->Region.getValue();
         // The part is a cylinder: one round face says its axis and how wide
         // it is, its corners how long, and it fills all of that

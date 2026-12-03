@@ -929,6 +929,32 @@ class TestSteady(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "do not open onto the same space"):
             self.study.buildModel()
 
+    def test_one_fluid_fills_the_space(self):
+        # the tube's bore turning in itself, of the inlet's fluid
+        bore = next(
+            "Face%d" % (i + 1)
+            for i, face in enumerate(self.tube.Shape.Faces)
+            if face.Surface.TypeId == "Part::GeomCylinder" and abs(face.Surface.Radius - 5) < 1e-9
+        )
+        self.inlet.Viscosity = App.Units.Quantity(0.005, "Pa*s")
+        belt = FluidPlayback.addTurningWall(self.study, self.tube, bore, 60.0)
+        # made in the study, it takes the fluid already said there
+        self.assertEqual(belt.Viscosity, self.inlet.Viscosity)
+        self.assertEqual(belt.Density, self.inlet.Density)
+        self.doc.recompute()
+        self.study.buildModel()
+        # what gives the fluid twice gives one fluid: the first would be
+        # taken and the other's left unsaid
+        belt.Viscosity = App.Units.Quantity(0.01, "Pa*s")
+        with self.assertRaisesRegex(ValueError, "one fluid fills the space"):
+            self.study.buildModel()
+        belt.Viscosity = self.inlet.Viscosity
+        belt.Density = App.Units.Quantity(800, "kg/m^3")
+        with self.assertRaisesRegex(ValueError, "one fluid fills the space"):
+            self.study.buildModel()
+        belt.Density = self.inlet.Density
+        self.study.buildModel()
+
     def test_who_runs_one(self):
         steady = {backend["Name"] for backend in FluidApp.getBackends() if backend["Steady"]}
         self.assertEqual(steady, {"OpenFOAM"})

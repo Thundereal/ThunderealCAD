@@ -4203,16 +4203,21 @@ shaft's face a turning wall), in three dimensions:
 
 | cells | count | steps | on the stirrer, N m | on the tank over that |
 |---|---|---|---|---|
-| 1 mm | 3277 | 2000, not settled | -4.48e-8 | nothing like it |
-| 0.5 mm | 28040 | 679 | -8.025e-8 | 2.2% less |
-| 0.25 mm | 230564 | 2000, not quite settled | -7.935e-8 | 0.3% less |
+| 1 mm | 3277 | 143 | -8.958e-8 | 0.1% less |
+| 0.5 mm | 28040 | 161 | -1.780e-7 | 0.3% more |
+| 0.25 mm | 230564 | 498 | -1.879e-7 | 0.07% more |
 
-On 1 mm the paddle is one cell thick and the run does not settle
-(residual of U at 0.34): too coarse to say anything. On 0.25 mm the
-2000 steps given ran out with U at 4.4e-7 of the 1e-8 it is held to,
-still falling; the panel said to give it 3000, which was not run. The
-two finer ones' torques are 1.1% apart. The fastest fluid is at 40
-and 43 mm/s, the tip's speed being 37.7.
+All three settle. On 1 mm the paddle is one cell thick and its torque
+is half the finer ones': too coarse. The two finer ones' torques are
+5.3% apart, so 0.5 mm is not yet fine enough for better than that.
+
+(Corrected 2026-12-03, sec 14.45. The table first put down here --
+-4.48e-8 unsettled, -8.025e-8, -7.935e-8 not quite settled -- was not
+of this fluid: the shaft's turning wall had been left at its own
+water, 998.2 kg/m^3 and 1.002e-3 Pa s, and a case takes the first
+fluid it is given, a moving wall's before a region's. Those were
+water's numbers, at ten times the Reynolds number, which is why two of
+the three would not settle.)
 
 Not done: a region that is no cylinder (a cone, a ring about a hub);
 the cells really moving (a sliding mesh), which a tank with baffles or
@@ -4742,10 +4747,18 @@ from 0.94 to 1.07). The run of 3 s took 9 s on 0.5 mm cells (2428
 cells) and 78 s on 0.25 mm.
 
 The manual's stirred tank in three dimensions (a shaft out of the
-region, 28,040 cells of 0.5 mm): 2 s of flow in 167 s on one process,
-1 s in 43 s on three; with the fluid's heat followed as well, 174 s,
-the torque on the stirrer the same to three digits (-1.036e-7 and
--1.036e-7 N m), not yet settled at 2 s.
+region, 28,040 cells of 0.5 mm, 1000 kg/m^3 and 0.01 Pa s): 2 s of
+flow in 113 s on one process, 415 steps; over the last quarter second
+the torque on the stirrer is -1.885e-7 N m (between -1.895e-7 and
+-1.874e-7), the tank's 1.865e-7, with no warning of a flow still
+changing. The steady flow's is -1.780e-7 (sec 14.36): through time
+5.9% over. In water (the warm example's fluid, ten times thinner) with
+the fluid's heat followed: 2 s in 171 s, 671 steps, the stirrer's
+-1.036e-7 and the tank's 6.34e-8, not settled at 2 s and so warned;
+the tank gives 11.6 W and the stirrer -0.24 W. (Corrected 2026-12-03,
+sec 14.45: the first numbers put down here, 167 s and -1.036e-7
+without heat, were water's too, the shaft's wall having been left at
+it. That run was also made for 1 s on three processes, in 43 s.)
 
 A tank with four baffles (the manual's `turning-region/baffles.py`:
 the same paddle, baffles 2 mm in from the wall at 45 degrees to the
@@ -4773,3 +4786,55 @@ paddle's, the swing under 10%, the paddle's faces and the cells moved
 between two frames, the tank's not). Before: neither was run against the
 old code; its own test asserted `MRFProperties` through time, which
 the new one asserts is not there.
+
+### 14.45 One fluid fills the space, or the study is refused (2026-12-03)
+
+A fluid that fills its space is one fluid, and each inlet, free
+stream, moving wall and turning region carries a density and a
+viscosity of its own. The case takes the first it finds (`liquidOf`:
+an inlet's, then a moving wall's, then a region's) and until now said
+nothing of the rest. So a stirrer whose region was given 0.01 Pa s
+and whose shaft's turning wall was left as it came ran in the wall's
+water, and its torque was put down as the thicker fluid's.
+
+Now `Study::buildModel` refuses a study that fills its space when two
+of them differ (by more than 1e-9 of the larger) in density or
+viscosity: "... is of a fluid of another density or viscosity than
+...'s: one fluid fills the space". A free surface's study is left as
+it was.
+
+**What it had spoiled**, found by this and corrected:
+
+- sec 14.36's table of the stirrer in three dimensions and the
+  manual's `turning-region` page: rerun in the fluid they name. All
+  three cell sizes now settle (143, 161 and 498 steps, where two had
+  not in 2000); the 0.5 mm torque is -1.780e-7 N m, not -8.025e-8.
+- the manual's `joint-speed` page, the same stirrer driven by a joint:
+  rerun.
+- sec 14.44's stirred tank through time: rerun (113 s, 5.9% over the
+  steady torque).
+- the warm stirrer (sec 14.38 on, the manual's `stirrer-warm.py`) was
+  said to be in water and was: its script's region no longer says
+  0.01 Pa s, and its numbers stand.
+
+The two-dimensional paddle, the shaft in its bore and the baffled tank
+have one source of the fluid each, or two that agree, and stand.
+
+Not done: the study's own Density and Viscosity (taken only by a fluid
+moved by its warmth alone) are not checked against an inlet's.
+
+So that the refusal is not met by adding things in the usual way, an
+inlet, free stream, moving or turning wall or turning region made in a
+study that fills its space (`FluidPlayback.takeFluid`, from the
+commands too) takes the density and viscosity of the first of those
+already there. Changing one afterwards is still refused until the
+others are changed with it. (The refusal alone had failed one of our
+own tests in the full suite, `TestOpenFoamDriven`'s turning wall
+beside a region of another fluid; with this it passes unchanged.)
+
+Tests: `TestStudy.TestSteady.test_one_fluid_fills_the_space` (a
+turning wall made in the study takes the inlet's fluid; of another
+viscosity, then of another density, refused; set back, taken). Before, run against the
+old code: 0 of 1 (no refusal). After: 1 of 1; TestStudy 58,
+TestOpenFoamCouette 8, TestOpenFoamStirrer 3, TestOpenFoamCavity 2,
+TestOpenFoamDriven 6, Fluid_tests_run 88.

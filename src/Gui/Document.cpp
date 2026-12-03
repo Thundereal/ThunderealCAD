@@ -2376,6 +2376,18 @@ void Document::slotTransactionRemove(const App::DocumentObject& obj, App::Transa
             d->_CoinMap.erase(itC);
 
         d->_ViewProviderMap.erase(&obj);
+        // It leaves the document, so it is nobody's claimed child any more.
+        // The map is keyed by the view provider's address, and its entries
+        // went only where a parent's children are grouped again -- which
+        // does not see a child whose view provider is gone from the map
+        // above. So the entry of a deleted child stayed for good: the next
+        // view provider made at that address was taken for claimed and the
+        // viewer did not put its root into the scene, an object made after
+        // a deletion that was never seen (about one in 30 to 60 on Linux);
+        // and a child brought back by an undo was counted twice, so it
+        // stayed out of the scene when it left its parent. Brought back, it
+        // is claimed anew by its parent, from nothing.
+        d->_ClaimedViewProviders.erase(viewProvider);
         // transaction being a nullptr indicates that undo/redo is off and the object
         // can be safely deleted
         if (transaction)

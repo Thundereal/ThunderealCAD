@@ -343,8 +343,10 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         why = "the end time and the time between frames must be positive";
         return false;
     }
-    if (unsteady && model.turbulence != Turbulence::Laminar) {
-        why = "a flow through time with its eddies modelled is not run yet";
+    if (unsteady && model.turbulence != Turbulence::Laminar
+        && (model.heat || !model.turningRegions.empty())) {
+        why = "a flow through time with its eddies modelled is not run yet with the fluid's "
+              "heat followed, nor with a turning region";
         return false;
     }
     // What sets the fluid moving: an inlet, or a wall that moves along
@@ -1050,6 +1052,15 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     control << "}\n";
     files["system/controlDict"] = dictionary("controlDict", control.str());
     std::string schemes = unsteady ? timeSchemes : (eddies ? eddySchemes : steadySchemes);
+    if (unsteady && eddies) {
+        // through time with the eddies modelled (sec 14.51): k and omega
+        // carried upwind as in the steady flow, and the distance to the
+        // wall their model asks for
+        const std::string none = "    default none;\n";
+        schemes.insert(schemes.find(none) + none.size(),
+                       "    div(phi,k) Gauss upwind;\n    div(phi,omega) Gauss upwind;\n");
+        schemes += "wallDist { method meshWave; }\n";
+    }
     if (model.heat) {
         const std::string none = "    default none;\n";
         // With the eddies modelled, upwind as their own fields are: the
@@ -1075,6 +1086,12 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     std::string solution = own
         ? (unsteady ? buoyantTimeSolution : (eddies ? eddyHeatSolution : buoyantSteadySolution))
         : unsteady ? timeSolution : (eddies ? eddySolution : steadySolution);
+    if (unsteady && eddies) {
+        const std::string solvers = "solvers\n{\n";
+        solution.insert(solution.find(solvers) + solvers.size(),
+                        "    \"(k|omega|kFinal|omegaFinal)\" { solver smoothSolver; smoother "
+                        "symGaussSeidel; tolerance 1e-8; relTol 0; }\n");
+    }
     if (!unsteady) {
         const Residuals marks = residualMarks(model);
         std::string stop = "    residualControl {";

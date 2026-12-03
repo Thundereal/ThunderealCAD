@@ -802,6 +802,13 @@ private:
                     return;  // the cells are not written yet
                 }
                 takeStep(frame);
+                if (finished && i + 1 == ready && model.turbulence != Turbulence::Laminar) {
+                    // written once, at the run's end, under its last time
+                    OpenFoam::readWallUnits(
+                        readFile(folder / "postProcessing" / "yPlus" / "0" / "yPlus.dat"),
+                        made.wallAreas,
+                        frame.wallUnits);
+                }
             }
             else if (finished && i + 1 == ready) {
                 takeInside(frame, {});

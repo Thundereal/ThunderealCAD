@@ -719,7 +719,8 @@ Study::Study()
     ADD_PROPERTY_TYPE(Iterations, (2000), "Study", App::Prop_None,
                       "A steady flow's: how many steps it is given to settle in, at most");
     ADD_PROPERTY_TYPE(Turbulence, (0L), "Study", App::Prop_None,
-                      "A steady flow's: in layers, with no eddies; or turbulent, its "
+                      "A steady flow's or one's through time: in layers, with no eddies "
+                      "modelled; or turbulent, its "
                       "eddies had by their mean effect (Menter's k-omega SST model, the "
                       "walls by wall functions)");
     Turbulence.setEnums(TurbulenceEnums);
@@ -923,7 +924,7 @@ Solver::Model Study::buildModel() const
     };
     model.analysis = analysisOf(Analysis.getValue());
     model.iterations = static_cast<int>(Iterations.getValue());
-    model.turbulence = Analysis.getValue() == 1 && Turbulence.getValue() == 1 ? Solver::Turbulence::KOmegaSST
+    model.turbulence = steady && Turbulence.getValue() == 1 ? Solver::Turbulence::KOmegaSST
                                                             : Solver::Turbulence::Laminar;
     model.wallLayers = model.turbulence != Solver::Turbulence::Laminar && WallLayers.getValue();
     // The one face a link names, where it stands.

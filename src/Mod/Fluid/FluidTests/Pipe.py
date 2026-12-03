@@ -445,6 +445,54 @@ class Pipe:
         finally:
             App.closeDocument(doc.Name)
 
+    def test_through_time_a_turbulent_pipe_comes_to_the_steady_one(self):
+        """The turbulent pipe above from rest through 0.2 s, twice the time
+        the water takes along it (docs/FluidSimulation.md sec 14.51): its
+        friction factor comes to Haaland's as the steady flow's does (1.6%
+        under, both), and holds there."""
+        doc = App.newDocument("FluidTurbulentPipe")
+        try:
+            speed = 3.0  # m/s
+            study, _inlet, _outlet = pipeStudy(doc, 300.0, speed * 1000.0, 1000.0, 1.0e-3)
+            study.Turbulence = "k-omega SST"
+            study.Analysis = "Flow in time"
+            study.TimeEnd = 0.2
+            study.OutputInterval = 0.02
+            study.Resolution = 1.0
+            FluidPlayback.addMonitor(study, "Pressure", App.Vector(150, 0, 0))
+            FluidPlayback.addMonitor(study, "Pressure", App.Vector(270, 0, 0))
+            study.Backend = self.BACKEND
+            doc.recompute()
+            self.assertEqual(study.buildModel()["Turbulence"], "KOmegaSST")
+            self.assertEqual(study.run(), 0, study.Status)
+            results = study.getResults()
+            self.assertFalse(results["Steady"])
+            self.assertEqual(results["Turbulence"], "KOmegaSST")
+            _into, out = results["Openings"]
+            mean = out["Flow"][-1] / (math.pi * (RADIUS * 1e-3) ** 2)
+            self.assertAlmostEqual(mean / speed, 1.0, delta=0.02)
+            width = 2.0 * RADIUS * 1e-3
+            haaland = (-1.8 * math.log10(6.9 / (1000.0 * mean * width / 1.0e-3))) ** -2
+            factors = [
+                (before - after) * width / 0.12 * 2.0 / (1000.0 * mean**2) / haaland
+                for before, after in zip(
+                    results["Monitors"][0]["Values"], results["Monitors"][1]["Values"]
+                )
+            ]
+            # at its end within 3% of Haaland's, and no longer moving: the
+            # last tenth of the run within a thousandth of its end
+            self.assertAlmostEqual(factors[-1], 1.0, delta=0.03)
+            late = factors[-len(factors) // 10 :]
+            self.assertLess(max(late) - min(late), 1e-3)
+            # the wall's cells are in the wall model's range, and said
+            least, most, middling = results["WallUnits"]
+            self.assertLess(least, middling)
+            self.assertLess(middling, most)
+            self.assertGreater(middling, FluidPlayback.WALL_UNITS_FROM)
+            self.assertEqual(FluidPlayback.flowDoubts(results), [])
+        finally:
+            App.closeDocument(doc.Name)
+
     def test_layers_at_the_walls_mend_a_pipe_too_fine_for_the_wall_model(self):
         """Water at 1 m/s along the pipe made 300 long, a Reynolds number of
         10000, on 1 mm cells: their first cells are some 20 wall units from

@@ -2655,6 +2655,109 @@ private Q_SLOTS:
         grp->SetInt("PanelPollMs", wasPoll);
     }
 
+    void test_panelMirrorHiddenPictureEveryPoll()
+    {
+        // A picture OUT OF SIGHT -- a page the host does not show, which is
+        // what a served user's own panel is on the desktop -- is looked at
+        // every poll, under the rate cap, however long it has looked the
+        // same: nothing announces its changes (a hidden widget's update()
+        // posts no paint). The back-off above is for a picture in sight that
+        // gets no paint. From 2026-11-30 it held for these too, and a served
+        // user waited up to 4 s for a new picture on such a page
+        // (GuiServePanelPicture failed: 3.0 s after the repaint, 5 of 5).
+        Fw::Store& store = Fw::Store::instance();
+        store.reset();
+        Fw::PanelMirror& mirror = Fw::PanelMirror::instance();
+        ParameterGrp::handle grp =
+            App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Fw");
+        const long wasPoll = grp->GetInt("PanelPollMs", Fw::PanelMirror::defaultPollMs());
+        grp->SetInt("PanelPollMs", 20);
+        auto hand = new QWidget;
+        auto vbox = new QVBoxLayout(hand);
+        auto leaf = new PaintedLeaf(hand);
+        leaf->setFixedSize(120, 30);
+        vbox->addWidget(leaf);
+        auto box = new Gui::TaskView::TaskBox(QStringLiteral("Hidden"), true, nullptr);
+        box->groupLayout()->addWidget(hand);
+        QWidget host;
+        auto hostLay = new QVBoxLayout(&host);
+        hostLay->addWidget(box);
+        host.show();
+        QCoreApplication::processEvents();
+        mirror.show(QStringLiteral("HiddenPictureDialog"), {box}, nullptr);
+        QVERIFY(mirror.isPicture(leaf));
+        auto pixmapOf = [&mirror](QWidget* w) {
+            Fw::Widget* model = mirror.modelOf(w);
+            return model ? model->property("pixmap").toString() : QString();
+        };
+        auto untilWithin = [](int ms, auto ready) {
+            QElapsedTimer elapsed;
+            elapsed.start();
+            do {
+                QTest::qWait(10);
+                if (ready()) {
+                    return true;
+                }
+            } while (elapsed.elapsed() < ms);
+            return false;
+        };
+        QVERIFY(untilWithin(2000, [&]() {
+            return pixmapOf(leaf).startsWith(QLatin1String("img:"));
+        }));
+
+        // out of sight from here
+        host.hide();
+        QCoreApplication::processEvents();
+        QVERIFY(!leaf->isVisible());
+        const QString first = pixmapOf(leaf);
+
+        // Looks that find the same pixels, for longer than the back-off's
+        // steps would take to reach the most (20, 40, ... 4000 ms at this
+        // poll): the wait stays at the next poll, and the looks go on at the
+        // rate cap -- one a grab interval, give or take the timers.
+        const int stretch = 30 * Fw::PanelMirror::grabIntervalMs();
+        const int grabsBefore = mirror.grabCount();
+        int longestWait = 0;
+        QElapsedTimer watched;
+        watched.start();
+        while (watched.elapsed() < stretch) {
+            QTest::qWait(10);
+            longestWait = std::max(longestWait, mirror.lookIntervalMs(leaf));
+        }
+        const int looks = mirror.grabCount() - grabsBefore;
+        QVERIFY2(longestWait == 0,
+                 qPrintable(QStringLiteral("a picture out of sight that looks the same backed off:"
+                                           " its wait grew to %1 ms")
+                                .arg(longestWait)));
+        QVERIFY2(looks >= stretch / Fw::PanelMirror::grabIntervalMs() / 2,
+                 qPrintable(QStringLiteral("%1 looks over %2 ms at a %3 ms rate cap")
+                                .arg(looks)
+                                .arg(stretch)
+                                .arg(Fw::PanelMirror::grabIntervalMs())));
+        QCOMPARE(pixmapOf(leaf), first);
+
+        // and one changed now is in the client within a few grab intervals
+        // (room left for a loaded box), not the back-off's 4 s
+        leaf->color = Qt::blue;
+        leaf->update();
+        QElapsedTimer seen;
+        seen.start();
+        QVERIFY2(untilWithin(Fw::PanelMirror::maxLookIntervalMs(),
+                             [&]() {
+                                 return pixmapOf(leaf) != first;
+                             }),
+                 "a picture changed out of sight never reached the client");
+        const qint64 took = seen.elapsed();
+        QVERIFY2(took < 10 * Fw::PanelMirror::grabIntervalMs(),
+                 qPrintable(QStringLiteral("a picture changed out of sight took %1 ms to reach"
+                                           " the client")
+                                .arg(took)));
+
+        mirror.stop();
+        delete box;
+        grp->SetInt("PanelPollMs", wasPoll);
+    }
+
     void test_panelMirrorDialogs()
     {
         // docs/Sandbox.md 7.19, M3: a top-level dialog shown while the

@@ -834,16 +834,21 @@ void PanelMirror::poll()
         if (it == _models.end() || !it.value())
             continue;
         ++_stats.widgetsRead;
-        // a picture the host is not painting is looked at here: one out
-        // of sight (a page not shown), and one in sight that has had no
-        // paint since its last grab -- a window that gets none (the
-        // monitor asleep, the session locked, the window covered) keeps
-        // its pictures' states changing all the same. One that is painted
-        // is grabbed when it is, by the flush
+        // a picture the host is not painting is looked at here. One out of
+        // sight (a page not shown) at every poll, under the rate cap: a
+        // served user's own panel is such a page on the desktop, and its
+        // pictures change with nothing to say so -- a hidden widget's
+        // update() posts no paint. One in sight that has had no paint
+        // since its last grab -- a window that gets none (the monitor
+        // asleep, the session locked, the window covered) -- when its wait
+        // is up: it keeps its pictures' states changing all the same, and
+        // a look that finds nothing new doubles the wait. One that is
+        // painted is grabbed when it is, by the flush
+        const bool outOfSight = !w->isVisible();
         bool look = false;
         size_t was = 0;
         bool hadOne = false;
-        if (_pictures.contains(w) && (!w->isVisible() || !_paintedSinceGrab.contains(w))) {
+        if (_pictures.contains(w) && !outOfSight && !_paintedSinceGrab.contains(w)) {
             // when its wait is up, and never inside the rate cap: a look
             // held back would come by the flush, its finding unknown here
             const qint64 now = _clock.elapsed();
@@ -854,7 +859,7 @@ void PanelMirror::poll()
             was = hadOne ? before->first : 0;
         }
         const int grabsWere = _grabs;
-        refresh(w, it.value(), false, look);
+        refresh(w, it.value(), false, outOfSight || look);
         if (look && _grabs != grabsWere && _pictures.contains(w)) {
             // looked: the same as before waits twice as long for the next,
             // up to the most; a change is looked for again at the next poll

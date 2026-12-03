@@ -5244,3 +5244,54 @@ test's region is 3 mm now, where 4 mm was a cell from the walls);
 `TestOpenFoamStirrer.test_through_time_a_rim_a_cell_from_the_tank_is_refused`.
 Before: by the measurement above such a study ran into the solver's
 stop; the two tests were not run against the old code.
+
+### 14.54 Heat through solid parts: the solver tried by hand (2026-12-04)
+
+F3's second half (sec 6): heat conducted through solid parts and
+passed to the fluid at their faces. Before anything is built, OpenFOAM's
+solver for it, `chtMultiRegionSimpleFoam`, was run by hand in the
+build the backend uses (v2412, our own), on two cases with closed
+forms. The cases are in `~/.cache/fluid/f31` (scratch, not kept in the
+repo).
+
+- **Two slabs, no fluid.** 10 mm of 10 W/(m K) against 20 mm of
+  1 W/(m K), 400 K on one outer face and 300 K on the other; 30 cells
+  across. The face between them: 395.2380952 K; the closed form (the
+  two resistances in a row) 395.2380952 K.
+- **A liquid flowing under a slab.** A channel 10 mm high and 200 mm
+  long, its floor held at 320 K; on it a slab 10 mm thick of
+  10 W/(m K), its top held at 300 K; the liquid of the heated pipe of
+  sec 14.27 (1000 kg/m^3, 0.01 Pa s, 4000 J/(kg K), 40 W/(m K)) coming
+  in at 300 K. Once the temperature has its shape the flow is along
+  the lines of even temperature, so the heat goes straight across as
+  through two slabs: the face between at 316 K, the slope 400 K/m in
+  the liquid and 1600 K/m in the slab. Measured at 5 mm/s, 150 mm in:
+  315.9907 K (315.9992 at the end), 400.9 and 1599.1 K/m. At 50 mm/s
+  the temperature has not its shape by the channel's end (309.4 K
+  there), which is the flow's doing and no fault.
+
+What the solver asked for that the cases of the other solvers do not
+have:
+
+- the mesh split in regions, one for the fluid and one for each solid
+  (`topoSet` cell zones here, then `splitMeshRegions -cellZones
+  -overwrite`); files of each region in `constant/<region>`,
+  `system/<region>` and `0/<region>`; `constant/regionProperties`;
+- the fluid by a thermo of its own kind: `heRhoThermo`, `rhoConst`,
+  `hConst`, transport `const` with the viscosity and the Prandtl
+  number; its fields `U`, `p_rgh`, `p`, `T`; a `constant/g` even with
+  no gravity;
+- a solid by `heSolidThermo` with `constIso` (the conductivity),
+  `hConst`, `rhoConst`; its fields `T` and, in this version, a `p`
+  it does nothing with;
+- at the faces between regions
+  `compressible::turbulentTemperatureCoupledBaffleMixed`, with
+  `kappaMethod fluidThermo` on the fluid's side and `solidThermo` on
+  the solid's.
+
+Both cases ran in seconds and settled to residuals under 1e-10.
+
+Not tried yet: a mesh made by snappyHexMesh with the solids as zones;
+a run on several processes; eddies modelled; through time
+(`chtMultiRegionFoam`); how the fluid's side compares with the solvers
+of secs 14.27 to 14.33 on the heated pipe.

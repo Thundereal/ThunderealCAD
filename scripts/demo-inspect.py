@@ -265,7 +265,6 @@ try:
     # The parts sit on nothing; the draw style's auto ground plane would
     # only blow up the view-fit bounds.
     view.SetBool("ShadowShowGround", False)
-    view.SetFloat("ShadowLightIntensity", float(os.environ.get("SUN", "0.9")))
     view.SetInt("ShadowSmoothBorder", 30)
 
     nav = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/NaviCube")

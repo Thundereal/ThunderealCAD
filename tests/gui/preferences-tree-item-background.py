@@ -149,7 +149,7 @@ def display_style(dialog, overlay_group):
         return
     wanted = ("HiddenLineFaceColor", "HiddenLineOverrideFaceColor", "HiddenLineColor",
               "HiddenLineOverrideColor", "HiddenLineBackground", "HiddenLineOverrideBackground",
-              "ShadowLightColor", "ShadowGroundColor")
+              "ShadowGroundColor")
     inside = set(entry_of(w) for w in group.findChildren(QtWidgets.QWidget))
     check("it holds the display styles' colours and override boxes",
           all(name in inside for name in wanted),

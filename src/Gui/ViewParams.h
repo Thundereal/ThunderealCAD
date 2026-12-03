@@ -34,7 +34,7 @@ import ViewParams
 ViewParams.declare_begin()
 ]]]*/
 
-// Auto generated code (Gui/ViewParams.py:1092)
+// Auto generated code (Gui/ViewParams.py:1085)
 #include <QString>
 
 // Auto generated code (Tools/params_utils.py:82)
@@ -1284,30 +1284,6 @@ public:
 
     // Auto generated code (Tools/params_utils.py:139)
     //@{
-    /// Accessor for parameter ShadowSpotLight
-    ///
-    /// Whether to use spot light or directional light.
-    static const bool & getShadowSpotLight();
-    static const bool & defaultShadowSpotLight();
-    static void removeShadowSpotLight();
-    static void setShadowSpotLight(const bool &v);
-    static const char *docShadowSpotLight();
-    //@}
-
-    // Auto generated code (Tools/params_utils.py:139)
-    //@{
-    /// Accessor for parameter ShadowLightIntensity
-    ///
-    /// Brightness of the light that casts the shadow.
-    static const double & getShadowLightIntensity();
-    static const double & defaultShadowLightIntensity();
-    static void removeShadowLightIntensity();
-    static void setShadowLightIntensity(const double &v);
-    static const char *docShadowLightIntensity();
-    //@}
-
-    // Auto generated code (Tools/params_utils.py:139)
-    //@{
     /// Accessor for parameter ShadowLightDirectionX
     ///
     /// X component of the direction of the light that casts the shadow.
@@ -1340,18 +1316,6 @@ public:
     static void removeShadowLightDirectionZ();
     static void setShadowLightDirectionZ(const double &v);
     static const char *docShadowLightDirectionZ();
-    //@}
-
-    // Auto generated code (Tools/params_utils.py:139)
-    //@{
-    /// Accessor for parameter ShadowLightColor
-    ///
-    /// Colour of the light that casts the shadow.
-    static const unsigned long & getShadowLightColor();
-    static const unsigned long & defaultShadowLightColor();
-    static void removeShadowLightColor();
-    static void setShadowLightColor(const unsigned long &v);
-    static const char *docShadowLightColor();
     //@}
 
     // Auto generated code (Tools/params_utils.py:139)
@@ -3497,7 +3461,7 @@ public:
     static const char *docHeadlightRotationW();
     //@}
 
-    // Auto generated code (Gui/ViewParams.py:1098)
+    // Auto generated code (Gui/ViewParams.py:1091)
     static const std::vector<QString> AnimationCurveTypes;
 
     static void onViewParamChanged(const char *sReason);
@@ -3528,7 +3492,7 @@ ViewParams.declare_end()
 }; // class ViewParams
 } // namespace Gui
 
-// Auto generated code (Gui/ViewParams.py:1111)
+// Auto generated code (Gui/ViewParams.py:1104)
 namespace Gui {
 /// Obtain all display style names, terminated by nullptr entry.
 GuiExport const char **drawStyleNames();

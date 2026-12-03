@@ -71,14 +71,15 @@ HiddenLineParams = ('Hidden Lines', [_ViewParams[name] for name in (
 # (docs/CoinRetirement.md stage 4e). The keys stay in ViewParams --
 # ShadowDisplayMode is still what a pre-4d document's migration reads as
 # its default display style -- but a preference nothing acts on does not
-# belong on a page. The rest of this section is the renderer's defaults
-# for the RenderShadow_* view properties, and moves to the renderer's
-# own page when the global keys follow (the stage after 4e).
+# belong on a page. Nor SpotLight, LightColor or LightIntensity: the
+# light's are RenderParams LightSpot/LightColor/LightIntensity (the Render
+# page), and nothing read these three after the rename (1175430921), so
+# they are gone from ViewParams as well; a config that still carries them
+# keeps them as keys nothing reads. The rest of this section is the
+# renderer's defaults for the RenderShadow_* view properties, and moves to
+# the renderer's own page when the global keys follow (the stage after 4e).
 ShadowParams = ('Shadow', [_ViewParams[name] for name in (
         'ShadowSync',
-        'ShadowSpotLight',
-        'ShadowLightColor',
-        'ShadowLightIntensity',
         'ShadowShowGround',
         'ShadowGroundBackFaceCull',
         'ShadowGroundColor',
@@ -103,12 +104,8 @@ ShadowParams = ('Shadow', [_ViewParams[name] for name in (
 # The Shadow_* view properties went with the draw style (1175430921): the
 # ground and the map's own knobs are RenderShadow_* now, seeded from these
 # same keys (Gui::materializeShadowRenderParams()), so a sync writes those
-# -- _shadowPropertyMap in View3DInventorViewer.cpp is the rename. Not
-# here: ShadowSpotLight, ShadowLightColor and ShadowLightIntensity. Their
-# view properties, Render_LightSpot/LightColor/LightIntensity, are seeded
-# from RenderParams LightSpot/LightColor/LightIntensity, not from these
-# keys, so writing these into an open view would give it a light no new
-# view gets.
+# -- _shadowPropertyMap in View3DInventorViewer.cpp is the rename. The
+# light (Render_LightSpot/LightColor/LightIntensity) is the Render page's.
 ShadowViewProperties = {
     'ShowGround': 'RenderShadow_ShowGround',
     'GroundBackFaceCull': 'RenderShadow_GroundBackFaceCull',

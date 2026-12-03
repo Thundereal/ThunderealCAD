@@ -1439,6 +1439,13 @@ one. In order:
   carrying 0.9 there, and the probe now states the light itself so its
   numbers are reproducible.)
 
+  (2026-12-03: `View/ShadowSpotLight`, `ShadowLightColor` and
+  `ShadowLightIntensity` are gone -- from the Draw Styles page, from View
+  Colors and from `ViewParams` -- since nothing read them after the
+  rename. The light's settings are the Render page's
+  `Render/LightSpot`, `LightColor` and `LightIntensity`. A config that
+  still carries the old keys loads them as keys nothing reads.)
+
   Also left until 4e, because `activateShadow()` still reads them:
   `Shadow_DisplayMode` (spent by the migration, but the live style still
   materializes it), `Shadow_BoundBoxScale`, `Shadow_MaxDistance` and

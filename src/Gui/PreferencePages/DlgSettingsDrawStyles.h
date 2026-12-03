@@ -137,11 +137,6 @@ private:
     QGroupBox * groupShadow = nullptr;
     QLabel *labelShadowSync = nullptr;
     Gui::PrefComboBox *ShadowSync = nullptr;
-    Gui::PrefCheckBox *ShadowSpotLight = nullptr;
-    QLabel *labelShadowLightColor = nullptr;
-    Gui::PrefColorButton *ShadowLightColor = nullptr;
-    QLabel *labelShadowLightIntensity = nullptr;
-    Gui::PrefDoubleSpinBox *ShadowLightIntensity = nullptr;
     Gui::PrefCheckBox *ShadowShowGround = nullptr;
     Gui::PrefCheckBox *ShadowGroundBackFaceCull = nullptr;
     QLabel *labelShadowGroundColor = nullptr;
@@ -187,7 +182,7 @@ import DlgSettingsDrawStyles
 DlgSettingsDrawStyles.declare_end()
 ]]]*/
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:186)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:183)
 private:
     struct Synced {
         long HiddenLineSync;

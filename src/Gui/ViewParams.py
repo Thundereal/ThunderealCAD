@@ -451,11 +451,6 @@ Params = [
        "Override view object display mode when shadow is enabled.",
        title='Override display mode', property_type='PropertyEnumeration',
        proxy=ParamComboBox(items=['Flat Lines', 'Shaded', 'As Is'])),
-    ParamBool('ShadowSpotLight',  False,
-       doc="Whether to use spot light or directional light.",
-       title='Use spot light'),
-    ParamFloat('ShadowLightIntensity',  0.8, title='Light intensity',
-        doc = "Brightness of the light that casts the shadow."),
     ParamFloat('ShadowLightDirectionX',  -1.0,
         title = 'Shadow Light Direction X',
         doc = "X component of the direction of the light that casts the shadow."),
@@ -465,8 +460,6 @@ Params = [
     ParamFloat('ShadowLightDirectionZ',  -1.0,
         title = 'Shadow Light Direction Z',
         doc = "Z component of the direction of the light that casts the shadow."),
-    ParamHex('ShadowLightColor',  0xf0fdffff, title='Light color', proxy=ParamColor(),
-        doc = "Colour of the light that casts the shadow."),
     ParamBool('ShadowShowGround',  True,
        "Whether to show auto generated ground face. You can specify you own ground\n"
        "object by changing its view property 'ShadowStyle' to 'Shadowed', meaning\n"

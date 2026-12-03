@@ -196,8 +196,6 @@ void DlgSettingsViewColor::setupDisplayStyle()
         ++row;
         extraPrefs.push_back(button);
     };
-    addPlain(labelShadowLightColor, ShadowLightColor, "ShadowLightColor",
-             ViewParams::defaultShadowLightColor());
     addPlain(labelShadowGroundColor, ShadowGroundColor, "ShadowGroundColor",
              ViewParams::defaultShadowGroundColor());
     grid->setColumnStretch(3, 1);
@@ -236,10 +234,6 @@ void DlgSettingsViewColor::retranslateExtra()
     HiddenLineOverrideBackground->setText(tr("Override background color"));
     HiddenLineOverrideBackground->setToolTip(
         QApplication::translate("ViewParams", ViewParams::docHiddenLineOverrideBackground()));
-    labelShadowLightColor->setText(tr("Shadow light color"));
-    ShadowLightColor->setToolTip(
-        QApplication::translate("ViewParams", ViewParams::docShadowLightColor()));
-    labelShadowLightColor->setToolTip(ShadowLightColor->toolTip());
     labelShadowGroundColor->setText(tr("Shadow ground color"));
     ShadowGroundColor->setToolTip(
         QApplication::translate("ViewParams", ViewParams::docShadowGroundColor()));

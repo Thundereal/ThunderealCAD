@@ -575,45 +575,6 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
 
     // Auto generated code (Tools/params_utils.py:492)
     layoutShadow->addLayout(layoutRow);
-    ShadowSpotLight = new Gui::PrefCheckBox(this);
-    layoutRow->addWidget(ShadowSpotLight);
-    ShadowSpotLight->setChecked(Gui::ViewParams::defaultShadowSpotLight());
-    ShadowSpotLight->setEntryName("ShadowSpotLight");
-    ShadowSpotLight->setParamGrpPath("View");
-
-    // Auto generated code (Tools/params_utils.py:486)
-    layoutRow = new QHBoxLayout();
-
-    // Auto generated code (Tools/params_utils.py:492)
-    layoutShadow->addLayout(layoutRow);
-    labelShadowLightColor = new QLabel(this);
-    layoutRow->addWidget(labelShadowLightColor);
-    ShadowLightColor = new Gui::PrefColorButton(this);
-    layoutRow->addWidget(ShadowLightColor);
-    ShadowLightColor->setPackedColor(Gui::ViewParams::defaultShadowLightColor());
-    ShadowLightColor->setEntryName("ShadowLightColor");
-    ShadowLightColor->setParamGrpPath("View");
-    ShadowLightColor->setAllowTransparency(true);
-
-    // Auto generated code (Tools/params_utils.py:486)
-    layoutRow = new QHBoxLayout();
-
-    // Auto generated code (Tools/params_utils.py:492)
-    layoutShadow->addLayout(layoutRow);
-    labelShadowLightIntensity = new QLabel(this);
-    layoutRow->addWidget(labelShadowLightIntensity);
-    ShadowLightIntensity = new Gui::PrefDoubleSpinBox(this);
-    layoutRow->addWidget(ShadowLightIntensity);
-    ShadowLightIntensity->setRange(-1e9, 1e9);
-    ShadowLightIntensity->setValue(Gui::ViewParams::defaultShadowLightIntensity());
-    ShadowLightIntensity->setEntryName("ShadowLightIntensity");
-    ShadowLightIntensity->setParamGrpPath("View");
-
-    // Auto generated code (Tools/params_utils.py:486)
-    layoutRow = new QHBoxLayout();
-
-    // Auto generated code (Tools/params_utils.py:492)
-    layoutShadow->addLayout(layoutRow);
     ShadowShowGround = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ShadowShowGround);
     ShadowShowGround->setChecked(Gui::ViewParams::defaultShadowShowGround());
@@ -889,9 +850,6 @@ void DlgSettingsDrawStyles::saveSettings()
     HiddenLineWidth->onSave();
     HiddenLinePointSize->onSave();
     ShadowSync->onSave();
-    ShadowSpotLight->onSave();
-    ShadowLightColor->onSave();
-    ShadowLightIntensity->onSave();
     ShadowShowGround->onSave();
     ShadowGroundBackFaceCull->onSave();
     ShadowGroundColor->onSave();
@@ -949,9 +907,6 @@ void DlgSettingsDrawStyles::loadSettings()
     HiddenLineWidth->onRestore();
     HiddenLinePointSize->onRestore();
     ShadowSync->onRestore();
-    ShadowSpotLight->onRestore();
-    ShadowLightColor->onRestore();
-    ShadowLightIntensity->onRestore();
     ShadowShowGround->onRestore();
     ShadowGroundBackFaceCull->onRestore();
     ShadowGroundColor->onRestore();
@@ -1100,14 +1055,6 @@ void DlgSettingsDrawStyles::retranslateUi()
     ShadowSync->setItemData(2, QObject::tr("Auto apply changed setting to all views of the current active document"), Qt::ToolTipRole);
     ShadowSync->setItemText(3, QObject::tr("Apply to all open documents"));
     ShadowSync->setItemData(3, QObject::tr("Auto apply changed setting to all opened documents"), Qt::ToolTipRole);
-    ShadowSpotLight->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShadowSpotLight()));
-    ShadowSpotLight->setText(QObject::tr("Use spot light"));
-    ShadowLightColor->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShadowLightColor()));
-    labelShadowLightColor->setText(QObject::tr("Light color"));
-    labelShadowLightColor->setToolTip(ShadowLightColor->toolTip());
-    ShadowLightIntensity->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShadowLightIntensity()));
-    labelShadowLightIntensity->setText(QObject::tr("Light intensity"));
-    labelShadowLightIntensity->setToolTip(ShadowLightIntensity->toolTip());
     ShadowShowGround->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShadowShowGround()));
     ShadowShowGround->setText(QObject::tr("Show ground"));
     ShadowGroundBackFaceCull->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShadowGroundBackFaceCull()));
@@ -1164,7 +1111,7 @@ void DlgSettingsDrawStyles::changeEvent(QEvent *e)
 // Auto generated code (Tools/params_utils.py:735)
 #include "moc_DlgSettingsDrawStyles.cpp"
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:205)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:202)
 bool DlgSettingsDrawStyles::Active;
 //[[[end]]]
 
@@ -1182,10 +1129,10 @@ import DlgSettingsDrawStyles
 DlgSettingsDrawStyles.define_end()
 ]]]*/
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:211)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:208)
 DlgSettingsDrawStyles::Synced DlgSettingsDrawStyles::synced;
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:214)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:211)
 void DlgSettingsDrawStyles::snapshot()
 {
     synced.HiddenLineSync = ViewParams::getHiddenLineSync();
@@ -1221,7 +1168,7 @@ void DlgSettingsDrawStyles::snapshot()
     synced.ShadowThreshold = ViewParams::getShadowThreshold();
 }
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:226)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:223)
 void DlgSettingsDrawStyles::onParamChanged(const char *sReason)
 {
     // Only a change reaches a view: OK writes every setting of the dialog,

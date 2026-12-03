@@ -157,12 +157,9 @@ public:
     long ShadowSync;
     bool ShadowFlatLines;
     long ShadowDisplayMode;
-    bool ShadowSpotLight;
-    double ShadowLightIntensity;
     double ShadowLightDirectionX;
     double ShadowLightDirectionY;
     double ShadowLightDirectionZ;
-    unsigned long ShadowLightColor;
     bool ShadowShowGround;
     bool ShadowGroundBackFaceCull;
     double ShadowGroundScale;
@@ -519,18 +516,12 @@ public:
         funcs["ShadowFlatLines"] = &ViewParamsP::updateShadowFlatLines;
         ShadowDisplayMode = this->handle->GetInt("ShadowDisplayMode", 2);
         funcs["ShadowDisplayMode"] = &ViewParamsP::updateShadowDisplayMode;
-        ShadowSpotLight = this->handle->GetBool("ShadowSpotLight", false);
-        funcs["ShadowSpotLight"] = &ViewParamsP::updateShadowSpotLight;
-        ShadowLightIntensity = this->handle->GetFloat("ShadowLightIntensity", 0.8);
-        funcs["ShadowLightIntensity"] = &ViewParamsP::updateShadowLightIntensity;
         ShadowLightDirectionX = this->handle->GetFloat("ShadowLightDirectionX", -1.0);
         funcs["ShadowLightDirectionX"] = &ViewParamsP::updateShadowLightDirectionX;
         ShadowLightDirectionY = this->handle->GetFloat("ShadowLightDirectionY", -1.0);
         funcs["ShadowLightDirectionY"] = &ViewParamsP::updateShadowLightDirectionY;
         ShadowLightDirectionZ = this->handle->GetFloat("ShadowLightDirectionZ", -1.0);
         funcs["ShadowLightDirectionZ"] = &ViewParamsP::updateShadowLightDirectionZ;
-        ShadowLightColor = this->handle->GetUnsigned("ShadowLightColor", 0xF0FDFFFF);
-        funcs["ShadowLightColor"] = &ViewParamsP::updateShadowLightColor;
         ShadowShowGround = this->handle->GetBool("ShadowShowGround", true);
         funcs["ShadowShowGround"] = &ViewParamsP::updateShadowShowGround;
         ShadowGroundBackFaceCull = this->handle->GetBool("ShadowGroundBackFaceCull", true);
@@ -1269,14 +1260,6 @@ public:
         self->ShadowDisplayMode = self->handle->GetInt("ShadowDisplayMode", 2);
     }
     // Auto generated code (Tools/params_utils.py:314)
-    static void updateShadowSpotLight(ViewParamsP *self) {
-        self->ShadowSpotLight = self->handle->GetBool("ShadowSpotLight", false);
-    }
-    // Auto generated code (Tools/params_utils.py:314)
-    static void updateShadowLightIntensity(ViewParamsP *self) {
-        self->ShadowLightIntensity = self->handle->GetFloat("ShadowLightIntensity", 0.8);
-    }
-    // Auto generated code (Tools/params_utils.py:314)
     static void updateShadowLightDirectionX(ViewParamsP *self) {
         self->ShadowLightDirectionX = self->handle->GetFloat("ShadowLightDirectionX", -1.0);
     }
@@ -1287,10 +1270,6 @@ public:
     // Auto generated code (Tools/params_utils.py:314)
     static void updateShadowLightDirectionZ(ViewParamsP *self) {
         self->ShadowLightDirectionZ = self->handle->GetFloat("ShadowLightDirectionZ", -1.0);
-    }
-    // Auto generated code (Tools/params_utils.py:314)
-    static void updateShadowLightColor(ViewParamsP *self) {
-        self->ShadowLightColor = self->handle->GetUnsigned("ShadowLightColor", 0xF0FDFFFF);
     }
     // Auto generated code (Tools/params_utils.py:314)
     static void updateShadowShowGround(ViewParamsP *self) {
@@ -2374,12 +2353,6 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setDoc("Override view object display mode when shadow is enabled.")
         .setProxy("ComboBox")
         .setItems({{"Flat Lines", "", nullptr}, {"Shaded", "", nullptr}, {"As Is", "", nullptr}}, false, true),
-    App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ShadowSpotLight", "ShadowSpotLight", App::ParamInfo::Bool, false)
-        .setTitle("Use spot light")
-        .setDoc("Whether to use spot light or directional light."),
-    App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ShadowLightIntensity", "ShadowLightIntensity", App::ParamInfo::Float, 0.8)
-        .setTitle("Light intensity")
-        .setDoc("Brightness of the light that casts the shadow."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ShadowLightDirectionX", "ShadowLightDirectionX", App::ParamInfo::Float, -1.0)
         .setTitle("Shadow Light Direction X")
         .setDoc("X component of the direction of the light that casts the shadow."),
@@ -2389,11 +2362,6 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ShadowLightDirectionZ", "ShadowLightDirectionZ", App::ParamInfo::Float, -1.0)
         .setTitle("Shadow Light Direction Z")
         .setDoc("Z component of the direction of the light that casts the shadow."),
-    App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ShadowLightColor", "ShadowLightColor", App::ParamInfo::Hex, 0xF0FDFFFF)
-        .setTitle("Light color")
-        .setDoc("Colour of the light that casts the shadow.")
-        .setProxy("Color")
-        .setTransparency(true),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "ShadowShowGround", "ShadowShowGround", App::ParamInfo::Bool, true)
         .setTitle("Show ground")
         .setDoc("Whether to show auto generated ground face. You can specify you own ground\n"
@@ -5840,62 +5808,6 @@ void ViewParams::removeShadowDisplayMode() {
 }
 
 // Auto generated code (Tools/params_utils.py:397)
-const char *ViewParams::docShadowSpotLight() {
-    return QT_TRANSLATE_NOOP("ViewParams",
-"Whether to use spot light or directional light.");
-}
-
-// Auto generated code (Tools/params_utils.py:405)
-const bool & ViewParams::getShadowSpotLight() {
-    return instance()->ShadowSpotLight;
-}
-
-// Auto generated code (Tools/params_utils.py:413)
-const bool & ViewParams::defaultShadowSpotLight() {
-    const static bool def = false;
-    return def;
-}
-
-// Auto generated code (Tools/params_utils.py:422)
-void ViewParams::setShadowSpotLight(const bool &v) {
-    instance()->handle->SetBool("ShadowSpotLight",v);
-    instance()->ShadowSpotLight = v;
-}
-
-// Auto generated code (Tools/params_utils.py:431)
-void ViewParams::removeShadowSpotLight() {
-    instance()->handle->RemoveBool("ShadowSpotLight");
-}
-
-// Auto generated code (Tools/params_utils.py:397)
-const char *ViewParams::docShadowLightIntensity() {
-    return QT_TRANSLATE_NOOP("ViewParams",
-"Brightness of the light that casts the shadow.");
-}
-
-// Auto generated code (Tools/params_utils.py:405)
-const double & ViewParams::getShadowLightIntensity() {
-    return instance()->ShadowLightIntensity;
-}
-
-// Auto generated code (Tools/params_utils.py:413)
-const double & ViewParams::defaultShadowLightIntensity() {
-    const static double def = 0.8;
-    return def;
-}
-
-// Auto generated code (Tools/params_utils.py:422)
-void ViewParams::setShadowLightIntensity(const double &v) {
-    instance()->handle->SetFloat("ShadowLightIntensity",v);
-    instance()->ShadowLightIntensity = v;
-}
-
-// Auto generated code (Tools/params_utils.py:431)
-void ViewParams::removeShadowLightIntensity() {
-    instance()->handle->RemoveFloat("ShadowLightIntensity");
-}
-
-// Auto generated code (Tools/params_utils.py:397)
 const char *ViewParams::docShadowLightDirectionX() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "X component of the direction of the light that casts the shadow.");
@@ -5977,34 +5889,6 @@ void ViewParams::setShadowLightDirectionZ(const double &v) {
 // Auto generated code (Tools/params_utils.py:431)
 void ViewParams::removeShadowLightDirectionZ() {
     instance()->handle->RemoveFloat("ShadowLightDirectionZ");
-}
-
-// Auto generated code (Tools/params_utils.py:397)
-const char *ViewParams::docShadowLightColor() {
-    return QT_TRANSLATE_NOOP("ViewParams",
-"Colour of the light that casts the shadow.");
-}
-
-// Auto generated code (Tools/params_utils.py:405)
-const unsigned long & ViewParams::getShadowLightColor() {
-    return instance()->ShadowLightColor;
-}
-
-// Auto generated code (Tools/params_utils.py:413)
-const unsigned long & ViewParams::defaultShadowLightColor() {
-    const static unsigned long def = 0xF0FDFFFF;
-    return def;
-}
-
-// Auto generated code (Tools/params_utils.py:422)
-void ViewParams::setShadowLightColor(const unsigned long &v) {
-    instance()->handle->SetUnsigned("ShadowLightColor",v);
-    instance()->ShadowLightColor = v;
-}
-
-// Auto generated code (Tools/params_utils.py:431)
-void ViewParams::removeShadowLightColor() {
-    instance()->handle->RemoveUnsigned("ShadowLightColor");
 }
 
 // Auto generated code (Tools/params_utils.py:397)
@@ -10769,7 +10653,7 @@ void ViewParams::removeHeadlightRotationW() {
     instance()->handle->RemoveFloat("HeadlightRotationW");
 }
 
-// Auto generated code (Gui/ViewParams.py:1127)
+// Auto generated code (Gui/ViewParams.py:1120)
 const std::vector<QString> ViewParams::AnimationCurveTypes = {
     QStringLiteral("Linear"),
     QStringLiteral("InQuad"),
@@ -10814,7 +10698,7 @@ const std::vector<QString> ViewParams::AnimationCurveTypes = {
     QStringLiteral("OutInBounce"),
 };
 
-// Auto generated code (Gui/ViewParams.py:1135)
+// Auto generated code (Gui/ViewParams.py:1128)
 static const char *DrawStyleNames[] = {
     QT_TRANSLATE_NOOP("DrawStyle", "As Is"),
     QT_TRANSLATE_NOOP("DrawStyle", "Points"),
@@ -10827,7 +10711,7 @@ static const char *DrawStyleNames[] = {
     nullptr,
 };
 
-// Auto generated code (Gui/ViewParams.py:1145)
+// Auto generated code (Gui/ViewParams.py:1138)
 static const char *DrawStyleDocs[] = {
     QT_TRANSLATE_NOOP("DrawStyle", "Display style, normal display mode"),
     QT_TRANSLATE_NOOP("DrawStyle", "Display style, show points only"),
@@ -10840,13 +10724,13 @@ static const char *DrawStyleDocs[] = {
 };
 
 namespace Gui {
-// Auto generated code (Gui/ViewParams.py:1155)
+// Auto generated code (Gui/ViewParams.py:1148)
 const char **drawStyleNames()
 {
     return DrawStyleNames;
 }
 
-// Auto generated code (Gui/ViewParams.py:1162)
+// Auto generated code (Gui/ViewParams.py:1155)
 const char *drawStyleNameFromIndex(int i)
 {
     if (i < 0 || i>= 8)
@@ -10854,7 +10738,7 @@ const char *drawStyleNameFromIndex(int i)
     return DrawStyleNames[i];
 }
 
-// Auto generated code (Gui/ViewParams.py:1171)
+// Auto generated code (Gui/ViewParams.py:1164)
 int drawStyleIndexFromName(const char *name)
 {
     if (!name)
@@ -10866,7 +10750,7 @@ int drawStyleIndexFromName(const char *name)
     return -1;
 }
 
-// Auto generated code (Gui/ViewParams.py:1184)
+// Auto generated code (Gui/ViewParams.py:1177)
 const char *drawStyleDocumentation(int i)
 {
     if (i < 0 || i>= 8)

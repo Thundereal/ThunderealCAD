@@ -31,6 +31,13 @@ the page has them, on exactly the new scope.
 The Shadow section has no enumeration left (DisplayMode went with the draw
 style). An INFO line says whether a synced value marks the document
 modified, and whether it is in the file once the document is saved.
+
+First, the dead light controls: "Use spot light", "Light color" and "Light
+intensity" (ShadowSpotLight, ShadowLightColor, ShadowLightIntensity) set
+nothing since the rename -- the light is the Render page's -- and are gone.
+Claim: no control in the dialog carries one of the three, while the Shadow
+ground colour is there twice (this page and View Colors), so both pages
+were looked at.
 """
 import os
 import traceback
@@ -155,6 +162,23 @@ def preferences(mode, scale, control=True):
     if not until(lambda: dialog() is None):
         raise RuntimeError("the preferences dialog did not close")
     wait(1.0)
+
+
+def no_dead_light():
+    FreeCADGui.runCommand("Std_DlgPreferences")
+    if not until(lambda: dialog() is not None):
+        raise RuntimeError("the preferences dialog did not open")
+    dlg = dialog()
+    entries = [bytes(w.property("prefEntry") or b"").decode()
+               for w in dlg.findChildren(QtWidgets.QWidget)]
+    dead = dict((name, entries.count(name))
+                for name in ("ShadowSpotLight", "ShadowLightColor", "ShadowLightIntensity"))
+    check("the dead light controls are gone from Draw Styles and View Colors",
+          not any(dead.values()) and entries.count("ShadowGroundColor") == 2,
+          "%s; ShadowGroundColor x%d" % (dead, entries.count("ShadowGroundColor")))
+    dlg.findChild(QtWidgets.QDialogButtonBox).button(QtWidgets.QDialogButtonBox.Cancel).click()
+    if not until(lambda: dialog() is None):
+        raise RuntimeError("the preferences dialog did not close")
 
 
 def baseline(views):
@@ -286,6 +310,7 @@ def saved_state(path):
 
 def run():
     try:
+        no_dead_light()
         make("A")
         tag(FreeCADGui.activeView(), "A1")
         FreeCADGui.runCommand("Std_ViewCreate")

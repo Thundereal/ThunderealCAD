@@ -89,8 +89,6 @@ private:
   QLabel *labelHiddenLineBackground = nullptr;
   Gui::PrefColorButton *HiddenLineBackground = nullptr;
   Gui::PrefCheckBox *HiddenLineOverrideBackground = nullptr;
-  QLabel *labelShadowLightColor = nullptr;
-  Gui::PrefColorButton *ShadowLightColor = nullptr;
   QLabel *labelShadowGroundColor = nullptr;
   Gui::PrefColorButton *ShadowGroundColor = nullptr;
   /// every preference widget of the two groups, saved and restored with the page

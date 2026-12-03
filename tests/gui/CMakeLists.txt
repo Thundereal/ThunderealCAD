@@ -3174,6 +3174,13 @@ fc_add_gui_test(GuiWaylandSessionAskedWayland_tests_run wayland-session-takes-xc
                 --timeout 180)
 set_tests_properties(GuiWaylandSessionAskedWayland_tests_run PROPERTIES
     ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};QT_QPA_PLATFORM=wayland")
+# FreeCAD's parentless tool tip windows -- NotificationBox's label and
+# Gui::TipLabel -- show natively, each with the window that asked (a second
+# top-level, a floating dock, else the main window) as transient parent; a
+# parent window closed under a showing tip leaves no dead parent. Wayland
+# refused them all before, with no real input to guess a parent from.
+fc_add_gui_test(GuiWaylandPopupTransientParent_tests_run wayland-popup-transient-parent.py
+                --timeout 180)
 # Entering and leaving a sketch does not restyle the whole task view: the
 # panels set their style sheet only when it changes (SmokeTesting step 1).
 fc_add_gui_test(GuiTaskViewNoRestyle_tests_run task-view-no-restyle.py --timeout 300)

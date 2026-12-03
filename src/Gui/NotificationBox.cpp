@@ -35,6 +35,7 @@
 #endif
 
 #include "NotificationBox.h"
+#include "Widgets.h"
 
 
 using namespace Gui;
@@ -340,6 +341,9 @@ bool NotificationBox::showText(const QPoint& pos, const QString& text, QWidget* 
             return false;
         }
         else {
+            // Wayland: a label showing for another window goes with this one
+            const bool reshow =
+                setPopupTransientParent(NotificationLabel::instance.get(), referenceWidget);
             // If the label has changed, reuse the one that is showing (removes flickering)
             if (NotificationLabel::instance->notificationLabelChanged(text)) {
                 NotificationLabel::instance->setTipRect(restrictionarea);
@@ -347,6 +351,9 @@ bool NotificationBox::showText(const QPoint& pos, const QString& text, QWidget* 
                     options & Options::HideIfReferenceWidgetDeactivated);
                 NotificationLabel::instance->reuseNotification(text, displayTime, pos, width);
                 NotificationLabel::instance->placeNotificationLabel(pos);
+            }
+            if (reshow) {
+                NotificationLabel::instance->showNormal();
             }
             return true;
         }
@@ -368,6 +375,8 @@ bool NotificationBox::showText(const QPoint& pos, const QString& text, QWidget* 
         NotificationLabel::instance->placeNotificationLabel(pos);
         NotificationLabel::instance->setObjectName(QLatin1String("NotificationBox_label"));
 
+        // Wayland: the parentless label shows only with a window to belong to
+        setPopupTransientParent(NotificationLabel::instance.get(), referenceWidget);
         NotificationLabel::instance->showNormal();
     }
 

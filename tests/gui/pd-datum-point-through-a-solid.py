@@ -19,17 +19,22 @@ is NOT drawn or picked through a solid: written as INFO, the user's to say.
 Claims, by the user's steps -- the pointer moved and clicked through the
 window (QTest), preselection read before the click, selection after; what is
 seen read from the view's picture:
-  - the point inside its body's box: showing it changes the picture at its
-    place, the box in front;
+  - the point inside its body's box, at a place looked for per camera, the
+    one farthest from the box's edges as drawn: showing it changes the
+    picture at its place, the box in front;
   - on its place the point is preselected and selected, not the face;
   - it is picked through the face on every pixel within 3 of its place, in a
     row and in a column, and no farther than a pixel beyond where it is
     picked with the box hidden;
-  - 12 pixels off its place the box's face is picked;
+  - 12 pixels off its place the box's face is picked (these two only where
+    no edge of the box is drawn within the pick radius of the pixels used;
+    else they SKIP with the numbers);
   - the point hidden: the face is picked on its place; its body hidden, the
     point's own visibility on: nothing is picked there and showing or hiding
     the point changes nothing in the picture;
   - the point behind a vertex of the box along the view: the box's vertex;
+    behind the middle of an edge of the box: the edge -- a solid's own
+    vertex or edge in front has the pick;
   - the first four under a perspective camera.
 
 Needs the renderer, so a screen: under QT_QPA_PLATFORM=offscreen it says
@@ -246,8 +251,55 @@ def camera(kind):
                                                         VIEW.GetFloat("PickRadius", 5.0)))
 
 
+def off_the_box(x, y):
+    """How far a pixel is from the nearest edge of the box as drawn, and
+    which edge that is. Every edge counts, a hidden one too: which of them
+    could take a pick is not worked out here."""
+    best = None
+    for i, edge in enumerate(doc().getObject("Box").Shape.Edges):
+        ax, ay = view().getPointOnViewport(edge.Vertexes[0].Point)
+        bx, by = view().getPointOnViewport(edge.Vertexes[1].Point)
+        ux, uy = bx - ax, by - ay
+        length = ux * ux + uy * uy
+        t = 0.0 if length == 0 else max(0.0, min(1.0, ((x - ax) * ux + (y - ay) * uy) / length))
+        d = ((ax + t * ux - x) ** 2 + (ay + t * uy - y) ** 2) ** 0.5
+        if best is None or d < best[0]:
+            best = (d, "Edge%d" % (i + 1))
+    return best
+
+
+def place(tag):
+    """Where the point is put: an edge of the box drawn within the pick
+    radius of the pointer takes the pick from the point behind the face,
+    rightly, and how near one runs to a fixed place depends on the size of
+    the view (on a view 401 high Edge6 was drawn within the radius of pixels
+    of the sweep; macOS 2026-12-04). So the place is looked for: of a grid of
+    points 30 behind the box's top face along the view, the one whose pixel
+    is farthest from every edge of the box as drawn. Answers how far."""
+    box = doc().getObject("Box").Shape.BoundBox
+    best = None
+    for i in range(1, 10):
+        for j in range(1, 10):
+            p = V(box.XMin + box.XLength * i / 10.0, box.YMin + box.YLength * j / 10.0,
+                  box.ZMax) + S["dir"] * 30.0
+            x, y = view().getPointOnViewport(p)
+            room = off_the_box(int(round(x)), int(round(y)))
+            if best is None or room[0] > best[0][0]:
+                best = (room, p, (int(round(x)), int(round(y))))
+    room, at, pixel = best
+    S["at"] = at
+    doc().getObject(NAME).Placement.Base = at
+    doc().recompute()
+    pump(60)
+    note("INFO " + tag + "the point is put at %s, pixel %s; the nearest edge of the box, %s, is "
+         "drawn %.1f pixels from it" % (at, pixel, room[1], room[0]))
+    return room
+
+
 def claims(tag, kind):
+    room = place(tag)
     at = S["at"]
+    radius = VIEW.GetFloat("PickRadius", 5.0)
     shown = picture("shown-" + kind)
     show_point(False)
     hidden = picture("hidden-" + kind)
@@ -261,26 +313,39 @@ def claims(tag, kind):
           is_object(pre, NAME), detail)
     check(tag + "the point behind the box's face: the click on its place selects the point",
           len(sel) == 1 and is_object(sel[0], NAME), detail)
-    through = sweep(at, NAME)
-    show_box(False)
-    bare = sweep(at, NAME)
-    show_box(True)
-    note("INFO " + tag + "the point is picked on %d pixels of the row through its place and "
-         "%d of the column, the box hidden (%s, %s)" % (len(bare[0]), len(bare[1]), bare[0], bare[1]))
-    # The edge of the radius is not claimed to the pixel: on Linux the column
-    # was 4 below to 3 above with the box in front and 3 below to 4 above with
-    # it hidden (2026-12-03), why is not known.
-    near = list(range(-3, 4))
-    wide = [[d for d in got if not any(abs(d - b) <= 1 for b in bare[i])]
-            for i, got in enumerate(through)]
-    check(tag + "the point is picked through the box's face on every pixel within 3 of its "
-          "place, and no farther than a pixel beyond where it is picked with the box hidden",
-          all(d in through[0] and d in through[1] for d in near) and wide == [[], []],
-          "in front %s, hidden %s" % (through, bare))
-    pre, sel, pos = pick(at, 12, -12)
-    check(tag + "12 pixels off the point's place the box's face is picked",
-          ".Box.Face" in pre and len(sel) == 1 and "Face" in sel[0] and ".Box." in sel[0],
-          "pre %s, sel %s at %s" % (pre, sel, pos))
+    # the sweep's farthest pixel, and the radius round it, clear of the edges
+    if room[0] <= REACH + radius + 1.0:
+        note("SKIP " + tag + "the pixels the point is picked on through the box's face | %s of "
+             "the box is drawn %.1f pixels from the point's place, within %.1f (the sweep's %d, "
+             "the pick radius and 1)" % (room[1], room[0], REACH + radius + 1.0, REACH))
+    else:
+        through = sweep(at, NAME)
+        show_box(False)
+        bare = sweep(at, NAME)
+        show_box(True)
+        note("INFO " + tag + "the point is picked on %d pixels of the row through its place and "
+             "%d of the column, the box hidden (%s, %s)" % (len(bare[0]), len(bare[1]),
+                                                           bare[0], bare[1]))
+        # The edge of the radius is not claimed to the pixel: on Linux the
+        # column was 4 below to 3 above with the box in front and 3 below to 4
+        # above with it hidden (2026-12-03), why is not known.
+        near = list(range(-3, 4))
+        wide = [[d for d in got if not any(abs(d - b) <= 1 for b in bare[i])]
+                for i, got in enumerate(through)]
+        check(tag + "the point is picked through the box's face on every pixel within 3 of its "
+              "place, and no farther than a pixel beyond where it is picked with the box hidden",
+              all(d in through[0] and d in through[1] for d in near) and wide == [[], []],
+              "in front %s, hidden %s" % (through, bare))
+    # 12 pixels each way is 17 off; the radius round that clear of the edges
+    if room[0] <= 17.0 + radius + 1.0:
+        note("SKIP " + tag + "12 pixels off the point's place the box's face is picked | %s of "
+             "the box is drawn %.1f pixels from the point's place, within %.1f"
+             % (room[1], room[0], 17.0 + radius + 1.0))
+    else:
+        pre, sel, pos = pick(at, 12, -12)
+        check(tag + "12 pixels off the point's place the box's face is picked",
+              ".Box.Face" in pre and len(sel) == 1 and "Face" in sel[0] and ".Box." in sel[0],
+              "pre %s, sel %s at %s" % (pre, sel, pos))
 
 
 def not_shown():
@@ -338,6 +403,37 @@ def behind_a_vertex():
         pump(30)
 
 
+def behind_an_edge():
+    """The point behind the middle of an edge of the box that runs to the
+    vertex nearest the camera: a solid's own edge in front has the pick."""
+    box = doc().getObject("Box")
+    point = doc().getObject(NAME)
+    near = min((v.Point for v in box.Shape.Vertexes), key=lambda p: p.dot(S["dir"]))
+    index, edge = [(i, e) for i, e in enumerate(box.Shape.Edges)
+                   if min(v.Point.distanceToPoint(near) for v in e.Vertexes) < 1e-7][0]
+    name = "Edge%d" % (index + 1)
+    middle = (edge.Vertexes[0].Point + edge.Vertexes[1].Point) * 0.5
+    point.Placement.Base = middle + S["dir"] * 30.0
+    doc().recompute()
+    pump(60)
+    try:
+        show_box(False)
+        pre, sel, pos = pick(middle)
+        show_box(True)
+        if not both(pre, sel, NAME):
+            note("SKIP the point behind an edge of the box | with the box hidden the point is "
+                 "not what is picked at the edge's pixel (pre %s, sel %s at %s)" % (pre, sel, pos))
+            return
+        pre, sel, pos = pick(middle)
+        check("the point behind an edge of the box: the edge is picked",
+              pre.endswith(name) and ".Box." in pre and len(sel) == 1 and sel[0].endswith(name),
+              "pre %s, sel %s at %s; the edge %s" % (pre, sel, pos, name))
+    finally:
+        point.Placement.Base = S["at"]
+        doc().recompute()
+        pump(30)
+
+
 def others():
     """Not claimed: the other datums of PartDesign behind the box's face."""
     body = doc().getObject("Body")
@@ -366,6 +462,7 @@ def orthographic():
     claims("", "orthographic")
     not_shown()
     behind_a_vertex()
+    behind_an_edge()
 
 
 def perspective():

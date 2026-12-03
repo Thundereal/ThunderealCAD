@@ -434,10 +434,35 @@ TEST(OpenFoamCase, filesOfAFlowThroughTime)
     EXPECT_TRUE(made.files.contains("0/nut"));
     EXPECT_TRUE(has(made.files["system/controlDict"], "type yPlus;"));
     EXPECT_TRUE(has(made.steps.back().command, "pimpleFoam"));
-    // not yet with the fluid's heat followed
+    // sec 14.52: and with the fluid's heat followed, by the solver that
+    // carries the eddies' share of it
     eddies.heat = true;
-    EXPECT_FALSE(makeCase(eddies, {}, made, why));
-    EXPECT_TRUE(has(why, "eddies modelled is not run yet")) << why;
+    ASSERT_TRUE(makeCase(eddies, {}, made, why)) << why;
+    EXPECT_EQ(made.steps.back().name, "buoyantBoussinesqPimpleFoam");
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,T) Gauss upwind;"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,k) Gauss upwind;"));
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "(k|omega|kFinal|omegaFinal)"));
+    EXPECT_TRUE(has(made.files["0/alphat"], "alphatJayatillekeWallFunction"));
+    EXPECT_TRUE(has(made.files["constant/transportProperties"], "Prt 0.85;"));
+    // and with a turning region: the eddies' fields pass between its
+    // two patches as every other does
+    eddies.heat = false;
+    TurningRegion region;
+    region.source = "Swept";
+    region.from = {0.05, 0.005, 0.0};
+    region.to = {0.05, 0.005, 0.01};
+    region.radius = 0.004;
+    region.turning = -25.0;
+    region.material = eddies.inlets.front().material;
+    eddies.turningRegions.push_back(region);
+    ASSERT_TRUE(makeCase(eddies, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.steps.back().command, "pimpleFoam"));
+    for (const char* field : {"0/k", "0/omega", "0/nut"}) {
+        EXPECT_TRUE(has(made.files[field], "turning0In { type cyclicAMI; value $internalField; }"))
+            << field;
+        EXPECT_TRUE(has(made.files[field], "turning0Out { type cyclicAMI; value $internalField; }"))
+            << field;
+    }
     // and the flow in layers has none of it
     ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
     EXPECT_FALSE(has(made.files["system/fvSchemes"], "div(phi,k)"));

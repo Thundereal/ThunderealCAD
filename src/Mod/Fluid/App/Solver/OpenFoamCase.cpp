@@ -343,12 +343,6 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         why = "the end time and the time between frames must be positive";
         return false;
     }
-    if (unsteady && model.turbulence != Turbulence::Laminar
-        && (model.heat || !model.turningRegions.empty())) {
-        why = "a flow through time with its eddies modelled is not run yet with the fluid's "
-              "heat followed, nor with a turning region";
-        return false;
-    }
     // What sets the fluid moving: an inlet, or a wall that moves along
     // itself; what comes in has to have a way out
     if (model.inlets.empty() && model.movingWalls.empty() && model.turningRegions.empty()) {
@@ -1387,10 +1381,10 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                 + "; value uniform " + rate + "; }\n";
             nut += "    " + name + " { type calculated; value uniform 0; }\n";
         }
-        files["0/k"] = k + slid("zeroGradient") + "    \".*\" { type kqRWallFunction; value uniform " + energy + "; }\n}\n";
+        files["0/k"] = k + passed + slid("zeroGradient") + "    \".*\" { type kqRWallFunction; value uniform " + energy + "; }\n}\n";
         files["0/omega"] =
-            omega + slid("zeroGradient") + "    \".*\" { type omegaWallFunction; value uniform " + rate + "; }\n}\n";
-        files["0/nut"] = nut
+            omega + passed + slid("zeroGradient") + "    \".*\" { type omegaWallFunction; value uniform " + rate + "; }\n}\n";
+        files["0/nut"] = nut + passed
             + (slides ? "    " + std::string(slideName) + " { type calculated; value uniform 0; }\n"
                       : std::string())
             + "    \".*\" { type nutkWallFunction; value uniform 0; }\n}\n";

@@ -425,6 +425,66 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                 }
             }
         }
+        if (unsteady) {
+            // Through time the region's cells slide past the still ones at
+            // its rim, and the still ones need room: with one cell between
+            // the rim and a wall the two sides' faces no longer lie on each
+            // other and the solver stops on a division by zero; with two it
+            // runs (docs/FluidSimulation.md sec 14.53). Looked for at
+            // places a cell apart over the faces of the fluid's space.
+            // (a round wall's faces are flat pieces that cut inside its
+            // radius: an eighth of the two cells is left for that)
+            const double room = 1.75 * model.resolution;
+            const auto& points = model.domain.points;
+            for (const auto& t : model.domain.triangles) {
+                const Vec3& a = points[static_cast<std::size_t>(t[0])];
+                const Vec3& b = points[static_cast<std::size_t>(t[1])];
+                const Vec3& c = points[static_cast<std::size_t>(t[2])];
+                double longest = 0.0;
+                for (const auto& [p, q] : {std::pair {&a, &b}, {&b, &c}, {&c, &a}}) {
+                    longest = std::max(longest,
+                                       std::sqrt(((*p)[0] - (*q)[0]) * ((*p)[0] - (*q)[0])
+                                                 + ((*p)[1] - (*q)[1]) * ((*p)[1] - (*q)[1])
+                                                 + ((*p)[2] - (*q)[2]) * ((*p)[2] - (*q)[2])));
+                }
+                const int n = std::clamp(static_cast<int>(std::ceil(longest / model.resolution)),
+                                         1,
+                                         64);
+                for (int i = 0; i <= n; ++i) {
+                    for (int j = 0; i + j <= n; ++j) {
+                        const double u = static_cast<double>(i) / n;
+                        const double v = static_cast<double>(j) / n;
+                        double share = 0.0;
+                        Vec3 off {};
+                        for (int k = 0; k < 3; ++k) {
+                            off[k] = (1.0 - u - v) * a[k] + u * b[k] + v * c[k] - region.from[k];
+                            share += off[k] * along[k];
+                        }
+                        share /= length * length;
+                        if (share < 1.0e-6 || share > 1.0 - 1.0e-6) {
+                            continue;
+                        }
+                        double beside = 0.0;
+                        for (int k = 0; k < 3; ++k) {
+                            const double d = off[k] - share * along[k];
+                            beside += d * d;
+                        }
+                        const double out = std::sqrt(beside) - region.radius;
+                        if (out > 1.0e-9 * region.radius && out < room) {
+                            why = "less than two cells lie between a turning region's rim and "
+                                  "a wall about it ("
+                                + num(std::round(out * 1.0e5) / 100.0) + " mm, the cells "
+                                + num(model.resolution * 1000.0)
+                                + " mm): through time the turning cells cannot slide past the "
+                                  "still ones there. Use smaller cells, or a region that ends "
+                                  "further from the wall: "
+                                + region.source;
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
     }
     Material liquid;
     liquidOf(model, liquid);

@@ -5204,3 +5204,43 @@ Nusselt number within 3% of Gnielinski's; about 50 s);
 code; by reading it both fail there (the case is refused), and the C++
 test's new lines too. After: Fluid_tests_run 90, the three turbulent
 heated pipe tests and the paddle test pass.
+
+### 14.53 A turning region's rim a cell from a wall: refused through time (2026-12-04)
+
+Through time the cells in a turning region slide past the still ones
+at its rim (sec 14.44). The paddle in a pipe of sec 14.52 showed what
+happens when the still side has no room.
+
+Measured, that study on 0.5 mm cells, the pipe's wall 5 mm from the
+axis and the paddle's corners 3.04 mm:
+
+| region's radius | between the rim and the wall | mesh check | the two patches' weights, least | the run |
+|---|---|---|---|---|
+| 4 mm | 2 cells | passes | 0.94 | runs (sec 14.52) |
+| 4.5 mm | 1 cell | fails (skew faces) | 0.15 | the solver stops at step 18, a division by zero |
+| 3.5 mm (a cell from the paddle's corners) | 3 cells | passes | 0.92 | runs |
+
+and on 1 mm cells with the 4 mm region (1 cell either side): fails its
+check, weights 0.14, stops at step 4. As a steady flow, whose cells
+stand, the 4.5 mm region on 0.5 mm cells runs and settles.
+
+So it is the room outside the rim that counts, not inside. The case
+writer now refuses a study through time where a face of the fluid's
+space lies outside a region's rim by less than 1.75 cells, between the
+region's two ends: "less than two cells lie between a turning region's
+rim and a wall about it (0.5 mm, the cells 0.5 mm): through time the
+turning cells cannot slide past the still ones there. Use smaller
+cells, or a region that ends further from the wall: <region>". Before
+any mesh is made. The faces are looked at a cell apart; the eighth of
+the two cells is slack for a round wall's flat pieces, which cut
+inside its radius. Between 1 and 2 cells nothing was run.
+
+Not looked at: a wall just past a region's flat end; a region's rim
+near an opening.
+
+Tests: `OpenFoamCase.aSpaceStirredByATurningRegion` (a rim one cell
+from the duct's walls refused through time and taken steady; the
+test's region is 3 mm now, where 4 mm was a cell from the walls);
+`TestOpenFoamStirrer.test_through_time_a_rim_a_cell_from_the_tank_is_refused`.
+Before: by the measurement above such a study ran into the solver's
+stop; the two tests were not run against the old code.

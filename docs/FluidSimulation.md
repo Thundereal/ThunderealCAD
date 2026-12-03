@@ -4939,3 +4939,49 @@ tank's torque within 2% of the paddle's (was 8%) and the swing under
 (1 of 89); the Python test's new bounds were not run against it -- by
 the table above the old code gives 4.6% and 6%, outside both. After:
 Fluid_tests_run 89, TestOpenFoamStirrer 3.
+
+### 14.48 The parts in a turning region turn in the view (2026-12-03)
+
+Through time the frames had the blades where they had turned to, and
+the parts in the document stood where they were drawn: a part shown
+again over the frames stood across the flow it had made.
+
+`FluidPlayback.MovedParts`, which already puts the parts the fluid
+moved where a frame has them, now turns the walls that stand in a
+turning region: by the region's speed times the frame's time about the
+region's axis, each from where it stood, and back there when the panel
+closes or the results are loaded again. The region's line, radius and
+speed are the model's own (`buildModel()["TurningRegions"]`), so a
+region turned by a joint turns at the joint's speed. A wall stands in
+a region when no point of its tessellation (0.1 mm) is further from the
+axis than the region's radius and some point is between the region's
+ends: a stirrer whose shaft goes on out of the region's end turns
+whole, a tank about the region does not. A steady flow is of one
+moment of the turn and nothing turns there. A study run with a
+mechanism is left to the assembly, as before.
+
+The panel hid the walls for a field's frames whenever none of them was
+on its list of hidden ones -- so with every frame, when no wall was
+visible at the first: a wall shown again was hidden at the next frame.
+It now hides them once for each set of results it loads.
+
+Measured (manual, fluid/study/turning-region/turned-part.py): the
+baffled tank of sec 14.44 for 1 s, the paddle shown again; at the frame
+of 0.12 s its Placement is turned 43.2 degrees about y (60 revolutions
+a minute: 360 x 0.12 = 43.2), it covers the hole the cut has for it in
+every picture of the video, and after the panel closes its Placement is
+the one it was drawn with.
+
+Not done: a wall partly in a region (only some of its faces in it)
+stands still; the region's own part does not turn (it has nothing to
+show of a turn).
+
+Tests: `TestPlayback.TestTurnedParts`, four -- the paddle of
+Stirrer.py turned a quarter and a half and put back; a steady study,
+nothing turned; a paddle longer than the region is wide, left standing;
+a paddle with a shaft out of the region's end, turned. Before, against
+the old code: the first fails of the three there were then (two ask
+that nothing moves); the fourth was written after. After: TestPlayback
+52 pass. The panel's hiding once
+has no test of its own; the manual's script shows it.
+

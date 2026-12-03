@@ -437,7 +437,8 @@ class MovedParts:
     """The parts the fluid moved, put where a frame has them: by their own
     Placement, as an assembly's simulation shows its parts, and put back
     where they stood when the frames are done with. A run takes the parts
-    where they are: put them back before one starts.
+    where they are: put them back before one starts. The walls in a turning
+    region turn with a run through time the same way.
 
     A study run with a mechanism (its Mechanism, an Assembly's simulation)
     moves more than the parts the fluid pushes: the whole assembly is put
@@ -462,7 +463,60 @@ class MovedParts:
             above = whole.multiply(own.inverse())
             self.parts.append((index, part, own, whole, above.inverse()))
         self._mechanism()
+        self.turned = []
+        self._turning()
         self.moved = False
+
+    def _turning(self):
+        """The walls that stand in a turning region of a run through time:
+        each with the line it turns about (mm) and how fast (rad/s). A wall
+        stands in a region when none of it is further from the axis than
+        the region is wide and some of it is between the region's ends; a
+        settled flow is of one moment of the turn, and nothing turns."""
+        study = self.frames.study
+        if not self.frames.valid or self.frames.steady:
+            return
+        if not any(obj.isDerivedFrom("Fluid::TurningRegion") for obj in study.Group):
+            return
+        try:
+            regions = study.buildModel().get("TurningRegions", [])
+        except Exception:
+            return
+        held = {part for _at, part, _own, _whole, _down in self.parts}
+        for part in study.Walls:
+            if part is None or part in held or not hasattr(part, "Placement"):
+                continue
+            try:
+                import Part
+
+                own = App.Placement(part.Placement)
+                whole = App.Placement(part.getGlobalPlacement())
+                above = whole.multiply(own.inverse())
+                points = [above.multVec(point) for point in Part.getShape(part).tessellate(0.1)[0]]
+            except Exception:
+                continue
+            if not points:
+                continue
+            for region in regions:
+                start = App.Vector(*region["From"]) * 1000.0
+                axis = App.Vector(*region["To"]) * 1000.0 - start
+                length = axis.Length
+                if not length > 0.0:
+                    continue
+                axis = axis / length
+                heights = [(point - start).dot(axis) for point in points]
+                widest = max(
+                    (point - start - axis * height).Length
+                    for point, height in zip(points, heights)
+                )
+                slack = 1e-6 * length
+                if widest <= region["Radius"] * 1000.0 + slack and any(
+                    -slack <= height <= length + slack for height in heights
+                ):
+                    self.turned.append(
+                        (part, own, whole, above.inverse(), start, axis, region["Turning"])
+                    )
+                    break
 
     def _mechanism(self):
         """The assembly whose run this is, its parts' placements kept."""
@@ -497,9 +551,18 @@ class MovedParts:
             self.assembly.updateForTime(self.frames.times[index])
             self.moved = True
             return
-        if not self.parts:
+        if not self.parts and not self.turned:
             return
-        motions = self.frames.motions(index)
+        import math
+
+        for part, _own, whole, down, start, axis, turning in self.turned:
+            turn = App.Placement(
+                App.Vector(),
+                App.Rotation(axis, math.degrees(turning * self.frames.times[index])),
+                start,
+            )
+            part.Placement = down.multiply(turn.multiply(whole))
+        motions = self.frames.motions(index) if self.parts else []
         for at, part, _own, whole, down in self.parts:
             if at < len(motions):
                 part.Placement = down.multiply(motions[at].multiply(whole))
@@ -521,6 +584,11 @@ class MovedParts:
         for _at, part, own, _whole, _down in self.parts:
             try:
                 part.Placement = own
+            except Exception:
+                pass
+        for entry in self.turned:
+            try:
+                entry[0].Placement = entry[1]
             except Exception:
                 pass
         self.moved = False
@@ -1823,9 +1891,11 @@ def addTurningRegion(study, part, revolutions):
     """The part, drawn as a cylinder, as a region of the fluid's space that
     turns about the cylinder's axis: so many revolutions a minute,
     right-handed about the axis as the part has it. The walls in it -- a
-    stirrer's or a fan's blades -- turn with it; nothing moves in the
-    picture, the flow being the one seen at one moment of the turn
-    (docs/FluidSimulation.md sec 14.36). The part is no wall of the study."""
+    stirrer's or a fan's blades -- turn with it. In a steady flow nothing
+    moves in the picture, the flow being the one seen at one moment of the
+    turn (docs/FluidSimulation.md sec 14.36); through time the cells turn
+    (sec 14.44) and the parts with them (sec 14.48). The part is no wall
+    of the study."""
     region = study.Document.addObject("Fluid::TurningRegion", "TurningRegion")
     region.Label = translate("Fluid", "Turning region {}").format(part.Label)
     region.Region = part

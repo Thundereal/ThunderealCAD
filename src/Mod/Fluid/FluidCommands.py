@@ -1046,6 +1046,7 @@ class TaskFluidStudy:
         self.view = FluidPlayback.FrameView()
         self.moved = None
         self.hidden = []
+        self.gaveWay = False
         self.form = QtWidgets.QWidget()
         self.form.setWindowTitle(translate("Fluid", "Fluid Study"))
         layout = QtWidgets.QVBoxLayout(self.form)
@@ -1582,6 +1583,7 @@ class TaskFluidStudy:
 
     def loadResults(self):
         self.putBack()
+        self.gaveWay = False
         try:
             self.frames = FluidPlayback.Frames(self.study)
             stale = self.frames.valid and self.study.isStale()
@@ -1677,8 +1679,10 @@ class TaskFluidStudy:
     def hideVolumes(self):
         """The solids the fluid starts in give way to the frames; and to a
         field the walls, which is drawn on their faces from the inside."""
-        if self.hidden:
+        if self.gaveWay:
+            # once for the results loaded: what is shown again after stays
             return
+        self.gaveWay = True
         given = [getattr(child, "Volume", None) for child in self.study.Group]
         if self.frames is not None and self.frames.kind == "Fields":
             given += list(self.study.Walls)

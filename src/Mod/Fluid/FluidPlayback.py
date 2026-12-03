@@ -1342,10 +1342,12 @@ def flowDoubts(results):
     """What a steady flow's Reynolds number and its cells at the walls have
     against the way its eddies were had, each a sentence for the user."""
     found = []
-    if not results.get("Steady"):
-        return found
     reynolds = results.get("Reynolds") or 0.0
     turbulent = results.get("Turbulence", "Laminar") != "Laminar"
+    # through time a flow with no eddies modelled has its own, as far as
+    # the cells show them: nothing is said of that one
+    if not results.get("Steady") and not turbulent:
+        return found
     if not turbulent and reynolds > LAYERED_UNDER:
         found.append(
             translate(

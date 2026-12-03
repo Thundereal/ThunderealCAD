@@ -249,8 +249,26 @@ class TestFlowDoubts(unittest.TestCase):
         # nor a turbulent one that is fast, its wall cells in the model's range
         fast = self.results(Turbulence="KOmegaSST", Reynolds=1.0e5, WallUnits=(15.0, 124.0, 84.0))
         self.assertEqual(FluidPlayback.doubts(fast), [])
-        # a run through time is not asked
+        # a run through time with no eddies modelled is not asked: it has
+        # its own, as far as its cells show them
         self.assertEqual(FluidPlayback.doubts({"Steady": False, "Reynolds": 1.0e6}), [])
+
+    def test_through_time_the_eddies_modelled_are_asked_the_same(self):
+        # sec 14.51: wall cells too fine for the wall model, a flow too
+        # slow for eddies -- each said as of a steady flow
+        fine = {
+            "Steady": False,
+            "Turbulence": "KOmegaSST",
+            "Reynolds": 3.0e4,
+            "WallUnits": (7.0, 41.0, 27.0),
+        }
+        (found,) = FluidPlayback.flowDoubts(fine)
+        self.assertIn("27", found)
+        slow = dict(fine, Reynolds=500.0, WallUnits=None)
+        (found,) = FluidPlayback.flowDoubts(slow)
+        self.assertIn("laminar", found)
+        well = dict(fine, WallUnits=(15.0, 124.0, 84.0))
+        self.assertEqual(FluidPlayback.flowDoubts(well), [])
 
     def test_a_flow_still_changing_at_its_end_is_said(self):
         """A flow through time whose force still grows in swing, or still

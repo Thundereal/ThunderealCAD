@@ -1178,7 +1178,8 @@ class TaskFluidStudy:
         self.turbulence.setToolTip(
             translate(
                 "Fluid",
-                "How a steady flow's eddies are had. In layers: there are none, as "
+                "How the flow's eddies are had, steady or through time. In layers: "
+                "none are modelled, as "
                 "in a slow or a thick flow (a Reynolds number under some 2300). "
                 "Turbulent: by their mean effect, the k-omega SST model with the "
                 "walls by wall functions. The panel says when the run's Reynolds "
@@ -1433,10 +1434,10 @@ class TaskFluidStudy:
         self.settings.setRowVisible(self.buoyancy, not free and self.heat.isChecked())
         self.settings.setRowVisible(self.mechanism, free and self.mechanism.count() > 1)
         self.settings.setRowVisible(self.iterations, steady)
-        self.settings.setRowVisible(self.turbulence, steady)
+        self.settings.setRowVisible(self.turbulence, not free)
         self.settings.setRowVisible(
             self.wallLayers,
-            steady and self.turbulence.currentData() != "Laminar",
+            not free and self.turbulence.currentData() != "Laminar",
         )
 
     def fillBackends(self, chosen):

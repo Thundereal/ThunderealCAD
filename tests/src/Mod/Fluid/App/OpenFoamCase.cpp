@@ -418,10 +418,30 @@ TEST(OpenFoamCase, filesOfAFlowThroughTime)
     bad = model;
     bad.outputInterval = 0.0;
     EXPECT_FALSE(makeCase(bad, {}, made, why));
-    bad = model;
-    bad.turbulence = Turbulence::KOmegaSST;
-    EXPECT_FALSE(makeCase(bad, {}, made, why));
-    EXPECT_TRUE(has(why, "eddies"));
+    // sec 14.51: with its eddies modelled, k and omega go with it
+    Model eddies = model;
+    eddies.turbulence = Turbulence::KOmegaSST;
+    ASSERT_TRUE(makeCase(eddies, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["constant/turbulenceProperties"], "RASModel kOmegaSST;"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "ddtSchemes { default backward; }"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,k) Gauss upwind;"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "div(phi,omega) Gauss upwind;"));
+    EXPECT_TRUE(has(made.files["system/fvSchemes"], "wallDist { method meshWave; }"));
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "\"(k|omega|kFinal|omegaFinal)\""));
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "PIMPLE"));
+    EXPECT_TRUE(made.files.contains("0/k"));
+    EXPECT_TRUE(made.files.contains("0/omega"));
+    EXPECT_TRUE(made.files.contains("0/nut"));
+    EXPECT_TRUE(has(made.files["system/controlDict"], "type yPlus;"));
+    EXPECT_TRUE(has(made.steps.back().command, "pimpleFoam"));
+    // not yet with the fluid's heat followed
+    eddies.heat = true;
+    EXPECT_FALSE(makeCase(eddies, {}, made, why));
+    EXPECT_TRUE(has(why, "eddies modelled is not run yet")) << why;
+    // and the flow in layers has none of it
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_FALSE(has(made.files["system/fvSchemes"], "div(phi,k)"));
+    EXPECT_FALSE(made.files.contains("0/k"));
 }
 
 TEST(OpenFoamCase, aFlowThroughTimeThatMayGoOn)

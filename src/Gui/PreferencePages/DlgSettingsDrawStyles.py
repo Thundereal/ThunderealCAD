@@ -39,7 +39,7 @@ Title = 'Display styles'
 NameSpace = 'Gui'
 ClassName = 'DlgSettingsDrawStyles'
 ClassDoc = 'Preference dialog for various draw styles related settings'
-UserInit = 'Active = true;'
+UserInit = 'snapshot();' + chr(10) + '    Active = true;'
 UserFini = 'Active = false;'
 
 _ViewParams = { param.name : param for param in ViewParams.Params }
@@ -160,7 +160,43 @@ ParamGroup = (
 def declare_begin():
     params_utils.preference_dialog_declare_begin(sys.modules[__name__])
 
+def sync_sections():
+    """(prefix, [(param, view property name)]) of each section with a
+    Synchronize: the settings it applies to the views, in the page's order."""
+    out = []
+    for params, prefix in (HiddenLineParams[1:], ShadowParams[1:]):
+        synced = []
+        for param in params[1:]:
+            param_name = param.name[len(prefix):]
+            if prefix == 'Shadow':
+                prop_name = ShadowViewProperties.get(param_name)
+                if not prop_name:
+                    continue
+            else:
+                prop_name = f'{prefix}_{param_name}'
+            synced.append((param, prop_name))
+        out.append((prefix, synced))
+    return out
+
+
 def declare_end():
+    # The settings as last applied: the dialog's OK writes every setting,
+    # changed or not, and only a change may reach a view (onParamChanged()).
+    cog.out(f"""
+{auto_comment()}
+private:
+    struct Synced {{""")
+    for prefix, synced in sync_sections():
+        cog.out(f"""
+        long {prefix}Sync;""")
+        for param, _ in synced:
+            cog.out(f"""
+        {param.C_Type} {param.name};""")
+    cog.out(f"""
+    }};
+    static Synced synced;
+    static void snapshot();
+""")
     params_utils.preference_dialog_declare_end(sys.modules[__name__])
 
 def define_begin():
@@ -173,31 +209,55 @@ bool DlgSettingsDrawStyles::Active;
 def define_end():
     cog.out(f'''
 {auto_comment()}
+DlgSettingsDrawStyles::Synced DlgSettingsDrawStyles::synced;
+
+{auto_comment()}
+void DlgSettingsDrawStyles::snapshot()
+{{''')
+    for prefix, synced in sync_sections():
+        cog.out(f'''
+    synced.{prefix}Sync = ViewParams::get{prefix}Sync();''')
+        for param, _ in synced:
+            cog.out(f'''
+    synced.{param.name} = ViewParams::get{param.name}();''')
+    cog.out(f'''
+}}
+
+{auto_comment()}
 void DlgSettingsDrawStyles::onParamChanged(const char *sReason)
 {{
-    if (!Active)
+    // Only a change reaches a view: OK writes every setting of the dialog,
+    // and the observer hears each write. A section's Synchronize changed
+    // applies all its settings to the views it now names.
+    if (!Active || !sReason)
         return;
 ''')
-    for j, (params, prefix) in enumerate((HiddenLineParams[1:], ShadowParams[1:])):
+    for j, (prefix, synced) in enumerate(sync_sections()):
         cog.out(f'''
-    {'else ' if j else ''}if (ViewParams::get{prefix}Sync() != 0 && boost::starts_with(sReason, "{prefix}")) {{
-        bool passThrough = boost::equals(sReason+{len(prefix)}, "{prefix}Sync");
-''')
-        for i, param in enumerate(params[1:]):
-            param_name = param.name[len(prefix):]
-            if prefix == 'Shadow':
-                prop_name = ShadowViewProperties.get(param_name)
-                if not prop_name:
-                    continue
-            else:
-                prop_name = f'{prefix}_{param_name}'
-            cog.out(f'''
-        if (passThrough || boost::equals(sReason+{len(prefix)}, "{param_name}")) {{
-            setViewProperty<{param.PropertyType}>(ViewParams::get{prefix}Sync(),
-                                                  "{prop_name}",
-                                                  ViewParams::get{param.name}());
-            if (!passThrough)
+    {'else ' if j else ''}if (boost::starts_with(sReason, "{prefix}")) {{
+        const long mode = ViewParams::get{prefix}Sync();
+        if (boost::equals(sReason, "{prefix}Sync")) {{
+            if (synced.{prefix}Sync == mode)
                 return;
+            synced.{prefix}Sync = mode;
+            if (mode == 0)
+                return;''')
+        for param, prop_name in synced:
+            cog.out(f'''
+            synced.{param.name} = ViewParams::get{param.name}();
+            setViewProperty<{param.PropertyType}>(mode, "{prop_name}", synced.{param.name});''')
+        cog.out(f'''
+            return;
+        }}''')
+        for param, prop_name in synced:
+            cog.out(f'''
+        if (boost::equals(sReason, "{param.name}")) {{
+            if (synced.{param.name} == ViewParams::get{param.name}())
+                return;
+            synced.{param.name} = ViewParams::get{param.name}();
+            if (mode != 0)
+                setViewProperty<{param.PropertyType}>(mode, "{prop_name}", synced.{param.name});
+            return;
         }}''')
         cog.out(f'''
     }}''')

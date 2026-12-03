@@ -187,6 +187,44 @@ import DlgSettingsDrawStyles
 DlgSettingsDrawStyles.declare_end()
 ]]]*/
 
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:186)
+private:
+    struct Synced {
+        long HiddenLineSync;
+        unsigned long HiddenLineFaceColor;
+        unsigned long HiddenLineColor;
+        unsigned long HiddenLineBackground;
+        bool HiddenLineShaded;
+        bool HiddenLineShowOutline;
+        bool HiddenLinePerFaceOutline;
+        bool HiddenLineSceneOutline;
+        double HiddenLineOutlineWidth;
+        bool HiddenLineHideFace;
+        bool HiddenLineHideSeam;
+        bool HiddenLineHideVertex;
+        double HiddenLineTransparency;
+        double HiddenLineWidth;
+        double HiddenLinePointSize;
+        long ShadowSync;
+        bool ShadowShowGround;
+        bool ShadowGroundBackFaceCull;
+        unsigned long ShadowGroundColor;
+        double ShadowGroundScale;
+        double ShadowGroundTransparency;
+        std::string ShadowGroundTexture;
+        double ShadowGroundTextureSize;
+        std::string ShadowGroundBumpMap;
+        bool ShadowGroundShading;
+        double ShadowPrecision;
+        long ShadowSmoothBorder;
+        long ShadowSpreadSize;
+        long ShadowSpreadSampleSize;
+        double ShadowEpsilon;
+        double ShadowThreshold;
+    };
+    static Synced synced;
+    static void snapshot();
+
 // Auto generated code (Tools/params_utils.py:598)
 };
 } // namespace Dialog

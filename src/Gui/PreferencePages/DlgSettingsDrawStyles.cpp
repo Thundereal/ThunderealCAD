@@ -839,6 +839,7 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     layout->addItem(new QSpacerItem(40, 20, QSizePolicy::Fixed, QSizePolicy::Expanding));
     retranslateUi();
     // Auto generated code (Tools/params_utils.py:670)
+    snapshot();
     Active = true;
 }
 
@@ -1163,7 +1164,7 @@ void DlgSettingsDrawStyles::changeEvent(QEvent *e)
 // Auto generated code (Tools/params_utils.py:735)
 #include "moc_DlgSettingsDrawStyles.cpp"
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:169)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:205)
 bool DlgSettingsDrawStyles::Active;
 //[[[end]]]
 
@@ -1181,221 +1182,364 @@ import DlgSettingsDrawStyles
 DlgSettingsDrawStyles.define_end()
 ]]]*/
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:175)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:211)
+DlgSettingsDrawStyles::Synced DlgSettingsDrawStyles::synced;
+
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:214)
+void DlgSettingsDrawStyles::snapshot()
+{
+    synced.HiddenLineSync = ViewParams::getHiddenLineSync();
+    synced.HiddenLineFaceColor = ViewParams::getHiddenLineFaceColor();
+    synced.HiddenLineColor = ViewParams::getHiddenLineColor();
+    synced.HiddenLineBackground = ViewParams::getHiddenLineBackground();
+    synced.HiddenLineShaded = ViewParams::getHiddenLineShaded();
+    synced.HiddenLineShowOutline = ViewParams::getHiddenLineShowOutline();
+    synced.HiddenLinePerFaceOutline = ViewParams::getHiddenLinePerFaceOutline();
+    synced.HiddenLineSceneOutline = ViewParams::getHiddenLineSceneOutline();
+    synced.HiddenLineOutlineWidth = ViewParams::getHiddenLineOutlineWidth();
+    synced.HiddenLineHideFace = ViewParams::getHiddenLineHideFace();
+    synced.HiddenLineHideSeam = ViewParams::getHiddenLineHideSeam();
+    synced.HiddenLineHideVertex = ViewParams::getHiddenLineHideVertex();
+    synced.HiddenLineTransparency = ViewParams::getHiddenLineTransparency();
+    synced.HiddenLineWidth = ViewParams::getHiddenLineWidth();
+    synced.HiddenLinePointSize = ViewParams::getHiddenLinePointSize();
+    synced.ShadowSync = ViewParams::getShadowSync();
+    synced.ShadowShowGround = ViewParams::getShadowShowGround();
+    synced.ShadowGroundBackFaceCull = ViewParams::getShadowGroundBackFaceCull();
+    synced.ShadowGroundColor = ViewParams::getShadowGroundColor();
+    synced.ShadowGroundScale = ViewParams::getShadowGroundScale();
+    synced.ShadowGroundTransparency = ViewParams::getShadowGroundTransparency();
+    synced.ShadowGroundTexture = ViewParams::getShadowGroundTexture();
+    synced.ShadowGroundTextureSize = ViewParams::getShadowGroundTextureSize();
+    synced.ShadowGroundBumpMap = ViewParams::getShadowGroundBumpMap();
+    synced.ShadowGroundShading = ViewParams::getShadowGroundShading();
+    synced.ShadowPrecision = ViewParams::getShadowPrecision();
+    synced.ShadowSmoothBorder = ViewParams::getShadowSmoothBorder();
+    synced.ShadowSpreadSize = ViewParams::getShadowSpreadSize();
+    synced.ShadowSpreadSampleSize = ViewParams::getShadowSpreadSampleSize();
+    synced.ShadowEpsilon = ViewParams::getShadowEpsilon();
+    synced.ShadowThreshold = ViewParams::getShadowThreshold();
+}
+
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:226)
 void DlgSettingsDrawStyles::onParamChanged(const char *sReason)
 {
-    if (!Active)
+    // Only a change reaches a view: OK writes every setting of the dialog,
+    // and the observer hears each write. A section's Synchronize changed
+    // applies all its settings to the views it now names.
+    if (!Active || !sReason)
         return;
 
-    if (ViewParams::getHiddenLineSync() != 0 && boost::starts_with(sReason, "HiddenLine")) {
-        bool passThrough = boost::equals(sReason+10, "HiddenLineSync");
-
-        if (passThrough || boost::equals(sReason+10, "FaceColor")) {
-            setViewProperty<App::PropertyColor>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_FaceColor",
-                                                  ViewParams::getHiddenLineFaceColor());
-            if (!passThrough)
+    if (boost::starts_with(sReason, "HiddenLine")) {
+        const long mode = ViewParams::getHiddenLineSync();
+        if (boost::equals(sReason, "HiddenLineSync")) {
+            if (synced.HiddenLineSync == mode)
                 return;
+            synced.HiddenLineSync = mode;
+            if (mode == 0)
+                return;
+            synced.HiddenLineFaceColor = ViewParams::getHiddenLineFaceColor();
+            setViewProperty<App::PropertyColor>(mode, "HiddenLine_FaceColor", synced.HiddenLineFaceColor);
+            synced.HiddenLineColor = ViewParams::getHiddenLineColor();
+            setViewProperty<App::PropertyColor>(mode, "HiddenLine_Color", synced.HiddenLineColor);
+            synced.HiddenLineBackground = ViewParams::getHiddenLineBackground();
+            setViewProperty<App::PropertyColor>(mode, "HiddenLine_Background", synced.HiddenLineBackground);
+            synced.HiddenLineShaded = ViewParams::getHiddenLineShaded();
+            setViewProperty<App::PropertyBool>(mode, "HiddenLine_Shaded", synced.HiddenLineShaded);
+            synced.HiddenLineShowOutline = ViewParams::getHiddenLineShowOutline();
+            setViewProperty<App::PropertyBool>(mode, "HiddenLine_ShowOutline", synced.HiddenLineShowOutline);
+            synced.HiddenLinePerFaceOutline = ViewParams::getHiddenLinePerFaceOutline();
+            setViewProperty<App::PropertyBool>(mode, "HiddenLine_PerFaceOutline", synced.HiddenLinePerFaceOutline);
+            synced.HiddenLineSceneOutline = ViewParams::getHiddenLineSceneOutline();
+            setViewProperty<App::PropertyBool>(mode, "HiddenLine_SceneOutline", synced.HiddenLineSceneOutline);
+            synced.HiddenLineOutlineWidth = ViewParams::getHiddenLineOutlineWidth();
+            setViewProperty<App::PropertyFloat>(mode, "HiddenLine_OutlineWidth", synced.HiddenLineOutlineWidth);
+            synced.HiddenLineHideFace = ViewParams::getHiddenLineHideFace();
+            setViewProperty<App::PropertyBool>(mode, "HiddenLine_HideFace", synced.HiddenLineHideFace);
+            synced.HiddenLineHideSeam = ViewParams::getHiddenLineHideSeam();
+            setViewProperty<App::PropertyBool>(mode, "HiddenLine_HideSeam", synced.HiddenLineHideSeam);
+            synced.HiddenLineHideVertex = ViewParams::getHiddenLineHideVertex();
+            setViewProperty<App::PropertyBool>(mode, "HiddenLine_HideVertex", synced.HiddenLineHideVertex);
+            synced.HiddenLineTransparency = ViewParams::getHiddenLineTransparency();
+            setViewProperty<App::PropertyFloat>(mode, "HiddenLine_Transparency", synced.HiddenLineTransparency);
+            synced.HiddenLineWidth = ViewParams::getHiddenLineWidth();
+            setViewProperty<App::PropertyFloat>(mode, "HiddenLine_Width", synced.HiddenLineWidth);
+            synced.HiddenLinePointSize = ViewParams::getHiddenLinePointSize();
+            setViewProperty<App::PropertyFloat>(mode, "HiddenLine_PointSize", synced.HiddenLinePointSize);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "Color")) {
-            setViewProperty<App::PropertyColor>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_Color",
-                                                  ViewParams::getHiddenLineColor());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineFaceColor")) {
+            if (synced.HiddenLineFaceColor == ViewParams::getHiddenLineFaceColor())
                 return;
+            synced.HiddenLineFaceColor = ViewParams::getHiddenLineFaceColor();
+            if (mode != 0)
+                setViewProperty<App::PropertyColor>(mode, "HiddenLine_FaceColor", synced.HiddenLineFaceColor);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "Background")) {
-            setViewProperty<App::PropertyColor>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_Background",
-                                                  ViewParams::getHiddenLineBackground());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineColor")) {
+            if (synced.HiddenLineColor == ViewParams::getHiddenLineColor())
                 return;
+            synced.HiddenLineColor = ViewParams::getHiddenLineColor();
+            if (mode != 0)
+                setViewProperty<App::PropertyColor>(mode, "HiddenLine_Color", synced.HiddenLineColor);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "Shaded")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_Shaded",
-                                                  ViewParams::getHiddenLineShaded());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineBackground")) {
+            if (synced.HiddenLineBackground == ViewParams::getHiddenLineBackground())
                 return;
+            synced.HiddenLineBackground = ViewParams::getHiddenLineBackground();
+            if (mode != 0)
+                setViewProperty<App::PropertyColor>(mode, "HiddenLine_Background", synced.HiddenLineBackground);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "ShowOutline")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_ShowOutline",
-                                                  ViewParams::getHiddenLineShowOutline());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineShaded")) {
+            if (synced.HiddenLineShaded == ViewParams::getHiddenLineShaded())
                 return;
+            synced.HiddenLineShaded = ViewParams::getHiddenLineShaded();
+            if (mode != 0)
+                setViewProperty<App::PropertyBool>(mode, "HiddenLine_Shaded", synced.HiddenLineShaded);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "PerFaceOutline")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_PerFaceOutline",
-                                                  ViewParams::getHiddenLinePerFaceOutline());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineShowOutline")) {
+            if (synced.HiddenLineShowOutline == ViewParams::getHiddenLineShowOutline())
                 return;
+            synced.HiddenLineShowOutline = ViewParams::getHiddenLineShowOutline();
+            if (mode != 0)
+                setViewProperty<App::PropertyBool>(mode, "HiddenLine_ShowOutline", synced.HiddenLineShowOutline);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "SceneOutline")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_SceneOutline",
-                                                  ViewParams::getHiddenLineSceneOutline());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLinePerFaceOutline")) {
+            if (synced.HiddenLinePerFaceOutline == ViewParams::getHiddenLinePerFaceOutline())
                 return;
+            synced.HiddenLinePerFaceOutline = ViewParams::getHiddenLinePerFaceOutline();
+            if (mode != 0)
+                setViewProperty<App::PropertyBool>(mode, "HiddenLine_PerFaceOutline", synced.HiddenLinePerFaceOutline);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "OutlineWidth")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_OutlineWidth",
-                                                  ViewParams::getHiddenLineOutlineWidth());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineSceneOutline")) {
+            if (synced.HiddenLineSceneOutline == ViewParams::getHiddenLineSceneOutline())
                 return;
+            synced.HiddenLineSceneOutline = ViewParams::getHiddenLineSceneOutline();
+            if (mode != 0)
+                setViewProperty<App::PropertyBool>(mode, "HiddenLine_SceneOutline", synced.HiddenLineSceneOutline);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "HideFace")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_HideFace",
-                                                  ViewParams::getHiddenLineHideFace());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineOutlineWidth")) {
+            if (synced.HiddenLineOutlineWidth == ViewParams::getHiddenLineOutlineWidth())
                 return;
+            synced.HiddenLineOutlineWidth = ViewParams::getHiddenLineOutlineWidth();
+            if (mode != 0)
+                setViewProperty<App::PropertyFloat>(mode, "HiddenLine_OutlineWidth", synced.HiddenLineOutlineWidth);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "HideSeam")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_HideSeam",
-                                                  ViewParams::getHiddenLineHideSeam());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineHideFace")) {
+            if (synced.HiddenLineHideFace == ViewParams::getHiddenLineHideFace())
                 return;
+            synced.HiddenLineHideFace = ViewParams::getHiddenLineHideFace();
+            if (mode != 0)
+                setViewProperty<App::PropertyBool>(mode, "HiddenLine_HideFace", synced.HiddenLineHideFace);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "HideVertex")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_HideVertex",
-                                                  ViewParams::getHiddenLineHideVertex());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineHideSeam")) {
+            if (synced.HiddenLineHideSeam == ViewParams::getHiddenLineHideSeam())
                 return;
+            synced.HiddenLineHideSeam = ViewParams::getHiddenLineHideSeam();
+            if (mode != 0)
+                setViewProperty<App::PropertyBool>(mode, "HiddenLine_HideSeam", synced.HiddenLineHideSeam);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "Transparency")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_Transparency",
-                                                  ViewParams::getHiddenLineTransparency());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineHideVertex")) {
+            if (synced.HiddenLineHideVertex == ViewParams::getHiddenLineHideVertex())
                 return;
+            synced.HiddenLineHideVertex = ViewParams::getHiddenLineHideVertex();
+            if (mode != 0)
+                setViewProperty<App::PropertyBool>(mode, "HiddenLine_HideVertex", synced.HiddenLineHideVertex);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "Width")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_Width",
-                                                  ViewParams::getHiddenLineWidth());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineTransparency")) {
+            if (synced.HiddenLineTransparency == ViewParams::getHiddenLineTransparency())
                 return;
+            synced.HiddenLineTransparency = ViewParams::getHiddenLineTransparency();
+            if (mode != 0)
+                setViewProperty<App::PropertyFloat>(mode, "HiddenLine_Transparency", synced.HiddenLineTransparency);
+            return;
         }
-        if (passThrough || boost::equals(sReason+10, "PointSize")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getHiddenLineSync(),
-                                                  "HiddenLine_PointSize",
-                                                  ViewParams::getHiddenLinePointSize());
-            if (!passThrough)
+        if (boost::equals(sReason, "HiddenLineWidth")) {
+            if (synced.HiddenLineWidth == ViewParams::getHiddenLineWidth())
                 return;
+            synced.HiddenLineWidth = ViewParams::getHiddenLineWidth();
+            if (mode != 0)
+                setViewProperty<App::PropertyFloat>(mode, "HiddenLine_Width", synced.HiddenLineWidth);
+            return;
+        }
+        if (boost::equals(sReason, "HiddenLinePointSize")) {
+            if (synced.HiddenLinePointSize == ViewParams::getHiddenLinePointSize())
+                return;
+            synced.HiddenLinePointSize = ViewParams::getHiddenLinePointSize();
+            if (mode != 0)
+                setViewProperty<App::PropertyFloat>(mode, "HiddenLine_PointSize", synced.HiddenLinePointSize);
+            return;
         }
     }
-    else if (ViewParams::getShadowSync() != 0 && boost::starts_with(sReason, "Shadow")) {
-        bool passThrough = boost::equals(sReason+6, "ShadowSync");
-
-        if (passThrough || boost::equals(sReason+6, "ShowGround")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_ShowGround",
-                                                  ViewParams::getShadowShowGround());
-            if (!passThrough)
+    else if (boost::starts_with(sReason, "Shadow")) {
+        const long mode = ViewParams::getShadowSync();
+        if (boost::equals(sReason, "ShadowSync")) {
+            if (synced.ShadowSync == mode)
                 return;
+            synced.ShadowSync = mode;
+            if (mode == 0)
+                return;
+            synced.ShadowShowGround = ViewParams::getShadowShowGround();
+            setViewProperty<App::PropertyBool>(mode, "RenderShadow_ShowGround", synced.ShadowShowGround);
+            synced.ShadowGroundBackFaceCull = ViewParams::getShadowGroundBackFaceCull();
+            setViewProperty<App::PropertyBool>(mode, "RenderShadow_GroundBackFaceCull", synced.ShadowGroundBackFaceCull);
+            synced.ShadowGroundColor = ViewParams::getShadowGroundColor();
+            setViewProperty<App::PropertyColor>(mode, "RenderShadow_GroundColor", synced.ShadowGroundColor);
+            synced.ShadowGroundScale = ViewParams::getShadowGroundScale();
+            setViewProperty<App::PropertyFloat>(mode, "RenderShadow_GroundSizeScale", synced.ShadowGroundScale);
+            synced.ShadowGroundTransparency = ViewParams::getShadowGroundTransparency();
+            setViewProperty<App::PropertyFloat>(mode, "RenderShadow_GroundTransparency", synced.ShadowGroundTransparency);
+            synced.ShadowGroundTexture = ViewParams::getShadowGroundTexture();
+            setViewProperty<App::PropertyFileIncluded>(mode, "RenderShadow_GroundTexture", synced.ShadowGroundTexture);
+            synced.ShadowGroundTextureSize = ViewParams::getShadowGroundTextureSize();
+            setViewProperty<App::PropertyFloat>(mode, "RenderShadow_GroundTextureSize", synced.ShadowGroundTextureSize);
+            synced.ShadowGroundBumpMap = ViewParams::getShadowGroundBumpMap();
+            setViewProperty<App::PropertyFileIncluded>(mode, "RenderShadow_GroundBumpMap", synced.ShadowGroundBumpMap);
+            synced.ShadowGroundShading = ViewParams::getShadowGroundShading();
+            setViewProperty<App::PropertyBool>(mode, "RenderShadow_GroundShading", synced.ShadowGroundShading);
+            synced.ShadowPrecision = ViewParams::getShadowPrecision();
+            setViewProperty<App::PropertyFloat>(mode, "RenderShadow_Precision", synced.ShadowPrecision);
+            synced.ShadowSmoothBorder = ViewParams::getShadowSmoothBorder();
+            setViewProperty<App::PropertyInteger>(mode, "RenderShadow_SmoothBorder", synced.ShadowSmoothBorder);
+            synced.ShadowSpreadSize = ViewParams::getShadowSpreadSize();
+            setViewProperty<App::PropertyInteger>(mode, "RenderShadow_SpreadSize", synced.ShadowSpreadSize);
+            synced.ShadowSpreadSampleSize = ViewParams::getShadowSpreadSampleSize();
+            setViewProperty<App::PropertyInteger>(mode, "RenderShadow_SpreadSampleSize", synced.ShadowSpreadSampleSize);
+            synced.ShadowEpsilon = ViewParams::getShadowEpsilon();
+            setViewProperty<App::PropertyFloat>(mode, "RenderShadow_Epsilon", synced.ShadowEpsilon);
+            synced.ShadowThreshold = ViewParams::getShadowThreshold();
+            setViewProperty<App::PropertyFloat>(mode, "RenderShadow_Threshold", synced.ShadowThreshold);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "GroundBackFaceCull")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_GroundBackFaceCull",
-                                                  ViewParams::getShadowGroundBackFaceCull());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowShowGround")) {
+            if (synced.ShadowShowGround == ViewParams::getShadowShowGround())
                 return;
+            synced.ShadowShowGround = ViewParams::getShadowShowGround();
+            if (mode != 0)
+                setViewProperty<App::PropertyBool>(mode, "RenderShadow_ShowGround", synced.ShadowShowGround);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "GroundColor")) {
-            setViewProperty<App::PropertyColor>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_GroundColor",
-                                                  ViewParams::getShadowGroundColor());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowGroundBackFaceCull")) {
+            if (synced.ShadowGroundBackFaceCull == ViewParams::getShadowGroundBackFaceCull())
                 return;
+            synced.ShadowGroundBackFaceCull = ViewParams::getShadowGroundBackFaceCull();
+            if (mode != 0)
+                setViewProperty<App::PropertyBool>(mode, "RenderShadow_GroundBackFaceCull", synced.ShadowGroundBackFaceCull);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "GroundScale")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_GroundSizeScale",
-                                                  ViewParams::getShadowGroundScale());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowGroundColor")) {
+            if (synced.ShadowGroundColor == ViewParams::getShadowGroundColor())
                 return;
+            synced.ShadowGroundColor = ViewParams::getShadowGroundColor();
+            if (mode != 0)
+                setViewProperty<App::PropertyColor>(mode, "RenderShadow_GroundColor", synced.ShadowGroundColor);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "GroundTransparency")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_GroundTransparency",
-                                                  ViewParams::getShadowGroundTransparency());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowGroundScale")) {
+            if (synced.ShadowGroundScale == ViewParams::getShadowGroundScale())
                 return;
+            synced.ShadowGroundScale = ViewParams::getShadowGroundScale();
+            if (mode != 0)
+                setViewProperty<App::PropertyFloat>(mode, "RenderShadow_GroundSizeScale", synced.ShadowGroundScale);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "GroundTexture")) {
-            setViewProperty<App::PropertyFileIncluded>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_GroundTexture",
-                                                  ViewParams::getShadowGroundTexture());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowGroundTransparency")) {
+            if (synced.ShadowGroundTransparency == ViewParams::getShadowGroundTransparency())
                 return;
+            synced.ShadowGroundTransparency = ViewParams::getShadowGroundTransparency();
+            if (mode != 0)
+                setViewProperty<App::PropertyFloat>(mode, "RenderShadow_GroundTransparency", synced.ShadowGroundTransparency);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "GroundTextureSize")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_GroundTextureSize",
-                                                  ViewParams::getShadowGroundTextureSize());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowGroundTexture")) {
+            if (synced.ShadowGroundTexture == ViewParams::getShadowGroundTexture())
                 return;
+            synced.ShadowGroundTexture = ViewParams::getShadowGroundTexture();
+            if (mode != 0)
+                setViewProperty<App::PropertyFileIncluded>(mode, "RenderShadow_GroundTexture", synced.ShadowGroundTexture);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "GroundBumpMap")) {
-            setViewProperty<App::PropertyFileIncluded>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_GroundBumpMap",
-                                                  ViewParams::getShadowGroundBumpMap());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowGroundTextureSize")) {
+            if (synced.ShadowGroundTextureSize == ViewParams::getShadowGroundTextureSize())
                 return;
+            synced.ShadowGroundTextureSize = ViewParams::getShadowGroundTextureSize();
+            if (mode != 0)
+                setViewProperty<App::PropertyFloat>(mode, "RenderShadow_GroundTextureSize", synced.ShadowGroundTextureSize);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "GroundShading")) {
-            setViewProperty<App::PropertyBool>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_GroundShading",
-                                                  ViewParams::getShadowGroundShading());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowGroundBumpMap")) {
+            if (synced.ShadowGroundBumpMap == ViewParams::getShadowGroundBumpMap())
                 return;
+            synced.ShadowGroundBumpMap = ViewParams::getShadowGroundBumpMap();
+            if (mode != 0)
+                setViewProperty<App::PropertyFileIncluded>(mode, "RenderShadow_GroundBumpMap", synced.ShadowGroundBumpMap);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "Precision")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_Precision",
-                                                  ViewParams::getShadowPrecision());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowGroundShading")) {
+            if (synced.ShadowGroundShading == ViewParams::getShadowGroundShading())
                 return;
+            synced.ShadowGroundShading = ViewParams::getShadowGroundShading();
+            if (mode != 0)
+                setViewProperty<App::PropertyBool>(mode, "RenderShadow_GroundShading", synced.ShadowGroundShading);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "SmoothBorder")) {
-            setViewProperty<App::PropertyInteger>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_SmoothBorder",
-                                                  ViewParams::getShadowSmoothBorder());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowPrecision")) {
+            if (synced.ShadowPrecision == ViewParams::getShadowPrecision())
                 return;
+            synced.ShadowPrecision = ViewParams::getShadowPrecision();
+            if (mode != 0)
+                setViewProperty<App::PropertyFloat>(mode, "RenderShadow_Precision", synced.ShadowPrecision);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "SpreadSize")) {
-            setViewProperty<App::PropertyInteger>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_SpreadSize",
-                                                  ViewParams::getShadowSpreadSize());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowSmoothBorder")) {
+            if (synced.ShadowSmoothBorder == ViewParams::getShadowSmoothBorder())
                 return;
+            synced.ShadowSmoothBorder = ViewParams::getShadowSmoothBorder();
+            if (mode != 0)
+                setViewProperty<App::PropertyInteger>(mode, "RenderShadow_SmoothBorder", synced.ShadowSmoothBorder);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "SpreadSampleSize")) {
-            setViewProperty<App::PropertyInteger>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_SpreadSampleSize",
-                                                  ViewParams::getShadowSpreadSampleSize());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowSpreadSize")) {
+            if (synced.ShadowSpreadSize == ViewParams::getShadowSpreadSize())
                 return;
+            synced.ShadowSpreadSize = ViewParams::getShadowSpreadSize();
+            if (mode != 0)
+                setViewProperty<App::PropertyInteger>(mode, "RenderShadow_SpreadSize", synced.ShadowSpreadSize);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "Epsilon")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_Epsilon",
-                                                  ViewParams::getShadowEpsilon());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowSpreadSampleSize")) {
+            if (synced.ShadowSpreadSampleSize == ViewParams::getShadowSpreadSampleSize())
                 return;
+            synced.ShadowSpreadSampleSize = ViewParams::getShadowSpreadSampleSize();
+            if (mode != 0)
+                setViewProperty<App::PropertyInteger>(mode, "RenderShadow_SpreadSampleSize", synced.ShadowSpreadSampleSize);
+            return;
         }
-        if (passThrough || boost::equals(sReason+6, "Threshold")) {
-            setViewProperty<App::PropertyFloat>(ViewParams::getShadowSync(),
-                                                  "RenderShadow_Threshold",
-                                                  ViewParams::getShadowThreshold());
-            if (!passThrough)
+        if (boost::equals(sReason, "ShadowEpsilon")) {
+            if (synced.ShadowEpsilon == ViewParams::getShadowEpsilon())
                 return;
+            synced.ShadowEpsilon = ViewParams::getShadowEpsilon();
+            if (mode != 0)
+                setViewProperty<App::PropertyFloat>(mode, "RenderShadow_Epsilon", synced.ShadowEpsilon);
+            return;
+        }
+        if (boost::equals(sReason, "ShadowThreshold")) {
+            if (synced.ShadowThreshold == ViewParams::getShadowThreshold())
+                return;
+            synced.ShadowThreshold = ViewParams::getShadowThreshold();
+            if (mode != 0)
+                setViewProperty<App::PropertyFloat>(mode, "RenderShadow_Threshold", synced.ShadowThreshold);
+            return;
         }
     }
 }

@@ -20,6 +20,14 @@ Claims, per setting: each of the three changed on exactly the views the
 setting names, and on no other. Every view starts the round holding the
 preference's value, so a change is the sync's.
 
+Then, a view's own values against an OK that changes none of them: the
+dialog's OK writes every setting of every page, and the sections applied
+the whole of themselves to the views in scope on any OK. Claims: A1's own
+Show ground, Ground scale and Shaded stay through an OK with nothing
+changed, and through one that changes only the Render engine page's
+Exposure; both sections' Synchronize changed alone put their settings, as
+the page has them, on exactly the new scope.
+
 The Shadow section has no enumeration left (DisplayMode went with the draw
 style). An INFO line says whether a synced value marks the document
 modified, and whether it is in the file once the document is saved.
@@ -178,6 +186,70 @@ def round_(mode, scale):
     return after
 
 
+def ok_with(change=None):
+    """Open Preferences, make the change (a function of the dialog) if any,
+    OK."""
+    FreeCADGui.runCommand("Std_DlgPreferences")
+    if not until(lambda: dialog() is not None):
+        raise RuntimeError("the preferences dialog did not open")
+    dlg = dialog()
+    if change:
+        change(dlg)
+    dlg.findChild(QtWidgets.QDialogButtonBox).button(QtWidgets.QDialogButtonBox.Ok).click()
+    if not until(lambda: dialog() is None):
+        raise RuntimeError("the preferences dialog did not close")
+    wait(1.0)
+
+
+def own_values():
+    """A view's own Shadow and Hidden Line values survive an OK that does
+    not change them. The dialog's OK writes every setting of every page,
+    and the parameter observer hears each write: the sections applied the
+    whole of themselves to the views in scope on any OK. And a section's
+    Synchronize changed alone applies all its settings to the new scope."""
+    ground, shaded = VP.GetBool("ShadowShowGround", True), VP.GetBool("HiddenLineShaded", False)
+    page = (ground, round(VP.GetFloat("ShadowGroundScale", 2.0), 6), shaded)
+    own = (not ground, 9.5, not shaded)
+
+    def give_own(tags):
+        for t in tags:
+            v = all_views()[t]
+            v.RenderShadow_ShowGround, v.RenderShadow_GroundSizeScale, v.HiddenLine_Shaded = own
+
+    def exposure(dlg):
+        spin = pref(dlg, QtWidgets.QDoubleSpinBox, "Exposure")
+        spin.setValue(spin.value() + 0.25)
+
+    mode = VP.GetInt("ShadowSync", 1)
+    for how, change in (("an OK with nothing changed", None),
+                        ("an OK that changes only the Render engine page's Exposure",
+                         exposure)):
+        baseline(all_views())
+        give_own(["A1"])
+        activate("A1")
+        ok_with(change)
+        got = read(all_views())["A1"]
+        check("A1's own Show ground, Ground scale and Shaded stay through %s (Synchronize %d)"
+              % (how, mode), got == own, "own %s, after %s, the page's %s" % (own, got, page))
+
+    give_own(["A1", "A2", "B1"])
+    activate("A1")
+    target = 1 if mode != 1 else 2
+
+    def scope(dlg):
+        pref(dlg, QtWidgets.QComboBox, "ShadowSync").setCurrentIndex(target)
+        pref(dlg, QtWidgets.QComboBox, "HiddenLineSync").setCurrentIndex(target)
+
+    ok_with(scope)
+    after = read(all_views())
+    check("both sections' Synchronize alone changed (%d -> %d): their settings go to %s, as"
+          " the page has them, and nowhere else" % (mode, target, sorted(SCOPES[target])),
+          all(after[t] == page for t in SCOPES[target])
+          and all(after[t] == own for t in after if t not in SCOPES[target]),
+          "page %s, own %s; %s" % (page, own, ", ".join("%s %s" % (t, after[t])
+                                                        for t in sorted(after))))
+
+
 def saved_state(path):
     """Risk (c): does a synced value mark the document modified, and is it
     in the file once the document is saved?"""
@@ -238,6 +310,7 @@ def run():
             return
         for mode, scale in ((0, 2.5), (1, 3.5), (2, 4.5), (3, 5.5)):
             round_(mode, scale)
+        own_values()
         saved_state(os.path.join(OUT, "A.FCStd"))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

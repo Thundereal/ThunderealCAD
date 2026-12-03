@@ -39,10 +39,9 @@ window (QTest), preselection read before the click, selection after:
   - the first two with HiddenLineSelectionOnTop off, and all but the last
     two under a perspective camera.
 
-Not claimed, and written as INFO: a datum point of PartDesign
-(PartDesign::Point). It is not drawn through a solid -- nothing of it is
-seen with the box in front -- and it is not picked through one. Whether it
-should be drawn so is the user's to say.
+Not claimed here, and written as INFO: a datum point of PartDesign
+(PartDesign::Point). It is drawn and picked through a solid since
+2026-12-03, by its own test (pd-datum-point-through-a-solid.py).
 
 Needs the renderer, so a screen: under QT_QPA_PLATFORM=offscreen it says
 SKIP.
@@ -256,8 +255,8 @@ def points(tag):
     point_claims(tag, "the body's origin point", S["origin"], V(0, 0, 0))
     point_claims(tag, "a datum point of Part", "PartPoint", S["at"])
     pre, sel, pos = pick(S["pdAt"])
-    note("INFO " + tag + "a datum point of PartDesign behind the box's face, which is not drawn "
-         "through it: pre %s, sel %s at %s" % (pre, sel, pos))
+    note("INFO " + tag + "a datum point of PartDesign behind the box's face (claimed by "
+         "pd-datum-point-through-a-solid.py): pre %s, sel %s at %s" % (pre, sel, pos))
 
 
 def merged():

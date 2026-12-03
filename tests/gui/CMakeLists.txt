@@ -416,6 +416,14 @@ fc_add_gui_test(GuiPickThroughFaceAfterRemoval_tests_run
                 pick-through-face-after-removal.py
                 --timeout 400)
 
+# The user, 2026-12-03: "Yes datum point through solid". A datum point of
+# PartDesign inside its body's solid is seen through it and picked through
+# its face, hidden or in a hidden body it is neither; a datum line, plane or
+# coordinate system of PartDesign is not (INFO).
+fc_add_gui_test(GuiPDDatumPointThroughASolid_tests_run
+                pd-datum-point-through-a-solid.py
+                --timeout 400)
+
 # Entry 207, the hands-on of 2026-10-21: an object in error is revealed in
 # the tree along its object path, not under a row that only groups it.
 fc_add_gui_test(GuiTreeRevealObjectPath_tests_run tree-reveal-object-path.py

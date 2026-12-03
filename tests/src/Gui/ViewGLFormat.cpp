@@ -39,6 +39,10 @@
 /// box, where the context it leads to is seen only on NVIDIA under Wayland
 /// (tests/gui/wayland-desktop-gl.py).
 
+// First: on Windows it defines QUARTER_DLL (and COIN_DLL) for code outside
+// those libraries; Quarter's Basic.h refuses to compile without one.
+#include <FCConfig.h>
+
 #include <gtest/gtest.h>
 
 #include <array>

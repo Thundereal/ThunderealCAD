@@ -5291,7 +5291,36 @@ have:
 
 Both cases ran in seconds and settled to residuals under 1e-10.
 
-Not tried yet: a mesh made by snappyHexMesh with the solids as zones;
-a run on several processes; eddies modelled; through time
-(`chtMultiRegionFoam`); how the fluid's side compares with the solvers
-of secs 14.27 to 14.33 on the heated pipe.
+- **The heated pipe of sec 14.27 with its tube as cells.** The case
+  the backend writes for that pipe (0.5 mm cells, the liquid at
+  0.1 m/s, a Reynolds number of 100) changed by hand: the background
+  mesh out to the tube's outer face (7 mm), that face and the tube's
+  two ends the mesher's walls, the tube's inner face (the heated
+  wall's own surface file) a face zone with a cell zone found from a
+  point in the tube (`cellZoneInside insidePoint`), the rest of the
+  cells named a zone by `topoSet`, then split. 239799 cells, the mesh
+  check passed, the volume 3.0737e-5 m^3 where the cylinder has
+  3.0788e-5. The tube of 4000 W/(m K), so that its inner face is at
+  its outer face's 310 K to 0.02 K; 1500 steps on 8 processes
+  (`decomposePar -allRegions`), 126 s, residuals under 1e-10.
+
+| | the backend's run, the inner face held at 310 K | by hand, the outer face held, the tube conducting |
+|---|---|---|
+| heat into the liquid | 307.368 W | 307.448 W (and 307.448 W in at the outer face) |
+| the liquid leaves at | 309.597 K | 309.592 K |
+
+  So the liquid's side is the same to 0.03% with this solver and its
+  thermo as with the flow solver and the temperature carried after it
+  (sec 14.27).
+
+What the mesh asked for: every cell in a zone before the split (a
+cell in none goes to a region with a made-up name; this version's
+`splitMeshRegions` has no option to name it); the faces between come
+out as `fluid_to_tube` and `tube_to_fluid`; the outer boundary has to
+be the fluid's space and the solids together, not the fluid's space
+as the model has it today.
+
+Not tried yet: eddies modelled; through time (`chtMultiRegionFoam`);
+warm fluid rising with it; a solid of a real metal's conductivity
+against a closed form with a flow (the slab above is the only one);
+two solids touching.

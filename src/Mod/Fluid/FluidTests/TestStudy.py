@@ -1089,6 +1089,24 @@ class TestHeat(unittest.TestCase):
         self.assertAlmostEqual(model["Domain"]["Forced"][0], 0.0, delta=1e-12)
         self.assertAlmostEqual(model["HeatedWalls"][0]["Area"], heatedArea, delta=1e-12)
 
+    def test_a_face_heated_twice_is_refused(self):
+        # the first would be taken and the other's left unsaid
+        FluidPlayback.addHeatedWall(self.study, self.tube, self.inner, temperature=310.0)
+        other = FluidPlayback.addHeatedWall(self.study, self.tube, self.inner, temperature=330.0)
+        self.doc.recompute()
+        with self.assertRaisesRegex(ValueError, "heat the same face"):
+            self.study.buildModel()
+        # all of the part and one of its faces
+        other.Faces = (self.tube, [])
+        with self.assertRaisesRegex(ValueError, "heat the same face"):
+            self.study.buildModel()
+        # another part's is another face
+        other.Faces = (self.doc.getObject("Tube"), [self.inner[0]])
+        with self.assertRaisesRegex(ValueError, "heat the same face"):
+            self.study.buildModel()
+        self.doc.removeObject(other.Name)
+        self.study.buildModel()
+
 
 
 class TestBuoyancy(unittest.TestCase):

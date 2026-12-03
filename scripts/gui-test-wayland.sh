@@ -1,0 +1,123 @@
+#!/bin/bash
+# The GUI test launcher's Wayland display (scripts/gui-test.sh, for a script
+# with a line `# gui-test: wayland`): a private headless GNOME Shell, and the
+# test's command run on it as a native Wayland client.
+#
+#   gui-test-wayland.sh <the test's command...>
+#
+# Linux only. The compositor is `gnome-shell --headless --virtual-monitor
+# 1280x1024 --no-x11`, on a session bus of its own (dbus-run-session), with a
+# HOME, XDG_CONFIG/DATA/CACHE/STATE_HOME and XDG_RUNTIME_DIR of its own under
+# the run's temporary folder: it never sees the desktop's bus, settings or
+# runtime folder, so the desktop session -- if there is one -- is not
+# touched. The test's command keeps the launcher's environment, with
+# XDG_RUNTIME_DIR, WAYLAND_DISPLAY and the session bus pointed at the
+# private ones, DISPLAY unset and QT_QPA_PLATFORM=wayland.
+#
+# The compositor and everything its bus started run in a process group of
+# their own; it is ended when the command is, however the command ends, and
+# then anything still holding the private runtime folder. If this script is
+# itself killed, the launcher's sweep finds them by GT_OUT in their
+# environment.
+#
+# No gnome-shell, or one that does not come up within 30 s: the result file
+# gets a SKIP line with the reason and DONE, and the command is not run --
+# the launcher counts it as skipped. What the compositor prints is in
+# wayland.log beside the run's log, with the device it took.
+set -u
+if [ "$(uname -s)" != Linux ]; then
+    echo "gui-test: a Wayland test runs on Linux only" >&2
+    exit 2
+fi
+RESULT=${GT_RESULT:?gui-test-wayland.sh runs under scripts/gui-test.sh}
+WLLOG=/dev/null
+if [ -n "${GT_OUT:-}" ] && [ -d "$GT_OUT" ]; then
+    WLLOG="$GT_OUT/wayland.log"
+fi
+skip() {
+    echo "gui-test: $1"
+    printf 'SKIP %s\nDONE\n' "$1" >> "$RESULT"
+    exit 0
+}
+SHELL_BIN=$(command -v gnome-shell 2>/dev/null || true)
+[ -n "$SHELL_BIN" ] || skip "no gnome-shell on PATH: a Wayland test needs its headless compositor"
+command -v dbus-run-session > /dev/null 2>&1 \
+    || skip "no dbus-run-session on PATH: the compositor needs a session bus of its own"
+
+# Under the run's temporary folder (TMPDIR, set by the launcher): short, so the
+# socket's path fits, and swept with the run.
+WL=$(mktemp -d "${TMPDIR:-/tmp}/wl.XXXXXX") || { echo "gui-test: no folder for the compositor"; exit 2; }
+mkdir -p "$WL/home" "$WL/config" "$WL/data" "$WL/cache" "$WL/state" "$WL/run"
+chmod 700 "$WL/run"
+SOCKET=gt-wayland
+BUS_FILE="$WL/bus"
+GROUP_FILE="$WL/group"
+
+# In a session and group of its own (setsid), so the end takes the compositor
+# and every service its bus activated together. The group's id is read from
+# inside it: setsid forks when it is started as a group leader, and then $! is
+# not the group.
+env -u DISPLAY -u WAYLAND_DISPLAY -u XAUTHORITY -u DBUS_SESSION_BUS_ADDRESS \
+    -u XDG_SESSION_ID -u XDG_SEAT -u XDG_VTNR -u XDG_SESSION_TYPE \
+    HOME="$WL/home" XDG_CONFIG_HOME="$WL/config" XDG_DATA_HOME="$WL/data" \
+    XDG_CACHE_HOME="$WL/cache" XDG_STATE_HOME="$WL/state" XDG_RUNTIME_DIR="$WL/run" \
+    GT_WL_BUS_FILE="$BUS_FILE" GT_WL_GROUP_FILE="$GROUP_FILE" \
+    setsid dbus-run-session -- bash -c \
+        'ps -o pgid= -p $$ | tr -d " " > "$GT_WL_GROUP_FILE"
+         echo "$DBUS_SESSION_BUS_ADDRESS" > "$GT_WL_BUS_FILE"; exec "$0" "$@"' \
+        "$SHELL_BIN" --headless --virtual-monitor 1280x1024 \
+        --wayland-display "$SOCKET" --no-x11 \
+    > "$WLLOG" 2>&1 < /dev/null &
+leader=$!
+
+stop_compositor() {
+    local group
+    group=$(cat "$GROUP_FILE" 2> /dev/null)
+    case "$group" in ''|*[!0-9]*|0|1) group= ;; esac
+    # never this script's own group (the run's)
+    [ -n "$group" ] && [ "$group" = "$(ps -o pgid= -p $$ | tr -d ' ')" ] && group=
+    if [ -n "$group" ]; then
+        kill -TERM -- "-$group" 2> /dev/null
+        for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+            pgrep -g "$group" > /dev/null 2>&1 || break
+            sleep 0.25
+        done
+        kill -KILL -- "-$group" 2> /dev/null
+    fi
+    kill -KILL "$leader" 2> /dev/null
+    # anything that left the group and still holds the private runtime folder
+    for p in $(pgrep -u "$(id -u)" 2> /dev/null); do
+        if { tr '\0' '\n' < "/proc/$p/environ"; } 2> /dev/null \
+                | grep -qxF "XDG_RUNTIME_DIR=$WL/run"; then
+            echo "gui-test: ended $p, left by the compositor: $(ps -o comm= -p "$p" 2> /dev/null)"
+            kill -KILL "$p" 2> /dev/null
+        fi
+    done
+    rm -rf "$WL"
+}
+trap stop_compositor EXIT
+trap 'exit 143' TERM INT HUP
+
+up=0
+for _ in $(seq 1 300); do
+    if [ -S "$WL/run/$SOCKET" ] && [ -s "$BUS_FILE" ]; then
+        up=1
+        break
+    fi
+    kill -0 "$leader" 2> /dev/null || break
+    sleep 0.1
+done
+if [ "$up" != 1 ]; then
+    why="the headless gnome-shell did not come up within 30 s"
+    kill -0 "$leader" 2> /dev/null || why="the headless gnome-shell ended at once"
+    last=$(grep -v '^\s*$' "$WLLOG" 2> /dev/null | tail -n 1 | cut -c1-160)
+    skip "$why${last:+ (last line: $last)}"
+fi
+device=$(grep -m1 -E 'selected as primary' "$WLLOG" 2> /dev/null)
+[ -n "$device" ] || device=$(grep -m1 -E 'Created .* renderer|surfaceless' "$WLLOG" 2> /dev/null)
+device=$(printf '%s' "$device" | sed -E 's/^.*: [0-9:.]+: //' | cut -c1-120)
+echo "gui-test: a headless gnome-shell on Wayland display $SOCKET${device:+ ($device)}"
+
+env -u DISPLAY XDG_RUNTIME_DIR="$WL/run" WAYLAND_DISPLAY="$SOCKET" \
+    DBUS_SESSION_BUS_ADDRESS="$(cat "$BUS_FILE")" QT_QPA_PLATFORM=wayland \
+    "$@"

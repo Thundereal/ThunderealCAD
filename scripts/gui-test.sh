@@ -68,6 +68,16 @@
 #                                 manager moves where a window lands and who
 #                                 has the focus, which every other test would
 #                                 see. macOS, Windows and --window: no effect.
+#   # gui-test: wayland           Linux: no Xvfb; a private headless GNOME
+#                                 Shell instead, the test a native Wayland
+#                                 client of it (scripts/gui-test-wayland.sh:
+#                                 its own bus, HOME, XDG and runtime folders,
+#                                 ended with the run). No gnome-shell, or one
+#                                 that does not come up: the run is a SKIP
+#                                 with the reason. macOS: a SKIP, nothing
+#                                 started. With --window: refused. Windows
+#                                 (gui-test.cmd): no effect, the test says
+#                                 SKIP itself off Wayland.
 #
 # GT_SEED_CFG=<user.cfg>: the run's own profile starts from a copy of it (in
 # the run's isolated home, never the user's) -- for a preference the main
@@ -171,6 +181,18 @@ if grep -q '^# gui-test: window-manager' "$SCRIPT" && [ "$(uname -s)" != Darwin 
     else
         echo "gui-test: this test asks for a window manager and none was found" \
              "(GT_WM${GT_WM:+=$GT_WM}, or openbox on PATH): it runs without one"
+    fi
+fi
+# A Wayland test: the script's line `# gui-test: wayland`. Its display is a
+# private headless compositor (scripts/gui-test-wayland.sh), which --window's
+# desktop X server cannot stand in for.
+WAYLAND=0
+if grep -q '^# gui-test: wayland' "$SCRIPT"; then
+    WAYLAND=1
+    if [ "$WINDOW" = 1 ]; then
+        echo "a Wayland test (# gui-test: wayland) runs on its own headless compositor;" \
+             "--window does not apply to it"
+        exit 2
     fi
 fi
 # A slower build -- AddressSanitizer's, 2 to 3 times -- gets proportionally
@@ -350,7 +372,11 @@ SWEEP_BASE_TMP=$BASE
 end_run() {
     sweep_end "$(run_group)" "$RUNTMP" "$ISO" "$OUT"
 }
-if [ "$(uname -s)" = Darwin ]; then
+if [ "$WAYLAND" = 1 ] && [ "$(uname -s)" != Linux ]; then
+    # Nothing is started: the compositor is Linux's
+    echo "gui-test: a Wayland test runs on Linux only"
+    printf 'SKIP a Wayland test runs on Linux only\nDONE\n' >> "$RESULT"
+elif [ "$(uname -s)" = Darwin ]; then
     # macOS: no X server and no xvfb -- the window is the platform's own,
     # as the tests are run on the mac -- and no timeout(1): a watchdog
     # ends the process, found by its own user.cfg, at the deadline, and
@@ -401,6 +427,16 @@ elif [ "$WINDOW" = 1 ]; then
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
         QT_QPA_PLATFORM="$LINUX_PLATFORM" \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
+        "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
+        "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
+        > "$LOG" 2>&1 </dev/null
+elif [ "$WAYLAND" = 1 ]; then
+    env "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
+        "${HOME_ENV[@]}" \
+        XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
+        "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
+        bash "$REPO/scripts/gui-test-wayland.sh" \
         "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
         "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
         > "$LOG" 2>&1 </dev/null

@@ -5122,3 +5122,85 @@ the first two fail there (the case is refused) and the third too
 (nothing was said of a run through time). After: Fluid_tests_run 90,
 TestPlayback 53, the pipe test passes.
 
+
+### 14.52 Through time with the eddies modelled: heat, and a turning region (2026-12-04)
+
+The two refusals of sec 14.51 are lifted; the case writer's line for
+them is gone.
+
+- **The fluid's heat.** With the eddies modelled the heat is the
+  solver's own (sec 14.32), and through time that solver is
+  `buoyantBoussinesqPimpleFoam` as for a fluid moved by its warmth
+  (sec 14.30): its solution with the solver for k and omega and their
+  Final forms, the temperature carried upwind, `alphat` by the wall's
+  law. Nothing was added for it; the refusal alone stood in the way.
+  Still refused, steady or through time: the eddies modelled in a
+  fluid whose warmth changes its weight.
+- **A turning region.** k, omega and nut pass between the region's two
+  patches (`cyclicAMI`) as the speed and the pressure do. Still refused
+  as before: a turning region with a heat the solver follows itself
+  (the eddies modelled, or the warmth changing the weight), and the
+  eddies modelled with no inlet -- so a closed stirred tank still runs
+  laminar.
+
+Measured.
+
+The heated turbulent pipe of sec 14.32 (Reynolds 30000, Prandtl 6.97,
+300 mm, 1 mm cells), the fluid at rest at 300 K at the start:
+
+| | steady (18 s) | through time, 0.3 s (73 s) |
+|---|---|---|
+| wall held at 310 K: the wall gives | 1122.31 W | 1122.43 W (1122.43 from 0.15 s on) |
+| the fluid leaves at | 301.1426 K | 301.1427 K |
+| the fluid leaves with | 1122.28 W | 1122.40 W |
+| pressure at the inlet | 3271.4 Pa | 3274.1 Pa |
+| wall giving 20000 W/m^2 (187.77 W told) | -- | gives 187.768 W, the fluid leaves with 187.760 W |
+
+A flat paddle, 6 mm square and 1 thick, on the axis of 100 mm of the
+same pipe, turning 6000 times a minute about it in a region 8 mm
+across and 10 long; water at 3 m/s; 0.5 mm cells (60563):
+
+| | steady (13 s) | through time, 0.05 s (1514 s) |
+|---|---|---|
+| torque on the paddle about the axis | -1.031e-4 N m | -1.027e-4 in the mean from 0.012 s on, between -1.05e-4 and -0.997e-4 |
+| torque on the tube | 3.90e-6 N m | 1.34e-6 at 0.05 s and rising (1.17e-6 at 0.025 s): not come to its end |
+| pressure at the inlet | 1999 Pa | 2107 Pa in the mean from 0.01 s to 0.03 s; from one step to the next it goes about that by 730 Pa (standard deviation), between -126 and 4595 |
+| wall units, least, most, mean | 4.9, 59.2, 28.3 | 5.4, 61.7, 28.7 |
+
+So the paddle is held back the same to 0.4%, and the pressure at the
+inlet is not to be read from one frame: it jumps from step to step as
+the turning cells' faces pass the still ones (the two patches' weights
+sum to between 0.94 and 1.20 a face, not 1). What was tried on one
+more millisecond from 0.03 s, each against the same run unchanged
+(mean 2136 Pa, deviation 688): the flux correction solved to 1e-8
+instead of 1e-3, three pressure corrections a step instead of two, no
+flux correction at all -- the same mean and deviation to the last
+figure shown; the largest Courant number 4 instead of 1 -- mean 1979,
+deviation 860. So it is the mesh at the region's rim and not how far
+each step is solved. Not looked at: whether a laminar region with a
+flow through it does the same (the stirrer of sec 14.44 has no
+opening to read a pressure at); a mean over a turn offered in place of
+the frame's value.
+
+The run is slow for its cells: steps of 7.5e-6 s where even cells of
+0.5 mm would let it take 8.7e-5 s -- the smallest cell is an
+eighteenth of an even one's volume (6.8e-12 m^3) -- and the panel says
+so (sec 14.12's warning). On 1 mm cells the same study is not to be
+run: one cell lies between the region and the pipe's wall, the mesh
+fails its check (10 faces skewed past the limit), the patches' weights
+go down to 0.14 and the solver stops on a division by zero at its
+fourth step. Nothing refuses it before; it is the passage few cells
+cross of the open list.
+
+Tests: `OpenFoamCase.filesOfAFlowThroughTime` (heat with the eddies
+through time written, where it asked for a refusal; the eddies' fields
+across a turning region);
+`TestOpenFoamTurbulentHeatedPipe.test_through_time_the_wall_gives_what_it_gives_steady`
+(0.2 s; the wall's heat is what the fluid leaves with to 0.5%, the
+Nusselt number within 3% of Gnielinski's; about 50 s);
+`TestOpenFoamStirrer.test_through_time_a_paddle_in_a_turbulent_pipe`
+(the first 6 ms only, the torque from 4 ms on between -1.25e-4 and
+-1.0e-4; 238 s). Before: neither Python test was run against the old
+code; by reading it both fail there (the case is refused), and the C++
+test's new lines too. After: Fluid_tests_run 90, the three turbulent
+heated pipe tests and the paddle test pass.

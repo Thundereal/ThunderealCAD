@@ -164,3 +164,54 @@ class Stirrer:
         earlier, _velocity, _inside = frames.insideOf(last - 1)
         self.assertEqual(len(cells), len(earlier))
         self.assertGreater(float(numpy.abs(cells - earlier).max()), 3.0)
+
+    def test_through_time_a_paddle_in_a_turbulent_pipe(self):
+        """A turning region through time with the eddies modelled (sec
+        14.52): a flat paddle turning 6000 times a minute about the axis
+        of a pipe whose water goes at 3 m/s (a Reynolds number of 30000).
+        Measured on 0.5 mm cells: held back by 1.027e-4 N m in the mean
+        from 0.012 s on to 0.05 s, going 2.5% either way; as a steady flow
+        by 1.031e-4. Here only its first 6 ms: from 4 ms on by 1.13e-4."""
+        import numpy
+
+        study, onPaddle = paddleInAPipe(self.doc, self.BACKEND)
+        study.Analysis = "Flow in time"
+        study.TimeEnd = 0.006
+        study.OutputInterval = 0.002
+        self.doc.recompute()
+        self.assertEqual(study.buildModel()["Turbulence"], "KOmegaSST")
+        self.assertEqual(study.run(), 0, study.Status)
+        results = study.getResults()
+        self.assertEqual(results["Turbulence"], "KOmegaSST")
+        times = numpy.array(results["MonitorTimes"])
+        late = times > 0.004
+        self.assertGreater(int(late.sum()), 20)
+        (held,) = [m["Values"] for m in results["Monitors"] if m["Object"] == onPaddle]
+        mean = float(numpy.array(held)[late].mean())
+        self.assertLess(mean, -1.0e-4)
+        self.assertGreater(mean, -1.25e-4)
+
+
+def paddleInAPipe(doc, backend):
+    """Pipe.py's pipe, 100 mm of it, its water at 3 m/s with the eddies
+    modelled; a flat paddle 6 mm square and 1 thick on its axis in a
+    turning region 8 mm across. Returns the study and the monitor of the
+    torque on the paddle about the axis."""
+    from FluidTests.Pipe import pipeStudy
+
+    vector = App.Vector
+    study, inlet, _outlet = pipeStudy(doc, 100.0, 3000.0, 1000.0, 1.0e-3)
+    study.Turbulence = "k-omega SST"
+    study.Resolution = 0.5
+    study.Backend = backend
+    paddle = doc.addObject("Part::Feature", "Paddle")
+    paddle.Shape = Part.makeBox(6, 6, 1, vector(40, -3, -0.5))
+    swept = doc.addObject("Part::Feature", "Swept")
+    swept.Shape = Part.makeCylinder(4, 10, vector(38, 0, 0), vector(1, 0, 0))
+    study.Walls = list(study.Walls) + [paddle]
+    turning = FluidPlayback.addTurningRegion(study, swept, 6000.0)
+    turning.Density = inlet.Density
+    turning.Viscosity = inlet.Viscosity
+    onPaddle = FluidPlayback.addTorqueMonitor(study, paddle, vector(1, 0, 0))
+    doc.recompute()
+    return study, onPaddle

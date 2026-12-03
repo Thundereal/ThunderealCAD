@@ -3117,6 +3117,14 @@ fc_add_gui_test(GuiWaylandDesktopGL_tests_run wayland-desktop-gl.py --timeout 18
 fc_add_gui_test(GuiWaylandAskedES_tests_run wayland-desktop-gl.py --timeout 180)
 set_tests_properties(GuiWaylandAskedES_tests_run PROPERTIES
     ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};QT_OPENGL=es2")
+# On a Wayland session with an X server beside it (`# gui-test: wayland-session`,
+# Xvfb standing in for Xwayland) the program takes xcb by itself; an explicit
+# QT_QPA_PLATFORM=wayland keeps it native.
+fc_add_gui_test(GuiWaylandSessionTakesXcb_tests_run wayland-session-takes-xcb.py --timeout 180)
+fc_add_gui_test(GuiWaylandSessionAskedWayland_tests_run wayland-session-takes-xcb.py
+                --timeout 180)
+set_tests_properties(GuiWaylandSessionAskedWayland_tests_run PROPERTIES
+    ENVIRONMENT "FC_BUILD=${CMAKE_BINARY_DIR};QT_QPA_PLATFORM=wayland")
 # Entering and leaving a sketch does not restyle the whole task view: the
 # panels set their style sheet only when it changes (SmokeTesting step 1).
 fc_add_gui_test(GuiTaskViewNoRestyle_tests_run task-view-no-restyle.py --timeout 300)

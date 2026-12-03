@@ -78,6 +78,13 @@
 #                                 started. With --window: refused. Windows
 #                                 (gui-test.cmd): no effect, the test says
 #                                 SKIP itself off Wayland.
+#   # gui-test: wayland-session   Linux: as `wayland`, but the compositor runs
+#                                 inside Xvfb's display, so the test sees a
+#                                 Wayland session with an X server beside it
+#                                 (DISPLAY and WAYLAND_DISPLAY both set) and
+#                                 QT_QPA_PLATFORM is the caller's, unset by
+#                                 default: the program picks its platform as
+#                                 on a desktop. The same SKIPs and refusals.
 #
 # GT_SEED_CFG=<user.cfg>: the run's own profile starts from a copy of it (in
 # the run's isolated home, never the user's) -- for a preference the main
@@ -187,8 +194,12 @@ fi
 # private headless compositor (scripts/gui-test-wayland.sh), which --window's
 # desktop X server cannot stand in for.
 WAYLAND=0
-if grep -q '^# gui-test: wayland' "$SCRIPT"; then
+if grep -qE '^# gui-test: wayland[[:space:]]*$' "$SCRIPT"; then
     WAYLAND=1
+elif grep -qE '^# gui-test: wayland-session[[:space:]]*$' "$SCRIPT"; then
+    WAYLAND=2
+fi
+if [ "$WAYLAND" != 0 ]; then
     if [ "$WINDOW" = 1 ]; then
         echo "a Wayland test (# gui-test: wayland) runs on its own headless compositor;" \
              "--window does not apply to it"
@@ -372,7 +383,7 @@ SWEEP_BASE_TMP=$BASE
 end_run() {
     sweep_end "$(run_group)" "$RUNTMP" "$ISO" "$OUT"
 }
-if [ "$WAYLAND" = 1 ] && [ "$(uname -s)" != Linux ]; then
+if [ "$WAYLAND" != 0 ] && [ "$(uname -s)" != Linux ]; then
     # Nothing is started: the compositor is Linux's
     echo "gui-test: a Wayland test runs on Linux only"
     printf 'SKIP a Wayland test runs on Linux only\nDONE\n' >> "$RESULT"
@@ -437,6 +448,17 @@ elif [ "$WAYLAND" = 1 ]; then
         GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         bash "$REPO/scripts/gui-test-wayland.sh" \
+        "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
+        "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
+        > "$LOG" 2>&1 </dev/null
+elif [ "$WAYLAND" = 2 ]; then
+    env -u WAYLAND_DISPLAY "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
+        "${HOME_ENV[@]}" \
+        XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
+        "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
+        xvfb-run -a -s "-screen 0 1280x1024x24" \
+        bash "$REPO/scripts/gui-test-wayland.sh" --with-x11 \
         "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
         "$REPO/scripts/gui-test-profile.py" "$SCRIPT" \
         > "$LOG" 2>&1 </dev/null

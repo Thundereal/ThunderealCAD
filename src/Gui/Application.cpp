@@ -3092,7 +3092,9 @@ void preAppSetup()
 #endif
 
 #if defined(FC_OS_LINUX)
-    // Under WSLg, prefer xcb over Wayland.
+    // Under WSLg, prefer xcb over Wayland -- and on any other Linux Wayland
+    // session with Xwayland beside it, for another reason (the end of this
+    // block).
     //
     // WSLg does not run an ordinary compositor: it runs weston with the rdprail
     // shell, where every Wayland window becomes its own Windows window streamed
@@ -3136,6 +3138,21 @@ void preAppSetup()
             qputenv("QT_QPA_PLATFORM", "xcb");
             Base::Console().Log("Init: WSL detected, using the xcb platform "
                                 "plugin (PreferXcbOnWsl)\n");
+        }
+        // Any other Wayland session with an X server (Xwayland) beside it:
+        // xcb too. Natively on Wayland the program starts (desktop GL is asked
+        // for by name, and the renderer's warm-up no longer falls back to
+        // Vulkan), but on NVIDIA the 3D view stays black while bgfx's own
+        // frame is right, and Coin and the render cache's GL renderer crash at
+        // the first view (docs/DevEnvironment.md, "Native Wayland"). Through
+        // Xwayland everything works. No preference: an explicit
+        // QT_QPA_PLATFORM=wayland is the way back to native Wayland, and a
+        // session with no X server (no DISPLAY) stays native.
+        else if (!underWsl) {
+            qputenv("QT_QPA_PLATFORM", "xcb");
+            Base::Console().Log("Init: a Wayland session with an X server: using the xcb"
+                                " platform plugin (Xwayland); QT_QPA_PLATFORM=wayland runs"
+                                " natively, where on NVIDIA the 3D view is black\n");
         }
     }
 #endif

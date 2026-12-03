@@ -3,7 +3,12 @@
 # with a line `# gui-test: wayland`): a private headless GNOME Shell, and the
 # test's command run on it as a native Wayland client.
 #
-#   gui-test-wayland.sh <the test's command...>
+#   gui-test-wayland.sh [--with-x11] <the test's command...>
+#
+# --with-x11 (`# gui-test: wayland-session`, run inside xvfb-run): DISPLAY is
+# kept and QT_QPA_PLATFORM left as the caller has it, XDG_SESSION_TYPE is
+# wayland, so the command sees a Wayland desktop session with an X server
+# (Xvfb standing in for Xwayland) beside it and picks its platform itself.
 #
 # Linux only. The compositor is `gnome-shell --headless --virtual-monitor
 # 1280x1024 --no-x11`, on a session bus of its own (dbus-run-session), with a
@@ -25,6 +30,11 @@
 # the launcher counts it as skipped. What the compositor prints is in
 # wayland.log beside the run's log, with the device it took.
 set -u
+WITH_X11=0
+if [ "${1:-}" = --with-x11 ]; then
+    WITH_X11=1
+    shift
+fi
 if [ "$(uname -s)" != Linux ]; then
     echo "gui-test: a Wayland test runs on Linux only" >&2
     exit 2
@@ -118,6 +128,14 @@ device=$(grep -m1 -E 'selected as primary' "$WLLOG" 2> /dev/null)
 device=$(printf '%s' "$device" | sed -E 's/^.*: [0-9:.]+: //' | cut -c1-120)
 echo "gui-test: a headless gnome-shell on Wayland display $SOCKET${device:+ ($device)}"
 
-env -u DISPLAY XDG_RUNTIME_DIR="$WL/run" WAYLAND_DISPLAY="$SOCKET" \
-    DBUS_SESSION_BUS_ADDRESS="$(cat "$BUS_FILE")" QT_QPA_PLATFORM=wayland \
-    "$@"
+if [ "$WITH_X11" = 1 ]; then
+    echo "gui-test: with an X server too (DISPLAY=${DISPLAY:-unset}), QT_QPA_PLATFORM" \
+         "${QT_QPA_PLATFORM:-unset}"
+    env XDG_RUNTIME_DIR="$WL/run" WAYLAND_DISPLAY="$SOCKET" XDG_SESSION_TYPE=wayland \
+        DBUS_SESSION_BUS_ADDRESS="$(cat "$BUS_FILE")" \
+        "$@"
+else
+    env -u DISPLAY XDG_RUNTIME_DIR="$WL/run" WAYLAND_DISPLAY="$SOCKET" \
+        DBUS_SESSION_BUS_ADDRESS="$(cat "$BUS_FILE")" QT_QPA_PLATFORM=wayland \
+        "$@"
+fi

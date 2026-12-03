@@ -1921,6 +1921,38 @@ $RUN gdb --args ~/works/sw/fcad/build/conda-relwithdebinfo-801/bin/FreeCADCmd sc
   measured on both plugins, a bare launch gets llvmpipe and the d3d12 driver env
   gets D3D12, with `MESA_D3D12_DEFAULT_ADAPTER_NAME` deciding the adapter
   (unset picks the AMD iGPU; `=NVIDIA` picks the RTX 3070 Ti).
+- **Native Wayland: a known issue, so xcb is the default on a Wayland session.**
+  `preAppSetup()` puts `QT_QPA_PLATFORM=xcb` on any Linux session where
+  `WAYLAND_DISPLAY` and `DISPLAY` are both set and `QT_QPA_PLATFORM` is not -- the
+  program runs through Xwayland, where everything works. `QT_QPA_PLATFORM=wayland`
+  runs it natively; a session with no X server (no `DISPLAY`) is left native. No
+  preference (WSL keeps its own `PreferXcbOnWsl`, above). What native Wayland does,
+  measured on dell (RTX 3060, driver 595.99.02, GNOME 50, Qt 6.11.2), 2026-12-03:
+  - It used to crash at start. Qt's Wayland plugin makes a context of the default
+    format OpenGL ES (3.2 on NVIDIA's EGL); bgfx's GL backend refused it and its
+    fallback handed the EGL context to Vulkan as a `VkDevice` -- SIGBUS, SIGSEGV or
+    SIGABRT in libvulkan. Now the default format asks for desktop GL by name (4.6
+    compatibility, as on xcb) and the GL warm-up has no fallback (branch
+    wayland-desktop-gl). Mesa's Wayland default is desktop GL, so this was NVIDIA's.
+  - It starts, but on NVIDIA the 3D view is black: `QOpenGLWidget.grabFramebuffer()`
+    gives 2 colours (black but for a 132x132 white patch at the bottom left) while
+    bgfx's own frame (`saveRenderDump`) shows the scene, NaviCube and gradient. On
+    llvmpipe (no GPU) the same grab is right (318 colours).
+  - Coin and the render cache's own GL renderer do not work on NVIDIA Wayland, even
+    on that desktop GL 4.6 context: Coin warns `cc_glglue_instance(): Error when
+    setting up the GL context` and `OpenGL driver doesn't support z-buffer
+    offsetting`, then SIGSEGV on a null `glClientActiveTexture` in
+    `SoFCVertexCacheP::enableArrays` (`SoFCVertexCache.cpp:3099`). Legacy crashes at
+    the first 3D view, as does an OpenGL ES context (`QT_OPENGL=es2`). `COIN_EGL=1`
+    changes nothing; one glvnd (conda's libGL/libGLX/libEGL/libGLdispatch) is loaded.
+  - On Mesa all of it works natively: on the same box's Intel UHD 630 alone (the
+    NVIDIA device nodes hidden) the context is desktop GL 4.6, the widget's grab
+    shows the scene (322 colours), and Legacy and bgfx - OpenGL with MSAA, PBR,
+    water and volumetrics all draw (GuiBgfxGlMsaaViewDrawn's claims, on Wayland).
+    llvmpipe likewise. Both defects above are NVIDIA's.
+  The GUI tests `GuiWaylandDesktopGL` and `GuiWaylandAskedES` run the program
+  natively on a private headless GNOME Shell (`# gui-test: wayland`,
+  `scripts/gui-test-wayland.sh`); `GuiWaylandSessionTakesXcb` checks the default.
 
 ### The state a correct box reaches
 

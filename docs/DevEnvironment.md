@@ -618,6 +618,13 @@ printf 'eigen=5.0.1=*_103\neigen-abi=5.0.1.<profile>=*_103\n' >> <env>/conda-met
 - **The dry run must change exactly two packages**, `eigen` and `eigen-abi`, both
   UPDATED from conda-forge `_3` to realthunder `_103`. Anything else moving is
   not this step: stop and ask.
+- **Touch the patched header, or the build rebuilds nothing.** conda keeps the
+  package's file times, and build 103's `DenseStorage.h` is dated 2026-12-02,
+  older than any object built since: after the swap ninja recompiled none of
+  the files that include it (g1pro, 2026-12-03: `planegcs/GCS.cpp`'s recorded
+  deps name the header, and it was not rebuilt). `touch <env>/include/eigen3/Eigen/src/Core/DenseStorage.h`
+  (Windows: `<env>/Library/include/...`) before the build makes it the rebuild
+  it should be.
 - **The pins keep it there**: without them a later solve with conda-forge first
   takes build 3 back.
 - **A stale index cache hides the channel.** conda said `eigen ... not available

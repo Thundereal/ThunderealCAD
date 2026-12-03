@@ -1102,6 +1102,13 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                         "relTol 0; }\n");
         const std::string loop = "PIMPLE\n{\n";
         solution.insert(solution.find(loop) + loop.size(), "    correctPhi yes;\n");
+        // and each step gone over twice. Once, the fluid turns the tank
+        // 4.6% less hard than it holds the paddle back, which cannot be;
+        // twice, 0.6% (docs/FluidSimulation.md sec 14.47)
+        const std::string once = "nOuterCorrectors 1;";
+        if (const auto at = solution.find(once, solution.find(loop)); at != std::string::npos) {
+            solution.replace(at, once.size(), "nOuterCorrectors 2;");
+        }
     }
     if (model.outlets.empty()) {
         const std::string loop = unsteady ? "PIMPLE\n{\n" : "SIMPLE\n{\n";

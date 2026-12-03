@@ -1459,6 +1459,9 @@ TEST(OpenFoamCase, aSpaceStirredByATurningRegion)
     }
     // the fluxes are set right for the cells as moved, at each step
     EXPECT_TRUE(has(made.files["system/fvSolution"], "correctPhi yes;"));
+    // each step gone over twice: the flow's and the pressure's part agree
+    // across the turning cells' rim only then (sec 14.47)
+    EXPECT_TRUE(has(made.files["system/fvSolution"], "nOuterCorrectors 2;"));
     EXPECT_TRUE(has(made.files["system/fvSolution"], "\"pcorr.*\" {"));
     // neither patch is one the fluid touches a wall by
     EXPECT_FALSE(has(made.files["system/controlDict"], "patches (turning0"));

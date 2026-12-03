@@ -2126,6 +2126,32 @@ public:
 
             if (currentType == RendererType::OpenGL) {
                 makeCurrent();
+                // No fallback to another backend from here. bgfx's
+                // fallback (on by default) retries a refused device with
+                // the next renderer and the SAME Init, so the GL context
+                // handle below reaches that renderer too -- and Vulkan
+                // takes a non-null platformData.context for an external
+                // VkDevice: an EGL context used as one crashed the start
+                // in libvulkan (native Wayland, an ES context bgfx's GL
+                // backend refused; dell, 2026-12-03). A refused GL device
+                // ends here instead, and the render cache's own GL
+                // renderer draws, as for every other failure below.
+                init.fallback = false;
+                // bgfx's GL backend is desktop GL and refuses an OpenGL
+                // ES context (it looks for ARB_framebuffer_object); say
+                // so here rather than leave bgfx to fail without a word.
+                // Gui::preAppSetup asks for desktop GL; an ES context
+                // means OpenGL ES was asked for (QT_OPENGL=es2) or the
+                // platform has nothing else.
+                if (context->isOpenGLES()) {
+                    RENDER_ERR("the GL context is OpenGL ES, which this"
+                               " renderer's GL backend cannot run on;"
+                               " drawing through the render cache instead");
+                    glUnsupported = true;
+                    currentType = RendererType::Noop;
+                    widget->makeCurrent();
+                    return false;
+                }
                 // The stock shader pack is compiled at GLSL 1.40, which
                 // is OpenGL 3.1. Below that bgfx does not refuse the
                 // device -- it takes its GL21 path and crashes building

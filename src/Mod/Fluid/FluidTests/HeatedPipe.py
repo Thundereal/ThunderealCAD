@@ -305,6 +305,45 @@ class TurbulentHeatedPipe:
         # loses, as Pipe.py's turbulent pipe has it
         self.assertGreater(results["Openings"][0]["Pressure"][-1], 1000.0)
 
+    def test_through_time_the_wall_gives_what_it_gives_steady(self):
+        """Through time with the eddies modelled (sec 14.52) the fluid's
+        heat is followed by the same solver's kind. Measured, from the
+        fluid at rest at 300 K: after 0.2 s the wall gives 1122.4 W, the
+        steady study's 1122.3 W, and the fluid leaves with what it gives
+        to 0.003%."""
+        held = 310.0
+        FluidPlayback.addHeatedWall(self.study, self.tube, self.inner, temperature=held)
+        self.study.Analysis = "Flow in time"
+        self.study.TimeEnd = 0.2
+        self.study.OutputInterval = 0.02
+        self.doc.recompute()
+        model = self.study.buildModel()
+        self.assertEqual(model["Turbulence"], "KOmegaSST")
+        self.assertTrue(model["Heat"])
+        self.assertEqual(self.study.run(), 0, self.study.Status)
+        results = self.study.getResults()
+        self.assertEqual(results["Turbulence"], "KOmegaSST")
+        self.assertEqual(FluidPlayback.doubts(results), [])
+        _into, out = results["Openings"]
+        (given,) = results["HeatedWalls"]
+        heat = given["Heat"]
+        # it has come to rest: the last tenth of the time changes nothing
+        self.assertAlmostEqual(heat[-2] / heat[-1], 1.0, delta=1e-3)
+        leaves = out["Temperature"][-1]
+        flow = out["Flow"][-1]
+        self.assertAlmostEqual(
+            heat[-1] / (DENSITY * WATER_HEAT * flow * (leaves - COMES_AT)), 1.0, delta=0.005
+        )
+        diffusivity = model["Diffusivity"]
+        nusselt = (
+            flow / (math.pi * diffusivity * LONG * 1e-3)
+            * math.log((held - COMES_AT) / (held - leaves))
+        )
+        prandtl = WATER_VISCOSITY / DENSITY / diffusivity
+        self.assertAlmostEqual(
+            nusselt / gnielinski(results["Reynolds"], prandtl), 1.0, delta=0.03
+        )
+
     def test_a_wall_giving_heat(self):
         """Measured (sec 14.32): the wall found giving what it was told to
         the last figure kept, the fluid leaving with 0.06% less."""

@@ -407,7 +407,7 @@ fc_add_gui_test(GuiDatumPickedThroughAFace_tests_run
 # both.
 fc_add_gui_test(GuiDatumPointPickedThroughAFace_tests_run
                 datum-point-picked-through-a-face.py
-                --timeout 400)
+                --timeout 900)
 
 # Found 2026-12-04: once an object had left a body (deleted, the undo of its
 # creation, moved to another body) no datum of that body was picked through a

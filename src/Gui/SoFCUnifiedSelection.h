@@ -40,6 +40,7 @@
 #include <Inventor/nodes/SoFaceSet.h>
 #include <Inventor/lists/SoNodeList.h>
 #include <Inventor/nodes/SoSeparator.h>
+#include <Inventor/nodes/SoSphere.h>
 
 #include "InventorBase.h"
 #include "Inventor/SoFCDetail.h"
@@ -328,6 +329,31 @@ struct GuiExport FCDepthFunc {
 
     /// Whether to restore depth test
     bool dtest;
+};
+
+/// A datum point's mark: drawn as the sphere it is, picked as a vertex.
+///
+/// A sphere is hit by the ray itself, so the mark -- 2 to 3 pixels wide --
+/// was picked on those pixels alone, and its hit carried no detail. This one
+/// answers as a point does: its centre within the pick radius of the ray is
+/// a hit at the centre, with a point detail. So the view's pick radius holds
+/// for a datum point with nothing in front and through a face, and it ranks
+/// as a vertex wherever hits are ranked (the user, 2026-12-04: "Agree point
+/// pock radius").
+class GuiExport SoFCDatumPointMark : public SoSphere {
+    using inherited = SoSphere;
+
+    SO_NODE_HEADER(Gui::SoFCDatumPointMark);
+public:
+    static void initClass();
+    static void finish();
+
+    SoFCDatumPointMark();
+
+    void rayPick(SoRayPickAction *action) override;
+
+protected:
+    ~SoFCDatumPointMark() override;
 };
 
 /// For rendering a given path on top

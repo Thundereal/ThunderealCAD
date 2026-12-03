@@ -607,9 +607,23 @@ public:
         schedule();
     }
 
+    /// Keep \a path as captured: the key's copy, a live one that follows
+    /// the scene, and its nodes held (see livePickPaths()).
+    void keep(SoFCRenderCacheManagerP *owner, const PathPtr &key, const SoPath *path) {
+      tmpPath = key;
+      master = owner;
+      attachedPath = path->copy();
+      chain.clear();
+      for (int i = 0, n = path->getLength(); i < n; ++i)
+        chain.emplace_back(path->getNode(i));
+    }
+
     SoFCRenderCacheManagerP *master = nullptr;
     PathPtr tmpPath;
     PathPtr attachedPath;
+    // The nodes of the path as captured, held: the key does not hold its
+    // nodes, and the live path loses the ones behind a node taken out
+    std::vector<CoinPtr<SoNode>> chain;
   };
 
   static FC_COIN_THREAD_LOCAL std::unordered_map<const SoNode *, CacheSensor> cachetable;
@@ -2186,10 +2200,7 @@ SoFCRenderCacheManagerP::prePathAnnotation(void *userdata,
     if (self->throughpicktable.find(const_cast<SoPath*>(path)) == self->throughpicktable.end()) {
       PathPtr tmppath = new SoTempPath(path->getLength());
       tmppath->append(path);
-      LatePickPathSensor &sensor = self->throughpicktable[tmppath];
-      sensor.tmpPath = tmppath;
-      sensor.master = self;
-      sensor.attachedPath = path->copy();
+      self->throughpicktable[tmppath].keep(self, tmppath, path);
     }
   }
 
@@ -2223,10 +2234,7 @@ SoFCRenderCacheManagerP::preLatePickGroup(void *userdata,
   // the path as key which is supposed to be immutable.
   PathPtr tmppath = new SoTempPath(path->getLength());
   tmppath->append(path);
-  LatePickPathSensor &sensor = self->latepicktable[tmppath];
-  sensor.tmpPath = tmppath;
-  sensor.master = self;
-  sensor.attachedPath = path->copy();
+  self->latepicktable[tmppath].keep(self, tmppath, path);
   // The sensor is NOT attached any more. Attached, it took the path out of
   // the table at any change of the scene before it -- the highlight of a
   // preselection is one -- and only a new capture of this very node put it
@@ -2241,11 +2249,31 @@ SoFCRenderCacheManagerP::preLatePickGroup(void *userdata,
   return SoCallbackAction::CONTINUE;
 }
 
-// The paths of a table of pick paths that still lead to their node, as they
-// are now; the ones that do not -- a node of theirs is gone -- and the ones
-// kept twice are taken out of the table. The key is the path as it was
-// captured, the value's the same path kept alive: equal in length and in
-// their last node while nothing along the way has been taken out.
+// The paths of a table of pick paths that lead to their node, as they are
+// now; the ones whose node is gone for good and the ones kept twice are taken
+// out of the table. The key is the path as it was captured, the value's the
+// same path kept alive: equal in length and in their last node while nothing
+// along the way has been taken out.
+//
+// A live path that has lost its end is not dead by that. Coin cuts a path at
+// a node taken out of its parent, and a node is taken out and put back
+// without the object being gone: when an object leaves a PartDesign body --
+// deleted, an undo of its creation, moved to another body -- every other
+// child of the body is. The datum is drawn again, from caches that are still
+// whole, so nothing captures its path a second time, and with the entry
+// erased here no datum of that body was picked through a face any more, to
+// the end of the session (found 2026-12-04). So the path is walked on from
+// where it was cut, along the nodes of the capture, which the entry holds:
+// each has to be a child of the one before NOW, at the index of the capture
+// or wherever it is found, so a node put back at another place among its
+// siblings is followed, and one that hangs under another parent is not.
+//
+// Where the walk stops at a node that is not there: an entry that alone
+// still holds that node (reference count 1 -- a view provider holds its own
+// nodes while it lives, deleted with an undo to bring it back included) is
+// of an object gone for good and is erased. Otherwise the entry stays, and
+// is passed over at this pick: the node may be put back. An object's nodes
+// are so kept past its end until the next pick that asks this table.
 template<class Table>
 static void
 livePickPaths(Table &table, SoPathList &paths)
@@ -2253,10 +2281,46 @@ livePickPaths(Table &table, SoPathList &paths)
   for (auto it = table.begin(); it != table.end();) {
     SoPath *live = it->second.attachedPath;
     const SoPath *taken = it->first;
-    if (!live || !taken || !live->getLength()
-        || live->getLength() != taken->getLength()
-        || live->getTail() != taken->getTail()
-        || paths.findPath(*live) >= 0) {
+    const auto &chain = it->second.chain;
+    if (!live || !taken || !live->getLength() || chain.empty()
+        || int(chain.size()) != taken->getLength()
+        || live->getLength() > taken->getLength()) {
+      it = table.erase(it);
+      continue;
+    }
+    int length = live->getLength();
+    for (int i = 0; i < length; ++i) {
+      if (live->getNode(i) != chain[i].get()) {
+        live->truncate(i);
+        length = i;
+        break;
+      }
+    }
+    if (!length) {
+      it = table.erase(it);
+      continue;
+    }
+    const int whole = int(chain.size());
+    for (; length < whole; ++length) {
+      SoNode *node = chain[length];
+      SoChildList *children = live->getTail()->getChildren();
+      if (!children)
+        break;
+      int index = taken->getIndex(length);
+      if (index < 0 || index >= children->getLength() || (*children)[index] != node)
+        index = children->find(node);
+      if (index < 0)
+        break;
+      live->append(index);
+    }
+    if (length < whole) {
+      if (chain[length]->getRefCount() <= 1)
+        it = table.erase(it);
+      else
+        ++it;
+      continue;
+    }
+    if (paths.findPath(*live) >= 0) {
       it = table.erase(it);
       continue;
     }

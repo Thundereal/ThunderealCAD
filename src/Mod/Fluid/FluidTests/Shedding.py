@@ -77,16 +77,24 @@ def sheddingStudy(
     return study, speed
 
 
-def gapStudy(doc, gap, cell=0.5):
+def gapStudy(doc, gap, cell=0.5, neck=0.0):
     """A channel along x, 40 mm long and 10 high, three cells deep, with a
     plate 2 mm thick across it at x 18 that leaves a gap that high (mm) at
     the floor: a steady flow in at the first end and out at the last, the
-    fluid sliding along the channel's two sides."""
+    fluid sliding along the channel's two sides. With a neck (mm): a
+    pocket 10 mm long and 5 high under the channel's roof past the plate,
+    walled off 1 mm thick, open to the channel by a slot that wide in its
+    floor."""
     vector = App.Vector
     wall, deep, half, length = 2.0, 3.0 * cell, 5.0, 40.0
     space = Part.makeBox(length, deep, 2 * half, vector(0, 0, -half)).cut(
         Part.makeBox(2.0, deep + 2, 2 * half, vector(18, -1, -half + gap))
     )
+    if neck > 0.0:
+        shell = Part.makeBox(12.0, deep + 2, 6.0, vector(24, -1, -1)).cut(
+            Part.makeBox(10.0, deep + 2, 5.0, vector(25, -1, 0))
+        )
+        space = space.cut(shell.cut(Part.makeBox(neck, deep + 2, 1.0, vector(30, -1, -1))))
     block = doc.addObject("Part::Feature", "Block")
     block.Shape = Part.makeBox(
         length, deep + 2 * wall, 2 * half + 2 * wall, vector(0, -wall, -half - wall)
@@ -202,6 +210,23 @@ class Shedding:
         # six cells high, it runs
         self.doc = App.newDocument("FluidShedding")
         study = gapStudy(self.doc, 3.0)
+        study.Backend = self.BACKEND
+        self.assertEqual(study.run(), 0, study.Status)
+
+    def test_a_pocket_the_cells_cut_off_is_refused_in_plain_words(self):
+        # a pocket open to the channel by a slot half a cell wide: the
+        # mesh is the channel without it, and the run would go on as if
+        # the pocket were no part of the fluid's space
+        study = gapStudy(self.doc, 3.0, neck=0.25)
+        study.Backend = self.BACKEND
+        self.assertNotEqual(study.run(), 0)
+        self.assertIn("of the fluid's space", study.Status)
+        self.assertIn("is left out", study.Status)
+        self.assertIn("Use smaller cells", study.Status)
+        App.closeDocument(self.doc.Name)
+        # a slot four cells wide, and the pocket is in the mesh
+        self.doc = App.newDocument("FluidShedding")
+        study = gapStudy(self.doc, 3.0, neck=2.0)
         study.Backend = self.BACKEND
         self.assertEqual(study.run(), 0, study.Status)
 

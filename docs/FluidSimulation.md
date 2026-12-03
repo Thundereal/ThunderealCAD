@@ -4769,7 +4769,10 @@ on the mean, between 2.939e-5 and 3.387e-5, and the tank turned by
 tank, the paddle where it is drawn: 3.157e-5 on the paddle, 3.173e-5
 on the tank.
 
-Not done: two outer correctors a step were not tried against one; a
+(Sec 14.47: each step is since gone over twice, and the numbers above
+are remeasured there.)
+
+Not done: a
 region with eddies modelled through time (through time no eddies are
 modelled at all, sec 14.11); a fluid whose warmth changes its weight
 (refused with a region, as before); the parts in the 3D view stand
@@ -4888,3 +4891,51 @@ Before: the C++ test does not link against the old code (no
 `openingsLost`); the Python test, run against the old library, 0 of 1
 -- the solver's message above. After: Fluid_tests_run 89, the Python
 test passes.
+
+### 14.47 A turning region through time: each step gone over twice (2026-12-03)
+
+Sec 14.44's "not done". With the solver going over each step once
+(`nOuterCorrectors 1`) the fluid turned the round tank 4.6% less hard
+than it held the paddle back, which a flow come to its cycle cannot
+do. Tried by hand on the kept case of the paddle in its round tank
+(0.5 mm cells, 3 s, the last quarter second):
+
+| each step | paddle, N m | top to bottom | tank, N m | tank against paddle | run |
+|---|---|---|---|---|---|
+| once, 2 pressure corrections | -3.9547e-8 | 6.0% | 3.7736e-8 | 4.6% less | 8 s |
+| once, 3 pressure corrections | -3.9553e-8 | 5.9% | 3.7734e-8 | 4.6% less | 8 s |
+| twice | -3.9665e-8 | 1.8% | 3.9919e-8 | 0.6% more | 12 s |
+| three times | -3.9655e-8 | 1.8% | 3.9913e-8 | 0.6% more | 15 s |
+
+More pressure corrections change nothing; a second going-over sets
+the tank's torque right and takes two thirds of the wavering away; a
+third adds nothing. So a flow through time with a turning region is
+written `nOuterCorrectors 2` (others stay at 1: they were not tried).
+
+Remeasured through the study:
+
+| cells | steady, paddle, N m/m | through time | tank against paddle | top to bottom | 3 s in |
+|---|---|---|---|---|---|
+| 0.5 mm | -2.601e-5 | -2.644e-5, 1.7% over | 0.6% more | 1.8% | 12 s (was 9) |
+| 0.25 mm | -2.711e-5 | -2.773e-5, 2.3% over | 0.004% more | 1.8% | 117 s (was 78) |
+
+(The steady flow's own tank torque is 1.3% and 1.8% over its
+paddle's.) The stirred tank in three dimensions, 2 s: 152 s (was
+113), the stirrer -1.882e-7 N m (5.7% over the steady -1.780e-7), the
+tank 1.873e-7, 0.5% less. In water with heat: 220 s (was 171), the
+stirrer -1.026e-7, the tank 6.49e-8 and still changing, 11.7 W from
+the tank and -0.25 W at the stirrer. The baffled tank, 4 s in 128 s
+(was 87): over the last turn the paddle -3.191e-5 N m/m (-3.365e-5 to
+-2.942e-5), the tank 3.198e-5 (1.795e-5 to 4.023e-5) -- 0.2% apart on
+the mean, where once gone over they were 3.8% apart.
+
+Not explained: the paddle's torque through time staying some 2% over
+the steady one's on both cell sizes.
+
+Tests: `OpenFoamCase.aSpaceStirredByATurningRegion` gains the line;
+`TestOpenFoamStirrer.test_through_time_the_cells_turn` now holds the
+tank's torque within 2% of the paddle's (was 8%) and the swing under
+4% (was 10%). Before, against the old code: the C++ test fails there
+(1 of 89); the Python test's new bounds were not run against it -- by
+the table above the old code gives 4.6% and 6%, outside both. After:
+Fluid_tests_run 89, TestOpenFoamStirrer 3.

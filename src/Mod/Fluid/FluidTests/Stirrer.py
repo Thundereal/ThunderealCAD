@@ -143,8 +143,8 @@ class Stirrer:
         paddle = float(found[onPaddle].mean())
         tank = float(found[onTank].mean())
         self.assertAlmostEqual(paddle, -2.60e-5, delta=0.05 * 2.60e-5)
-        self.assertAlmostEqual(tank, -paddle, delta=0.08 * abs(paddle))
-        self.assertLess(float(numpy.ptp(found[onPaddle])), 0.10 * abs(paddle))
+        self.assertAlmostEqual(tank, -paddle, delta=0.02 * abs(paddle))
+        self.assertLess(float(numpy.ptp(found[onPaddle])), 0.04 * abs(paddle))
         # the paddle's faces are where it has turned to in each frame: an
         # eighth of a turn on between two, its tip 6 mm out
         frames = FluidPlayback.Frames(study)

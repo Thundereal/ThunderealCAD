@@ -478,6 +478,24 @@ public:
                     + folder.string() + ".";
                 return Status::Failed;
             }
+            if (step.name == "snappyHexMesh" && steady()) {
+                const auto lost = OpenFoam::openingsLost(
+                    model,
+                    readFile(folder / "constant" / "polyMesh" / "boundary"));
+                if (!lost.empty()) {
+                    // the solver would fail next, naming a patch
+                    keep = true;
+                    why = "the mesh has no face of ";
+                    for (std::size_t i = 0; i < lost.size(); ++i) {
+                        why += (i ? ", " : "") + lost[i];
+                    }
+                    why += ": cells of this size close the way between there and the rest of "
+                           "the fluid's space -- somewhere a gap is under two of them across. "
+                           "Use smaller cells. The case is kept in "
+                        + folder.string() + ".";
+                    return Status::Failed;
+                }
+            }
             if (step.solver) {
                 emit(sink, true);
             }

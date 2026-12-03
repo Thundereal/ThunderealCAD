@@ -2102,6 +2102,46 @@ bool Fluid::Solver::OpenFoam::meshLost(const std::string& log, long& kept, long&
     return kept > 0 && left * 10 < kept;
 }
 
+std::vector<std::string> Fluid::Solver::OpenFoam::openingsLost(const Model& model,
+                                                              const std::string& boundary)
+{
+    std::vector<std::string> lost;
+    if (boundary.empty()) {
+        return lost;
+    }
+    const auto facesOf = [&](const std::string& name) {
+        // the patch's name alone on its line, its block after it
+        for (auto at = boundary.find(name); at != std::string::npos;
+             at = boundary.find(name, at + 1)) {
+            const bool starts = at == 0 || std::isspace(static_cast<unsigned char>(boundary[at - 1]));
+            auto after = at + name.size();
+            while (after < boundary.size()
+                   && std::isspace(static_cast<unsigned char>(boundary[after]))) {
+                ++after;
+            }
+            if (!starts || after == at + name.size() || after >= boundary.size()
+                || boundary[after] != '{') {
+                continue;
+            }
+            const auto end = boundary.find('}', after);
+            const std::string key = "nFaces";
+            const auto faces = boundary.find(key, after);
+            if (faces == std::string::npos || faces > end) {
+                return 0L;
+            }
+            return std::strtol(boundary.c_str() + faces + key.size(), nullptr, 10);
+        }
+        return 0L;
+    };
+    for (std::size_t i = 0; i < model.inlets.size() + model.outlets.size(); ++i) {
+        if (facesOf(openingName(model, i)) <= 0) {
+            lost.push_back(i < model.inlets.size() ? model.inlets[i].source
+                                                   : model.outlets[i - model.inlets.size()].source);
+        }
+    }
+    return lost;
+}
+
 double Fluid::Solver::OpenFoam::lastTimeOf(const std::string& log)
 {
     const auto at = log.rfind("\nTime = ");

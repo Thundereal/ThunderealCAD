@@ -2270,17 +2270,19 @@ void SelectionSingleton::slotDeletedObject(const App::DocumentObject& Obj)
     }
 
     if(!_PickedList.empty()) {
-        bool changed = false;
-        for(auto it=_PickedList.begin(),itNext=it;it!=_PickedList.end();it=itNext) {
-            ++itNext;
-            auto &sel = *it;
-            if(sel.pObject == &Obj) {
-                changed = true;
-                _PickedList.erase(it);
-            }
-        }
-        if(changed)
+        // Taken out in one pass, with no iterator kept over an erase: the
+        // list is a vector (since 607e9d387f; a std::list when this was
+        // written as erase-and-step), where erasing moves the entries
+        // behind down. The entry that moved into the erased place was
+        // passed over, and after the last entry's erase the loop went on
+        // past the end -- entries of the deleted object stayed, and the
+        // next read of the list crashed (GuiPickedListAfterDelete).
+        auto gone = std::remove_if(_PickedList.begin(), _PickedList.end(),
+                [&Obj](const _SelObj &sel) { return sel.pObject == &Obj; });
+        if(gone != _PickedList.end()) {
+            _PickedList.erase(gone, _PickedList.end());
             notify(SelectionChanges(SelectionChanges::PickedListChanged));
+        }
     }
 }
 

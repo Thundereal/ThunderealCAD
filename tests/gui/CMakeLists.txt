@@ -425,6 +425,13 @@ fc_add_gui_test(GuiNewObjectInSceneAfterRemoval_tests_run
                 new-object-in-scene-after-removal.py
                 --timeout 600)
 
+# Found 2026-12-04: with the picked list on, deleting an object that is in
+# it left the list broken and the next read of it crashed -- an erase while
+# stepping, on what has been a vector since 2022.
+fc_add_gui_test(GuiPickedListAfterDelete_tests_run
+                picked-list-after-delete.py
+                --timeout 300)
+
 # The user, 2026-12-03: "Yes datum point through solid". A datum point of
 # PartDesign inside its body's solid is seen through it and picked through
 # its face, hidden or in a hidden body it is neither; a datum line, plane or

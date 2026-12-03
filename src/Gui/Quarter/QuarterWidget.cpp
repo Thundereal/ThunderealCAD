@@ -155,6 +155,18 @@ public:
         Q_UNUSED(shareWidget);
         QSurfaceFormat surfaceFormat(format);
         surfaceFormat.setSwapBehavior(QSurfaceFormat::DoubleBuffer);
+        // The callers build their format from scratch (QtGLFormat(), a
+        // sample count set on it), so its renderable type is "default" --
+        // which Qt's Wayland plugin makes OpenGL ES on NVIDIA's EGL, where
+        // the application's default format asks for desktop GL
+        // (Gui::preAppSetup). An ES context there neither shares with the
+        // rest (the renderer's frame never reached this widget: a black
+        // view) nor gives Coin a GL version it can read ("OpenGL ES 3.2"
+        // parses as 0.0, no vertex array entry points: a SIGSEGV at the
+        // first draw). So a type the caller did not choose is the default
+        // format's.
+        if (surfaceFormat.renderableType() == QSurfaceFormat::DefaultRenderableType)
+            surfaceFormat.setRenderableType(QSurfaceFormat::defaultFormat().renderableType());
         // With the settings below we could determine deprecated OpenGL API
         // but can't do this since otherwise it will complain about almost any
         // OpenGL call in Coin3d

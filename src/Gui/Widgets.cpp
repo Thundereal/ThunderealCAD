@@ -49,7 +49,9 @@
 #endif
 
 #include <QCache>
+#include <QGuiApplication>
 #include <QMovie>
+#include <QWindow>
 
 #include <Base/Tools.h>
 #include <Base/Exception.h>
@@ -1293,6 +1295,35 @@ TipLabel *TipLabel::instance(QWidget *parent, const QPoint &pos, bool overlay)
     return _OverlayTipLabel;
 }
 
+bool Gui::setPopupTransientParent(QWidget *popup, QWidget *asking)
+{
+    // the platform does not change in a process: asked once
+    static const bool wayland =
+        QGuiApplication::platformName() == QLatin1String("wayland");
+    if (!wayland || !popup)
+        return false;
+    // The window of the widget that asked, when it is there to anchor to. One
+    // hidden or being closed is not -- a tip asked for by a widget whose window
+    // just closed -- and the main window stands in.
+    QWidget *owner = asking ? asking->window() : nullptr;
+    if (!owner || owner == popup || !owner->isVisible())
+        owner = getMainWindow();
+    QWindow *parent = owner && owner->isVisible() ? owner->windowHandle() : nullptr;
+    popup->createWinId();
+    QWindow *window = popup->windowHandle();
+    // QWindow holds its transient parent in a QPointer: a parent window
+    // destroyed later leaves null here, never a dangling one
+    if (!window || window->transientParent() == parent)
+        return false;
+    // Wayland takes the parent when the surface is mapped: a popup shown under
+    // another window is hidden for the change, and shown again by the caller
+    const bool hidden = popup->isVisible();
+    if (hidden)
+        popup->hide();
+    window->setTransientParent(parent);
+    return hidden;
+}
+
 void TipLabel::hideLabel(bool hideOverlay)
 {
     auto doHide = [](TipLabel *label) {
@@ -1695,6 +1726,9 @@ void ToolTip::onShowTimer()
             _TipLabel->hide();
         else if (_OverlayTipLabel && _OverlayTipLabel != tipLabel)
             _OverlayTipLabel->hide();
+        // Wayland: the parentless label goes with the window that asked
+        if (tipLabel == _TipLabel)
+            setPopupTransientParent(tipLabel, this->w);
         tipLabel->show();
         tipLabel->raise();
     } else {

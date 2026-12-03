@@ -525,6 +525,21 @@ private:
     QLabel *textLabel = nullptr;
 };
 
+/** Wayland only: give a tool tip window made with no parent -- TipLabel's and
+ * NotificationBox's, parentless so that showing one does not raise a window
+ * on Windows -- the window it belongs to as its transient parent, before it
+ * is shown. Wayland places such a window relative to a parent surface and
+ * refuses to show one without ("Failed to create popup"); Qt can guess only
+ * a window that has had real input. The window is \a asking's, or the main
+ * window's when \a asking is null or its window is hidden or closing.
+ *
+ * Off Wayland (the platform name at run time) nothing is done. A popup shown
+ * under another parent is hidden for the change, as Wayland takes the parent
+ * when it maps the surface: the return is then true, and the caller shows it
+ * again.
+ */
+GuiExport bool setPopupTransientParent(QWidget *popup, QWidget *asking);
+
 // ----------------------------------------------------------------------
 
 /**

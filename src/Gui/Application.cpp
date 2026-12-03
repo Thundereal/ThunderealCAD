@@ -3051,6 +3051,28 @@ void preAppSetup()
     QCoreApplication::setAttribute(Qt::AA_UseDesktopOpenGL);
 #endif
 
+#if defined(FC_OS_LINUX)
+    // Desktop OpenGL on native Wayland too. The attribute above says nothing
+    // there: Qt's Wayland plugin makes a context of the default format OpenGL
+    // ES (3.2 on NVIDIA's EGL), where xcb's GLX makes desktop OpenGL (4.6
+    // compatibility on the same card). Coin needs desktop GL, and bgfx's GL
+    // backend refuses an ES context outright -- which, with bgfx's fallback,
+    // crashed the start's warm-up in Vulkan (dell, GNOME 50, 2026-12-03).
+    // Asked for by name, Wayland gives the same 4.6 compatibility context as
+    // xcb. Left alone when OpenGL ES was asked for: a renderable type already
+    // set on the default format, Qt::AA_UseOpenGLES, or QT_OPENGL=es2 (which
+    // Qt itself reads only on Windows; here it is the user's word).
+    {
+        QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
+        const bool esAsked = qgetenv("QT_OPENGL").toLower() == "es2"
+            || QCoreApplication::testAttribute(Qt::AA_UseOpenGLES);
+        if (fmt.renderableType() == QSurfaceFormat::DefaultRenderableType && !esAsked) {
+            fmt.setRenderableType(QSurfaceFormat::OpenGL);
+            QSurfaceFormat::setDefaultFormat(fmt);
+        }
+    }
+#endif
+
 #if (QT_VERSION >= QT_VERSION_CHECK(6, 0, 0))
     // The 3D view is a QOpenGLWidget, and Qt6 composites a top-level window through QRhi as
     // soon as one is present. A QQuickWidget in the same window then decides the backend --

@@ -165,6 +165,27 @@ class Stirrer:
         self.assertEqual(len(cells), len(earlier))
         self.assertGreater(float(numpy.abs(cells - earlier).max()), 3.0)
 
+    def test_through_time_a_rim_a_cell_from_the_tank_is_refused(self):
+        """Through time the turning cells slide past the still ones at the
+        region's rim, and with one cell between the rim and a wall they
+        cannot (sec 14.53: the solver stopped on a division by zero). The
+        study is refused before any mesh is made; as a steady flow, whose
+        cells stand, it is taken."""
+        study, _turning, _onPaddle, _onTank, _deep = stirrerStudy(
+            self.doc, self.BACKEND, 0.5, 9.5
+        )
+        study.Analysis = "Flow in time"
+        study.TimeEnd = 0.5
+        study.OutputInterval = 0.125
+        self.doc.recompute()
+        self.assertNotEqual(study.run(), 0)
+        self.assertIn("less than two cells lie between a turning region's rim", study.Status)
+        self.assertIn("the cells 0.5 mm", study.Status)
+        self.assertIn("Use smaller cells", study.Status)
+        study.Analysis = "Steady flow"
+        self.doc.recompute()
+        self.assertEqual(study.run(), 0, study.Status)
+
     def test_through_time_a_paddle_in_a_turbulent_pipe(self):
         """A turning region through time with the eddies modelled (sec
         14.52): a flat paddle turning 6000 times a minute about the axis

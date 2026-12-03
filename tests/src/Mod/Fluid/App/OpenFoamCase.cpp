@@ -451,7 +451,7 @@ TEST(OpenFoamCase, filesOfAFlowThroughTime)
     region.source = "Swept";
     region.from = {0.05, 0.005, 0.0};
     region.to = {0.05, 0.005, 0.01};
-    region.radius = 0.004;
+    region.radius = 0.003;
     region.turning = -25.0;
     region.material = eddies.inlets.front().material;
     eddies.turningRegions.push_back(region);
@@ -1426,7 +1426,7 @@ TEST(OpenFoamCase, aSpaceStirredByATurningRegion)
     region.source = "Swept";
     region.from = {0.05, 0.005, 0.0};
     region.to = {0.05, 0.005, 0.01};
-    region.radius = 0.004;
+    region.radius = 0.003;
     region.turning = -25.0;
     region.material = {1000.0, 1.0e-3};
     EXPECT_TRUE(inRegion(region, {0.052, 0.005, 0.005}));
@@ -1444,7 +1444,7 @@ TEST(OpenFoamCase, aSpaceStirredByATurningRegion)
     const std::string& mesher = made.files["system/snappyHexMeshDict"];
     EXPECT_TRUE(has(mesher,
                     "turning0 { type searchableCylinder; point1 (0.05 0.005 0); point2 "
-                    "(0.05 0.005 0.01); radius 0.004; }"))
+                    "(0.05 0.005 0.01); radius 0.003; }"))
         << mesher;
     EXPECT_TRUE(has(mesher,
                     "turning0 { level (0 0); faceZone turning0; cellZone turning0; "
@@ -1462,12 +1462,26 @@ TEST(OpenFoamCase, aSpaceStirredByATurningRegion)
     EXPECT_TRUE(has(made.files["system/fvSolution"], "pRefValue 0;"));
     // a model with none has no such file
     EXPECT_FALSE(plain.files.contains("constant/MRFProperties"));
-    // through time the first step is by its rim's speed, 0.1 m/s
+    // through time the first step is by its rim's speed, 0.075 m/s
     model.analysis = Analysis::Unsteady;
     model.timeEnd = 1.0;
     model.outputInterval = 0.1;
+    {
+        // with one cell between the region's rim and the duct's walls the
+        // turning cells cannot slide past the still ones (sec 14.53); a
+        // steady flow, whose cells stand, takes it
+        Model tight = model;
+        tight.turningRegions.front().radius = 0.004;
+        EXPECT_FALSE(makeCase(tight, {}, made, why));
+        EXPECT_TRUE(has(why, "less than two cells lie between a turning region's rim")) << why;
+        EXPECT_TRUE(has(why, "the cells 1 mm")) << why;
+        EXPECT_TRUE(has(why, "Swept")) << why;
+        tight.analysis = Analysis::Steady;
+        EXPECT_TRUE(makeCase(tight, {}, made, why)) << why;
+    }
     ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
-    EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.002;"));
+    EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.00266666666666667;"))
+        << made.files["system/controlDict"];
     // and the zone's cells turn (sec 14.44): no frame to see them from,
     // the round face two patches the fluid passes between as they slide
     EXPECT_FALSE(made.files.contains("constant/MRFProperties"));
@@ -1687,7 +1701,8 @@ TEST(OpenFoamCase, aSpaceStirredByAMovingWall)
     EXPECT_TRUE(has(made.files["0/U"], "moving0 { type fixedValue; value uniform (0.1 0 0); }"));
     EXPECT_TRUE(has(made.files["system/fvSolution"], "pRefValue 0;"));
     // the first step is the wall's: a fifth of a cell at its speed
-    EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.002;"));
+    EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.002;"))
+        << made.files["system/controlDict"];
     model.analysis = Analysis::Steady;
 
     // a wall that turns in itself (sec 14.34): each place of it at its own
@@ -1708,7 +1723,8 @@ TEST(OpenFoamCase, aSpaceStirredByAMovingWall)
     turned.timeEnd = 1.0;
     turned.outputInterval = 0.1;
     ASSERT_TRUE(makeCase(turned, {}, made, why)) << why;
-    EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.002;"));
+    EXPECT_TRUE(has(made.files["system/controlDict"], "deltaT 0.002;"))
+        << made.files["system/controlDict"];
 
     // an opening as well: the pressure is the outlet's
     model = ductModel();

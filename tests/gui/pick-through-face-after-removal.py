@@ -27,7 +27,8 @@ its origin's point and X axis shown, inside its 100 box:
     claim fails by itself there, not by the one before;
   - a datum plane of the origin is picked by its face, the box hidden, after
     a removal too (the paths picked late are kept the same way);
-  - a datum point of Part behind the face, deleted with an undo to bring it
+  - a datum point of Part made behind the face after all that is picked
+    through it; deleted with an undo to bring it
     back: the face is picked on its place; undone: the point again; moved
     into a group (App::Part) and out again: the point; deleted for good: the
     face;
@@ -343,30 +344,15 @@ def gone():
     d.recompute()
     d.commitTransaction()
     pump(80)
-    # A point made at this place of the test is, in about one run of five on
-    # Linux, not picked through the face at all -- not at once and not in 20
-    # tries, with this fix and on the code before it alike (2026-12-04). In
-    # such a run nothing captures the new point's path for the pick through
-    # a face; why is not known, and it is another defect than the one
-    # claimed here. So the point is asked up to 20 times, a tenth of a second
-    # apart, how often is written every run, and its claims SKIP when it is
-    # never picked. The day that defect is fixed the SKIP is to become a
-    # claim: a point just made is picked through the face.
-    first = None
-    for tries in range(1, 21):
-        pre, sel, pos = pick(at)
-        if first is None:
-            first = "pre %s, sel %s" % (pre, sel)
-        if both(pre, sel, "PartPoint"):
-            break
-        pump(10)
-    note("INFO a datum point of Part just made behind the face: picked through it at try %d of "
-         "20; the first answer was %s" % (tries, first))
-    if not both(pre, sel, "PartPoint"):
-        note("SKIP a datum point of Part deleted and brought back | the point just made is not "
-             "picked through the face in 20 tries (pre %s, sel %s at %s): another defect than "
-             "the one claimed here, on the code before this fix too, about one run in five on "
-             "Linux, being traced" % (pre, sel, pos))
+    # In about one run of five on Linux the point made here was never picked,
+    # with the pick's fix and before it alike: it was not in the scene at
+    # all, its view provider made at the address of a deleted child's and
+    # taken for claimed (new-object-in-scene-after-removal.py, fixed
+    # 2026-12-04). It was a SKIP then and is a claim now.
+    pre, sel, pos = pick(at)
+    if not check("a datum point of Part just made behind the face, after the removals: it is "
+                 "picked through the face", both(pre, sel, "PartPoint"),
+                 "pre %s, sel %s at %s" % (pre, sel, pos)):
         return
     face = lambda pre, sel: (".Box.Face" in pre and len(sel) == 1 and "Face" in sel[0]
                              and ".Box." in sel[0])

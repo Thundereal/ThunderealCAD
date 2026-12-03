@@ -2241,6 +2241,25 @@ Params = [
             "occlusion culling hide more, by asking again about every object still\n"
             "drawn in three ways. Reports only, changes nothing on screen. Needs\n"
             "the cull audit and CPU occlusion, and is far too slow to leave on."),
+
+    # Which open views a change on the Render page reaches, as the Draw
+    # Styles page's Synchronize does for its sections (ViewParams
+    # DrawStyleSync, the same four entries). A view's Render_* properties
+    # outrank these settings once it has them, so without this a change
+    # reached only the documents made afterwards. The page applies it
+    # (DlgSettingsRender::onParamChanged) to a setting that changed --
+    # pressing OK writes every one -- and, when this itself changes, every
+    # setting to the new scope.
+    ParamInt('Sync', 2, title='Synchronize',
+        doc="Specifies how a change on this page is applied to the views already open.\n"
+            "A new document always starts from these settings.",
+        proxy=ParamComboBox(items=[
+            ("None", "No change to opened document"),
+            ("Apply to active view", "Auto apply changed setting to the current active view"),
+            ("Apply to active document",
+             "Auto apply changed setting to all views of the current active document"),
+            ("Apply to all open documents", "Auto apply changed setting to all opened documents"),
+        ])),
 ]
 
 def declare_begin():

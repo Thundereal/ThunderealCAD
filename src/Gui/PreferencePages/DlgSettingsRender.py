@@ -28,6 +28,7 @@ from os import sys, path
 sys.path.append(path.join(path.dirname(
     path.dirname(path.dirname(path.abspath(__file__)))), 'Tools'))
 import params_utils
+from params_utils import auto_comment
 
 sys.path.append(path.join(path.dirname(
     path.dirname(path.dirname(path.abspath(__file__)))), 'Gui'))
@@ -37,11 +38,14 @@ Title = 'Render engine'
 NameSpace = 'Gui'
 ClassName = 'DlgSettingsRender'
 ClassDoc = 'Preference dialog for the experimental render engine settings'
+UserInit = 'snapshot();\n    Active = true;'
+UserFini = 'Active = false;'
 
 _RenderParams = { param.name : param for param in RenderParams.Params }
 
 ParamGroup = (
     ('General', [_RenderParams[name] for name in (
+        'Sync',
         'Type',
         'OutputTransform',
         'Exposure',
@@ -127,8 +131,138 @@ ParamGroup = (
     )]),
 )
 
+# Synchronize (RenderParams Sync): the view property each setting on this
+# page is applied to, as the Draw Styles page's Shadow and Hidden Lines
+# sections do. A setting is here when a 3D view carries a property of its
+# own for it (Gui::initRenderProperties()), which outranks the setting
+# from then on; the type is the parameter's unless named.
+SyncExceptions = {
+    # Enumerations, made by hand in initRenderProperties(); the setting is
+    # the index.
+    'OutputTransform': ('Render_OutputTransform', 'App::PropertyEnumeration'),
+    'AOMethod': ('Render_AOMethod', 'App::PropertyEnumeration'),
+    'ShininessMapping': ('Render_ShininessMapping', 'App::PropertyEnumeration'),
+    # The Cycles options live in their own group, "Cycles", and drop the
+    # prefix (_cyclesParam()).
+    'CyclesSamples': ('Cycles_Samples', None),
+    'CyclesTimeLimit': ('Cycles_TimeLimit', None),
+    'CyclesDenoise': ('Cycles_Denoise', None),
+    'CyclesPixelSize': ('Cycles_PixelSize', None),
+}
+
+# On the page and not synchronized, each for its reason.
+SyncLeftOut = {
+    # The page's own scope.
+    'Sync',
+    # Which engine draws, for every view at once (RenderParams::
+    # onRenderParamChanged() already applies it to all of them).
+    'Type',
+    # What the machine affords, for the whole program; no view has them.
+    'LevelThreads', 'LevelMemoryFloorMB', 'GpuMemoryBudgetMB',
+    # The Cycles device is stored by name and mapped onto each machine's own
+    # list (remapCyclesDeviceProperty()); the served-session count is the
+    # server's, not a view's.
+    'CyclesDevice', 'CyclesMaxStreams',
+}
+
+# Applied when the setting itself changes, but not pushed to a new scope
+# when Synchronize changes. Render_PBR is the hidden facade over the view's
+# ShadingType: written true it selects Realistic, written false it turns a
+# Realistic view Classic (View3DInventor::onChanged). Pushed with the rest,
+# a change of scope would move matcap and external views to Realistic, or
+# realistic ones to Classic, though nobody asked for a shading model.
+SyncOnlyWhenChanged = {'PBR'}
+
+
+def sync_params():
+    """(param, property name, property type) of every synchronized setting,
+    in the page's order."""
+    out = []
+    for _, params in ParamGroup:
+        for param in params:
+            if param.name in SyncLeftOut:
+                continue
+            prop, ptype = SyncExceptions.get(param.name, (None, None))
+            out.append((param, prop or f'Render_{param.name}', ptype or param.PropertyType))
+    return out
+
+
 def declare():
-    params_utils.preference_dialog_declare(sys.modules[__name__])
+    params_utils.preference_dialog_declare_begin(sys.modules[__name__])
+    cog.out(f"""
+{auto_comment()}
+public:
+    /// Synchronize: apply a changed setting to the views it names
+    /// (RenderParams::onRenderParamChanged() calls it).
+    static void onParamChanged(const char *sReason);
+
+private:
+    /// The page's settings as last applied, so that only a change is: the
+    /// dialog's OK writes every setting, changed or not.
+    struct Synced {{""")
+    cog.out(f"""
+        long Sync;""")
+    for param, _, _ in sync_params():
+        cog.out(f"""
+        {param.C_Type} {param.name};""")
+    cog.out(f"""
+    }};
+    static Synced synced;
+    static bool Active;
+    static void snapshot();
+""")
+    params_utils.preference_dialog_declare_end(sys.modules[__name__])
+
 
 def define():
     params_utils.preference_dialog_define(sys.modules[__name__])
+    cog.out(f"""
+{auto_comment()}
+DlgSettingsRender::Synced DlgSettingsRender::synced;
+bool DlgSettingsRender::Active;
+
+{auto_comment()}
+void DlgSettingsRender::snapshot()
+{{
+    synced.Sync = RenderParams::getSync();""")
+    for param, _, _ in sync_params():
+        cog.out(f"""
+    synced.{param.name} = RenderParams::get{param.name}();""")
+    cog.out(f"""
+}}
+
+{auto_comment()}
+void DlgSettingsRender::onParamChanged(const char *sReason)
+{{
+    if (!Active || !sReason)
+        return;
+    const long mode = RenderParams::getSync();
+    if (boost::equals(sReason, "Sync")) {{
+        if (synced.Sync == mode)
+            return;
+        synced.Sync = mode;
+        if (mode == 0)
+            return;
+        // A new scope: every setting as it stands, but the shading model.""")
+    for param, prop, ptype in sync_params():
+        if param.name in SyncOnlyWhenChanged:
+            continue
+        cog.out(f"""
+        synced.{param.name} = RenderParams::get{param.name}();
+        setViewProperty<{ptype}>(mode, "{prop}", synced.{param.name});""")
+    cog.out(f"""
+        return;
+    }}""")
+    for param, prop, ptype in sync_params():
+        cog.out(f"""
+    if (boost::equals(sReason, "{param.name}")) {{
+        if (synced.{param.name} == RenderParams::get{param.name}())
+            return;
+        synced.{param.name} = RenderParams::get{param.name}();
+        if (mode != 0)
+            setViewProperty<{ptype}>(mode, "{prop}", synced.{param.name});
+        return;
+    }}""")
+    cog.out(f"""
+}}
+""")

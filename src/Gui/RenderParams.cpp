@@ -32,6 +32,7 @@
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
 #include "ViewParams.h"
+#include "PreferencePages/DlgSettingsRender.h"
 
 /*[[[cog
 import RenderParams
@@ -217,6 +218,7 @@ public:
     bool DebugProxyGen;
     bool DebugCullAudit;
     bool DebugCullBounds;
+    long Sync;
 
     // Auto generated code (Tools/params_utils.py:254)
     RenderParamsP() {
@@ -553,6 +555,8 @@ public:
         funcs["DebugCullAudit"] = &RenderParamsP::updateDebugCullAudit;
         DebugCullBounds = this->handle->GetBool("DebugCullBounds", false);
         funcs["DebugCullBounds"] = &RenderParamsP::updateDebugCullBounds;
+        Sync = this->handle->GetInt("Sync", 2);
+        funcs["Sync"] = &RenderParamsP::updateSync;
     }
 
     // Auto generated code (Tools/params_utils.py:284)
@@ -1229,6 +1233,10 @@ public:
     // Auto generated code (Tools/params_utils.py:314)
     static void updateDebugCullBounds(RenderParamsP *self) {
         self->DebugCullBounds = self->handle->GetBool("DebugCullBounds", false);
+    }
+    // Auto generated code (Tools/params_utils.py:314)
+    static void updateSync(RenderParamsP *self) {
+        self->Sync = self->handle->GetInt("Sync", 2);
     }
 };
 
@@ -2192,6 +2200,12 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "occlusion culling hide more, by asking again about every object still\n"
 "drawn in three ways. Reports only, changes nothing on screen. Needs\n"
 "the cull audit and CPU occlusion, and is far too slow to leave on."),
+    App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "Sync", "Sync", App::ParamInfo::Int, 2)
+        .setTitle("Synchronize")
+        .setDoc("Specifies how a change on this page is applied to the views already open.\n"
+"A new document always starts from these settings.")
+        .setProxy("ComboBox")
+        .setItems({{"None", "No change to opened document", nullptr}, {"Apply to active view", "Auto apply changed setting to the current active view", nullptr}, {"Apply to active document", "Auto apply changed setting to all views of the current active document", nullptr}, {"Apply to all open documents", "Auto apply changed setting to all opened documents", nullptr}}, false, true),
 });
 
 // Auto generated code (Tools/params_utils.py:368)
@@ -7251,6 +7265,35 @@ void RenderParams::setDebugCullBounds(const bool &v) {
 void RenderParams::removeDebugCullBounds() {
     instance()->handle->RemoveBool("DebugCullBounds");
 }
+
+// Auto generated code (Tools/params_utils.py:397)
+const char *RenderParams::docSync() {
+    return QT_TRANSLATE_NOOP("RenderParams",
+"Specifies how a change on this page is applied to the views already open.\n"
+"A new document always starts from these settings.");
+}
+
+// Auto generated code (Tools/params_utils.py:405)
+const long & RenderParams::getSync() {
+    return instance()->Sync;
+}
+
+// Auto generated code (Tools/params_utils.py:413)
+const long & RenderParams::defaultSync() {
+    const static long def = 2;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:422)
+void RenderParams::setSync(const long &v) {
+    instance()->handle->SetInt("Sync",v);
+    instance()->Sync = v;
+}
+
+// Auto generated code (Tools/params_utils.py:431)
+void RenderParams::removeSync() {
+    instance()->handle->RemoveInt("Sync");
+}
 //[[[end]]]
 
 namespace {
@@ -7273,6 +7316,9 @@ void foreach3DViewer(FuncT func) {
 
 void RenderParams::onRenderParamChanged(const char *sReason)
 {
+    // The Render page's Synchronize: a setting changed there goes to the
+    // open views it names, before what follows applies the parameter itself.
+    Dialog::DlgSettingsRender::onParamChanged(sReason);
     if (boost::equals(sReason, "Type")) {
         // The type alone says whether the engine draws, and with it
         // which render cache mode the program goes by (renderCache()):

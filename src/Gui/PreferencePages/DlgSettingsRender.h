@@ -70,6 +70,8 @@ private:
 
     // Auto generated code (Tools/params_utils.py:451)
     QGroupBox * groupGeneral = nullptr;
+    QLabel *labelSync = nullptr;
+    Gui::PrefComboBox *Sync = nullptr;
     QLabel *labelType = nullptr;
     Gui::PrefComboBox *Type = nullptr;
     QLabel *labelOutputTransform = nullptr;
@@ -189,6 +191,65 @@ private:
     Gui::PrefSpinBox *CyclesPixelSize = nullptr;
     QLabel *labelCyclesMaxStreams = nullptr;
     Gui::PrefSpinBox *CyclesMaxStreams = nullptr;
+// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:193)
+public:
+    /// Synchronize: apply a changed setting to the views it names
+    /// (RenderParams::onRenderParamChanged() calls it).
+    static void onParamChanged(const char *sReason);
+
+private:
+    /// The page's settings as last applied, so that only a change is: the
+    /// dialog's OK writes every setting, changed or not.
+    struct Synced {
+        long Sync;
+        long OutputTransform;
+        double Exposure;
+        bool TemporalAccum;
+        long TemporalAccumSamples;
+        long CoarseTessellation;
+        double LevelTolerance;
+        bool AO;
+        long AOMethod;
+        long AOSlices;
+        long AOSteps;
+        double AORadius;
+        double AOIntensity;
+        bool PBR;
+        double PBRMetallic;
+        double PBRRoughness;
+        bool PBRFromSpecular;
+        long ShininessMapping;
+        double PBREnvIntensity;
+        double BumpScale;
+        bool Parallax;
+        bool Volumetric;
+        double VolumetricIntensity;
+        double VolumetricDensity;
+        bool Caustics;
+        double CausticsIntensity;
+        double CausticsScale;
+        double CausticsSpeed;
+        bool WaterSurface;
+        double WaterWaveStrength;
+        double WaterWaveScale;
+        double WaterWaveSpeed;
+        bool Bloom;
+        double BloomThreshold;
+        double BloomIntensity;
+        double BloomRadius;
+        bool SunDisc;
+        double SunDiscSize;
+        bool GroundReflection;
+        double GroundReflectionIntensity;
+        long CyclesSamples;
+        double CyclesTimeLimit;
+        bool CyclesDenoise;
+        long CyclesPixelSize;
+    };
+    static Synced synced;
+    static bool Active;
+    static void snapshot();
+
 // Auto generated code (Tools/params_utils.py:598)
 };
 } // namespace Dialog

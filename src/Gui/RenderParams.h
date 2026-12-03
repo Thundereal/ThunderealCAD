@@ -2480,6 +2480,19 @@ public:
     static void setDebugCullBounds(const bool &v);
     static const char *docDebugCullBounds();
     //@}
+
+    // Auto generated code (Tools/params_utils.py:139)
+    //@{
+    /// Accessor for parameter Sync
+    ///
+    /// Specifies how a change on this page is applied to the views already open.
+    /// A new document always starts from these settings.
+    static const long & getSync();
+    static const long & defaultSync();
+    static void removeSync();
+    static void setSync(const long &v);
+    static const char *docSync();
+    //@}
 //[[[end]]]
 
     /// Called on any parameter change: re-selects the renderer backend on

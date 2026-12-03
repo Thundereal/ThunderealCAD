@@ -28,6 +28,7 @@
 #include <Gui/Document.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/Application.h>
+#include "SyncViewProperty.h"
 
 /*[[[cog
 import DlgSettingsDrawStyles
@@ -1169,47 +1170,7 @@ bool DlgSettingsDrawStyles::Active;
 // -----------------------------------------------------------------------------------
 // user code start
 
-template<class PropertyT, class ValueT>
-static void setViewProperty(int mode, const char *propertyName, const ValueT value)
-{
-    static std::vector<Gui::View3DInventor*> views;
-    views.clear();
-    if (mode == 1) {
-        if (auto view = Base::freecad_dynamic_cast<Gui::View3DInventor>(
-            Gui::Application::Instance->activeView())) {
-            views.push_back(view);
-        }
-    }
-    else if (mode == 2) {
-        if (auto gdoc = Gui::Application::Instance->activeDocument()) {
-            gdoc->foreachView<Gui::View3DInventor>(
-                [&](Gui::View3DInventor *view) {
-                    views.push_back(view);
-                }
-            );
-        }
-    }
-    else if (mode == 3) {
-        for (const auto &it : App::GetApplication().getDocumentMap()) {
-            if (auto gdoc = Gui::Application::Instance->getDocument(it.second)) {
-                gdoc->foreachView<Gui::View3DInventor>(
-                    [&](Gui::View3DInventor *view) {
-                        views.push_back(view);
-                    }
-                );
-            }
-        }
-    }
-    for (auto view : views) {
-        if (auto prop = Base::freecad_dynamic_cast<PropertyT>(view->getPropertyByName(propertyName))) {
-            try {
-                prop->setValue(value);
-            } catch (Base::Exception &e) {
-                e.ReportException();
-            }
-        }
-    }
-}
+// setViewProperty(): SyncViewProperty.h, shared with the Render page.
 
 
 // user code end

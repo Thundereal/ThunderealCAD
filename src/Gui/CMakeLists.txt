@@ -730,6 +730,7 @@ SET(Dialog_Settings_HPP_SRCS
     PreferencePages/DlgSettingsUI.h
     PreferencePages/DlgSettingsDrawStyles.h
     PreferencePages/DlgSettingsRender.h
+    PreferencePages/SyncViewProperty.h
     PreferencePages/DlgSettingsObjects.h
     PreferencePages/DlgSettingsPreferencePack.h
 )

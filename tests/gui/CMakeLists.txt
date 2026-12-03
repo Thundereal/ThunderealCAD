@@ -3153,3 +3153,9 @@ set_property(TEST GuiTitleBarKeepsItsRoom_tests_run APPEND PROPERTY ENVIRONMENT
 fc_add_gui_test(GuiDrawStylesShadowSync_tests_run
                 draw-styles-shadow-sync.py
                 --timeout 300)
+
+# The Render page's Synchronize applies a change to the open views it names
+# (default: the active document's); OK with nothing changed applies nothing.
+fc_add_gui_test(GuiRenderPageSync_tests_run
+                render-page-sync.py
+                --timeout 400)

@@ -22,6 +22,9 @@
 
 #include "PreCompiled.h"
 
+#include <boost/algorithm/string/predicate.hpp>
+#include "SyncViewProperty.h"
+
 /*[[[cog
 import DlgSettingsRender
 DlgSettingsRender.define()
@@ -58,6 +61,21 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     auto layoutGeneral = new QVBoxLayout();
     layoutHorizGeneral->addLayout(layoutGeneral);
     layoutHorizGeneral->addStretch();
+
+    // Auto generated code (Tools/params_utils.py:486)
+    layoutRow = new QHBoxLayout();
+
+    // Auto generated code (Tools/params_utils.py:492)
+    layoutGeneral->addLayout(layoutRow);
+    labelSync = new QLabel(this);
+    layoutRow->addWidget(labelSync);
+    Sync = new Gui::PrefComboBox(this);
+    layoutRow->addWidget(Sync);
+    Sync->setEntryName("Sync");
+    Sync->setParamGrpPath("View/Render");
+    for (int i=0; i<4; ++i) // Auto generated code (Tools/params_utils.py:1245)
+        Sync->addItem(QString());
+    Sync->setCurrentIndex(Gui::RenderParams::defaultSync());
 
     // Auto generated code (Tools/params_utils.py:486)
     layoutRow = new QHBoxLayout();
@@ -819,19 +837,21 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layout->addItem(new QSpacerItem(40, 20, QSizePolicy::Fixed, QSizePolicy::Expanding));
     retranslateUi();
     // Auto generated code (Tools/params_utils.py:670)
-    
+    snapshot();
+    Active = true;
 }
 
 // Auto generated code (Tools/params_utils.py:677)
 DlgSettingsRender::~DlgSettingsRender()
 {
-    
+    Active = false;
 }
 
 // Auto generated code (Tools/params_utils.py:686)
 void DlgSettingsRender::saveSettings()
 {
     // Auto generated code (Tools/params_utils.py:522)
+    Sync->onSave();
     Type->onSave();
     OutputTransform->onSave();
     Exposure->onSave();
@@ -887,6 +907,7 @@ void DlgSettingsRender::saveSettings()
 void DlgSettingsRender::loadSettings()
 {
     // Auto generated code (Tools/params_utils.py:509)
+    Sync->onRestore();
     Type->onRestore();
     OutputTransform->onRestore();
     Exposure->onRestore();
@@ -943,6 +964,18 @@ void DlgSettingsRender::retranslateUi()
 {
     setWindowTitle(QObject::tr("Render engine"));
     groupGeneral->setTitle(QObject::tr("General"));
+    Sync->setToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docSync()));
+    labelSync->setText(QObject::tr("Synchronize"));
+    labelSync->setToolTip(Sync->toolTip());
+    // Auto generated code (Tools/params_utils.py:1270)
+    Sync->setItemText(0, QObject::tr("None"));
+    Sync->setItemData(0, QObject::tr("No change to opened document"), Qt::ToolTipRole);
+    Sync->setItemText(1, QObject::tr("Apply to active view"));
+    Sync->setItemData(1, QObject::tr("Auto apply changed setting to the current active view"), Qt::ToolTipRole);
+    Sync->setItemText(2, QObject::tr("Apply to active document"));
+    Sync->setItemData(2, QObject::tr("Auto apply changed setting to all views of the current active document"), Qt::ToolTipRole);
+    Sync->setItemText(3, QObject::tr("Apply to all open documents"));
+    Sync->setItemData(3, QObject::tr("Auto apply changed setting to all opened documents"), Qt::ToolTipRole);
     Type->setToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docType()));
     labelType->setText(QObject::tr("Renderer type"));
     labelType->setToolTip(Type->toolTip());
@@ -1114,4 +1147,502 @@ void DlgSettingsRender::changeEvent(QEvent *e)
 
 // Auto generated code (Tools/params_utils.py:735)
 #include "moc_DlgSettingsRender.cpp"
+
+// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:220)
+DlgSettingsRender::Synced DlgSettingsRender::synced;
+bool DlgSettingsRender::Active;
+
+// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:224)
+void DlgSettingsRender::snapshot()
+{
+    synced.Sync = RenderParams::getSync();
+    synced.OutputTransform = RenderParams::getOutputTransform();
+    synced.Exposure = RenderParams::getExposure();
+    synced.TemporalAccum = RenderParams::getTemporalAccum();
+    synced.TemporalAccumSamples = RenderParams::getTemporalAccumSamples();
+    synced.CoarseTessellation = RenderParams::getCoarseTessellation();
+    synced.LevelTolerance = RenderParams::getLevelTolerance();
+    synced.AO = RenderParams::getAO();
+    synced.AOMethod = RenderParams::getAOMethod();
+    synced.AOSlices = RenderParams::getAOSlices();
+    synced.AOSteps = RenderParams::getAOSteps();
+    synced.AORadius = RenderParams::getAORadius();
+    synced.AOIntensity = RenderParams::getAOIntensity();
+    synced.PBR = RenderParams::getPBR();
+    synced.PBRMetallic = RenderParams::getPBRMetallic();
+    synced.PBRRoughness = RenderParams::getPBRRoughness();
+    synced.PBRFromSpecular = RenderParams::getPBRFromSpecular();
+    synced.ShininessMapping = RenderParams::getShininessMapping();
+    synced.PBREnvIntensity = RenderParams::getPBREnvIntensity();
+    synced.BumpScale = RenderParams::getBumpScale();
+    synced.Parallax = RenderParams::getParallax();
+    synced.Volumetric = RenderParams::getVolumetric();
+    synced.VolumetricIntensity = RenderParams::getVolumetricIntensity();
+    synced.VolumetricDensity = RenderParams::getVolumetricDensity();
+    synced.Caustics = RenderParams::getCaustics();
+    synced.CausticsIntensity = RenderParams::getCausticsIntensity();
+    synced.CausticsScale = RenderParams::getCausticsScale();
+    synced.CausticsSpeed = RenderParams::getCausticsSpeed();
+    synced.WaterSurface = RenderParams::getWaterSurface();
+    synced.WaterWaveStrength = RenderParams::getWaterWaveStrength();
+    synced.WaterWaveScale = RenderParams::getWaterWaveScale();
+    synced.WaterWaveSpeed = RenderParams::getWaterWaveSpeed();
+    synced.Bloom = RenderParams::getBloom();
+    synced.BloomThreshold = RenderParams::getBloomThreshold();
+    synced.BloomIntensity = RenderParams::getBloomIntensity();
+    synced.BloomRadius = RenderParams::getBloomRadius();
+    synced.SunDisc = RenderParams::getSunDisc();
+    synced.SunDiscSize = RenderParams::getSunDiscSize();
+    synced.GroundReflection = RenderParams::getGroundReflection();
+    synced.GroundReflectionIntensity = RenderParams::getGroundReflectionIntensity();
+    synced.CyclesSamples = RenderParams::getCyclesSamples();
+    synced.CyclesTimeLimit = RenderParams::getCyclesTimeLimit();
+    synced.CyclesDenoise = RenderParams::getCyclesDenoise();
+    synced.CyclesPixelSize = RenderParams::getCyclesPixelSize();
+}
+
+// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:234)
+void DlgSettingsRender::onParamChanged(const char *sReason)
+{
+    if (!Active || !sReason)
+        return;
+    const long mode = RenderParams::getSync();
+    if (boost::equals(sReason, "Sync")) {
+        if (synced.Sync == mode)
+            return;
+        synced.Sync = mode;
+        if (mode == 0)
+            return;
+        // A new scope: every setting as it stands, but the shading model.
+        synced.OutputTransform = RenderParams::getOutputTransform();
+        setViewProperty<App::PropertyEnumeration>(mode, "Render_OutputTransform", synced.OutputTransform);
+        synced.Exposure = RenderParams::getExposure();
+        setViewProperty<App::PropertyFloat>(mode, "Render_Exposure", synced.Exposure);
+        synced.TemporalAccum = RenderParams::getTemporalAccum();
+        setViewProperty<App::PropertyBool>(mode, "Render_TemporalAccum", synced.TemporalAccum);
+        synced.TemporalAccumSamples = RenderParams::getTemporalAccumSamples();
+        setViewProperty<App::PropertyInteger>(mode, "Render_TemporalAccumSamples", synced.TemporalAccumSamples);
+        synced.CoarseTessellation = RenderParams::getCoarseTessellation();
+        setViewProperty<App::PropertyInteger>(mode, "Render_CoarseTessellation", synced.CoarseTessellation);
+        synced.LevelTolerance = RenderParams::getLevelTolerance();
+        setViewProperty<App::PropertyFloat>(mode, "Render_LevelTolerance", synced.LevelTolerance);
+        synced.AO = RenderParams::getAO();
+        setViewProperty<App::PropertyBool>(mode, "Render_AO", synced.AO);
+        synced.AOMethod = RenderParams::getAOMethod();
+        setViewProperty<App::PropertyEnumeration>(mode, "Render_AOMethod", synced.AOMethod);
+        synced.AOSlices = RenderParams::getAOSlices();
+        setViewProperty<App::PropertyInteger>(mode, "Render_AOSlices", synced.AOSlices);
+        synced.AOSteps = RenderParams::getAOSteps();
+        setViewProperty<App::PropertyInteger>(mode, "Render_AOSteps", synced.AOSteps);
+        synced.AORadius = RenderParams::getAORadius();
+        setViewProperty<App::PropertyFloat>(mode, "Render_AORadius", synced.AORadius);
+        synced.AOIntensity = RenderParams::getAOIntensity();
+        setViewProperty<App::PropertyFloat>(mode, "Render_AOIntensity", synced.AOIntensity);
+        synced.PBRMetallic = RenderParams::getPBRMetallic();
+        setViewProperty<App::PropertyFloat>(mode, "Render_PBRMetallic", synced.PBRMetallic);
+        synced.PBRRoughness = RenderParams::getPBRRoughness();
+        setViewProperty<App::PropertyFloat>(mode, "Render_PBRRoughness", synced.PBRRoughness);
+        synced.PBRFromSpecular = RenderParams::getPBRFromSpecular();
+        setViewProperty<App::PropertyBool>(mode, "Render_PBRFromSpecular", synced.PBRFromSpecular);
+        synced.ShininessMapping = RenderParams::getShininessMapping();
+        setViewProperty<App::PropertyEnumeration>(mode, "Render_ShininessMapping", synced.ShininessMapping);
+        synced.PBREnvIntensity = RenderParams::getPBREnvIntensity();
+        setViewProperty<App::PropertyFloat>(mode, "Render_PBREnvIntensity", synced.PBREnvIntensity);
+        synced.BumpScale = RenderParams::getBumpScale();
+        setViewProperty<App::PropertyFloat>(mode, "Render_BumpScale", synced.BumpScale);
+        synced.Parallax = RenderParams::getParallax();
+        setViewProperty<App::PropertyBool>(mode, "Render_Parallax", synced.Parallax);
+        synced.Volumetric = RenderParams::getVolumetric();
+        setViewProperty<App::PropertyBool>(mode, "Render_Volumetric", synced.Volumetric);
+        synced.VolumetricIntensity = RenderParams::getVolumetricIntensity();
+        setViewProperty<App::PropertyFloat>(mode, "Render_VolumetricIntensity", synced.VolumetricIntensity);
+        synced.VolumetricDensity = RenderParams::getVolumetricDensity();
+        setViewProperty<App::PropertyFloat>(mode, "Render_VolumetricDensity", synced.VolumetricDensity);
+        synced.Caustics = RenderParams::getCaustics();
+        setViewProperty<App::PropertyBool>(mode, "Render_Caustics", synced.Caustics);
+        synced.CausticsIntensity = RenderParams::getCausticsIntensity();
+        setViewProperty<App::PropertyFloat>(mode, "Render_CausticsIntensity", synced.CausticsIntensity);
+        synced.CausticsScale = RenderParams::getCausticsScale();
+        setViewProperty<App::PropertyFloat>(mode, "Render_CausticsScale", synced.CausticsScale);
+        synced.CausticsSpeed = RenderParams::getCausticsSpeed();
+        setViewProperty<App::PropertyFloat>(mode, "Render_CausticsSpeed", synced.CausticsSpeed);
+        synced.WaterSurface = RenderParams::getWaterSurface();
+        setViewProperty<App::PropertyBool>(mode, "Render_WaterSurface", synced.WaterSurface);
+        synced.WaterWaveStrength = RenderParams::getWaterWaveStrength();
+        setViewProperty<App::PropertyFloat>(mode, "Render_WaterWaveStrength", synced.WaterWaveStrength);
+        synced.WaterWaveScale = RenderParams::getWaterWaveScale();
+        setViewProperty<App::PropertyFloat>(mode, "Render_WaterWaveScale", synced.WaterWaveScale);
+        synced.WaterWaveSpeed = RenderParams::getWaterWaveSpeed();
+        setViewProperty<App::PropertyFloat>(mode, "Render_WaterWaveSpeed", synced.WaterWaveSpeed);
+        synced.Bloom = RenderParams::getBloom();
+        setViewProperty<App::PropertyBool>(mode, "Render_Bloom", synced.Bloom);
+        synced.BloomThreshold = RenderParams::getBloomThreshold();
+        setViewProperty<App::PropertyFloat>(mode, "Render_BloomThreshold", synced.BloomThreshold);
+        synced.BloomIntensity = RenderParams::getBloomIntensity();
+        setViewProperty<App::PropertyFloat>(mode, "Render_BloomIntensity", synced.BloomIntensity);
+        synced.BloomRadius = RenderParams::getBloomRadius();
+        setViewProperty<App::PropertyFloat>(mode, "Render_BloomRadius", synced.BloomRadius);
+        synced.SunDisc = RenderParams::getSunDisc();
+        setViewProperty<App::PropertyBool>(mode, "Render_SunDisc", synced.SunDisc);
+        synced.SunDiscSize = RenderParams::getSunDiscSize();
+        setViewProperty<App::PropertyFloat>(mode, "Render_SunDiscSize", synced.SunDiscSize);
+        synced.GroundReflection = RenderParams::getGroundReflection();
+        setViewProperty<App::PropertyBool>(mode, "Render_GroundReflection", synced.GroundReflection);
+        synced.GroundReflectionIntensity = RenderParams::getGroundReflectionIntensity();
+        setViewProperty<App::PropertyFloat>(mode, "Render_GroundReflectionIntensity", synced.GroundReflectionIntensity);
+        synced.CyclesSamples = RenderParams::getCyclesSamples();
+        setViewProperty<App::PropertyInteger>(mode, "Cycles_Samples", synced.CyclesSamples);
+        synced.CyclesTimeLimit = RenderParams::getCyclesTimeLimit();
+        setViewProperty<App::PropertyFloat>(mode, "Cycles_TimeLimit", synced.CyclesTimeLimit);
+        synced.CyclesDenoise = RenderParams::getCyclesDenoise();
+        setViewProperty<App::PropertyBool>(mode, "Cycles_Denoise", synced.CyclesDenoise);
+        synced.CyclesPixelSize = RenderParams::getCyclesPixelSize();
+        setViewProperty<App::PropertyInteger>(mode, "Cycles_PixelSize", synced.CyclesPixelSize);
+        return;
+    }
+    if (boost::equals(sReason, "OutputTransform")) {
+        if (synced.OutputTransform == RenderParams::getOutputTransform())
+            return;
+        synced.OutputTransform = RenderParams::getOutputTransform();
+        if (mode != 0)
+            setViewProperty<App::PropertyEnumeration>(mode, "Render_OutputTransform", synced.OutputTransform);
+        return;
+    }
+    if (boost::equals(sReason, "Exposure")) {
+        if (synced.Exposure == RenderParams::getExposure())
+            return;
+        synced.Exposure = RenderParams::getExposure();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_Exposure", synced.Exposure);
+        return;
+    }
+    if (boost::equals(sReason, "TemporalAccum")) {
+        if (synced.TemporalAccum == RenderParams::getTemporalAccum())
+            return;
+        synced.TemporalAccum = RenderParams::getTemporalAccum();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_TemporalAccum", synced.TemporalAccum);
+        return;
+    }
+    if (boost::equals(sReason, "TemporalAccumSamples")) {
+        if (synced.TemporalAccumSamples == RenderParams::getTemporalAccumSamples())
+            return;
+        synced.TemporalAccumSamples = RenderParams::getTemporalAccumSamples();
+        if (mode != 0)
+            setViewProperty<App::PropertyInteger>(mode, "Render_TemporalAccumSamples", synced.TemporalAccumSamples);
+        return;
+    }
+    if (boost::equals(sReason, "CoarseTessellation")) {
+        if (synced.CoarseTessellation == RenderParams::getCoarseTessellation())
+            return;
+        synced.CoarseTessellation = RenderParams::getCoarseTessellation();
+        if (mode != 0)
+            setViewProperty<App::PropertyInteger>(mode, "Render_CoarseTessellation", synced.CoarseTessellation);
+        return;
+    }
+    if (boost::equals(sReason, "LevelTolerance")) {
+        if (synced.LevelTolerance == RenderParams::getLevelTolerance())
+            return;
+        synced.LevelTolerance = RenderParams::getLevelTolerance();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_LevelTolerance", synced.LevelTolerance);
+        return;
+    }
+    if (boost::equals(sReason, "AO")) {
+        if (synced.AO == RenderParams::getAO())
+            return;
+        synced.AO = RenderParams::getAO();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_AO", synced.AO);
+        return;
+    }
+    if (boost::equals(sReason, "AOMethod")) {
+        if (synced.AOMethod == RenderParams::getAOMethod())
+            return;
+        synced.AOMethod = RenderParams::getAOMethod();
+        if (mode != 0)
+            setViewProperty<App::PropertyEnumeration>(mode, "Render_AOMethod", synced.AOMethod);
+        return;
+    }
+    if (boost::equals(sReason, "AOSlices")) {
+        if (synced.AOSlices == RenderParams::getAOSlices())
+            return;
+        synced.AOSlices = RenderParams::getAOSlices();
+        if (mode != 0)
+            setViewProperty<App::PropertyInteger>(mode, "Render_AOSlices", synced.AOSlices);
+        return;
+    }
+    if (boost::equals(sReason, "AOSteps")) {
+        if (synced.AOSteps == RenderParams::getAOSteps())
+            return;
+        synced.AOSteps = RenderParams::getAOSteps();
+        if (mode != 0)
+            setViewProperty<App::PropertyInteger>(mode, "Render_AOSteps", synced.AOSteps);
+        return;
+    }
+    if (boost::equals(sReason, "AORadius")) {
+        if (synced.AORadius == RenderParams::getAORadius())
+            return;
+        synced.AORadius = RenderParams::getAORadius();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_AORadius", synced.AORadius);
+        return;
+    }
+    if (boost::equals(sReason, "AOIntensity")) {
+        if (synced.AOIntensity == RenderParams::getAOIntensity())
+            return;
+        synced.AOIntensity = RenderParams::getAOIntensity();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_AOIntensity", synced.AOIntensity);
+        return;
+    }
+    if (boost::equals(sReason, "PBR")) {
+        if (synced.PBR == RenderParams::getPBR())
+            return;
+        synced.PBR = RenderParams::getPBR();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_PBR", synced.PBR);
+        return;
+    }
+    if (boost::equals(sReason, "PBRMetallic")) {
+        if (synced.PBRMetallic == RenderParams::getPBRMetallic())
+            return;
+        synced.PBRMetallic = RenderParams::getPBRMetallic();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_PBRMetallic", synced.PBRMetallic);
+        return;
+    }
+    if (boost::equals(sReason, "PBRRoughness")) {
+        if (synced.PBRRoughness == RenderParams::getPBRRoughness())
+            return;
+        synced.PBRRoughness = RenderParams::getPBRRoughness();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_PBRRoughness", synced.PBRRoughness);
+        return;
+    }
+    if (boost::equals(sReason, "PBRFromSpecular")) {
+        if (synced.PBRFromSpecular == RenderParams::getPBRFromSpecular())
+            return;
+        synced.PBRFromSpecular = RenderParams::getPBRFromSpecular();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_PBRFromSpecular", synced.PBRFromSpecular);
+        return;
+    }
+    if (boost::equals(sReason, "ShininessMapping")) {
+        if (synced.ShininessMapping == RenderParams::getShininessMapping())
+            return;
+        synced.ShininessMapping = RenderParams::getShininessMapping();
+        if (mode != 0)
+            setViewProperty<App::PropertyEnumeration>(mode, "Render_ShininessMapping", synced.ShininessMapping);
+        return;
+    }
+    if (boost::equals(sReason, "PBREnvIntensity")) {
+        if (synced.PBREnvIntensity == RenderParams::getPBREnvIntensity())
+            return;
+        synced.PBREnvIntensity = RenderParams::getPBREnvIntensity();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_PBREnvIntensity", synced.PBREnvIntensity);
+        return;
+    }
+    if (boost::equals(sReason, "BumpScale")) {
+        if (synced.BumpScale == RenderParams::getBumpScale())
+            return;
+        synced.BumpScale = RenderParams::getBumpScale();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_BumpScale", synced.BumpScale);
+        return;
+    }
+    if (boost::equals(sReason, "Parallax")) {
+        if (synced.Parallax == RenderParams::getParallax())
+            return;
+        synced.Parallax = RenderParams::getParallax();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_Parallax", synced.Parallax);
+        return;
+    }
+    if (boost::equals(sReason, "Volumetric")) {
+        if (synced.Volumetric == RenderParams::getVolumetric())
+            return;
+        synced.Volumetric = RenderParams::getVolumetric();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_Volumetric", synced.Volumetric);
+        return;
+    }
+    if (boost::equals(sReason, "VolumetricIntensity")) {
+        if (synced.VolumetricIntensity == RenderParams::getVolumetricIntensity())
+            return;
+        synced.VolumetricIntensity = RenderParams::getVolumetricIntensity();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_VolumetricIntensity", synced.VolumetricIntensity);
+        return;
+    }
+    if (boost::equals(sReason, "VolumetricDensity")) {
+        if (synced.VolumetricDensity == RenderParams::getVolumetricDensity())
+            return;
+        synced.VolumetricDensity = RenderParams::getVolumetricDensity();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_VolumetricDensity", synced.VolumetricDensity);
+        return;
+    }
+    if (boost::equals(sReason, "Caustics")) {
+        if (synced.Caustics == RenderParams::getCaustics())
+            return;
+        synced.Caustics = RenderParams::getCaustics();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_Caustics", synced.Caustics);
+        return;
+    }
+    if (boost::equals(sReason, "CausticsIntensity")) {
+        if (synced.CausticsIntensity == RenderParams::getCausticsIntensity())
+            return;
+        synced.CausticsIntensity = RenderParams::getCausticsIntensity();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_CausticsIntensity", synced.CausticsIntensity);
+        return;
+    }
+    if (boost::equals(sReason, "CausticsScale")) {
+        if (synced.CausticsScale == RenderParams::getCausticsScale())
+            return;
+        synced.CausticsScale = RenderParams::getCausticsScale();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_CausticsScale", synced.CausticsScale);
+        return;
+    }
+    if (boost::equals(sReason, "CausticsSpeed")) {
+        if (synced.CausticsSpeed == RenderParams::getCausticsSpeed())
+            return;
+        synced.CausticsSpeed = RenderParams::getCausticsSpeed();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_CausticsSpeed", synced.CausticsSpeed);
+        return;
+    }
+    if (boost::equals(sReason, "WaterSurface")) {
+        if (synced.WaterSurface == RenderParams::getWaterSurface())
+            return;
+        synced.WaterSurface = RenderParams::getWaterSurface();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_WaterSurface", synced.WaterSurface);
+        return;
+    }
+    if (boost::equals(sReason, "WaterWaveStrength")) {
+        if (synced.WaterWaveStrength == RenderParams::getWaterWaveStrength())
+            return;
+        synced.WaterWaveStrength = RenderParams::getWaterWaveStrength();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_WaterWaveStrength", synced.WaterWaveStrength);
+        return;
+    }
+    if (boost::equals(sReason, "WaterWaveScale")) {
+        if (synced.WaterWaveScale == RenderParams::getWaterWaveScale())
+            return;
+        synced.WaterWaveScale = RenderParams::getWaterWaveScale();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_WaterWaveScale", synced.WaterWaveScale);
+        return;
+    }
+    if (boost::equals(sReason, "WaterWaveSpeed")) {
+        if (synced.WaterWaveSpeed == RenderParams::getWaterWaveSpeed())
+            return;
+        synced.WaterWaveSpeed = RenderParams::getWaterWaveSpeed();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_WaterWaveSpeed", synced.WaterWaveSpeed);
+        return;
+    }
+    if (boost::equals(sReason, "Bloom")) {
+        if (synced.Bloom == RenderParams::getBloom())
+            return;
+        synced.Bloom = RenderParams::getBloom();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_Bloom", synced.Bloom);
+        return;
+    }
+    if (boost::equals(sReason, "BloomThreshold")) {
+        if (synced.BloomThreshold == RenderParams::getBloomThreshold())
+            return;
+        synced.BloomThreshold = RenderParams::getBloomThreshold();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_BloomThreshold", synced.BloomThreshold);
+        return;
+    }
+    if (boost::equals(sReason, "BloomIntensity")) {
+        if (synced.BloomIntensity == RenderParams::getBloomIntensity())
+            return;
+        synced.BloomIntensity = RenderParams::getBloomIntensity();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_BloomIntensity", synced.BloomIntensity);
+        return;
+    }
+    if (boost::equals(sReason, "BloomRadius")) {
+        if (synced.BloomRadius == RenderParams::getBloomRadius())
+            return;
+        synced.BloomRadius = RenderParams::getBloomRadius();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_BloomRadius", synced.BloomRadius);
+        return;
+    }
+    if (boost::equals(sReason, "SunDisc")) {
+        if (synced.SunDisc == RenderParams::getSunDisc())
+            return;
+        synced.SunDisc = RenderParams::getSunDisc();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_SunDisc", synced.SunDisc);
+        return;
+    }
+    if (boost::equals(sReason, "SunDiscSize")) {
+        if (synced.SunDiscSize == RenderParams::getSunDiscSize())
+            return;
+        synced.SunDiscSize = RenderParams::getSunDiscSize();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_SunDiscSize", synced.SunDiscSize);
+        return;
+    }
+    if (boost::equals(sReason, "GroundReflection")) {
+        if (synced.GroundReflection == RenderParams::getGroundReflection())
+            return;
+        synced.GroundReflection = RenderParams::getGroundReflection();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Render_GroundReflection", synced.GroundReflection);
+        return;
+    }
+    if (boost::equals(sReason, "GroundReflectionIntensity")) {
+        if (synced.GroundReflectionIntensity == RenderParams::getGroundReflectionIntensity())
+            return;
+        synced.GroundReflectionIntensity = RenderParams::getGroundReflectionIntensity();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Render_GroundReflectionIntensity", synced.GroundReflectionIntensity);
+        return;
+    }
+    if (boost::equals(sReason, "CyclesSamples")) {
+        if (synced.CyclesSamples == RenderParams::getCyclesSamples())
+            return;
+        synced.CyclesSamples = RenderParams::getCyclesSamples();
+        if (mode != 0)
+            setViewProperty<App::PropertyInteger>(mode, "Cycles_Samples", synced.CyclesSamples);
+        return;
+    }
+    if (boost::equals(sReason, "CyclesTimeLimit")) {
+        if (synced.CyclesTimeLimit == RenderParams::getCyclesTimeLimit())
+            return;
+        synced.CyclesTimeLimit = RenderParams::getCyclesTimeLimit();
+        if (mode != 0)
+            setViewProperty<App::PropertyFloat>(mode, "Cycles_TimeLimit", synced.CyclesTimeLimit);
+        return;
+    }
+    if (boost::equals(sReason, "CyclesDenoise")) {
+        if (synced.CyclesDenoise == RenderParams::getCyclesDenoise())
+            return;
+        synced.CyclesDenoise = RenderParams::getCyclesDenoise();
+        if (mode != 0)
+            setViewProperty<App::PropertyBool>(mode, "Cycles_Denoise", synced.CyclesDenoise);
+        return;
+    }
+    if (boost::equals(sReason, "CyclesPixelSize")) {
+        if (synced.CyclesPixelSize == RenderParams::getCyclesPixelSize())
+            return;
+        synced.CyclesPixelSize = RenderParams::getCyclesPixelSize();
+        if (mode != 0)
+            setViewProperty<App::PropertyInteger>(mode, "Cycles_PixelSize", synced.CyclesPixelSize);
+        return;
+    }
+}
 //[[[end]]]

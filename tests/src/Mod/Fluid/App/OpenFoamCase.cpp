@@ -351,18 +351,20 @@ TEST(OpenFoamCase, filesOfASteadyFlow)
     EXPECT_TRUE(has(made.files["system/controlDict"], "inside\n"));
     EXPECT_TRUE(has(made.files["system/controlDict"], "writeControl onEnd;"));
     EXPECT_TRUE(has(made.files["system/controlDict"], "cells { type cellCentre; }"));
-    ASSERT_EQ(made.steps.size(), 3U);
+    ASSERT_EQ(made.steps.size(), 4U);
     EXPECT_EQ(made.steps[0].name, "blockMesh");
     EXPECT_EQ(made.steps[1].name, "snappyHexMesh");
-    EXPECT_EQ(made.steps[2].name, "simpleFoam");
-    EXPECT_TRUE(made.steps[2].solver);
+    // for the volume the cells fill
+    EXPECT_EQ(made.steps[2].command, "checkMesh -noTopology");
+    EXPECT_EQ(made.steps[3].name, "simpleFoam");
+    EXPECT_TRUE(made.steps[3].solver);
 
     CaseOptions four;
     four.processes = 4;
     ASSERT_TRUE(makeCase(ductModel(), four, made, why)) << why;
-    ASSERT_EQ(made.steps.size(), 4U);
-    EXPECT_EQ(made.steps[2].name, "decomposePar");
-    EXPECT_EQ(made.steps[3].command, "mpirun -np 4 simpleFoam -parallel");
+    ASSERT_EQ(made.steps.size(), 5U);
+    EXPECT_EQ(made.steps[3].name, "decomposePar");
+    EXPECT_EQ(made.steps[4].command, "mpirun -np 4 simpleFoam -parallel");
     EXPECT_TRUE(has(made.files["system/decomposeParDict"], "numberOfSubdomains 4;"));
 }
 
@@ -399,13 +401,14 @@ TEST(OpenFoamCase, filesOfAFlowThroughTime)
     // what an eddy draws back in at the outlet comes at rest
     EXPECT_TRUE(has(made.files["0/U"], "outlet0 { type inletOutlet; inletValue uniform (0 0 0);"));
     EXPECT_TRUE(has(made.files["0/U"], "inlet0 { type fixedValue; value uniform (0.1 0 0); }"));
-    ASSERT_EQ(made.steps.size(), 3U);
-    EXPECT_EQ(made.steps[2].name, "pimpleFoam");
-    EXPECT_TRUE(made.steps[2].solver);
+    ASSERT_EQ(made.steps.size(), 4U);
+    EXPECT_EQ(made.steps[3].name, "pimpleFoam");
+    EXPECT_TRUE(made.steps[3].solver);
     CaseOptions four;
     four.processes = 4;
     ASSERT_TRUE(makeCase(model, four, made, why)) << why;
-    EXPECT_EQ(made.steps[3].command, "mpirun -np 4 pimpleFoam -parallel");
+    ASSERT_EQ(made.steps.size(), 5U);
+    EXPECT_EQ(made.steps[4].command, "mpirun -np 4 pimpleFoam -parallel");
 
     // what it cannot be
     Model bad = model;
@@ -1436,9 +1439,9 @@ TEST(OpenFoamCase, aSpaceStirredByATurningRegion)
     EXPECT_TRUE(has(joined, "neighbourPatch turning0In; transform noOrdering; } constructFrom "
                             "patches; patches (turning0_slave); }"))
         << joined;
-    ASSERT_GE(made.steps.size(), 4U);
+    ASSERT_GE(made.steps.size(), 5U);
     EXPECT_EQ(made.steps[1].name, "snappyHexMesh");
-    EXPECT_EQ(made.steps[2].command, "createPatch -overwrite");
+    EXPECT_EQ(made.steps[3].command, "createPatch -overwrite");
     EXPECT_TRUE(has(made.steps.back().command, "pimpleFoam"));
     const std::string& motion = made.files["constant/dynamicMeshDict"];
     EXPECT_TRUE(has(motion, "dynamicFvMesh dynamicMotionSolverFvMesh;")) << motion;
@@ -1500,9 +1503,9 @@ TEST(OpenFoamCase, aSpaceStirredByATurningRegion)
         EXPECT_TRUE(has(split.files["system/turnedPatchDict"],
                         "{ name moving0Turned; patchInfo { type wall; } constructFrom set; "
                         "set moving0Turned; }"));
-        ASSERT_GE(split.steps.size(), 6U);
-        EXPECT_EQ(split.steps[3].command, "topoSet");
-        EXPECT_EQ(split.steps[4].command, "createPatch -overwrite -dict system/turnedPatchDict");
+        ASSERT_GE(split.steps.size(), 7U);
+        EXPECT_EQ(split.steps[4].command, "topoSet");
+        EXPECT_EQ(split.steps[5].command, "createPatch -overwrite -dict system/turnedPatchDict");
         EXPECT_TRUE(has(split.files["0/U"], "moving0 { type rotatingWallVelocity;"));
         EXPECT_TRUE(has(split.files["0/U"],
                         "moving0Turned { type movingWallVelocity; value uniform (0 0 0); }"));
@@ -1987,6 +1990,17 @@ TEST(OpenFoamCase, aMeshThatLostAnOpening)
     EXPECT_EQ(openingsLost(model, empty), (std::vector<std::string> {"Second inlet", "Outlet"}));
     // no file read: nothing is said
     EXPECT_TRUE(openingsLost(model, "").empty());
+}
+
+TEST(OpenFoamCase, theVolumeTheCellsFill)
+{
+    const std::string log =
+        "Checking geometry...\n    Min volume = 6.7695517e-12. Max volume = 4.3027376e-10.  "
+        "Total volume = 3.6834452e-06.  Cell volumes OK.\n";
+    EXPECT_DOUBLE_EQ(meshVolume(log), 3.6834452e-06);
+    // a log that says none: nothing is known
+    EXPECT_EQ(meshVolume("Checking geometry...\n"), 0.0);
+    EXPECT_EQ(meshVolume(""), 0.0);
 }
 
 TEST(OpenFoamCase, aMeshThatLostTheFluid)

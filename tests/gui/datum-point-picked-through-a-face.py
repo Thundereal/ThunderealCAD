@@ -27,8 +27,12 @@ window (QTest), preselection read before the click, selection after:
     picked are the same with the box in front as with the box hidden;
   - 4 pixels off the mark the box's face is picked;
   - the same three for a datum point of Part behind the box's face;
-  - a datum line of Part through that point (a point on a line): on the
-    mark the point, along the line away from the mark the line;
+  - a datum point of Part with a datum line of Part through it (a point on
+    a line), behind the box's top face at a place looked for, clear of the
+    box's edges as drawn: on the mark the point, along the line away from
+    the mark the line -- at those of three distances where no edge of the box
+    is drawn within the pick radius and 3 pixels; another SKIPs with its
+    numbers, and with none left the claim fails;
   - a datum point of Part behind a vertex of the box along the view: the
     box's vertex -- the pick through a face is entered only where the pick
     has ended on a face;
@@ -268,21 +272,80 @@ def merged():
         pump(30)
 
 
+def off_the_box(x, y):
+    """How far a pixel is from the nearest edge of the box as drawn, and
+    which edge that is. Every edge counts, a hidden one too: which of them
+    could take a pick is not worked out here."""
+    best = None
+    for i, edge in enumerate(doc().getObject("Box").Shape.Edges):
+        ax, ay = view().getPointOnViewport(edge.Vertexes[0].Point)
+        bx, by = view().getPointOnViewport(edge.Vertexes[1].Point)
+        ux, uy = bx - ax, by - ay
+        length = ux * ux + uy * uy
+        t = 0.0 if length == 0 else max(0.0, min(1.0, ((x - ax) * ux + (y - ay) * uy) / length))
+        d = ((ax + t * ux - x) ** 2 + (ay + t * uy - y) ** 2) ** 0.5
+        if best is None or d < best[0]:
+            best = (d, "Edge%d" % (i + 1))
+    return best
+
+
+# the line is drawn from its placement towards the screen's right only
+ALONG = (8, 11, 14)
+
+
 def on_a_line(tag):
-    """A datum line of Part across the screen through the datum point."""
+    """A datum point of Part with a datum line of Part across the screen
+    through it, both behind the box's top face.
+
+    Where: an edge of the box drawn within the pick radius of the pointer
+    takes the pick from the line, rightly, and how near one runs depends on
+    the size of the view (with the point of the claims above, on a view 401
+    high, an edge was 4.1 pixels from the pointer 14 pixels along the line;
+    macOS 2026-12-03). So the place is looked for: of a grid of points 30
+    behind the top face along the view, the one whose pixel and the pixels
+    along the line from it are farthest from every edge of the box as drawn.
+    """
+    clear = VIEW.GetFloat("PickRadius", 5.0) + 3.0
+    box = doc().getObject("Box").Shape.BoundBox
+    best = None
+    for i in range(1, 10):
+        for j in range(1, 10):
+            p = V(box.XMin + box.XLength * i / 10.0, box.YMin + box.YLength * j / 10.0,
+                  box.ZMax) + S["dir"] * 30.0
+            x, y = view().getPointOnViewport(p)
+            x, y = int(round(x)), int(round(y))
+            room = min(off_the_box(x + d, y)[0] for d in (0,) + ALONG)
+            if best is None or room > best[0]:
+                best = (room, p, (x, y))
+    room, at, pixel = best
+    note("INFO " + tag + "a datum point on a datum line: put at %s, pixel %s; the nearest edge "
+         "of the box is drawn %.1f pixels from the pixels used" % (at, pixel, room))
+    point = doc().addObject("Part::DatumPoint", "LinePoint")
+    point.Placement.Base = at
     line = doc().addObject("Part::DatumLine", "PartLine")
-    line.Placement = FreeCAD.Placement(S["at"], view().getCameraOrientation())
+    line.Placement = FreeCAD.Placement(at, view().getCameraOrientation())
     doc().recompute()
     pump(60)
     try:
-        pre, sel, pos = pick(S["at"])
+        pre, sel, pos = pick(at)
         check(tag + "a datum point on a datum line, behind the box's face: on the mark the "
-              "point is picked", both(pre, sel, "PartPoint"), "pre %s, sel %s at %s" % (pre, sel, pos))
-        got = [(d,) + pick(S["at"], d, 0)[:2] for d in (8, 11, 14)]
+              "point is picked", both(pre, sel, point.Name), "pre %s, sel %s at %s" % (pre, sel, pos))
+        got = []
+        for d in ALONG:
+            near = off_the_box(pixel[0] + d, pixel[1])
+            if near[0] <= clear:
+                note("SKIP " + tag + "a datum point on a datum line: %d pixels along the line | "
+                     "%s of the box is drawn %.1f pixels from there, within %.1f (the pick "
+                     "radius and 3)" % (d, near[1], near[0], clear))
+                continue
+            got.append((d, "%.1f px from %s" % near) + pick(at, d, 0)[:2])
         check(tag + "a datum point on a datum line, behind the box's face: along the line away "
-              "from the mark the line is picked", all(both(g[1], g[2], line.Name) for g in got), got)
+              "from the mark the line is picked", bool(got) and all(both(g[2], g[3], line.Name)
+                                                                    for g in got),
+              got or "no distance along the line is clear of the box's edges")
     finally:
         doc().removeObject(line.Name)
+        doc().removeObject(point.Name)
         doc().recompute()
         pump(30)
 

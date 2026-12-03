@@ -183,7 +183,8 @@ in 3.13 still needs a test run on 3.13, and none has been made.
   CMake presets hardcode. Gitignored.
 - **Solved/pinned versions**: Qt 6.11.2 + PySide6/shiboken6 6.11.2 and vtk 9.6.2
   (all pinned in `<env>/conda-meta/pinned`), Python 3.12, gcc 16.2, cmake 4.4,
-  boost 1.90, eigen 5.0.1. The compiler is **not** pinned: take what the solve
+  boost 1.90, eigen 5.0.1 build 103 from `realthunder` (pinned, see
+  [Eigen: our build 103](#eigen-our-build-103)). The compiler is **not** pinned: take what the solve
   gives, see [Bringing up a fresh box](#bringing-up-a-fresh-box). The Qt/boost/vtk trio deliberately tracks the stack
   conda-forge builds smesh and FreeCAD against -- see the FEM section for why
   they cannot be chosen independently.
@@ -441,6 +442,11 @@ printf 'qt6-main ==6.11.2\npyside6 ==6.11.2\nvtk-base ==9.6.2\nvtk-io-ffmpeg ==9
   > ~/works/sw/fcad/.conda/freecad/conda-meta/pinned
 printf 'libboost 1.90.*\nlibboost-devel 1.90.*\n' \
   >> ~/works/sw/fcad/.conda/freecad/conda-meta/pinned
+~/miniforge3/bin/conda install -y -p ~/works/sw/fcad/.conda/freecad --override-channels \
+  -c realthunder -c conda-forge \
+  "realthunder::eigen=5.0.1=*_103" "realthunder::eigen-abi=5.0.1.<profile>=*_103"
+printf 'eigen=5.0.1=*_103\neigen-abi=5.0.1.<profile>=*_103\n' \
+  >> ~/works/sw/fcad/.conda/freecad/conda-meta/pinned   # see "Eigen: our build 103"
 ```
 
 (`mamba` -> `conda` where anaconda.org is blocked; see the section above.)
@@ -581,6 +587,47 @@ done
 Two different sonames in that last output is the two-Clippers hazard, and a
 consumer built against the older one needs a **reconfigure**, not just a
 rebuild -- the imported target's path is read at configure time.
+
+### Eigen: our build 103
+
+Every env takes Eigen 5.0.1 **build 103 from `realthunder`**, not conda-forge's
+build 3 that the create line's plain `eigen` gives (2026-12-03). It is the same
+release and tarball, built by `Thundereal/eigen-feedstock` branch `LinkVibe` with
+one patch, `0001-DenseStorage-resize-exception-safe.patch`: a dynamic matrix
+whose `resize()` allocation throws is left a valid empty object instead of one
+holding a freed pointer and its old size. Only
+`Eigen/src/Core/DenseStorage.h` differs between the two builds. Eigen is
+headers only, so taking it means a full rebuild of what includes it, and no
+source change.
+
+After creating the env (or on an existing one):
+
+```sh
+conda list -p <env> "^eigen"     # note the eigen-abi profile: 5.0.1.<profile>
+conda install -y -p <env> --override-channels -c realthunder -c conda-forge \
+  "realthunder::eigen=5.0.1=*_103" "realthunder::eigen-abi=5.0.1.<profile>=*_103"
+printf 'eigen=5.0.1=*_103\neigen-abi=5.0.1.<profile>=*_103\n' >> <env>/conda-meta/pinned
+```
+
+- **Keep the box's own `eigen-abi` profile.** The profile is the alignment the
+  env's other Eigen users (vtk-base, cgal-cpp) were built against: 100 is 16
+  bytes, 80 is 32, 70 is 64. On 2026-12-03 g1pro (win-64) is 100 and dell
+  (linux-64) is 80. realthunder has 100, 80 and 70 for linux-64 and osx-64, but
+  **only 100 for win-64 and osx-arm64**. A box on a profile the channel does not
+  have is not a plain swap: stop and ask.
+- **The dry run must change exactly two packages**, `eigen` and `eigen-abi`, both
+  UPDATED from conda-forge `_3` to realthunder `_103`. Anything else moving is
+  not this step: stop and ask.
+- **The pins keep it there**: without them a later solve with conda-forge first
+  takes build 3 back.
+- **A stale index cache hides the channel.** conda said `eigen ... not available
+  from current channels` for realthunder while its `repodata.json` listed the
+  packages: the cached index (`<miniforge>/pkgs/cache`) for `realthunder/win-64`
+  was an 84-byte stub weeks old (g1pro, 2026-12-03). `conda clean --index-cache -y`
+  (it removes cached indexes only) fixed it.
+- The `splishsplash` package is not affected: it carries its own bundled Eigen
+  3.4 and puts it first for its one consumer, `FluidSplish`
+  (`docs/FluidSimulation.md`).
 
 ### Building the dependencies (conda stack)
 
@@ -2334,6 +2381,10 @@ conda create -y -p .conda\freecad ^
   fmt pybind11 numpy matplotlib-base ^
   tbb-devel "vtk-base==9.6.2" "vtk-io-ffmpeg==9.6.2" libmed hdf5 libxml2-devel lazy_loader ^
   lark pyyaml mcp
+:: then Eigen build 103, pinned (see "Eigen: our build 103"); g1pro's profile is 100
+conda install -y -p .conda\freecad --override-channels -c realthunder -c conda-forge ^
+  "realthunder::eigen=5.0.1=*_103" "realthunder::eigen-abi=5.0.1.100=*_103"
+(echo eigen=5.0.1=*_103& echo eigen-abi=5.0.1.100=*_103) >> .conda\freecad\conda-meta\pinned
 ```
 
 **`mcp` is there for the MCP debug console, and nothing fails without it until an
@@ -4188,6 +4239,11 @@ bgfx uses Metal). On Apple silicon use `clang_osx-arm64 clangxx_osx-arm64`.
   expat fmt pybind11 numpy matplotlib-base lark mcp
 printf 'qt6-main ==6.11.1\npyside6 ==6.11.1\npython ==3.12.*\n' \
   > ~/works/sw/fcad/.conda/freecad/conda-meta/pinned
+~/miniforge3/bin/conda install -y -p ~/works/sw/fcad/.conda/freecad --override-channels \
+  -c realthunder -c conda-forge \
+  "realthunder::eigen=5.0.1=*_103" "realthunder::eigen-abi=5.0.1.<profile>=*_103"
+printf 'eigen=5.0.1=*_103\neigen-abi=5.0.1.<profile>=*_103\n' \
+  >> ~/works/sw/fcad/.conda/freecad/conda-meta/pinned   # see "Eigen: our build 103"
 cd ~/works/sw/fcad/.conda/freecad
 ln -sfn share/PySide6/typesystems typesystems
 ln -sfn share/PySide6/glue glue

@@ -1718,6 +1718,26 @@ SoFCVertexCacheP::render(SoState * state,
 
   const uint32_t contextid = SoGLCacheContextElement::get(state);
   const cc_glglue * glue = cc_glglue_instance(static_cast<int>(contextid));
+  // A context Coin found no vertex arrays in -- an OpenGL ES one, whose
+  // version string Coin reads as 0.0 -- has none of the entry points below,
+  // and Coin's wrappers only assert() them: a call through a null pointer
+  // at the first draw (native Wayland on NVIDIA, 2026-12-03). Nothing is
+  // drawn on such a context, and it is said once (immediate mode is no way
+  // out: glBegin is no more an ES call than glVertexPointer).
+  if (!cc_glglue_has_vertex_array(glue)) {
+    static std::vector<uint32_t> told;
+    if (std::find(told.begin(), told.end(), contextid) == told.end()) {
+      told.push_back(contextid);
+      const char * version = reinterpret_cast<const char *>(glGetString(GL_VERSION));
+      Base::Console().Error("3D view: the GL context (%s) has no vertex arrays;"
+                            " the render cache draws nothing on it\n",
+                            version ? version : "no GL_VERSION");
+    }
+    return;
+  }
+  // and the texture units past the first only where there is multitexture
+  if (lastenabled > 0 && !cc_glglue_has_multitexture(glue))
+    lastenabled = 0;
 
   int vnum = this->vertexarray.getLength();
   if (SoFCVBO::shouldCreateVBO(state, contextid, vnum)) {

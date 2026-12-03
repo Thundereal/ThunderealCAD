@@ -4838,3 +4838,53 @@ viscosity, then of another density, refused; set back, taken). Before, run again
 old code: 0 of 1 (no refusal). After: 1 of 1; TestStudy 58,
 TestOpenFoamCouette 8, TestOpenFoamStirrer 3, TestOpenFoamCavity 2,
 TestOpenFoamDriven 6, Fluid_tests_run 88.
+
+### 14.46 A gap the cells close: refused at the mesh (2026-12-03)
+
+Sec 14.42's "not done": a space thin in one place only. Tried on a
+channel 40 mm long and 10 high with a plate 2 mm thick across it that
+leaves a gap at the floor, a steady flow, cells asked at 0.5 mm.
+
+**A gap one cell high** has no cell in it. The fluid's space is then
+two, the mesher keeps the side its inside point is in (here the
+outlet's: 1520 cells, and its count of cells "kept" is taken after
+that, so sec 14.42's check sees nothing lost), and the solver fails
+with "surfaceFieldValue inlet0P: No matching patches: (inlet0)".
+
+- `OpenFoam::openingsLost(model, boundary)`: of the mesh's boundary
+  file, the inlets and outlets whose patch is not there or has no
+  face.
+- The backend asks it after the mesher's step, of a fluid that fills
+  its space, and stops there: "the mesh has no face of Inlet: cells of
+  this size close the way between there and the rest of the fluid's
+  space -- somewhere a gap is under two of them across. Use smaller
+  cells. The case is kept in ...".
+
+**A gap the cells leave open** runs, however few cells cross it, and
+nothing is said. Measured, the 1 mm gap, the highest pressure in the
+channel (what the gap costs the flow, upstream of the plate):
+
+| cells asked | layers of cells in the gap | pressure, Pa | against the finest |
+|---|---|---|---|
+| 0.5 mm | 2 | 29.6 | 24% under |
+| 0.25 mm | 4 | 36.8 | 6% under |
+| 0.125 mm | 8 | 39.2 | -- |
+
+So two cells across a gap give its loss a quarter short, four some 6%
+short. (The cells are laid whole across the box, sec 14.13, and come
+out somewhat larger than asked: two layers in 1 mm at 0.5, three in
+1.5, four in 2, six in 3.)
+
+Not done: a warning for a passage that few cells cross -- it needs the
+mesh looked at for cells with walls on two opposite sides, which
+nothing does yet. A gap closed between two parts of the space neither
+of which has an opening (a dead pocket) is not found by this: the
+pocket is dropped and the rest runs.
+
+Tests: `OpenFoamCase.aMeshThatLostAnOpening`,
+`TestOpenFoamShedding.test_a_gap_the_cells_close_is_refused_in_plain_words`
+(a gap one cell high refused in those words; six cells high, run).
+Before: the C++ test does not link against the old code (no
+`openingsLost`); the Python test, run against the old library, 0 of 1
+-- the solver's message above. After: Fluid_tests_run 89, the Python
+test passes.

@@ -13,8 +13,9 @@ a pick that has ended on a face asks again. It is hung a second time now as
 an origin's lines are, drawn through what is in front and picked through it.
 
 Its hit is a vertex's to the pick, so the pick radius holds for it through a
-face as without one. A datum line, plane or coordinate system of PartDesign
-is NOT drawn or picked through a solid: written as INFO, the user's to say.
+face as without one. A datum line, plane and coordinate system of PartDesign
+follow it since 2026-12-04, all four by the view parameter DatumShowThrough
+(on by default): pd-datums-through-a-solid.py; here they are INFO lines.
 
 Claims, by the user's steps -- the pointer moved and clicked through the
 window (QTest), preselection read before the click, selection after; what is
@@ -435,7 +436,7 @@ def behind_an_edge():
 
 
 def others():
-    """Not claimed: the other datums of PartDesign behind the box's face."""
+    """Not claimed here: the other datums of PartDesign behind the box's face."""
     body = doc().getObject("Body")
     made = []
     try:
@@ -447,8 +448,8 @@ def others():
             doc().recompute()
             pump(60)
             pre, sel, pos = pick(at)
-            note("INFO a datum %s of PartDesign behind the box's face, which is not drawn "
-                 "through it: pre %s, sel %s at %s" % (kind, pre, sel, pos))
+            note("INFO a datum %s of PartDesign behind the box's face (claimed by "
+                 "pd-datums-through-a-solid.py): pre %s, sel %s at %s" % (kind, pre, sel, pos))
             o.ViewObject.Visibility = False
     finally:
         for name in made:

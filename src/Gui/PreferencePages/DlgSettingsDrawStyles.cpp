@@ -324,6 +324,17 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     DatumTemporaryScaleFactor->setDecimals(1);
     DatumTemporaryScaleFactor->setValue(Gui::ViewParams::defaultDatumTemporaryScaleFactor());
 
+    // Auto generated code (Tools/params_utils.py:486)
+    layoutRow = new QHBoxLayout();
+
+    // Auto generated code (Tools/params_utils.py:492)
+    layoutDatums->addLayout(layoutRow);
+    DatumShowThrough = new Gui::PrefCheckBox(this);
+    layoutRow->addWidget(DatumShowThrough);
+    DatumShowThrough->setChecked(Gui::ViewParams::defaultDatumShowThrough());
+    DatumShowThrough->setEntryName("DatumShowThrough");
+    DatumShowThrough->setParamGrpPath("View");
+
 
     // Auto generated code (Tools/params_utils.py:473)
     groupHiddenLines = new QGroupBox(this);
@@ -830,6 +841,7 @@ void DlgSettingsDrawStyles::saveSettings()
     DatumPlaneSize->onSave();
     DatumLineSize->onSave();
     DatumTemporaryScaleFactor->onSave();
+    DatumShowThrough->onSave();
     HiddenLineSync->onSave();
     HiddenLineFaceColor->onSave();
     HiddenLineOverrideFaceColor->onSave();
@@ -887,6 +899,7 @@ void DlgSettingsDrawStyles::loadSettings()
     DatumPlaneSize->onRestore();
     DatumLineSize->onRestore();
     DatumTemporaryScaleFactor->onRestore();
+    DatumShowThrough->onRestore();
     HiddenLineSync->onRestore();
     HiddenLineFaceColor->onRestore();
     HiddenLineOverrideFaceColor->onRestore();
@@ -994,6 +1007,8 @@ void DlgSettingsDrawStyles::retranslateUi()
     DatumTemporaryScaleFactor->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docDatumTemporaryScaleFactor()));
     labelDatumTemporaryScaleFactor->setText(QObject::tr("Datum temporary scale"));
     labelDatumTemporaryScaleFactor->setToolTip(DatumTemporaryScaleFactor->toolTip());
+    DatumShowThrough->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docDatumShowThrough()));
+    DatumShowThrough->setText(QObject::tr("PartDesign datums show through solids"));
     groupHiddenLines->setTitle(QObject::tr("Hidden Lines"));
     HiddenLineSync->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docHiddenLineSync()));
     labelHiddenLineSync->setText(QObject::tr("Synchronize"));
@@ -1111,7 +1126,7 @@ void DlgSettingsDrawStyles::changeEvent(QEvent *e)
 // Auto generated code (Tools/params_utils.py:735)
 #include "moc_DlgSettingsDrawStyles.cpp"
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:202)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:203)
 bool DlgSettingsDrawStyles::Active;
 //[[[end]]]
 
@@ -1129,10 +1144,10 @@ import DlgSettingsDrawStyles
 DlgSettingsDrawStyles.define_end()
 ]]]*/
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:208)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:209)
 DlgSettingsDrawStyles::Synced DlgSettingsDrawStyles::synced;
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:211)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:212)
 void DlgSettingsDrawStyles::snapshot()
 {
     synced.HiddenLineSync = ViewParams::getHiddenLineSync();
@@ -1168,7 +1183,7 @@ void DlgSettingsDrawStyles::snapshot()
     synced.ShadowThreshold = ViewParams::getShadowThreshold();
 }
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:223)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:224)
 void DlgSettingsDrawStyles::onParamChanged(const char *sReason)
 {
     // Only a change reaches a view: OK writes every setting of the dialog,

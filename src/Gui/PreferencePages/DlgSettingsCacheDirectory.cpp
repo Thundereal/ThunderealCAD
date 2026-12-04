@@ -31,7 +31,6 @@
 # include <QDir>
 # include <QLocale>
 # include <QMessageBox>
-# include <QSettings>
 # include <QUrl>
 # include <cmath>
 # include <vector>
@@ -193,12 +192,15 @@ void ApplicationCache::setLimit(qint64 value)
  */
 bool ApplicationCache::periodicCheckOfSize() const
 {
-    QString vendor = QString::fromUtf8(App::Application::Config()["ExeVendor"].c_str());
-    QString application = QString::fromStdString(App::Application::getExecutableName());
-
-    QSettings settings(vendor, application);
-    QString key = QStringLiteral("LastCacheCheck");
-    QDate date = settings.value(key).toDate();
+    // The date of the last check is a parameter beside the period and the
+    // limit. It was Qt's native settings (QSettings(vendor, name): the
+    // registry, a plist, ~/.config), which no made user home moves, so runs
+    // on one wrote the account's own; what the native store held is taken
+    // over once (Gui::Application, importQtSettingsOnce).
+    ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/CacheDirectory");
+    QDate date = QDate::fromString(QString::fromUtf8(hGrp->GetASCII("LastCacheCheck").c_str()),
+                                   Qt::ISODate);
     QDate now = QDate::currentDate();
 
     // get the days since the last check
@@ -208,7 +210,7 @@ bool ApplicationCache::periodicCheckOfSize() const
     }
 
     if (days >= numDays) {
-        settings.setValue(key, now);
+        hGrp->SetASCII("LastCacheCheck", now.toString(Qt::ISODate).toUtf8().constData());
         return true;
     }
 

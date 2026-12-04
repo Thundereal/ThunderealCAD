@@ -3429,6 +3429,7 @@ void processProgramOptions(const variables_map& vm, std::map<std::string,std::st
 }
 }
 
+
 void Application::initConfig(int argc, char ** argv)
 {
     // find the home path....
@@ -3496,6 +3497,12 @@ void Application::initConfig(int argc, char ** argv)
 
     // extract home paths
     ExtractUserPath();
+
+    // A start that names its own user.cfg (-u, --user-cfg) is on a made
+    // profile as much as one with a made home (see ExtractUserPath).
+    if (vm.count("user-cfg")) {
+        mConfig["UserHomeMade"] = "1";
+    }
 
 #   ifdef FC_DEBUG
     mConfig["Debug"] = "1";
@@ -4625,6 +4632,14 @@ void Application::ExtractUserPath()
     //
     boost::filesystem::path config = findPath(configHome, customHome, subdirs, true);
     mConfig["UserConfigPath"] = Base::FileInfo::pathToString(config) + PATHSEP;
+
+    // Said, so that nothing of a run on a made home reaches for the
+    // account's own stores (Gui: the one-time import of the old Qt settings
+    // reads Qt's native store only on a start with none of these; -u alone
+    // counts as made too, initConfig).
+    if (!customHome.isEmpty() || !customData.isEmpty()) {
+        mConfig["UserHomeMade"] = "1";
+    }
 
 
     // User cache path

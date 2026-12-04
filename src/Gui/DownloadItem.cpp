@@ -36,7 +36,6 @@
 #include <QNetworkDiskCache>
 #include <QNetworkRequest>
 #include <QNetworkProxy>
-#include <QSettings>
 #include <QStandardPaths>
 
 #include "DownloadItem.h"
@@ -291,11 +290,9 @@ QString DownloadItem::getDownloadDirectory() const
 
 void DownloadItem::getFileName()
 {
-    QSettings settings;
-    settings.beginGroup(QStringLiteral("downloadmanager"));
-    //QString defaultLocation = QDesktopServices::storageLocation(QDesktopServices::DesktopLocation);
-    QString defaultLocation = getDownloadDirectory();
-    QString downloadDirectory = settings.value(QStringLiteral("downloadDirectory"), defaultLocation).toString();
+    // (A "downloadDirectory" key of a nameless QSettings() used to be read
+    // here; nothing ever wrote it, so this was always the default.)
+    QString downloadDirectory = getDownloadDirectory();
     if (!downloadDirectory.isEmpty())
         downloadDirectory += QLatin1Char('/');
 

@@ -3362,6 +3362,123 @@ void postAppSetup()
 #endif
 }
 
+// What the program used to keep in Qt's native settings -- the registry, a
+// plist under ~/Library/Preferences, ~/.config/<vendor>/<name>.conf -- is in
+// the parameters now: no made user home moved the native store, so runs on
+// one wrote the account's own. This takes over, once, what an account still
+// has there: the date of the last cache check, a main window layout from
+// before the parameters held it (group "Qt<major>.<minor>"), and the download
+// manager's policy, size and list (a nameless QSettings()).
+//
+// Read only: nothing here or anywhere else in the program writes, clears or
+// removes the native store. Once: the marker General/QtSettingsImported is
+// set after the first attempt whatever it found, and with it set the store
+// is not opened. Never on a made profile (FREECAD_USER_HOME,
+// FREECAD_USER_DATA, -u; App says so as Config "UserHomeMade"): such a run
+// does not open the account's store at all, and sets no marker.
+//
+// A parameter that is already there wins over the old value.
+static void importQtSettingsOnce()
+{
+    if (App::Application::Config().count("UserHomeMade"))
+        return;
+    auto prefs = [](const char* group) {
+        return App::GetApplication().GetParameterGroupByPath(
+            (std::string("User parameter:BaseApp/Preferences/") + group).c_str());
+    };
+    ParameterGrp::handle hGeneral = prefs("General");
+    if (hGeneral->GetBool("QtSettingsImported", false))
+        return;
+    hGeneral->SetBool("QtSettingsImported", true);
+
+    auto hasText = [](const ParameterGrp::handle& grp, const char* name) {
+        for (const auto& v : grp->GetASCIIMap(name)) {
+            if (v.first == name)
+                return true;
+        }
+        return false;
+    };
+    auto hasBool = [](const ParameterGrp::handle& grp, const char* name) {
+        for (const auto& v : grp->GetBoolMap(name)) {
+            if (v.first == name)
+                return true;
+        }
+        return false;
+    };
+
+    try {
+        const QString vendor = QString::fromUtf8(App::Application::Config()["ExeVendor"].c_str());
+        const QString name = QString::fromUtf8(App::Application::Config()["ExeName"].c_str());
+        // read only: no setValue, remove or sync on either store below
+        const QSettings own(QSettings::NativeFormat, QSettings::UserScope, vendor, name);
+
+        ParameterGrp::handle hCache = prefs("CacheDirectory");
+        const QDate checked = own.value(QStringLiteral("LastCacheCheck")).toDate();
+        if (checked.isValid() && !hasText(hCache, "LastCacheCheck")) {
+            hCache->SetASCII("LastCacheCheck", checked.toString(Qt::ISODate).toUtf8().constData());
+        }
+
+        const int major = (QT_VERSION >> 0x10) & 0xff;
+        const int minor = (QT_VERSION >> 0x08) & 0xff;
+        const QString qtver = QStringLiteral("Qt%1.%2/").arg(major).arg(minor);
+        ParameterGrp::handle hWindow = prefs("MainWindow");
+        if (own.contains(qtver + QStringLiteral("Position"))
+            && own.contains(qtver + QStringLiteral("Size")) && !hasText(hWindow, "Geometry")) {
+            const QPoint pos = own.value(qtver + QStringLiteral("Position")).toPoint();
+            const QSize size = own.value(qtver + QStringLiteral("Size")).toSize();
+            if (size.isValid()) {
+                hWindow->SetASCII("Geometry",
+                                  QStringLiteral("%1 %2 %3 %4")
+                                      .arg(pos.x()).arg(pos.y()).arg(size.width()).arg(size.height())
+                                      .toUtf8().constData());
+            }
+        }
+        if (own.contains(qtver + QStringLiteral("Maximized")) && !hasBool(hWindow, "Maximized")) {
+            hWindow->SetBool("Maximized", own.value(qtver + QStringLiteral("Maximized")).toBool());
+        }
+        if (own.contains(qtver + QStringLiteral("StatusBar")) && !hasBool(hWindow, "StatusBar")) {
+            hWindow->SetBool("StatusBar", own.value(qtver + QStringLiteral("StatusBar")).toBool());
+        }
+        const QByteArray state = own.value(qtver + QStringLiteral("MainWindowState")).toByteArray();
+        if (!state.isEmpty() && !hasText(hWindow, "MainWindowState")) {
+            hWindow->SetASCII("MainWindowState", state.toBase64().constData());
+        }
+
+        // the download manager's: a nameless QSettings(), which is another
+        // store than the one above (no organization name is set)
+        const QSettings plain;
+        const QString dm = QStringLiteral("downloadmanager/");
+        ParameterGrp::handle hDownload = prefs("DownloadManager");
+        if (hDownload->IsEmpty()) {
+            const QString policy = plain.value(dm + QStringLiteral("removeDownloadsPolicy")).toString();
+            if (!policy.isEmpty()) {
+                hDownload->SetASCII("RemoveDownloadsPolicy", policy.toUtf8().constData());
+            }
+            const QSize size = plain.value(dm + QStringLiteral("size")).toSize();
+            if (size.isValid()) {
+                hDownload->SetASCII("Size",
+                                    QStringLiteral("%1 %2").arg(size.width()).arg(size.height())
+                                        .toUtf8().constData());
+            }
+            for (int i = 0;; ++i) {
+                const QString key = dm + QStringLiteral("download_%1_").arg(i);
+                if (!plain.contains(key + QStringLiteral("url")))
+                    break;
+                ParameterGrp::handle hItem =
+                    hDownload->GetGroup(("Download" + std::to_string(i)).c_str());
+                hItem->SetASCII("Url", plain.value(key + QStringLiteral("url")).toUrl()
+                                           .toString().toUtf8().constData());
+                hItem->SetASCII("Location", plain.value(key + QStringLiteral("location"))
+                                                .toString().toUtf8().constData());
+                hItem->SetBool("Done", plain.value(key + QStringLiteral("done"), true).toBool());
+            }
+        }
+    }
+    catch (...) {
+        // an old value not taken over is no reason to stop the start
+    }
+}
+
 void postMainWindowSetup(MainWindow &mw)
 {
     // allow to disable version number
@@ -3705,6 +3822,7 @@ void postMainWindowSetup(MainWindow &mw)
     // show the main window
     if (!hidden) {
         Base::Console().Log("Init: Showing main window\n");
+        importQtSettingsOnce();
         mw.loadWindowSettings();
     }
 

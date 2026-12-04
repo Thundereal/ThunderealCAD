@@ -30,9 +30,11 @@
 #include <QNetworkRequest>
 #include <QNetworkReply>
 #include <QMetaEnum>
-#include <QSettings>
 #include <QFileIconProvider>
 #include <QUrlQuery>
+
+#include <App/Application.h>
+#include <Base/Parameter.h>
 
 #include "DownloadManager.h"
 #include "ui_DownloadManager.h"
@@ -218,51 +220,66 @@ void DownloadManager::setRemovePolicy(RemovePolicy policy)
     m_autoSaver->changeOccurred();
 }
 
+// What the download manager keeps is in the parameters, under
+// BaseApp/Preferences/DownloadManager: RemoveDownloadsPolicy, Size ("w h")
+// and one sub-group per download (Download0, Download1 ...: Url, Location,
+// Done). It was a nameless QSettings() -- Qt's native store, which no made
+// user home moves; what an account still has there is taken over once
+// (Gui::Application, importQtSettingsOnce).
+static ParameterGrp::handle downloadParams()
+{
+    return App::GetApplication().GetParameterGroupByPath(
+        "User parameter:BaseApp/Preferences/DownloadManager");
+}
+
 void DownloadManager::save() const
 {
-    QSettings settings;
-    settings.beginGroup(QStringLiteral("downloadmanager"));
+    ParameterGrp::handle hGrp = downloadParams();
     QMetaEnum removePolicyEnum = staticMetaObject.enumerator(staticMetaObject.indexOfEnumerator("RemovePolicy"));
-    settings.setValue(QStringLiteral("removeDownloadsPolicy"), QString::fromUtf8(removePolicyEnum.valueToKey(m_removePolicy)));
-    settings.setValue(QStringLiteral("size"), size());
+    hGrp->SetASCII("RemoveDownloadsPolicy", removePolicyEnum.valueToKey(m_removePolicy));
+    hGrp->SetASCII("Size", QStringLiteral("%1 %2").arg(width()).arg(height()).toUtf8().constData());
     if (m_removePolicy == Exit)
         return;
 
     for (int i = 0; i < m_downloads.count(); ++i) {
-        QString key = QString(QStringLiteral("download_%1_")).arg(i);
-        settings.setValue(key + QStringLiteral("url"), m_downloads[i]->m_url);
-        settings.setValue(key + QStringLiteral("location"), QFileInfo(m_downloads[i]->m_output).filePath());
-        settings.setValue(key + QStringLiteral("done"), m_downloads[i]->downloadedSuccessfully());
+        ParameterGrp::handle hItem = hGrp->GetGroup(("Download" + std::to_string(i)).c_str());
+        hItem->SetASCII("Url", m_downloads[i]->m_url.toString().toUtf8().constData());
+        hItem->SetASCII("Location",
+                        QFileInfo(m_downloads[i]->m_output).filePath().toUtf8().constData());
+        hItem->SetBool("Done", m_downloads[i]->downloadedSuccessfully());
     }
-    int i = m_downloads.count();
-    QString key = QString(QStringLiteral("download_%1_")).arg(i);
-    while (settings.contains(key + QStringLiteral("url"))) {
-        settings.remove(key + QStringLiteral("url"));
-        settings.remove(key + QStringLiteral("location"));
-        settings.remove(key + QStringLiteral("done"));
-        key = QString(QStringLiteral("download_%1_")).arg(++i);
+    for (int i = m_downloads.count();; ++i) {
+        std::string name = "Download" + std::to_string(i);
+        if (!hGrp->HasGroup(name.c_str()))
+            break;
+        hGrp->RemoveGrp(name.c_str());
     }
 }
 
 void DownloadManager::load()
 {
-    QSettings settings;
-    settings.beginGroup(QStringLiteral("downloadmanager"));
-    QSize size = settings.value(QStringLiteral("size")).toSize();
-    if (size.isValid())
-        resize(size);
-    QByteArray value = settings.value(QStringLiteral("removeDownloadsPolicy"), QStringLiteral("Never")).toByteArray();
+    ParameterGrp::handle hGrp = downloadParams();
+    const QStringList wh = QString::fromUtf8(hGrp->GetASCII("Size").c_str())
+                               .split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    if (wh.size() == 2) {
+        QSize size(wh[0].toInt(), wh[1].toInt());
+        if (size.isValid() && !size.isEmpty())
+            resize(size);
+    }
+    QByteArray value(hGrp->GetASCII("RemoveDownloadsPolicy", "Never").c_str());
     QMetaEnum removePolicyEnum = staticMetaObject.enumerator(staticMetaObject.indexOfEnumerator("RemovePolicy"));
     m_removePolicy = removePolicyEnum.keyToValue(value) == -1 ?
                         Never :
                         static_cast<RemovePolicy>(removePolicyEnum.keyToValue(value));
 
-    int i = 0;
-    QString key = QString(QStringLiteral("download_%1_")).arg(i);
-    while (settings.contains(key + QStringLiteral("url"))) {
-        QUrl url = settings.value(key + QStringLiteral("url")).toUrl();
-        QString fileName = settings.value(key + QStringLiteral("location")).toString();
-        bool done = settings.value(key + QStringLiteral("done"), true).toBool();
+    for (int i = 0;; ++i) {
+        std::string name = "Download" + std::to_string(i);
+        if (!hGrp->HasGroup(name.c_str()))
+            break;
+        ParameterGrp::handle hItem = hGrp->GetGroup(name.c_str());
+        QUrl url(QString::fromUtf8(hItem->GetASCII("Url").c_str()));
+        QString fileName = QString::fromUtf8(hItem->GetASCII("Location").c_str());
+        bool done = hItem->GetBool("Done", true);
         if (!url.isEmpty() && !fileName.isEmpty()) {
             auto item = new DownloadItem(nullptr, false, this);
             item->m_output.setFileName(fileName);
@@ -275,7 +292,6 @@ void DownloadManager::load()
             item->progressBar->setVisible(!done);
             addItem(item);
         }
-        key = QString(QStringLiteral("download_%1_")).arg(++i);
     }
     ui->cleanupButton->setEnabled(m_downloads.count() - activeDownloads() > 0);
 }

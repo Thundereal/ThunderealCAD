@@ -199,8 +199,13 @@ def other_starts():
 
 
 def source_root():
-    for arg in sys.argv:
-        if arg.replace("\\", "/").endswith("tests/gui/qsettings-in-user-home.py"):
+    """The tree this script is in. The script's own path is in sys.argv when
+    the program is given it, but gui-test.cmd runs a test through
+    scripts/gui-test-guard.py, which executes its text with __file__ set and
+    names it in GT_SCRIPT -- sys.argv holds only the guard there."""
+    given = list(sys.argv) + [os.environ.get("GT_SCRIPT", ""), globals().get("__file__", "")]
+    for arg in given:
+        if arg and arg.replace("\\", "/").endswith("tests/gui/qsettings-in-user-home.py"):
             root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(arg))))
             if os.path.isdir(os.path.join(root, "src", "Gui")):
                 return root

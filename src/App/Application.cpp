@@ -4599,6 +4599,11 @@ std::string Application::defaultUserAppDataDir()
 // QSettings() takes; QSettings(vendor, name) does NOT -- Qt makes that one
 // native whatever the default is -- so the program's own are made with
 // QSettings(QSettings::defaultFormat(), QSettings::UserScope, vendor, name).
+// The one way an ordinary user meets this: a start by hand with -u naming
+// their REAL user.cfg (and no FREECAD_USER_HOME or FREECAD_USER_DATA) puts
+// <vendor>/<name>.ini beside that file and no longer reads the native store,
+// so what the native store held (the cache check's date, and whatever
+// MainWindow's two readers still find there) starts afresh.
 static void qtSettingsInto(std::map<std::string, std::string>& config, const QString& dir)
 {
     QSettings::setDefaultFormat(QSettings::IniFormat);

@@ -17,7 +17,9 @@
 # runtime folder, so the desktop session -- if there is one -- is not
 # touched. The test's command keeps the launcher's environment, with
 # XDG_RUNTIME_DIR, WAYLAND_DISPLAY and the session bus pointed at the
-# private ones, DISPLAY unset and QT_QPA_PLATFORM=wayland.
+# private ones, DISPLAY unset and QT_QPA_PLATFORM=wayland. The shell's
+# Overview, open at its start, is closed before the command runs, so the
+# command's window gets the keyboard focus as on a desktop.
 #
 # The compositor and everything its bus started run in a process group of
 # their own; it is ended when the command is, however the command ends, and
@@ -127,15 +129,48 @@ device=$(grep -m1 -E 'selected as primary' "$WLLOG" 2> /dev/null)
 [ -n "$device" ] || device=$(grep -m1 -E 'Created .* renderer|surfaceless' "$WLLOG" 2> /dev/null)
 device=$(printf '%s' "$device" | sed -E 's/^.*: [0-9:.]+: //' | cut -c1-120)
 echo "gui-test: a headless gnome-shell on Wayland display $SOCKET${device:+ ($device)}"
+BUS=$(cat "$BUS_FILE")
+
+# The shell starts in the Overview, as a session does at login: there no
+# window has the keyboard focus, so the test's window never had it either --
+# activateWindow() does nothing on Wayland, and the compositor takes the
+# clipboard only from the client with the focus. Six tests of the suite run
+# natively failed or skipped on that alone (2026-12-04, docs/Testing.md). The Overview
+# is closed here, on the compositor's own bus, once the shell has opened it;
+# the window the test then maps gets the focus as on a desktop.
+overview() {
+    gdbus call --address "$BUS" --dest org.gnome.Shell --object-path /org/gnome/Shell \
+        --method org.freedesktop.DBus.Properties."$1" org.gnome.Shell OverviewActive \
+        ${2:+"$2"} 2> /dev/null
+}
+if command -v gdbus > /dev/null 2>&1; then
+    said="the Overview was not seen open within 10 s: left as it is"
+    for _ in $(seq 1 100); do
+        case "$(overview Get)" in
+            *true*)
+                overview Set "<false>" > /dev/null
+                sleep 0.5
+                case "$(overview Get)" in
+                    *false*) said="the Overview closed";;
+                    *) said="the Overview did not close";;
+                esac
+                break;;
+        esac
+        sleep 0.1
+    done
+    echo "gui-test: $said"
+else
+    echo "gui-test: no gdbus on PATH: the Overview is left open, and no window has the focus"
+fi
 
 if [ "$WITH_X11" = 1 ]; then
     echo "gui-test: with an X server too (DISPLAY=${DISPLAY:-unset}), QT_QPA_PLATFORM" \
          "${QT_QPA_PLATFORM:-unset}"
     env XDG_RUNTIME_DIR="$WL/run" WAYLAND_DISPLAY="$SOCKET" XDG_SESSION_TYPE=wayland \
-        DBUS_SESSION_BUS_ADDRESS="$(cat "$BUS_FILE")" \
+        DBUS_SESSION_BUS_ADDRESS="$BUS" \
         "$@"
 else
     env -u DISPLAY XDG_RUNTIME_DIR="$WL/run" WAYLAND_DISPLAY="$SOCKET" \
-        DBUS_SESSION_BUS_ADDRESS="$(cat "$BUS_FILE")" QT_QPA_PLATFORM=wayland \
+        DBUS_SESSION_BUS_ADDRESS="$BUS" QT_QPA_PLATFORM=wayland \
         "$@"
 fi

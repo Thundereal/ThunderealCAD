@@ -6,6 +6,7 @@ closed surface around them, a surface as triangles -- by what the frames
 are, not by the backend they came from."""
 
 import bisect
+import math
 import os
 
 import FreeCAD as App
@@ -1633,6 +1634,72 @@ def settlingDoubt(results):
     else:
         parts.append(translate("Fluid", "Give it more steps."))
     return " ".join(parts)
+
+
+def videoLabels(
+    times, steps, steady, stepText=", the solver's step {} s", steadyText="step {}"
+):
+    """A saved video's label for each frame, written so its length does
+    not jump from picture to picture: every time with the same decimals
+    (as many as tell the frames apart), every step of the solver in one
+    form. steps are the solver's own at each frame (0 where none is
+    known); a steady run counts steps."""
+    if steady:
+        return [steadyText.format("%.0f" % time) for time in times]
+    span = max((abs(time) for time in times), default=0.0) or 1.0
+    decimals = 0
+    while decimals < 9 and any(
+        abs(round(time, decimals) - time) > 1.0e-6 * span for time in times
+    ):
+        decimals += 1
+    known = [step for step in steps if step > 0.0]
+    form = None
+    if known:
+        power = int(math.floor(math.log10(min(known))))
+        # two figures of the smallest; a very small one in powers of ten
+        if power >= 1:
+            form = "%.0f"
+        elif power >= -4:
+            form = "%%.%df" % (1 - power)
+        else:
+            form = "%.1e"
+    labels = []
+    for index, time in enumerate(times):
+        text = "%.*f s" % (decimals, time)
+        if form and index < len(steps) and steps[index] > 0.0:
+            text += stepText.format(form % steps[index])
+        labels.append(text)
+    return labels
+
+
+def videoPlan(times, steady, kind, tracing, every=40, rate=0):
+    """What a saved video of a study's frames is made of
+    (docs/FluidSimulation.md sec 14.56): {"Mode", "Count", "Rate"}.
+
+    "Frames": a picture of each frame, at the rate Play shows them -- a
+    frame each output interval as the run had it, held to between 1 and 60
+    a second, a flow's fields no slower than ten a second; a steady run's
+    frames, which are steps and not seconds, five a second.
+
+    "Tracers": of a steady flow with its tracers shown, the frame stays
+    and the tracers go on: six rounds of them (one is let go at each seed
+    every `every` ticks), 25 ticks a second as the panel plays them.
+
+    `rate`, when not 0, is the frames' pictures a second in place of
+    Play's: a run of thousandths of a second is over at once as Play has
+    it."""
+    if steady and tracing:
+        return {"Mode": "Tracers", "Count": 6 * int(every), "Rate": 25}
+    count = len(times)
+    if rate:
+        return {"Mode": "Frames", "Count": count, "Rate": max(1, min(int(rate), 60))}
+    if steady:
+        return {"Mode": "Frames", "Count": count, "Rate": 5}
+    step = float(times[1] - times[0]) if count > 1 else 0.0
+    if kind == "Fields":
+        step = min(step, 0.1) if step > 0.0 else 0.1
+    rate = int(round(1.0 / step)) if step > 0.0 else 25
+    return {"Mode": "Frames", "Count": count, "Rate": max(1, min(rate, 60))}
 
 
 def doubts(results):

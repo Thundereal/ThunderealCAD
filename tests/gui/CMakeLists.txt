@@ -432,6 +432,13 @@ fc_add_gui_test(GuiPickedListAfterDelete_tests_run
                 picked-list-after-delete.py
                 --timeout 300)
 
+# Found 2026-12-04: a view opened after a PartDesign datum was made did not
+# pick it through a face until something changed the datum -- each view kept
+# its own paths for that pick, noted only where its own capture walked.
+fc_add_gui_test(GuiPickThroughSecondView_tests_run
+                pick-through-second-view.py
+                --timeout 500)
+
 # The user, 2026-12-03: "Yes datum point through solid". A datum point of
 # PartDesign inside its body's solid is seen through it and picked through
 # its face, hidden or in a hidden body it is neither; a datum line, plane or

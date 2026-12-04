@@ -14,6 +14,16 @@ Measured here, with the custom title bar switched on: menuBar() is visible,
 holds the menus (File among them), is the one bar of the window that has
 any, and asking for it makes no new QMenuBar; the same with the platform's
 title bar again. Before the fix, the first three fail under the custom one.
+
+On macOS the menus are in the system's menu bar at the top of the screen
+(Qt's native menu bar: the program leaves AA_DontUseNativeMenuBar unset,
+the platform's convention), under either title bar. There menuBar() is a
+QMenuBar that is never "visible" as a widget of the window -- both title
+bars failed "is visible" on the Mac mini (2026-12-05) with the menus all
+there. So on cocoa with the native menu bar the first two claims are what
+the platform has: menuBar() is the native menu bar, and every menu
+expected is in it (File, Edit, View, Tools, Macro). The other platforms'
+claims are as they were.
 """
 import os
 import time
@@ -60,13 +70,29 @@ def bars():
     return [b for b in mw.findChildren(QtWidgets.QMenuBar) if b.actions()]
 
 
+# The menus every workbench has (the header: what macOS's menu bar is asked for)
+EXPECTED = ["File", "Edit", "View", "Tools", "Macro"]
+
+
+def native_menu_bar():
+    """cocoa with Qt's native menu bar: the menus are the system's (the header)"""
+    return (QtWidgets.QApplication.platformName() == "cocoa"
+            and not QtWidgets.QApplication.testAttribute(QtCore.Qt.AA_DontUseNativeMenuBar))
+
+
 def judge(where):
     mw = FreeCADGui.getMainWindow()
     before = len(mw.findChildren(QtWidgets.QMenuBar))
     bar = mw.menuBar()
     titles = [a.text().replace("&", "") for a in bar.actions()]
-    check(where + ": menuBar() is visible", bar.isVisible())
-    check(where + ": and holds the menus", "File" in titles, titles)
+    if native_menu_bar():
+        check(where + ": menuBar() is the system's menu bar (macOS, native)",
+              bar.isNativeMenuBar(), "visible %s" % bar.isVisible())
+        check(where + ": and holds every menu expected", all(m in titles for m in EXPECTED),
+              titles)
+    else:
+        check(where + ": menuBar() is visible", bar.isVisible())
+        check(where + ": and holds the menus", "File" in titles, titles)
     full = bars()
     check(where + ": it is the window's menu bar", len(full) == 1 and full[0] is bar,
           [b.objectName() for b in full])

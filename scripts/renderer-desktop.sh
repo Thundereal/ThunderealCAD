@@ -16,7 +16,10 @@
 #   FC_PLATFORM  qpa platform (default wayland; set xcb to force software)
 #   FC_GALLIUM   gallium driver (default d3d12)
 #   FC_ADAPTER   MESA_D3D12_DEFAULT_ADAPTER_NAME (e.g. NVIDIA to force dGPU)
-#   FC_USER_CFG  --user-cfg file (default: a throwaway copy of the real cfg)
+#   FC_USER_CFG  --user-cfg file (default: an empty one in FC_MADE, made
+#                again at each launch; the real config is never read)
+#   FC_MADE      the run's own home, config, data and cache (default
+#                /tmp/fc-renderer-desktop)
 #   FC_LOG       log file (default: /tmp/fc-renderer-desktop.log)
 #   FC_BUILD     build tree to launch (default unchanged), e.g. an
 #                optimized tree when what is being judged is frame cost
@@ -34,10 +37,16 @@ FCBUILD="${FC_BUILD:-$REPO/build/conda-relwithdebinfo-801}"
 FCBIN="$FCBUILD/bin/FreeCAD"
 [ -x "$FCBIN" ] || { echo "no FreeCAD binary at $FCBIN (set FC_BUILD)"; exit 2; }
 
-# Throwaway user config so bgfx/effect prefs don't pollute the real one.
+# A run never uses the account's own profile (2026-12-04): FreeCAD gets a
+# made home, configuration, data and cache under FC_MADE (default
+# /tmp/fc-renderer-desktop), and the stale-lock removal is done there, not in the
+# real ~/.cache. They were the real ones: the serve ran on the account's
+# user.cfg and data folder, and both scripts deleted lock files in it.
+MADE=${FC_MADE:-/tmp/fc-renderer-desktop}
+mkdir -p "$MADE/home" "$MADE/config" "$MADE/data" "$MADE/cache"
 if [ -z "${FC_USER_CFG:-}" ]; then
-    FC_USER_CFG=/tmp/fc-throwaway-user.cfg
-    [ -f "$HOME/.config/FreeCAD/user.cfg" ] && cp -f "$HOME/.config/FreeCAD/user.cfg" "$FC_USER_CFG" 2>/dev/null
+    FC_USER_CFG=$MADE/user.cfg
+    FRESH_CFG=1
 fi
 
 # Replace only our previous instance, never serve backends on other
@@ -52,11 +61,19 @@ if [ -n "$oldpid" ]; then
     [ -n "$pgid" ] && kill -TERM -"$pgid" 2>/dev/null || kill -TERM "$oldpid" 2>/dev/null
     for _ in $(seq 10); do kill -0 "$oldpid" 2>/dev/null || break; sleep 0.5; done
 fi
-rm -f "$HOME/.cache/FreeCAD/Cache/FreeCAD_"*.lock 2>/dev/null
+rm -f "$MADE/cache/"*/Cache/*.lock 2>/dev/null
+# Emptied only now: the instance replaced above writes its config as it
+# exits.
+if [ -n "${FRESH_CFG:-}" ]; then
+    rm -f "$FC_USER_CFG"
+    echo "user config: an empty one, $FC_USER_CFG (FC_USER_CFG names another)"
+fi
 
 [ -f "$LOG" ] && mv -f "$LOG" "$LOG.1"
 
 setsid nohup env \
+  FREECAD_USER_HOME="$MADE/home" XDG_CONFIG_HOME="$MADE/config" \
+  XDG_DATA_HOME="$MADE/data" XDG_CACHE_HOME="$MADE/cache" \
   QT_QPA_PLATFORM="${FC_PLATFORM:-wayland}" \
   WAYLAND_DISPLAY=wayland-0 \
   XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" \

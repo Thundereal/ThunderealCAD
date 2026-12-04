@@ -28,6 +28,8 @@
 #
 # Usage:  scripts/renderer-serve.sh [scene.py] [serve_port]
 #   defaults: scripts/demo-water.py  8077
+# Env: FC_MADE  the serve's own home, config, data and cache (default
+#      /tmp/fc-renderer-serve-<port>)
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 SCENE=${1:-"$REPO/scripts/demo-water.py"}
@@ -40,6 +42,14 @@ FCBIN="${FC_BUILD:-$REPO/build/conda-relwithdebinfo-801}/bin/FreeCAD"
 MCP_PORT=${FC_MCP_PORT:-8765}
 EXTRA=()
 [ "$MCP_PORT" != 0 ] && EXTRA=("$REPO/scripts/mcp-console.py")
+
+# A run never uses the account's own profile (2026-12-04): FreeCAD gets a
+# made home, configuration, data and cache under FC_MADE (default
+# /tmp/fc-renderer-serve-<port>), and the stale-lock removal is done there, not in the
+# real ~/.cache. They were the real ones: the serve ran on the account's
+# user.cfg and data folder, and both scripts deleted lock files in it.
+MADE=${FC_MADE:-/tmp/fc-renderer-serve-$PORT}
+mkdir -p "$MADE/home" "$MADE/config" "$MADE/data" "$MADE/cache"
 
 # Replace only the backend that owns this port: kill its setsid process
 # group (FreeCAD + xvfb-run + its Xvfb), never other ports' backends.
@@ -58,11 +68,13 @@ if [ -n "${oldpid:-}" ]; then
         sleep 1
     fi
 fi
-rm -f "$HOME/.cache/FreeCAD/Cache/FreeCAD_"*.lock 2>/dev/null
+rm -f "$MADE/cache/"*/Cache/*.lock 2>/dev/null
 
 [ -f "$LOG" ] && mv -f "$LOG" "$LOG.1"
 
 setsid nohup env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb \
+  FREECAD_USER_HOME="$MADE/home" XDG_CONFIG_HOME="$MADE/config" \
+  XDG_DATA_HOME="$MADE/data" XDG_CACHE_HOME="$MADE/cache" \
   FC_BGFX_SERVE_SCENE="$PORT" FC_MCP_PORT="$MCP_PORT" \
   FC_BGFX_VIEWER_BUILD="${FC_BGFX_VIEWER_BUILD:-$REPO/build/wasm}" \
   bash -c 'xvfb-run -a -s "-screen 0 1280x1024x24" "$@"; s=$?;

@@ -13,7 +13,7 @@ under the GUI, on Xvfb like the gate:
 
     cd build/conda-relwithdebinfo-801
     env -u WAYLAND_DISPLAY QT_QPA_PLATFORM=xcb FREECAD_USER_HOME=/tmp/fchome \
-      FCX_PYODIDE=$HOME/.local/share/FreeCAD/Pyodide/314.0.6 \
+      FCX_PYODIDE=$PWD/share/Pyodide \
       xvfb-run -a -s "-screen 0 1280x800x24" timeout -k 5 600 \
       ~/works/sw/fcad/.conda/run.sh ./bin/FreeCAD ~/works/sw/fcad/scripts/sandbox-widgets-probe.py
 

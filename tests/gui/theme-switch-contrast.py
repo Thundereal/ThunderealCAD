@@ -29,8 +29,25 @@ theme's check box was DARKER than its dark dialog, which is the defect:
 nothing of it was lighter.
 
 Scored against the tree before the change: see the commit message.
+
+On macOS (the title bar kit's backend "mac") the window keeps the system's
+own buttons -- close, minimize, zoom -- and the custom title bar is drawn
+under them: it has no buttons of its own, so the first claim failed there
+in every theme (Mac mini, 2026-12-05). There the claim is what that backend
+owes the system's buttons, measured and not taken from the backend's name:
+the three are shown; the title bar keeps them a room (the kit's spacer at
+the head of its row) at least as wide as they are; nothing else of the
+title bar lies over them; and in what the title bar paints, the rectangle
+under them is its plain ground -- nothing drawn there. Where they are is asked of the window itself (the
+NSWindow's standardWindowButton, through the Objective-C runtime), not of
+the kit. The glyph claims are for buttons the title bar draws, so there are
+none of them on macOS. The other platforms' claims are as they were.
 """
+import ctypes
+import ctypes.util
 import os
+import platform
+import sys
 import time
 import traceback
 
@@ -106,6 +123,118 @@ def window_buttons():
             and w.isVisible()]
 
 
+class _Rect(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_double), ("y", ctypes.c_double),
+                ("w", ctypes.c_double), ("h", ctypes.c_double)]
+
+
+def system_buttons(mw):
+    """macOS: the window's own close, minimize and zoom buttons, as [(shown, QRect in
+    global coordinates)], asked of the NSWindow through the Objective-C runtime."""
+    objc = ctypes.cdll.LoadLibrary(ctypes.util.find_library("objc"))
+    objc.sel_registerName.restype = ctypes.c_void_p
+    objc.sel_registerName.argtypes = [ctypes.c_char_p]
+
+    def send(obj, sel, restype=ctypes.c_void_p, argtypes=(), *args):
+        # a struct of four doubles comes back through objc_msgSend_stret on x86_64, in
+        # registers on arm64
+        entry = ("objc_msgSend_stret" if restype is _Rect and platform.machine() == "x86_64"
+                 else "objc_msgSend")
+        fn = ctypes.CFUNCTYPE(restype, ctypes.c_void_p, ctypes.c_void_p, *argtypes)(
+            (entry, objc))
+        return fn(obj, objc.sel_registerName(sel.encode()), *args)
+
+    window = send(int(mw.winId()), "window")
+    if not window:
+        return []
+    height = QtGui.QGuiApplication.primaryScreen().geometry().height()
+    found = []
+    for kind in (0, 1, 2):  # NSWindowCloseButton, MiniaturizeButton, ZoomButton
+        button = send(window, "standardWindowButton:", ctypes.c_void_p, (ctypes.c_long,), kind)
+        if not button:
+            continue
+        shown = bool(send(button, "isHidden", ctypes.c_bool)) is False
+        bounds = send(button, "bounds", _Rect)
+        inwin = send(button, "convertRect:toView:", _Rect, (_Rect, ctypes.c_void_p), bounds, None)
+        r = send(window, "convertRectToScreen:", _Rect, (_Rect,), inwin)
+        # Cocoa's screen y runs up from the bottom of the main screen, Qt's down from its top
+        found.append((shown, QtCore.QRect(round(r.x), round(height - r.y - r.h),
+                                          round(r.w), round(r.h))))
+    return found
+
+
+def leaves(widget):
+    """The visible widgets in a widget that hold no visible widget themselves"""
+    out = []
+    for w in widget.findChildren(QtWidgets.QWidget):
+        if not w.isVisible() or w.width() <= 0 or w.height() <= 0:
+            continue
+        if any(c.isVisible() for c in w.findChildren(QtWidgets.QWidget)):
+            continue
+        out.append(w)
+    return out
+
+
+def title_bar_widget(mw):
+    for w in mw.findChildren(QtWidgets.QWidget):
+        if w.metaObject().className() == "TitleBarWidget" and w.isVisible():
+            return w
+    return None
+
+
+def look_mac(tag, mw):
+    """The backend "mac": the system's buttons are the window's (the header)"""
+    found = system_buttons(mw)
+    shown = [r for ok, r in found if ok]
+    if not check("%s: the window's own buttons are shown (macOS)" % tag,
+                 len(found) == 3 and len(shown) == 3,
+                 [(ok, (r.x(), r.y(), r.width(), r.height())) for ok, r in found]):
+        return
+    corner = shown[0]
+    for r in shown[1:]:
+        corner = corner.united(r)
+    bar = title_bar_widget(mw)
+    if not check("%s: there is a custom title bar under them" % tag, bar is not None):
+        return
+    local = QtCore.QRect(bar.mapFromGlobal(corner.topLeft()), corner.size())
+    # The room: the kit keeps the first place of the bar's row for the system's buttons, a
+    # plain widget as wide as it is told they are (TitleBarWidget's native controls spacer).
+    # Measured against where the window has them.
+    first = bar.layout().itemAt(0) if bar.layout() is not None else None
+    spacer = first.widget() if first is not None else None
+    room = (QtCore.QRect(spacer.mapTo(bar, QtCore.QPoint(0, 0)), spacer.size())
+            if spacer is not None and spacer.isVisible() else QtCore.QRect())
+    check("%s: the custom title bar keeps the window's own buttons a room as wide as they "
+          "are" % tag, room.left() <= local.left() and room.right() >= local.right(),
+          "room x %d..%d, buttons x %d..%d" % (room.left(), room.right(), local.left(),
+                                               local.right()))
+    over = []
+    for w in leaves(bar):
+        if w is spacer:
+            continue
+        g = QtCore.QRect(w.mapTo(bar, QtCore.QPoint(0, 0)), w.size())
+        if g.intersects(local):
+            over.append("%s %s %s" % (w.metaObject().className(), w.objectName(),
+                                      [g.x(), g.y(), g.width(), g.height()]))
+    check("%s: and nothing else of it lies over them" % tag,
+          not over, over or "nothing over %s" % [local.x(), local.y(), local.width(),
+                                                 local.height()])
+    under = local.intersected(bar.rect())
+    if not check("%s: the buttons are on the title bar" % tag, under.height() >= 8,
+                 [under.x(), under.y(), under.width(), under.height()]):
+        return
+    whole = grab(bar, tag + "-title-bar", None)
+    dpr = whole.devicePixelRatio()  # a grab is in device pixels
+    image = whole.copy(QtCore.QRect(round(under.x() * dpr), round(under.y() * dpr),
+                                    round(under.width() * dpr), round(under.height() * dpr)))
+    values = [lightness(image.pixel(x, y))
+              for y in range(image.height()) for x in range(image.width())]
+    spread = max(values) - min(values)
+    check("%s: the title bar paints nothing under them, only its ground" % tag,
+          spread <= 12, "lightness %d to %d under %s" % (
+              min(values), max(values), [under.x(), under.y(), under.width(), under.height()]))
+
+
 def report_edit():
     for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTextEdit):
         if "ReportOutput" in w.metaObject().className():
@@ -116,11 +245,15 @@ def report_edit():
 def look(tag, theme, dialog, sheet_view):
     mw = FreeCADGui.getMainWindow()
     buttons = window_buttons()
-    # the Linux backend has the buttons the desktop asks for (gsettings,
-    # kwinrc): a stock GNOME has the one that closes, and they have no name
-    least = 1 if mw.property("backend") == "linux" else 3
-    check("%s: the custom title bar has its window buttons" % tag, len(buttons) >= least,
-          len(buttons))
+    if sys.platform == "darwin" and mw.property("backend") == "mac":
+        # the system's buttons, not the title bar's (the header)
+        look_mac(tag, mw)
+    else:
+        # the Linux backend has the buttons the desktop asks for (gsettings,
+        # kwinrc): a stock GNOME has the one that closes, and they have no name
+        least = 1 if mw.property("backend") == "linux" else 3
+        check("%s: the custom title bar has its window buttons" % tag, len(buttons) >= least,
+              len(buttons))
     for i, b in enumerate(buttons):
         name = b.objectName() or "button %d" % i
         ok, detail = drawn(grab(b, "%s-%s" % (tag, name), mw))

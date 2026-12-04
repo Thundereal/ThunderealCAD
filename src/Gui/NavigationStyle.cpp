@@ -35,9 +35,11 @@
 # include <QApplication>
 # include <QByteArray>
 # include <QCursor>
+# include <QGuiApplication>
 # include <QMenu>
 #endif
 
+#include <QStyleHints>
 #include <Inventor/sensors/SoTimerSensor.h>
 
 #include <Base/Tools.h>
@@ -1688,8 +1690,22 @@ SbBool NavigationStyle::processClickEvent(const SoMouseButtonEvent * const event
         double tmp = std::chrono::duration<double>(now - mouseDownSteadyTime).count();
         mouseDownSteadyTime = now;
         float dci = (float)QApplication::doubleClickInterval()/1000.0f;
+        // And near the last press, as Qt itself asks of a double click
+        // (QStyleHints::mouseDoubleClickDistance, in logical pixels; the
+        // event's position is in device pixels, Quarter's Mouse.cpp). By the
+        // time alone, a press anywhere within the interval was held until its
+        // release and the drag it started never began: under a long interval
+        // (1400 ms on an Intel Mac's session) every drag begun within it of
+        // the last click did nothing
+        const SbVec2s pos = event->getPosition();
+        const SbVec2s last = mouseDownSteadyPos;
+        mouseDownSteadyPos = pos;
+        const double dx = double(pos[0]) - double(last[0]);
+        const double dy = double(pos[1]) - double(last[1]);
+        const double ratio = viewer ? viewer->devicePixelRatio() : 1.0;
+        const double near = QGuiApplication::styleHints()->mouseDoubleClickDistance() * ratio;
         // a double-click?
-        if (tmp < dci) {
+        if (tmp < dci && dx * dx + dy * dy <= near * near) {
             mouseDownConsumedEvent = *event;
             mouseDownConsumedEvent.setTime(event->getTime());
             processed = true;

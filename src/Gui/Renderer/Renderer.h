@@ -251,6 +251,15 @@ struct Material {
     /// viewer that picks for itself reads it -- a finger on a dress-up's
     /// see-through preview orbits, as a mouse press there goes past it.
     bool unpickable = false;
+    /// How a remote viewer that picks for itself takes this draw
+    /// (SceneDump v91); no backend draws either bit differently.
+    /// PickThrough: a datum's copy drawn through what is in front of it,
+    /// under an SoFCPathAnnotation with pickThrough, which the desktop
+    /// picks through a face (SoFCRenderCacheManager::doThroughPick).
+    /// PickPointMark: a datum point's mark (SoFCDatumPointMark), a sphere
+    /// the desktop picks as a vertex at its centre within the pick radius.
+    enum PickBits : uint8_t { PickThrough = 1, PickPointMark = 2 };
+    uint8_t pick = 0;
     bool polygonoffset = false;  ///< glPolygonOffset on filled triangles
     /// SoDrawStyleElement::Style as the render cache captured it. The GL
     /// renderer hands LINES/POINTS to glPolygonMode; no modern API has

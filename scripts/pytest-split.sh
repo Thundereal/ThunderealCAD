@@ -28,8 +28,13 @@
 #
 # env RUN: the wrapper that puts a command in the build's environment
 # (default ~/works/sw/fcad/.conda/run.sh when it exists, else none).
+# env FCX_PYODIDE_USER: a made folder holding the sandbox's runtime, used by
+# every module; else FCX_PYODIDE or the build's share/Pyodide, each module's
+# user folder in its own home; else none. Never the account's own data
+# folder: a variable naming it stops the run.
 #
-# Exit status 0 when every module ran and reported OK.
+# Exit status 0 when every module ran and reported OK and nothing in the
+# account's own data folders changed during the run.
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 BUILD=$REPO/build/conda-relwithdebinfo-801
@@ -47,14 +52,15 @@ while [ $# -gt 0 ]; do
         --cap) CAP=$2; shift 2 ;;
         --timeout) TIMEOUT=$2; shift 2 ;;
         --one) ONE=$2; shift 2 ;;  # internal: run this one module
-        -h|--help) sed -n '2,33p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
         -*) echo "unknown option $1" >&2; exit 2 ;;
         *) MODULES+=("$1"); shift ;;
     esac
 done
 if [ -z "${RUN+x}" ]; then
     RUN=
-    [ -x "$HOME/works/sw/fcad/.conda/run.sh" ] && RUN=$HOME/works/sw/fcad/.conda/run.sh
+    # ${HOME:-}: a caller may run it with no HOME at all (env -i)
+    [ -x "${HOME:-}/works/sw/fcad/.conda/run.sh" ] && RUN=${HOME:-}/works/sw/fcad/.conda/run.sh
 fi
 CMD=$BUILD/bin/FreeCADCmd
 [ -x "$CMD" ] || { echo "no FreeCADCmd in $BUILD/bin" >&2; exit 2; }
@@ -79,14 +85,75 @@ in_pty() {  # in_pty <log> <command line>
     fi
 }
 
+# The rule: a run never uses the account's own data folder -- not to read,
+# not to write -- on any platform (2026-12-04). Every module had its home's
+# Pyodide linked to the real one there (~/.local/share/Thundereal/Pyodide,
+# ~/Library/Application Support/Thundereal/Pyodide) whenever that existed,
+# and a test that installed a package or moved the runtime's `current`
+# marker wrote into the user's profile through the link. The sandbox's
+# runtime is now, in this order: the folder the caller named in
+# FCX_PYODIDE_USER; else the runtime the build carries (<build>/share/
+# Pyodide, the one the GUI tests boot) as FCX_PYODIDE, each module's user
+# folder in its own home; else none, and the sandbox's tests skip on their
+# own reason. The real folders are named below only so that a run can
+# refuse them and say afterwards whether anything in them changed.
+# The account's home, by HOME and, with none given (env -i), as the shell
+# finds it for a bare ~ (the password database); each also canonical.
+ACCOUNT=~
+HOMES=()
+for h in "${HOME:-}" "$ACCOUNT"; do
+    [ -n "$h" ] || continue
+    HOMES+=("$h")
+    c=$(cd "$h" 2>/dev/null && pwd -P) && [ -n "$c" ] && HOMES+=("$c")
+done
+REAL=()
+real_base() {  # real_base <data dir>: the account's data folders under it, once each
+    local d r
+    for d in "$1/Thundereal" "$1/FreeCAD"; do
+        for r in "${REAL[@]+"${REAL[@]}"}"; do
+            [ "$r" = "$d" ] && continue 2
+        done
+        REAL+=("$d")
+    done
+}
+if [ -n "$MAC" ]; then
+    for h in "${HOMES[@]+"${HOMES[@]}"}"; do
+        real_base "$h/Library/Application Support"
+    done
+else
+    [ -n "${XDG_DATA_HOME:-}" ] && real_base "$XDG_DATA_HOME"
+    for h in "${HOMES[@]+"${HOMES[@]}"}"; do
+        real_base "$h/.local/share"
+    done
+fi
+under_real() {  # under_real <path>: true when the path is in one of them
+    local p=$1 c=$1 r
+    [ -d "$p" ] && c=$(cd "$p" && pwd -P)
+    for r in "${REAL[@]+"${REAL[@]}"}"; do
+        case "$p/" in "$r"/*) return 0 ;; esac
+        case "$c/" in "$r"/*) return 0 ;; esac
+    done
+    return 1
+}
+refuse_real() {  # refuse_real <who>: stop if a sandbox variable names a real folder
+    local v val
+    for v in FCX_PYODIDE FCX_PYODIDE_USER FCX_PYODIDE_PACKAGES; do
+        val=${!v:-}
+        if [ -n "$val" ] && under_real "$val"; then
+            echo "$1: $v=$val is in the account's own data folder; a test run never uses it" >&2
+            exit 2
+        fi
+    done
+}
+
 if [ -n "$ONE" ]; then
     m=$ONE
     mkdir -p "$OUT/home/$m" "$OUT/tmp/$m"
-    # The expression sandbox's guest lives in the profile; without it its
-    # tests skip ("no sandbox guest in this build").
-    guest=${XDG_DATA_HOME:-$HOME/.local/share}/Thundereal/Pyodide
-    [ -n "$MAC" ] && guest="$HOME/Library/Application Support/Thundereal/Pyodide"
-    [ -e "$OUT/home/$m/Pyodide" ] || { [ -e "$guest" ] && ln -s "$guest" "$OUT/home/$m/Pyodide"; }
+    # The sandbox's runtime as the run chose it (see REAL above): with the
+    # build's, this module's user folder -- its packages, the `current`
+    # marker -- is in its own home.
+    [ "${PYTEST_SPLIT_SANDBOX:-}" = build ] && export FCX_PYODIDE_USER="$OUT/home/$m/Pyodide"
+    refuse_real "pytest-split ($m)"
     limit=
     cap=$CAP
     # TestAssemblyWorkbench runs uncapped: its flexible-body reductions
@@ -120,6 +187,31 @@ mkdir -p "$OUT/home/_list"
 # sends the run's data or temporary files wherever it names, a user's real
 # profile among the places (2026-11-30). Unset, both follow the home.
 unset FREECAD_USER_DATA FREECAD_USER_TEMP
+# The sandbox's runtime, once for the run (the rule is at REAL above)
+refuse_real "pytest-split"
+if [ -n "${FCX_PYODIDE_USER:-}" ] && [ -d "$FCX_PYODIDE_USER" ]; then
+    PYTEST_SPLIT_SANDBOX=named
+    echo "sandbox runtime: FCX_PYODIDE_USER=$FCX_PYODIDE_USER, as named"
+else
+    [ -n "${FCX_PYODIDE_USER:-}" ] && echo "FCX_PYODIDE_USER=$FCX_PYODIDE_USER is no folder: not used"
+    unset FCX_PYODIDE_USER
+    if [ -n "${FCX_PYODIDE:-}" ] && [ -d "$FCX_PYODIDE" ]; then
+        PYTEST_SPLIT_SANDBOX=build
+        echo "sandbox runtime: FCX_PYODIDE=$FCX_PYODIDE, as named; each module's user folder in its own home"
+    elif [ -d "$BUILD/share/Pyodide" ]; then
+        export FCX_PYODIDE="$BUILD/share/Pyodide"
+        PYTEST_SPLIT_SANDBOX=build
+        echo "sandbox runtime: the build's, FCX_PYODIDE=$FCX_PYODIDE; each module's user folder in its own home"
+    else
+        unset FCX_PYODIDE
+        PYTEST_SPLIT_SANDBOX=none
+        echo "sandbox runtime: none (no FCX_PYODIDE_USER, no $BUILD/share/Pyodide); the sandbox's tests skip on their own reason"
+    fi
+fi
+export PYTEST_SPLIT_SANDBOX
+# Afterwards: did anything in the account's data folders change during the
+# run? Asked of the file times only, against this mark.
+: > "$OUT/.started"
 : > "$OUT/summary.txt"
 if [ ${#MODULES[@]} -eq 0 ]; then
     # asked of FreeCADCmd through a file: a script's stdout does not reach us
@@ -143,4 +235,15 @@ total=$(awk '{for (i = 1; i <= NF; i++) if ($i == "Ran") n += $(i + 1)} END {pri
 modules=$(grep -c . "$OUT/modules.txt")
 ok=$(grep -c ' OK' "$OUT/summary.txt")
 echo "$total tests in $modules modules, $ok OK; logs in $OUT"
-[ "$ok" -eq "$modules" ]
+touched=0
+for r in "${REAL[@]+"${REAL[@]}"}"; do
+    [ -d "$r" ] || continue
+    changed=$(find "$r" -newer "$OUT/.started" 2>/dev/null | head -5)
+    if [ -n "$changed" ]; then
+        touched=1
+        echo "THE ACCOUNT'S DATA FOLDER CHANGED DURING THE RUN (this run or anything else): $r" >&2
+        echo "$changed" | sed 's/^/  /' >&2
+    fi
+done
+[ "$touched" = 0 ] && echo "the account's data folders: nothing in them changed during the run"
+[ "$ok" -eq "$modules" ] && [ "$touched" = 0 ]

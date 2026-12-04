@@ -27,6 +27,8 @@ point, and the origin's X axis. Claims:
   - a datum point of Part made while both views are open: picked through
     the face in the new view first, then in the first;
   - deleted: the face is picked on its place in both;
+  - a datum point made hidden, the pointer in the new view on its place (the
+    face), then shown: picked through the face in the new view first;
   - the body shown a second time through a link: the body's own datum point
     is picked in both views still, and again when the link is deleted (the
     point behind the LINKED box's face is not picked through it, before as
@@ -309,6 +311,29 @@ def grouped():
     pump(80)
 
 
+def hidden_when_looked_for():
+    """A datum hidden while the new view first has to look for it, then
+    shown: the new view picks it. (Showing it tells the views nothing new;
+    the path has to be there from the look.)"""
+    d = doc()
+    at = V(-35, 30, 28)
+    p = d.addObject("Part::DatumPoint", "Shy")
+    p.Placement.Base = at
+    p.ViewObject.Visibility = False
+    d.recompute()
+    pump(80)
+    claim("a datum point made hidden: the box's face is picked on its place in the new view",
+          S["new"], at)
+    p.ViewObject.Visibility = True
+    pump(80)
+    claim("shown: it is picked through the face in the new view, the pointer there first",
+          S["new"], at, "Shy")
+    claim("and in the first view", S["old"], at, "Shy")
+    d.removeObject("Shy")
+    d.recompute()
+    pump(80)
+
+
 def per_view():
     point = doc().getObject("Point")
     try:
@@ -377,7 +402,7 @@ def finish():
     QtCore.QTimer.singleShot(300, mw().close)
 
 
-STEPS = [start, opened, made_later, linked, grouped, per_view, other_document]
+STEPS = [start, opened, made_later, hidden_when_looked_for, linked, grouped, per_view, other_document]
 
 
 def advance():

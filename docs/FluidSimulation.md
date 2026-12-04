@@ -5324,3 +5324,119 @@ Not tried yet: eddies modelled; through time (`chtMultiRegionFoam`);
 warm fluid rising with it; a solid of a real metal's conductivity
 against a closed form with a flow (the slab above is the only one);
 two solids touching.
+
+### 14.55 Heat through a solid part, step 1: a steady flow in layers (2026-12-04)
+
+F3's second half begins: a wall of the study that conducts heat, the
+fluid's temperature at the faces it touches found with the part's.
+
+- **The study.** `Fluid::SolidPart` (`FluidPlayback.addSolidPart(study,
+  part, conductivity)`, the command Solid Part): one of the study's
+  walls, and its `Conductivity` (50 W/(m K) as made, about a steel's).
+  A `HeatedWall` of the same part is then of the part's faces the fluid
+  does not touch -- held at a temperature, or giving the part its heat
+  flux -- and its `Heat` in the results is the heat into the part. The
+  part's other faces let no heat through.
+- **The model.** `Solver::Solid`: the part's faces, closed, cut where
+  the fluid's space ends on them (`BRepAlgoAPI_Splitter`), each piece
+  marked as the fluid's (-1), a heated wall's, or one that lets no heat
+  through; its conductivity. The domain's triangles on the part are a
+  patch of their own (`solidPatch`, after the heated walls'). Both are
+  of the signature. `buildModel()` has `Solids` (the object, the
+  conductivity, the area the fluid touches, the volume) and `Solid` on
+  a heated wall that is of one.
+- **The case** (`chtMultiRegionSimpleFoam`, as tried in sec 14.54). The
+  background mesh covers the fluid's space and the parts. The faces
+  the fluid touches a part by are a face zone of the mesher with a
+  cell zone found from a point in the part (`cellZoneInside
+  insidePoint`, the point found as the fluid's own is, in a background
+  cell wholly in the part); the part's other faces are walls of the
+  mesh, `solid<r>Out` and the heated walls' `heated<k>`. Then
+  `topoSet` names the rest of the cells the zone `fluid`,
+  `splitMeshRegions -cellZones -overwrite` makes a region of each, and
+  on several processes `decomposePar -allRegions`. The case written
+  for the fluid as before becomes the region `fluid`'s: its fields in
+  `0/fluid`, its function objects given `region fluid`; each part has
+  `constant/solid<r>/thermophysicalProperties`, its schemes and
+  solvers, `0/solid<r>/T` and a `p` the solver reads and does nothing
+  with. At the faces between, `fluid_to_solid<r>` and
+  `solid<r>_to_fluid`, the coupled condition of sec 14.54.
+- **The fluid of a density of 1.** The solver's fluid is given a
+  density of 1, the kinematic viscosity as its viscosity and the heat a
+  volume (density by specific heat) as its heat, with its own Prandtl
+  number. The pressure it solves is then the one over the density that
+  every other case of the backend has, measured from 0, and the heat
+  across a face is in watts as it stands. Measured on the slab of sec
+  14.54 against the fluid's true density: the same temperatures and
+  the same pressure drop to every figure written.
+- **The run is ended by the backend.** This solver does not stop by
+  its residuals: with `residualControl` in both regions it ran all its
+  1500 steps, the residuals under 1e-10 from long before (measured).
+  So the stop file of sec 14.26 is in every such case, and the backend
+  puts it there at the first step whose residuals -- the velocity's,
+  the pressure's, and the fluid's heat's, which the solver calls h --
+  are all under their marks (1e-7, 1e-6, 1e-7). The part's own
+  residual is not looked at.
+- **Where the tables are.** With regions the solver writes a function
+  object's table in `postProcessing/fluid/<name>`, the values at points
+  in `postProcessing/<name>/fluid`, the cells' own values in
+  `postProcessing/inside/fluid`, and the faces' as before; a part's
+  heated wall's in `postProcessing/solid<r>/heated<k>H`. The check of
+  the volume the cells fill (sec 14.50) counts the parts'.
+- **Refused, by name**: through time; with the eddies modelled or the
+  warmth changing the fluid's weight; with a moving wall or a turning
+  region; with a force or a torque asked; with no inlet, or cells of
+  two sizes (a free stream); a part with no conductivity; the same
+  part twice; a part that is no wall of the study; two solid parts
+  that touch; a part the fluid touches nothing of; a study that does
+  not follow heat.
+
+Measured.
+
+A liquid flowing under a slab (`FluidTests/SolidPart.py`): a channel
+200 mm long, the liquid 10 mm high over a floor held at 320 K, a slab
+10 mm thick of 10 W/(m K) on it with its top held at 300 K; the liquid
+of sec 14.27 (40 W/(m K), a Prandtl number of 1) at 5 mm/s, sliding
+along the sides; 0.5 mm cells. Where the temperature has its shape the
+heat goes straight across, 400 K/m in the liquid. 36 s.
+
+| 150 mm in, above the floor | closed form | measured |
+|---|---|---|
+| 2.5 mm | 319 K | 319.016 K |
+| 5 mm | 318 K | 318.002 K (318.009 K at 190 mm) |
+| 7.5 mm | 317 K | 316.990 K |
+
+The liquid leaves at 318.0001 K. The floor gives 11.79 W and the
+slab's top takes 4.24 W, where a slab with the temperature's shape all
+along would take 4.8 W.
+
+The heated pipe of sec 14.27 with its tube a solid part of
+4000 W/(m K), the tube's outer face held at 310 K, against the same
+pipe with the tube's inner face held (the solver of sec 14.27); the
+run ended itself at step 768, 82 s:
+
+| | inner face held | the tube conducting |
+|---|---|---|
+| heat | 307.368 W into the liquid | 307.456 W into the tube |
+| the liquid leaves at | 309.597 K | 309.591 K |
+| at the four places on the axis | 307.646, 308.244, 308.690, 309.022 K | 307.629, 308.229, 308.677, 309.012 K |
+
+The heat into the tube over what the liquid leaves with, by its flow
+and its warming, is 1.020 on this pipe; whether the 2% leaves through
+the inlet by conduction (the liquid comes in at a held 300 K, the wall
+beside it at 310 K) was not looked into, nor what the same ratio is
+with the inner face held.
+
+Not done in this step: the part's temperature read back and shown (the
+view and the cut show the fluid only); the heat a part gives the fluid
+as a number of the results (the solver's table is written,
+`solid<r>H`, and not read); a part's density and specific heat, which
+count through time only; a contact resistance; the panel says nothing
+of solid parts; a part's conductivity from its material.
+
+Tests: `OpenFoamCase.heatThroughASolidPart` (the case's files and
+steps, what is refused); `TestStudy.TestHeat.test_a_solid_part_the_heat_goes_through`
+(the model, what the study refuses); `TestOpenFoamSolidPart` (the slab
+against its closed form to 0.03 K, the pipe against the held face to
+0.3%, the refusals at the case; 120 s). All new: there was no such
+study before. After: Fluid_tests_run 91, TestHeat 4, the three pass.

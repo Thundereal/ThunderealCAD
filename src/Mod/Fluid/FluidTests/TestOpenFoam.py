@@ -19,6 +19,7 @@ from FluidTests.HeatedPipe import HeatedPipe, TurbulentHeatedPipe
 from FluidTests.HeatedSquare import HeatedSquare
 from FluidTests.Pipe import Pipe
 from FluidTests.Shedding import Shedding
+from FluidTests.SolidPart import SolidPart
 from FluidTests.Step import Step
 from FluidTests.StillWater import StillWater
 
@@ -54,6 +55,10 @@ class TestOpenFoamTurbulentHeatedPipe(TurbulentHeatedPipe, unittest.TestCase):
 
 
 class TestOpenFoamHeatedSquare(HeatedSquare, unittest.TestCase):
+    BACKEND = "OpenFOAM"
+
+
+class TestOpenFoamSolidPart(SolidPart, unittest.TestCase):
     BACKEND = "OpenFOAM"
 
 

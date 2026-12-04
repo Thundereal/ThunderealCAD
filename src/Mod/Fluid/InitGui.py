@@ -30,6 +30,7 @@ class FluidWorkbench(Workbench):
             "Fluid_AddFreeStream",
             "Fluid_AddSlide",
             "Fluid_AddHeatedWall",
+            "Fluid_AddSolidPart",
             "Fluid_AddMonitor",
             "Fluid_AddPressureMonitor",
             "Fluid_AddTemperatureMonitor",

@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <regex>
 #include <sstream>
 
 #include "OpenFoamCase.h"
@@ -293,6 +294,16 @@ constexpr const char* timeSolution =
 
 constexpr const char* slideName = "slide";
 
+// The temperature at a face the fluid and a solid part share: each side's
+// is found with the other's, the heat leaving one entering the other
+// (sec 14.55).
+std::string coupledHeat(const char* side, double start)
+{
+    return std::string(" { type compressible::turbulentTemperatureCoupledBaffleMixed; "
+                       "Tnbr T; kappaMethod ")
+        + side + "; value uniform " + num(start) + "; }\n";
+}
+
 // With the eddies modelled (sec 14.6): k and omega carried upwind, the
 // distance to the wall their model asks for; the stop (residualMarks) is
 // one the turbulent pipes had long settled by.
@@ -342,6 +353,52 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     if (unsteady && (model.timeEnd <= 0.0 || model.outputInterval <= 0.0)) {
         why = "the end time and the time between frames must be positive";
         return false;
+    }
+    // Heat through solid parts (sec 14.55): what is run with it so far
+    const bool conjugate = !model.solids.empty();
+    if (conjugate) {
+        const std::string& first = model.solids.front().source;
+        if (unsteady) {
+            why = "heat through a solid part is run as a steady flow only so far: " + first;
+        }
+        else if (!model.heat) {
+            why = "a solid part conducts heat only in a study that follows the fluid's heat: "
+                + first;
+        }
+        else if (model.turbulence != Turbulence::Laminar || model.buoyancy) {
+            why = "heat through a solid part is not run yet with the flow's eddies modelled, "
+                  "nor with the fluid's warmth changing its weight: "
+                + first;
+        }
+        else if (!model.movingWalls.empty() || !model.turningRegions.empty()) {
+            why = "heat through a solid part is not run yet with a moving wall or a turning "
+                  "region: "
+                + first;
+        }
+        else if (!forcedWalls(model).empty()) {
+            why = "heat through a solid part is not run yet with a force or a torque asked "
+                  "on a part: "
+                + first;
+        }
+        else if (model.inlets.empty() || model.farResolution > model.resolution) {
+            why = "heat through a solid part is run with an inlet and cells of one size so "
+                  "far: "
+                + first;
+        }
+        for (const auto& solid : model.solids) {
+            if (why.empty() && !(solid.conductivity > 0.0)) {
+                why = "a solid part's conductivity must be positive: " + solid.source;
+            }
+        }
+        if (!why.empty()) {
+            return false;
+        }
+    }
+    for (const auto& wall : model.heatedWalls) {
+        if (wall.solid >= static_cast<int>(model.solids.size())) {
+            why = "a heated wall is of a solid part the study has not: " + wall.source;
+            return false;
+        }
     }
     // What sets the fluid moving: an inlet, or a wall that moves along
     // itself; what comes in has to have a way out
@@ -557,6 +614,15 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
             return false;
         }
     }
+    // the cells are the fluid's and the solid parts' together
+    for (const auto& solid : model.solids) {
+        for (const auto& point : solid.surface.points) {
+            for (std::size_t i = 0; i < 3; ++i) {
+                low[i] = std::min(low[i], point[i]);
+                high[i] = std::max(high[i], point[i]);
+            }
+        }
+    }
     // The background mesh: the fluid's box in whole cells, as near the
     // resolution as fit it, and a little over a cell and a half about it.
     // No face of the fluid lies on its side, and the cells the box's own
@@ -593,35 +659,47 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     around.space.open = {};
     // Where the mesh is: a point of the fluid off every cell's face and
     // centre, and still inside
-    bool found = false;
-    const auto points = sampled(model.domain, base);
-    for (std::size_t k = 0; k < points.size() && !found; ++k) {
-        const Vec3& p = points[(points.size() / 2 + k) % points.size()];
-        // in a cell of the background mesh that is the fluid's all round
-        // its centre: the mesher keeps what it reaches from here, and from
-        // a cell a wall cuts through it may reach nothing
-        Vec3 centre {};
-        Vec3 size {};
-        for (std::size_t i = 0; i < 3; ++i) {
-            size[i] = (around.space.max[i] - around.space.min[i])
-                / static_cast<double>(made.cells[i]);
-            centre[i] = around.space.min[i]
-                + (std::floor((p[i] - around.space.min[i]) / size[i]) + 0.5) * size[i];
-        }
-        bool clear = inside(model.domain, centre);
-        for (std::size_t i = 0; i < 3 && clear; ++i) {
-            for (double way : {-0.45, 0.45}) {
-                Vec3 beside = centre;
-                beside[i] += way * size[i];
-                clear = clear && inside(model.domain, beside);
+    // (and so a point of each solid part, for its cells to be found from)
+    const auto clearOf = [&](const Surface& closed, Vec3& at) {
+        const auto points = sampled(closed, base);
+        for (std::size_t k = 0; k < points.size(); ++k) {
+            const Vec3& p = points[(points.size() / 2 + k) % points.size()];
+            // in a cell of the background mesh that is the fluid's all
+            // round its centre: the mesher keeps what it reaches from
+            // here, and from a cell a wall cuts through it may reach
+            // nothing
+            Vec3 centre {};
+            Vec3 size {};
+            for (std::size_t i = 0; i < 3; ++i) {
+                size[i] = (around.space.max[i] - around.space.min[i])
+                    / static_cast<double>(made.cells[i]);
+                centre[i] = around.space.min[i]
+                    + (std::floor((p[i] - around.space.min[i]) / size[i]) + 0.5) * size[i];
+            }
+            bool clear = inside(closed, centre);
+            for (std::size_t i = 0; i < 3 && clear; ++i) {
+                for (double way : {-0.45, 0.45}) {
+                    Vec3 beside = centre;
+                    beside[i] += way * size[i];
+                    clear = clear && inside(closed, beside);
+                }
+            }
+            const Vec3 moved {centre[0] + 0.137 * size[0],
+                              centre[1] + 0.151 * size[1],
+                              centre[2] + 0.173 * size[2]};
+            if (clear && inside(closed, moved)) {
+                at = moved;
+                return true;
             }
         }
-        const Vec3 moved {centre[0] + 0.137 * size[0],
-                          centre[1] + 0.151 * size[1],
-                          centre[2] + 0.173 * size[2]};
-        if (clear && inside(model.domain, moved)) {
-            made.inside = moved;
-            found = true;
+        return false;
+    };
+    const bool found = clearOf(model.domain, made.inside);
+    std::vector<Vec3> within(model.solids.size());
+    for (std::size_t r = 0; r < model.solids.size(); ++r) {
+        if (!clearOf(model.solids[r].surface, within[r])) {
+            why = "the solid part holds no cell at this resolution: " + model.solids[r].source;
+            return false;
         }
     }
     if (!found) {
@@ -655,6 +733,9 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         bool wall = false;
         const MovingWall* moving = nullptr;
         const HeatedWall* heated = nullptr;
+        // the faces of a solid part the fluid touches: no patch of the
+        // mesher's but a zone's faces, the part's cells behind them
+        const Solid* solid = nullptr;
     };
     std::vector<Patch> patches {{"wall", 0, true}};
     for (std::size_t k = 0; k < openings; ++k) {
@@ -688,8 +769,16 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     }
     // and each heated one
     for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
+        if (model.heatedWalls[k].solid >= 0) {
+            continue;  // a face of a solid part the fluid does not touch
+        }
         patches.push_back({"heated" + std::to_string(k), heatedPatch(model, k), true, nullptr,
                            &model.heatedWalls[k]});
+    }
+    // and the faces of each solid part the fluid touches
+    for (std::size_t r = 0; r < model.solids.size(); ++r) {
+        patches.push_back({solidName(r), solidPatch(model, r), true, nullptr, nullptr,
+                           &model.solids[r]});
     }
     auto& files = made.files;
     files["system/blockMeshDict"] = blockMeshDict(around, made.cells);
@@ -698,7 +787,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     snappy << "castellatedMesh true;\nsnap true;\naddLayers "
            << (layers.count > 0 ? "true" : "false") << ";\ngeometry\n{\n";
     const std::vector<double> areas = patchAreas(
-        model.domain, static_cast<std::size_t>(heatedPatch(model, model.heatedWalls.size())));
+        model.domain, static_cast<std::size_t>(solidPatch(model, model.solids.size())));
     // What each force is summed over: the wall's own patch, and the moving
     // faces that are of the wall, which have patches of their own. A wall
     // the fluid touches by its moving faces alone has no patch of its own.
@@ -735,7 +824,8 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
     for (const auto& patch : patches) {
         const std::string& name = patch.name;
         const Surface piece = patchOf(model.domain, patch.of);
-        const bool ofForce = patch.wall && !patch.moving && !patch.heated && patch.of != 0;
+        const bool ofForce =
+            patch.wall && !patch.moving && !patch.heated && !patch.solid && patch.of != 0;
         if (patch.heated && !patch.moving) {
             auto& over = made.heatedOver[static_cast<std::size_t>(
                 patch.of - heatedPatch(model, 0))];
@@ -764,6 +854,10 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                     + patch.heated->source;
                 return false;
             }
+            if (piece.triangles.empty() && patch.solid) {
+                why = "the fluid touches nothing of the solid part: " + patch.solid->source;
+                return false;
+            }
             if (piece.triangles.empty() && patch.of != 0) {
                 for (const auto& monitor : model.monitors) {
                     if (ofAWall(monitor.kind)
@@ -781,6 +875,36 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         snappy << "    " << name << " { type triSurfaceMesh; file \"" << name << ".stl\"; }\n";
     }
     patches = kept;
+    // A solid part's other faces are the mesh's own walls: those of a
+    // heated wall a patch each, the rest one that lets no heat through
+    struct Outside
+    {
+        std::string name;
+        std::size_t solid = 0;
+        const HeatedWall* heated = nullptr;
+    };
+    std::vector<Outside> outsides;
+    for (std::size_t r = 0; r < model.solids.size(); ++r) {
+        const Surface& faces = model.solids[r].surface;
+        for (std::size_t k = 0; k <= model.heatedWalls.size(); ++k) {
+            const Surface piece = patchOf(faces, static_cast<int>(k));
+            if (k > 0 && model.heatedWalls[k - 1].solid == static_cast<int>(r)
+                && piece.triangles.empty()) {
+                why = "the solid part has nothing of the heated wall's faces: "
+                    + model.heatedWalls[k - 1].source;
+                return false;
+            }
+            if (piece.triangles.empty()) {
+                continue;
+            }
+            const std::string name =
+                k == 0 ? solidName(r) + "Out" : "heated" + std::to_string(k - 1);
+            outsides.push_back({name, r, k == 0 ? nullptr : &model.heatedWalls[k - 1]});
+            files["constant/triSurface/" + name + ".stl"] = stlOf(piece, name);
+            snappy << "    " << name << " { type triSurfaceMesh; file \"" << name
+                   << ".stl\"; }\n";
+        }
+    }
     // the boxes the cells are finer in: so many of the walls' levels as
     // bring the far cells down to theirs
     std::ostringstream regions;
@@ -815,8 +939,22 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
               "    refinementSurfaces\n    {\n";
     for (const auto& patch : patches) {
         const int level = patch.wall ? levels : 0;
+        if (patch.solid) {
+            // the part's cells are those reached from a point in it
+            // without crossing these faces or the mesh's walls
+            snappy << "        " << patch.name << " { level (" << level << " " << level
+                   << "); faceZone " << patch.name << "; cellZone " << patch.name
+                   << "; cellZoneInside insidePoint; insidePoint "
+                   << vec(within[static_cast<std::size_t>(patch.solid - model.solids.data())])
+                   << "; }\n";
+            continue;
+        }
         snappy << "        " << patch.name << " { level (" << level << " " << level
                << "); patchInfo { type " << (patch.wall ? "wall" : "patch") << "; } }\n";
+    }
+    for (const auto& outside : outsides) {
+        snappy << "        " << outside.name << " { level (" << levels << " " << levels
+               << "); patchInfo { type wall; } }\n";
     }
     for (std::size_t r = 0; r < model.turningRegions.size(); ++r) {
         // (through time its round face is the two patches the turning
@@ -1002,7 +1140,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                     << ";\n        writeFields no;\n    }\n";
         }
     }
-    if (!model.heatedWalls.empty()) {
+    if (!model.heatedWalls.empty() || conjugate) {
         // What a heated wall gives the fluid: the temperature's slope at
         // it, summed over its faces -- by the conductivity, W. The slope a
         // field's gradient has at a wall is the one between the wall and
@@ -1021,7 +1159,20 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                     << slopeName << ");\n        result " << eddySlopeName
                     << ";\n        writeControl none;\n    }\n";
         }
+        // what each solid part gives the fluid, the same way
+        for (std::size_t r = 0; r < model.solids.size(); ++r) {
+            control << "    " << solidName(r)
+                    << "H\n    {\n        type surfaceFieldValue;\n"
+                       "        libs (fieldFunctionObjects);\n"
+                    << each << "        fields (" << slopeName
+                    << ");\n        operation areaNormalIntegrate;\n"
+                       "        regionType patch;\n        name fluid_to_"
+                    << solidName(r) << ";\n        writeFields no;\n    }\n";
+        }
         for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
+            if (model.heatedWalls[k].solid >= 0) {
+                continue;  // in its part's region, below
+            }
             const std::string name = "heated" + std::to_string(k);
             // over its own patch -- named alone as it was before a moving
             // face could be heated -- or over those it has
@@ -1088,7 +1239,9 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                "        interpolationScheme cell;\n        fields ("
             << shown << (model.heat ? " T U" : " U") << ");\n"
                "        sets { cells { type cellCentre; } }\n    }\n";
-    if (goesOn(model)) {
+    if (goesOn(model) || conjugate) {
+        // (heat through solid parts: its solver does not stop by its
+        // residuals, and the backend ends it by them)
         // The run ends when the file of this name is put in its folder, the
         // fields written at that step: the backend puts it there past the
         // model's end, when the monitors have come to their cycle
@@ -1349,6 +1502,9 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
                 heat += "    " + patch.name + "Turned" + given;
             }
         }
+        for (std::size_t r = 0; r < model.solids.size(); ++r) {
+            heat += "    fluid_to_" + solidName(r) + coupledHeat("fluidThermo", model.temperature);
+        }
         files["0/T"] = heat + slid("zeroGradient") + "    \".*\" { type zeroGradient; }\n}\n";
     }
     // what passes between a turning region's two patches: every field
@@ -1548,8 +1704,172 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         files["constant/MRFProperties"] = dictionary("MRFProperties", zones.str());
     }
     const std::string solver = solverName(model);
+    if (conjugate) {
+        // Heat through solid parts (sec 14.55). The case as written above
+        // is the fluid's; it becomes one region of several. Every cell is
+        // in a zone -- the parts' from the mesher, the fluid's the rest --
+        // and the mesh is split by them.
+        std::string zones = "actions\n(\n    { name fluid; type cellSet; action new; source "
+                            "boxToCell; box "
+            + vec(around.space.min) + " " + vec(around.space.max) + "; }\n";
+        std::string parts;
+        for (std::size_t r = 0; r < model.solids.size(); ++r) {
+            zones += "    { name fluid; type cellSet; action subtract; source zoneToCell; zone "
+                + solidName(r) + "; }\n";
+            parts += " " + solidName(r);
+        }
+        zones += "    { name fluid; type cellZoneSet; action new; source setToCellZone; set "
+                 "fluid; }\n);\n";
+        files["system/topoSetDict"] = dictionary("topoSetDict", zones);
+        made.steps.push_back({"topoSet", "topoSet"});
+        made.steps.push_back({"splitMeshRegions", "splitMeshRegions -cellZones -overwrite"});
+        files["constant/regionProperties"] = dictionary(
+            "regionProperties", "regions\n(\n    fluid (fluid)\n    solid (" + parts + " )\n);\n");
+        // the fluid's fields, in its region's folder; its pressures are
+        // the other solvers', over the density (below)
+        std::map<std::string, std::string> fields;
+        for (auto it = files.begin(); it != files.end();) {
+            if (it->first.rfind("0/", 0) == 0) {
+                fields["0/fluid/" + it->first.substr(2)] = std::move(it->second);
+                it = files.erase(it);
+            }
+            else {
+                ++it;
+            }
+        }
+        fields.erase("0/fluid/alphat");
+        for (const char* name : {"0/fluid/p", "0/fluid/p_rgh"}) {
+            std::string& text = fields[name];
+            const std::string over = "dimensions [0 2 -2 0 0 0 0]";
+            if (const auto at = text.find(over); at != std::string::npos) {
+                text.replace(at, over.size(), "dimensions [1 -1 -2 0 0 0 0]");
+            }
+        }
+        files.merge(fields);
+        // The fluid as this solver has one: of a density of 1, its
+        // viscosity and its heat a volume then the kinematic ones, so the
+        // pressure it solves is the one over the density that every other
+        // case has, and the heat that crosses a face is in watts as it
+        // stands (the conductivity is the viscosity by the heat over the
+        // Prandtl number: the fluid's own). Measured the same to the last
+        // figure as with the fluid's density (sec 14.55).
+        files.erase("constant/transportProperties");
+        files["constant/fluid/thermophysicalProperties"] = dictionary(
+            "thermophysicalProperties",
+            "thermoType { type heRhoThermo; mixture pureMixture; transport const; thermo hConst; "
+            "equationOfState rhoConst; specie specie; energy sensibleEnthalpy; }\n"
+            "mixture\n{\n    specie { molWeight 18; }\n    equationOfState { rho 1; }\n"
+            "    thermodynamics { Cp "
+                + num(liquid.density * liquid.specificHeat) + "; Hf 0; }\n    transport { mu "
+                + num(liquid.viscosity / liquid.density) + "; Pr "
+                + num(liquid.viscosity / liquid.density / diffusivityOf(liquid)) + "; }\n}\n");
+        files["constant/fluid/turbulenceProperties"] =
+            std::move(files["constant/turbulenceProperties"]);
+        files.erase("constant/turbulenceProperties");
+        files["system/fluid/decomposeParDict"] = files["system/decomposeParDict"];
+        files["system/fluid/fvSchemes"] = dictionary(
+            "fvSchemes",
+            "ddtSchemes { default steadyState; }\n"
+            "gradSchemes { default Gauss linear; grad(h) cellLimited Gauss linear 1; }\n"
+            "divSchemes\n{\n    default none;\n"
+            "    div(phi,U) bounded Gauss linearUpwind grad(U);\n"
+            "    div(phi,h) bounded Gauss linearUpwind grad(h);\n"
+            "    div(phi,K) bounded Gauss linear;\n"
+            "    div(((rho*nuEff)*dev2(T(grad(U))))) Gauss linear;\n}\n"
+            "laplacianSchemes { default Gauss linear corrected; }\n"
+            "interpolationSchemes { default linear; }\nsnGradSchemes { default corrected; }\n");
+        files["system/fluid/fvSolution"] = dictionary(
+            "fvSolution",
+            "solvers\n{\n"
+            "    rho { solver PCG; preconditioner DIC; tolerance 1e-9; relTol 0; }\n"
+            "    p_rgh { solver GAMG; smoother GaussSeidel; tolerance 1e-9; relTol 0.01; }\n"
+            "    \"(U|h)\" { solver PBiCGStab; preconditioner DILU; tolerance 1e-10; relTol 0.1; }\n"
+            "}\nSIMPLE\n{\n    momentumPredictor yes;\n    nNonOrthogonalCorrectors 1;\n}\n"
+            "relaxationFactors { fields { rho 1; p_rgh 0.7; } equations { U 0.5; h 0.9; } }\n");
+        // the case's own two are read and hold nothing
+        files["system/fvSchemes"] = dictionary(
+            "fvSchemes",
+            "ddtSchemes {}\ngradSchemes {}\ndivSchemes {}\nlaplacianSchemes {}\n"
+            "interpolationSchemes {}\nsnGradSchemes {}\n");
+        files["system/fvSolution"] = dictionary("fvSolution", "PIMPLE { nOuterCorrectors 1; }\n");
+        // every function object above is of the fluid's region
+        std::string& control = files["system/controlDict"];
+        control = std::regex_replace(control,
+                                     std::regex("libs \\(([A-Za-z]+)\\);"),
+                                     "libs ($1); region fluid;");
+        std::string own;  // the parts' own
+        for (std::size_t r = 0; r < model.solids.size(); ++r) {
+            const Solid& solid = model.solids[r];
+            const std::string name = solidName(r);
+            // (a steady flow: how much heat the part holds does not count)
+            files["constant/" + name + "/thermophysicalProperties"] = dictionary(
+                "thermophysicalProperties",
+                "thermoType { type heSolidThermo; mixture pureMixture; transport constIso; "
+                "thermo hConst; equationOfState rhoConst; specie specie; energy "
+                "sensibleEnthalpy; }\nmixture\n{\n    specie { molWeight 12; }\n"
+                "    transport { kappa "
+                    + num(solid.conductivity)
+                    + "; }\n    thermodynamics { Hf 0; Cp 1000; }\n"
+                      "    equationOfState { rho 1000; }\n}\n");
+            files["system/" + name + "/decomposeParDict"] = files["system/decomposeParDict"];
+            files["system/" + name + "/fvSchemes"] = dictionary(
+                "fvSchemes",
+                "ddtSchemes { default steadyState; }\ngradSchemes { default Gauss linear; }\n"
+                "divSchemes { default none; }\n"
+                "laplacianSchemes { default Gauss linear corrected; }\n"
+                "interpolationSchemes { default linear; }\nsnGradSchemes { default corrected; }\n");
+            files["system/" + name + "/fvSolution"] = dictionary(
+                "fvSolution",
+                "solvers\n{\n    h { solver PCG; preconditioner DIC; tolerance 1e-10; relTol "
+                "0.01; }\n}\nSIMPLE\n{\n    nNonOrthogonalCorrectors 1;\n}\n"
+                "relaxationFactors { equations { h 1; } }\n");
+            // Its temperature: found with the fluid's where the fluid
+            // touches it; a heated face held, or given its heat (into the
+            // part: the temperature rises towards the face by the flux
+            // over the part's conductivity); the rest lets none through
+            std::string heat = header("volScalarField", "T")
+                + "dimensions [0 0 0 1 0 0 0];\ninternalField uniform " + num(model.temperature)
+                + ";\nboundaryField\n{\n    " + name + "_to_fluid"
+                + coupledHeat("solidThermo", model.temperature);
+            bool sloped = false;
+            for (const auto& outside : outsides) {
+                if (outside.solid != r || !outside.heated) {
+                    continue;
+                }
+                heat += "    " + outside.name
+                    + (outside.heated->by == HeatBy::Temperature
+                           ? " { type fixedValue; value uniform "
+                                 + num(outside.heated->temperature) + "; }\n"
+                           : " { type fixedGradient; gradient uniform "
+                                 + num(outside.heated->flux / solid.conductivity) + "; }\n");
+                // what the face gives the part, as a heated wall's gives
+                // the fluid: the temperature's slope summed over it
+                if (!sloped) {
+                    own += "    " + name + "Slope { type grad; libs (fieldFunctionObjects); "
+                           "region " + name + "; field T; result " + slopeName
+                        + "; writeControl none; }\n";
+                    sloped = true;
+                }
+                own += "    " + outside.name
+                    + "H\n    {\n        type surfaceFieldValue;\n"
+                      "        libs (fieldFunctionObjects);\n        region " + name + ";\n" + each
+                    + "        fields (" + slopeName
+                    + ");\n        operation areaNormalIntegrate;\n"
+                      "        regionType patch;\n        name " + outside.name
+                    + ";\n        writeFields no;\n    }\n";
+            }
+            files["0/" + name + "/T"] = heat + "    \".*\" { type zeroGradient; }\n}\n";
+            // (this version's solver reads a pressure of a solid, and does
+            // nothing with it)
+            files["0/" + name + "/p"] = header("volScalarField", "p")
+                + "dimensions [1 -1 -2 0 0 0 0];\ninternalField uniform 0;\nboundaryField\n{\n"
+                  "    \".*\" { type calculated; value uniform 0; }\n}\n";
+        }
+        control.insert(control.rfind('}'), own);
+    }
     if (options.processes > 1) {
-        made.steps.push_back({"decomposePar", "decomposePar"});
+        made.steps.push_back(
+            {"decomposePar", conjugate ? "decomposePar -allRegions" : "decomposePar"});
         made.steps.push_back({solver,
                               "mpirun -np " + std::to_string(options.processes) + " " + solver
                                   + " -parallel",
@@ -1602,9 +1922,17 @@ Fluid::Solver::OpenFoam::WallLayers Fluid::Solver::OpenFoam::wallLayers(const Mo
     return layers;
 }
 
+std::string Fluid::Solver::OpenFoam::solidName(std::size_t which)
+{
+    return "solid" + std::to_string(which);
+}
+
 std::string Fluid::Solver::OpenFoam::solverName(const Model& model)
 {
     const bool unsteady = model.analysis == Analysis::Unsteady;
+    if (!model.solids.empty()) {
+        return "chtMultiRegionSimpleFoam";
+    }
     if (solvesHeat(model)) {
         return unsteady ? "buoyantBoussinesqPimpleFoam" : "buoyantBoussinesqSimpleFoam";
     }
@@ -1613,7 +1941,9 @@ std::string Fluid::Solver::OpenFoam::solverName(const Model& model)
 
 bool Fluid::Solver::OpenFoam::solvesHeat(const Model& model)
 {
-    return model.buoyancy || (model.heat && model.turbulence != Turbulence::Laminar);
+    // (and with solid parts: the solver of the fluid and the parts together)
+    return model.buoyancy || (model.heat && model.turbulence != Turbulence::Laminar)
+        || !model.solids.empty();
 }
 
 const char* Fluid::Solver::OpenFoam::pressureName(const Model& model)
@@ -1663,12 +1993,18 @@ std::vector<std::string> Fluid::Solver::OpenFoam::skinPatches(const Model& model
     }
     // (nor has a heated wall the fluid touches by moving faces alone)
     for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
+        if (model.heatedWalls[k].solid >= 0) {
+            continue;
+        }
         if (!patchOf(model.domain, heatedPatch(model, k)).triangles.empty()
             || std::ranges::none_of(model.movingWalls, [k](const MovingWall& wall) {
                    return wall.heated == static_cast<int>(k);
                })) {
             names.push_back("heated" + std::to_string(k));
         }
+    }
+    for (std::size_t r = 0; r < model.solids.size(); ++r) {
+        names.push_back("fluid_to_" + solidName(r));
     }
     return names;
 }
@@ -2277,6 +2613,11 @@ Fluid::Solver::OpenFoam::Residuals Fluid::Solver::OpenFoam::residualMarks(const 
         // the heated square's: the heat its walls gave stood still to five
         // figures there (sec 14.30)
         return {{"U", "p_rgh", "T"}, {1.0e-7, 1.0e-6, 1.0e-7}};
+    }
+    if (!model.solids.empty()) {
+        // the solver names the heat it solves h; the fluid's is the first
+        // of a step's (sec 14.55)
+        return {{"U", "p_rgh", "h"}, {1.0e-7, 1.0e-6, 1.0e-7}};
     }
     if (solvesHeat(model)) {
         // the turbulent flows' own, and the temperature's: the heated

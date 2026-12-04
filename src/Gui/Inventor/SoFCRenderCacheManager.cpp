@@ -72,6 +72,7 @@
 #include <Inventor/sensors/SoNodeSensor.h>
 #include <Inventor/sensors/SoPathSensor.h>
 #include <Inventor/actions/SoCallbackAction.h>
+#include <Inventor/actions/SoSearchAction.h>
 #include <Inventor/SoPrimitiveVertex.h>
 #include <Inventor/details/SoFaceDetail.h>
 #include <Inventor/details/SoLineDetail.h>
@@ -639,10 +640,30 @@ public:
   mutable SoPathList latepickpaths;
   // The paths to the nodes whose edges and vertices are picked through what
   // is in front of them (doThroughPick()), kept as the late-pick ones are
-  std::unordered_map<PathPtr,
-                     LatePickPathSensor,
-                     PathHasher<PathPtr>,
-                     PathHasher<PathPtr>> throughpicktable;
+  // -- since 2026-12-04 found when asked, not only noted where this
+  // manager's own capture walks over one: see doThroughPick().
+  //
+  // The nodes themselves are known to every manager of the thread
+  // (throughnodes below); a manager keeps its own paths to them, under its
+  // own scene root. A path is the live SoPath, which follows the scene and
+  // is cut by Coin at a node taken out, and beside it the nodes and child
+  // indices it was found with -- plain addresses, compared and never
+  // dereferenced, by which a path cut short is walked on. No node is held
+  // by them: a node kept alive by a table could never be told gone.
+  struct ThroughPath {
+    PathPtr live;
+    std::vector<const SoNode*> chain;
+    std::vector<int> indices;
+  };
+  std::vector<ThroughPath> throughpaths;
+  // the registry's generation these paths are complete for
+  unsigned throughseen = 0;
+  // the scene root the paths start at
+  CoinPtr<SoNode> throughroot;
+
+  bool keepThroughPath(const SoPath *path);
+  bool walkThroughPath(ThroughPath &entry) const;
+  void findThroughPaths();
   // Entries whose sensor fired: erased by purgeDeadSensors(), outside the
   // sensor's own callback
   std::vector<PathPtr> deadpathcaches;
@@ -795,6 +816,47 @@ public:
 
 std::unordered_map<const SoNode *,
                    SoFCRenderCacheManagerP::CacheSensor> SoFCRenderCacheManagerP::cachetable;
+
+// The pick-through annotations there are, by node, for every manager of the
+// thread: entered where any manager's capture walks over one, taken out when
+// the node dies. Only ever looked up by address, never walked: a node may
+// die in the middle of anything.
+namespace {
+unsigned throughGeneration = 1;
+
+class ThroughNodeSensor : public SoDataSensor
+{
+public:
+  ~ThroughNodeSensor() override { detach(); }
+  // only dyingReference() is wanted (see NodeSensor)
+  void notify(SoNotList *) override {}
+  void attach(const SoNode *n) {
+    if (node == n)
+      return;
+    detach();
+    node = const_cast<SoNode*>(n);
+    node->addAuditor(this, SoNotRec::SENSOR);
+  }
+  void detach() {
+    if (!node)
+      return;
+    node->removeAuditor(this, SoNotRec::SENSOR);
+    node = nullptr;
+  }
+  void dyingReference() override;
+  SoNode *node = nullptr;
+};
+
+FC_COIN_THREAD_LOCAL std::unordered_map<const SoNode*, ThroughNodeSensor> throughnodes;
+
+void ThroughNodeSensor::dyingReference()
+{
+  const SoNode *dying = node;
+  detach();
+  // erases this sensor: nothing of it is touched afterwards
+  throughnodes.erase(dying);
+}
+} // namespace
 
 std::unordered_map<const SoNode *,
                    SoFCRenderCacheManagerP::VCacheSensor> SoFCRenderCacheManagerP::vcachetable;
@@ -1052,7 +1114,9 @@ SoFCRenderCacheManager::clear()
   // no traversal will ever hand back.
   PRIVATE(this)->publishdelta.clear();
   PRIVATE(this)->latepicktable.clear();
-  PRIVATE(this)->throughpicktable.clear();
+  PRIVATE(this)->throughpaths.clear();
+  PRIVATE(this)->throughseen = 0;
+  PRIVATE(this)->throughroot.reset();
   PRIVATE(this)->latepickpaths.truncate(0);
   PRIVATE(this)->deadlatepicks.clear();
   PRIVATE(this)->deadpathcaches.clear();
@@ -1748,6 +1812,9 @@ SoFCRenderCacheManager::render(SoGLRenderAction * action)
   PRIVATE(this)->action->setViewportRegion(PRIVATE(this)->lastvp);
 
   const SoPath * path = action->getCurPath();
+  // (the scene root the pick-through paths start at: doThroughPick())
+  if (PRIVATE(this)->throughroot.get() != path->getTail())
+    PRIVATE(this)->throughroot = path->getTail();
   if (!PRIVATE(this)->sceneid || PRIVATE(this)->sceneid != path->getTail()->getNodeId()) {
     SoState * state = action->getState();
     const SoShapeStyleElement * shapestyle = SoShapeStyleElement::get(state);
@@ -2191,16 +2258,29 @@ SoFCRenderCacheManagerP::prePathAnnotation(void *userdata,
   else if (annotation->getPath() && ++self->annotation == 1)
     self->stack.back()->increaseRenderingOrder(action->getState());
 
-  // Its edges and vertices are picked through what is in front of them: the
-  // path is kept, so that a pick which has ended on a face can ask these by
-  // themselves (doThroughPick()). Kept as the late-pick paths are, see
-  // preLatePickGroup().
+  // Its edges and vertices are picked through what is in front of them: a
+  // pick which has ended on a face asks these by themselves
+  // (doThroughPick()). The node is made known to every manager, and this
+  // one, walking over it, keeps the path at once. That is news to the
+  // others -- a new node, or a known one at a place this manager did not
+  // have -- which find their own path when they next pick.
   if (annotation->pickThrough.getValue()) {
     const SoPath *path = action->getCurPath();
-    if (self->throughpicktable.find(const_cast<SoPath*>(path)) == self->throughpicktable.end()) {
-      PathPtr tmppath = new SoTempPath(path->getLength());
-      tmppath->append(path);
-      self->throughpicktable[tmppath].keep(self, tmppath, path);
+    if (!self->throughroot)
+      self->throughroot = path->getHead();
+    bool uptodate = self->throughseen == throughGeneration;
+    bool news = false;
+    auto it = throughnodes.find(node);
+    if (it == throughnodes.end()) {
+      throughnodes[node].attach(node);
+      news = true;
+    }
+    if (path->getHead() == self->throughroot.get() && self->keepThroughPath(path))
+      news = true;
+    if (news) {
+      ++throughGeneration;
+      if (uptodate)
+        self->throughseen = throughGeneration;
     }
   }
 
@@ -2382,10 +2462,135 @@ void SoFCRenderCacheManager::doThroughPick(SoRayPickAction *action, SoPath *belo
   PRIVATE(this)->doThroughPick(action, below);
 }
 
+// Keep a path to a pick-through annotation, unless it is kept already.
+bool SoFCRenderCacheManagerP::keepThroughPath(const SoPath *path)
+{
+  const int length = path->getLength();
+  for (const ThroughPath &entry : throughpaths) {
+    if (int(entry.chain.size()) != length)
+      continue;
+    int i = 0;
+    while (i < length && entry.chain[i] == path->getNode(i))
+      ++i;
+    if (i == length)
+      return false;
+  }
+  throughpaths.emplace_back();
+  ThroughPath &entry = throughpaths.back();
+  entry.live = path->copy();
+  entry.chain.reserve(length);
+  entry.indices.reserve(length);
+  for (int i = 0; i < length; ++i) {
+    entry.chain.push_back(path->getNode(i));
+    entry.indices.push_back(i ? path->getIndex(i) : 0);
+  }
+  return true;
+}
+
+// Whether a kept path leads to its node as the scene is now. The live path
+// is as long as Coin has left it; what is behind a node taken out is walked
+// on along the addresses the path was found with: each has to be a child of
+// the node before NOW, at the index it had or wherever it is found -- so a
+// node put back at another place among its siblings is followed, and one
+// that hangs under another parent is not. An address is only compared with
+// the children of a node that is alive.
+bool SoFCRenderCacheManagerP::walkThroughPath(ThroughPath &entry) const
+{
+  SoPath *live = entry.live;
+  const int whole = int(entry.chain.size());
+  if (!live || !whole)
+    return false;
+  int length = live->getLength();
+  if (length > whole)
+    return false;
+  for (int i = 0; i < length; ++i) {
+    if (live->getNode(i) != entry.chain[i])
+      return false;
+  }
+  if (!length)
+    return false;
+  for (; length < whole; ++length) {
+    SoChildList *children = live->getTail()->getChildren();
+    if (!children)
+      return false;
+    const SoNode *node = entry.chain[length];
+    int index = entry.indices[length];
+    if (index < 0 || index >= children->getLength() || (*children)[index] != node)
+      index = children->find(const_cast<SoNode*>(node));
+    if (index < 0)
+      return false;
+    live->append(index);
+    entry.indices[length] = index;
+  }
+  return true;
+}
+
+// The paths from this manager's scene root to the pick-through annotations
+// that are known: one traversal for all of them.
+void SoFCRenderCacheManagerP::findThroughPaths()
+{
+  if (!throughroot)
+    return;
+  SoSearchAction search;
+  search.setType(SoFCPathAnnotation::getClassTypeId());
+  search.setInterest(SoSearchAction::ALL);
+  search.apply(throughroot);
+  const SoPathList &found = search.getPaths();
+  for (int i = 0, n = found.getLength(); i < n; ++i) {
+    SoPath *path = found[i];
+    SoNode *tail = path->getTail();
+    if (!throughnodes.count(tail)
+        || !static_cast<SoFCPathAnnotation*>(tail)->pickThrough.getValue())
+      continue;
+    keepThroughPath(path);
+  }
+}
+
 void SoFCRenderCacheManagerP::doThroughPick(SoRayPickAction *action, SoPath *below) const
 {
+  // Which nodes are picked through what is in front of them is known to
+  // every manager of the thread; the path to one is this manager's own,
+  // under its own scene root. It used to be noted only where this manager's
+  // capture walked over the node -- and the caches of the nodes are shared
+  // by the managers, so a view opened after a datum was made found the
+  // datum's caches whole, never walked it, and did not pick it through a
+  // face until something changed the datum (found 2026-12-04; an origin's
+  // features, drawn at a size of the view, are walked by each view). And a
+  // path noted in passing was lost for good when a node along it was taken
+  // out and put back (169915edfa, whose rule for telling a node gone from
+  // one only taken out -- nobody else holding it -- is replaced by this:
+  // gone is a node that is not known any more).
+  //
+  // So the paths are found when asked: all of them by one search of the
+  // scene, when a node has been made known or seen at a new place by
+  // another manager since this one last looked, or when one of its kept
+  // paths no longer leads to its node. Otherwise the kept paths are walked
+  // and that is all -- a pointer move searches nothing.
+  auto self = const_cast<SoFCRenderCacheManagerP*>(this);
+  bool search = self->throughseen != throughGeneration;
+  auto &entries = self->throughpaths;
+  for (auto it = entries.begin(); it != entries.end();) {
+    if (!throughnodes.count(it->chain.back())) {
+      it = entries.erase(it);
+      continue;
+    }
+    if (!self->walkThroughPath(*it)) {
+      // taken out, or somewhere else now: looked for again, once
+      it = entries.erase(it);
+      search = true;
+      continue;
+    }
+    ++it;
+  }
+  if (search) {
+    self->throughseen = throughGeneration;
+    self->findThroughPaths();
+  }
   SoPathList paths;
-  livePickPaths(const_cast<SoFCRenderCacheManagerP*>(this)->throughpicktable, paths);
+  for (ThroughPath &entry : entries) {
+    if (int(entry.chain.size()) == entry.live->getLength())
+      paths.append(entry.live);
+  }
   applyPick(action, paths, below);
 }
 

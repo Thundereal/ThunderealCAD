@@ -26,6 +26,22 @@ few of those: there is no choosing a later one.) Once it is closed and
 reopened in the same breath. After all of it the document is opened and
 left to finish.
 
+A slice lets the timer in only when the bar runs events inside it, and the
+bar does that once a slice has worked a fifth of a second. Two things are
+needed for that, and a fast machine had neither (Mac mini, M2, 2026-12-05;
+in the eleven loads of a run the timer was never inside a slice):
+  - a slice allowed to run that long: at the default budget of 100 ms the
+    slices took 107 to 146 ms. The budget is raised for this run
+    (ProgressiveLoadBudgetMS 1000, put back at the end);
+  - a drain with that much work in it: at a budget of 1000 ms the whole
+    drain of 1500 objects was one slice of 210 ms. So where a load gives
+    the timer no moment inside a slice twice running, the document is made
+    again with twice the objects, up to four times as many (INFO says so).
+On a slow machine nothing of this is needed, and nothing in it is assumed:
+not the count of slices, not their length. A load that gives the timer no
+moment inside one is done again, and if none ever does, the first check
+FAILs.
+
 What is asserted:
   - every close came from inside a slice (the document was restoring when
     the timer closed it; a load that gave the timer no such moment is done
@@ -41,7 +57,7 @@ What is asserted:
   - each closed document is deleted soon after: its Python object no
     longer answers;
   - a load after all of that still finishes: every object has its view
-    provider, built.
+    provider, built (as many objects as the document has by then).
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout). Scored against the tree before the change (a810955c86): no check
@@ -58,13 +74,21 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PATH = os.path.join(OUT, "drain.FCStd")
 COUNT = 1500
+# The most the document is grown to (the header), and after how many loads in a row that gave
+# the timer no moment inside a slice
+MOST = 4 * COUNT
+GROW_AFTER = 2
 # Loads closed from inside a slice, and one more closed and reopened there
 CLOSES = 4
 # The one of them closed by the command of the window's close, not by closeDocument()
 BY_COMMAND = 1
+# The slice budget for this run (the header): well past the bar's fifth of a second
+RENDER = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
+BUDGET_MS = 1000
 
 state = {"done": False, "cycle": -1, "armed": False, "inside": 0, "closed": 0, "left": 0,
          "reopen": False, "old": [], "gone": 0, "attempt": 0, "retries": 0,
+         "count": COUNT, "missed": 0,
          "boxes": []}
 
 WATCH = QtCore.QTimer()
@@ -106,6 +130,7 @@ def watch():
         return
     state["armed"] = False
     state["inside"] += 1
+    state["missed"] = 0
     close_now(doc)
 
 
@@ -186,10 +211,17 @@ def unseen(attempt):
         return
     state["armed"] = False
     state["retries"] += 1
+    state["missed"] += 1
     note("INFO cycle %d: the timer was never inside a slice, again (%d)"
          % (state["cycle"], state["retries"]))
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
+    if state["missed"] >= GROW_AFTER and state["count"] < MOST:
+        # A drain through before the bar ran events in it (the header): more work in it
+        state["missed"] = 0
+        make(min(2 * state["count"], MOST))
+        note("INFO the drain gave the timer no moment inside a slice %d times running: the "
+             "document is made again with %d objects" % (GROW_AFTER, state["count"]))
     if state["retries"] <= 6:
         state["cycle"] -= 1
     QtCore.QTimer.singleShot(500, next_cycle)
@@ -233,8 +265,8 @@ def verdict():
             if box.isValid() and box.DiagonalLength > 0:
                 built += 1
         check("a load after all of it finishes: every view provider is there and built",
-              len(doc.Objects) == COUNT and built == COUNT,
-              "%d of %d objects, %d built" % (len(doc.Objects), COUNT, built))
+              len(doc.Objects) == state["count"] and built == state["count"],
+              "%d of %d objects, %d built" % (len(doc.Objects), state["count"], built))
     except Exception:
         note("ABORT verdict:\n" + traceback.format_exc())
     finish()
@@ -247,6 +279,11 @@ def finish():
     WATCH.stop()
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
+    if "budget" in state:
+        if state["budget"] is None:
+            RENDER.RemInt("ProgressiveLoadBudgetMS")
+        else:
+            RENDER.SetInt("ProgressiveLoadBudgetMS", state["budget"])
     note("DONE")
     QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
 
@@ -258,8 +295,23 @@ def build():
         view = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
         view.SetBool("ShowNaviCube", False)
         view.SetBool("UseNavigationAnimations", False)
+        state["budget"] = (RENDER.GetInt("ProgressiveLoadBudgetMS")
+                           if "ProgressiveLoadBudgetMS" in RENDER.GetInts() else None)
+        RENDER.SetInt("ProgressiveLoadBudgetMS", BUDGET_MS)
+        note("INFO ProgressiveLoad %s, ProgressiveLoadBudgetMS %d for this run (was %s)"
+             % (RENDER.GetBool("ProgressiveLoad", True), RENDER.GetInt("ProgressiveLoadBudgetMS"),
+                "unset" if state["budget"] is None else state["budget"]))
+        make(COUNT)
+    except Exception:
+        note("ABORT build:\n" + traceback.format_exc())
+        finish()
+
+
+def make(count):
+    """The document of 'count' solids, saved to PATH"""
+    try:
         doc = FreeCAD.newDocument("Drain")
-        for i in range(COUNT):
+        for i in range(count):
             kind = i % 3
             if kind == 0:
                 obj = doc.addObject("Part::Box", "B%d" % i)
@@ -275,9 +327,10 @@ def build():
         doc.recompute()
         doc.saveAs(PATH)
         FreeCAD.closeDocument(doc.Name)
-        note("INFO %d objects saved" % COUNT)
+        state["count"] = count
+        note("INFO %d objects saved" % count)
     except Exception:
-        note("ABORT build:\n" + traceback.format_exc())
+        note("ABORT making the document:\n" + traceback.format_exc())
         finish()
 
 

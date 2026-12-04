@@ -2191,9 +2191,19 @@ BGFXRendererLibP::ensureUserShaderBin(const std::string &source,
         QCryptographicHash::hash(keyed, QCryptographicHash::Sha1).toHex());
     std::string hashKey = hash.toStdString();
 
-    QString cacheDir =
-        QStandardPaths::writableLocation(QStandardPaths::CacheLocation)
-        + QStringLiteral("/BGFXUserShaders");
+    // In the user's cache as Qt has it -- unless the run is on a made home,
+    // whose own cache folder it then is: Qt's location is the account's,
+    // which a made home does not move, so runs on one (tests) filled the
+    // account's own cache with their compiled shaders.
+    QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    if (auto app = QCoreApplication::instance()) {
+        // set by Gui::Application where the home is made; this library
+        // does not link App
+        const QString made = app->property("fcMadeUserCachePath").toString();
+        if (!made.isEmpty())
+            cacheRoot = QDir(made).absolutePath();
+    }
+    QString cacheDir = cacheRoot + QStringLiteral("/BGFXUserShaders");
     QDir().mkpath(cacheDir);
     binPath = cacheDir + QLatin1Char('/') + hash + QStringLiteral(".bin");
     if (QFile::exists(binPath))

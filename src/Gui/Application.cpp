@@ -3936,6 +3936,14 @@ void Application::runApplication(void)
     // if application not yet created by the splasher
     int argc = App::Application::GetARGC();
     GUISingleApplication mainApp(argc, App::Application::GetARGV());
+    // The cache folder of a made user home, for what cannot ask App for it:
+    // the renderer library does not link App, and kept its compiled user
+    // shaders in Qt's cache location, which is the account's own whatever
+    // home is made (BGFXRenderer.cpp reads this property).
+    if (App::Application::Config().count("UserCacheMade")) {
+        mainApp.setProperty("fcMadeUserCachePath",
+                            QString::fromUtf8(App::Application::getUserCachePath().c_str()));
+    }
 
     // check if a single or multiple instances can run
     const auto & cfg = App::Application::Config();

@@ -996,6 +996,60 @@ class TestHeat(unittest.TestCase):
     def tearDown(self):
         App.closeDocument(self.doc.Name)
 
+    def test_a_solid_part_the_heat_goes_through(self):
+        """Sec 14.55: one of the walls as a part that conducts. The faces
+        the fluid touches it by are the space's and the part's both; a
+        heated wall of the part is of its other faces."""
+        import math
+
+        outer = [
+            "Face%d" % (i + 1)
+            for i, face in enumerate(self.tube.Shape.Faces)
+            if face.Surface.TypeId == "Part::GeomCylinder" and abs(face.Surface.Radius - 7.0) < 1e-6
+        ]
+        self.study.Heat = True
+        before = self.study.buildModel()
+        self.assertEqual(before["Solids"], [])
+        solid = FluidPlayback.addSolidPart(self.study, self.tube, 16.0)
+        FluidPlayback.addHeatedWall(self.study, self.tube, outer, temperature=310.0)
+        self.doc.recompute()
+        model = self.study.buildModel()
+        self.assertNotEqual(model["Signature"], before["Signature"])
+        (part,) = model["Solids"]
+        self.assertEqual(part["Object"], solid)
+        self.assertAlmostEqual(part["Conductivity"], 16.0, places=9)
+        # the tube's bore, 10 mm across and 100 long; its wall, 5 to 7 mm
+        self.assertAlmostEqual(part["Area"] / (math.pi * 10.0 * 100.0 * 1e-6), 1.0, delta=0.002)
+        self.assertAlmostEqual(
+            part["Volume"] / (math.pi * (49.0 - 25.0) * 100.0 * 1e-9), 1.0, delta=0.002
+        )
+        (wall,) = model["HeatedWalls"]
+        self.assertEqual(wall["Solid"], 0)
+        self.assertAlmostEqual(wall["Area"] / (math.pi * 14.0 * 100.0 * 1e-6), 1.0, delta=0.002)
+        # what it conducts is of the model
+        solid.Conductivity = App.Units.Quantity(17.0, "W/m/K")
+        self.assertNotEqual(self.study.buildModel()["Signature"], model["Signature"])
+        # refused: no conductivity; the same part twice; a part that is no
+        # wall of the study; a study that does not follow heat
+        solid.Conductivity = 0.0
+        with self.assertRaisesRegex(Exception, "conducts no heat"):
+            self.study.buildModel()
+        solid.Conductivity = App.Units.Quantity(16.0, "W/m/K")
+        again = FluidPlayback.addSolidPart(self.study, self.tube, 16.0)
+        with self.assertRaisesRegex(Exception, "are of the same part"):
+            self.study.buildModel()
+        other = self.doc.addObject("Part::Feature", "Other")
+        other.Shape = self.tube.Shape.copy()
+        again.Part = other
+        with self.assertRaisesRegex(Exception, "not one of the study's walls"):
+            self.study.buildModel()
+        self.doc.removeObject(again.Name)
+        self.study.Heat = False
+        with self.assertRaisesRegex(Exception, "follows the fluid's"):
+            self.study.buildModel()
+
+    def test_the_heat_of_a_fluid_that_fills_its_space(self):
+        import math
     def test_the_heat_of_a_fluid_that_fills_its_space(self):
         import math
 

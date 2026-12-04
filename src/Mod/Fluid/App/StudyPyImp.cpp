@@ -162,10 +162,37 @@ PyObject* StudyPy::buildModel(PyObject* args) const
                         area += areas[static_cast<std::size_t>(Solver::movingPatch(model, j))];
                     }
                 }
+                // (a solid part's face: of the part's own, and the heat
+                // goes into the part)
+                if (wall.solid >= 0 && static_cast<std::size_t>(wall.solid) < model.solids.size()) {
+                    area = Solver::patchAreas(
+                        model.solids[static_cast<std::size_t>(wall.solid)].surface,
+                        k + 2)[k + 1];
+                    one.setItem("Solid", Py::Long(wall.solid));
+                }
                 one.setItem("Area", Py::Float(area));
                 heated.append(one);
             }
             ret.setItem("HeatedWalls", heated);
+            // the solid parts the heat goes through (sec 14.55): what each
+            // conducts, and the area the fluid touches it by, m^2
+            Py::List solids;
+            const std::vector<double> touched = Solver::patchAreas(
+                model.domain,
+                static_cast<std::size_t>(Solver::solidPatch(model, model.solids.size())));
+            for (std::size_t r = 0; r < model.solids.size(); ++r) {
+                Py::Dict one;
+                auto* obj = objectOf(model.solids[r].source, getStudyPtr()->getDocument());
+                one.setItem("Object", obj ? Py::asObject(obj->getPyObject()) : Py::None());
+                one.setItem("Source", Py::String(model.solids[r].source));
+                one.setItem("Conductivity", Py::Float(model.solids[r].conductivity));
+                one.setItem("Area",
+                            Py::Float(touched[static_cast<std::size_t>(
+                                Solver::solidPatch(model, r))]));
+                one.setItem("Volume", Py::Float(Solver::volumeOf(model.solids[r].surface)));
+                solids.append(one);
+            }
+            ret.setItem("Solids", solids);
         }
         ret.setItem("OutputInterval", Py::Float(model.outputInterval));
         ret.setItem("Signature", Py::String(std::to_string(Solver::signature(model))));

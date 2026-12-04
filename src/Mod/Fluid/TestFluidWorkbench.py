@@ -26,6 +26,7 @@ from FluidTests.TestOpenFoam import (
     TestOpenFoamTurbulentHeatedPipe,
     TestOpenFoamPipe,
     TestOpenFoamShedding,
+    TestOpenFoamSolidPart,
     TestOpenFoamStep,
     TestOpenFoamStillWater,
 )

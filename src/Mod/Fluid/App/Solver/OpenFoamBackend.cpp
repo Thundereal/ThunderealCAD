@@ -503,7 +503,11 @@ public:
                 // walls' flat pieces: 98.7% of it at the least over the
                 // tests' cases (docs/FluidSimulation.md sec 14.50)
                 const double cells = OpenFoam::meshVolume(readFile(folder / "log.checkMesh"));
-                const double space = volumeOf(model.domain);
+                // (the fluid's and the solid parts' together)
+                double space = volumeOf(model.domain);
+                for (const auto& solid : model.solids) {
+                    space += volumeOf(solid.surface);
+                }
                 if (cells > 0.0 && space > 0.0 && cells < 0.95 * space) {
                     keep = true;
                     why = "the cells fill "
@@ -570,6 +574,36 @@ private:
         for (const auto& row : rows) {
             sink.residuals(row[0], std::vector<double>(row.begin() + 1, row.end()));
         }
+        // The solver of heat through solid parts does not stop by its
+        // residuals (measured: sec 14.55): it is told to write and end at
+        // the first step that has them all under their marks
+        if (!model.solids.empty() && !stopAsked && !rows.empty()) {
+            const auto& last = rows.back();
+            bool under = last.size() == marks.marks.size() + 1;
+            for (std::size_t k = 0; under && k < marks.marks.size(); ++k) {
+                under = last[k + 1] < marks.marks[k];  // (a value not there is under nothing)
+            }
+            if (under) {
+                std::ofstream(folder / OpenFoam::stopFile) << "\n";
+                stopAsked = true;
+            }
+        }
+    }
+
+    // Where the solver's tables are: with solid parts each region has a
+    // folder of its own, and the fluid's is "fluid".
+    // (the values at points are the other way about: the region's folder
+    // inside the function's)
+    fs::path probes(const char* name) const
+    {
+        return model.solids.empty() ? folder / "postProcessing" / name / "0"
+                                    : folder / "postProcessing" / name / "fluid" / "0";
+    }
+
+    fs::path tables() const
+    {
+        return model.solids.empty() ? folder / "postProcessing"
+                                    : folder / "postProcessing" / "fluid";
     }
 
     // The monitors of a fluid filling its space, a row a step of the
@@ -590,13 +624,13 @@ private:
         }
         std::vector<std::vector<double>> pressures;
         if (anyPressure) {
-            pressures = OpenFoam::readTable(readFile(
-                folder / "postProcessing/pressure/0" / OpenFoam::shownPressureName(model)));
+            pressures = OpenFoam::readTable(
+                readFile(probes("pressure") / OpenFoam::shownPressureName(model)));
         }
         std::vector<std::vector<double>> temperatures;
         if (anyTemperature) {
             temperatures =
-                OpenFoam::readTable(readFile(folder / "postProcessing/temperature/0/T"));
+                OpenFoam::readTable(readFile(probes("temperature") / "T"));
         }
         std::vector<std::vector<std::vector<double>>> forces;
         std::vector<std::vector<std::vector<double>>> moments;
@@ -755,8 +789,8 @@ private:
                 const std::string name = OpenFoam::openingName(model, k);
                 OpeningFlow opening;
                 const auto valueAt = [&](const char* what) {
-                    const auto table = OpenFoam::readTable(readFile(
-                        folder / "postProcessing" / (name + what) / "0" / "surfaceFieldValue.dat"));
+                    const auto table = OpenFoam::readTable(
+                        readFile(tables() / (name + what) / "0" / "surfaceFieldValue.dat"));
                     // a steady flow's rows are a step apart; through time
                     // the row is the step the frame was written at, and no
                     // step is longer than the frames are apart
@@ -778,9 +812,16 @@ private:
             for (std::size_t k = 0; k < model.heatedWalls.size(); ++k) {
                 // the slope summed over the wall, K m, out of the fluid:
                 // warmer at the wall is heat given
-                const auto table = OpenFoam::readTable(
-                    readFile(folder / "postProcessing" / ("heated" + std::to_string(k) + "H")
-                             / "0" / "surfaceFieldValue.dat"));
+                // (a solid part's face: in the part's region, the heat
+                // into the part, by the part's conductivity)
+                const int part = model.heatedWalls[k].solid;
+                const bool ofPart =
+                    part >= 0 && static_cast<std::size_t>(part) < model.solids.size();
+                const auto table = OpenFoam::readTable(readFile(
+                    (ofPart ? folder / "postProcessing"
+                                  / OpenFoam::solidName(static_cast<std::size_t>(part))
+                            : tables())
+                    / ("heated" + std::to_string(k) + "H") / "0" / "surfaceFieldValue.dat"));
                 const auto* row = OpenFoam::rowAt(table,
                                                   frame.time,
                                                   unsteady() ? 0.5 * model.outputInterval : 0.5);
@@ -788,7 +829,9 @@ private:
                 // diffusivity at the wall, K m^2/s
                 double given = std::numeric_limits<double>::quiet_NaN();
                 if (row && row->size() > 1) {
-                    given = (*row)[1] * liquid.conductivity;
+                    given = (*row)[1]
+                        * (ofPart ? model.solids[static_cast<std::size_t>(part)].conductivity
+                                  : liquid.conductivity);
                     if (model.turbulence != Turbulence::Laminar) {
                         given = row->size() > 2
                             ? given + (*row)[2] * liquid.density * liquid.specificHeat
@@ -829,7 +872,10 @@ private:
     bool takeInside(Frame& frame, const std::string& time) const
     {
         std::error_code ec;
-        for (const auto& entry : fs::directory_iterator(folder / "postProcessing" / "inside", ec)) {
+        for (const auto& entry : fs::directory_iterator(
+                 model.solids.empty() ? folder / "postProcessing" / "inside"
+                                      : folder / "postProcessing" / "inside" / "fluid",
+                 ec)) {
             if (!time.empty() && entry.path().filename().string() != time) {
                 continue;
             }

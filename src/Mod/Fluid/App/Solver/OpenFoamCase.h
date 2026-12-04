@@ -143,6 +143,11 @@ FluidExport double torqueAbout(const std::vector<double>& force,
 // The name of a steady case's patch for an opening: the model's inlets
 // first, then its outlets.
 FluidExport std::string openingName(const Model& model, std::size_t opening);
+// The name of the model's solid part 'which' in a case: of its cells'
+// zone and region, and of the mesher's surface of the faces the fluid
+// touches it by. In the fluid's region those faces are the patch
+// fluid_to_<name>, in the part's <name>_to_fluid.
+FluidExport std::string solidName(std::size_t which);
 
 // Whether the run of a flow through time goes on past the model's end
 // while its monitors still change: it has monitors, and timeMost is over

@@ -759,6 +759,54 @@ class CommandAddHeatedWall:
         doc.recompute()
 
 
+class CommandAddSolidPart:
+    def GetResources(self):
+        return {
+            "Pixmap": FluidPlayback.iconPath("Fluid_AddSolidPart.svg"),
+            "MenuText": QT_TRANSLATE_NOOP("Fluid_AddSolidPart", "Solid Part"),
+            "ToolTip": QT_TRANSLATE_NOOP(
+                "Fluid_AddSolidPart",
+                "The walls selected are solid parts the heat goes through, of the "
+                "conductivity that is asked for: the fluid's temperature at the faces "
+                "it touches is found with the part's. A heated wall of such a part is "
+                "of its other faces. The study then follows the fluid's heat. Run as "
+                "a steady flow in layers so far.",
+            ),
+        }
+
+    def picked(self):
+        study = FluidPlayback.activeStudy(selected())
+        if study is None:
+            return None, []
+        taken = [obj.Part for obj in study.Group if obj.isDerivedFrom("Fluid::SolidPart")]
+        return study, [obj for obj in selected() if obj in study.Walls and obj not in taken]
+
+    def IsActive(self):
+        return len(self.picked()[1]) > 0
+
+    def Activated(self):
+        study, parts = self.picked()
+        if not parts:
+            return
+        value, ok = QtWidgets.QInputDialog.getDouble(
+            Gui.getMainWindow(),
+            translate("Fluid", "Solid Part"),
+            translate("Fluid", "The conductivity of the part, W/(m K):"),
+            50.0,
+            1.0e-6,
+            1.0e6,
+            3,
+        )
+        if not ok:
+            return
+        doc = study.Document
+        doc.openTransaction(translate("Fluid", "Add solid part"))
+        for part in parts:
+            FluidPlayback.addSolidPart(study, part, value)
+        doc.commitTransaction()
+        doc.recompute()
+
+
 class CommandMechanism:
     def GetResources(self):
         return {
@@ -2189,5 +2237,6 @@ Gui.addCommand("Fluid_AddMonitor", CommandAddMonitor())
 Gui.addCommand("Fluid_AddPressureMonitor", CommandAddPressureMonitor())
 Gui.addCommand("Fluid_AddTemperatureMonitor", CommandAddTemperatureMonitor())
 Gui.addCommand("Fluid_AddHeatedWall", CommandAddHeatedWall())
+Gui.addCommand("Fluid_AddSolidPart", CommandAddSolidPart())
 Gui.addCommand("Fluid_Mechanism", CommandMechanism())
 Gui.addCommand("Fluid_RunStudy", CommandRunStudy())

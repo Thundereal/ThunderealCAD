@@ -7776,6 +7776,27 @@ What this fork does:
   saved or grabbed box resized from frame to frame; the labels are now
   as wide as their widest (`fitPlayerLabels()`).
 
+  The texts keep their length through a video (2026-12-04; a saved
+  video's caption and value line jumped from frame to frame, "t = 0.08 s"
+  beside "t = 0.0638800 s", "X 0 N" beside "X 0.0443422 N"):
+  - The caption: every frame's time to the same places, the most any
+    frame's speed asks for, and the speed's three figures kept ("1/10.0",
+    not "1/10"); its backing as wide as the widest caption of the video,
+    the text at its left (`SimulationPlayback.videoCaptions()`).
+  - The value line under the plot, while a video is saved only: the time
+    to places enough to tell the run's frames apart (2 to 7), the values
+    to the places that give the largest of the curves six figures, a
+    figure space (U+2007) for each digit a number has not and for the
+    minus it has not, the minus a figure dash (U+2012)
+    (`steadyTimes()`, `steadyForm()`, `steadyNumber()`). Measured in the
+    panel's font (Sans Serif 9): digit, figure space and figure dash
+    7.625 px each, plus 10.05, hyphen 4.33 -- which is why the minus is
+    not a hyphen. A font whose digits differ in width still jumps.
+  - Open: the panel's own value line as it plays keeps "%g"; "not solved
+    at this frame" in a value's place changes the line's length; a speed
+    that changes within a video changes the caption's text length (the
+    backing does not move).
+
 
 ## 9. UI / UX sketch
 

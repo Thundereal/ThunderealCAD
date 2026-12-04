@@ -2511,6 +2511,9 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
         self.resultPlot = ResultPlot()
         self.resultPlot.seek.connect(self.onPlotSeek)
         results.addWidget(self.resultPlot)
+        # Not upstream: while a video is saved, the forms its value line is
+        # written in (SimulationPlayback.steadyTimes, steadyForm)
+        self.videoSteady = None
         self.resultValue = QtWidgets.QLabel()
         self.resultValue.setWordWrap(True)
         self.resultValue.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -3392,9 +3395,18 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
             if frame < len(values):
                 if values[frame] is None:
                     value = translate("Assembly", "not solved at this frame")
+                elif self.videoSteady is not None:
+                    value = SimulationPlayback.steadyNumber(
+                        values[frame], *self.videoSteady[1]
+                    ) + f" {unit}"
                 else:
                     value = f"{values[frame]:.6g} {unit}"
                 parts.append(f"{name} {value}" if name else value)
+        if self.videoSteady is not None:
+            # Not upstream: a saved video's line, as long in every frame
+            at = SimulationPlayback.steadyNumber(times[frame], *self.videoSteady[0])[1:]
+            self.resultValue.setText(f"{at} s: " + ", ".join(parts))
+            return
         self.resultValue.setText(f"{times[frame]:g} s: " + ", ".join(parts))
 
     def frameTimes(self):
@@ -3885,7 +3897,7 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
             return self.videoBackgroundColor().name()
         return key
 
-    def videoFrame(self, path, layout, time, rate):
+    def videoFrame(self, path, layout, time, rate, index=None):
         """Not upstream: a saved video's frame, the 3D view's image at path
         with the Results box beside it and the time over it as layout says
         (videoLayout()); written over path"""
@@ -3911,22 +3923,30 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
                     QtCore.QRectF(at.x(), at.y(), box.width() * scale, box.height() * scale), box
                 )
             if layout["time"]:
-                text = "t = " + SimulationPlayback.timeText(
-                    time, rate, self.currentPlayback().fps
-                )
-                if self.hasPlaybackSpeed():
-                    text += "   (%s)" % SimulationPlayback.speedText(rate)
+                captions = layout.get("captions")
+                widest = layout.get("widest", "")
+                if captions is not None and index is not None and index < len(captions):
+                    # written so that its length does not jump through the video
+                    text = captions[index]
+                else:
+                    text = "t = " + SimulationPlayback.timeText(
+                        time, rate, self.currentPlayback().fps
+                    )
+                    if self.hasPlaybackSpeed():
+                        text += "   (%s)" % SimulationPlayback.speedText(rate)
                 font = QtWidgets.QApplication.font()
                 font.setPixelSize(layout["text"])
                 painter.setFont(font)
                 metrics = QtGui.QFontMetrics(font)
                 pad = layout["text"] // 3
-                back = QtCore.QRect(
-                    pad, pad, metrics.horizontalAdvance(text) + 2 * pad, metrics.height() + pad
-                )
+                wide = max(metrics.horizontalAdvance(text), metrics.horizontalAdvance(widest))
+                back = QtCore.QRect(pad, pad, wide + 2 * pad, metrics.height() + pad)
                 painter.fillRect(back, QtGui.QColor(255, 255, 255, 200))
                 painter.setPen(QtGui.QColor(30, 30, 30))
-                painter.drawText(back, Qt.AlignCenter, text)
+                # at the box's left: the time stays where it is as the speed changes
+                painter.drawText(
+                    back.adjusted(pad, 0, -pad, 0), Qt.AlignLeft | Qt.AlignVCenter, text
+                )
         finally:
             painter.end()
         canvas.save(path)
@@ -4025,6 +4045,19 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
         # Not upstream: the Results box beside the view and the time over
         # it, as the menu says
         layout = self.videoLayout(width, height)
+        if layout is not None and layout["time"]:
+            # Not upstream: the captions of the whole video at once, so that
+            # their length does not jump from frame to frame
+            layout["captions"] = SimulationPlayback.videoCaptions(
+                played, self.currentPlayback().fps, self.hasPlaybackSpeed()
+            )
+            layout["widest"] = max(layout["captions"], key=len, default="")
+        if layout is not None and layout["box"] is not None and self.results:
+            # Not upstream: the value line under the plot likewise
+            self.videoSteady = (
+                SimulationPlayback.steadyTimes(list(self.results["Times"])),
+                SimulationPlayback.steadyForm([c[1] for c in self.resultCurves()[0]]),
+            )
         background = self.videoBackground()
 
         progress = QProgressDialog(
@@ -4047,7 +4080,7 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
                 self.showPlayed(video_time, played[i][1])
 
         def compose(name, i, video_time):
-            self.videoFrame(name, layout, video_time, played[i][1])
+            self.videoFrame(name, layout, video_time, played[i][1], i)
 
         def step(i, count):
             if i >= count:
@@ -4086,6 +4119,7 @@ class TaskAssemblyCreateSimulation(QtCore.QObject):
             QMessageBox.critical(self.form, "Error", errMsg)
         finally:
             progress.close()
+            self.videoSteady = None
             # Restore original state
             self.assembly.updateForFrame(original_frame)
             self.form.frameSlider.setValue(original_frame)

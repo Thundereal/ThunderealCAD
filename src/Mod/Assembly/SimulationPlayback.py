@@ -323,6 +323,68 @@ def timeText(time, rate, fps):
     return "%.*f s" % (places, time)
 
 
+def timePlaces(rate, fps):
+    """The places timeText() writes a time to at that rate"""
+    step = rate / max(fps, 1.0)
+    return 2 if not step > 0.0 else min(9, max(2, int(math.ceil(-math.log10(step))) + 1))
+
+
+def videoCaptions(played, fps, withSpeed):
+    """A saved video's caption for each of its frames, (time, rate) each:
+    the time to the same places in all of them -- the most any frame's
+    rate asks for -- and the speed with its three figures kept, so the
+    caption's length does not jump from frame to frame more than the speed
+    itself makes it"""
+    places = max((timePlaces(rate, fps) for _time, rate in played), default=2)
+    captions = []
+    for time, rate in played:
+        text = "t = %.*f s" % (places, time)
+        if withSpeed and rate > 0.0:
+            if rate >= 0.995:
+                figures = ("%#.3g" % rate).rstrip(".")
+                text += "   (%sx real time)" % figures
+            else:
+                figures = ("%#.3g" % (1.0 / rate)).rstrip(".")
+                figures = figures.replace("e+0", "e").replace("e+", "e")
+                text += "   (1/%s real time)" % figures
+        captions.append(text)
+    return captions
+
+
+def steadyForm(curves):
+    """The form a saved video writes a result's numbers in, so the line of
+    them is as long in every frame: (whole, places), the digits before the
+    point of the largest of the curves' values and the places after it that
+    give that one six figures, nine at most"""
+    largest = max(
+        (abs(value) for values in curves for value in values if value is not None),
+        default=0.0,
+    )
+    if not largest > 0.0:
+        return 1, 0
+    power = int(math.floor(math.log10(largest)))
+    return max(1, power + 1), min(9, max(0, 5 - power))
+
+
+def steadyTimes(times):
+    """As steadyForm(), a run's times: places enough to tell its frames
+    apart, two at least and seven at most"""
+    whole = max(1, int(math.floor(math.log10(max(times)))) + 1) if times and max(times) >= 1 else 1
+    steps = [b - a for a, b in zip(times, times[1:]) if b > a]
+    if not steps:
+        return whole, 2
+    return whole, min(7, max(2, int(math.ceil(round(-math.log10(min(steps)), 6))) + 1))
+
+
+def steadyNumber(value, whole, places):
+    """A number in that form: a figure space for each digit it has not and
+    for the minus it has not -- a figure dash the minus, as wide as a digit
+    -- so that every number of the form is as wide"""
+    text = "%.*f" % (places, abs(value))
+    sign = "\u2012" if value < 0 and float(text) != 0.0 else "\u2007"
+    return sign + "\u2007" * max(0, whole - len(text.split(".")[0])) + text
+
+
 def peakSafe(times, values, t0, t1, columns, bridge=()):
     """The points to draw values over times by, between t0 and t1 across
     columns pixels: of the values in each column, the first, the least, the

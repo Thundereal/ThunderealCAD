@@ -108,6 +108,16 @@ def mouse(w, typ, world, button, buttons):
     settle()
 
 
+def past_double_click():
+    """Waits out the double-click interval: a press where the last press
+    was, within it, is the second half of a double click, held to its
+    release (NavigationStyle::processClickEvent), and no drag starts. The
+    interval is the box's -- 1400 ms in an Intel Mac's session -- so the
+    wait asks Qt for it rather than setting it"""
+    from PySide import QtWidgets
+    settle(QtWidgets.QApplication.doubleClickInterval() / 1000.0 + 0.1)
+
+
 def press(w, world):
     left = QtCore.Qt.LeftButton
     mouse(w, QtCore.QEvent.MouseButtonPress, world, left, left)
@@ -234,6 +244,8 @@ def run():
         # drag of its start point lands.
         doc.redo()
         settle()
+        # the same spot as the first drag's press
+        past_double_click()
         FreeCADGui.Selection.setPreselection(sk, "Vertex3")
         press(w, B_START)
         drag_to(w, ((B_START[0] + B_TO[0]) / 2, (B_START[1] + B_TO[1]) / 2))
@@ -273,6 +285,8 @@ def run():
             steps += 1
         check("redo brought the constraint back", len(sk.Constraints) == 1,
               "%d steps, %s" % (steps, snapshot(sk)))
+        # the same spot as the first label drag's press
+        past_double_click()
         FreeCADGui.Selection.setPreselection(sk, "Constraint1")
         press(w, LABEL_FROM)
         drag_to(w, ((LABEL_FROM[0] + LABEL_TO[0]) / 2, (LABEL_FROM[1] + LABEL_TO[1]) / 2))

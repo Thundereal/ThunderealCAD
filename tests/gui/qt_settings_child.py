@@ -10,6 +10,7 @@ nothing of the account. HOME is a made folder for it as well.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -76,7 +77,11 @@ def program():
 
 
 def folders(base):
-    """The folders of a second start, made: its XDG homes and its HOME."""
+    """The folders of a second start, made anew: its XDG homes and its HOME.
+    A test's output folder outlives the run (ctest uses the same one each
+    time), and a profile left there by the run before holds that run's
+    parameters -- the date of its cache check, its marker."""
+    shutil.rmtree(base, ignore_errors=True)
     made = {}
     for key in ("config", "data", "cache", "home"):
         made[key] = os.path.join(base, key)

@@ -28,6 +28,7 @@
 #include <Base/Vector3D.h>
 
 #include "InitApplication.h"
+#include "SandboxGuest.h"
 
 using json = nlohmann::json;
 using App::ExpressionSandbox::ImageHost;
@@ -60,15 +61,11 @@ protected:
         std::string stdlib = envOr("FCX_STDLIB", std::string());
         if (!image.empty() && !stdlib.empty())
             ImageHost::instance().configure(image, stdlib);
-        auto where = ImageHost::instance().location();
-        if (!Base::FileInfo(where.image).isFile()
-                || !Base::FileInfo(where.stdlib).isDir()) {
-            GTEST_SKIP() << "sandbox guest for runtime '"
-                         << ImageHost::instance().runtime()
-                         << "' not available at " << where.image
-                         << " (pyodide: set FCX_PYODIDE or build with "
-                            "FREECAD_PYODIDE_DIR; wasi: set FCX_IMAGE and "
-                            "FCX_STDLIB, or build with FREECAD_EXPR_IMAGE_DIR)";
+        // A pyodide guest needs the runtime itself, not only a folder
+        // (tests/src/App/SandboxGuest.h).
+        const std::string missing = tests::sandboxGuestMissing();
+        if (!missing.empty()) {
+            GTEST_SKIP() << missing;
         }
     }
 

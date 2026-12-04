@@ -45,7 +45,7 @@ static void initApplication()
         // packages, the `current` marker -- in the home the temp guard made
         // for this executable (tests/src/TempGuard.cpp, FC_TEST_OWN_HOME) or
         // the one a wrapper gave; else there is none, and the sandbox suites
-        // skip on their own reason ("no pyodide runtime on this box").
+        // skip, saying how to stage one (tests/src/App/SandboxGuest.h).
         // App::Application::defaultUserAppDataDir() is not asked; that the
         // folder resolved is not under it is a test of its own
         // (ExpressionPyodideTest.theUserFolderIsNotTheAccounts).

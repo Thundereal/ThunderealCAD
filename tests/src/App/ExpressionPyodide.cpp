@@ -23,6 +23,7 @@
 #include <App/ExpressionSecurityRuntime.h>
 
 #include "InitApplication.h"
+#include "SandboxGuest.h"
 
 namespace fs = std::filesystem;
 using json = nlohmann::json;
@@ -408,10 +409,10 @@ protected:
         ExpressionPyodideTest::SetUp();
         if (ImageHost::instance().runtime() != "pyodide")
             GTEST_SKIP() << "the selected runtime is not pyodide";
+        const std::string missing = tests::sandboxGuestMissing();
+        if (!missing.empty())
+            GTEST_SKIP() << missing;
         auto where = ImageHost::instance().location();
-        if (!fs::is_regular_file(fs::path(where.stdlib) / "pyodide.asm.wasm")
-                || !fs::is_regular_file(where.image))
-            GTEST_SKIP() << "no pyodide runtime on this box";
         // Boot from a COPY of the runtime holding only the pinned files:
         // a dev tree stages the numpy wheel beside the runtime, and a
         // guest that found it there would pass this test without the

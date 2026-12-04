@@ -198,6 +198,24 @@ TEST_F(ExpressionPyodideTest, verifyPassesOnARealRuntime)
     EXPECT_TRUE(reason.empty()) << reason;
 }
 
+TEST_F(ExpressionPyodideTest, theUserFolderIsNotTheAccounts)
+{
+    // The folder the sandbox installs into, as the tests run it, is never
+    // the account's own: tests::initApplication() hands it a made one, or
+    // the caller named one (2026-12-04). A test that installed a package
+    // wrote the user's profile when it was the account's Pyodide folder.
+    const fs::path user = fs::weakly_canonical(fs::path(Pyodide::layout().userDir));
+    const std::string account = App::Application::defaultUserAppDataDir();
+    ASSERT_FALSE(user.empty());
+    if (account.empty()) {
+        return;  // no account folder to be under
+    }
+    const fs::path real = fs::weakly_canonical(fs::path(account));
+    const fs::path rel = user.lexically_relative(real);
+    EXPECT_TRUE(rel.empty() || *rel.begin() == "..")
+        << user.string() << " is in the account's own data folder " << real.string();
+}
+
 // ---- scoping
 
 TEST_F(ExpressionPyodideTest, askedToPathStripsUrlForms)

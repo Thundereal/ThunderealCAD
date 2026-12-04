@@ -374,6 +374,12 @@ if(BUILD_EXPR_IMAGE_HOST)
                 DEPENDS ${FREECAD_PYODIDE_DIR}/pyodide.js ${_pyodide_wheels}
                 COMMENT "Mirroring the pyodide distribution into the build tree")
             add_custom_target(PyodideData ALL DEPENDS ${_pyodide_data}/pyodide.js)
+        elseif(NOT EXISTS ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Pyodide/pyodide.asm.wasm)
+            # The tests boot the staged runtime and never the account's own
+            # (tests/src/App/InitApplication.h): with none here they skip.
+            # Nothing is fetched at configure time.
+            message(STATUS "No pyodide runtime staged in ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Pyodide: "
+                           "the sandbox tests will skip; set FREECAD_PYODIDE_DIR to a pyodide distribution to stage one")
         endif()
     endif()
     set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY OFF)

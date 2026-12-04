@@ -36,6 +36,10 @@ endif(WIN32)
 # executables: tests::initApplication() starts the Application under it, so a
 # test finds the per-user files the program put there.
 add_compile_definitions(FREECAD_APP_NAME="${FREECAD_APP_NAME}")
+# Where the build stages the sandbox's runtime (src/App/CMakeLists.txt,
+# FREECAD_PYODIDE_DIR): tests::initApplication() boots it from there, and never
+# from the account's own data folder.
+add_compile_definitions(FC_TEST_PYODIDE_DIR="${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Pyodide")
 
 if(NOT BUILD_DYNAMIC_LINK_PYTHON)
     list(APPEND Google_Tests_LIBS

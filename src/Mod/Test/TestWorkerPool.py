@@ -554,12 +554,17 @@ class TestWorkerPool(unittest.TestCase):
         group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
         self.addCleanup(group.RemBool, "BootSandbox")
         waited = {}
-        for boot in (True, False):
+        # Booted for its job first: what a boot takes on this box now, under
+        # whatever else it is doing
+        for boot in (False, True):
             group.SetBool("BootSandbox", boot)
             self.pool.stop("the next one starts with the setting")
             self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
-            # it waits for work meanwhile
-            self.assertFalse(self.waitFor(lambda: False, 4))
+            # it waits for work meanwhile: long enough for that boot, twice
+            # over. A fixed 4 s was not, under load (an Intel Mac and dell's
+            # Linux in a full run: a boot of 3.9 to 6.2 s, and the guest not
+            # up when its job came)
+            self.assertFalse(self.waitFor(lambda: False, self.bootRoom(waited.get(False))))
             job = self.submit("test.guest")
             self.assertTrue(self.pool.wait(120), self.pool.info())
             out = self.pool.result(job)["Output"]
@@ -575,14 +580,22 @@ class TestWorkerPool(unittest.TestCase):
         self.assertGreater(waited[False], 0.3, waited)
         self.assertLess(waited[True], waited[False] / 3.0, waited)
 
-    def standing(self, guest=False):
+    @staticmethod
+    def bootRoom(boot):
+        """How long a worker is given to boot its guest while it waits for
+        work: twice a boot measured on this box just before, and a second,
+        at least the 4 s these tests gave it before (the pool says nothing
+        of a guest being up; a boot under load took up to 6.2 s)"""
+        return max(4.0, 2.0 * boot + 1.0) if boot else 4.0
+
+    def standing(self, guest=False, boot=None):
         """The standing worker (docs/WorkerProcess.md sec 69), once it said
         who it is -- and, with `guest`, has had the seconds its guest takes
-        to boot"""
+        to boot (bootRoom(boot))"""
         self.assertTrue(self.waitFor(lambda: self.pool.standby()["Connected"], 30),
                         self.pool.standby())
         if guest:
-            self.assertFalse(self.waitFor(lambda: False, 4))
+            self.assertFalse(self.waitFor(lambda: False, self.bootRoom(boot)))
         return self.pool.standby()
 
     def coldGuestBoot(self):
@@ -702,10 +715,13 @@ class TestWorkerPool(unittest.TestCase):
         next worker any pool needs: that one is taken, and has its guest up
         for a job that comes at once (docs/WorkerProcess.md sec 69)"""
         self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
-        self.submit("test.echo")
-        self.assertTrue(self.pool.wait(120), self.pool.info())
         guest = App.ExpressionSandbox.available()
-        standing = self.standing(guest)
+        # The first worker's first job asks for its guest, booting since it
+        # started: about what the standing one's boot takes on this box now
+        first = self.submit("test.guest" if guest else "test.echo")
+        self.assertTrue(self.pool.wait(120), self.pool.info())
+        boot = self.pool.result(first)["Output"].get("Waited") if guest else None
+        standing = self.standing(guest, boot)
         self.assertGreater(standing["Pid"], 0)
         self.assertNotIn(standing["Pid"], self.pool.info()["Pids"])
         before = self.pool.info()["Adopted"]

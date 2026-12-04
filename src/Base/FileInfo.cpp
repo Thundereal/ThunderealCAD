@@ -41,6 +41,12 @@
 #include <unistd.h>
 #elif defined(FC_OS_WIN32)
 #include <io.h>
+// std::min and std::max are used below: Windows.h must not define them as
+// macros, whoever else defines NOMINMAX or not (the conda recipe's Release
+// build gets it from nobody).
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <Windows.h>
 #endif
 #include <sys/stat.h>

@@ -23,6 +23,14 @@
 #ifndef __InventorAll__
 #define __InventorAll__
 
+// Coin's GL headers include windows.h on Windows: without NOMINMAX it defines
+// min and max as macros for everything read after it, and std::min/std::max
+// in this tree's headers no longer compile. A PreCompiled.h that includes
+// this file unguarded (Assembly, Material) does it with no PCH as well.
+#if defined(_WIN32) && !defined(NOMINMAX)
+#define NOMINMAX
+#endif
+
 // Open Inventor
 #ifdef FC_OS_MACOSX
 # include <OpenGL/gl.h>

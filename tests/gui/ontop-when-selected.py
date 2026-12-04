@@ -26,7 +26,12 @@ Legacy) as the control that passed before:
     object is not on top, and back; and a PartDesign coordinate system,
     whose OnTopWhenSelected PartDesign sets (CoordinateSystemSelectOnTop),
     hidden behind a solid and selected with the view's parameter off, is
-    on top.
+    on top;
+  - in mode 3, two views of the one document: an object on top by its
+    property is on top in both, and in neither once nothing is selected;
+  - in both modes, the property changed while its object is selected
+    changes nothing until the next selection (set to Disabled it stays on
+    top, set to Enabled it stays off) -- the two modes do the same.
 
 Before the change, mode 3: the five "yes" cases with the parameter off
 fail, and the coordinate system.
@@ -36,7 +41,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore
+from PySide import QtCore, QtWidgets
 from PySide6.QtOpenGLWidgets import QOpenGLWidget
 
 OUT = os.environ.get("GT_OUT", ".")
@@ -110,6 +115,79 @@ def ask(obj, sub, into):
             yield step
 
 
+def while_selected(mode, behind):
+    """The property changed while its object is selected."""
+    VIEW.SetBool("ShowSelectionOnTop", False)
+    seen = []
+    for first, then in ((1, 0), (0, 1)):
+        behind.ViewObject.OnTopWhenSelected = first
+        FreeCADGui.Selection.clearSelection()
+        yield 350
+        clear = picture()
+        FreeCADGui.Selection.addSelection(behind)
+        yield 600
+        seen.append(differs(picture(), clear, True))
+        behind.ViewObject.OnTopWhenSelected = then
+        yield 800
+        seen.append(differs(picture(), clear, True))
+        # ...and it counts from the next selection
+        FreeCADGui.Selection.clearSelection()
+        yield 350
+        FreeCADGui.Selection.addSelection(behind)
+        yield 600
+        seen.append(differs(picture(), clear, True))
+    FreeCADGui.Selection.clearSelection()
+    check("%s: OnTopWhenSelected changed while its object is selected counts from the next "
+          "selection -- Enabled: on top; set to Disabled: still on top; selected anew: not. "
+          "Disabled: not; set to Enabled: still not; selected anew: on top" % mode,
+          seen == [True, True, False, False, False, True], seen)
+
+
+def two_views(behind):
+    """Two views of the one document, in mode 3."""
+    VIEW.SetBool("ShowSelectionOnTop", False)
+    behind.ViewObject.OnTopWhenSelected = 1
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.runCommand("Std_ViewCreate")
+    yield 1200
+    second = FreeCADGui.ActiveDocument.ActiveView
+    second.viewFront()
+    second.fitAll()
+    yield 800
+    area = FreeCADGui.getMainWindow().findChild(QtWidgets.QMdiArea)
+    subs = area.subWindowList()
+    made = FreeCADGui.ActiveDocument.mdiViewsOfType("Gui::View3DInventor")
+    if len(subs) != 2 or len(made) != 2:
+        check("mode 3, two views of the document were made", False,
+              "%d windows, %d 3D views" % (len(subs), len(made)))
+        return
+
+    def shot(sub):
+        area.setActiveSubWindow(sub)
+        yield 500
+        yield ("picture", picture())  # the one 3D view that shows now
+
+    pictures = {}
+    for when in ("clear", "selected", "after"):
+        if when == "selected":
+            FreeCADGui.Selection.addSelection(behind)
+            yield 600
+        if when == "after":
+            FreeCADGui.Selection.clearSelection()
+            yield 500
+        for i, sub in enumerate(subs):
+            for step in shot(sub):
+                if isinstance(step, tuple):
+                    pictures[(when, i)] = step[1]
+                else:
+                    yield step
+    seen = [differs(pictures[(when, i)], pictures[("clear", i)], True)
+            for when in ("selected", "after") for i in (0, 1)]
+    check("mode 3, two views of one document: an object on top by its property is on top in "
+          "both, and in neither once nothing is selected",
+          seen == [True, True, False, False], seen)
+
+
 def table(mode, behind, face):
     for show in (True, False):
         VIEW.SetBool("ShowSelectionOnTop", show)
@@ -166,6 +244,8 @@ def steps():
     check("mode 3, Object: on top as the whole object, not when its face is selected in its "
           "place, on top again as the whole object, and gone when nothing is selected",
           seen == [True, False, True, False], seen)
+    yield from while_selected("mode 3", behind)
+    yield from two_views(behind)
     FreeCAD.closeDocument(doc.Name)
     yield 400
 
@@ -209,6 +289,7 @@ def steps():
     note("INFO render type %r, render cache %d"
          % (RENDER.GetString("Type", "(default)"), VIEW.GetInt("RenderCache", -1)))
     yield from table("mode 0 (the control)", behind, face)
+    yield from while_selected("mode 0 (the control)", behind)
     FreeCADGui.Selection.clearSelection()
     FreeCAD.closeDocument(doc.Name)
     VIEW.SetBool("ShowSelectionOnTop", True)

@@ -564,6 +564,15 @@ def on_a_line(tag):
     room, at, pixel = best
     note("INFO " + tag + "a datum point on a datum line: put at %s, pixel %s; the nearest edge "
          "of the box is drawn %.1f pixels from the pixels used" % (at, pixel, room))
+    # Alone with its line: the datum point of the claims before is put by
+    # the same search, and on a view 401 high both came to one pixel -- the
+    # earlier point, shown, had the pick (macOS 2026-12-04). It is hidden for
+    # this step, and so is the origin's point, which is not far.
+    shown = [o for o in (doc().getObject("PartPoint"), doc().getObject(S["origin"]))
+             if o is not None and o.ViewObject.Visibility]
+    for o in shown:
+        o.ViewObject.Visibility = False
+    pump(60)
     point = doc().addObject("Part::DatumPoint", "LinePoint")
     point.Placement.Base = at
     line = doc().addObject("Part::DatumLine", "PartLine")
@@ -590,6 +599,8 @@ def on_a_line(tag):
     finally:
         doc().removeObject(line.Name)
         doc().removeObject(point.Name)
+        for o in shown:
+            o.ViewObject.Visibility = True
         doc().recompute()
         pump(30)
 

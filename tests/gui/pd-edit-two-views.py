@@ -77,9 +77,18 @@ def check(name, cond, detail=""):
 
 
 def settle(ms=300):
-    loop = QtCore.QEventLoop()
-    QtCore.QTimer.singleShot(ms, loop.quit)
-    loop.exec()
+    # Events taken in until the deadline, as the sketch tests settle. Not a
+    # QEventLoop ended by a single-shot quit: on macOS that loop is a nested
+    # [NSApp run], and in a background (non-console) session, after the
+    # synthetic Return into a box whose window was activated, it never
+    # returned -- 28 checks, then no DONE in 240 s; this way all of them pass
+    import time
+    end = time.monotonic() + ms / 1000.0
+    while True:
+        QtCore.QCoreApplication.processEvents()
+        if time.monotonic() >= end:
+            break
+        time.sleep(0.01)
     for _ in range(5):
         QtCore.QCoreApplication.processEvents()
 

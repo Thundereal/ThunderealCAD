@@ -392,6 +392,14 @@ fc_add_gui_test(GuiFilletCornerVertexPick_tests_run fillet-corner-vertex-pick.py
 fc_add_gui_test(GuiPickVertexOverDatum_tests_run pick-vertex-over-datum.py
                 --timeout 300)
 
+# A datum point on a box's corner: the vertex is picked whichever of the two
+# the scene holds first -- the datum made before the box and after it -- in
+# both pick modes. A datum's mark ended the pick before the vertex was reached
+# where the datum came first. A datum line through the corner made first still
+# gives the edge: printed as an open order dependence, not claimed.
+fc_add_gui_test(GuiPickDatumPointOnCorner_tests_run pick-datum-point-on-corner.py
+                --timeout 300)
+
 # An origin's axis is picked where it is seen dashed through a solid, with
 # the origin's planes shown: the pick through a face takes the line nearest
 # to the pointer, where it took the first along the view -- the border of

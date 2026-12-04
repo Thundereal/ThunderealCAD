@@ -149,6 +149,10 @@ void ViewProviderDatumCoordinateSystem::attach ( App::DocumentObject *obj ) {
     lineSet->materialIndex.set1Value(2,3);
     getShapeRoot ()->addChild(lineSet);
 
+    // The axes a second time, dashed, seen and picked through what is in
+    // front; the labels with them where they are shown, as an origin's are
+    showThrough({lineSet}, true, 2.0F);
+
     setupLabels();
 }
 
@@ -167,6 +171,7 @@ void ViewProviderDatumCoordinateSystem::setupLabels() {
     labelSwitch->ref();
 
     getShapeRoot ()->addChild(labelSwitch);
+    addToShowThrough(labelSwitch);
 
     SoGroup *labelGroup = new SoGroup;
     labelSwitch->addChild(labelGroup);

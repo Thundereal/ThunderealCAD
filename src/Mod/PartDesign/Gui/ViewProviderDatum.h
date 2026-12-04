@@ -28,12 +28,15 @@
 #include <QCoreApplication>
 
 #include <Base/BoundBox.h>
+#include <Gui/ParamHandler.h>
 #include <Gui/ViewProviderGeometryObject.h>
 #include <Mod/Part/Gui/ViewProviderAttachExtension.h>
 #include <Mod/PartDesign/PartDesignGlobal.h>
 
 class SoPickStyle;
 class SbBox3f;
+class SoNode;
+class SoSwitch;
 class SoGetBoundingBoxAction;
 
 namespace PartDesignGui {
@@ -118,6 +121,21 @@ protected:
     void unsetEdit(int ModNum) override;
 
     /**
+     * Hang nodes of the shape a second time, seen through what is in front
+     * of them and picked through it, as an origin's features are
+     * (Gui::ViewProviderDatum): a datum inside its body's solid was not seen
+     * at all and could not be pointed at. With \a dashed its lines are
+     * drawn dashed, which is what shows of them where they are obscured.
+     * Under a switch that follows the view parameter DatumShowThrough, in
+     * open documents too; off, nothing of it is traversed. Once per datum,
+     * from attach(), after the nodes whose state the copy is to inherit
+     * (coordinates, material) are in the shape root.
+     */
+    void showThrough(const std::vector<SoNode*> &nodes, bool dashed, float lineWidth = 3.0F);
+    /// One node more into what showThrough() hung (labels made later)
+    void addToShowThrough(SoNode *node);
+
+    /**
      * Update the visual size to match the given extents
      * @note should be reimplemented in the offspings
      * @note use FreeCAD-specific bbox here to simplify the math in derived classes
@@ -142,6 +160,11 @@ protected:
 private:
     SoSeparator* pShapeSep;
     SoPickStyle* pPickStyle;
+    // showThrough(): the switch over the second copy, and what follows the
+    // parameter
+    SoSwitch* pThroughSwitch = nullptr;
+    SoSeparator* pThroughGroup = nullptr;
+    Gui::ParamHandlers throughHandlers;
     std::string oldWb;
 
 };

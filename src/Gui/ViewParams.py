@@ -813,6 +813,12 @@ Params = [
     ParamFloat('DatumTemporaryScaleFactor', 2.0, title='Datum temporary scale',
         doc="How much datum planes grow while a reference is picked from them.",
         proxy=ParamSpinBox(1.0, 10.0, 0.5, 1)),
+    # The default is this one constant (the user's to say, 2026-12-04)
+    ParamBool('DatumShowThrough', True, title='PartDesign datums show through solids',
+        doc="Draw PartDesign datum points, lines, planes and coordinate systems\n"
+            "through the solids in front of them -- a line, a plane's outline and a\n"
+            "coordinate system's axes dashed -- and let them be picked there. The\n"
+            "axes, planes and point of an origin always are."),
 
     # ------------------------------------------------------------------
     # The settings of this group that used to be read straight from it,

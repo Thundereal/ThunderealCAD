@@ -255,6 +255,7 @@ public:
     double DatumPlaneSize;
     double DatumLineSize;
     double DatumTemporaryScaleFactor;
+    bool DatumShowThrough;
     double EyeDistance;
     bool CornerCoordSystem;
     long CornerCoordSystemSize;
@@ -712,6 +713,8 @@ public:
         funcs["DatumLineSize"] = &ViewParamsP::updateDatumLineSize;
         DatumTemporaryScaleFactor = this->handle->GetFloat("DatumTemporaryScaleFactor", 2.0);
         funcs["DatumTemporaryScaleFactor"] = &ViewParamsP::updateDatumTemporaryScaleFactor;
+        DatumShowThrough = this->handle->GetBool("DatumShowThrough", true);
+        funcs["DatumShowThrough"] = &ViewParamsP::updateDatumShowThrough;
         EyeDistance = this->handle->GetFloat("EyeDistance", 5.0);
         funcs["EyeDistance"] = &ViewParamsP::updateEyeDistance;
         CornerCoordSystem = this->handle->GetBool("CornerCoordSystem", false);
@@ -1670,6 +1673,10 @@ public:
     // Auto generated code (Tools/params_utils.py:314)
     static void updateDatumTemporaryScaleFactor(ViewParamsP *self) {
         self->DatumTemporaryScaleFactor = self->handle->GetFloat("DatumTemporaryScaleFactor", 2.0);
+    }
+    // Auto generated code (Tools/params_utils.py:314)
+    static void updateDatumShowThrough(ViewParamsP *self) {
+        self->DatumShowThrough = self->handle->GetBool("DatumShowThrough", true);
     }
     // Auto generated code (Tools/params_utils.py:314)
     static void updateEyeDistance(ViewParamsP *self) {
@@ -2804,6 +2811,12 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setDoc("How much datum planes grow while a reference is picked from them.")
         .setProxy("SpinBox")
         .setRange(1.0, 10.0, 0.5, 1),
+    App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "DatumShowThrough", "DatumShowThrough", App::ParamInfo::Bool, true)
+        .setTitle("PartDesign datums show through solids")
+        .setDoc("Draw PartDesign datum points, lines, planes and coordinate systems\n"
+"through the solids in front of them -- a line, a plane's outline and a\n"
+"coordinate system's axes dashed -- and let them be picked there. The\n"
+"axes, planes and point of an origin always are."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "EyeDistance", "EyeDistance", App::ParamInfo::Float, 5.0)
         .setTitle("Eye distance for stereo modes")
         .setDoc("Offset between the left and the right eye image of a stereo 3D\n"
@@ -8639,6 +8652,37 @@ void ViewParams::removeDatumTemporaryScaleFactor() {
 }
 
 // Auto generated code (Tools/params_utils.py:397)
+const char *ViewParams::docDatumShowThrough() {
+    return QT_TRANSLATE_NOOP("ViewParams",
+"Draw PartDesign datum points, lines, planes and coordinate systems\n"
+"through the solids in front of them -- a line, a plane's outline and a\n"
+"coordinate system's axes dashed -- and let them be picked there. The\n"
+"axes, planes and point of an origin always are.");
+}
+
+// Auto generated code (Tools/params_utils.py:405)
+const bool & ViewParams::getDatumShowThrough() {
+    return instance()->DatumShowThrough;
+}
+
+// Auto generated code (Tools/params_utils.py:413)
+const bool & ViewParams::defaultDatumShowThrough() {
+    const static bool def = true;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:422)
+void ViewParams::setDatumShowThrough(const bool &v) {
+    instance()->handle->SetBool("DatumShowThrough",v);
+    instance()->DatumShowThrough = v;
+}
+
+// Auto generated code (Tools/params_utils.py:431)
+void ViewParams::removeDatumShowThrough() {
+    instance()->handle->RemoveBool("DatumShowThrough");
+}
+
+// Auto generated code (Tools/params_utils.py:397)
 const char *ViewParams::docEyeDistance() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Offset between the left and the right eye image of a stereo 3D\n"
@@ -10653,7 +10697,7 @@ void ViewParams::removeHeadlightRotationW() {
     instance()->handle->RemoveFloat("HeadlightRotationW");
 }
 
-// Auto generated code (Gui/ViewParams.py:1120)
+// Auto generated code (Gui/ViewParams.py:1126)
 const std::vector<QString> ViewParams::AnimationCurveTypes = {
     QStringLiteral("Linear"),
     QStringLiteral("InQuad"),
@@ -10698,7 +10742,7 @@ const std::vector<QString> ViewParams::AnimationCurveTypes = {
     QStringLiteral("OutInBounce"),
 };
 
-// Auto generated code (Gui/ViewParams.py:1128)
+// Auto generated code (Gui/ViewParams.py:1134)
 static const char *DrawStyleNames[] = {
     QT_TRANSLATE_NOOP("DrawStyle", "As Is"),
     QT_TRANSLATE_NOOP("DrawStyle", "Points"),
@@ -10711,7 +10755,7 @@ static const char *DrawStyleNames[] = {
     nullptr,
 };
 
-// Auto generated code (Gui/ViewParams.py:1138)
+// Auto generated code (Gui/ViewParams.py:1144)
 static const char *DrawStyleDocs[] = {
     QT_TRANSLATE_NOOP("DrawStyle", "Display style, normal display mode"),
     QT_TRANSLATE_NOOP("DrawStyle", "Display style, show points only"),
@@ -10724,13 +10768,13 @@ static const char *DrawStyleDocs[] = {
 };
 
 namespace Gui {
-// Auto generated code (Gui/ViewParams.py:1148)
+// Auto generated code (Gui/ViewParams.py:1154)
 const char **drawStyleNames()
 {
     return DrawStyleNames;
 }
 
-// Auto generated code (Gui/ViewParams.py:1155)
+// Auto generated code (Gui/ViewParams.py:1161)
 const char *drawStyleNameFromIndex(int i)
 {
     if (i < 0 || i>= 8)
@@ -10738,7 +10782,7 @@ const char *drawStyleNameFromIndex(int i)
     return DrawStyleNames[i];
 }
 
-// Auto generated code (Gui/ViewParams.py:1164)
+// Auto generated code (Gui/ViewParams.py:1170)
 int drawStyleIndexFromName(const char *name)
 {
     if (!name)
@@ -10750,7 +10794,7 @@ int drawStyleIndexFromName(const char *name)
     return -1;
 }
 
-// Auto generated code (Gui/ViewParams.py:1177)
+// Auto generated code (Gui/ViewParams.py:1183)
 const char *drawStyleDocumentation(int i)
 {
     if (i < 0 || i>= 8)

@@ -78,6 +78,15 @@ void ViewProviderDatumPlane::attach ( App::DocumentObject *obj ) {
     faceSet->coordIndex.set1Value(7, SO_END_FACE_INDEX);
 
     getShapeRoot ()->addChild(faceSet);
+
+    // Its outline, dashed, seen and picked through what is in front. The
+    // plane has no border line of its own, so this one shows where the
+    // plane is seen anyway as well; the face stays as it is, by depth, and
+    // is not picked through a solid (it spans the body).
+    auto border = new PartGui::SoBrepEdgeSet();
+    static const int32_t loop[6] = { 0, 1, 2, 3, 0, SO_END_LINE_INDEX };
+    border->coordIndex.setValues(0, 6, loop);
+    showThrough({pCoords, border}, true);
 }
 
 void ViewProviderDatumPlane::updateData(const App::Property* prop)

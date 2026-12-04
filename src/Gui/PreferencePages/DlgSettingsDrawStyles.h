@@ -106,6 +106,7 @@ private:
     Gui::PrefDoubleSpinBox *DatumLineSize = nullptr;
     QLabel *labelDatumTemporaryScaleFactor = nullptr;
     Gui::PrefDoubleSpinBox *DatumTemporaryScaleFactor = nullptr;
+    Gui::PrefCheckBox *DatumShowThrough = nullptr;
 
     // Auto generated code (Tools/params_utils.py:451)
     QGroupBox * groupHiddenLines = nullptr;
@@ -182,7 +183,7 @@ import DlgSettingsDrawStyles
 DlgSettingsDrawStyles.declare_end()
 ]]]*/
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:183)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:184)
 private:
     struct Synced {
         long HiddenLineSync;

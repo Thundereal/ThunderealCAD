@@ -148,6 +148,7 @@ ParamGroup = (
         'DatumPlaneSize',
         'DatumLineSize',
         'DatumTemporaryScaleFactor',
+        'DatumShowThrough',
     )]),
 
     HiddenLineParams[:2],

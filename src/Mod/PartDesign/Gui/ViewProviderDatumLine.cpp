@@ -65,6 +65,10 @@ void ViewProviderDatumLine::attach ( App::DocumentObject *obj ) {
     lineSet->coordIndex.set1Value(2, SO_END_LINE_INDEX);
 
     getShapeRoot ()->addChild(lineSet);
+
+    // The same line a second time, dashed, seen and picked through what is
+    // in front
+    showThrough({pCoords, lineSet}, true);
 }
 
 void ViewProviderDatumLine::updateData(const App::Property* prop) {

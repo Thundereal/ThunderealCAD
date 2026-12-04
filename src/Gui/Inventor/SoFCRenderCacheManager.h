@@ -274,6 +274,18 @@ public:
   /// as for doLatePick().
   void doThroughPick(SoRayPickAction *action, SoPath *below = nullptr) const;
 
+  /// Say that a part of the scene which is drawn already was hung at one
+  /// more place without being changed -- a link showing an object a second
+  /// time. Nothing walks such a part again (its caches are whole) and no
+  /// path to it breaks, so no manager would learn of the new way to the
+  /// nodes in it that are picked through what is in front of them. After
+  /// this each manager looks for its paths again at its next pick that ends
+  /// on a face (doThroughPick()). Nothing is searched here: it raises a
+  /// count. For the code that hangs the part (Gui::LinkView), once per such
+  /// act; not for a draw path or anything that runs per frame or per
+  /// pointer move -- every call costs each view one search of its scene.
+  static void hungAgain();
+
   const char *getRenderStatistics() const;
 
 private:

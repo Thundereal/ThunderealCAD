@@ -85,6 +85,7 @@
 #include "Tree.h"
 #include "ViewParams.h"
 #include "View3DInventor.h"
+#include "Inventor/SoFCRenderCacheManager.h"
 #include "ViewProviderLink.h"
 #include "ViewProviderLinkPy.h"
 #include "ViewProviderGeometryObject.h"
@@ -1285,6 +1286,16 @@ void LinkView::setTransform(SoMatrixTransform *pcTransform, const Base::Matrix4D
                                    dMtrx[12],dMtrx[13],dMtrx[14], dMtrx[15]);
 }
 
+// The linked object's nodes hang at one more place now, unchanged and so
+// walked by nobody: the views are told to look again for what in them is
+// picked through what is in front of it (a datum in a linked body was not
+// picked through the linked solid when the link was made after the body was
+// drawn; 2026-12-04).
+static inline void linkedRootHung()
+{
+    SoFCRenderCacheManager::hungAgain();
+}
+
 void LinkView::setSize(int _size) {
     size_t size = _size<0?0:(size_t)_size;
     if(childType<0 && size==nodeArray.size())
@@ -1294,8 +1305,10 @@ void LinkView::setSize(int _size) {
         nodeArray.clear();
         nodeMap.clear();
         if(!size && childType<0) {
-            if(pcLinkedRoot)
+            if(pcLinkedRoot) {
                 pcLinkRoot->addChild(pcLinkedRoot);
+                linkedRootHung();
+            }
             return;
         }
         childType = SnapshotContainer;
@@ -1322,6 +1335,9 @@ void LinkView::setSize(int _size) {
         pcLinkRoot->addChild(info.pcSwitch);
         nodeMap.emplace(info.pcSwitch,(int)nodeArray.size()-1);
     }
+    // (once for the array, however many elements it has)
+    if(pcLinkedRoot)
+        linkedRootHung();
 }
 
 void LinkView::resetRoot() {
@@ -1349,8 +1365,10 @@ void LinkView::setChildren(const std::vector<App::DocumentObject*> &children,
             nodeMap.clear();
             childType = SnapshotContainer;
             resetRoot();
-            if(pcLinkedRoot)
+            if(pcLinkedRoot) {
                 pcLinkRoot->addChild(pcLinkedRoot);
+                linkedRootHung();
+            }
         }
         return;
     }
@@ -1527,6 +1545,8 @@ void LinkView::setChildren(const std::vector<App::DocumentObject*> &children,
         }
         pcLinkRoot->addChild(info.getTopNode());
     }
+    // (once for all the children)
+    linkedRootHung();
 }
 
 std::vector<ViewProviderDocumentObject*> LinkView::getChildren() const {
@@ -1615,6 +1635,8 @@ void LinkView::setNodeType(SnapshotType type, bool sublink) {
 void LinkView::replaceLinkedRoot(SoSeparator *root) {
     if(root==pcLinkedRoot)
         return;
+    if(root)
+        linkedRootHung();
     if(nodeArray.empty()) {
         if(pcLinkedRoot && root)
             pcLinkRoot->replaceChild(pcLinkedRoot,root);

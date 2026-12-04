@@ -19,6 +19,12 @@
 #define FREECAD_APP_NAME "FreeCAD"
 #endif
 
+// The build's staged sandbox runtime, <build>/<datadir>/Pyodide
+// (tests/CMakeLists.txt); empty, the tests have none of their own.
+#ifndef FC_TEST_PYODIDE_DIR
+#define FC_TEST_PYODIDE_DIR ""
+#endif
+
 namespace tests
 {
 
@@ -30,28 +36,37 @@ static void initApplication()
         App::Application::Config()["ExeName"] = FREECAD_APP_NAME;
         App::Application::Config()["ExeVendor"] = FREECAD_APP_NAME;
         App::Application::Config()["AppDataSkipVendor"] = "true";
-        // In the home the temp guard made for this executable
-        // (tests/src/TempGuard.cpp, FC_TEST_OWN_HOME), so that no test
-        // writes the account's own profile -- the sandbox's runtime is still
-        // the one installed under the account's own data folder, named here:
-        // FCX_PYODIDE_USER moves the runtime and its packages together
-        // (App/ExpressionPyodide.cpp). A runtime the caller named is kept.
-        const char* own = std::getenv("FC_TEST_OWN_HOME");
+        // The sandbox's runtime, never the account's own (2026-12-04): a
+        // test that installs a package writes into the user folder it is
+        // given, and the account's data folder is the user's profile. In
+        // order: a runtime the caller named (FCX_PYODIDE_USER) is kept;
+        // else the one the build staged (<build>/<datadir>/Pyodide, what
+        // FREECAD_PYODIDE_DIR mirrors there) boots, its user folder -- the
+        // packages, the `current` marker -- in the home the temp guard made
+        // for this executable (tests/src/TempGuard.cpp, FC_TEST_OWN_HOME) or
+        // the one a wrapper gave; else there is none, and the sandbox suites
+        // skip on their own reason ("no pyodide runtime on this box").
+        // App::Application::defaultUserAppDataDir() is not asked; that the
+        // folder resolved is not under it is a test of its own
+        // (ExpressionPyodideTest.theUserFolderIsNotTheAccounts).
         const char* named = std::getenv("FCX_PYODIDE_USER");
-        if (own && *own && !(named && *named)) {
-            const std::string data = App::Application::defaultUserAppDataDir();
-            std::error_code ec;
+        const char* home = std::getenv("FREECAD_USER_HOME");
+        const std::filesystem::path staged(FC_TEST_PYODIDE_DIR);
+        std::error_code ec;
+        if (!(named && *named) && home && *home && !staged.empty()
+            && std::filesystem::is_regular_file(staged / "pyodide.asm.wasm", ec)) {
+            const std::filesystem::path user = std::filesystem::path(home) / "Pyodide";
+            const char* chosen = std::getenv("FCX_PYODIDE");
 #ifdef _WIN32
-            const std::filesystem::path real =
-                std::filesystem::path(Base::FileInfo(data).toStdWString()) / "Pyodide";
-            if (std::filesystem::is_directory(real, ec)) {
-                _wputenv_s(L"FCX_PYODIDE_USER", real.wstring().c_str());
+            if (!(chosen && *chosen)) {
+                _wputenv_s(L"FCX_PYODIDE", staged.wstring().c_str());
             }
+            _wputenv_s(L"FCX_PYODIDE_USER", user.wstring().c_str());
 #else
-            const std::filesystem::path real = std::filesystem::path(data) / "Pyodide";
-            if (std::filesystem::is_directory(real, ec)) {
-                ::setenv("FCX_PYODIDE_USER", real.string().c_str(), 1);
+            if (!(chosen && *chosen)) {
+                ::setenv("FCX_PYODIDE", staged.string().c_str(), 1);
             }
+            ::setenv("FCX_PYODIDE_USER", user.string().c_str(), 1);
 #endif
         }
         App::Application::init(argc, const_cast<char**>(argv.data()));  // NOLINT

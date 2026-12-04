@@ -3225,3 +3225,8 @@ fc_add_gui_test(GuiDrawStylesShadowSync_tests_run
 fc_add_gui_test(GuiRenderPageSync_tests_run
                 render-page-sync.py
                 --timeout 400)
+# A GUI test's start leaves the account's own Qt settings as they were: the
+# test profile sets the cache size check, which writes LastCacheCheck into
+# QSettings(ExeVendor, ExeName) wherever no made home reaches, to never.
+fc_add_gui_test(GuiTestProfileNoCacheCheck_tests_run test-profile-no-cache-check.py
+                --timeout 120)

@@ -42,6 +42,9 @@ and for all of them together:
   - the plane is not picked by its face through the box, the setting on;
   - the line deleted and that undone, the setting on: its root is in the
     scene once, and it is picked through the face;
+  - the body shown again through a link made after it was drawn: the line
+    in the copy shows through the linked box with the setting on and is
+    picked through its face; with it off the linked box's face is picked;
   - with the line in edit: switched off and on, no dashed copy is left with
     it off, and the program is alive; with a second view open: off, the
     face is picked; on, the pick through the face is a SKIP that names
@@ -530,6 +533,60 @@ def plane_face():
     )
 
 
+def linked_copy():
+    """The body shown again through a link made after it was drawn: the
+    setting rules the copy as it does the body."""
+    show_only("Line")
+    setting(True)
+    d = doc()
+    off = V(260, 0, 0)
+    link = d.addObject("App::Link", "BodyLink")
+    link.LinkedObject = d.getObject("Body")
+    link.Placement.Base = off
+    d.recompute()
+    pump(100)
+    view().viewIsometric()
+    view().fitAll()
+    pump(150)
+    try:
+        on = picture("link-on")
+        setting(False)
+        offp = picture("link-off")
+        cx, cy = view().getPointOnViewport(d.getObject("Line").Placement.Base + off)
+        near = [q for q in diff_pixels(on, offp) if abs(q[0] - cx) <= 40 and abs(q[1] - cy) <= 40]
+        if not check(
+            "a datum line in a linked copy of its body, the link made after the body was "
+            "drawn: with the setting on it shows through the linked box",
+            len(near) >= 6,
+            "%d pixels within 40 of its place differ from the setting off" % len(near),
+        ):
+            return
+        px = min(near, key=lambda q: (q[0] - cx) ** 2 + (q[1] - cy) ** 2)
+        pre, sel = pick_px(*px)
+        check(
+            "the linked copy, the setting off: the linked box's face is picked on the "
+            "line's place",
+            "BodyLink" in pre and ".Face" in pre and len(sel) == 1 and "Face" in sel[0],
+            "pre %s, sel %s at %s" % (pre, sel, px),
+        )
+        setting(True)
+        pre, sel = pick_px(*px)
+        check(
+            "the linked copy, the setting on: the line is preselected and selected through "
+            "the linked box's face",
+            "BodyLink" in pre and both(pre, sel, "Line"),
+            "pre %s, sel %s at %s" % (pre, sel, px),
+        )
+    finally:
+        setting(True)
+        d.removeObject("BodyLink")
+        d.recompute()
+        pump(100)
+        view().viewIsometric()
+        view().fitAll()
+        pump(150)
+
+
 def scene_paths(node):
     from pivy import coin
 
@@ -755,6 +812,7 @@ STEPS = [
     dashed,
     plane_face,
     deleted_and_undone,
+    linked_copy,
     on_top_when_selected,
     second_view_and_edit,
 ]

@@ -231,6 +231,90 @@ class TestWarmthDoubts(unittest.TestCase):
         self.assertEqual(again, said)
 
 
+class TestVideoPlan(unittest.TestCase):
+    """What Save Video makes of a study's frames (sec 14.56)."""
+
+    def test_a_picture_a_frame_at_the_rate_play_shows_them(self):
+        # a liquid's frames 0.02 s apart: fifty a second, as the run was
+        plan = FluidPlayback.videoPlan([0.0, 0.02, 0.04], False, "Surface", False)
+        self.assertEqual(plan, {"Mode": "Frames", "Count": 3, "Rate": 50})
+        # never over sixty, nor under one
+        self.assertEqual(
+            FluidPlayback.videoPlan([0.0, 0.001, 0.002], False, "Particles", False)["Rate"], 60
+        )
+        self.assertEqual(
+            FluidPlayback.videoPlan([0.0, 5.0], False, "Particles", False)["Rate"], 1
+        )
+        # a flow's fields no slower than ten a second, as Play has them
+        self.assertEqual(FluidPlayback.videoPlan([0.0, 0.5, 1.0], False, "Fields", False)["Rate"], 10)
+        self.assertEqual(
+            FluidPlayback.videoPlan([0.0, 0.0002, 0.0004], False, "Fields", False)["Rate"], 60
+        )
+        # one frame alone is a video of one picture
+        self.assertEqual(
+            FluidPlayback.videoPlan([0.0], False, "Fields", False),
+            {"Mode": "Frames", "Count": 1, "Rate": 10},
+        )
+
+    def test_a_steady_run(self):
+        # its frames are steps: five a second
+        steps = [0.0, 50.0, 100.0, 127.0]
+        self.assertEqual(
+            FluidPlayback.videoPlan(steps, True, "Fields", False),
+            {"Mode": "Frames", "Count": 4, "Rate": 5},
+        )
+        # with its tracers shown the frame stays and the tracers go on:
+        # six rounds of them, a round the ticks between two let go at a seed
+        self.assertEqual(
+            FluidPlayback.videoPlan(steps, True, "Fields", True),
+            {"Mode": "Tracers", "Count": 240, "Rate": 25},
+        )
+        self.assertEqual(FluidPlayback.videoPlan(steps, True, "Fields", True, 10)["Count"], 60)
+        # through time the tracers are each frame's own: a picture a frame
+        self.assertEqual(
+            FluidPlayback.videoPlan([0.0, 0.1], False, "Fields", True)["Mode"], "Frames"
+        )
+
+    def test_a_rate_chosen(self):
+        # a run of a few thousandths of a second is over at once as Play
+        # has it: the pictures a second can be chosen for the video
+        times = [0.0, 0.0002, 0.0004]
+        self.assertEqual(FluidPlayback.videoPlan(times, False, "Fields", False, rate=10)["Rate"], 10)
+        self.assertEqual(FluidPlayback.videoPlan(times, True, "Fields", False, rate=25)["Rate"], 25)
+        # none chosen is Play's
+        self.assertEqual(FluidPlayback.videoPlan(times, False, "Fields", False, rate=0)["Rate"], 60)
+        # the tracers of a steady flow go on at the panel's own ticks
+        self.assertEqual(FluidPlayback.videoPlan(times, True, "Fields", True, rate=10)["Rate"], 25)
+
+
+    def test_the_labels_keep_their_length(self):
+        # through time: every time with the same decimals, every step of
+        # the solver too, so the label does not jump from picture to picture
+        labels = FluidPlayback.videoLabels(
+            [0.0, 13.75, 14.0, 99.5, 109.8], [0.0, 0.062, 0.05, 0.05, 0.0621], False
+        )
+        self.assertEqual(
+            labels,
+            [
+                "0.00 s",
+                "13.75 s, the solver's step 0.062 s",
+                "14.00 s, the solver's step 0.050 s",
+                "99.50 s, the solver's step 0.050 s",
+                "109.80 s, the solver's step 0.062 s",
+            ],
+        )
+        # whole seconds stay whole; a very small step in powers of ten
+        labels = FluidPlayback.videoLabels([0.0, 1.0, 2.0], [], False)
+        self.assertEqual(labels, ["0 s", "1 s", "2 s"])
+        labels = FluidPlayback.videoLabels([0.0, 0.0002, 0.0004], [0.0, 8.31e-06, 7.4e-06], False)
+        self.assertEqual(labels[1:], [
+            "0.0002 s, the solver's step 8.3e-06 s",
+            "0.0004 s, the solver's step 7.4e-06 s",
+        ])
+        # a steady run counts steps
+        self.assertEqual(FluidPlayback.videoLabels([0.0, 50.0, 113.0], [], True)[-1], "step 113")
+
+
 class TestFlowDoubts(unittest.TestCase):
     """What the panel says of a steady flow whose Reynolds number, or whose
     cells at the walls, do not go with the way its eddies were had."""

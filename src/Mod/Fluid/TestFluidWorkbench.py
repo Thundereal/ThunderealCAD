@@ -43,6 +43,7 @@ from FluidTests.TestPlayback import (
     TestDoubts,
     TestSteadyDoubts,
     TestFlowDoubts,
+    TestVideoPlan,
     TestWarmthDoubts,
     TestTracers,
     TestCuts,

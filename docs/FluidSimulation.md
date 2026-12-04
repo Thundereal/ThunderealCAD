@@ -5440,3 +5440,73 @@ steps, what is refused); `TestStudy.TestHeat.test_a_solid_part_the_heat_goes_thr
 against its closed form to 0.03 K, the pipe against the held face to
 0.3%, the refusals at the case; 120 s). All new: there was no such
 study before. After: Fluid_tests_run 91, TestHeat 4, the three pass.
+
+### 14.56 Save Video: the frames as a video from the panel (2026-12-04)
+
+Until now every video of a study in the manual was put together by its
+script (pictures saved frame by frame, joined and labelled by ffmpeg);
+a user had no way to the same file. The panel now has a `Save Video...`
+button under the Play row, enabled when the study has frames to show.
+It saves by `freecad.videoexport`, the exporter the Animation's Export
+and Assembly's Save Animation use, so the formats are the same: a
+video, a GIF, or numbered pictures.
+
+What is saved is the 3D view as the panel has set it up at that moment
+-- the faces' colours, the cut, the tracers, the camera, the view's
+size -- one picture a frame (`FluidPlayback.videoPlan`):
+
+| the study | what is saved | pictures a second |
+|---|---|---|
+| a run through time | each frame | as Play shows them: one output interval a picture, between 1 and 60; a flow's fields no slower than 10 |
+| a steady run | each kept frame (they are steps, not seconds) | 5 |
+| a steady run with `Tracers in the flow` on | the frame shown stays, the tracers go on for six rounds (240 pictures) | 25 |
+
+The button's menu, kept in the preferences (`Mod/Fluid`: `VideoTime`,
+`VideoScale`, `VideoBackground`, `VideoScaleUp`, `VideoRate`): `With the time` draws the panel's
+time (or step) at the top left of each picture; `With the colours'
+scale` draws the scale's two ends and its ramp at the bottom left when
+the panel shows a scale; `Background`: as in the view, white, or black;
+`Size`: as the view, or twice the view each way (the same picture in
+four times the pixels; the view's own picture export draws points
+twice as large for it -- a tracer of 4 pixels measured 16 in a picture
+twice the view when the panel doubled it too, so the panel does not); `Frames a second`: as Play shows them, or 25, 10 or
+5 -- Play goes at the run's own time, so a run of thousandths of a
+second is over at once, and a video of it wants fewer (the tracers of
+a steady flow keep their 25).
+The slider goes back to the frame it showed when the saving ends or is
+cancelled.
+
+A video has one speed throughout; nothing is repeated to slow a part.
+
+Tried on the slab of sec 14.55 through `panel.exportVideo(path)`, which
+is the button without its file dialog: 18 frames at 5 a second with the
+faces' temperature (688 x 698, the view's size, steps 50 to 809 drawn
+in, the first and the last picture differing as the run settles), 240
+pictures of tracers at 25 a second over the cut, and the same as a GIF.
+
+Not done: a size of another shape than the view's; a part of the frames only; the
+panel's chart beside the view; several runs in one picture (the
+manual's stacked comparisons); what a path-traced view takes (the
+exporter is handed the view's renderer as the Animation's export hands
+it, not tried here).
+
+Found recording the manual's videos (2026-12-04), both left as they
+are: tracers lying on a cut in the colours of the speed wear the cut's
+own colours and do not show (the cavity and the free stream are filmed
+with the cut unticked after the clicks); and of sixteen clicks in a
+column before the free stream's ball four let tracers go, the others
+none -- not looked into.
+
+The label keeps its length through a video (`FluidPlayback.videoLabels`,
+asked for by the user 2026-12-04): every time is written with the same
+decimals, as many as tell the frames apart, every step of the solver in
+one form (two figures of the smallest, or powers of ten under 1e-4),
+and the box behind is as wide as the longest label with the text at its
+left. The whole part of the time still grows a digit at 10 s and 100 s.
+
+Tests: `TestPlayback.TestVideoPlan` (4: the table above; a rate
+chosen, which failed before `rate` was taken, a TypeError; the labels'
+length, which failed before `videoLabels` was there, an AttributeError). The button
+itself and the pictures' labels have no test of their own: tried by
+hand in the GUI run above. Before: no such names. After: TestPlayback
+57 pass.

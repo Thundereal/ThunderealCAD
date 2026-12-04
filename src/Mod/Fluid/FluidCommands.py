@@ -3,6 +3,8 @@
 """The fluid workbench's commands and its study panel: set up, run, play
 back (docs/FluidSimulation.md sec 12, S1)."""
 
+import os
+
 import FreeCAD as App
 import FreeCADGui as Gui
 from PySide import QtCore, QtGui, QtWidgets
@@ -11,6 +13,9 @@ from PySide.QtCore import QT_TRANSLATE_NOOP
 import FluidApp
 import FluidOpenFoam
 import FluidPlayback
+
+# what Save Video draws in, kept for the next study and the next session
+VIDEO_PARAMS = "User parameter:BaseApp/Preferences/Mod/Fluid"
 
 translate = App.Qt.translate
 
@@ -1306,6 +1311,98 @@ class TaskFluidStudy:
         self.time.setMinimumWidth(70)
         row.addWidget(self.time)
         layout.addLayout(row)
+        # the frames as a video, a GIF or numbered pictures: the 3D view as
+        # the panel has set it up -- the faces, a cut, the tracers
+        self.saveVideo = QtWidgets.QToolButton()
+        self.saveVideo.setText(translate("Fluid", "Save Video..."))
+        self.saveVideo.setToolTip(
+            translate(
+                "Fluid",
+                "Saves the frames as a video, a GIF or numbered pictures: the 3D view "
+                "as it shows them now -- the faces' colours, the cut, the tracers -- a "
+                "picture a frame, at the rate Play shows them. Of a steady flow with "
+                "its tracers shown, the tracers going on over the frame shown. Its "
+                "menu: the time (or the step) and the colours' scale drawn in, the "
+                "view's background, the view's size or twice it, and the frames a "
+                "second where Play's are too many.",
+            )
+        )
+        self.saveVideo.clicked.connect(self.onSaveVideo)
+        videoParams = App.ParamGet(VIDEO_PARAMS)
+        videoMenu = QtWidgets.QMenu(self.saveVideo)
+        self.videoTime = videoMenu.addAction(translate("Fluid", "With the time"))
+        self.videoTime.setCheckable(True)
+        self.videoTime.setChecked(videoParams.GetBool("VideoTime", True))
+        self.videoTime.toggled.connect(lambda on: videoParams.SetBool("VideoTime", on))
+        self.videoScale = videoMenu.addAction(translate("Fluid", "With the colours' scale"))
+        self.videoScale.setCheckable(True)
+        self.videoScale.setChecked(videoParams.GetBool("VideoScale", True))
+        self.videoScale.toggled.connect(lambda on: videoParams.SetBool("VideoScale", on))
+        backMenu = videoMenu.addMenu(translate("Fluid", "Background"))
+        self.videoBackgrounds = QtGui.QActionGroup(backMenu)
+        chosen = videoParams.GetString("VideoBackground", "Current")
+        for key, text in (
+            ("Current", translate("Fluid", "As in the view")),
+            ("White", translate("Fluid", "White")),
+            ("Black", translate("Fluid", "Black")),
+        ):
+            action = backMenu.addAction(text)
+            action.setCheckable(True)
+            action.setData(key)
+            action.setChecked(key == chosen)
+            self.videoBackgrounds.addAction(action)
+        if self.videoBackgrounds.checkedAction() is None:
+            self.videoBackgrounds.actions()[0].setChecked(True)
+        self.videoBackgrounds.triggered.connect(
+            lambda action: videoParams.SetString("VideoBackground", action.data())
+        )
+        # the view's own pixels, or twice as many each way: the same picture
+        # (the view's own export draws points and lines as large for it)
+        sizeMenu = videoMenu.addMenu(translate("Fluid", "Size"))
+        self.videoSizes = QtGui.QActionGroup(sizeMenu)
+        scale = videoParams.GetInt("VideoScaleUp", 1)
+        for times, text in (
+            (1, translate("Fluid", "As the view")),
+            (2, translate("Fluid", "Twice the view")),
+        ):
+            action = sizeMenu.addAction(text)
+            action.setCheckable(True)
+            action.setData(times)
+            action.setChecked(times == scale)
+            self.videoSizes.addAction(action)
+        if self.videoSizes.checkedAction() is None:
+            self.videoSizes.actions()[0].setChecked(True)
+        self.videoSizes.triggered.connect(
+            lambda action: videoParams.SetInt("VideoScaleUp", action.data())
+        )
+        # the frames' pictures a second: Play's, or fewer for a run that
+        # is over in thousandths of a second
+        rateMenu = videoMenu.addMenu(translate("Fluid", "Frames a second"))
+        self.videoRates = QtGui.QActionGroup(rateMenu)
+        rate = videoParams.GetInt("VideoRate", 0)
+        for each, text in (
+            (0, translate("Fluid", "As Play shows them")),
+            (25, "25"),
+            (10, "10"),
+            (5, "5"),
+        ):
+            action = rateMenu.addAction(text)
+            action.setCheckable(True)
+            action.setData(each)
+            action.setChecked(each == rate)
+            self.videoRates.addAction(action)
+        if self.videoRates.checkedAction() is None:
+            self.videoRates.actions()[0].setChecked(True)
+        self.videoRates.triggered.connect(
+            lambda action: videoParams.SetInt("VideoRate", action.data())
+        )
+        self.saveVideo.setMenu(videoMenu)
+        self.saveVideo.setPopupMode(QtWidgets.QToolButton.MenuButtonPopup)
+        self.saveVideo.setEnabled(False)
+        videoRow = QtWidgets.QHBoxLayout()
+        videoRow.addWidget(self.saveVideo)
+        videoRow.addStretch(1)
+        layout.addLayout(videoRow)
         # a field's scale: the ramp, and the values at its ends
         self.legend = QtWidgets.QWidget()
         scale = QtWidgets.QHBoxLayout(self.legend)
@@ -1657,6 +1754,7 @@ class TaskFluidStudy:
         for sentence in found:
             App.Console.PrintWarning("{}: {}\n".format(self.study.Label, sentence))
         self.playButton.setEnabled(valid)
+        self.saveVideo.setEnabled(valid)
         self.slider.setEnabled(valid)
         self.asSurface.setVisible(valid and self.frames.kind == "Particles")
         self.legend.setVisible(valid and self.frames.kind == "Fields")
@@ -2093,6 +2191,207 @@ class TaskFluidStudy:
     def stopPlaying(self):
         self.playTimer.stop()
         self.playButton.setText(translate("Fluid", "Play"))
+
+    # ------------------------------ a video -------------------------------
+
+    def videoFrame(self, path, text, widest=""):
+        """A saved video's picture, the 3D view's at path, with the time
+        (or the step) at its top left and the colours' scale at its bottom
+        left as the menu says; written over path. widest is the longest
+        text of the video's pictures: the box behind is as wide as it
+        needs in every one, and the text starts at its left."""
+        image = QtGui.QImage(path)
+        if image.isNull():
+            return
+        size = max(image.height() // 36, 12)
+        painter = QtGui.QPainter(image)
+        try:
+            painter.setRenderHint(QtGui.QPainter.TextAntialiasing)
+            font = QtWidgets.QApplication.font()
+            font.setPixelSize(size)
+            painter.setFont(font)
+            metrics = QtGui.QFontMetrics(font)
+            pad = size // 3
+            ink = QtGui.QColor(30, 30, 30)
+            backing = QtGui.QColor(255, 255, 255, 200)
+            if self.videoTime.isChecked() and text:
+                wide = max(metrics.horizontalAdvance(text), metrics.horizontalAdvance(widest))
+                back = QtCore.QRect(pad, pad, wide + 2 * pad, metrics.height() + pad)
+                painter.fillRect(back, backing)
+                painter.setPen(ink)
+                painter.drawText(
+                    back.adjusted(pad, 0, -pad, 0),
+                    QtCore.Qt.AlignLeft | QtCore.Qt.AlignVCenter,
+                    text,
+                )
+            if self.videoScale.isChecked() and self.legend.isVisible():
+                # the least, the ramp, the most: as the panel's scale has them
+                low, high = self.legendLow.text(), self.legendHigh.text()
+                bar = max(image.width() // 4, 80)
+                wide = (
+                    metrics.horizontalAdvance(low) + bar + metrics.horizontalAdvance(high) + 4 * pad
+                )
+                back = QtCore.QRect(
+                    pad, image.height() - metrics.height() - 2 * pad, wide, metrics.height() + pad
+                )
+                painter.fillRect(back, backing)
+                painter.setPen(ink)
+                at = back.left() + pad
+                painter.drawText(
+                    QtCore.QRect(at, back.top(), metrics.horizontalAdvance(low), back.height()),
+                    QtCore.Qt.AlignCenter,
+                    low,
+                )
+                at += metrics.horizontalAdvance(low) + pad
+                ramp = QtGui.QLinearGradient(at, 0, at + bar, 0)
+                colours = FluidPlayback.RAMP
+                for k, (r, g, b) in enumerate(colours):
+                    ramp.setColorAt(
+                        k / (len(colours) - 1), QtGui.QColor.fromRgbF(float(r), float(g), float(b))
+                    )
+                painter.fillRect(
+                    QtCore.QRect(at, back.top() + pad, bar, back.height() - 2 * pad), ramp
+                )
+                at += bar + pad
+                painter.drawText(
+                    QtCore.QRect(at, back.top(), metrics.horizontalAdvance(high), back.height()),
+                    QtCore.Qt.AlignCenter,
+                    high,
+                )
+        finally:
+            painter.end()
+        image.save(path)
+
+    def onSaveVideo(self):
+        """The frames as a video, a GIF or numbered pictures, by the
+        exporter the Animation and Assembly's simulation save theirs with
+        (freecad.videoexport): the 3D view as it is set up now."""
+        if self.frames is None or not self.frames.valid or len(self.frames) == 0:
+            return
+        from freecad import videoexport
+
+        formats = dict(videoexport.formats())
+        path, chosen = QtWidgets.QFileDialog.getSaveFileName(
+            self.form,
+            translate("Fluid", "Save Video"),
+            "",
+            ";;".join("{} (*{})".format(k, v) for k, v in formats.items()),
+        )
+        if not path:
+            return
+        if not os.path.splitext(path)[1]:
+            path += [v for k, v in formats.items() if chosen.startswith(k)][0]
+        self.exportVideo(path)
+
+    def exportVideo(self, path):
+        """Saves the frames to path as onSaveVideo does, with no dialog to
+        ask where. Returns what the exporter says of it, None if it was
+        cancelled or failed."""
+        from freecad import videoexport
+
+        shown = self.slider.value()
+        plan = FluidPlayback.videoPlan(
+            self.frames.times,
+            self.frames.steady,
+            self.frames.kind,
+            self.tracing(shown),
+            self.TRACER_EVERY,
+            self.videoRates.checkedAction().data() if self.videoRates.checkedAction() else 0,
+        )
+        tracers = plan["Mode"] == "Tracers"
+        wasPlaying = self.playTimer.isActive()
+        wasTracing = self.tracerTimer.isActive()
+        self.stopPlaying()
+        self.tracerTimer.stop()
+        progress = QtWidgets.QProgressDialog(
+            translate("Fluid", "Saving the frames..."),
+            translate("Fluid", "Cancel"),
+            0,
+            plan["Count"],
+            self.form,
+        )
+        progress.setWindowModality(QtCore.Qt.WindowModal)
+        progress.show()
+
+        def show(index, _time):
+            if tracers:
+                self.tracerStep()
+            else:
+                self.slider.setValue(index)
+                # (the tracers of a flow through time are the frame's own)
+                if self.tracing(index):
+                    self.tracerStep()
+            QtWidgets.QApplication.processEvents()
+
+        # the labels written so that their length does not jump from
+        # picture to picture, and one box behind them all
+        labels = FluidPlayback.videoLabels(
+            self.frames.times,
+            [step[0] for step in self.steps],
+            self.frames.steady,
+            translate("Fluid", ", the solver's step {} s"),
+            translate("Fluid", "step {}"),
+        )
+        widest = max(labels, key=len) if labels else ""
+
+        def compose(name, _index, time):
+            at = int(time)
+            if tracers or at >= len(labels):
+                self.videoFrame(name, self.time.text())
+            else:
+                self.videoFrame(name, labels[at], widest)
+
+        def step(index, count):
+            if index >= count:
+                progress.setLabelText(translate("Fluid", "Putting the video together..."))
+                progress.setMaximum(0)
+            else:
+                progress.setValue(index)
+            return not progress.wasCanceled()
+
+        action = self.videoBackgrounds.checkedAction()
+        view = Gui.ActiveDocument.ActiveView
+        times = self.videoSizes.checkedAction()
+        times = times.data() if times is not None else 1
+        # (a video's sides are even numbers of pixels)
+        size = tuple(int(side) * times // 2 * 2 for side in view.getSize())
+        done = None
+        try:
+            done = videoexport.export(
+                path,
+                list(range(plan["Count"])),
+                show,
+                view=view,
+                size=size,
+                fps=plan["Rate"],
+                background=action.data() if action is not None else "Current",
+                compose=compose,
+                progress=step,
+                renderClock=False,
+                # path traced where the view is, as the Animation's export
+                renderer=videoexport.viewRenderer(view),
+            )
+            App.Console.PrintMessage(
+                translate("Fluid", "{} frames saved to {}").format(done["Frames"], done["Path"])
+                + "\n"
+            )
+        except videoexport.Cancelled:
+            pass
+        except Exception as error:  # the encoder's own words
+            QtWidgets.QMessageBox.critical(
+                self.form,
+                translate("Fluid", "Save Video"),
+                translate("Fluid", "The video was not saved: {}").format(error),
+            )
+        finally:
+            progress.close()
+            self.slider.setValue(shown)
+            self.onFrame(shown)
+            if wasTracing:
+                self.tracerTimer.start()
+            if wasPlaying:
+                self.onPlay()
+        return done
 
     # ------------------------------ the task ------------------------------
 

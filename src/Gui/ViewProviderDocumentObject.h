@@ -39,6 +39,7 @@ class SoShadowStyle;
 
 namespace App
 {
+class SubObjectT;
   class DocumentObject;
   class Material;
 }
@@ -90,6 +91,24 @@ public:
     App::PropertyBool Visibility;
     App::PropertyBool ShowInTree;
     App::PropertyEnumeration OnTopWhenSelected;
+
+    /** @name What OnTopWhenSelected says of a selection
+     * One rule for every way a view draws: the legacy on-top groups (render
+     * cache modes 0 to 2) and the render manager (mode 3), which did not
+     * read the property at all from the day it came (2020-08-24).
+     */
+    //@{
+    /// The value that counts: the selected top object's own where it is
+    /// set, else the selected sub-object's (either may be null)
+    static int onTopWhenSelected(const ViewProviderDocumentObject *vp,
+                                 const ViewProviderDocumentObject *svp);
+    /// Whether that value brings a selection of \a subname on top: 1 any, 2
+    /// only the whole object (no sub-name, or one ending in '.'), 3 only an
+    /// element
+    static bool onTopForSubname(int onTop, const char *subname);
+    /// Both, for a selection: whether its own property brings it on top
+    static bool selectedOnTop(const App::SubObjectT &sel);
+    //@}
     App::PropertyEnumeration SelectionStyle;
     App::PropertyBool Selectable;
     App::PropertyEnumeration ShadowStyle;

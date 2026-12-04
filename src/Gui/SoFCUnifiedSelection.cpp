@@ -316,9 +316,11 @@ public:
     /// applyOverrideMode.
     const SoFCDisplayModeElement::CaptureInterest *captureInterest = nullptr;
 
-    uint32_t getSelectionColor() const {
+    /// \a onTop: whether the selection it is for is drawn on top (by the
+    /// view's parameter, or by the object's own OnTopWhenSelected)
+    uint32_t getSelectionColor(bool onTop) const {
         float t = 0.f;
-        if (ViewParams::getShowSelectionOnTop())
+        if (onTop)
             t = ViewParams::getTransparencyOnTop();
         return master->colorSelection.getValue().getPackedValue(t);
     }
@@ -1677,9 +1679,15 @@ bool SoFCUnifiedSelection::Private::checkSelection(SelectionChanges::MsgType sel
             }
 
             if (useRenderer()) {
+                // On top by the view's parameter, or by the object's own
+                // OnTopWhenSelected as the legacy on-top groups read it
+                // (ViewProviderDocumentObject::selectedOnTop). Asked when
+                // the selection is made, as the parameter is.
+                const bool onTop = ViewParams::getShowSelectionOnTop()
+                                   || ViewProviderDocumentObject::selectedOnTop(objT);
                 if(detailPath->getLength()) {
                     CoinPtr<SoPath> nodePath = detailPath;
-                    if (ViewParams::getShowSelectionOnTop()) {
+                    if (onTop) {
                         // The render manager requires a path without
                         // sub-element detail to bring the whole object
                         // on top if any of its sub element is
@@ -1699,14 +1707,14 @@ bool SoFCUnifiedSelection::Private::checkSelection(SelectionChanges::MsgType sel
                                             nodePath,
                                             detailPath,
                                             detail,
-                                            getSelectionColor(),
-                                            ViewParams::getShowSelectionOnTop()); 
+                                            getSelectionColor(onTop),
+                                            onTop);
                 } else
                     manager.addSelection(objT.getSubNameNoElement(true),
                                             objT.getOldElementName(),
                                             vp->getRoot(),
-                                            getSelectionColor(),
-                                            ViewParams::getShowSelectionOnTop()); 
+                                            getSelectionColor(onTop),
+                                            onTop);
                 touch();
             }
             else {

@@ -293,15 +293,20 @@ void View3DInventorSelection::extendByOnTop(SoGetBoundingBoxAction *action)
         return;
     // With the render manager (render cache mode 3) a selection does not
     // come into the groups below: checkGroupOnTop() leaves it to the
-    // manager, which draws it on top whenever "show selection on top" is on.
-    // So the view's selection is asked for here as well.
+    // manager, which draws it on top whenever "show selection on top" is on
+    // -- and, with that off, where the object's own OnTopWhenSelected says
+    // so. So the view's selection is asked for here as well.
     std::vector<App::SubObjectT> selected;
-    if (selectionRoot->getRenderManager() && ViewParams::getShowSelectionOnTop()) {
+    if (selectionRoot->getRenderManager()) {
+        const bool all = ViewParams::getShowSelectionOnTop();
         SelectionSingleton *own = owner ? owner->selectionInstance() : nullptr;
         SelectionSingleton &sel = own ? *own : Selection();
         for (const auto &s : sel.getCompleteSelection(ResolveMode::NoResolve)) {
-            if (s.pObject)
-                selected.emplace_back(s.pObject, s.SubName ? s.SubName : "");
+            if (!s.pObject)
+                continue;
+            App::SubObjectT objT(s.pObject, s.SubName ? s.SubName : "");
+            if (all || ViewProviderDocumentObject::selectedOnTop(objT))
+                selected.push_back(std::move(objT));
         }
     }
     std::string key;
@@ -694,10 +699,8 @@ void View3DInventorSelection::checkGroupOnTop(const SelectionChanges &Reason, bo
             || ViewParams::getShowSelectionOnTop()
             || isInGroupOnTop(objT))
         onTop = 1;
-    else if(vp->OnTopWhenSelected.getValue())
-        onTop = vp->OnTopWhenSelected.getValue();
     else
-        onTop = svp->OnTopWhenSelected.getValue();
+        onTop = ViewProviderDocumentObject::onTopWhenSelected(vp, svp);
 
     if(preselect) {
         preselAction->setHighlighted(true);
@@ -710,18 +713,10 @@ void View3DInventorSelection::checkGroupOnTop(const SelectionChanges &Reason, bo
             return;
         selAction->setColor(selectionRoot->colorSelection.getValue());
     }
-    if(onTop==2 || onTop==3) {
-        if(subname && *subname) {
-            size_t len = strlen(subname);
-            if(subname[len-1]=='.') {
-                // ending with '.' means whole object selection
-                if(onTop == 3)
-                    return;
-            }else if(onTop==2)
-                return;
-        }else if(onTop==3)
-            return;
-    }
+    // (only where the value limits it to the whole object or to an element:
+    // a removal passes here with 0 and has to go on)
+    if((onTop==2 || onTop==3) && !ViewProviderDocumentObject::onTopForSubname(onTop, subname))
+        return;
 
     SoFullPath & detailPath = *tmpPath1;
     detailPath.truncate(0);

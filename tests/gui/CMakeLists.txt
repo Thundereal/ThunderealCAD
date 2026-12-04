@@ -3230,3 +3230,10 @@ fc_add_gui_test(GuiRenderPageSync_tests_run
 # QSettings(ExeVendor, ExeName) wherever no made home reaches, to never.
 fc_add_gui_test(GuiTestProfileNoCacheCheck_tests_run test-profile-no-cache-check.py
                 --timeout 120)
+
+# An object's OnTopWhenSelected (Disabled, Enabled, Object, Element) counts
+# in the default render mode too: the render manager (render cache 3) read
+# only the view's "show selection on top", from the day it came.
+fc_add_gui_test(GuiOnTopWhenSelected_tests_run
+                ontop-when-selected.py
+                --timeout 400)

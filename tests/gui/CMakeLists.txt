@@ -2651,6 +2651,22 @@ fc_add_gui_test(GuiMiscSettings_tests_run
                 misc-settings.py
                 --timeout 180)
 
+# Found 2026-12-04 on three platforms: what the program kept in QSettings
+# (the cache size check's LastCacheCheck, the download manager's list, an old
+# window layout) was Qt's native store, which no made user home moves -- test
+# runs wrote the account's own, and every exit removed a group there. It is
+# all in the parameters now, and a made profile does not open the store.
+fc_add_gui_test(GuiNoNativeQtSettings_tests_run
+                no-native-qt-settings.py
+                --timeout 400)
+
+# ...and what an account still has there is taken over once, read only, on
+# a normal start: made here in folders of the test's own (Linux, where the
+# launcher makes the XDG homes; a SKIP elsewhere).
+fc_add_gui_test(GuiQtSettingsImportedOnce_tests_run
+                qt-settings-imported-once.py
+                --timeout 500)
+
 # The settings of the Sketcher's own group are behind
 # Sketcher::SketcherParams: listed by the omni search, and a new sketch
 # still takes what it starts with from them.

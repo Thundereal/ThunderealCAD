@@ -44,7 +44,6 @@
 # include <QMimeData>
 # include <QPlainTextEdit>
 # include <QRegularExpression>
-# include <QSettings>
 # include <QTextList>
 #endif
 
@@ -701,8 +700,10 @@ void MRichTextEdit::setText(const QString& text) {
 }
 
 void MRichTextEdit::insertImage() {
-    QSettings s;
-    QString attdir = s.value(QString::fromUtf8("general/filedialog-path")).toString();
+    // (a "general/filedialog-path" key of a nameless QSettings() used to be
+    // read here; nothing ever wrote it, so it was always empty -- which
+    // Gui::FileDialog answers with the program's remembered directory)
+    QString attdir;
     QString file = Gui::FileDialog::getOpenFileName(this,
                                     tr("Select an image"),
                                     attdir,

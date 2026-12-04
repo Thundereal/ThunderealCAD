@@ -1168,6 +1168,34 @@ line. They are for the class of defect a gtest binary cannot reach: the
 event loop, the tree widget, a command's guard scope and a document
 being filled, all live at once.
 
+**What a made profile does not move (2026-12-04).** The program itself
+keeps nothing in Qt's native settings any more -- the registry, a plist
+under `~/Library/Preferences`, `~/.config/<vendor>/<name>.conf`: the cache
+check's date, the download manager's list and the window layout are
+parameters in `user.cfg`, a made profile does not open the native store,
+and a normal start only reads it once to take old values over
+(`GuiNoNativeQtSettings`, `GuiQtSettingsImportedOnce`). That is not "a test
+run writes nothing outside its profile". Qt and the platform still write
+on their own account, and a made `user.cfg` does not move any of it:
+
+- Qt's file dialog, where the program uses Qt's and not the system's: its
+  history and sidebar, `~/.config/QtProject.conf` on Linux, the QtProject
+  registry key or plist elsewhere;
+- on macOS, AppKit's defaults for the bundle (window and panel frames, the
+  open panel's state) and the saved application state;
+- caches by `QStandardPaths`: the download manager's network disk cache
+  (`Gui/DownloadItem.cpp`), the file dialog's thumbnails
+  (`Gui/FileDialog.cpp`), Qt's own shader cache (`qtshadercache-*`), and
+  Qt WebEngine's profile where the Web workbench is built. The renderer's
+  compiled user shaders do follow a made home (`Config "UserCacheMade"`).
+
+On Linux all of these follow `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` and
+`XDG_DATA_HOME`, which `gui-test.sh` makes for every run -- so a start by
+hand needs the three made as well as `FREECAD_USER_HOME`. On Windows and
+macOS only the launchers' own measures cover them. The list is from
+reading Qt and from what the runs' made folders held on Linux; it is not
+traced item by item on Windows or macOS.
+
 Two options of the driver are for measurements and no ctest entry uses
 them (2026-10-09, `docs/DocumentLoad.md` sec 18.14). `--gl
 nvidia|radeon|sw` picks the GL driver, under Xvfb as well: `sw` is the

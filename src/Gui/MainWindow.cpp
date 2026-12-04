@@ -49,7 +49,6 @@
 # include <QRegularExpression>
 # include <QRegularExpressionMatch>
 # include <QScreen>
-# include <QSettings>
 # include <QSignalMapper>
 # include <QStatusBar>
 # include <QThread>
@@ -2823,26 +2822,22 @@ void MainWindow::switchToDockedMode()
 
 void MainWindow::loadWindowSettings()
 {
-    QString vendor = QString::fromUtf8(App::Application::Config()["ExeVendor"].c_str());
-    QString application = QString::fromUtf8(App::Application::Config()["ExeName"].c_str());
-    int major = (QT_VERSION >> 0x10) & 0xff;
-    int minor = (QT_VERSION >> 0x08) & 0xff;
-    QString qtver = QStringLiteral("Qt%1.%2").arg(major).arg(minor);
-    QSettings config(vendor, application);
-
 #if QT_VERSION < QT_VERSION_CHECK(5,14,0)
     QRect rect = QApplication::desktop()->availableGeometry(this);
 #else
     QRect rect = this->screen()->availableGeometry();
 #endif
 
-    config.beginGroup(qtver);
-    QPoint pos = config.value(QStringLiteral("Position"), this->pos()).toPoint();
-    QSize size = config.value(QStringLiteral("Size"), rect.size()).toSize();
-    bool max = config.value(QStringLiteral("Maximized"), false).toBool();
-    bool showStatusBar = config.value(QStringLiteral("StatusBar"), true).toBool();
-    QByteArray windowState = config.value(QStringLiteral("MainWindowState")).toByteArray();
-    config.endGroup();
+    // All of it is in the parameters. The defaults used to come from a
+    // "Qt<major>.<minor>" group of Qt's native settings, the place these
+    // were kept before the parameters; what an account still has there is
+    // taken over once (Gui::Application, importQtSettingsOnce), and the
+    // program reads and writes the native store nowhere else.
+    QPoint pos = this->pos();
+    QSize size = rect.size();
+    bool max = false;
+    bool showStatusBar = true;
+    QByteArray windowState;
 
     std::string geometry = d->hGrp->GetASCII("Geometry");
     std::istringstream iss(geometry);
@@ -2924,29 +2919,10 @@ void MainWindow::saveWindowSettings(bool canDelay)
         return;
     }
 
-    QString vendor = QString::fromUtf8(App::Application::Config()["ExeVendor"].c_str());
-    QString application = QString::fromUtf8(App::Application::Config()["ExeName"].c_str());
-    int major = (QT_VERSION >> 0x10) & 0xff;
-    int minor = (QT_VERSION >> 0x08) & 0xff;
-    QString qtver = QStringLiteral("Qt%1.%2").arg(major).arg(minor);
-    QSettings config(vendor, application);
-
-#if 0
-    config.beginGroup(qtver);
-    config.setValue(QStringLiteral("Size"), this->size());
-    config.setValue(QStringLiteral("Position"), this->pos());
-    config.setValue(QStringLiteral("Maximized"), this->isMaximized());
-    config.setValue(QStringLiteral("MainWindowState"), this->saveState());
-    config.setValue(QStringLiteral("StatusBar"), this->statusBar()->isVisible());
-    config.endGroup();
-#else
-    // We are migrating from saving qt main window layout state in QSettings to
-    // FreeCAD parameters, for more control. The old settings is explicitly
-    // remove from old QSettings conf to allow easier complete reset of
-    // application state by just removing FC user.cfg file.
-    config.remove(qtver);
-#endif
-
+    // (The old "Qt<major>.<minor>" group of Qt's native settings used to be
+    // removed here, at every save: a write to the account's registry key,
+    // plist or ~/.config file at every exit, whatever user home the run had.
+    // The program does not write the native store any more.)
     Base::ConnectionBlocker block(d->connParam);
     d->hGrp->SetBool("Maximized", this->isMaximized());
     d->hGrp->SetBool("StatusBar", this->statusBar()->isVisible());

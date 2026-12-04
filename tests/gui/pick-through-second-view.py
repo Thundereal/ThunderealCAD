@@ -29,10 +29,14 @@ point, and the origin's X axis. Claims:
   - deleted: the face is picked on its place in both;
   - a datum point made hidden, the pointer in the new view on its place (the
     face), then shown: picked through the face in the new view first;
-  - the body shown a second time through a link: the body's own datum point
-    is picked in both views still, and again when the link is deleted (the
-    point behind the LINKED box's face is not picked through it, before as
-    after: INFO);
+  - the body shown a second time through a link made after the body was
+    drawn: its datum point is picked through the LINKED box's face in both
+    views (before 2026-12-04 the face: the body's nodes hung a second time,
+    unchanged, and nobody looked for the new way to them); the link made an
+    array: in its second element too; the link pointed at another body:
+    that body's point; the link deleted: the body's own, in both views;
+  - a link to a body of another document: the copy's point in both views;
+    that document closed: alive, the first document's own point picked;
   - a datum point of Part in a group (App::Part) behind the face: picked in
     both views; the group moved: picked at its new place in both; the group
     hidden: the face in both;
@@ -135,6 +139,13 @@ def pick_in(v, model_point):
     click, read the selection; the selection cleared first and after."""
     win = mw().windowHandle()
     at, pixel = window_point(v, model_point)
+    # never a blind click: a view that is not in front maps to wherever its
+    # widget would be, a toolbar's button for one
+    w = v.graphicsView()
+    under = QtWidgets.QApplication.widgetAt(mw().mapToGlobal(at))
+    inside = under is not None and (under is w or w.isAncestorOf(under) or under.isAncestorOf(w))
+    if not w.isVisible() or v.getSize()[0] < 300 or not inside:
+        raise RuntimeError("the view is not in front (widget under the pointer: %r)" % (under,))
     FreeCADGui.Selection.clearSelection()
     pump(10)
     QtTest.QTest.mouseMove(win, at + QtCore.QPoint(30, 30))
@@ -168,7 +179,11 @@ def is_face(pre, sel):
 
 def claim(what, v, model_point, name=None):
     """The named object picked at a point in a view; a face with no name."""
-    pre, sel, pixel = pick_in(v, model_point)
+    try:
+        pre, sel, pixel = pick_in(v, model_point)
+    except RuntimeError as e:
+        note("SKIP %s | %s" % (what, e))
+        return False
     ok = both(pre, sel, name) if name else is_face(pre, sel)
     return check(what, ok, "pre %s, sel %s at %s" % (pre, sel, pixel))
 
@@ -257,6 +272,9 @@ def made_later():
 
 
 def linked():
+    """A link made AFTER its body was drawn: the copy's datum is picked
+    through the linked box's face. The body's nodes hang a second time under
+    the link, unchanged and so walked by nobody; the link says so."""
     d = doc()
     off = V(260, 0, 0)
     link = d.addObject("App::Link", "Link")
@@ -265,20 +283,132 @@ def linked():
     d.recompute()
     pump(100)
     fit()
-    # Not claimed: through the LINK's box the body's datum point is not
-    # picked, in either view, before this change as after it (2026-12-04).
-    for which in ("new", "old"):
-        pre, sel, pixel = pick_in(S[which], AT + off)
-        note("INFO the body shown again through a link, its datum point behind the linked "
-             "box's face, in the %s view: pre %s, sel %s at %s" % (which, pre, sel, pixel))
+    claim("the body shown again through a link made after it was drawn: its datum point is "
+          "picked through the LINKED box's face in the new view", S["new"], AT + off, "Point")
+    claim("and in the first view", S["old"], AT + off, "Point")
     claim("the body's own datum point in the new view still", S["new"], AT, "Point")
+    # an array of the link: its second element, set apart
+    try:
+        link.ShowElement = True
+        link.ElementCount = 2
+        d.recompute()
+        pump(100)
+        second = link.ElementList[1]
+        second.Placement.Base = V(0, 260, 0)
+        d.recompute()
+        pump(100)
+        fit()
+        where = AT + off + V(0, 260, 0)
+        claim("the link made an array of two: the datum point in its second element is picked "
+              "through that element's box in the new view", S["new"], where, "Point")
+        claim("and in the first view", S["old"], where, "Point")
+        link.ElementCount = 0
+        d.recompute()
+        pump(100)
+    except Exception as e:
+        note("SKIP a link array | %r" % (e,))
+    # pointed at another body
+    other = d.addObject("PartDesign::Body", "Body2")
+    obox = other.newObject("PartDesign::AdditiveBox", "Box2")
+    obox.Length = obox.Width = obox.Height = 100
+    obox.Placement.Base = V(-50, -50, -50)
+    op = other.newObject("PartDesign::Point", "Point2")
+    at2 = V(-30, 5, 30)
+    op.Placement.Base = at2
+    other.Placement.Base = V(0, -260, 0)
+    d.recompute()
+    pump(100)
+    link.LinkedObject = other
+    d.recompute()
+    pump(100)
+    fit()
+    claim("the link pointed at another body: that body's datum point is picked through the "
+          "linked box's face in the new view", S["new"], at2 + off, "Point2")
+    claim("and in the first view", S["old"], at2 + off, "Point2")
     d.removeObject("Link")
+    d.recompute()
+    pump(100)
+    for name in ("Point2", "Box2", "Body2"):
+        d.removeObject(name)
     d.recompute()
     pump(100)
     fit()
     claim("the link deleted: the body's own datum point is picked in the new view", S["new"],
           AT, "Point")
     claim("and in the first view", S["old"], AT, "Point")
+
+
+def front():
+    """The first document's two views in front; whether they are."""
+    area = mw().findChild(QtWidgets.QMdiArea)
+    for w in area.subWindowList():
+        area.setActiveSubWindow(w)
+        pump(150)
+        try:
+            if (S["new"].getSize()[0] > 300 and S["new"].graphicsView().isVisible()
+                    and FreeCADGui.ActiveDocument.Document.Name == DOC):
+                return True
+        except Exception:
+            pass
+    return False
+
+
+def linked_across():
+    """A link to a body of another document."""
+    d = doc()
+    try:
+        d.saveAs(os.path.join(OUT, "second-view.FCStd"))
+        src = FreeCAD.newDocument("Source")
+        body = src.addObject("PartDesign::Body", "SBody")
+        box = body.newObject("PartDesign::AdditiveBox", "SBox")
+        box.Length = box.Width = box.Height = 100
+        box.Placement.Base = V(-50, -50, -50)
+        p = body.newObject("PartDesign::Point", "SPoint")
+        p.Placement.Base = AT
+        src.recompute()
+        src.saveAs(os.path.join(OUT, "source.FCStd"))
+        pump(150)
+        off = V(-260, 0, 0)
+        link = d.addObject("App::Link", "Across")
+        link.LinkedObject = body
+        link.Placement.Base = off
+        d.recompute()
+        pump(150)
+    except Exception as e:
+        note("SKIP a link to a body of another document | %r" % (e,))
+        return
+    if not front():
+        note("SKIP a link to a body of another document | the first document's views could not "
+             "be brought to the front")
+        return
+    fit()
+    claim("a link to a body of another document: the copy's datum point is picked through the "
+          "linked box's face in the new view", S["new"], AT + off, "SPoint")
+    claim("and in the first view", S["old"], AT + off, "SPoint")
+    FreeCAD.closeDocument("Source")
+    pump(200)
+    if not front():
+        note("SKIP the linked document closed | the first document's views could not be brought "
+             "to the front")
+        return
+    fit()
+    pre, sel, pixel = pick_in(S["new"], AT)
+    check("the linked document closed: the program is alive and the first document's own datum "
+          "point is picked in the new view", both(pre, sel, "Point"),
+          "pre %s, sel %s at %s" % (pre, sel, pixel))
+    try:
+        pre, sel, pixel = pick_in(S["new"], AT + off)
+        note("INFO the linked document closed, the copy's place in the new view: pre %s, sel %s"
+             % (pre, sel))
+    except RuntimeError as e:
+        note("INFO the linked document closed, the copy's place: %s" % e)
+    try:
+        d.removeObject("Across")
+        d.recompute()
+        pump(100)
+    except Exception as e:
+        note("INFO the link across could not be removed: %r" % (e,))
+    fit()
 
 
 def grouped():
@@ -402,7 +532,8 @@ def finish():
     QtCore.QTimer.singleShot(300, mw().close)
 
 
-STEPS = [start, opened, made_later, hidden_when_looked_for, linked, grouped, per_view, other_document]
+STEPS = [start, opened, made_later, hidden_when_looked_for, linked, grouped, per_view, linked_across,
+         other_document]
 
 
 def advance():

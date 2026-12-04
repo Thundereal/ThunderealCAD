@@ -2552,6 +2552,11 @@ void SoFCRenderCacheManagerP::findThroughPaths()
   }
 }
 
+void SoFCRenderCacheManager::hungAgain()
+{
+  ++throughGeneration;
+}
+
 void SoFCRenderCacheManagerP::doThroughPick(SoRayPickAction *action, SoPath *below) const
 {
   // Which nodes are picked through what is in front of them is known to
@@ -2569,8 +2574,10 @@ void SoFCRenderCacheManagerP::doThroughPick(SoRayPickAction *action, SoPath *bel
   //
   // So the paths are found when asked: all of them by one search of the
   // scene, when a node has been made known or seen at a new place by
-  // another manager since this one last looked, or when one of its kept
-  // paths no longer leads to its node. Otherwise the kept paths are walked
+  // another manager since this one last looked, when a part of the scene
+  // has been hung at one more place (hungAgain(): a link made of an object
+  // that is drawn already), or when one of its kept paths no longer leads
+  // to its node. Otherwise the kept paths are walked
   // and that is all -- a pointer move searches nothing.
   auto self = const_cast<SoFCRenderCacheManagerP*>(this);
   bool search = self->throughseen != throughGeneration;

@@ -26,8 +26,10 @@ wayland`), with no real input given to the program:
     next tip, from the main window, shows with it as parent;
   - a tip asked for by a widget whose window is hidden before the tip shows
     goes with the main window.
-Before the fix the shows fail: nothing is exposed. Off Wayland the launcher
-gives this script a SKIP.
+Before the fix the shows fail: nothing is exposed. Off Wayland it is a SKIP:
+on Linux the launcher gives it one by the marker, and the script says SKIP
+itself when the Qt platform is not wayland (gui-test.cmd knows no wayland
+marker, so on Windows the script runs).
 """
 import os
 import time
@@ -125,8 +127,13 @@ def button_in(parent, text):
 def run():
     try:
         mw = FreeCADGui.getMainWindow()
+        platform = QtGui.QGuiApplication.platformName()
+        if platform != "wayland":
+            note("SKIP the Qt platform is %r, not wayland: this test is for a native"
+                 " Wayland client" % platform)
+            return
         note("NOTE platform %s, focus window %s" % (
-            QtGui.QGuiApplication.platformName(),
+            platform,
             QtGui.QGuiApplication.focusWindow() is not None))
         doc = FreeCAD.newDocument("PopupParent")
         state["box"] = doc.addObject("Part::Box", "Box")

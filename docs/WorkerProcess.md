@@ -2024,7 +2024,15 @@ worker that died.
   walked from the crash context (pc, lr, then the frame records, each
   checked to lie in the thread's stack): `backtrace()` run on the
   handler's stack, which is not the thread's, stops at once and gave no
-  frame at all. Elsewhere `backtrace()`, primed at install.
+  frame at all. Elsewhere `backtrace()`, primed at install. On x86_64
+  macOS a return into libffi's `ffi_call_unix64` (every ctypes call) is
+  followed at libffi's own offsets -- its frame is a block of flags,
+  return-value address, saved rbp and return address, not a record --
+  where before the walk ended, three frames and none of ours (2026-12-04). The
+  application's own crash log (`segmentation_fault_handler`) still lists
+  `backtrace()`'s frames, a frame-pointer walk too: on an Intel Mac it
+  ends at a libffi frame, and the system's crash report, unwound from the
+  images' unwind info, is the one with the rest.
 - **It ends the process rather than die of the signal.** `_exit(128 +
   signal)`: a process killed by the signal is what makes macOS's
   ReportCrash write a report, eight of them for one test run before.

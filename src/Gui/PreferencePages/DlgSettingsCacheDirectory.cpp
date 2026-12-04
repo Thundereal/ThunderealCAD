@@ -196,7 +196,11 @@ bool ApplicationCache::periodicCheckOfSize() const
     QString vendor = QString::fromUtf8(App::Application::Config()["ExeVendor"].c_str());
     QString application = QString::fromStdString(App::Application::getExecutableName());
 
-    QSettings settings(vendor, application);
+    // (by its format and scope: the two-name constructor is Qt's native
+    // store whatever the default format is, and a made user home sets the
+    // default format so that these settings follow it --
+    // App::Application::ExtractUserPath)
+    QSettings settings(QSettings::defaultFormat(), QSettings::UserScope, vendor, application);
     QString key = QStringLiteral("LastCacheCheck");
     QDate date = settings.value(key).toDate();
     QDate now = QDate::currentDate();

@@ -2828,7 +2828,11 @@ void MainWindow::loadWindowSettings()
     int major = (QT_VERSION >> 0x10) & 0xff;
     int minor = (QT_VERSION >> 0x08) & 0xff;
     QString qtver = QStringLiteral("Qt%1.%2").arg(major).arg(minor);
-    QSettings config(vendor, application);
+    // (by its format and scope: the two-name constructor is Qt's native
+    // store whatever the default format is, and a made user home sets the
+    // default format so that these settings follow it --
+    // App::Application::ExtractUserPath)
+    QSettings config(QSettings::defaultFormat(), QSettings::UserScope, vendor, application);
 
 #if QT_VERSION < QT_VERSION_CHECK(5,14,0)
     QRect rect = QApplication::desktop()->availableGeometry(this);
@@ -2929,7 +2933,11 @@ void MainWindow::saveWindowSettings(bool canDelay)
     int major = (QT_VERSION >> 0x10) & 0xff;
     int minor = (QT_VERSION >> 0x08) & 0xff;
     QString qtver = QStringLiteral("Qt%1.%2").arg(major).arg(minor);
-    QSettings config(vendor, application);
+    // (by its format and scope: the two-name constructor is Qt's native
+    // store whatever the default format is, and a made user home sets the
+    // default format so that these settings follow it --
+    // App::Application::ExtractUserPath)
+    QSettings config(QSettings::defaultFormat(), QSettings::UserScope, vendor, application);
 
 #if 0
     config.beginGroup(qtver);

@@ -62,6 +62,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QProcessEnvironment>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QThreadPool>
 #include <LibraryVersions.h>
@@ -3429,6 +3430,8 @@ void processProgramOptions(const variables_map& vm, std::map<std::string,std::st
 }
 }
 
+static void qtSettingsInto(std::map<std::string, std::string>& config, const QString& dir);
+
 void Application::initConfig(int argc, char ** argv)
 {
     // find the home path....
@@ -3496,6 +3499,13 @@ void Application::initConfig(int argc, char ** argv)
 
     // extract home paths
     ExtractUserPath();
+
+    // A start that names its own user.cfg (-u, --user-cfg) and no home: the
+    // program's Qt settings go beside that file, not into the account's.
+    if (vm.count("user-cfg") && !mConfig.count("QtSettingsPath")) {
+        QFileInfo cfg(QString::fromUtf8(vm["user-cfg"].as<string>().c_str()));
+        qtSettingsInto(mConfig, cfg.absolutePath());
+    }
 
 #   ifdef FC_DEBUG
     mConfig["Debug"] = "1";
@@ -4577,6 +4587,25 @@ std::string Application::defaultUserAppDataDir()
     return Base::FileInfo::pathToString(findPath(dataHome, QString(), subdirs, false)) + PATHSEP;
 }
 
+// The program's Qt settings -- QSettings(ExeVendor, ExeName) and a plain
+// QSettings(), the cache size check's LastCacheCheck among them -- go into a
+// folder of the caller's choosing, as an ini file there
+// (<dir>/<vendor>/<name>.ini), from now on. By default they are in Qt's
+// native store, which no made home moved: ~/.config/<vendor>/<name>.conf, a
+// plist under ~/Library/Preferences, the registry -- so a run on a made home
+// still wrote the account's own (test runs did, on three platforms;
+// 2026-12-04). Both calls are static and need no application object; this
+// runs before any QSettings is made. The default format is what a plain
+// QSettings() takes; QSettings(vendor, name) does NOT -- Qt makes that one
+// native whatever the default is -- so the program's own are made with
+// QSettings(QSettings::defaultFormat(), QSettings::UserScope, vendor, name).
+static void qtSettingsInto(std::map<std::string, std::string>& config, const QString& dir)
+{
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir);
+    config["QtSettingsPath"] = dir.toUtf8().constData();
+}
+
 void Application::ExtractUserPath()
 {
     bool keepDeprecatedPaths = mConfig.count("KeepDeprecatedPaths") > 0;
@@ -4625,6 +4654,17 @@ void Application::ExtractUserPath()
     //
     boost::filesystem::path config = findPath(configHome, customHome, subdirs, true);
     mConfig["UserConfigPath"] = Base::FileInfo::pathToString(config) + PATHSEP;
+
+    // A made home takes the program's Qt settings with it: into the made
+    // configuration folder under FREECAD_USER_HOME, and into the data folder
+    // where only FREECAD_USER_DATA is set (the configuration folder is the
+    // account's own then). A start with neither keeps the native store.
+    if (!customHome.isEmpty()) {
+        qtSettingsInto(mConfig, QString::fromUtf8(mConfig["UserConfigPath"].c_str()));
+    }
+    else if (!customData.isEmpty()) {
+        qtSettingsInto(mConfig, QString::fromUtf8(mConfig["UserAppData"].c_str()));
+    }
 
 
     // User cache path

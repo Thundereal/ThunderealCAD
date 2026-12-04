@@ -2651,6 +2651,14 @@ fc_add_gui_test(GuiMiscSettings_tests_run
                 misc-settings.py
                 --timeout 180)
 
+# Found 2026-12-04 on three platforms: the program's Qt settings
+# (QSettings(ExeVendor, ExeName): the cache size check's LastCacheCheck) were
+# Qt's native store, which no made user home moved -- test runs wrote the
+# account's own. They follow a made home now, as an ini file in it.
+fc_add_gui_test(GuiQSettingsInUserHome_tests_run
+                qsettings-in-user-home.py
+                --timeout 300)
+
 # The settings of the Sketcher's own group are behind
 # Sketcher::SketcherParams: listed by the omni search, and a new sketch
 # still takes what it starts with from them.

@@ -39,6 +39,7 @@
 #include <GeomAbs_CurveType.hxx>
 #include <GeomAdaptor_Curve.hxx>
 #include <GeomConvert_CurveToAnaCurve.hxx>
+#include <Geom_Line.hxx>
 #include <Geom_Curve.hxx>
 #include <GeomAbs_SurfaceType.hxx>
 #include <gp_Ax1.hxx>
@@ -193,10 +194,23 @@ Primitive Geom::ofEdge(const TopoDS_Shape& shape)
         Handle(Geom_Curve) conv;
         double from = 0, to = 0;
         double tol = std::max(BRep_Tool::Tolerance(edge), Precision::Confusion());
-        if (!spline.IsNull()
-            && GeomConvert_CurveToAnaCurve(spline).ConvertToAnalytical(tol, conv, first, last,
-                                                                       from, to)
-            && !conv.IsNull()) {
+        // Asked for by kind, a line and then a circle, each within the
+        // tolerance -- not the converter's best fit of line, circle and
+        // ellipse (ConvertToAnalytical, GeomConvert_MinGap): an ellipse has
+        // more freedom than a circle and fits a rim a hair out of round
+        // better, and an ellipse is nothing this function knows. Which of
+        // the two fits won there was down to 1.9e-5 on FTC-10's rims, and
+        // fell the other way on x86_64 macOS.
+        double gap = 0;
+        if (!spline.IsNull()) {
+            conv = GeomConvert_CurveToAnaCurve::ComputeLine(spline, tol, first, last, from, to,
+                                                            gap);
+            if (conv.IsNull()) {
+                conv = GeomConvert_CurveToAnaCurve::ComputeCircle(spline, tol, first, last, from,
+                                                                  to, gap);
+            }
+        }
+        if (!conv.IsNull()) {
             if (!loc.IsIdentity()) {
                 conv = Handle(Geom_Curve)::DownCast(conv->Transformed(loc.Transformation()));
             }

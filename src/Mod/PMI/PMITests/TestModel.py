@@ -1331,6 +1331,46 @@ class TestEdges(Base):
             self.assertEqual(dim.Condition, "Ok", (dim.Name, dim.ConditionMessage))
             self.assertAlmostEqual(dim.Nominal.Value, value, 3, dim.Name)
 
+    def test_a_rim_a_hair_out_of_round_is_a_circle(self):
+        """A rim written as a spline that an ELLIPSE fits better than a
+        circle does, both within the edge's tolerance (semi-axes 3.00015 and
+        2.99985 under a tolerance of 2e-4): it is a circle all the same. Found
+        on x86_64 macOS, where the kernel's best-fit conversion answered the
+        FTC-10 rim with an ellipse by 1.9e-5 and the rim was nothing at all;
+        the recognition asks for a line, then a circle, and never takes
+        whichever fits best."""
+        box = Part.makeBox(40, 20, 10)
+        off = 1.5e-4
+
+        def spline(points, tolerance):
+            curve = Part.BSplineCurve()
+            curve.approximate(Points=points, DegMax=3, Tolerance=1e-7)
+            edge = curve.toShape()
+            edge.fixTolerance(tolerance)
+            return edge
+
+        angles = [math.pi * k / 40 for k in range(41)]
+        rim = spline([V(20 + (3 + off) * math.cos(a), 10 + (3 - off) * math.sin(a), 30)
+                      for a in angles], 2e-4)
+        # a real ellipse, far outside any circle's tolerance, stays refused
+        oval = spline([V(20 + 3 * math.cos(a), 10 + 2 * math.sin(a), 40) for a in angles], 2e-4)
+        part = self.doc.addObject("Part::Feature", "OutOfRound")
+        part.Shape = Part.Compound([box, rim, oval])
+        self.doc.recompute()
+        shape = part.Shape
+        rim_at = edge_at(shape, V(23 + off, 10, 30))
+        oval_at = edge_at(shape, V(23, 10, 40))
+        across = self.add("Dimension", "AcrossRim", Type="Diameter",
+                          Features=[self.element(rim_at, solid=part)])
+        self.recompute()
+        self.assertEqual(across.Condition, "Ok", across.ConditionMessage)
+        self.assertAlmostEqual(across.Nominal.Value, 6, 3)
+        bad = self.add("Dimension", "AcrossOval", Type="Diameter",
+                       Features=[self.element(oval_at, solid=part)])
+        self.doc.recompute()
+        self.assertEqual(bad.Condition, "Invalid")
+        self.assertIn("circular edge", bad.ConditionMessage)
+
     def test_tolerances_on_edges(self):
         edge = self.edge(TOP_FRONT)
         rim = self.edge(RIM)

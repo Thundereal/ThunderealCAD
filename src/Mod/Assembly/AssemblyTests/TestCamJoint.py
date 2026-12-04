@@ -616,13 +616,35 @@ class TestCamJoint(CamMechanism, JointTestBase):
         self.assertEqual(self.assembly.generateSimulation(sim), 0)
         events = self.assembly.getSimulationResults()["Events"]
         contacts = [e for e in events if e["Kind"] in ("ContactBegin", "ContactEnd")]
+        # The roller starts touching the cam, and whether that start is
+        # itself reported as a ContactBegin is at the mercy of the last
+        # digits: none on Linux as the parts are placed, one on the Intel
+        # Mac (its run of 2026-12-04, this test failing there), and one on
+        # Linux too with the roller's start moved by 1e-12, 1e-10, 1e-9 or
+        # 1e-3 mm (at 2e-13 to 3e-10 s; none at 1e-8 or 1e-7; 2026-12-05).
+        # Moving the start does not settle it -- 0.1 mm either way reports
+        # one as well, at 5e-7 s -- so the claim is put on what follows the
+        # start: a ContactBegin before the first output frame (0.0012 s; the
+        # first let go is at 0.0207 s) is the start's and is set aside, with
+        # its mark. Whether a contact there from the start should report a
+        # ContactBegin at all is OPEN, for the owner of the contact events;
+        # this test takes no side.
+        first_frame = sim.TimeStepOutput.Value
+        at_start = [
+            e for e in contacts[:1] if e["Kind"] == "ContactBegin" and e["Time"] < first_frame
+        ]
+        for e in at_start:
+            self.assertEqual(e["Bodies"], (cam, f), e)
+        contacts = contacts[len(at_start) :]
         self.assertEqual(contacts[0]["Kind"], "ContactEnd", contacts)
+        self.assertGreater(contacts[0]["Time"], first_frame, contacts)
         made = [e for e in contacts if e["Kind"] == "ContactBegin"]
         self.assertGreaterEqual(len(made), 12, contacts)
         for e in contacts:
             self.assertEqual(e["Bodies"], (cam, f), e)
             self.assertGreaterEqual(e["Value"], 0.0, e)
         marks = [e for e in events if e["Kind"] == "Sensor" and e["Object"] == on_roller]
+        marks = [m for m in marks if not any(m["Time"] == e["Time"] for e in at_start)]
         self.assertEqual([m["Time"] for m in marks], [e["Time"] for e in made])
         self.assertEqual([e for e in events if e["Kind"] == "Sensor" and e["Object"] == on_stem],
                          [])

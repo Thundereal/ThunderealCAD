@@ -804,11 +804,18 @@ SoFCUnifiedSelection::Private::getPickedInfo(std::vector<PickedInfo> &ret,
                 // face on a solid's face), or an edge or a vertex (the
                 // sketch's outline on that face). Depth does not order
                 // those against the face, so they are gathered too, for
-                // postProcessPickedList() to choose from. Not while
-                // cycling through back faces, which counts what is
-                // gathered.
+                // postProcessPickedList() to choose from. Nor does a
+                // datum's line or point mark end it, as it does not start
+                // one (below): a datum point on a box's corner hits at the
+                // very point of the box's vertex, and which of the two the
+                // ray meets first is the scene's child order -- the
+                // allocator's in a view made after its objects. Ended
+                // there, the pick lost the vertex to the box's edge nearer
+                // by a hair. Not while cycling through back faces, which
+                // counts what is gathered.
                 const SoPickedPoint *first = ret.empty() ? nullptr : ret.front().pp;
-                if (pickBackFace || !beatsCoplanarFace(first, info.pp))
+                if (pickBackFace
+                        || !(yieldsToVertex(info.pp) || beatsCoplanarFace(first, info.pp)))
                     return;
                 coplanar = true;
             }

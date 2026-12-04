@@ -1701,6 +1701,78 @@ Registration needs `FreeCADMain`, `FreeCADGui`, `xvfb-run` and
 The chess asset comes from the MaterialX submodule, so without that
 checkout the test is not registered.
 
+#### Running the GUI suite natively on Wayland
+
+`GT_FORCE_WAYLAND=1` makes every test that would run on xcb under Xvfb run as
+a native Wayland client of the private headless GNOME Shell that a
+`# gui-test: wayland` test gets (`scripts/gui-test-wayland.sh`). Tests marked
+`offscreen-only` or `wayland-session` keep their own platform, and the switch
+does nothing with `--window` or off Linux. The default path, xcb under Xvfb,
+is unchanged.
+
+    env -u FREECAD_USER_HOME GT_FORCE_WAYLAND=1 TMPDIR=/var/tmp/<dir>/ \
+      .conda/limited.sh .conda/run.sh ctest --test-dir build/conda-relwithdebinfo-801 \
+      -R '^Gui.*_tests_run$' -E 'Browser_tests_run$' -j2
+
+**A red test in this run is not a defect by itself.** Measured on dell
+(2026-12-04, main ad9714b3e5, NVIDIA RTX 3060, 2h21 at -j2): 434 of 462
+passed against 462 of 462 under Xvfb. Every one of the 28 is the harness or
+a test assumption:
+
+- **No window had the focus -- fixed in the helper.** The headless shell
+  starts in the Overview, as a session does at login, so the test's window
+  never got the keyboard focus: `activateWindow()` does nothing on Wayland,
+  and the compositor takes the clipboard only from the focused client. With
+  the Overview open, an earlier run (main 04af8fb001) failed 3 more tests
+  (OverlayTitleButtonsTheme, ImportClash, PasteAssignLook) and ended 3
+  clipboard tests in a SKIP (PasteFollowsTheClipboard,
+  SketchCopyClipboardLeak, XLinkSnapshotSave). The helper now closes the
+  Overview at start, and all six pass.
+- **4: the window is smaller.** mutter gives the main window 1138x853,
+  where Xvfb, with no window manager, leaves it at 1280x1024. Four tests
+  assume the larger window and fail natively exactly as they fail under
+  Xvfb at 1138x853 (checked claim by claim): DatumPickedThroughAFace (one
+  perspective pick), ExpressionEditor (the editor's split), TaskPanelPlace
+  (13 claims on where a panel goes), NaviCubeClearOfPanels (the cube meets
+  the bottom dock).
+- **18: real input is needed, and a test sends none.** A test drives the
+  program with `QApplication.sendEvent`, which carries no input serial. On
+  Wayland a grabbing popup (a QMenu, a completer's list) needs the serial of
+  a real press: Qt logs `Failed to create grabbing popup ... parent window
+  has received input` and shows nothing. QDrag and unplugging a toolbar need
+  a real press held. A tool tip window with no parent needs a window that
+  has had real input, which Qt takes as its transient parent. The 18:
+  SurfaceEdgeMarkers, DragKeepsTheView, FilletGroupsAndPreviewMenu,
+  ToolBarTitleBarMenusAndDrags, SketchElementsIcon, SketchVisualLayers,
+  SketchBoxSelection, SketcherPreferences, ToolTipIconAndImages,
+  OmniSearchFirstBringUp, OmniSearchHighlightedRow, OmniSearchRecentItems,
+  PreferencesResetAll, PreferencesCloseDoesNotWait, AnimationTimeline (its
+  abort follows from its menu), TooltipWidgetGone,
+  WorkbenchSwitchNoWidgetLeak, SheetViewOnRequest. Input injected through
+  the shell's own `org.gnome.Mutter.RemoteDesktop` on the private bus was
+  tried: the session starts and the window takes the focus, but no key or
+  button reached Qt. **Whether these work for a person is a manual check on
+  a real desktop.**
+- **6: the test assumes X11.** Four send input through XTest ("no X
+  display to click on"): TaskPanelOverlay, ActiveViewActiveCell,
+  PartDesignPortCandidates, and one claim of TaskPanelInView.
+  DocksFitTheScreen resizes a floating dock to 1631 px on a 1280 px screen:
+  Xvfb has no window manager to stop it, while mutter clamps it to 1274, as
+  any X11 window manager would. SketchDimensionLabelOffset misses its
+  tolerance by about 0.03 at the window size mutter gives (1138x853), and
+  fails the same way under Xvfb at that size.
+
+One more test passes with a SKIP natively: ViewCellCloseKeepsThePicture reads
+the screen, and Wayland gives a client no screen grab.
+
+The native run also showed, outside any test: the compositor places
+windows (`move()` is ignored, while Qt reports the geometry asked for);
+`QCursor::setPos` is refused (the only live caller on Linux is "Reset cursor
+position on rotation", off by default); without the custom title bar the
+window gets Qt's own `bradient` frame, since GNOME draws no server-side
+decorations and the env's Qt has no other decoration plugin. On the Intel
+GPU (NVIDIA hidden), a sample of 31 tests gave the same results as NVIDIA.
+
 #### The first run with Transaction merged (2026-10-12)
 
 The driven tests do not run on the Windows box, and LinkVibe had a week

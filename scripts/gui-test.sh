@@ -89,6 +89,14 @@
 # GT_SEED_CFG=<user.cfg>: the run's own profile starts from a copy of it (in
 # the run's isolated home, never the user's) -- for a preference the main
 # window takes when it is built. Named and missing, the run fails at once.
+#
+# GT_FORCE_WAYLAND=1 (Linux): a test that would run on xcb under Xvfb runs as
+# a native Wayland client of the private headless compositor instead, exactly
+# as a `# gui-test: wayland` test does -- for running the suite natively on
+# demand. A test marked `offscreen-only` or `wayland-session` keeps its own
+# platform, and with --window the switch does nothing. What a native run
+# cannot show headless (menus and drags need real input) is in
+# docs/Testing.md, "Running the GUI suite natively on Wayland".
 set -u
 # HOME unset -- a caller that cleared the environment, `env -i` -- stopped
 # the script part way, at the first line that read it ("HOME: unbound
@@ -198,6 +206,12 @@ if grep -qE '^# gui-test: wayland[[:space:]]*$' "$SCRIPT"; then
     WAYLAND=1
 elif grep -qE '^# gui-test: wayland-session[[:space:]]*$' "$SCRIPT"; then
     WAYLAND=2
+elif [ -n "${GT_FORCE_WAYLAND:-}" ] && [ "$GT_FORCE_WAYLAND" != 0 ] \
+        && [ "$LINUX_PLATFORM" = xcb ] && [ "$WINDOW" = 0 ] \
+        && [ "$(uname -s)" = Linux ]; then
+    # asked for: an xcb test as a native client (the header, GT_FORCE_WAYLAND)
+    WAYLAND=1
+    echo "gui-test: GT_FORCE_WAYLAND: this test runs as a native Wayland client"
 fi
 if [ "$WAYLAND" != 0 ]; then
     if [ "$WINDOW" = 1 ]; then

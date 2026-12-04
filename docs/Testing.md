@@ -1196,6 +1196,34 @@ macOS only the launchers' own measures cover them. The list is from
 reading Qt and from what the runs' made folders held on Linux; it is not
 traced item by item on Windows or macOS.
 
+**The part of the take-over no test reaches (2026-12-04).** The one-time
+take-over of an account's old Qt settings (`Gui/QtSettingsImport.cpp`) is
+tested in two ways: `QtSettingsImport_Tests_run`, on every platform, feeds it
+QSettings on ini files of its own and covers the keys, the conversions, the
+marker, "only once" and "never on a made profile"; `GuiQtSettingsImportedOnce`,
+on Linux only, makes a whole normal start in folders of its own. What neither
+reaches on Windows and macOS is two lines of `Gui/Application.cpp`
+(`importQtSettingsOnce`): the constructions of the native stores,
+`QSettings(NativeFormat, UserScope, vendor, name)` and the nameless
+`QSettings()` -- the registry key and the plist are the account's own, and
+no test opens them, read-only or not. So how Qt's registry and plist
+backends hand back a date, a size or a byte array written years ago is
+unproven there by the suite.
+
+To check it by hand, once, on an account that may be thrown away (a fresh
+OS user or a virtual machine), never on a working one:
+
+1. start a release from before 2026-12-04 once and close it (it writes
+   `LastCacheCheck`; use the download manager for a list);
+2. look at what it left: `reg query HKCU\Software\<vendor>\<name> /s` on
+   Windows, `defaults read <bundle id>` on macOS;
+3. start the build under test once, normally (no `FREECAD_USER_HOME`, no
+   `-u`), and close it;
+4. `user.cfg` now holds `CacheDirectory/LastCacheCheck`, the
+   `DownloadManager` group and `General/QtSettingsImported`;
+5. step 2 again: the native store is byte for byte what it was;
+6. start once more: nothing is taken a second time.
+
 Two options of the driver are for measurements and no ctest entry uses
 them (2026-10-09, `docs/DocumentLoad.md` sec 18.14). `--gl
 nvidia|radeon|sw` picks the GL driver, under Xvfb as well: `sw` is the

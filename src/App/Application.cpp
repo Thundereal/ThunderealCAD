@@ -4633,6 +4633,11 @@ void Application::ExtractUserPath()
     cachedirs.emplace_back("Cache");
     boost::filesystem::path cache = findPath(cacheHome, customTemp, cachedirs, true);
     mConfig["UserCachePath"] = Base::FileInfo::pathToString(cache) + PATHSEP;
+    // (said, so that what keeps a cache by Qt's own cache location can go
+    // with a made home instead: FREECAD_USER_HOME or FREECAD_USER_TEMP)
+    if (!customTemp.isEmpty()) {
+        mConfig["UserCacheMade"] = "1";
+    }
 
 
     // Set application tmp. directory

@@ -511,6 +511,170 @@ TEST(OpenFoamCase, aFlowThroughTimeThatMayGoOn)
     EXPECT_FALSE(has(made.files["system/controlDict"], "type abort;"));
 }
 
+// The duct with its floor held at 320 K and a slab 10 mm thick on its roof,
+// the slab's top held at 300 K: a liquid of 40 W/(m K) under a part of 10.
+Model slabModel()
+{
+    Model model = ductModel();
+    model.heat = true;
+    model.temperature = 300.0;
+    model.inlets[0].speed = 0.005;
+    model.inlets[0].temperature = 300.0;
+    model.inlets[0].material = {1000.0, 0.01};
+    model.inlets[0].material.conductivity = 40.0;
+    model.inlets[0].material.specificHeat = 4000.0;
+    model.monitors.clear();
+    model.heatedWalls.push_back({"Floor", {}, HeatBy::Temperature, 320.0, 0.0});
+    model.heatedWalls.push_back({"Top", {}, HeatBy::Temperature, 300.0, 0.0});
+    model.heatedWalls[1].solid = 0;
+    // the floor is z 0, the roof z 0.01: the slab's face
+    model.domain.patches[0] = model.domain.patches[1] = heatedPatch(model, 0);
+    Solid slab;
+    slab.source = "Slab";
+    slab.conductivity = 10.0;
+    slab.surface = boxSurface({0.0, 0.0, 0.01}, {0.1, 0.01, 0.02});
+    // its floor is the duct's roof; its top is heated wall 1
+    slab.surface.patches.assign(slab.surface.triangles.size(), 0);
+    slab.surface.patches[0] = slab.surface.patches[1] = -1;
+    slab.surface.patches[2] = slab.surface.patches[3] = 2;
+    model.solids.push_back(slab);
+    model.domain.patches[2] = model.domain.patches[3] = solidPatch(model, 0);
+    return model;
+}
+
+TEST(OpenFoamCase, heatThroughASolidPart)
+{
+    // sec 14.55: the fluid and the part each a region of the mesh
+    Model model = slabModel();
+    EXPECT_NE(signature(model), signature(ductModel()));
+    {
+        Model other = model;
+        other.solids[0].conductivity = 11.0;
+        EXPECT_NE(signature(model), signature(other));
+    }
+    EXPECT_EQ(solidPatch(model, 0), heatedPatch(model, 2));
+    EXPECT_EQ(solverName(model), "chtMultiRegionSimpleFoam");
+    EXPECT_STREQ(pressureName(model), "p_rgh");
+    Case made;
+    std::string why;
+    CaseOptions four;
+    four.processes = 4;
+    ASSERT_TRUE(makeCase(model, four, made, why)) << why;
+    // the mesh: out to the slab's top, the roof a zone's faces with the
+    // slab's cells behind them, the slab's other faces walls
+    EXPECT_EQ(made.cells[2], 23);
+    const std::string& mesher = made.files["system/snappyHexMeshDict"];
+    EXPECT_TRUE(has(mesher,
+                    "solid0 { level (0 0); faceZone solid0; cellZone solid0; cellZoneInside "
+                    "insidePoint; insidePoint ("))
+        << mesher;
+    EXPECT_TRUE(has(mesher, "solid0Out { level (0 0); patchInfo { type wall; } }")) << mesher;
+    EXPECT_TRUE(has(mesher, "heated1 { level (0 0); patchInfo { type wall; } }")) << mesher;
+    EXPECT_TRUE(has(mesher, "heated0 { level (0 0); patchInfo { type wall; } }")) << mesher;
+    for (const char* name : {"solid0", "solid0Out", "heated0", "heated1", "inlet0", "outlet0"}) {
+        EXPECT_TRUE(made.files.contains(std::string("constant/triSurface/") + name + ".stl"))
+            << name;
+    }
+    // split by zones, every cell in one
+    std::vector<std::string> names;
+    for (const auto& step : made.steps) {
+        names.push_back(step.name);
+    }
+    EXPECT_EQ(names,
+              (std::vector<std::string> {"blockMesh",
+                                         "snappyHexMesh",
+                                         "checkMesh",
+                                         "topoSet",
+                                         "splitMeshRegions",
+                                         "decomposePar",
+                                         "chtMultiRegionSimpleFoam"}));
+    EXPECT_EQ(made.steps[4].command, "splitMeshRegions -cellZones -overwrite");
+    EXPECT_EQ(made.steps[5].command, "decomposePar -allRegions");
+    EXPECT_TRUE(has(made.files["system/topoSetDict"], "action subtract; source zoneToCell; zone solid0;"));
+    EXPECT_TRUE(has(made.files["constant/regionProperties"], "fluid (fluid)"));
+    EXPECT_TRUE(has(made.files["constant/regionProperties"], "solid ( solid0 )"));
+    // the fluid's files are its region's
+    for (const char* name : {"0/T", "0/U", "0/p", "0/p_rgh", "0/alphat", "0/fluid/alphat",
+                             "constant/transportProperties", "constant/turbulenceProperties"}) {
+        EXPECT_FALSE(made.files.contains(name)) << name;
+    }
+    const std::string& thermo = made.files["constant/fluid/thermophysicalProperties"];
+    // of a density of 1: the heat a volume, the kinematic viscosity
+    EXPECT_TRUE(has(thermo, "equationOfState { rho 1; }")) << thermo;
+    EXPECT_TRUE(has(thermo, "thermodynamics { Cp 4000000; Hf 0; }")) << thermo;
+    EXPECT_TRUE(has(thermo, "transport { mu 1e-05; Pr 1; }")) << thermo;
+    EXPECT_TRUE(has(made.files["constant/fluid/turbulenceProperties"], "laminar"));
+    EXPECT_TRUE(has(made.files["0/fluid/p_rgh"], "dimensions [1 -1 -2 0 0 0 0]"));
+    EXPECT_TRUE(has(made.files["0/fluid/p"], "dimensions [1 -1 -2 0 0 0 0]"));
+    const std::string& warmth = made.files["0/fluid/T"];
+    EXPECT_TRUE(has(warmth, "heated0 { type fixedValue; value uniform 320; }")) << warmth;
+    EXPECT_TRUE(has(warmth,
+                    "fluid_to_solid0 { type compressible::turbulentTemperatureCoupledBaffleMixed; "
+                    "Tnbr T; kappaMethod fluidThermo; value uniform 300; }"))
+        << warmth;
+    EXPECT_FALSE(has(warmth, "heated1"));
+    EXPECT_TRUE(has(made.files["system/fluid/fvSchemes"], "div(phi,h) bounded Gauss linearUpwind grad(h);"));
+    EXPECT_TRUE(has(made.files["system/fluid/fvSolution"], "relaxationFactors"));
+    EXPECT_TRUE(made.files.contains("system/fluid/decomposeParDict"));
+    EXPECT_TRUE(has(made.files["constant/g"], "value (0 0 0);"));
+    // the part's
+    EXPECT_TRUE(has(made.files["constant/solid0/thermophysicalProperties"], "transport { kappa 10; }"));
+    const std::string& inPart = made.files["0/solid0/T"];
+    EXPECT_TRUE(has(inPart, "heated1 { type fixedValue; value uniform 300; }")) << inPart;
+    EXPECT_TRUE(has(inPart, "solid0_to_fluid { type compressible::turbulentTemperatureCoupledBaffleMixed; "
+                            "Tnbr T; kappaMethod solidThermo; value uniform 300; }"))
+        << inPart;
+    EXPECT_TRUE(made.files.contains("0/solid0/p"));
+    EXPECT_TRUE(made.files.contains("system/solid0/fvSolution"));
+    EXPECT_TRUE(made.files.contains("system/solid0/fvSchemes"));
+    EXPECT_TRUE(made.files.contains("system/solid0/decomposeParDict"));
+    // what is read: of the fluid's region, and the part's heated face of its own
+    const std::string& control = made.files["system/controlDict"];
+    EXPECT_TRUE(has(control, "application chtMultiRegionSimpleFoam;"));
+    EXPECT_FALSE(has(control, "libs (fieldFunctionObjects);\n        writeControl")) << control;
+    EXPECT_TRUE(has(control, "libs (sampling); region fluid;")) << control;
+    EXPECT_TRUE(has(control, "solid0H\n")) << control;
+    EXPECT_TRUE(has(control, "name fluid_to_solid0;")) << control;
+    EXPECT_TRUE(has(control, "solid0Slope { type grad; libs (fieldFunctionObjects); region solid0; "
+                             "field T; result warmthSlope; writeControl none; }"))
+        << control;
+    EXPECT_TRUE(has(control, "heated1H\n")) << control;
+    EXPECT_TRUE(has(control, "type abort;")) << control;
+    EXPECT_EQ(skinPatches(model),
+              (std::vector<std::string> {"wall", "inlet0", "outlet0", "heated0", "fluid_to_solid0"}));
+    const Residuals marks = residualMarks(model);
+    EXPECT_EQ(marks.fields, (std::vector<std::string> {"U", "p_rgh", "h"}));
+    // a face held giving its heat instead: the slope by the part's conductivity
+    model.heatedWalls[1].by = HeatBy::Flux;
+    model.heatedWalls[1].flux = -500.0;
+    ASSERT_TRUE(makeCase(model, {}, made, why)) << why;
+    EXPECT_TRUE(has(made.files["0/solid0/T"], "heated1 { type fixedGradient; gradient uniform -50; }"))
+        << made.files["0/solid0/T"];
+    EXPECT_EQ(made.steps.back().command, "chtMultiRegionSimpleFoam");
+    // what is not run with it yet
+    const auto refused = [&](const Model& bad, const char* words) {
+        Case none;
+        std::string said;
+        EXPECT_FALSE(makeCase(bad, {}, none, said));
+        EXPECT_TRUE(has(said, words)) << said;
+        EXPECT_TRUE(has(said, "Slab")) << said;
+    };
+    Model bad = model;
+    bad.analysis = Analysis::Unsteady;
+    bad.timeEnd = 1.0;
+    bad.outputInterval = 0.1;
+    refused(bad, "as a steady flow only so far");
+    bad = model;
+    bad.turbulence = Turbulence::KOmegaSST;
+    refused(bad, "not run yet with the flow's eddies modelled");
+    bad = model;
+    bad.solids[0].conductivity = 0.0;
+    refused(bad, "conductivity must be positive");
+    bad = model;
+    bad.domain.patches[2] = bad.domain.patches[3] = 0;
+    refused(bad, "the fluid touches nothing of the solid part");
+}
+
 TEST(OpenFoamCase, theFluidsHeat)
 {
     // sec 14.27: the temperature carried by the flow and conducted

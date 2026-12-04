@@ -232,6 +232,23 @@ std::uint64_t Fluid::Solver::signature(const Model& model)
                     hash.integer(wall.wall);
                 }
             }
+            // a model with no solid part is numbered as before there were any
+            for (const auto& solid : model.solids) {
+                hash.text("solid part");
+                hash.text(solid.source);
+                hash.surface(solid.surface);
+                for (int patch : solid.surface.patches) {
+                    hash.integer(patch);
+                }
+                hash.number(solid.conductivity);
+            }
+            for (const auto& wall : model.heatedWalls) {
+                if (wall.solid >= 0) {
+                    hash.text("of a solid part");
+                    hash.text(wall.source);
+                    hash.integer(wall.solid);
+                }
+            }
             // and one whose warmth leaves its weight alone as before that
             if (model.buoyancy) {
                 hash.integer(2);
@@ -327,6 +344,11 @@ int Fluid::Solver::movingPatch(const Model& model, std::size_t which)
 int Fluid::Solver::heatedPatch(const Model& model, std::size_t which)
 {
     return movingPatch(model, model.movingWalls.size()) + static_cast<int>(which);
+}
+
+int Fluid::Solver::solidPatch(const Model& model, std::size_t which)
+{
+    return heatedPatch(model, model.heatedWalls.size()) + static_cast<int>(which);
 }
 
 double Fluid::Solver::diffusivityOf(const Material& material)

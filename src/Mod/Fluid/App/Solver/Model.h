@@ -198,6 +198,23 @@ struct HeatedWall
     // The wall its faces are of, as its place in the model's walls (-1: not
     // said): a force or a torque asked of that wall takes these faces in
     int wall = -1;
+    // The solid part its faces are of, as its place in the model's solids
+    // (-1: none): faces the fluid does not touch, the heat going into the
+    // part (sec 14.55)
+    int solid = -1;
+};
+
+// A solid part that conducts heat (docs/FluidSimulation.md sec 14.55): the
+// heat goes through it and to the fluid at the faces the fluid touches,
+// which are the domain's triangles of its patch (solidPatch).
+struct Solid
+{
+    std::string source;
+    // Its faces, closed, wound outwards. Their patches: -1 the fluid
+    // touches it there (the domain has those faces too, as its own), 0
+    // lets no heat through, 1 + k is the model's heated wall k
+    Surface surface;
+    double conductivity = 0.0;  // W/(m K)
 };
 
 enum class Analysis
@@ -281,6 +298,8 @@ struct Model
     bool heat = false;
     double temperature = 293.15;
     std::vector<HeatedWall> heatedWalls;
+    // and the solid parts the heat goes through
+    std::vector<Solid> solids;
     // Of a model that follows the fluid's heat: whether its warmth changes
     // its weight -- warmer than 'temperature' it is lighter by its
     // expansion a kelvin and rises against gravity, cooler it sinks; its
@@ -371,6 +390,10 @@ FluidExport int movingPatch(const Model& model, std::size_t which);
 // The patch of the domain's triangles of the model's heated wall 'which':
 // they follow the moving walls'.
 FluidExport int heatedPatch(const Model& model, std::size_t which);
+
+// The patch of the domain's triangles that are faces of the model's solid
+// part 'which': they follow the heated walls'.
+FluidExport int solidPatch(const Model& model, std::size_t which);
 
 // How fast heat spreads in the fluid, m^2/s: its conductivity over its
 // density and its specific heat. 0 of a fluid with none of either.

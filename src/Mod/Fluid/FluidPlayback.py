@@ -1978,6 +1978,22 @@ def addHeatedWall(study, part, faces=None, temperature=None, heatFlux=None):
     return wall
 
 
+def addSolidPart(study, part, conductivity=None):
+    """A wall of the study as a solid part the heat goes through
+    (docs/FluidSimulation.md sec 14.55), of that conductivity, W/(m K) --
+    left out, a steel's 50. The fluid's temperature at the faces it touches
+    is then found with the part's; a heated wall of the same part is of the
+    part's other faces. The study then follows the fluid's heat."""
+    solid = study.Document.addObject("Fluid::SolidPart", "SolidPart")
+    solid.Label = translate("Fluid", "Solid part {}").format(part.Label)
+    solid.Part = part
+    if conductivity is not None:
+        solid.Conductivity = App.Units.Quantity(conductivity, "W/m/K")
+    study.Heat = True
+    study.Group = study.Group + [solid]
+    return solid
+
+
 def addMonitor(study, kind, point):
     """A monitor of that kind ('Height', 'Pressure', 'Temperature') at a
     point."""

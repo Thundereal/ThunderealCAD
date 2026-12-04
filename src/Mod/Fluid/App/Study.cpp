@@ -9,6 +9,7 @@
 
 #include <BRepAdaptor_Surface.hxx>
 #include <BRepAlgoAPI_Cut.hxx>
+#include <BRepAlgoAPI_Splitter.hxx>
 #include <BRepBuilderAPI_FindPlane.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
 #include <BRepBndLib.hxx>
@@ -886,6 +887,17 @@ Solver::Model Study::buildModel() const
         std::vector<TopoDS_Shape> faces;  // none: all of the part
     };
     std::vector<Heated> heated;
+    // the walls that are solid parts the heat goes through
+    struct Conducting
+    {
+        const SolidPart* source;
+        const App::DocumentObject* part;
+        TopoDS_Shape shape;
+    };
+    std::vector<Conducting> conducting;
+    // the fluid's space as a shape, and how fine its flat pieces are, mm
+    TopoDS_Shape fluidSpace;
+    double fluidFine = 0.0;
     // the heated wall each moving wall's face is one of too (-1: none)
     std::vector<int> alsoHeated;
     // a fluid streaming past the walls: the box the study makes about
@@ -951,6 +963,7 @@ Solver::Model Study::buildModel() const
     const int pushedMark = 1 << 20;
     const int movingMark = 1 << 21;
     const int heatedMark = 1 << 22;
+    const int solidMark = 1 << 23;
     model.heat = steady && Heat.getValue();
     model.buoyancy = model.heat && Buoyancy.getValue();
     model.filling = {Density.getValue() * 1.0e9, Viscosity.getValue() * 1.0e3};
@@ -1136,6 +1149,32 @@ Solver::Model Study::buildModel() const
                                                     "one way or the other");
             }
             turning.push_back(region);
+        }
+        else if (auto* solid = freecad_cast<SolidPart*>(child)) {
+            if (!model.heat) {
+                FC_THROWM(Base::ValueError,
+                          solid->getFullLabel() << " is of a study that follows the fluid's "
+                                                   "heat: of a fluid that fills its space, "
+                                                   "with Heat on");
+            }
+            if (!solid->Part.getValue()) {
+                FC_THROWM(Base::ValueError, solid->getFullLabel() << " has no part");
+            }
+            if (!(solid->Conductivity.getValue() > 0.0)) {
+                FC_THROWM(Base::ValueError,
+                          solid->getFullLabel() << " conducts no heat: its conductivity "
+                                                   "must be more than nothing");
+            }
+            for (const auto& other : conducting) {
+                if (other.part == solid->Part.getValue()) {
+                    FC_THROWM(Base::ValueError,
+                              other.source->getFullLabel()
+                                  << " and " << solid->getFullLabel()
+                                  << " are of the same part: "
+                                  << other.part->getFullLabel());
+                }
+            }
+            conducting.push_back({solid, solid->Part.getValue(), {}});
         }
         else if (auto* warm = freecad_cast<HeatedWall*>(child)) {
             if (!model.heat) {
@@ -1564,6 +1603,29 @@ Solver::Model Study::buildModel() const
                                        ? std::vector<TopoDS_Shape> {wall->shape.getShape()}
                                        : one.faces);
         }
+        for (auto& one : conducting) {
+            const auto wall = std::ranges::find_if(walls, [&](const auto& w) {
+                return w.source == one.part;
+            });
+            if (wall == walls.end()) {
+                FC_THROWM(Base::ValueError,
+                          one.source->getFullLabel() << "'s part is not one of the study's "
+                                                        "walls: "
+                                                     << one.part->getFullLabel());
+            }
+            one.shape = wall->shape.getShape();
+        }
+        for (std::size_t a = 0; a < conducting.size(); ++a) {
+            for (std::size_t b = a + 1; b < conducting.size(); ++b) {
+                BRepExtrema_DistShapeShape gap(conducting[a].shape, conducting[b].shape);
+                if (gap.IsDone() && gap.Value() < 1.0e-6) {
+                    FC_THROWM(Base::ValueError,
+                              conducting[a].source->getFullLabel()
+                                  << " and " << conducting[b].source->getFullLabel()
+                                  << " touch: two solid parts that touch are not run yet");
+                }
+            }
+        }
         std::vector<std::size_t> pushed;
         for (const auto& asked : forces) {
             for (std::size_t k = 0; k < walls.size(); ++k) {
@@ -1648,11 +1710,25 @@ Solver::Model Study::buildModel() const
                             break;
                         }
                     }
+                    // a solid part's the heat goes through: the fluid's
+                    // temperature there is found with the part's, and a
+                    // heated wall of that part is of its other faces
+                    bool isHeated = false;
+                    for (std::size_t k = 0;
+                         k < conducting.size() && !isCrossed && !isSlid && !isMoved && !isHeated;
+                         ++k) {
+                        BRepExtrema_DistShapeShape gap(probe, conducting[k].shape);
+                        if (gap.IsDone() && gap.Value() < 1.5 * deflection + 1.0e-6) {
+                            for (std::size_t t = from; t < surfaces[i].triangles.size(); ++t) {
+                                surfaces[i].patches[t] = solidMark + static_cast<int>(k);
+                            }
+                            isHeated = true;
+                        }
+                    }
                     // a heated wall's: one of its faces, or with none named
                     // any of its part's. The point is of a flat piece of
                     // the face: on a round wall it is off the wall by what
                     // the pieces are
-                    bool isHeated = false;
                     for (std::size_t k = 0;
                          k < heated.size() && !isCrossed && !isSlid && !isMoved && !isHeated;
                          ++k) {
@@ -1764,6 +1840,8 @@ Solver::Model Study::buildModel() const
             }
             const auto which = static_cast<std::size_t>(found);
             model.domain = std::move(surfaces[which]);
+            fluidSpace = spaces[which];
+            fluidFine = deflection;
             // The spaces the fluid is not in may be smaller: once they are
             // out, the pieces are as fine as the fluid's own space asks
             const std::vector<TopoDS_Shape> filled {spaces[which]};
@@ -1873,7 +1951,11 @@ Solver::Model Study::buildModel() const
     const std::vector<int> forced = Solver::forcedWalls(model);
     const int afterSlides = static_cast<int>(inlets.size() + outlets.size()) + 2;
     for (auto& patch : model.domain.patches) {
-        if (patch >= heatedMark) {
+        if (patch >= solidMark) {
+            patch = afterSlides + static_cast<int>(forced.size() + moving.size() + heated.size())
+                + (patch - solidMark);
+        }
+        else if (patch >= heatedMark) {
             patch = afterSlides + static_cast<int>(forced.size() + moving.size())
                 + (patch - heatedMark);
         }
@@ -1981,7 +2063,79 @@ Solver::Model Study::buildModel() const
                 warm.wall = static_cast<int>(k);
             }
         }
+        for (std::size_t k = 0; k < conducting.size(); ++k) {
+            if (conducting[k].part == one.part) {
+                warm.solid = static_cast<int>(k);
+            }
+        }
         model.heatedWalls.push_back(warm);
+    }
+    // The solid parts the heat goes through (sec 14.55): each one's faces,
+    // cut where the fluid's space ends on them, as flat pieces as fine as
+    // the space's own. A face the fluid touches is the space's too; one of
+    // a heated wall of the part is that wall's; the rest let no heat
+    // through.
+    for (std::size_t r = 0; r < conducting.size() && !fluidSpace.IsNull(); ++r) {
+        const TopoDS_Shape& fluid = fluidSpace;
+        const double fine = fluidFine;
+        TopoDS_Shape cut = BRepBuilderAPI_Copy(conducting[r].shape).Shape();
+        {
+            BRepAlgoAPI_Splitter splitter;
+            NCollection_List<TopoDS_Shape> whole;
+            NCollection_List<TopoDS_Shape> by;
+            whole.Append(cut);
+            by.Append(fluid);
+            splitter.SetArguments(whole);
+            splitter.SetTools(by);
+            splitter.Build();
+            if (splitter.IsDone() && !splitter.Shape().IsNull()) {
+                cut = splitter.Shape();
+            }
+        }
+        BRepTools::Clean(cut);
+        BRepMesh_IncrementalMesh mesher(cut, fine, false, 0.2, true);
+        Solver::Solid solid;
+        solid.source = sourceOf(conducting[r].source, getDocument());
+        solid.conductivity = conducting[r].source->Conductivity.getValue() * 1.0e-3;  // W/(m K)
+        bool touched = false;
+        for (TopExp_Explorer each(cut, TopAbs_FACE); each.More(); each.Next()) {
+            gp_Pnt within;
+            const std::size_t from = solid.surface.triangles.size();
+            if (!addFace(TopoDS::Face(each.Current()), 0, solid.surface, within)) {
+                continue;
+            }
+            const TopoDS_Vertex probe = BRepBuilderAPI_MakeVertex(within);
+            int patch = 0;
+            BRepExtrema_DistShapeShape gap(probe, fluid);
+            if (gap.IsDone() && gap.Value() < 1.5 * fine + 1.0e-6) {
+                patch = -1;
+                touched = true;
+            }
+            for (std::size_t k = 0; k < heated.size() && patch == 0; ++k) {
+                if (heated[k].part != conducting[r].part) {
+                    continue;
+                }
+                if (heated[k].faces.empty()) {
+                    patch = static_cast<int>(k) + 1;
+                }
+                for (const auto& shape : heated[k].faces) {
+                    BRepExtrema_DistShapeShape warm(probe, shape);
+                    if (warm.IsDone() && warm.Value() < 1.5 * fine + 1.0e-6) {
+                        patch = static_cast<int>(k) + 1;
+                    }
+                }
+            }
+            for (std::size_t t = from; t < solid.surface.triangles.size(); ++t) {
+                solid.surface.patches[t] = patch;
+            }
+        }
+        if (!touched) {
+            FC_THROWM(Base::ValueError,
+                      conducting[r].source->getFullLabel()
+                          << ": the fluid touches nothing of "
+                          << conducting[r].part->getFullLabel());
+        }
+        model.solids.push_back(std::move(solid));
     }
     for (const auto& wall : moving) {
         Solver::MovingWall moved;
@@ -2700,6 +2854,19 @@ FreeStream::FreeStream()
                       "0: no further than the walls' own cells reach");
     ADD_PROPERTY_TYPE(WakeCell, (0.0), "FreeStream", App::Prop_None,
                       "How large the cells of the wake are; 0: twice the resolution");
+}
+
+// =============================== SolidPart ==============================
+
+PROPERTY_SOURCE(Fluid::SolidPart, App::DocumentObject)
+
+SolidPart::SolidPart()
+{
+    ADD_PROPERTY_TYPE(Part, (nullptr), "SolidPart", App::Prop_None,
+                      "One of the study's walls: the heat goes through it");
+    // (steel's, about)
+    ADD_PROPERTY_TYPE(Conductivity, (50000.0), "SolidPart", App::Prop_None,
+                      "How well the part conducts heat");
 }
 
 // ============================= TurningRegion ============================

@@ -397,6 +397,27 @@ public:
     }
 };
 
+/// One of a filled space's walls as a solid part that conducts heat
+/// (docs/FluidSimulation.md sec 14.55): the heat goes through it, to and
+/// from the fluid at the faces the fluid touches. A heated wall of the
+/// same part is then of its other faces. A child of a Study that follows
+/// the fluid's heat.
+class FluidExport SolidPart: public App::DocumentObject
+{
+    PROPERTY_HEADER_WITH_OVERRIDE(Fluid::SolidPart);
+
+public:
+    SolidPart();
+
+    App::PropertyLinkGlobal Part;
+    App::PropertyThermalConductivity Conductivity;
+
+    const char* getViewProviderName() const override
+    {
+        return "Gui::ViewProviderDocumentObject";
+    }
+};
+
 /// What a run reports at each frame and keeps: the height of the fluid's
 /// surface above Point, the pressure or the temperature at it, or the
 /// fluid's force on Part along Direction. A child of a Study.

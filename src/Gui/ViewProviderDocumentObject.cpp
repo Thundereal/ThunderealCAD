@@ -193,6 +193,35 @@ ViewProviderDocumentObject::~ViewProviderDocumentObject()
 {
 }
 
+int ViewProviderDocumentObject::onTopWhenSelected(const ViewProviderDocumentObject *vp,
+                                                  const ViewProviderDocumentObject *svp)
+{
+    if (vp && vp->OnTopWhenSelected.getValue())
+        return vp->OnTopWhenSelected.getValue();
+    return svp ? svp->OnTopWhenSelected.getValue() : 0;
+}
+
+bool ViewProviderDocumentObject::onTopForSubname(int onTop, const char *subname)
+{
+    if (onTop != 2 && onTop != 3)
+        return onTop != 0;
+    // ending with '.' means whole object selection
+    size_t len = subname ? strlen(subname) : 0;
+    bool whole = len == 0 || subname[len - 1] == '.';
+    return whole ? onTop == 2 : onTop == 3;
+}
+
+bool ViewProviderDocumentObject::selectedOnTop(const App::SubObjectT &sel)
+{
+    auto vp = Base::freecad_dynamic_cast<ViewProviderDocumentObject>(
+            Application::Instance->getViewProvider(sel.getObject()));
+    auto svp = Base::freecad_dynamic_cast<ViewProviderDocumentObject>(
+            Application::Instance->getViewProvider(sel.getSubObject()));
+    if (!vp || !svp)
+        return false;
+    return onTopForSubname(onTopWhenSelected(vp, svp), sel.getSubName().c_str());
+}
+
 void ViewProviderDocumentObject::getTaskViewContent(std::vector<Gui::TaskView::TaskContent*>& vec) const
 {
     vec.push_back(new Gui::TaskView::TaskAppearance());

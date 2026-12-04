@@ -87,6 +87,7 @@
 #include "SoFCRenderCacheManager.h"
 #include "SoFCRenderer.h"
 #include "SoFCVertexCache.h"
+#include "../SoFCUnifiedSelection.h"
 #include "../ViewParams.h"
 #include "../RenderParams.h"
 #include "../View3DInventor.h"
@@ -987,6 +988,11 @@ translateMaterial(const CoinMaterial & m, int selId, bool highlight,
     // any more than 1 is a priority's order, and they sort as GL's do.
     res.ontoplayer = m.annotation > 1 ? m.annotation : 0;
     res.unpickable = m.selectstyle == CoinMaterial::Unpickable;
+    // Under an SoFCPathAnnotation with pickThrough: a datum's copy, which
+    // the desktop picks through a face. The point mark is said per draw,
+    // where the shape is known.
+    if (m.pickthrough)
+        res.pick |= Render::Material::PickThrough;
 
     // GL polygon offset only affects filled polygons (the LINES/POINTS
     // styles matter only with glPolygonMode, which the renderer never uses).
@@ -1630,6 +1636,13 @@ RendererBridge::translate(const SoFCRenderCache::VertexCacheMap & vcachemap,
             // A gizmo captured under a SoSkipBoundingGroup keeps its own
             // bounds and stays out of the scene's (Material::skipbounds).
             draw.skipbounds = material.skipbounds;
+
+            // A datum point's mark: picked as a vertex at its centre, as
+            // SoFCDatumPointMark answers on the desktop
+            if (ventry.cache->getNode()
+                    && ventry.cache->getNode()->isOfType(
+                        SoFCDatumPointMark::getClassTypeId()))
+                draw.material.pick |= Render::Material::PickPointMark;
 
             // The object's own display mode, so a view can resolve its
             // display style per object instead of the traversal baking

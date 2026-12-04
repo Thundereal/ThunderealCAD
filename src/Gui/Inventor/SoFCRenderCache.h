@@ -472,6 +472,12 @@ public:
     /// scene bounds are a min/max over the published draws and have no
     /// traversal left to read the group in.
     bool skipbounds;
+    /// Captured under an SoFCPathAnnotation whose pickThrough is set: a
+    /// datum's copy drawn through what is in front of it, which the
+    /// desktop picks through a face (SoFCRenderCacheManager::
+    /// doThroughPick). Carried to the external backends as
+    /// Render::Material::pick, for a remote viewer that picks for itself.
+    bool pickthrough;
 
     TextureMatrixMap texturematrices;
     TextureMap textures;
@@ -552,6 +558,8 @@ public:
       // often lines (the axis cross) as it is faces.
       if (skipbounds < other.skipbounds) return true;
       if (skipbounds > other.skipbounds) return false;
+      if (pickthrough < other.pickthrough) return true;
+      if (pickthrough > other.pickthrough) return false;
       // The per-view style resolution fields, for every primitive type:
       // a view filters lines and points by them exactly as it does faces
       // (docs/CoinRetirement.md 5.8, 5.9), so two draws that differ in
@@ -1065,6 +1073,9 @@ public:
   /// the scene bounding box -- Material::skipbounds. The manager owns
   /// the nesting count; this is the plain set the flag needs.
   void setSkipBounds(SoState *state, SbBool skip);
+  /// What is captured from here on is under an SoFCPathAnnotation whose
+  /// pickThrough is set (Material::pickthrough), or no longer is.
+  void setPickThrough(SoState *state, SbBool on);
 
   const char * getRenderStatistics() const;
 

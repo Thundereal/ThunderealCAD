@@ -393,7 +393,13 @@ const uint32_t kMagic = 0x46435344;  // 'FCSD'
 // 90: MatcapConfig carries curvature and range after angle: the curvature
 //     preset's kind and the value its colours saturate at. An older
 //     snapshot has none, which reads as the mean curvature to 0.1.
-const uint32_t kVersion = 90;
+// 91: a material carries pick after unpickable: a datum's copy drawn
+//     through what is in front of it, picked through a face on the
+//     desktop (bit 0), and a datum point's mark, picked as a vertex at
+//     its centre (bit 1). A browser that picks for itself reads both. An
+//     older snapshot has none, which reads as neither -- the pick it had.
+//     The material chunk carries it, so kChunkVersion moves with it.
+const uint32_t kVersion = 91;
 
 /// Layout revision of the out-of-band chunks (mesh, material, shader,
 /// group manifest). Written as the first field of each chunk, so it is
@@ -456,7 +462,10 @@ const uint32_t kVersion = 90;
 /// 24: a material chunk carries unpickable (v88) after ontoplayer.
 ///     Appended; the bump retires older cached chunks, which would
 ///     answer "pickable" forever.
-const uint32_t kChunkVersion = 24;
+/// 25: a material chunk carries pick (v91) after unpickable. Appended;
+///     the bump retires older cached chunks, which would answer "neither
+///     picked through nor a point" forever.
+const uint32_t kChunkVersion = 25;
 
 /// Bytes per vertex of MeshData::materials, whose layout Renderer.h
 /// documents. Named here because the stride is what a reader of an
@@ -1907,6 +1916,8 @@ void writeMaterial(Writer &w, const Material &m, const RefWriter &refs)
     w.i32(m.ontoplayer);
     // v88: under an Unpickable selection root.
     w.b(m.unpickable);
+    // v91: how a viewer that picks for itself takes the draw.
+    w.u8(m.pick);
 }
 
 void readMaterial(Reader &r, Material &m, const RefReader &refs,
@@ -2146,6 +2157,9 @@ void readMaterial(Reader &r, Material &m, const RefReader &refs,
     // v88: unpickable. Absent means pickable.
     if (version >= 88)
         m.unpickable = r.b();
+    // v91: the pick bits. Absent means neither.
+    if (version >= 91)
+        m.pick = r.u8();
 }
 
 //////////////////////////////////////////////////////////////////////

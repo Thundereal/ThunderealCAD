@@ -1258,6 +1258,54 @@ static bx::Vec3 toWorld(const Render::DrawCall &dc, const float *pos)
     return dc.identity ? p : bx::mul(p, dc.model);
 }
 
+/// Where the backend draws a model-space position of \a dc: as toWorld, or
+/// for a draw sized per frame (Material::autozoom) -- a datum's axis or
+/// point drawn at a size of the view -- the way setDrawTransform places it
+/// (BGFXRendererP.h): the deepest entry's accumulated matrix, its rows
+/// rescaled to this viewer's autozoom scale, or to pixels at the anchor's
+/// depth for an entry sized in pixels, after the draw's own model. Its
+/// captured geometry is at the size of the view that captured it, not
+/// where this viewer draws it. A billboard keeps toWorld (labels, which
+/// pickLabelDraw places).
+static bx::Vec3 toWorldAz(const Render::DrawCall &dc, const float *pos)
+{
+    const auto &az = dc.material.autozoom;
+    if (az.empty() || az.back().billboard)
+        return toWorld(dc, pos);
+    float m[16];
+    bx::mtxIdentity(m);
+    for (const auto &entry : az) {
+        if (entry.resetmatrix && entry.identity)
+            bx::mtxIdentity(m);
+        else if (!entry.identity)
+            std::memcpy(m, entry.matrix, sizeof(m));
+    }
+    const auto &e = az.back();
+    float sf = e.scaleFactor == 0.0f ? 1.0f : e.scaleFactor * autoZoomScaleForOrbit();
+    if (e.pixelscale > 0.0f) {
+        const CamFrame f = camFrame();
+        const bx::Vec3 fwd = bx::normalize(bx::sub(f.at, f.eye));
+        const bx::Vec3 anchor(m[12], m[13], m[14]);
+        const float depth = std::max(1e-4f, bx::dot(bx::sub(anchor, f.eye), fwd));
+        const float th = std::tan(0.5f * kFovY * bx::kPi / 180.0f);
+        sf = e.pixelscale * 2.0f * th * depth / std::max(1.0f, vpH());
+    }
+    for (int r = 0; r < 3; ++r) {
+        float *row = m + 4 * r;
+        const float len = std::sqrt(row[0] * row[0] + row[1] * row[1] + row[2] * row[2]);
+        const float s = len > 1e-20f ? sf / len : 0.0f;
+        row[0] *= s;
+        row[1] *= s;
+        row[2] *= s;
+        row[3] = 0.0f;
+    }
+    m[15] = 1.0f;
+    bx::Vec3 p(pos[0], pos[1], pos[2]);
+    if (!dc.identity)
+        p = bx::mul(p, dc.model);
+    return bx::mul(p, m);
+}
+
 /// The screen-space slack an edge or vertex pick is allowed, in canvas
 /// (drawing-buffer) pixels.
 ///
@@ -1357,10 +1405,46 @@ static void feedVisibility()
 /// element wins only when its hit is essentially as near the eye as the
 /// frontmost (SoFCUnifiedSelection::postProcessPickedList).
 ///
+/// The centre of a datum point's mark (Material::PickPointMark), in the
+/// world: a sphere the desktop picks as a vertex at its centre within the
+/// pick radius (SoFCDatumPointMark), not by the 2 to 3 pixels it covers.
+/// The middle of its own vertices' bounds, placed as the backend draws it
+/// (toWorldAz): a mark under an autozoom node -- a datum point of Part --
+/// is captured at one size and drawn at another, about that same centre.
+static bool pointMarkCentre(const Render::DrawCall &dc, bx::Vec3 &centre)
+{
+    if (!(dc.material.pick & Render::Material::PickPointMark)
+            || !dc.mesh || !dc.mesh->positions || !dc.mesh->triangleIndices)
+        return false;
+    const int total = dc.mesh->numTriangleIndices;
+    const int start = dc.indexStart;
+    const int count = dc.indexCount ? dc.indexCount : total - start;
+    if (start < 0 || count <= 0 || start + count > total)
+        return false;
+    float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+    for (int i = start; i < start + count; ++i) {
+        const float *p = dc.mesh->positions + 3 * dc.mesh->triangleIndices[i];
+        for (int k = 0; k < 3; ++k) {
+            lo[k] = std::min(lo[k], p[k]);
+            hi[k] = std::max(hi[k], p[k]);
+        }
+    }
+    const float mid[3] = {0.5f * (lo[0] + hi[0]), 0.5f * (lo[1] + hi[1]),
+                          0.5f * (lo[2] + hi[2])};
+    centre = toWorldAz(dc, mid);
+    return true;
+}
+
 /// \a draws is the scene's draw list or an overlay's. For the scene
 /// (\a scene true) what this client hides is skipped and so are the draw
 /// kinds the pick filter forbids; an overlay's draws are all taken, or
 /// those \a keep accepts.
+///
+/// For the scene, as on the desktop: an Unpickable selection root's draws
+/// are gone past, a datum's copy drawn through what is in front of it is
+/// left to the pass through a face (pickThroughFace), a datum point's mark
+/// is a vertex at its centre, and a datum point gives way to a vertex of
+/// the model that is as near the eye as what is in front.
 static PickHit pickDraws(const Render::DrawCallList &draws, bool scene,
                          float px, float py,
                          bool (*keep)(const Render::DrawCall &) = nullptr)
@@ -1374,10 +1458,12 @@ static PickHit pickDraws(const Render::DrawCallList &draws, bool scene,
     const float radius = pickRadiusPx();
     const float rdotf = bx::dot(rdir, fwd);  // ray-param -> forward-depth
 
-    PickHit face, edge, vert;
+    PickHit face, edge, vert, modelVert;
     float faceRayT = 1e30f;                  // face nearest, in ray units
     float edgeDist2 = radius * radius;       // edge/vertex nearest, in px^2
     float vertDist2 = radius * radius;
+    float modelDist2 = radius * radius;      // the nearest vertex not a mark
+    bool vertIsMark = false;
 
     for (size_t di = 0; di < draws.size(); ++di) {
         const auto &dc = draws[di];
@@ -1388,6 +1474,28 @@ static PickHit pickDraws(const Render::DrawCallList &draws, bool scene,
             continue;
         if (keep && !keep(dc))
             continue;
+        if (scene && (dc.material.unpickable
+                      || (dc.material.pick & Render::Material::PickThrough)))
+            continue;
+        bx::Vec3 mark(bx::InitZero);
+        if (scene && pointMarkCentre(dc, mark)) {
+            if (!pickFilterAllows(PickVertex))
+                continue;
+            float sx, sy, sd;
+            if (!projectToScreen(mark, f, fwd, th, aspect, sx, sy, sd))
+                continue;
+            const float ex = px - sx, ey = py - sy;
+            const float d2 = ex * ex + ey * ey;
+            if (d2 < vertDist2) {
+                vertDist2 = d2;
+                vert.draw = int(di);
+                vert.kind = PickVertex;
+                vert.offset = -1;
+                vert.t = sd;
+                vertIsMark = true;
+            }
+            continue;
+        }
         const float *pos = dc.mesh->positions;
 
         if (dc.material.type == Render::Material::Triangle
@@ -1447,10 +1555,10 @@ static PickHit pickDraws(const Render::DrawCallList &draws, bool scene,
             const int32_t *idx = dc.mesh->lineIndices;
             for (int i = start; i + 1 < start + count; i += 2) {
                 float ax, ay, ad, bx2, by, bd;
-                if (!projectToScreen(toWorld(dc, pos + 3 * idx[i]),
+                if (!projectToScreen(toWorldAz(dc, pos + 3 * idx[i]),
                                      f, fwd, th, aspect, ax, ay, ad))
                     continue;
-                if (!projectToScreen(toWorld(dc, pos + 3 * idx[i + 1]),
+                if (!projectToScreen(toWorldAz(dc, pos + 3 * idx[i + 1]),
                                      f, fwd, th, aspect, bx2, by, bd))
                     continue;
                 float u;
@@ -1484,7 +1592,7 @@ static PickHit pickDraws(const Render::DrawCallList &draws, bool scene,
             const int32_t *idx = dc.mesh->pointIndices;
             for (int i = start; i < start + count; ++i) {
                 float sx, sy, sd;
-                if (!projectToScreen(toWorld(dc, pos + 3 * idx[i]),
+                if (!projectToScreen(toWorldAz(dc, pos + 3 * idx[i]),
                                      f, fwd, th, aspect, sx, sy, sd))
                     continue;
                 const float ex = px - sx, ey = py - sy;
@@ -1495,6 +1603,14 @@ static PickHit pickDraws(const Render::DrawCallList &draws, bool scene,
                     vert.kind = PickVertex;
                     vert.offset = i;
                     vert.t = sd;
+                    vertIsMark = false;
+                }
+                if (scene && d2 < modelDist2) {
+                    modelDist2 = d2;
+                    modelVert.draw = int(di);
+                    modelVert.kind = PickVertex;
+                    modelVert.offset = i;
+                    modelVert.t = sd;
                 }
             }
         }
@@ -1509,6 +1625,12 @@ static PickHit pickDraws(const Render::DrawCallList &draws, bool scene,
     if (edge.kind) depthMin = std::min(depthMin, edge.t);
     if (vert.kind) depthMin = std::min(depthMin, vert.t);
     const float tol = std::max(0.2f, 0.01f * s_diag);
+    // A datum point gives way to a vertex of the model within the radius
+    // that is as near the eye as what is in front: a body's origin on a
+    // box's corner gives the corner (SoFCUnifiedSelection, yieldsToVertex)
+    if (vert.kind && vertIsMark && modelVert.kind
+            && modelVert.t <= depthMin + tol)
+        return modelVert;
     if (vert.kind && vert.t <= depthMin + tol)
         return vert;
     if (edge.kind && edge.t <= depthMin + tol)
@@ -1516,11 +1638,113 @@ static PickHit pickDraws(const Render::DrawCallList &draws, bool scene,
     return face;
 }
 
+/// A pick that has ended on a face, asked again of the datums' copies
+/// drawn through what is in front of them (Material::PickThrough), as the
+/// desktop asks them (SoFCUnifiedSelection pickThroughFace): within the
+/// pick radius a point -- a datum point's mark, a point -- before a line,
+/// and among either the nearest to the pointer on the screen, two within
+/// half a pixel of each other a tie the nearer along the view has. Lines
+/// and points only: a plane is picked through by its border. \a hit when
+/// none is in reach, or when it is not on a face: a solid's own vertex or
+/// edge in front keeps the pick.
+static PickHit pickThroughFace(const PickHit &hit, float px, float py)
+{
+    if (hit.kind != PickFace)
+        return hit;
+    const CamFrame f = camFrame();
+    const bx::Vec3 fwd = bx::normalize(bx::sub(f.at, f.eye));
+    const float aspect = vpH() > 0.0f ? vpW() / vpH() : 1.0f;
+    const float th = std::tan(0.5f * kFovY * bx::kPi / 180.0f);
+    const float radius = pickRadiusPx();
+
+    PickHit point, line;
+    float pointPx = radius, linePx = radius;
+    // nearer on the screen by more than half a pixel, or a tie nearer the eye
+    auto better = [](float d, float t, float bestd, const PickHit &best) {
+        return !best.kind || d < bestd - 0.5f
+            || (d <= bestd + 0.5f && t < best.t);
+    };
+    auto offerPoint = [&](int di, int offset, const bx::Vec3 &world) {
+        float sx, sy, sd;
+        if (!projectToScreen(world, f, fwd, th, aspect, sx, sy, sd))
+            return;
+        const float d = std::hypot(px - sx, py - sy);
+        if (d <= radius && better(d, sd, pointPx, point)) {
+            pointPx = d;
+            point.draw = di;
+            point.kind = PickVertex;
+            point.offset = offset;
+            point.t = sd;
+        }
+    };
+    const auto &draws = s_snap.scene;
+    for (size_t di = 0; di < draws.size(); ++di) {
+        const auto &dc = draws[di];
+        if (!(dc.material.pick & Render::Material::PickThrough)
+                || !dc.mesh || !dc.mesh->positions
+                || clientHides(dc) || dc.material.unpickable)
+            continue;
+        const float *pos = dc.mesh->positions;
+        bx::Vec3 mark(bx::InitZero);
+        if (pointMarkCentre(dc, mark)) {
+            if (pickFilterAllows(PickVertex))
+                offerPoint(int(di), -1, mark);
+            continue;
+        }
+        if (dc.material.type == Render::Material::Point
+                && dc.mesh->pointIndices && pickFilterAllows(PickVertex)) {
+            const int total = dc.mesh->numPointIndices;
+            const int start = dc.indexStart;
+            const int count = dc.indexCount ? dc.indexCount : total - start;
+            if (start < 0 || start + count > total)
+                continue;
+            for (int i = start; i < start + count; ++i)
+                offerPoint(int(di), i,
+                           toWorldAz(dc, pos + 3 * dc.mesh->pointIndices[i]));
+        }
+        else if (dc.material.type == Render::Material::Line
+                && dc.mesh->lineIndices && pickFilterAllows(PickEdge)) {
+            const int total = dc.mesh->numLineIndices;
+            const int start = dc.indexStart;
+            const int count = dc.indexCount ? dc.indexCount : total - start;
+            if (start < 0 || start + count > total)
+                continue;
+            const int32_t *idx = dc.mesh->lineIndices;
+            for (int i = start; i + 1 < start + count; i += 2) {
+                float ax, ay, ad, bx2, by, bd;
+                if (!projectToScreen(toWorldAz(dc, pos + 3 * idx[i]),
+                                     f, fwd, th, aspect, ax, ay, ad)
+                        || !projectToScreen(toWorldAz(dc, pos + 3 * idx[i + 1]),
+                                            f, fwd, th, aspect, bx2, by, bd))
+                    continue;
+                float u;
+                const float d = std::sqrt(
+                    distToSegment2(px, py, ax, ay, bx2, by, u));
+                const float invd = (1.0f - u) / ad + u / bd;
+                const float t = invd > 1e-9f ? 1.0f / invd : ad;
+                if (d <= radius && better(d, t, linePx, line)) {
+                    linePx = d;
+                    line.draw = int(di);
+                    line.kind = PickEdge;
+                    line.offset = i;
+                    line.t = t;
+                }
+            }
+        }
+    }
+    if (point.kind)
+        return point;
+    if (line.kind)
+        return line;
+    return hit;
+}
+
 /// The draw scene's pick at canvas pixel (px, py) -- pickDraws over what
-/// this client draws of the scene.
+/// this client draws of the scene, and a face's pick asked again of the
+/// datums drawn through it.
 static PickHit pickScene(float px, float py)
 {
-    return pickDraws(s_snap.scene, true, px, py);
+    return pickThroughFace(pickDraws(s_snap.scene, true, px, py), px, py);
 }
 
 //////////////////////////////////////////////////////////////////////

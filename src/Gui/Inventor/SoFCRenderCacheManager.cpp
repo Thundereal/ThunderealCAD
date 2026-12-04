@@ -764,6 +764,8 @@ public:
   /// group can nest (a gizmo built out of gizmos), so the flag is
   /// cleared by the outermost close, not by the first one.
   int skipbounds;
+  // nested SoFCPathAnnotation nodes with pickThrough being walked
+  int pickthroughs;
 
   // The capture budget of one publish (Render CaptureBudgetMS): how much
   // time this rebuild's shape captures have spent, how many shapes were
@@ -903,6 +905,7 @@ SoFCRenderCacheManagerP::SoFCRenderCacheManagerP()
   this->sceneid = 0;
   this->annotation = 0;
   this->skipbounds = 0;
+  this->pickthroughs = 0;
   this->action = nullptr;
   this->shapetypeid = 0;
 
@@ -2252,6 +2255,9 @@ SoFCRenderCacheManagerP::postPathAnnotation(void *userdata,
     SoFCCapturedModeElement::set(action->getState(), self->hostonly.back());
     self->hostonly.pop_back();
   }
+  if (annotation->pickThrough.getValue() && self->pickthroughs
+      && --self->pickthroughs == 0)
+    self->stack.back()->setPickThrough(action->getState(), FALSE);
   return SoCallbackAction::CONTINUE;
 }
 
@@ -2305,6 +2311,10 @@ SoFCRenderCacheManagerP::prePathAnnotation(void *userdata,
   // others -- a new node, or a known one at a place this manager did not
   // have -- which find their own path when they next pick.
   if (annotation->pickThrough.getValue()) {
+    // and what is captured below says so, for a remote viewer that picks
+    // for itself (Render::Material::pick)
+    if (++self->pickthroughs == 1)
+      self->stack.back()->setPickThrough(action->getState(), TRUE);
     const SoPath *path = action->getCurPath();
     if (!self->throughroot)
       self->throughroot = path->getHead();

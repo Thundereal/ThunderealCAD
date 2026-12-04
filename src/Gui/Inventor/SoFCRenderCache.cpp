@@ -437,6 +437,7 @@ SoFCRenderCache::_Material::init(SoState * state)
 {
   this->resetclip = false;
   this->skipbounds = false;
+  this->pickthrough = false;
   this->depthtest = true;
   this->depthclamp = false;
   this->depthfunc = SoDepthBuffer::LEQUAL;
@@ -880,6 +881,13 @@ SoFCRenderCache::setSkipBounds(SoState *state, SbBool skip)
   PRIVATE(this)->material.skipbounds = skip ? true : false;
 }
 
+void
+SoFCRenderCache::setPickThrough(SoState *state, SbBool on)
+{
+  PRIVATE(this)->checkState(state);
+  PRIVATE(this)->material.pickthrough = on ? true : false;
+}
+
 SoFCRenderCache::Material
 SoFCRenderCacheP::mergeMaterial(const SbMatrix &matrix,
                                 bool &identity,
@@ -906,6 +914,8 @@ SoFCRenderCacheP::mergeMaterial(const SbMatrix &matrix,
   // Inherited downwards like the outline flag: everything under a
   // SoSkipBoundingGroup is out of the scene bounds, however deep.
   res.skipbounds |= parent.skipbounds;
+  // And so is a pick-through annotation's: its copy is all of it.
+  res.pickthrough |= parent.pickthrough;
 
   auto mergeNodeInfo = [&](SoFCRenderCache::NodeInfoArray &thisarray,
                            const SoFCRenderCache::NodeInfoArray &other)

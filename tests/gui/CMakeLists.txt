@@ -796,6 +796,15 @@ fc_add_gui_test(GuiServeShapeDiffEdit_tests_run serve-shape-diff-edit.py
 fc_add_gui_test(GuiServeShapeDiffBrowser_tests_run serve-shape-diff-browser.py
                 --timeout 600)
 
+# A datum behind a solid's face is picked through it from a browser, as on
+# the desktop: the host's selection and the browser's own, each click
+# claimed for both -- through the face, the solid hidden, the pick radius,
+# a solid's vertex before a datum point, DatumShowThrough off, a linked
+# copy, a feature taken out of the body. Skips where there is no viewer,
+# no node or no browser.
+fc_add_gui_test(GuiServeDatumPickThroughBrowser_tests_run
+                serve-datum-pick-through-browser.py --timeout 900)
+
 # The transaction log read by a served client (Gui/SceneLog.cpp): the rows
 # a page at a time, the ops of one, a value, the cue that there are more;
 # refused to a client that may only look; a row's change shown as the edit

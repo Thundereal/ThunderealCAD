@@ -261,6 +261,9 @@ protected:
     // processClickEvent() tells a double click by (the event stamps are wall
     // clock time, which a clock resync moves back)
     std::chrono::steady_clock::time_point mouseDownSteadyTime;
+    // Where that press was, in the event's (device) pixels: a press soon after
+    // it but elsewhere is a new press, not a double click
+    SbVec2s mouseDownSteadyPos {-16000, -16000};
     SbVec2f lastmouseposition;
     SbVec2s globalPos;
     SbVec2s localPos;

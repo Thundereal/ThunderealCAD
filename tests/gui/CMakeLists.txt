@@ -1472,6 +1472,14 @@ fc_add_gui_test(GuiSketchDoubleClick_tests_run
                 sketch-double-click.py
                 --timeout 200)
 
+# A press soon after a click but elsewhere starts its drag: a double click is
+# near the first press too, not only soon after it (QStyleHints'
+# mouseDoubleClickDistance). Under a 1400 ms interval every drag begun within
+# it of the last click did nothing (an Intel Mac's session).
+fc_add_gui_test(GuiNavigationDoubleClickDistance_tests_run
+                navigation-double-click-distance.py
+                --timeout 200)
+
 # Cancelling a sketch edit reverts it, by undo while the history reaches
 # back, else from a copy taken on entry; Esc keeps the edit (upstream
 # 189d86ee53, facca5c426).

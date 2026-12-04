@@ -2531,9 +2531,15 @@ void SoFCRenderCacheManagerP::findThroughPaths()
 {
   if (!throughroot)
     return;
+  // Under closed switches too: what is hidden now is found now, and is
+  // there when it is shown -- showing it is no news to anybody (the manager
+  // that walks it then has its path already), so a view that had looked
+  // while it was hidden would never look again. A path through a closed
+  // switch picks nothing: the pick's own traversal stops there.
   SoSearchAction search;
   search.setType(SoFCPathAnnotation::getClassTypeId());
   search.setInterest(SoSearchAction::ALL);
+  search.setSearchingAll(TRUE);
   search.apply(throughroot);
   const SoPathList &found = search.getPaths();
   for (int i = 0, n = found.getLength(); i < n; ++i) {

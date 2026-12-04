@@ -376,10 +376,32 @@ if(BUILD_EXPR_IMAGE_HOST)
             add_custom_target(PyodideData ALL DEPENDS ${_pyodide_data}/pyodide.js)
         elseif(NOT EXISTS ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Pyodide/pyodide.asm.wasm)
             # The tests boot the staged runtime and never the account's own
-            # (tests/src/App/InitApplication.h): with none here they skip.
-            # Nothing is fetched at configure time.
-            message(STATUS "No pyodide runtime staged in ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Pyodide: "
-                           "the sandbox tests will skip; set FREECAD_PYODIDE_DIR to a pyodide distribution to stage one")
+            # (tests/src/App/InitApplication.h): with none here the suites
+            # that evaluate in the guest skip (tests/src/App/SandboxGuest.h).
+            # A standard build on our boxes stages one (docs/Testing.md), so
+            # this is a warning, with the count. Nothing is fetched at
+            # configure time.
+            set(_sandbox_skip "the sandbox suites")
+            set(_sandbox_src ${CMAKE_SOURCE_DIR}/tests/src/App/ExpressionImageHost.cpp)
+            if(ENABLE_DEVELOPER_TESTS AND EXISTS ${_sandbox_src})
+                # Every fixture there is built on ExpressionImageHostTest;
+                # the benches are disabled. Plus ExpressionPyodideOfferTest.
+                file(STRINGS ${_sandbox_src} _sandbox_cases REGEX "^TEST_F\\(Expression")
+                list(FILTER _sandbox_cases EXCLUDE REGEX "^TEST_F\\(ExpressionImageBenchTest")
+                set(_sandbox_suites ExpressionPyodideOfferTest)
+                foreach(_case ${_sandbox_cases})
+                    string(REGEX REPLACE "^TEST_F\\(([A-Za-z0-9_]+).*" "\\1" _suite "${_case}")
+                    list(APPEND _sandbox_suites ${_suite})
+                endforeach()
+                list(REMOVE_DUPLICATES _sandbox_suites)
+                list(LENGTH _sandbox_suites _n_suites)
+                list(LENGTH _sandbox_cases _n_cases)
+                math(EXPR _n_cases "${_n_cases} + 1")
+                set(_sandbox_skip "${_n_suites} sandbox suites (${_n_cases} tests)")
+            endif()
+            message(WARNING "No pyodide runtime staged in ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Pyodide: "
+                            "${_sandbox_skip} will skip. Set FREECAD_PYODIDE_DIR to a pyodide distribution "
+                            "to stage one (docs/Testing.md, \"The sandbox runtime\").")
         endif()
     endif()
     set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY OFF)

@@ -930,13 +930,9 @@ Material folder in the default user data. Now `tests/src/TempGuard.cpp`,
 in every executable and whatever `FC_TEST_TEMP_GUARD` says:
 - with no FREECAD_USER_HOME given, gives the process a home of its own,
   `fc-home-<pid>-<4 hex digits>` in the temporary folder it was given,
-  removed at the end; `FC_TEST_OWN_HOME=1` says so, and
-  `tests::initApplication()` then names the sandbox runtime of the account's
-  own data folder in `FCX_PYODIDE_USER` (runtime and packages together;
-  `App::Application::defaultUserAppDataDir()` finds the folder by the
-  program's own rule), so the sandbox suites still find it. A home a
-  wrapper gives is used as it is, and an `FCX_PYODIDE_USER` the caller sets
-  is kept;
+  removed at the end; `FC_TEST_OWN_HOME=1` says so. A home a wrapper gives
+  is used as it is. The sandbox runtime is the build's, never the account's:
+  see "The sandbox runtime" below;
 - reads the default user.cfg and system.cfg -- as the program finds them
   with no variable set: `~/Library/Preferences/<App>` on macOS (the
   account's home, not HOME), `$XDG_CONFIG_HOME` or `~/.config/<App>`,
@@ -952,6 +948,35 @@ On the mini a full ctest with no FREECAD_USER_HOME left the real
 preferences and data folder unchanged (195 entries hashed before and
 after), no `fc-home-*` behind, and the sandbox suites' counts as with a
 home given.
+
+**The sandbox runtime (2026-12-04).** The suites that evaluate in the
+expression sandbox's guest -- ExpressionImageHostTest and the six fixtures
+built on it, ExpressionPyodideOfferTest -- boot a pyodide runtime, and
+`tests::initApplication()` (`tests/src/App/InitApplication.h`) picks it in
+this order: a runtime the caller names is used -- `FCX_PYODIDE_USER` is
+kept as it is, and an `FCX_PYODIDE` with no `FCX_PYODIDE_USER` gets its user
+folder in the test's own home (dwin's runner names `FCX_PYODIDE` for every
+run, so that is the case Windows chains use); else the runtime the build
+staged, `<build>/<datadir>/Pyodide` (`share` on macOS and Linux, `data` on
+Windows), boots as `FCX_PYODIDE`, its user folder -- packages, the
+`current` marker -- in the test's own home; else there is none. It never names the account's own data folder: a test that installed a
+package wrote into the user's profile (`ExpressionPyodideTest.
+theUserFolderIsNotTheAccounts` checks it).
+
+With none, those suites SKIP and say how to stage one
+(`tests/src/App/SandboxGuest.h`), and the configure warns with the count. A
+standard build on our boxes is expected to stage it: configure once with
+`-DFREECAD_PYODIDE_DIR=<a pyodide distribution>` (a folder with
+`pyodide.js`, `pyodide.asm.wasm`, `python_stdlib.zip`, `pyodide-lock.json`),
+and the build mirrors it into the tree. The presets do not carry it: no one
+path is right on every box. Staged as of 2026-12-04: the mini
+(`build/mac-relwithdebinfo-801/share/Pyodide`, a full distribution with the
+numpy wheel, copied in on 2026-11-30 -- its cache has no
+`FREECAD_PYODIDE_DIR`, so a fresh tree there needs the option), dell, and
+dwin. Before the guard, a tree with nothing staged still had a
+`<datadir>/Pyodide` folder and the guest wheel -- the build writes both --
+and dwin's unstaged run failed 69 cases with "ImageUnavailable: expression
+sandbox image is not available" instead of skipping.
 
 ## 2. Why ctest says 522 and the binaries add up to 1389
 

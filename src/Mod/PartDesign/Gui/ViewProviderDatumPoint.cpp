@@ -39,7 +39,6 @@
 #include <Mod/Part/Gui/SoBrepPointSet.h>
 #include <Mod/PartDesign/App/DatumPoint.h>
 #include <Gui/Inventor/MarkerBitmaps.h>
-#include <Gui/SoFCUnifiedSelection.h>
 #include <Mod/PartDesign/App/DatumPoint.h>
 
 #include "ViewProviderDatumPoint.h"
@@ -84,19 +83,9 @@ void ViewProviderDatumPoint::attach ( App::DocumentObject *obj ) {
     getShapeRoot ()->addChild(pCoords);
     getShapeRoot ()->addChild(pointSet);
 
-    // The same marker a second time, seen through what is in front and
-    // picked through it, as an origin's point is (Gui::ViewProviderDatum):
-    // a datum point inside its body's solid was not seen at all, and could
-    // not be pointed at. A datum line, plane or coordinate system is not
-    // hung so.
-    auto hidden = new Gui::SoFCPathAnnotation;
-    hidden->priority = -1;
-    hidden->pickThrough = TRUE;
-    hidden->renderCaching = SoSeparator::OFF;
-    hidden->addChild(pcPointStyle);
-    hidden->addChild(pCoords);
-    hidden->addChild(pointSet);
-    getShapeRoot ()->addChild(hidden);
+    // The same marker a second time, seen and picked through what is in
+    // front: its plain marker, as an origin's point is its plain mark
+    showThrough({pcPointStyle, pCoords, pointSet}, false);
 #else
     SoMFVec3f v;
     v.setNum(1);

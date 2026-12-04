@@ -424,6 +424,15 @@ fc_add_gui_test(GuiPDDatumPointThroughASolid_tests_run
                 pd-datum-point-through-a-solid.py
                 --timeout 400)
 
+# The user, 2026-12-04: PartDesign's datum lines, planes and coordinate
+# systems follow the point through solids, "gate that with a setting", "the
+# same origin feature visual style ... dashed outline for obscured parts",
+# "default on". The four kinds, the view parameter DatumShowThrough on and
+# off and switched in the open document.
+fc_add_gui_test(GuiPDDatumsThroughASolid_tests_run
+                pd-datums-through-a-solid.py
+                --timeout 700)
+
 # Entry 207, the hands-on of 2026-10-21: an object in error is revealed in
 # the tree along its object path, not under a row that only groups it.
 fc_add_gui_test(GuiTreeRevealObjectPath_tests_run tree-reveal-object-path.py

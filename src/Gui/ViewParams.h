@@ -34,7 +34,7 @@ import ViewParams
 ViewParams.declare_begin()
 ]]]*/
 
-// Auto generated code (Gui/ViewParams.py:1085)
+// Auto generated code (Gui/ViewParams.py:1091)
 #include <QString>
 
 // Auto generated code (Tools/params_utils.py:82)
@@ -2552,6 +2552,21 @@ public:
 
     // Auto generated code (Tools/params_utils.py:139)
     //@{
+    /// Accessor for parameter DatumShowThrough
+    ///
+    /// Draw PartDesign datum points, lines, planes and coordinate systems
+    /// through the solids in front of them -- a line, a plane's outline and a
+    /// coordinate system's axes dashed -- and let them be picked there. The
+    /// axes, planes and point of an origin always are.
+    static const bool & getDatumShowThrough();
+    static const bool & defaultDatumShowThrough();
+    static void removeDatumShowThrough();
+    static void setDatumShowThrough(const bool &v);
+    static const char *docDatumShowThrough();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:139)
+    //@{
     /// Accessor for parameter EyeDistance
     ///
     /// Offset between the left and the right eye image of a stereo 3D
@@ -3461,7 +3476,7 @@ public:
     static const char *docHeadlightRotationW();
     //@}
 
-    // Auto generated code (Gui/ViewParams.py:1091)
+    // Auto generated code (Gui/ViewParams.py:1097)
     static const std::vector<QString> AnimationCurveTypes;
 
     static void onViewParamChanged(const char *sReason);
@@ -3492,7 +3507,7 @@ ViewParams.declare_end()
 }; // class ViewParams
 } // namespace Gui
 
-// Auto generated code (Gui/ViewParams.py:1104)
+// Auto generated code (Gui/ViewParams.py:1110)
 namespace Gui {
 /// Obtain all display style names, terminated by nullptr entry.
 GuiExport const char **drawStyleNames();

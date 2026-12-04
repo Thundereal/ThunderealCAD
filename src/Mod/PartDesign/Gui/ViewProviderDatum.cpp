@@ -35,6 +35,7 @@
 # include <map>
 # include <Inventor/actions/SoGetBoundingBoxAction.h>
 # include <Inventor/nodes/SoSeparator.h>
+# include <Inventor/nodes/SoSwitch.h>
 # include <Inventor/nodes/SoPickStyle.h>
 # include <Inventor/nodes/SoShapeHints.h>
 # include <Inventor/nodes/SoMaterial.h>
@@ -65,6 +66,7 @@
 #include <Gui/SoFCUnifiedSelection.h>
 #include <Gui/View3DInventor.h>
 #include <Gui/View3DInventorViewer.h>
+#include <Gui/ViewParams.h>
 #include <Gui/ViewProviderCoordinateSystem.h>
 #include <Gui/ViewProviderOriginGroupExtension.h>
 #include <Mod/Part/App/DatumFeature.h>
@@ -111,6 +113,52 @@ ViewProviderDatum::~ViewProviderDatum()
     Gui::SoFCUnifiedSelection::setYieldsToVertex(getRoot(), false);
     pShapeSep->unref();
     pPickStyle->unref();
+    if (pThroughSwitch)
+        pThroughSwitch->unref();
+}
+
+void ViewProviderDatum::addToShowThrough(SoNode *node)
+{
+    if (pThroughGroup && node)
+        pThroughGroup->addChild(node);
+}
+
+void ViewProviderDatum::showThrough(const std::vector<SoNode*> &nodes, bool dashed, float lineWidth)
+{
+    if (pThroughSwitch)
+        return;
+    pThroughSwitch = new SoSwitch();
+    pThroughSwitch->ref();
+
+    auto hidden = new Gui::SoFCPathAnnotation;
+    hidden->priority = -1;
+    hidden->pickThrough = TRUE;
+    hidden->renderCaching = SoSeparator::OFF;
+    if (dashed) {
+        // attach()'s style with an origin's pattern for what is obscured
+        // (Gui::ViewProviderDatum: dash-dash-dash-skip)
+        auto style = new SoDrawStyle();
+        style->style = SoDrawStyle::FILLED;
+        style->lineWidth = lineWidth;
+        style->pointSize = 5;
+        style->linePattern.setValue(0xFFF0);
+        hidden->addChild(style);
+    }
+    for (SoNode *node : nodes)
+        hidden->addChild(node);
+    pThroughSwitch->addChild(hidden);
+    pThroughGroup = hidden;
+
+    auto apply = [this]() {
+        int which = Gui::ViewParams::getDatumShowThrough() ? 0 : SO_SWITCH_NONE;
+        if (pThroughSwitch->whichChild.getValue() != which)
+            pThroughSwitch->whichChild = which;
+    };
+    apply();
+    pShapeSep->addChild(pThroughSwitch);
+
+    throughHandlers.addDelayedHandler("BaseApp/Preferences/View", {"DatumShowThrough"},
+            [apply](ParameterGrp::handle) { apply(); });
 }
 
 void ViewProviderDatum::attach(App::DocumentObject *obj)

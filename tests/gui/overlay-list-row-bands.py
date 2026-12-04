@@ -25,6 +25,21 @@ Claims, under Dark, every panel overlaid and see-through:
 The lists are rendered through their parent onto a clear image: the widget
 alone reads clear, or its ground twice. Runs with QT_QPA_PLATFORM=offscreen;
 the pointer is not moved.
+
+The property view is read where it is shown, and given room first (Mac
+mini, 1280x635, 2026-12-05):
+  - the page shown: the view has two pages (View, Data), and the first one
+    found with rows was the one not shown -- laid out never, 640x480 in a
+    stack of 262x70 -- so what was read was the shown page's picture, in
+    the hidden page's coordinates;
+  - room: the overlay panel shares its height among its docks, and the
+    property dock's share was 97 pixels, two rows and a group header -- not
+    the three bands to compare. Neither a click on its tab nor the
+    splitter's setSizes() moved the overlay's shares, so the other docks of
+    that panel are hidden while the view is read, and shown again after:
+    the property dock has the panel's height, whatever the screen.
+The rows the view then shows, the room it had and its parents are said
+(INFO).
 """
 import os
 import traceback
@@ -202,6 +217,43 @@ def task_list():
           empty)
 
 
+def make_room(view):
+    """The property view's dock takes its overlay panel's height (the header): the other
+    docks of the panel are hidden until give_back_room(). The splitter's sizes before and
+    after, or None where there is no overlay."""
+    tab = overlay_of(view)
+    if tab is None:
+        return None
+    # The docks are in the overlay's splitter, in the order of its tabs (the tabs' own pages
+    # are stand-ins): the tab is the place in the splitter of the dock that holds the view
+    splitter, index = None, None
+    for s in tab.findChildren(QtWidgets.QSplitter):
+        if s.isAncestorOf(view):
+            splitter = s
+    if splitter is None:
+        return None
+    for i in range(splitter.count()):
+        if splitter.widget(i) is not None and splitter.widget(i).isAncestorOf(view):
+            index = i
+    if index is None or index >= tab.count():
+        return None
+    before = splitter.sizes()
+    S["hidden"] = []
+    for i in range(splitter.count()):
+        w = splitter.widget(i)
+        if i != index and w is not None and w.isVisible():
+            w.hide()
+            S["hidden"].append(w)
+    settle(800)
+    return before, splitter.sizes()
+
+
+def give_back_room():
+    for w in S.pop("hidden", []):
+        w.show()
+    settle(400)
+
+
 def property_view():
     gdoc = FreeCADGui.getDocument(S["doc"].Name)
     gdoc.resetEdit()
@@ -211,13 +263,34 @@ def property_view():
     settle(1200)
     view = None
     for w in mw().findChildren(QtWidgets.QTreeView):
-        if cls(w) == "Gui::PropertyEditor::PropertyEditor" and overlay_of(w) is not None                 and w.model() is not None and w.model().rowCount() > 0:
+        # the page shown: the property view's other page (View or Data) is laid out only
+        # when it is shown, and read through its parent it is the shown page's picture
+        if cls(w) == "Gui::PropertyEditor::PropertyEditor" and overlay_of(w) is not None \
+                and w.isVisible() and w.model() is not None and w.model().rowCount() > 0:
             view = w
             break
     if not check("the property view is overlaid, with rows", view is not None):
         return
     front(overlay_of(view), view)
     settle(800)
+    room = make_room(view)
+    chain, w = [], view
+    while w is not None and w is not mw():
+        chain.append("%s%s %dx%d" % (cls(w), ("/" + w.objectName()) if w.objectName() else "",
+                                     w.width(), w.height()))
+        w = w.parentWidget()
+    note("INFO property view, its parents: %s" % " < ".join(chain))
+    model = view.model()
+    shown = []
+    index = view.indexAt(QtCore.QPoint(4, 2))
+    while index.isValid() and view.visualRect(index).top() < view.viewport().height():
+        r = view.visualRect(index)
+        shown.append("%s %d..%d%s" % (model.data(index), r.top(), r.bottom(),
+                                      " (group)" if model.hasChildren(index) else ""))
+        index = view.indexBelow(index)
+    note("INFO property view: splitter %s; viewport %dx%d; rows shown %s"
+         % ("none" if room is None else "%s -> %s" % room, view.viewport().width(),
+            view.viewport().height(), shown))
     # Read off the picture, line by line: the commonest colour of each line
     # of the view, and the runs of them. Its rows' heights as the view
     # reports them are not those it paints with (a row with a colour to show
@@ -247,6 +320,8 @@ def property_view():
     alpha = S["alpha"]
     alternate = view.palette().color(QtGui.QPalette.AlternateBase)
     alternate = (alternate.red(), alternate.green(), alternate.blue())
+    note("INFO property view, every run of a colour down the view (colour, from, to): %s"
+         % ([tuple(r) for r in runs],))
     bands = [r for r in runs if abs(r[0][3] - alpha) <= 6 and r[2] - r[1] >= 8]
     note("INFO property view bands (colour, from, to): %s" % ([tuple(r) for r in bands],))
     check("193: the property view's rows are backed at the overlays' opacity",
@@ -266,6 +341,7 @@ def property_view():
     touching = [(p[0], q[0]) for p, q in zip(bands, bands[1:]) if q[1] - p[2] <= 3]
     check("193: ... two rows one under the other alternate",
           touching and all(p[:3] != q[:3] for p, q in touching), touching)
+    give_back_room()
 
 
 def docked():

@@ -34,6 +34,19 @@ they all move.
     by another route. A run says which in run.log ("gui-test-profile:
     camera animation off").
 
+  - CacheDirectory/Period = 5 (never). The cache size check, at every GUI
+    start once a week is up (the default, 2), writes the date it ran as
+    LastCacheCheck into the program's Qt settings -- QSettings(ExeVendor,
+    ExeName) in Qt's native format, which no made user home moves: the
+    account's own registry key on Windows (HKCU/Software/Thundereal/
+    Thundereal), ~/Library/Preferences on macOS; on Linux ~/.config, which
+    gui-test.sh already makes the run's own (XDG_CONFIG_HOME), unlike a
+    start by hand (ApplicationCache::periodicCheckOfSize). Test runs wrote
+    the account's own on Windows (11-28, 11-30) and macOS (12-04).
+    Never, it does not write. This goes when the program's QSettings follow
+    the user home (branch qsettings-follow-user-home); claimed by
+    GuiTestProfileNoCacheCheck.
+
   - FC_PARAM_WORKER_STRICT=TechDraw,ThreadPool,FluidRun. A parameter read or
     written on a TechDraw projection's worker, a Base::ThreadPool task or a
     Fluid run's thread (their ParameterWorkerScopes) throws instead of being
@@ -79,6 +92,12 @@ if "AntiAliasing" not in _view.GetInts():
 _dialog = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Dialog")
 if "DontUseNativeColorDialog" not in _dialog.GetBools():
     _dialog.SetBool("DontUseNativeColorDialog", True)
+
+# the cache size check writes the account's own Qt settings when it runs
+# (see above): never, in a test's profile
+_cache = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/CacheDirectory")
+if "Period" not in _cache.GetInts():
+    _cache.SetInt("Period", 5)
 
 if os.environ.get("GT_CLONE"):
     # a run on a copy of the reporter's own profile: the camera as they have

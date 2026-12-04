@@ -12,8 +12,10 @@ the log's status line given a long text (a comparison's summary is that
 long): the main window's minimum width is under 1920, and neither dock asks
 for more than 600. The timeline's row keeps its look: with the dock wide it
 does not scroll and is as high as its controls; narrowed below the row it
-scrolls sideways, every control still there. Before the change the first
-claim fails (the two docks alone ask for some 2800 px).
+scrolls sideways, every control still there -- narrowed as far as the
+dock goes, and scrolling told by the bar's range, which a transient macOS
+bar keeps while hidden. Before the change the first claim fails (the two
+docks alone ask for some 2800 px).
 """
 import os
 import time
@@ -100,13 +102,31 @@ def run():
             timeline.resize(wide, 200)
             settle(0.8)
             bar = row.horizontalScrollBar()
-            check("wide: the row does not scroll", not bar.isVisible(), (row.width(), wide))
+            # Scrolling is told by the bar's range, not by whether it shows:
+            # macOS's bars are transient -- hidden until scrolled, a row that
+            # scrolled read as not scrolling (an Intel Mac)
+            check("wide: the row does not scroll", bar.maximum() == 0,
+                  (row.width(), wide, bar.maximum()))
             check("and is as high as its controls",
                   row.height() == row.widget().sizeHint().height(),
                   (row.height(), row.widget().sizeHint().height()))
-            timeline.resize(300, 200)
+            # As narrow as the dock goes. Not a set width: a floating dock is
+            # a window, held at its layout's minimum (398 px on an Intel Mac,
+            # where resize(300) left it there), and a window manager may clamp
+            # it too (dell). The claims are against that width and the
+            # content's own minimum, whatever they are
+            timeline.resize(timeline.minimumSizeHint().width(), 200)
             settle(0.8)
-            check("narrow: the row scrolls sideways", bar.isVisible(), row.width())
+            inner = row.viewport().width()
+            least = row.widget().minimumSizeHint().width()
+            natural = row.widget().sizeHint().width()
+            check("narrow: the dock goes narrower than the row laid out flat",
+                  inner < natural, (inner, natural))
+            check("narrow: the row scrolls sideways exactly when its controls no longer fit",
+                  (bar.maximum() > 0) == (least > inner), (bar.maximum(), least, inner))
+            check("narrow: every control is in reach -- in the row or by scrolling it",
+                  row.widget().width() - bar.maximum() <= inner,
+                  (row.widget().width(), bar.maximum(), inner))
             boxes = row.widget().findChildren(QtWidgets.QDoubleSpinBox)
             check("every control still there", len(boxes) == 5, len(boxes))
             timeline.setFloating(False)

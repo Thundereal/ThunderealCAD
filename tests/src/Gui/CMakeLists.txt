@@ -74,6 +74,11 @@ setup_qt_test(OmniSearch)
 # through handleSceneControlRequest() without a socket or a Gui::Application.
 setup_qt_test(OmniControl)
 
+# The one-time take-over of the old Qt settings into the parameters, fed
+# ini files of the test's own: all of it but the two constructions of the
+# native stores, which are the account's own on Windows and macOS.
+setup_qt_test(QtSettingsImport)
+
 # The drain's walk over a live document (docs/DocumentLoad.md §13). The
 # cursor is header-only over App, and the claim being tested -- that the
 # walk survives objects coming and going between slices -- needs no window,

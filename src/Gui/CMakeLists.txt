@@ -547,6 +547,7 @@ SET(Dialog_CPP_SRCS
     Transform.cpp
     DownloadItem.cpp
     DownloadManager.cpp
+    QtSettingsImport.cpp
     DocumentRecovery.cpp
     LibraryPathsGui.cpp
     DlgExportLinkedSet.cpp
@@ -594,6 +595,7 @@ SET(Dialog_HPP_SRCS
     Transform.h
     DownloadItem.h
     DownloadManager.h
+    QtSettingsImport.h
     DocumentRecovery.h
     LibraryPathsGui.h
     DlgExportLinkedSet.h

@@ -316,17 +316,50 @@ void putFrames(void* context)
     if (lr && (!onStack(fp) || strip(reinterpret_cast<std::uintptr_t*>(fp)[1]) != strip(lr))) {
         putFrame(reinterpret_cast<void*>(strip(lr)));
     }
+#if defined(__x86_64__)
+    // libffi's call on x86_64 (ffi_call_unix64, what ctypes calls through)
+    // makes its frame in a block its caller set aside, laid out as the
+    // flags, the return value's address, the saved rbp and the return
+    // address -- rbp points at the flags, not at a frame record. Read as a
+    // record, the walk took the return value's address, a stack address,
+    // for a return address and stopped at the flags: an Intel Mac's crash
+    // under ctypes said three frames and none of ours. The frame after a
+    // return into it is read at libffi's offsets. arm64's libffi keeps the
+    // usual record (ffi_call_SYSV), and its walk goes through as it is.
+    bool inFfiCall = false;
+    auto isFfiCall = [](std::uintptr_t address) {
+        Dl_info d;
+        std::memset(&d, 0, sizeof(d));
+        return dladdr(reinterpret_cast<void*>(address), &d) != 0 && d.dli_sname
+            && std::strcmp(d.dli_sname, "ffi_call_unix64") == 0;
+    };
+#endif
     for (int i = 0; i < 128 && onStack(fp); ++i) {
         const auto* record = reinterpret_cast<std::uintptr_t*>(fp);
-        const std::uintptr_t ret = strip(record[1]);
+        std::uintptr_t next = record[0];
+        std::uintptr_t ret = strip(record[1]);
+#if defined(__x86_64__)
+        if (inFfiCall) {
+            // libffi's block: the saved rbp at +16, the return address at
+            // +24, both in the thread's stack or the walk ends here
+            if (fp + 4 * sizeof(void*) > top) {
+                break;
+            }
+            next = record[2];
+            ret = record[3];
+        }
+#endif
         if (!ret) {
             break;
         }
         putFrame(reinterpret_cast<void*>(ret));
-        if (record[0] <= fp) {
+#if defined(__x86_64__)
+        inFfiCall = isFfiCall(ret);
+#endif
+        if (next <= fp) {
             break;
         }
-        fp = record[0];
+        fp = next;
     }
 }
 #endif

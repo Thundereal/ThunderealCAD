@@ -2910,7 +2910,8 @@ only Windows failed.
 
 Now the pool lets go first. `WorkerPool::releaseDirectory(dir)`, called
 before the rename, ends each worker whose copy is read from a store
-under `dir`: told to quit, and one with no job waited for, up to 5 s. A
+under `dir`: told to quit, and one with no job waited for, up to 5 s
+(since sec 90 one with no job is killed at once). A
 worker making a job is told too and ends after it; it is not waited for
 inside the document's change, so a save in the middle of a job still
 fails to rename on Windows, as before. The copy is marked stale, so the
@@ -5928,3 +5929,61 @@ worker and a mesh helper all come up, and none of their sockets is in
 it); `testAPoolThatCannotHaveWorkersSaysSoAndWhy`; and
 `MeshServiceTest.testAHelpersMeetingSocketGoesOnceItIsMet`, which looks
 for the helper's socket in `FreeCAD._socketDirectory()` now.
+
+## 90. A first save does not wait for a reader's guest (2026-12-04)
+
+Found on an Intel Mac (macOS 12, 8 GB), where
+`testAFirstSaveEndsTheWorkersReadingTheStore` failed every run: after
+`saveAs` the worker that had read the store was still in `info()["Pids"]`.
+It was ended, but late. `releaseDirectory()` (sec 45) told the reader to
+quit and waited up to 5 s. A worker boots its sandbox guest on a thread of
+its own as it starts (secs 66, 67), and one told to quit leaves `serve()`
+by joining that thread: it ends when the boot does. The cold boot there is
+5.5 to 5.9 s, the read job was done 0.6 s after the start, and the 5 s ran
+out. Measured on a made home:
+
+    BootSandbox off: saveAs 0.06 s, the reader gone when it returned
+    BootSandbox on:  saveAs 5.04 s, the reader gone 0.11 s after it
+
+The pid itself was harmless -- a quitting worker is given no job, and the
+copy was stale -- but the save was not. A first save froze the GUI for
+whatever was left of a worker's boot, capped only by the 5 s wait, and
+every spawn starts a boot: the pool's first worker, the standing one
+started as soon as another is up. Make a feature and save it at once and
+the save waits -- up to 1.7 s on the mini, 5 s on the Intel Mac.
+
+Now a reader with no job is killed at once: marked quitting, then
+`kill()`, as `stop()` and a document's close end their workers. It holds
+nothing to lose -- its store is open for reading only -- and `finished()`
+removes its copy and reader from the cache as for any killed worker (sec
+48). Quitting keeps it out of every failure count. The kill is SIGKILL on
+macOS and Linux and `TerminateProcess` on Windows: no handler runs, so the
+worker's crash handler (sec 35) writes nothing and macOS's ReportCrash
+reports nothing; the guest's boot thread goes with the process. No job
+can reach it between the look and the kill: jobs are given on the pool's
+own thread, which is the one in `releaseDirectory()`. A reader making a
+job keeps the old path: told to quit, it ends after its job, not waited
+for.
+
+Rejected: the worker not joining its boot thread on quit. To leave with
+the boot running it would have to skip static destructors and Python's
+finalization (`_exit`), or risk a crash at the exit inside the guest's
+runtime -- one the crash handler would report for a clean quit -- and the
+save would still wait for a quit's round trip.
+
+The other ends of a worker do not wait on a boot: `stop()`, a document's
+close and the application's exit kill (each reaped within 2 s); an idle
+worker let go of (`IdleSeconds`, `retire()`, the kept one let go) is told
+to quit and not waited for, its end seen by `poll()` or the process's
+signal, and `QuitSeconds` (30 s) kills one that does not end.
+
+Test: `testAFirstSaveDoesNotWaitForAReadersGuest` (BootSandbox on, with a
+sandbox guest installed): `saveAs` right after a read job returns in under
+2 s; the reader is gone from `Pids` and, off Windows, from the system; its
+cache directories are gone; no crash log was written; Failed, Stalled,
+Spoiled and Ended are as before. `testAFirstSaveEndsTheWorkersReadingTheStore`
+passes as written. For a Windows box: the same two tests -- the rename
+right after `TerminateProcess` of a reader holding `history/log.db` and
+`blobs/seg-*` open must succeed, and a trace of `FileInfo::renameFile`
+(as dwin's, sec 45) should show it did on the first try, not by the
+retries added for outside openers.

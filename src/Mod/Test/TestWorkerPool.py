@@ -1021,6 +1021,63 @@ class TestWorkerPool(unittest.TestCase):
         self.assertEqual(result["Output"]["Value"], 43)
         self.assertTrue(self.pool.info()["ReadStore"])
 
+    def testAFirstSaveDoesNotWaitForAReadersGuest(self):
+        """A reader with nothing to make is ended at once by a first save,
+        not told to quit and waited for: one told to quit joins its sandbox
+        guest's boot first, and saveAs waited for the rest of it -- 5.04 s
+        on an Intel Mac, whose cold boot is 5.7 s, against 0.06 s with
+        Workers/BootSandbox off (docs/WorkerProcess.md sec 90). Killed in the
+        middle of that boot it leaves nothing: no crash log, nothing in the
+        cache, no failure counted"""
+        import glob
+        import shutil
+
+        if not App.ExpressionSandbox.available():
+            self.skipTest("no sandbox guest in this build or profile")
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetBool("BootSandbox", True)
+        self.addCleanup(group.RemBool, "BootSandbox")
+        cache = App.getUserCachePath()
+        crashes = os.path.join(App.getUserAppDataDir(), "crash-*.log")
+
+        def left(pids):
+            return sorted(
+                n for n in os.listdir(cache) for pid in pids
+                if n.endswith("_%d" % pid) and ("_Doc_" in n or "_Reader_" in n))
+
+        def counts(info):
+            return {k: info[k] for k in ("Failed", "Stalled", "Spoiled", "Ended")}
+
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        job = self.submit("test.read", {"Object": "Feature", "Property": "Integer"})
+        self.assertTrue(self.pool.wait(120), self.pool.info())
+        self.assertEqual(self.pool.result(job)["Output"]["Value"], 42)
+        info = self.pool.info()
+        self.assertTrue(info["ReadStore"], info)
+        pids = set(info["Pids"])
+        self.assertTrue(pids, info)
+        before = counts(info)
+        logs = set(glob.glob(crashes))
+        folder = _temp.mkdtemp(prefix="fc-firstsave-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        began = time.monotonic()
+        self.doc.saveAs(os.path.join(folder, "first.FCStd"))
+        took = time.monotonic() - began
+        # Not the boot's remainder: seconds wherever it was measured (1.7 s
+        # the whole boot on the mini, 5.7 s on the Intel Mac), where the save
+        # itself took a tenth of one. Room for a slow box's save
+        self.assertLess(took, 2.0, took)
+        info = self.pool.info()
+        self.assertFalse(pids & set(info["Pids"]), info)
+        self.assertTrue(info["Stale"], info)
+        if sys.platform != "win32":  # os.kill() there is TerminateProcess
+            for pid in pids:
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(pid, 0)
+        self.assertEqual(left(pids), [])
+        self.assertEqual(set(glob.glob(crashes)), logs)
+        self.assertEqual(counts(info), before, info)
+
     def testTheCopyIsAVersionNothingChangedSince(self):
         """The newest version of the branch that nothing since changed the
         document from -- a save's here, an open's mostly -- is the copy:

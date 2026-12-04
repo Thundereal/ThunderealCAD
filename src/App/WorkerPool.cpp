@@ -3849,7 +3849,7 @@ void WorkerPool::stop(const std::string& why, bool unfit)
     d->changedNotice();
 }
 
-std::size_t WorkerPool::releaseDirectory(const std::string& dir, int ms)
+std::size_t WorkerPool::releaseDirectory(const std::string& dir)
 {
     Private::Depth guard(*d, true);
     if (dir.empty()) {
@@ -3864,7 +3864,7 @@ std::size_t WorkerPool::releaseDirectory(const std::string& dir, int ms)
     if (under(d->store)) {
         d->stale = true;
     }
-    std::vector<Private::Proc*> waited;
+    std::size_t ended = 0;
     std::size_t left = 0;
     // Over a copy of the list: kill() takes the worker out of `procs`
     std::vector<Private::Proc*> list;
@@ -3873,6 +3873,19 @@ std::size_t WorkerPool::releaseDirectory(const std::string& dir, int ms)
     }
     for (auto proc : list) {
         if (proc->over || !under(proc->store)) {
+            continue;
+        }
+        if (!proc->job) {
+            // Nothing to make: ended now, not told to quit and waited for. A
+            // worker that quits first joins its sandbox guest's boot (sec 66),
+            // and the save waited for the rest of it -- 5 s, the whole wait,
+            // on an Intel Mac whose cold boot is 5.7 s (sec 90). Its store
+            // is open for reading only, and its leftovers go with it
+            // (finished()). Quitting: an end the pool chose, no failure. No
+            // job can come to it meanwhile: jobs are given on this thread
+            proc->quitting = true;
+            d->kill(*proc);
+            ++ended;
             continue;
         }
         if (!proc->quitting) {
@@ -3886,35 +3899,13 @@ std::size_t WorkerPool::releaseDirectory(const std::string& dir, int ms)
                 continue;  // ended inside the send
             }
         }
-        if (proc->job) {
-            // Read after its job, whose result comes as ever: not waited for
-            // here, inside the document's change
-            ++left;
-        }
-        else {
-            waited.push_back(proc);
-        }
+        // Read after its job, whose result comes as ever: not waited for
+        // here, inside the document's change
+        ++left;
     }
-    QElapsedTimer timer;
-    timer.start();
-    for (auto proc : waited) {
-        // Its end runs finished() through the process's signal; `gone` keeps
-        // it until the next call in
-        if (!proc->over && proc->process) {
-            const int rest = std::max(0, ms - static_cast<int>(timer.elapsed()));
-            if (!proc->process->waitForFinished(rest)) {
-                if (!proc->over) {
-                    ++left;
-                }
-            }
-            else if (!proc->over) {
-                d->finished(*proc);
-            }
-        }
-    }
-    if (!waited.empty() || left) {
-        FC_LOG(d->doc.getName() << ": " << waited.size() << " worker(s) ended for the move of "
-                                << dir << (left ? ", some still running" : ""));
+    if (ended || left) {
+        FC_LOG(d->doc.getName() << ": " << ended << " worker(s) ended for the move of " << dir
+                                << (left ? ", some still making a job" : ""));
         d->changedNotice();
     }
     return left;

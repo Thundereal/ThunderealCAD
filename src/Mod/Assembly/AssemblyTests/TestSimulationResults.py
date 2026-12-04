@@ -607,3 +607,53 @@ class TestSimulationResults(unittest.TestCase):
         forces[46] = 9.0
         forces[61] = 1.0  # an output frame's, 0.1025 s
         self.assertEqual(P.impactPeaks(times, step, forces), [42, 45])
+
+    def test_video_captions_keep_their_length(self):
+        """A saved video's captions (SimulationPlayback.videoCaptions): every
+        time to the same places, the most any frame's speed asks for, and a
+        speed's figures kept ('1/10.0', not '1/10'), so the caption does not
+        jump from frame to frame"""
+        import SimulationPlayback as P
+
+        played = [(0.0, 1.0 / 28.6), (0.0826, 1.0 / 28.6), (0.06388, 1.0 / 17500), (0.5, 0.1)]
+        captions = P.videoCaptions(played, 30.0, True)
+        self.assertEqual(
+            captions,
+            [
+                "t = 0.0000000 s   (1/28.6 real time)",
+                "t = 0.0826000 s   (1/28.6 real time)",
+                "t = 0.0638800 s   (1/1.75e4 real time)",
+                "t = 0.5000000 s   (1/10.0 real time)",
+            ],
+        )
+        self.assertEqual(P.videoCaptions(played[:2], 30.0, False),
+                         ["t = 0.0000 s", "t = 0.0826 s"])
+
+    def test_video_values_keep_their_length(self):
+        """The value line under the plot as a saved video writes it
+        (SimulationPlayback.steadyForm, steadyNumber): every number of a run
+        to the same places, with a figure space for each digit and for the
+        sign it has not, so the line is as long in every frame"""
+        import SimulationPlayback as P
+
+        gap, dash = chr(0x2007), chr(0x2012)
+        whole, places = P.steadyForm([[0.0, 0.0443422, None], [-0.737539, 1.407]])
+        self.assertEqual((whole, places), (1, 5))
+        self.assertEqual(P.steadyNumber(0.0, whole, places), gap + "0.00000")
+        self.assertEqual(P.steadyNumber(0.0443422, whole, places), gap + "0.04434")
+        self.assertEqual(P.steadyNumber(-0.737539, whole, places), dash + "0.73754")
+        # Nothing under the places is no minus
+        self.assertEqual(P.steadyNumber(-0.000001, whole, places), gap + "0.00000")
+        whole, places = P.steadyForm([[-1234.5, 7.0]])
+        self.assertEqual((whole, places), (4, 2))
+        self.assertEqual(P.steadyNumber(7.0, whole, places), gap * 4 + "7.00")
+        self.assertEqual(P.steadyNumber(-1234.5, whole, places), dash + "1234.50")
+        # Small values keep six figures of the largest, nine places at most
+        self.assertEqual(P.steadyForm([[0.00072, -0.0001]]), (1, 9))
+        self.assertEqual(P.steadyForm([[None], []]), (1, 0))
+        self.assertEqual(P.steadyForm([[0.0]]), (1, 0))
+        # The times: places enough to tell the run's frames apart
+        whole, places = P.steadyTimes([0.0, 0.001, 0.0349066, 0.0349166, 0.476])
+        self.assertEqual((whole, places), (1, 6))
+        self.assertEqual(P.steadyNumber(0.0349066, whole, places)[1:], "0.034907")
+        self.assertEqual(P.steadyTimes([0.0, 5.0, 12.0]), (2, 2))

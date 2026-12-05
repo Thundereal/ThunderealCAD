@@ -3347,3 +3347,12 @@ fc_add_gui_test(GuiMaterialXImageMapDraws_tests_run
 fc_add_gui_test(GuiQtCachesStayInMadeHome_tests_run
                 qt-caches-stay-in-made-home.py
                 --timeout 600)
+
+# An edit started by name right after its object is made is started in the
+# object's body, whether or not the tree shows the object yet: the pad's
+# panel takes a pick through its solid, and a fillet's preview is drawn
+# (Gui::Document::setEdit asks the document for the one containing path when
+# the selection and the tree give none).
+fc_add_gui_test(GuiSetEditParentWithoutTheTree_tests_run
+                setedit-parent-without-the-tree.py
+                --timeout 180)

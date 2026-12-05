@@ -54,6 +54,7 @@ import argparse
 import concurrent.futures
 import json
 import os
+import platform
 import re
 import runpy
 import subprocess
@@ -118,15 +119,139 @@ def cmake_args(body):
             for m in re.finditer(r'"((?:[^"\\]|\\.)*)"|([^\s"]+)', body)]
 
 
+def cache_values(build):
+    """{name: value} of the build tree's CMakeCache.txt, {} without one"""
+    values = {}
+    try:
+        with open(os.path.join(build, "CMakeCache.txt"), encoding="utf-8",
+                  errors="replace") as f:
+            for line in f:
+                m = re.match(r"([A-Za-z_][\w.+-]*):[A-Z_]+=(.*)$", line.rstrip("\r\n"))
+                if m:
+                    values[m.group(1)] = m.group(2)
+    except OSError:
+        pass
+    return values
+
+
+def cmake_true(value):
+    """CMake's truth of a variable's value (if(<variable>))"""
+    v = (value or "").strip().upper()
+    return bool(v) and v not in ("0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND") \
+        and not v.endswith("-NOTFOUND")
+
+
+def branch_conditions(text):
+    """[(start, end, conditions)] of the if()/elseif()/else() branches in
+    `text`, each with the conditions it stands under as [(kind, body)] from the
+    outermost in: ("if", body) taken, ("not", body) one an earlier branch of
+    the same block took, so not this one"""
+    word = re.compile(r"\b(if|elseif|else|endif)\s*\(", re.IGNORECASE)
+    out, stack, pos = [], [], 0
+    while True:
+        m = word.search(text, pos)
+        if not m:
+            break
+        depth, i = 0, m.end() - 1
+        end = -1
+        while i < len(text):
+            if text[i] == "(":
+                depth += 1
+            elif text[i] == ")":
+                depth -= 1
+                if depth == 0:
+                    end = i
+                    break
+            i += 1
+        if end < 0:
+            break
+        kw, cond = m.group(1).lower(), " ".join(text[m.end():end].split())
+        pos = end + 1
+        if kw == "if":
+            stack.append({"start": pos, "prior": [], "cond": [("if", cond)], "under": [
+                c for b in stack for c in b["cond"]]})
+        elif kw in ("elseif", "else") and stack:
+            b = stack[-1]
+            out.append((b["start"], m.start(), b["under"] + b["cond"]))
+            b["prior"] += [("not", c) for k, c in b["cond"] if k == "if"]
+            b["start"] = pos
+            b["cond"] = b["prior"] + ([("if", cond)] if kw == "elseif" else [])
+        elif kw == "endif" and stack:
+            b = stack.pop()
+            out.append((b["start"], m.start(), b["under"] + b["cond"]))
+    return out
+
+
+def evaluate(conditions, cache):
+    """True, False, or the condition it cannot evaluate: if(VAR) and
+    if(NOT VAR) of a cache variable, as CMake reads them"""
+    for kind, cond in conditions:
+        m = re.fullmatch(r"(NOT\s+)?([A-Za-z_][\w.+-]*)", cond)
+        eq = re.fullmatch(r'(NOT\s+)?([A-Za-z_][\w.+-]*)\s+STREQUAL\s+"?([^"]*)"?', cond)
+        if m:
+            value = cmake_true(cache.get(m.group(2)))
+            negate = m.group(1)
+        elif eq:
+            value = cache.get(eq.group(2)) == eq.group(3)
+            negate = eq.group(1)
+        else:
+            return "if(%s)" % cond
+        if negate:
+            value = not value
+        if kind == "not":
+            value = not value
+        if not value:
+            return False
+    return True
+
+
+def addons_given(value, known):
+    """Whether a registered GT_ADDONS may be given: gui-test.sh links it as
+    the Mod folder of the run's own made home and refuses a home in the
+    user's profile, so a folder of the source tree, or a path a cache variable
+    of the build names (${FC_TEST_OPTICS_MOD}), is applied"""
+    names = re.findall(r"\$\{(\w+)\}", value)
+    if re.fullmatch(r"\$\{(\w+)\}", value) and names[0] in known \
+            and names[0] not in ("CMAKE_CURRENT_SOURCE_DIR", "CMAKE_SOURCE_DIR",
+                                 "CMAKE_BINARY_DIR"):
+        return True
+    path = os.path.normpath(re.sub(r"\$\{(\w+)\}", lambda v: known.get(v.group(1), ""), value))
+    return path.startswith(os.path.normpath(REPO) + os.sep)
+
+
 def registered_env(text, build):
     """({test: [(key, value)]}, [(test, entry, why not applied)]) from the
     ENVIRONMENT properties in `text` (cmake_text), `build` standing for
-    ${CMAKE_BINARY_DIR}"""
+    ${CMAKE_BINARY_DIR}. A property set inside an if() counts as CMake counts
+    it: the condition read from the build's CMakeCache.txt (a cache variable,
+    if(VAR) / if(NOT VAR)), not applied where false; one it cannot evaluate is
+    dropped and said. ${VAR} of a cache variable is known too."""
     found = {}
+    cache = cache_values(build)
+    # what CMake calls the system it configured for: this one's
+    cache.setdefault("CMAKE_SYSTEM_NAME", platform.system())
+    branches = branch_conditions(text)
+    undecided = {}
+
+    def standing(at):
+        conds = []
+        for start, end, c in branches:
+            if start <= at < end and len(c) > len(conds):
+                conds = c
+        return evaluate(conds, cache) if conds else True
+
     # a body runs to the first ")" outside a quoted argument
     body = r'((?:"(?:[^"\\]|\\.)*"|[^")])*)\)'
     for m in re.finditer(r"set_property\s*\(\s*TEST\s+" + body, text):
         a = cmake_args(m.group(1))
+        verdict = standing(m.start())
+        if verdict is False:
+            continue
+        if verdict is not True:
+            for name in a[:a.index("PROPERTY")] if "PROPERTY" in a else []:
+                if name not in ("APPEND", "APPEND_STRING"):
+                    undecided.setdefault(name, verdict)
+            continue
         if "PROPERTY" not in a or a[a.index("PROPERTY") + 1:a.index("PROPERTY") + 2] != [
                 "ENVIRONMENT"]:
             continue
@@ -138,18 +263,29 @@ def registered_env(text, build):
         a = cmake_args(m.group(1))
         if "PROPERTIES" not in a:
             continue
+        verdict = standing(m.start())
+        if verdict is False:
+            continue
+        if verdict is not True:
+            for name in a[:a.index("PROPERTIES")]:
+                undecided.setdefault(name, verdict)
+            continue
         i = a.index("PROPERTIES")
         pairs = a[i + 1:]
         for k in range(0, len(pairs) - 1, 2):
             if pairs[k] == "ENVIRONMENT":
                 for name in a[:i]:
                     found.setdefault(name, []).append(pairs[k + 1])
-    known = {
+    known = dict(cache)
+    known.update({
         "CMAKE_CURRENT_SOURCE_DIR": os.path.join(REPO, "tests", "gui"),
         "CMAKE_SOURCE_DIR": REPO,
         "CMAKE_BINARY_DIR": build,
-    }
+    })
     env, dropped = {}, []
+    for name, cond in undecided.items():
+        dropped.append((name, "a property set inside %s" % cond,
+                        "a condition this runner cannot evaluate"))
     for name, values in found.items():
         for value in values:
             for entry in value.split(";"):
@@ -164,6 +300,8 @@ def registered_env(text, build):
                     why = "a generator expression"
                 elif unknown:
                     why = "${%s} is not known here" % unknown[0]
+                elif key == "GT_ADDONS" and addons_given(val, known):
+                    why = None   # the made home's own Mod link (gui-test.sh)
                 elif key in PROFILE_KEYS:
                     why = "a key that points a run at another profile"
                 elif key in SUITE_KEYS:

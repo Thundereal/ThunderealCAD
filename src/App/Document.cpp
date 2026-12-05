@@ -1296,9 +1296,34 @@ void Document::_deleteTransaction(Transaction* t)
     // The log's worker serialises copies after the commit that made them;
     // a copy of a link to an object this deletion destroys must be written
     // first. Only a step that removed objects owns any, so this rarely waits.
-    if (d->transactionLog && t->destroysObjects())
+    if (d->transactionLog && t->destroysObjects()) {
         d->transactionLog->flush();
+        // What it destroys is gone for good: the log forgets the values it
+        // holds of those properties, whose ids nothing takes again.
+        std::vector<int64_t> ids;
+        t->destroyedProperties(ids);
+        delete t;
+        d->transactionLog->forgetProperties(std::move(ids));
+        return;
+    }
     delete t;
+}
+
+/// The ids of an object's properties and of its view provider's, for the
+/// log to forget when the object is destroyed without a transaction keeping
+/// it (TransactionLog::forgetProperties). Taken before the Gui hears of the
+/// removal, while the view provider is still there.
+static std::vector<int64_t> destroyedIds(const DocumentObject* obj)
+{
+    std::vector<int64_t> ids;
+    std::vector<Property*> props;
+    obj->getPropertyList(props);
+    if (auto view = Document::viewOf(obj))
+        view->getPropertyList(props);
+    ids.reserve(props.size());
+    for (auto prop : props)
+        ids.push_back(prop->getID());
+    return ids;
 }
 
 void Document::_trimHotWindow(std::list<Transaction*>& stack, std::map<int, Transaction*>& map)
@@ -20376,6 +20401,11 @@ void Document::removeObject(const char* sName)
 
     _checkTransaction(pos->second,nullptr,__LINE__);
 
+    // No transaction to keep it: the object is destroyed below
+    std::vector<int64_t> goneIds;
+    if (d->transactionLog && !d->rollback && !d->activeUndoTransaction)
+        goneIds = destroyedIds(pos->second);
+
     if (d->activeObject == pos->second)
         d->activeObject = nullptr;
 
@@ -20453,6 +20483,8 @@ void Document::removeObject(const char* sName)
     }
     d->objectMap.erase(pos);
     ++d->revision;
+    if (!goneIds.empty())
+        d->transactionLog->forgetProperties(std::move(goneIds));
 }
 
 /// Remove an object out of the document (internal)
@@ -20482,6 +20514,11 @@ void Document::_removeObject(DocumentObject* pcObject)
 
     if (d->activeObject == pcObject)
         d->activeObject = nullptr;
+
+    // A rollback destroys what it takes out (below)
+    std::vector<int64_t> goneIds;
+    if (d->transactionLog && d->rollback)
+        goneIds = destroyedIds(pcObject);
 
     // Mark the object as about to be removed
     pcObject->setStatus(ObjectStatus::Remove, true);
@@ -20529,6 +20566,8 @@ void Document::_removeObject(DocumentObject* pcObject)
         if (!TransactionGuard::addPendingRemove(pcObject))
             delete pcObject;
     }
+    if (!goneIds.empty())
+        d->transactionLog->forgetProperties(std::move(goneIds));
 
     // TransactionGuard::addPendingRemove() will call
     // DocumentObject::detachDocument() which will access its name in document.

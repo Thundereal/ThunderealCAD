@@ -166,6 +166,7 @@ class TestBackends(unittest.TestCase):
             bin = self.builtForMsMpi(os.path.join(folder, "foam"))
             why = FluidApp.checkOpenFoam(os.path.join(folder, "foam"))
             self.assertIn("built for Microsoft MPI", why)
+            self.assertIn("the stand-in library that OpenFOAM ships beside it", why)
             self.assertIn("administrator", why)
             self.assertIn("libPstream.dll-dummy", why)
             self.assertIn(bin, why)
@@ -177,6 +178,11 @@ class TestBackends(unittest.TestCase):
                 foam = {b["Name"]: b for b in FluidApp.getBackends()}["OpenFOAM"]
                 if not foam["Available"]:
                     self.assertIn("built for Microsoft MPI", foam["Reason"])
+                    # the preference is offered for another install, not this one
+                    self.assertIn(
+                        "If another OpenFOAM is installed elsewhere, set the preference",
+                        foam["Reason"],
+                    )
             finally:
                 if named is None:
                     del os.environ["FLUID_OPENFOAM_PATH"]

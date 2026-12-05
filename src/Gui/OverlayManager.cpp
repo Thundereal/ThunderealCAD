@@ -627,6 +627,16 @@ public:
     bool intercepting = false;
 
     std::unordered_map<QDockWidget*, OverlayInfo*> _overlayMap;
+    /// A panel closed by the user while it was in an overlay: where it was,
+    /// to go back to when it is opened again from the same entry
+    struct ClosedMember {
+        QPointer<QDockWidget> dock;
+        OverlayInfo *overlay;
+        int index;
+        QList<int> sizes;
+        QStringList members;
+    };
+    std::vector<ClosedMember> _closedMembers;
     OverlayInfo _left;
     OverlayInfo _right;
     OverlayInfo _top;
@@ -1251,6 +1261,81 @@ public:
             tabWidget->setRevealTime(QTime::currentTime().addMSecs(
                     OverlayParams::getDockOverlayRevealDelay()));
         refresh();
+    }
+
+    static QStringList memberNames(OverlayTabWidget *tab)
+    {
+        QStringList names;
+        for (int i = 0, c = tab->count(); i < c; ++i) {
+            auto dock = tab->dockWidget(i);
+            names.append(dock ? dock->objectName() : QString());
+        }
+        return names;
+    }
+
+    /// The user's close or reopen of a panel -- View > Panels, or the
+    /// panel's own toggle action -- while the panel is, or was, in an
+    /// overlay. A close takes it out of its overlay and its tab, and it is
+    /// closed as a docked panel is; the overlay's saved members follow. A
+    /// reopen from the same entry puts it back where it was: the same
+    /// overlay, the same place among its neighbours, the slots as they were.
+    /// (Folding, which onToggleDockWidget() does, stays the overlay's own:
+    /// a splitter dragged to nothing, a tab chosen, the Tasks shown and
+    /// hidden with their panel.) The user's ruling, 2026-12-05.
+    /// Returns false for anything else, left to the folding as before.
+    bool closeOrReopen(QDockWidget *dock, bool checked)
+    {
+        if (!dock)
+            return false;
+        _closedMembers.erase(std::remove_if(_closedMembers.begin(), _closedMembers.end(),
+                                            [](const ClosedMember &c) { return !c.dock; }),
+                             _closedMembers.end());
+        auto it = _overlayMap.find(dock);
+        if (!checked && it != _overlayMap.end()) {
+            OverlayInfo *o = it->second;
+            auto tab = o->tabWidget;
+            ClosedMember closed {dock, o, tab->dockWidgetIndex(dock), tab->getSplitter()->sizes(),
+                                 memberNames(tab)};
+            _overlayMap.erase(it);
+            tab->removeWidget(dock);   // to the main window's dock area, and saved
+            dock->hide();
+            _closedMembers.erase(std::remove_if(_closedMembers.begin(), _closedMembers.end(),
+                                                [dock](const ClosedMember &c) {
+                                                    return c.dock == dock;
+                                                }),
+                                 _closedMembers.end());
+            _closedMembers.push_back(std::move(closed));
+            refresh();
+            return true;
+        }
+        if (!checked || it != _overlayMap.end())
+            return false;
+        auto closed = std::find_if(_closedMembers.begin(), _closedMembers.end(),
+                                   [dock](const ClosedMember &c) { return c.dock == dock; });
+        if (closed == _closedMembers.end())
+            return false;
+        ClosedMember c = *closed;
+        _closedMembers.erase(closed);
+        // Overlays off since: the panel opens docked, as any does
+        bool overlaid = false;
+        for (auto o : _overlayInfos)
+            overlaid = overlaid || o->tabWidget->count() > 0;
+        if (!overlaid)
+            return false;
+        auto tab = c.overlay->tabWidget;
+        c.overlay->addWidget(dock, false);
+        const int from = tab->dockWidgetIndex(dock);
+        const int to = std::min(c.index, tab->count() - 1);
+        if (from >= 0 && to >= 0 && from != to)
+            tab->tabBar()->moveTab(from, to);   // its tabMoved moves the splitter's member
+        if (memberNames(tab) == c.members && c.sizes.size() == tab->count())
+            tab->getSplitter()->setSizes(c.sizes);
+        else
+            onToggleDockWidget(dock, 3);   // shown in full
+        dock->show();
+        tab->saveTabs();
+        refresh();
+        return true;
     }
 
     void onFocusChanged(QWidget *, QWidget *) {
@@ -1910,7 +1995,12 @@ void OverlayManager::onToggleDockWidget(bool checked)
     auto action = qobject_cast<QAction*>(sender());
     if(!action)
         return;
-    d->onToggleDockWidget(qobject_cast<QDockWidget*>(action->parent()), checked);
+    auto dock = qobject_cast<QDockWidget*>(action->parent());
+    // The user's close and reopen through the panel's toggle action (View >
+    // Panels triggers it) are honoured; folding stays the overlay's own
+    if (d->closeOrReopen(dock, checked))
+        return;
+    d->onToggleDockWidget(dock, checked);
 }
 
 void OverlayManager::onDockVisibleChange(bool visible)

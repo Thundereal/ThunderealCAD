@@ -3323,3 +3323,11 @@ fc_add_gui_test(GuiSelectAfterLinkingDocumentClosed_tests_run
 fc_add_gui_test(GuiToolButtonKeepsOneConnection_tests_run
                 tool-button-keeps-one-connection.py
                 --timeout 120)
+
+# A MaterialX surface fed by an image draws its faces in the default
+# renderer: from 2026-11-25 to 12-05 the bulbs' near map sat on the unit a
+# MaterialX material's images are bound to (tests/render/
+# shader_sampler_units.py keeps the units apart), and only the edges drew.
+fc_add_gui_test(GuiMaterialXImageMapDraws_tests_run
+                mtlx-image-map-draws.py
+                --timeout 240)

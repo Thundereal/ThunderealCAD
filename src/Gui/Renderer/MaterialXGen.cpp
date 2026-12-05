@@ -77,6 +77,7 @@ GeneratedMaterial generate(const std::string &, const std::string &, const std::
 #include "MaterialXSupportP.h"
 
 #include <map>
+#include <mutex>
 #include <set>
 #include <vector>
 
@@ -618,6 +619,20 @@ private:
     }
 };
 
+/// What the HLSL rewrite left as GLSL wrote it, said once a session per
+/// line: if the Direct3D compile then fails, the log has already named
+/// the construct.
+void reportUnsureOnce(const std::vector<std::string> &unsure)
+{
+    static std::mutex lock;
+    static std::set<std::string> said;
+    std::lock_guard<std::mutex> guard(lock);
+    for (const std::string &u : unsure) {
+        if (said.insert(u).second)
+            Base::Console().Warning("MaterialX for HLSL: %s\n", u.c_str());
+    }
+}
+
 }  // namespace
 
 GeneratedMaterial generate(const std::string &xml, const std::string &sourcePath,
@@ -716,10 +731,21 @@ GeneratedMaterial generate(const std::string &xml, const std::string &sourcePath
                     "the raster path folded the declared input '" + input.name
                     + "' into the shader; it takes no parameter here");
         }
-        out.source = shader->getSourceCode(mx::Stage::PIXEL);
-        out.valid = !out.source.empty();
-        if (!out.valid)
+        const std::string glsl = shader->getSourceCode(mx::Stage::PIXEL);
+        out.valid = !glsl.empty();
+        if (!out.valid) {
             out.error = "the generated shader is empty";
+        }
+        else {
+            // GLSL is what was generated; Direct3D, the Windows default,
+            // compiles none of the library's matrix products, one-
+            // argument vector constructors or atan(y, x) -- every
+            // MaterialX surface drew as the stock one there -- and
+            // glslang's HLSL front end (SPIR-V, Metal) no atan(y, x).
+            const BackendTexts texts = backendTexts(glsl);
+            reportUnsureOnce(texts.unsure);
+            out.source = forEveryBackend(texts);
+        }
     }
     catch (const std::exception &e) {
         out.valid = false;

@@ -43,7 +43,11 @@
 # include <windows.h>
 #endif
 
+#include <QAction>
+#include <QActionEvent>
 #include <QDockWidget>
+#include <QMenu>
+#include <QToolButton>
 #include <QLocalServer>
 #include <QLocalSocket>
 
@@ -87,6 +91,43 @@
 using namespace Gui;
 
 namespace {
+/// A tool button whose own action changes is to keep one connection to it,
+/// not one more for every change. Qt 6.11.2's QToolButton::actionEvent
+/// answers ActionChanged with setDefaultAction() of the same action, which
+/// skips the disconnect (the action did not change) but connects
+/// QAction::changed to QToolButtonPrivate::onDefaultActionChanged once more,
+/// not as a unique connection (QTBUG-147826, fixed upstream in qtbase
+/// 4b30fc623b, 2026-07-29). Every enable/disable flip MainWindow's
+/// _updateActions makes thus added one connection per button that shows the
+/// action, for the whole session: measured on 6.11.2, a box selected and
+/// cleared 1000 times left Std_Copy's changed() with 1006 receivers (6 at
+/// start), and one flip of an action with 10000 of them cost 202 us against
+/// 1 us -- about 20 ns per stale connection, paid on every later change.
+///
+/// So the connection goes first and Qt makes the one again. Only where Qt
+/// does make it: the button's default action is the changed one and neither
+/// it nor the button has a menu (QToolButtonPrivate::hasMenu(), read through
+/// the public calls). Qt also skips it when the popup mode was set by hand,
+/// a flag it keeps private; the slot then does nothing (it only sets that
+/// mode, and only when not set by hand), so dropping it there loses nothing.
+/// Qt's slot is private and cannot be named, so EVERY connection from the
+/// action's changed() to the button goes: a connection of our own from an
+/// action's changed() to a tool button that shows it takes another context
+/// object (OverlayTabWidget::createTitleButton's).
+/// On a Qt that carries the fix this is a disconnect and a connect per change.
+/// Remove when the env's Qt carries the fix.
+void keepOneDefaultActionConnection(QObject *receiver, QEvent *event)
+{
+    auto button = qobject_cast<QToolButton*>(receiver);
+    if (!button)
+        return;
+    QAction *action = static_cast<QActionEvent*>(event)->action();
+    if (!action || button->defaultAction() != action || action->menu() || button->menu()
+            || button->actions().size() > 1)
+        return;
+    QObject::disconnect(action, &QAction::changed, button, nullptr);
+}
+
 /// The view provider in edit an event to \a obj works on: that of the
 /// edit's dialog it is part of, else that of the editing 3D view it is in
 /// -- an editor laid over the view -- or of the view of its own an edit
@@ -635,6 +676,9 @@ bool GUIApplication::dispatchEvent(QObject * receiver, QEvent * event)
     if (event->type() == Spaceball::ButtonEvent::ButtonEventType ||
         event->type() == Spaceball::MotionEvent::MotionEventType)
         return processSpaceballEvent(receiver, event);
+    // One integer compare for every other event
+    if (event->type() == QEvent::ActionChanged)
+        keepOneDefaultActionConnection(receiver, event);
     // A task panel in its view, used while another view is the active
     // one, is handled as its own view (docs/TaskPanelPerView.md sec 12.5).
     // One test of a counter while no view hosts a panel.

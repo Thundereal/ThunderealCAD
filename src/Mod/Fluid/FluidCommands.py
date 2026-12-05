@@ -2531,7 +2531,7 @@ class DownloadOpenFoam(QtWidgets.QDialog):
         Request = QtNetwork.QNetworkRequest
         request = Request(QtCore.QUrl(FluidOpenFoam.WINDOWS_INSTALLER))
         # Qt names no client of its own; SourceForge refuses a request without one
-        request.setHeader(Request.KnownHeaders.UserAgentHeader, FluidOpenFoam.clientName())
+        request.setHeader(Request.KnownHeaders.UserAgentHeader, FluidOpenFoam.WINDOWS_AGENT)
         request.setAttribute(
             Request.Attribute.RedirectPolicyAttribute,
             Request.RedirectPolicy.UserVerifiedRedirectPolicy,

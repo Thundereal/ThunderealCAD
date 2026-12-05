@@ -34,6 +34,11 @@ WINDOWS_INSTALLER_SIZE = 203083004
 WINDOWS_INSTALLER_SHA256 = "020321d58b42e1d2ad0b616cdde17f92503608edd902388fb8c73e94e9cb1e25"
 # where the download may be sent: these hosts and their own subdomains
 WINDOWS_HOSTS = ("dl.openfoam.com", "sourceforge.net")
+# What the download says it is. Qt sends no User-Agent and SourceForge
+# refuses a request without one (HTTP 403, measured 2026-12-05); curl's
+# default agent was let through the whole chain. One fixed, generic
+# curl-style string: it names neither this program nor its version.
+WINDOWS_AGENT = "curl/8.5.0"
 MICROMAMBA = (
     "https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-{}"
 )
@@ -68,12 +73,6 @@ def hostAllowed(url):
     return parts.scheme == "https" and any(
         host == h or host.endswith("." + h) for h in WINDOWS_HOSTS
     )
-
-
-def clientName():
-    """What the download says it is: the program and its version."""
-    version = App.Version()
-    return "{}/{}.{}".format(App.ConfigGet("ExeName") or "FreeCAD", version[0], version[1])
 
 
 def checkInstaller(path):

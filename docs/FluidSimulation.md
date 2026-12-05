@@ -5594,7 +5594,7 @@ Tests: `OpenFoamCase.filesOfASteadyFlow` (the launcher, mpiexec -n 4);
 macOS, the platform faked; the dialog's words),
 `test_installer_hosts`, `test_installer_checked_before_it_runs`,
 `test_installer_runs_as_itself`, `test_installer_watched_until_it_closes`,
-`test_installer_kept_until_found`, `test_download_names_the_program`.
+`test_installer_kept_until_found`, `test_download_agent_is_curl_style`.
 None of them fetches or starts anything. Before: 4 of 11 pass (the seven
 new error); after: 11 of 11.
 
@@ -5602,8 +5602,11 @@ The dialog itself was driven on Linux under Xvfb with Windows faked
 (2026-12-05; a scratch profile, `sleep 3` in place of the installer):
 - The first fetch stopped at sourceforge.net with HTTP 403: Qt 6 sends no
   User-Agent, and SourceForge refuses a request without one (curl, which
-  names itself, was let through). The download now names the program and
-  its version (`clientName()`, e.g. Thundereal/2026.10).
+  names itself, was let through). The download now sends one fixed,
+  generic curl-style agent, `WINDOWS_AGENT` = curl/8.5.0 -- curl's default
+  here, the agent measured through the whole chain; the user's choice
+  (2026-12-05) over the program's name and version, which the first
+  version sent. No other agent string was tried.
 - Then: five redirects, all to allowed hosts (sourceforge.net three
   times, downloads.sourceforge.net, twds.dl.sourceforge.net), 203083004
   bytes in 16 s, size and sum matched, the stand-in started, its end seen,

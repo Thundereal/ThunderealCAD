@@ -48,6 +48,21 @@ reason (e.g. code that must run before any parameter system exists).
 Existing env gates (`FC_BGFX_DEBUG_READBACK`, `FC_BGFX_DEBUG_DUMP_FRAME`) are
 grandfathered and get absorbed by section 4.
 
+`FC_BGFX_D3D11_TRIM` (2026-12-05) is an env gate on purpose, and not a
+render-debug switch: it turns a driver workaround off, not a picture. On
+the D3D11 backend, the renderer calls `IDXGIDevice3::Trim()` after a view's
+targets are destroyed (a view released or sent to the background, a resize
+once it settles), because NVIDIA's driver keeps the memory of the render
+targets a never-presenting device frees (+6.24 MiB of dedicated GPU memory
+a 3D view opened and closed, driver 610.88, RTX 5060). `0` turns the Trim
+off, to see the growth it removes; `report` prints what each Trim cost (the
+frame before it and the call, in ms). It is read on every call, so one
+process can compare both: `tests/gui/d3d11-trim-after-view-release.py`
+runs a control phase at `0` and then a trimmed phase. The measurements and
+the paths that free view-sized targets without a Trim of their own are in
+the comment at `BGFXRendererLibP::trimDriverMemory` (BGFXRenderer.cpp).
+There is no D3D11 in the WASM tier and the switch does nothing there.
+
 ---
 
 > **2026-08-14 revision: the fixed debug switches are GLOBAL parameters

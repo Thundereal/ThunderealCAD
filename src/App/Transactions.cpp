@@ -103,11 +103,21 @@ TYPESYSTEM_SOURCE(App::Transaction, Base::Persistence)
 //**************************************************************************
 // Construction/Destruction
 
+namespace {
+std::atomic<long> _LiveTransactions {0};
+}
+
+long Transaction::liveCount()
+{
+    return _LiveTransactions.load();
+}
+
 Transaction::Transaction(int id)
 {
     if(!id) id = getNewID();
     transID = id;
     Author = ActorScope::current();
+    ++_LiveTransactions;
 }
 
 /**
@@ -116,6 +126,7 @@ Transaction::Transaction(int id)
  */
 Transaction::~Transaction()
 {
+    --_LiveTransactions;
     auto &index = _Objects.get<0>();
     for (const auto & It : index) {
         if (It.second->status == TransactionObject::New) {

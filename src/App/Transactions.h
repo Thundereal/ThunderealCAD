@@ -108,6 +108,13 @@ public:
     /// Construction
     ~Transaction() override;
 
+    /** How many transactions exist in the process right now: made and not
+     * yet destroyed. A test and diagnostics aid -- a transaction that is
+     * neither on a document's undo or redo stack nor open is a leak, and
+     * this is how a test counts them (docs/TransactionLogJournal.md).
+     */
+    static long liveCount();
+
     /// apply the content to the document
     void apply(Document &Doc,bool forward);
 

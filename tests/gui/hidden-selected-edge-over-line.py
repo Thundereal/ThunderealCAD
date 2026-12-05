@@ -21,6 +21,7 @@ default) and a dash pattern:
   - a dash pattern: its dashes are drawn over the line, between them the
     line shows (both seen along it).
 """
+import json
 import os
 import traceback
 
@@ -66,6 +67,10 @@ def dump(name):
     try:
         view().saveRenderDump(path, metadata=False)
     except RuntimeError:
+        # The engine's claims have no other picture: a frame of the
+        # render cache's own, claimed as the engine's, would be a false green
+        if not legacy_asked():
+            raise
         # no render engine ("Legacy"): the GL widget's own frame buffer
         gl = [c for c in view().graphicsView().findChildren(QtWidgets.QWidget)
               if c.inherits("QOpenGLWidget")]
@@ -74,6 +79,52 @@ def dump(name):
         pump(0.3)
         gl[0].grab().save(path)
     return QtGui.QImage(path).convertToFormat(QtGui.QImage.Format_RGB32)
+
+def renderer_line():
+    """The renderer's own word for falling back, when it said one"""
+    report = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+    for line in (report.toPlainText() if report else "").splitlines():
+        if "drawing through the render cache instead" in line or "below the 3.1" in line:
+            return line.strip()
+    return ""
+
+
+def engine_drawing():
+    """(True, backend) when a frame of the render engine arrives (a dump that
+    waits on nothing gives up after 5 s without one) and its sidecar names a
+    bgfx backend; else (False, why): a GL context below 3.1 or a Mac's legacy
+    2.1 one, where the render cache draws instead, or the type is Legacy"""
+    path = os.path.join(OUT, "engine.png")
+    try:
+        view().saveRenderDump(path, wait=False)
+        with open(path + ".json", encoding="utf-8") as f:
+            backend = json.load(f).get("backend") or ""
+    except (RuntimeError, OSError, ValueError) as e:
+        return False, renderer_line() or "no frame of it: %s" % e
+    if not backend.startswith("bgfx"):
+        return False, renderer_line() or "the backend drawing is %r" % backend
+    return True, backend
+
+
+def legacy_asked():
+    """Whether the render type asked for is Legacy (the render cache's own GL)"""
+    kind = os.environ.get("GT_RENDER_TYPE") or ""
+    return kind == "Legacy"
+
+
+def engine_gate():
+    """These claims are the engine's (and Legacy's, by GT_RENDER_TYPE): where
+    the engine does not draw, the render cache's cells would be read as its"""
+    if legacy_asked():
+        note("INFO the render type asked for is Legacy: the render cache's own frames")
+        return
+    drawing, why = engine_drawing()
+    if not drawing:
+        note("SKIP the render engine is not drawing here: %s" % why)
+        STEPS[:] = []
+        return
+    note("INFO the engine draws: %s" % why)
+
 
 
 def colour(key, default):
@@ -201,5 +252,5 @@ def advance():
 kind = os.environ.get("GT_RENDER_TYPE")
 if kind:
     RENDER.SetString("Type", kind)
-STEPS[:] = [start, select_and_look(0), select_and_look(0xF0F0)]
+STEPS[:] = [start, engine_gate, select_and_look(0), select_and_look(0xF0F0)]
 QtCore.QTimer.singleShot(3000, advance)

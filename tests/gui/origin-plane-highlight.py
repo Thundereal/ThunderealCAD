@@ -29,6 +29,7 @@ Claims:
     drawn through what is in front lay over the coloured line, the colour
     only between the dashes (the reporter: "yes fix the bgfx").
 """
+import json
 import os
 import time
 import traceback
@@ -113,6 +114,9 @@ def presel():
 def dump(name):
     path = os.path.join(OUT, name + ".png")
     try:
+        if STATE.get("engine") is False:
+            # known not to draw: a dump would wait 5 s for a frame first
+            raise RuntimeError("the engine is not drawing here")
         view().saveRenderDump(path, metadata=False)
     except RuntimeError:
         # no render engine (Render/Type Legacy): the GL view's own frame
@@ -135,6 +139,52 @@ def dump(name):
         w = w.viewport() if hasattr(w, "viewport") else w
         w.grab().save(path)
     return QtGui.QImage(path).convertToFormat(QtGui.QImage.Format_RGB32)
+
+def renderer_line():
+    """The renderer's own word for falling back, when it said one"""
+    report = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+    for line in (report.toPlainText() if report else "").splitlines():
+        if "drawing through the render cache instead" in line or "below the 3.1" in line:
+            return line.strip()
+    return ""
+
+
+def engine_drawing():
+    """(True, backend) when a frame of the render engine arrives (a dump that
+    waits on nothing gives up after 5 s without one) and its sidecar names a
+    bgfx backend; else (False, why): a GL context below 3.1 or a Mac's legacy
+    2.1 one, where the render cache draws instead, or the type is Legacy"""
+    path = os.path.join(OUT, "engine.png")
+    try:
+        view().saveRenderDump(path, wait=False)
+        with open(path + ".json", encoding="utf-8") as f:
+            backend = json.load(f).get("backend") or ""
+    except (RuntimeError, OSError, ValueError) as e:
+        return False, renderer_line() or "no frame of it: %s" % e
+    if not backend.startswith("bgfx"):
+        return False, renderer_line() or "the backend drawing is %r" % backend
+    return True, backend
+
+
+def legacy_asked():
+    """Whether the render type asked for is Legacy (the render cache's own GL)"""
+    kind = os.environ.get("GT_RENDER_TYPE") or ""
+    return kind == "Legacy"
+
+
+def which_drawing():
+    """Says whose frames the pictures are: the render engine's, or the render
+    cache's own where the engine does not draw (a GL context below 3.1, a
+    Mac's legacy 2.1 one) or Legacy is asked for. The picks and the highlight
+    colours stand on either; the axis's colour along its length clear of the
+    plane's edge is the bgfx backend's fix, claimed only on its frames."""
+    drawing, why = engine_drawing()
+    STATE["engine"] = drawing
+    if drawing:
+        note("INFO the frames are the engine's (%s)" % why)
+    else:
+        note("INFO the engine is not drawing here (%s); the frames are Coin's" % why)
+
 
 
 def colour(key, default):
@@ -428,8 +478,12 @@ def axis():
     hl = colour("HighlightColor", 0xE1E114FF)
     img = dump("5-axis-preselected")
     lit, n = along(img, hl)
-    check("the X axis preselected is in the preselection colour along its length",
-          n > 0 and lit >= 0.9 * n, "%d of %d columns" % (lit, n))
+    if STATE.get("engine") is False:
+        note("SKIP the X axis preselected is in the preselection colour along its length "
+             "(the bgfx backend's fix): the engine is not drawing here")
+    else:
+        check("the X axis preselected is in the preselection colour along its length",
+              n > 0 and lit >= 0.9 * n, "%d of %d columns" % (lit, n))
     lit, n = along(img, hl, under)
     check("... and where the XZ plane's edge lies on it: the highlight on top",
           n > 0 and lit >= 0.9 * n, "%d of %d columns" % (lit, n))
@@ -443,8 +497,12 @@ def axis():
     sc = colour("SelectionColor", 0x1CAD1CFF)
     img = dump("6-axis-selected")
     lit, n = along(img, sc)
-    check("the X axis selected is in the selection colour along its length",
-          n > 0 and lit >= 0.9 * n, "%d of %d columns" % (lit, n))
+    if STATE.get("engine") is False:
+        note("SKIP the X axis selected is in the selection colour along its length "
+             "(the bgfx backend's fix): the engine is not drawing here")
+    else:
+        check("the X axis selected is in the selection colour along its length",
+              n > 0 and lit >= 0.9 * n, "%d of %d columns" % (lit, n))
     lit, n = along(img, sc, under)
     check("... and where the XZ plane's edge lies on it: the selection on top",
           n > 0 and lit >= 0.9 * n, "%d of %d columns" % (lit, n))
@@ -506,5 +564,5 @@ def advance():
     QtCore.QTimer.singleShot(1500, advance)
 
 
-STEPS[:] = [start, find_plane, hover_edge, across, click, axis, box_face]
+STEPS[:] = [start, which_drawing, find_plane, hover_edge, across, click, axis, box_face]
 QtCore.QTimer.singleShot(3000, advance)

@@ -28,6 +28,10 @@ fail-before: the dialog is destroyed inside the menu's loop before the loop
 level is read, and the run ends with no DONE.
 
 Claims, on a session with no document, a marker setting written first:
+  - the Reset menu opens at the Reset button, below it, with the pointer
+    far away: it used to open at the pointer, which a key, an accessibility
+    client or a script leaves anywhere -- on the Mac mini one pixel below the
+    screen, where Cocoa gave the menu no height and never showed it;
   - "Reset all" and No in its question: the dialog stays open and the marker
     is still there;
   - "Reset page": the dialog stays open and the page shown is a new one;
@@ -46,7 +50,7 @@ import traceback
 import FreeCAD
 import FreeCADGui
 import shiboken6
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 from PySide6.QtTest import QTest
 
 OUT = os.environ["GT_OUT"]
@@ -183,6 +187,32 @@ def choose(entry, answer=None):
     button.click()
 
 
+def menu_at_button():
+    """The Reset menu opens at the Reset button, wherever the pointer is"""
+    STEP[0] += 1
+    dlg = dialog()
+    button = dlg.findChild(QtWidgets.QPushButton, "buttonReset")
+    screen = QtGui.QGuiApplication.primaryScreen().geometry()
+    QtGui.QCursor.setPos(screen.right() - 5, screen.top() + 5)
+    want = button.mapToGlobal(QtCore.QPoint(0, button.height()))
+
+    def look():
+        menu = on_screen(QtWidgets.QMenu)
+        if menu is None:
+            note("FAIL the Reset button opened its menu")
+            return
+        got = menu.geometry().topLeft()
+        check("the Reset menu opens at the Reset button, not at the pointer",
+              abs(got.x() - want.x()) <= 8 and abs(got.y() - want.y()) <= 8,
+              "menu at %s, the button's foot at %s, the pointer at %s"
+              % (got.toTuple(), want.toTuple(), QtGui.QCursor.pos().toTuple()))
+        menu.close()
+
+    QtCore.QTimer.singleShot(500, look)
+    deadline(5000, "the step's deadline")
+    button.click()
+
+
 def open_dialog():
     assert FreeCAD.getUserConfigDir().startswith(os.environ["FREECAD_USER_HOME"])
     FreeCAD.ParamGet(MARK).SetString("Mark", "kept")
@@ -290,6 +320,7 @@ def advance():
 
 
 STEPS.append((3000, open_dialog))
+STEPS.append((500, menu_at_button))
 STEPS.append((500, reset_all_no))
 STEPS.append((500, reset_page))
 STEPS.append((500, reset_page_by_trigger))

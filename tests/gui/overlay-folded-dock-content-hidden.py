@@ -474,12 +474,16 @@ def yielding():
 
 def across_the_threshold():
     """Small steps of the window's width down across where the members stop
-    fitting and back up: the yield switches once each way, not back and forth"""
+    fitting and back up. The members' minimums are read at each step, as the
+    overlay reads them (a content's minimum can move: the Transaction log's
+    594 to 685 from run to run on Windows), and the yield must be on exactly
+    while the splitter is narrower than they need -- so it switches once at
+    each crossing and never back and forth"""
     sp = overlay_splitter("OverlayBottom")
-    need = fit_state("OverlayBottom")[0]
     resize_window(START["window"][0], 700)
     wait_settled()
-    edge = START["window"][0] - sp.width()
+    need, room, _ = fit_state("OverlayBottom")
+    edge = mw().width() - sp.width()
     threshold = need + edge
     states = []
     for width in (threshold + 9, threshold + 3, threshold + 1, threshold - 1, threshold - 3,
@@ -487,13 +491,58 @@ def across_the_threshold():
                   threshold + 9):
         resize_window(width, 700)
         wait_settled(4.0)
-        states.append((width, sp.width(), yielding()))
-    note("INFO across the threshold (window %d): %s" % (threshold, states))
-    switches = sum(1 for a, b in zip(states, states[1:]) if a[2] != b[2])
-    check("across the threshold, the members' minimums switch once each way", switches == 2,
-          (switches, states))
-    check("... yielding exactly while the splitter is narrower than they need",
-          all(s[2] == (s[1] < need) for s in states), (need, states))
+        need, room, fits = fit_state("OverlayBottom")
+        states.append((width, room, need, yielding()))
+    note("INFO across the threshold (window %d): (window, room, need, yielding) %s"
+         % (threshold, states))
+    wrong = [s for s in states if s[3] != (s[1] < s[2])]
+    check("across the threshold: yielding exactly while the splitter is narrower than "
+          "the members need, read at each step", wrong == [], (wrong, states))
+    crossings = sum(1 for a, b in zip(states, states[1:]) if (a[1] < a[2]) != (b[1] < b[2]))
+    switches = sum(1 for a, b in zip(states, states[1:]) if a[3] != b[3])
+    check("... switching once at each crossing, not back and forth",
+          switches == crossings and crossings >= 2, (switches, crossings))
+
+
+def moving_minimum():
+    """A member's content whose minimum grows past the room while the window
+    stays as it is -- its rows, its fonts -- is followed: the members yield,
+    and when it shrinks back they have their minimums again"""
+    resize_window(*START["window"])
+    wait_settled()
+    sp = overlay_splitter("OverlayBottom")
+    content = dock().widget()
+    need, room, fits = fit_state("OverlayBottom")
+    if not fits:
+        note("INFO a moving minimum: the window does not hold the members to begin with "
+             "(%d of %d); not measured" % (need, room))
+        return
+    old = content.minimumWidth()
+    # Windows' range of the Transaction log's minimum (594 to 685, from run to
+    # run, g1pro): each is held where it fits -- the fresh read decides, not
+    # a value pinned when it last yielded
+    for value in (594, 685):
+        content.setMinimumWidth(value)
+        wait_settled()
+        n, r, f = fit_state("OverlayBottom")
+        check("the content's minimum at %d: %s, as %d of %d says"
+              % (value, "held whole" if f else "yielding", n, r),
+              yielding() == (not f), (n, r, yielding()))
+    content.setMinimumWidth(old)
+    wait_settled()
+    need, room, fits = fit_state("OverlayBottom")
+    grown = own_minimum(dock())[0] + (room - need) + 40
+    content.setMinimumWidth(grown)
+    ok, took = wait_settled()
+    need2, room2, fits2 = fit_state("OverlayBottom")
+    check("a content's minimum grown past the room, the window as it was: the members yield",
+          not fits2 and yielding() and members_in_slots("OverlayBottom") == [],
+          (need2, room2, yielding(), members_in_slots("OverlayBottom")))
+    content.setMinimumWidth(old)
+    ok, took = wait_settled()
+    need3, room3, fits3 = fit_state("OverlayBottom")
+    check("... shrunk back: the members have their own minimums again",
+          fits3 and not yielding(), (need3, room3, yielding()))
 
 
 def widen():
@@ -585,6 +634,7 @@ def advance():
 STEPS[:] = [start, at_start, close_by_action, after_close_by_action, reopen_by_action,
             after_reopen_by_action, by_panels, after_close_by_panels, by_panels,
             after_reopen_by_panels, fold_by_splitter, after_fold_by_splitter, unfold_by_splitter,
-            after_unfold_by_splitter, narrow, after_narrow, across_the_threshold, widen,
+            after_unfold_by_splitter, narrow, after_narrow, across_the_threshold, moving_minimum,
+            widen,
             after_widen, short, after_short, not_overlaid, control, after_control]
 QtCore.QTimer.singleShot(3000, advance)

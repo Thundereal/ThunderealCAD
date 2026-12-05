@@ -174,9 +174,19 @@ int runShell(const std::string& command,
             *output += process.readAll().toStdString();
         }
         if (stop && stop()) {
-            QProcess::execute(QStringLiteral("taskkill"),
-                              QStringList() << QStringLiteral("/T") << QStringLiteral("/F")
-                                            << QStringLiteral("/PID") << QString::number(pid));
+            // taskkill says "SUCCESS: The process with PID ... has been
+            // terminated." per process; QProcess::execute() forwarded that
+            // to the program's own output (seen on Windows, 2026-12-06), so
+            // it goes nowhere. No console window opens for it in the GUI:
+            // Qt starts a console program with CREATE_NO_WINDOW when the
+            // caller has no console (qprocess_win.cpp, Qt 6.11).
+            QProcess killer;
+            killer.setStandardOutputFile(QProcess::nullDevice());
+            killer.setStandardErrorFile(QProcess::nullDevice());
+            killer.start(QStringLiteral("taskkill"),
+                         QStringList() << QStringLiteral("/T") << QStringLiteral("/F")
+                                       << QStringLiteral("/PID") << QString::number(pid));
+            killer.waitForFinished(10000);
             process.waitForFinished(5000);
             return -7;
         }

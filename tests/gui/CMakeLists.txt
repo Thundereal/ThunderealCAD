@@ -81,12 +81,37 @@ fc_add_gui_test(GuiServeSelectionEcho_tests_run serve-selection-echo.py
 fc_add_gui_test(GuiSandboxConsoleServe_tests_run sandbox-console-serve.py
                 --timeout 180)
 
+# A real browser boots the sandbox guest from the FreeCAD serving it.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiSandboxConsoleBrowser_tests_run
+                sandbox-console-browser.py
+                --timeout 600)
+
+# The Python console panel, used in a real browser page against the served
+# document.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiSandboxConsolePanelBrowser_tests_run
+                sandbox-console-panel-browser.py
+                --timeout 600)
+
+# The Python console in the real viewer page rides the viewer's own connection.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiSandboxConsoleViewerBrowser_tests_run
+                sandbox-console-viewer-browser.py
+                --timeout 600)
+
 # A guest in a viewer's page reaches the served document over the socket
 # (docs/Sandbox.md 7.20, C2): bridge frames through the per-connection
 # endpoint, under the document's principal, with no browser -- the browser
 # leg (sandbox-bridge-browser.py) is not registered, for the reason above.
 fc_add_gui_test(GuiSandboxBridgeServe_tests_run sandbox-bridge-serve.py
                 --timeout 180)
+
+# A guest in a real browser page reads and writes the served document.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiSandboxBridgeBrowser_tests_run
+                sandbox-bridge-browser.py
+                --timeout 600)
 
 # A desktop selection still reaches the panels that observe it
 # (docs/ThinClient.md sec 8.4). Gui::Selection() resolves to the current
@@ -327,6 +352,12 @@ fc_add_gui_test(GuiServeExternalPick_tests_run serve-external-pick.py
 fc_add_gui_test(GuiServeOnViewParams_tests_run serve-onview-params.py
                 --timeout 200)
 
+# A real browser draws a sketch tool's on-view parameters and types in one.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServeOnviewBrowser_tests_run
+                serve-onview-browser.py
+                --timeout 600)
+
 # A pattern's on-view spacing labels over the wire (upstream 6fa9125919 on
 # the fork's label): a click replayed through the scene opens the label's
 # box, key frames type into it, and Enter sets the pattern.
@@ -382,6 +413,12 @@ fc_add_gui_test(GuiDragKeepsTheView_tests_run drag-keeps-the-view.py
 # setback corner (202 (a), not reproduced on a box corner).
 fc_add_gui_test(GuiFilletGroupsAndPreviewMenu_tests_run fillet-groups-and-preview-menu.py
                 --timeout 200)
+
+# Fillet edges in groups: joined from the arrow's menu, mirrored, lit together.
+fc_add_gui_test(GuiFilletGroupsInView_tests_run
+                fillet-groups-in-view.py
+                --timeout 180)
+
 fc_add_gui_test(GuiFilletCornerVertexPick_tests_run fillet-corner-vertex-pick.py
                 --timeout 200)
 
@@ -482,6 +519,56 @@ fc_add_gui_test(GuiTreeRevealObjectPath_tests_run tree-reveal-object-path.py
 # apart -- a fillet's edge groups, PartDesign's tag colours, the shapes'.
 fc_add_gui_test(GuiFilletGroupColorsApart_tests_run fillet-group-colors-apart.py
                 --timeout 200)
+
+# A fillet's edges each have an arrow in the view, with a menu for the edge's
+# mode.
+fc_add_gui_test(GuiFilletEdgeHandlesInView_tests_run
+                fillet-edge-handles-in-view.py
+                --timeout 180)
+
+# A red cross where a failed fillet edge's handle would be (entry 180).
+fc_add_gui_test(GuiFilletFailedEdgeCross_tests_run
+                fillet-failed-edge-cross.py
+                --timeout 180)
+
+# A fillet's handles under the mouse: a click and a right click on an arrow.
+fc_add_gui_test(GuiFilletHandleClickInView_tests_run
+                fillet-handle-click-in-view.py
+                --timeout 180)
+
+# Hovering an edge item of a fillet's task panel outlines that edge's fillet
+# face.
+fc_add_gui_test(GuiFilletHoverOutlinesFace_tests_run
+                fillet-hover-outlines-face.py
+                --timeout 180)
+
+# A fillet keeps the fillets it can make; a failed edge's faces stay, red.
+fc_add_gui_test(GuiFilletPartialInView_tests_run
+                fillet-partial-in-view.py
+                --timeout 180)
+
+# A point inside a fillet edge has a knob along the edge, and its place is
+# typed in the view.
+fc_add_gui_test(GuiFilletPointPositionInView_tests_run
+                fillet-point-position-in-view.py
+                --timeout 180)
+
+# A click on a fillet's edit preview selects the row of the edge it was made
+# on.
+fc_add_gui_test(GuiFilletPreviewPickSyncsList_tests_run
+                fillet-preview-pick-syncs-list.py
+                --timeout 180)
+
+# A fillet's default radius is shown beside its active arrow and typed there.
+fc_add_gui_test(GuiFilletRadiusTypedInView_tests_run
+                fillet-radius-typed-in-view.py
+                --timeout 180)
+
+# Every operation in the fillet's edit an undo step of its own.
+fc_add_gui_test(GuiFilletUndoStepsInView_tests_run
+                fillet-undo-steps-in-view.py
+                --timeout 180)
+
 fc_add_gui_test(GuiAutoColorsSpread_tests_run auto-colors-spread.py
                 --timeout 200)
 
@@ -593,10 +680,28 @@ fc_add_gui_test(GuiPMIBodyWithoutSolidBody_tests_run pmi-body-without-solid-body
 fc_add_gui_test(GuiToolBarTitleBarMenusAndDrags_tests_run toolbar-title-bar-menus-and-drags.py
                 --timeout 300)
 
+# A tool bar's menu buttons have their mark in a strip beside the icon, each of
+# them.
+fc_add_gui_test(GuiToolbarMenuButtons_tests_run
+                toolbar-menu-buttons.py
+                --timeout 180)
+
 # Entry 215: every change in a chamfer's panel an undo step of its own, as
 # the fillet's (entry 136); Cancel takes the edit back.
 fc_add_gui_test(GuiChamferUndoSteps_tests_run chamfer-undo-steps.py
                 --timeout 200)
+
+# A chamfer whose first face on record is lost is cured by the user's OK, and
+# by nothing less.
+fc_add_gui_test(GuiChamferLostFirstFaceRetaken_tests_run
+                chamfer-lost-first-face-retaken.py
+                --timeout 180)
+
+# A chamfer's values shown and typed in the view, its edges' modes from the
+# menu.
+fc_add_gui_test(GuiChamferValuesInView_tests_run
+                chamfer-values-in-view.py
+                --timeout 180)
 
 # Entries 221, 224: a TechDraw page view shows the spreadsheet's thin
 # overlaid scroll bars (General/HidePageScrollBars, off by default, hides
@@ -619,6 +724,12 @@ fc_add_gui_test(GuiOverlayDockAutoScrollBars_tests_run overlay-dock-auto-scroll-
 # typed into an existing group takes that group's colour.
 fc_add_gui_test(GuiDressUpGroupColorsKept_tests_run dressup-group-colors-kept.py
                 --timeout 200)
+
+# With a missing reference's row selected, a pick of an unused base edge takes
+# its place.
+fc_add_gui_test(GuiDressupReplaceMissingEdge_tests_run
+                dressup-replace-missing-edge.py
+                --timeout 180)
 
 # Entry 228: each fine undo step of a fillet's or chamfer's panel is named
 # for what it did.
@@ -787,9 +898,50 @@ fc_add_gui_test(GuiServePanelTwoUsersBrowser_tests_run serve-panel-two-users-bro
 fc_add_gui_test(GuiServeUndoBrowser_tests_run serve-undo-browser.py
                 --timeout 600)
 
+# A browser plays a served document's Animation by itself.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServeAnimationBrowser_tests_run
+                serve-animation-browser.py
+                --timeout 600)
+
+# A browser plays by itself an Animation that rebuilds a shape and hides one.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServeAnimationSequenceBrowser_tests_run
+                serve-animation-sequence-browser.py
+                --timeout 600)
+
+# A real browser enters a server-side edit mode, works in it, and leaves.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServeEditBrowser_tests_run
+                serve-edit-browser.py
+                --timeout 600)
+
+# The surface analysis matcaps in a browser (docs/Surface.md sec 7, U4).
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServeMatcapBrowser_tests_run
+                serve-matcap-browser.py
+                --timeout 600)
+
+# One real browser paints another's selection, and stops when it leaves.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServePeerSelectionBrowser_tests_run
+                serve-peer-selection-browser.py
+                --timeout 600)
+
+# A real browser draws the desktop's tool bars and runs a sketch tool from one.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServeToolbarBrowser_tests_run
+                serve-toolbar-browser.py
+                --timeout 600)
+
 # A view in a tab closed of itself, not through its tab: the tab goes with
 # it, and nothing reads the view that is gone (a segmentation fault).
 fc_add_gui_test(GuiViewCloseDirect_tests_run view-close-direct.py --timeout 180)
+
+# A closed view does not stay the active view with no document.
+fc_add_gui_test(GuiViewCloseActiveDetached_tests_run
+                view-close-active-detached.py
+                --timeout 180)
 
 # Two sketches in edit in one document, one per view (entry 232, the
 # Sketcher round): Cancel of one takes back its own steps only.
@@ -800,6 +952,12 @@ fc_add_gui_test(GuiSketchEditTwoViews_tests_run sketch-edit-two-views.py
 # round): Cancel of one takes back its own steps only.
 fc_add_gui_test(GuiTdEditTwoPages_tests_run td-edit-two-pages.py
                 --timeout 300)
+
+# A TechDraw view in a recompute made by a worker (docs/WorkerProcess.md sec
+# 39).
+fc_add_gui_test(GuiTdRecomputeByWorker_tests_run
+                td-recompute-by-worker.py
+                --timeout 180)
 
 # A linked pair changed in one step undoes together however the step was
 # opened, and a step is listed in the document of the view its input went
@@ -844,6 +1002,18 @@ fc_add_gui_test(GuiServeTempoVis_tests_run serve-tempovis.py
 fc_add_gui_test(GuiPdEditShownPerView_tests_run pd-edit-shown-per-view.py
                 --timeout 300)
 
+# The edit's menu and its button (entries 171 and 173).
+fc_add_gui_test(GuiPdEditMenuInView_tests_run
+                pd-edit-menu-in-view.py
+                --timeout 180)
+
+# The origin a PartDesign box's edit shows is highlighted under the pointer
+# whether or not the Origin group is visible (docs/HandsOnQueue.md entry 239,
+# the reporter 2026-10-28:
+fc_add_gui_test(GuiPdEditOriginHighlight_tests_run
+                pd-edit-origin-highlight.py
+                --timeout 180)
+
 # The origin a PartDesign panel shows for picking (Revolution's axes, a
 # primitive's planes) is an entry of the edit's views, on the body being
 # edited: no Visibility is written, and a Link to the body shows none.
@@ -855,6 +1025,11 @@ fc_add_gui_test(GuiPdOriginInEdit_tests_run pd-origin-in-edit.py
 # part then threw out of its view provider's constructor.
 fc_add_gui_test(GuiTechDrawLineStandardOutOfRange_tests_run
                 techdraw-line-standard-out-of-range.py --timeout 180)
+
+# The TechDraw annotation preference page and its line style boxes.
+fc_add_gui_test(GuiTechdrawLineStylePrefs_tests_run
+                techdraw-line-style-prefs.py
+                --timeout 180)
 
 # A TechDraw page switched to the backend's page layer and back while it is
 # open: on a session whose backend is not OpenGL the switch crashed in the
@@ -880,6 +1055,12 @@ fc_add_gui_test(GuiTechDrawSectionLineClick_tests_run
 fc_add_gui_test(GuiTechDrawColourWithoutOpacity_tests_run
                 techdraw-colour-without-opacity.py --timeout 180)
 
+# A TechDraw colour written after a page's view is gone does not end the
+# session.
+fc_add_gui_test(GuiTechdrawColourAfterPageViewClosed_tests_run
+                techdraw-colour-after-page-view-closed.py
+                --timeout 180)
+
 # A TechDraw page makes its items when it is first shown, printed or
 # exported, not at the load: the load of a document made every page's
 # dimensions and hatches for pages nobody had asked for.
@@ -889,7 +1070,7 @@ fc_add_gui_test(GuiTechDrawPageItemsWhenNeeded_tests_run
 # The other side of the same change: an export of a page nothing has shown
 # writes the whole drawing, not the template alone. Python's exports bring the
 # view up first; TechDraw_Print's printing, which does not, is not driven here
-# (its PDF export is, by techdraw-print-pages.py).
+# (its PDF export is, by GuiTechdrawPrintPages, techdraw-print-pages.py).
 fc_add_gui_test(GuiTechDrawNeverShownPageExports_tests_run
                 techdraw-never-shown-page-exports.py --timeout 180)
 
@@ -1106,11 +1287,23 @@ fc_add_gui_test(GuiServeClientVisibility_tests_run
                 serve-client-visibility.py
                 --timeout 240)
 
+# One browser client hides and shows objects for itself; the other does not.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServeClientVisibilityBrowser_tests_run
+                serve-client-visibility-browser.py
+                --timeout 600)
+
 # Ctrl+A in a focused spreadsheet selects its cells (upstream 4f4e9244e6):
 # Ctrl+A is Std_SelectAll's window shortcut, and the table keeps it only by
 # claiming it in ShortcutOverride.
 fc_add_gui_test(GuiSpreadsheetSelectAll_tests_run
                 spreadsheet-select-all.py
+                --timeout 180)
+
+# A lone quote typed into a spreadsheet cell and Enter: an empty cell, not a
+# crash.
+fc_add_gui_test(GuiSpreadsheetLoneQuote_tests_run
+                spreadsheet-lone-quote.py
                 --timeout 180)
 
 # An element row's single icon is a button: it drops down the element's
@@ -1453,6 +1646,30 @@ fc_add_gui_test(GuiPartDesignPortCandidates_tests_run
                 pd-port-candidates.py
                 --timeout 300)
 
+# A PartDesign box's handles follow the box when it is attached in its own edit
+# (docs/HandsOnQueue.md entry 236, the reporter 2026-10-28:
+fc_add_gui_test(GuiPdBoxHandlesFollowAttachment_tests_run
+                pd-box-handles-follow-attachment.py
+                --timeout 180)
+
+# A PartDesign value's label stands at its active handle's foot (entry 241).
+fc_add_gui_test(GuiPdLabelAtHandleFoot_tests_run
+                pd-label-at-handle-foot.py
+                --timeout 180)
+
+# A PartDesign primitive's values show beside their handles, one at a time, on
+# a see-through ground (docs/HandsOnQueue.md entry 240, the reporter
+# 2026-10-28:
+fc_add_gui_test(GuiPdPrimitiveLabelsAtHandle_tests_run
+                pd-primitive-labels-at-handle.py
+                --timeout 180)
+
+# The other PartDesign features' values shown and typed in the view (entry
+# 170).
+fc_add_gui_test(GuiPdValuesInView_tests_run
+                pd-values-in-view.py
+                --timeout 300)
+
 # A dimension's drawing follows its constraint under the bgfx renderer: the
 # label's companion shapes feed the capture, and nothing told it they had
 # changed, so a changed value kept its old number at the old place.
@@ -1533,6 +1750,11 @@ fc_add_gui_test(GuiMigrationPromptHidden_tests_run
                 migration-prompt-hidden.py
                 --timeout 120)
 
+# An old file spells digests once its user accepts the migration recompute.
+fc_add_gui_test(GuiMigrationSpellsDigests_tests_run
+                migration-spells-digests.py
+                --timeout 180)
+
 # A progressive load (ProgressiveLoad, view providers built after the App
 # load) builds the Gui state an eager load does: per view provider, per
 # scene path to every selection root, a pick grid and the backend's frame,
@@ -1553,6 +1775,11 @@ fc_add_gui_test(GuiProgressiveLoadDiff_tests_run
 fc_add_gui_test(GuiDatumSizeAfterOpen_tests_run
                 datum-size-after-open.py
                 --timeout 240)
+
+# A worker's copy of a file opened in the GUI holds the file's strings.
+fc_add_gui_test(GuiWorkerTableAfterOpen_tests_run
+                worker-table-after-open.py
+                --timeout 180)
 
 # A Part object keeps the tessellation it was saved with when a view's
 # renderer attaches or goes away: the instancing gate re-ran reload(),
@@ -1974,6 +2201,18 @@ fc_add_gui_test(GuiServeDatumMeasure_tests_run
                 serve-datum-measure.py
                 --timeout 240)
 
+# A real browser draws a dimension's value editor and works it.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServeDatumBrowser_tests_run
+                serve-datum-browser.py
+                --timeout 600)
+
+# A real browser draws the radius/diameter switch and works it.
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServeDatumMeasureBrowser_tests_run
+                serve-datum-measure-browser.py
+                --timeout 600)
+
 # A clipboard copy costs in proportion to what is copied, and what is
 # pasted is what was copied.
 fc_add_gui_test(GuiSketchCopyClipboardCost_tests_run
@@ -2135,6 +2374,25 @@ fc_add_gui_test(GuiSelectionPerView_tests_run selection-per-view.py
 # segmentation fault.
 fc_add_gui_test(GuiEditViewClosed_tests_run edit-view-closed.py
                 --timeout 300)
+
+# The recompute at the end of an edit -- a PartDesign dialog's OK, a sketch's
+# edit left -- makes the edited object here and, when what uses it is long to
+# make, hands that to a worker.
+fc_add_gui_test(GuiEditEndRecomputeByWorker_tests_run
+                edit-end-recompute-by-worker.py
+                --timeout 180)
+
+# What the view of an edit shows on top: by the preview, and by whether the
+# path of the edit is shown.
+fc_add_gui_test(GuiEditOnTopByPreviewAndPath_tests_run
+                edit-on-top-by-preview-and-path.py
+                --timeout 300)
+
+# An edit in the property editor whose recompute is long goes to a worker; a
+# short one is made here at once, as before.
+fc_add_gui_test(GuiEditRecomputeByWorker_tests_run
+                edit-recompute-by-worker.py
+                --timeout 180)
 
 # The combo view's Tasks tab shows the panel of the ACTIVE view
 # (docs/TaskPanelPerView.md sec 5.1, milestone 2): a dialog's page while
@@ -2387,6 +2645,36 @@ fc_add_gui_test(GuiWorkersUnavailableSaid_tests_run workers-unavailable-said.py
 # until sec 89's run found it.
 fc_add_gui_test(GuiExportByWorker_tests_run export-by-worker.py
                 --timeout 300)
+
+# Part_CheckGeometry checks in a worker, by default, and here when the setting
+# says no; the panel lists the same either way.
+fc_add_gui_test(GuiCheckByWorker_tests_run
+                check-by-worker.py
+                --timeout 180)
+
+# An object whose recompute crashes a worker process costs the worker, not the
+# application (docs/WorkerProcess.md sec 34).
+fc_add_gui_test(GuiCrashIsolatedByWorker_tests_run
+                crash-isolated-by-worker.py
+                --timeout 180)
+
+# What a worker says through its Console is said here, in the Report view, the
+# worker named.
+fc_add_gui_test(GuiMessagesByWorker_tests_run
+                messages-by-worker.py
+                --timeout 180)
+
+# A worker's recompute whose put-in the user stops (docs/WorkerProcess.md sec
+# 77, sec 78).
+fc_add_gui_test(GuiPutinStoppedByWorker_tests_run
+                putin-stopped-by-worker.py
+                --timeout 180)
+
+# Std_Refresh hands the recompute to a worker, by default, and not when the
+# setting says no.
+fc_add_gui_test(GuiRefreshByWorker_tests_run
+                refresh-by-worker.py
+                --timeout 180)
 
 # A PartDesign::Split's solid, named through the Body (Body.Split_i1.), is
 # found under its Split in the tree: the case the Split's dependency
@@ -2654,6 +2942,17 @@ fc_add_gui_test(GuiPartDesignSettings_tests_run
                 partdesign-settings.py
                 --timeout 180)
 
+# The button that clears a reference row of a PartDesign panel is as high as
+# its row, and as wide as its glyph makes it at that height.
+fc_add_gui_test(GuiPartdesignReferenceClearButton_tests_run
+                partdesign-reference-clear-button.py
+                --timeout 180)
+
+# PartDesign's task watchers show only while the active view is a 3D view.
+fc_add_gui_test(GuiPartdesignWatchersNeed3dView_tests_run
+                partdesign-watchers-need-3d-view.py
+                --timeout 180)
+
 # Part's Boolean and geometry check options are behind the two PartParams
 # classes, in their sub-groups: listed by the omni search, and a new Boolean
 # still takes its refine switch.
@@ -2867,6 +3166,52 @@ fc_add_gui_test(GuiTechDrawPageBeforeItsViewProviders_tests_run
                 techdraw-page-before-its-view-providers.py
                 --timeout 240)
 
+# TechDraw's two 3D captures write no file with an image extension that is
+# later deleted (docs/HandsOnQueue.md entry 206, follow-up).
+fc_add_gui_test(GuiTechdrawCapturesNeutral_tests_run
+                techdraw-captures-neutral.py
+                --timeout 180)
+
+# The icons of TechDraw's Extend Dimensions tool bar draw something.
+fc_add_gui_test(GuiTechdrawExtensionIconsDrawn_tests_run
+                techdraw-extension-icons-drawn.py
+                --timeout 180)
+
+# A new TechDraw page has its frames off, ShowFrames is in the property editor,
+# and a saved page keeps what it saved (docs/HandsOnQueue.md entry 230, the
+# reporter 2026-10-28:
+fc_add_gui_test(GuiTechdrawFramesDefaultOff_tests_run
+                techdraw-frames-default-off.py
+                --timeout 180)
+
+# The ground of a TechDraw page view, around the sheet, is the 3D view's
+# background.
+fc_add_gui_test(GuiTechdrawPageGroundAs3dView_tests_run
+                techdraw-page-ground-as-3d-view.py
+                --timeout 180)
+
+# TechDraw's colour page has a check box for the page view's ground following
+# the 3D view's.
+fc_add_gui_test(GuiTechdrawPageGroundPreference_tests_run
+                techdraw-page-ground-preference.py
+                --timeout 180)
+
+# A TechDraw page keeps its view state as a spreadsheet does, with no eye.
+fc_add_gui_test(GuiTechdrawPageViewState_tests_run
+                techdraw-page-view-state.py
+                --timeout 180)
+
+# TechDraw_Print: the pages to print or export, chosen in a dialog.
+fc_add_gui_test(GuiTechdrawPrintPages_tests_run
+                techdraw-print-pages.py
+                --timeout 180)
+
+# A click on a TechDraw view's empty inside goes through; its frame and its
+# label still pick it.
+fc_add_gui_test(GuiTechdrawViewClickThrough_tests_run
+                techdraw-view-click-through.py
+                --timeout 180)
+
 # The outline of a highlighted face has no staircase on its inner edge: the
 # stencil cut of the face is one sample a pixel, the lines fade in from it.
 fc_add_gui_test(GuiFaceOutlineInnerEdge_tests_run
@@ -2908,6 +3253,27 @@ fc_add_gui_test(GuiViewCellCloseKeepsThePicture_tests_run
                 view-cell-close-keeps-the-picture.py
                 --timeout 240)
 
+# A change of the 3D view's background pattern asks the view to draw again.
+fc_add_gui_test(GuiViewBackgroundPatternRedraw_tests_run
+                view-background-pattern-redraw.py
+                --timeout 180)
+
+# A view cell's menu button and its two corner handles move out from under a
+# panel laid over the cell.
+fc_add_gui_test(GuiViewCellHandlesClearOfPanels_tests_run
+                view-cell-handles-clear-of-panels.py
+                --timeout 180)
+
+# The view cell menu: what it lists, what opening it does, where a pick lands.
+fc_add_gui_test(GuiViewCellMenu_tests_run
+                view-cell-menu.py
+                --timeout 180)
+
+# The 3D view is drawn while a recompute runs (entry 247 (a)).
+fc_add_gui_test(GuiViewDrawnDuringRecompute_tests_run
+                view-drawn-during-recompute.py
+                --timeout 180)
+
 # The live Cycles view is the same way up as the view: its frame is an
 # uploaded image drawn with a render target's texture coordinate, which is
 # upside down on every backend but OpenGL. Skips without Cycles.
@@ -2921,6 +3287,12 @@ fc_add_gui_test(GuiCyclesViewRightWayUp_tests_run
 fc_add_gui_test(GuiCavityCreaseIsSmooth_tests_run
                 cavity-crease-is-smooth.py
                 --timeout 300)
+
+# What a view hides of its own accord leaves no creases behind: the cavity pass
+# does not shade an object that is not in the view.
+fc_add_gui_test(GuiCavityNotForViewHidden_tests_run
+                cavity-not-for-view-hidden.py
+                --timeout 180)
 
 # Thin water over a part is next to clear and deep water coloured: the
 # water shader's Beer-Lambert column ends at the first opaque surface behind
@@ -2965,6 +3337,12 @@ fc_add_gui_test(GuiCloseDuringViewProviderDrain_tests_run
 # (docs/HandsOnQueue.md entry 71). Return on the OK button still closes.
 fc_add_gui_test(GuiPreferencesEnterInAnEditBox_tests_run
                 preferences-enter-in-an-edit-box.py
+                --timeout 180)
+
+# 'Item background follows the theme' stands beside the tree's item background
+# colour, and greys it out while it is on.
+fc_add_gui_test(GuiPreferencesTreeItemBackground_tests_run
+                preferences-tree-item-background.py
                 --timeout 180)
 
 # The buttons on a dock's title bar are glyphs drawn in the button's own text
@@ -3021,6 +3399,12 @@ fc_add_gui_test(GuiNaviCubeAxesOverTheCube_tests_run
                 navicube-axes-over-the-cube.py
                 --timeout 180)
 
+# The navigation cube's axis labels take their colour from the theme; one set
+# by hand wins.
+fc_add_gui_test(GuiNavicubeAxisLabelTheme_tests_run
+                navicube-axis-label-theme.py
+                --timeout 180)
+
 # Library paths in the Gui (docs/LibraryPaths.md 3.9): the report of a
 # document's open with "Use the settings' folder" (Q2), and the question on
 # a changed setting (Q8).
@@ -3069,6 +3453,11 @@ fc_add_gui_test(GuiLinkGroupDragOut_tests_run
                 link-group-drag-out.py
                 --timeout 120)
 
+# A hidden object a link does not show is not meshed at an open.
+fc_add_gui_test(GuiLinkHiddenChildUnbuilt_tests_run
+                link-hidden-child-unbuilt.py
+                --timeout 180)
+
 # A set's merge says first what will not resolve after it
 # (docs/TransactionLogJournal.md sec 35.6 Q4, 35.16 G5), and offers to merge
 # the file kept ours that it needs.
@@ -3092,6 +3481,11 @@ fc_add_gui_test(GuiPasteAssignLook_tests_run
 # idle, and puts a conflict to the merge (docs/TransactionLogJournal.md sec 29.8).
 fc_add_gui_test(GuiSaveMergesAnotherProcess_tests_run
                 save-merges-another-process.py
+                --timeout 180)
+
+# Every save names who asked for it (docs/HandsOnQueue.md entry 167).
+fc_add_gui_test(GuiSaveTrigger_tests_run
+                save-trigger.py
                 --timeout 180)
 
 # The Assembly workbench's tests in the GUI (TestAssemblyWorkbench.py): the
@@ -3153,6 +3547,12 @@ fc_add_gui_test(GuiPMIViews_tests_run pmi-views.py --timeout 300)
 # put back) is not registered: it needs node, puppeteer-core and a Chrome.
 fc_add_gui_test(GuiServePMIView_tests_run serve-pmi-view.py --timeout 200)
 
+# A PMI view made active in a real browser's view (docs/GDandT.md sec 10.16).
+# Needs the built viewer, node, PUPPETEER_PATH and CHROME; skips without.
+fc_add_gui_test(GuiServePmiViewBrowser_tests_run
+                serve-pmi-view-browser.py
+                --timeout 600)
+
 # What applies to a face (sec 6.5): a callout selected outlines its faces, a face
 # picked or preselected lights what applies; the query panel lists it.
 fc_add_gui_test(GuiPMIQuery_tests_run pmi-query.py --timeout 300)
@@ -3170,6 +3570,18 @@ fc_add_gui_test(GuiPMITargets_tests_run pmi-targets.py --timeout 300)
 # the frames made here, an export handing its frames to them, an edit
 # stopping them.
 fc_add_gui_test(GuiAnimationWorkers_tests_run animation-workers.py --timeout 600)
+
+# An Animation exported (docs/Animation.md sec 9), by the exporter the Assembly
+# simulation shares (freecad.videoexport).
+fc_add_gui_test(GuiAnimationExport_tests_run
+                animation-export.py
+                --timeout 180)
+
+# A frame shown for a picture holds back the geometry no view draws.
+fc_add_gui_test(GuiAnimationShownHoldsBack_tests_run
+                animation-shown-holds-back.py
+                --timeout 180)
+
 # A tool tip asked for by a widget destroyed in the 80 ms the tip waits: no
 # crash from the show timer, and no tip for what is gone (SmokeTesting step 1).
 fc_add_gui_test(GuiTooltipWidgetGone_tests_run tooltip-widget-gone.py --timeout 300)
@@ -3236,12 +3648,74 @@ fc_add_gui_test(GuiOmniSearchLabelOneRow_tests_run omni-search-label-one-row.py
                 --timeout 180)
 fc_add_gui_test(GuiOmniSearchObjectTyping_tests_run omni-search-object-typing.py
                 --timeout 180)
+
+# The omni search writes a float without the zeros its decimals would end it
+# with, a unit kept.
+fc_add_gui_test(GuiOmniSearchFloatText_tests_run
+                omni-search-float-text.py
+                --timeout 180)
+
+# Ctrl+F in the tree view and in the property view opens the omni search.
+fc_add_gui_test(GuiOmniSearchFromTreeAndPropertyView_tests_run
+                omni-search-from-tree-and-property-view.py
+                --timeout 180)
+
+# The omni search box: '/word' with no space is an object query.
+fc_add_gui_test(GuiOmniSearchSlashWord_tests_run
+                omni-search-slash-word.py
+                --timeout 180)
+
 fc_add_gui_test(GuiOverlayItemOutlineAndHover_tests_run overlay-item-outline-and-hover.py
                 --timeout 180)
 fc_add_gui_test(GuiOverlayPassThrough_tests_run overlay-pass-through.py
                 --timeout 180)
 fc_add_gui_test(GuiOverlayScrollBarsHover_tests_run overlay-scroll-bars-hover.py
                 --timeout 180)
+
+# The close icon of an overlaid panel is a cross in a square frame.
+fc_add_gui_test(GuiOverlayCloseIconFrame_tests_run
+                overlay-close-icon-frame.py
+                --timeout 180)
+
+# The selection view's column header backed as the property editor's, overlaid.
+fc_add_gui_test(GuiOverlayHeaderGrounds_tests_run
+                overlay-header-grounds.py
+                --timeout 180)
+
+# Three things of the overlaid panels asked 2026-10-14 (docs/HandsOnQueue.md):
+# their grounds, as the header lists them.
+fc_add_gui_test(GuiOverlayPanelsGrounds_tests_run
+                overlay-panels-grounds.py
+                --timeout 180)
+
+# A mouse release over a see-through overlay goes to the widget that took the
+# press, unless the press itself was passed on through the overlay.
+fc_add_gui_test(GuiOverlayReleaseGoesWithItsPress_tests_run
+                overlay-release-goes-with-its-press.py
+                --timeout 180)
+
+# An overlaid panel is see-through but for what backs its items, and its
+# transparent mode keeps it so while it has the focus.
+fc_add_gui_test(GuiOverlaySeeThrough_tests_run
+                overlay-see-through.py
+                --timeout 600)
+
+# The selection view's ground in an overlay that is not see-through.
+fc_add_gui_test(GuiOverlaySelectionGround_tests_run
+                overlay-selection-ground.py
+                --timeout 180)
+
+# The overlay the Tasks are in has the "show this task panel in its view"
+# button on its title bar.
+fc_add_gui_test(GuiOverlayTaskTitleButton_tests_run
+                overlay-task-title-button.py
+                --timeout 180)
+
+# The console's and the report view's colours stand out on their grounds.
+fc_add_gui_test(GuiOverlayTextColours_tests_run
+                overlay-text-colours.py
+                --timeout 180)
+
 fc_add_gui_test(GuiTreeTooltipOnlyOverItsItem_tests_run tree-tooltip-only-over-its-item.py
                 --timeout 180)
 # The custom title bar keeps its room: it needs the bar from the start, which
@@ -3281,3 +3755,105 @@ fc_add_gui_test(GuiOnTopWhenSelected_tests_run
 fc_add_gui_test(GuiSelectAfterLinkingDocumentClosed_tests_run
                 select-after-linking-document-closed.py
                 --timeout 120)
+
+# Scripts that sat in this folder unregistered, with no reason written
+# down, until 2026-12-05; each passed as it was on Linux, and has no
+# closer neighbour above (docs/Testing.md, "The GUI scripts not
+# registered", has the ones still left out and why).
+
+# The application icon on light and dark grounds (entry 175).
+fc_add_gui_test(GuiAppIconOnBothGrounds_tests_run
+                app-icon-on-both-grounds.py
+                --timeout 180)
+
+# End edit, Std_ResetEdit, and what Escape does now (docs/HandsOnQueue.md entry
+# 203).
+fc_add_gui_test(GuiEndEditCommand_tests_run
+                end-edit-command.py
+                --timeout 180)
+
+# FreeCADGui.open opens a FreeCAD document.
+fc_add_gui_test(GuiGuiOpenADocument_tests_run
+                gui-open-a-document.py
+                --timeout 180)
+
+# A handle draws over a dress-up's on-top preview (entry 185).
+fc_add_gui_test(GuiHandleOverPreview_tests_run
+                handle-over-preview.py
+                --timeout 180)
+
+# The mesh helpers' parameters, read on the GUI thread (docs/WorkerProcess.md
+# sec 77).
+fc_add_gui_test(GuiHelpersParameters_tests_run
+                helpers-parameters.py
+                --timeout 180)
+
+# A selected edge's part hidden behind a face, where a plain line lies in front
+# of it:
+fc_add_gui_test(GuiHiddenSelectedEdgeOverLine_tests_run
+                hidden-selected-edge-over-line.py
+                --timeout 180)
+
+# A modal box up during a progressive load holds the load (entry 242).
+fc_add_gui_test(GuiModalBoxHoldsTheLoad_tests_run
+                modal-box-holds-the-load.py
+                --timeout 180)
+
+# What a view shows on top lies between its near and far planes, shown in the
+# document or not.
+fc_add_gui_test(GuiOnTopInsideTheClipPlanes_tests_run
+                on-top-inside-the-clip-planes.py
+                --timeout 180)
+
+# An origin plane, highlighted, keeps its size, keeps the pointer across its
+# whole face, and is highlighted as a face is (docs/HandsOnQueue.md entry 235,
+# the reporter 2026-10-28:
+fc_add_gui_test(GuiOriginPlaneHighlight_tests_run
+                origin-plane-highlight.py
+                --timeout 180)
+
+# A pad's length arrow dragged back past its start reverses the pad (entry
+# 170).
+fc_add_gui_test(GuiPadDragReverse_tests_run
+                pad-drag-reverse.py
+                --timeout 180)
+
+# The property view shows the groups by rank, then by name; the rank is an
+# ending of a group's name and is not shown.
+fc_add_gui_test(GuiPropertyGroupRank_tests_run
+                property-group-rank.py
+                --timeout 180)
+
+# The Document Recovery dialog has a check box for all its rows.
+fc_add_gui_test(GuiRecoveryDialogCheckAll_tests_run
+                recovery-dialog-check-all.py
+                --timeout 180)
+
+# File > Revert reads the document in again, and the program is still there.
+fc_add_gui_test(GuiRevertDocument_tests_run
+                revert-document.py
+                --timeout 180)
+
+# The ball that shows the spin centre while the view is rotated is shaded, not
+# flat (docs/HandsOnQueue.md entry 234, the reporter 2026-10-28:
+fc_add_gui_test(GuiRotationCenterBallShaded_tests_run
+                rotation-center-ball-shaded.py
+                --timeout 180)
+
+# Two selected edges of one solid, drawn on top as a selection is by default:
+fc_add_gui_test(GuiSelectedEdgesOnTopAlike_tests_run
+                selected-edges-on-top-alike.py
+                --timeout 180)
+
+# No file in a document's transient directory carries an image or document
+# extension (docs/HandsOnQueue.md entry 206).
+fc_add_gui_test(GuiTransientNeutralNames_tests_run
+                transient-neutral-names.py
+                --timeout 180)
+
+# A VRML object keeps its textures: they are found, saved, restored under a
+# neutral name in the transient directory, and drawn from there
+# (docs/HandsOnQueue.md entry 212).
+fc_add_gui_test(GuiVrmlResourcesNeutral_tests_run
+                vrml-resources-neutral.py
+                --timeout 180)

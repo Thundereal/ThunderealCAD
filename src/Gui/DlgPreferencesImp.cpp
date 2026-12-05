@@ -582,8 +582,18 @@ void DlgPreferencesImp::showResetOptions()
     // triggered by QAction::trigger() -- an accessibility client, a script --
     // is seen only through triggered(): exec() returns null for it. Either
     // way the entry is acted on below, after exec().
+    //
+    // And the menu is closed here, whatever chose the entry: QMenu hides
+    // itself on an activation only when it finds itself among the active
+    // popups (QMenuPrivate::activateAction), which Qt registers only for a
+    // window already visible when shown. Where it was not -- the Mac mini's
+    // test runs -- the entry was triggered and the menu stayed up, and with
+    // the work now after exec() that meant waiting on it for good.
     QAction* chosen = nullptr;
-    connect(&menu, &QMenu::triggered, &menu, [&chosen](QAction* action) { chosen = action; });
+    connect(&menu, &QMenu::triggered, &menu, [&chosen, &menu](QAction* action) {
+        chosen = action;
+        menu.close();
+    });
     if (QAction* picked = menu.exec(QCursor::pos())) {
         chosen = picked;
     }

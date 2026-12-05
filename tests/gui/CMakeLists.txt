@@ -3057,6 +3057,15 @@ fc_add_gui_test(GuiHighlightLineMatrixEngine_tests_run
                 --timeout 300)
 set_tests_properties(GuiHighlightLineMatrixEngine_tests_run PROPERTIES ENVIRONMENT
                      "FC_BUILD=${CMAKE_BINARY_DIR};GT_RENDER_TYPE=bgfx - OpenGL;GT_AA=3")
+# And on the backend the platform draws with by default -- Metal on macOS,
+# Direct3D 11 on Windows -- which the leg above, OpenGL by name, never
+# measures there. On Linux the default is OpenGL: this leg runs the one
+# above again, kept rather than left out by platform.
+fc_add_gui_test(GuiHighlightLineMatrixDefault_tests_run
+                highlight-line-matrix.py
+                --timeout 300)
+set_tests_properties(GuiHighlightLineMatrixDefault_tests_run PROPERTIES ENVIRONMENT
+                     "FC_BUILD=${CMAKE_BINARY_DIR};GT_RENDER_TYPE=Default;GT_AA=3")
 fc_add_gui_test(GuiHighlightLineMatrixLegacy_tests_run
                 highlight-line-matrix.py
                 --timeout 300)

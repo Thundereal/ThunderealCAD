@@ -275,6 +275,21 @@ def main():
     # only the GUI tests: the file registers a plain one or two beside them
     names = {t[0] for t in tests}
     not_run = {k: v for k, v in not_run.items() if k in names}
+    # A registration CMake makes only under a condition false here (the Linux
+    # block's on a Mac, read from the build's cache and this system's name) is
+    # not one: NOT RUN, said. One it cannot read is run all the same, as before.
+    cache = SUITE["cache_values"](build or os.path.join(REPO, "build", "conda-relwithdebinfo-801"))
+    cache.setdefault("CMAKE_SYSTEM_NAME", __import__("platform").system())
+    for name, cond in list(conds.items()):
+        parts = []
+        for piece in cond.split(" and "):
+            m = re.fullmatch(r"(?:else)?if\((.*)\)", piece)
+            parts.append(("if", m.group(1)) if m else None)
+        if None in parts:
+            continue
+        if SUITE["evaluate"](parts, cache) is False and name in names:
+            not_run.setdefault(name, []).append(
+                (cond, "CMake does not register it on this system: false here"))
     conds = {k: v for k, v in conds.items() if k not in not_run}
     sel = re.compile(args.filter) if args.filter else None
     chosen = [t for t in tests if not sel or sel.search(t[0])]

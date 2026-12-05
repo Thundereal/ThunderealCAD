@@ -26,6 +26,24 @@ class ColorPerFaceTest(unittest.TestCase):
     def tearDown(self):
         App.closeDocument(self.doc.Name)
 
+    def faceMaterial(self, obj):
+        """The material of the faces: the one under the faces' root
+        (FlatRoot), not the third one found. The third was the faces' in
+        upstream's scene; here the edges' and the points' materials come
+        after the faces', and the third is the points' -- one colour, which
+        read as "1 != 6" while six were drawn (g1pro, 2026-12-06)."""
+        sa = coin.SoSearchAction()
+        sa.setType(coin.SoMaterial.getClassTypeId())
+        sa.setInterest(coin.SoSearchAction.ALL)
+        sa.apply(obj.ViewObject.RootNode)
+        paths = sa.getPaths()
+        for i in range(paths.getLength()):
+            path = paths.get(i)
+            for j in range(path.getLength()):
+                if path.getNode(j).getName().getString() == "FlatRoot":
+                    return path.getTail()
+        self.fail("no material under FlatRoot in %s's scene" % obj.Name)
+
     def testBox(self):
         box = self.doc.addObject("Part::Box","Box")
         self.doc.recompute()
@@ -48,14 +66,7 @@ class ColorPerFaceTest(unittest.TestCase):
         box.Visibility = True
         self.assertEqual(len(box.ViewObject.DiffuseColor), 6)
 
-        sa = coin.SoSearchAction()
-        sa.setType(coin.SoMaterial.getClassTypeId())
-        # We need an easier way to access nodes of a display mode
-        sa.setInterest(coin.SoSearchAction.ALL)
-        sa.apply(box.ViewObject.RootNode)
-        paths = sa.getPaths()
-
-        mat = paths.get(2).getTail()
+        mat = self.faceMaterial(box)
         self.assertEqual(mat.diffuseColor.getNum(), 6)
 
     def testBoxAndLink(self):
@@ -82,12 +93,5 @@ class ColorPerFaceTest(unittest.TestCase):
         box.Visibility = True
         self.assertEqual(len(box.ViewObject.DiffuseColor), 6)
 
-        sa = coin.SoSearchAction()
-        sa.setType(coin.SoMaterial.getClassTypeId())
-        # We need an easier way to access nodes of a display mode
-        sa.setInterest(coin.SoSearchAction.ALL)
-        sa.apply(box.ViewObject.RootNode)
-        paths = sa.getPaths()
-
-        mat = paths.get(2).getTail()
+        mat = self.faceMaterial(box)
         self.assertEqual(mat.diffuseColor.getNum(), 6)

@@ -136,6 +136,7 @@ CenterLine::CenterLine(const Base::Vector3d& pt1,
 
 CenterLine::~CenterLine()
 {
+    releasePythonTwin(PythonObject, this);
 }
 
 void CenterLine::initialize()

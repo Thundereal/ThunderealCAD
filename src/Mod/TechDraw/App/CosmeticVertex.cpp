@@ -35,6 +35,7 @@
 #include <Base/Persistence.h>
 #include <Base/Vector3D.h>
 
+#include "Cosmetic.h"
 #include "CosmeticVertex.h"
 #include "CosmeticVertexPy.h"
 #include "LineGroup.h"
@@ -62,6 +63,11 @@ CosmeticVertex::CosmeticVertex() : TechDraw::Vertex()
     cosmetic = true;
 
     createNewTag();
+}
+
+CosmeticVertex::~CosmeticVertex()
+{
+    releasePythonTwin(PythonObject, this);
 }
 
 CosmeticVertex::CosmeticVertex(const TechDraw::CosmeticVertex* cv) : TechDraw::Vertex(cv)

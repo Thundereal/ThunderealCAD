@@ -2604,6 +2604,13 @@ fc_add_gui_test(GuiNotificationAreaSettings_tests_run
                 notification-area-settings.py
                 --timeout 180)
 
+# A Qt warning or critical in a logging category of its own (qt.qpa.wayland,
+# qt.text.font.db, ...) goes to the Report view and the log as a developer
+# message, not to the notification area; a plain qWarning() still notifies.
+fc_add_gui_test(GuiQtCategoryWarningsNotNotified_tests_run
+                qt-category-warnings-not-notified.py
+                --timeout 180)
+
 # The Python console's, the macros' and the dialogs' settings are behind
 # PythonConsoleParams, MacroParams and DialogParams: listed by the omni
 # search and followed at once; a macro path stored empty means the user's

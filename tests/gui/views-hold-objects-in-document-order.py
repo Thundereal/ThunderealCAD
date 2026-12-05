@@ -31,13 +31,19 @@ Claims, per document:
     (ProgressiveLoad off) and progressively: every view the open restores
     holds them as the first does;
   - a view's getViewProvidersOfType() lists them in the document's order
-    (what a script is handed; it walked the map as well).
+    (what a script is handed; it walked the map as well);
+  - saved twice, split and whole, the same GuiDocument.xml, its view
+    provider records in the document's order -- and saved split, the
+    archive's per-object view entries in that order too (they were written
+    in the map's order, so the same document saved in two runs differed).
 Measured and printed, not claimed (INFO): after doc.reorderObjects, the
 first view's order, the document's, and a view made then.
 """
 import os
+import re
 import time
 import traceback
+import zipfile
 
 import FreeCAD
 import FreeCADGui
@@ -244,6 +250,40 @@ def scripts_list():
               % doc.Name, got == names(doc), "listed %s, doc %s" % (got, names(doc)))
 
 
+def gui_xml(path):
+    with zipfile.ZipFile(path) as z:
+        return z.read("GuiDocument.xml"), z.namelist()
+
+
+def saves():
+    """The same document saved twice gives the same GuiDocument.xml, its
+    view provider records in the document's order -- and, saved split, the
+    archive's per-object view entries in that order too."""
+    doc = S["docs"][2]
+    for split in (True, False):
+        doc.SplitXML = split
+        form = "split" if split else "whole"
+        paths = [os.path.join(OUT, "same-%s-%s.FCStd" % (form, n)) for n in "ab"]
+        for path in paths:
+            doc.saveCopy(path)
+        pump(10)
+        (xml_a, list_a), (xml_b, list_b) = gui_xml(paths[0]), gui_xml(paths[1])
+        check("%s saved twice (%s): the same GuiDocument.xml" % (doc.Name, form),
+              xml_a == xml_b, "%d and %d bytes" % (len(xml_a), len(xml_b)))
+        text = xml_a.decode("utf-8")
+        if split:
+            records = re.findall(r'<File obj="([^"]+)"', text)
+            entries = [n[:-len(".Gui.xml")] for n in list_a if n.endswith(".Gui.xml")]
+            check("%s saved split: the archive's view entries in the document's order"
+                  % doc.Name, entries == names(doc), "entries %s, doc %s" % (entries, names(doc)))
+        else:
+            records = re.findall(r'<ViewProvider name="([^"]+)"', text)
+        check("%s saved (%s): GuiDocument.xml lists the view providers in the document's "
+              "order" % (doc.Name, form), records == names(doc),
+              "file %s, doc %s" % (records, names(doc)))
+    doc.SplitXML = True
+
+
 def reorder():
     doc = S["docs"][1]
     first = S[doc.Name]
@@ -252,7 +292,8 @@ def reorder():
     note("INFO %s after reorderObjects([N03, O20], O02): doc %s" % (doc.Name, names(doc)))
     note("INFO %s after the reorder: the first view %s (%s)"
          % (doc.Name, held(doc, first),
-            "the document's order" if held(doc, first) == names(doc) else "NOT the document's order"))
+            "the document's order" if held(doc, first) == names(doc)
+            else "NOT the document's order"))
     view = new_view(doc, "Std_ViewCreate")
     if view is not None:
         note("INFO %s after the reorder: a view made then %s (%s)"
@@ -269,8 +310,8 @@ def finish():
     QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
 
 
-STEPS = [start, second_views, clones, scripts_list, undo_and_make, reorder, reopen_eager,
-         reopen_progressive]
+STEPS = [start, second_views, clones, scripts_list, undo_and_make, saves, reorder,
+         reopen_eager, reopen_progressive]
 
 
 def advance():

@@ -3331,3 +3331,12 @@ fc_add_gui_test(GuiToolButtonKeepsOneConnection_tests_run
 fc_add_gui_test(GuiMaterialXImageMapDraws_tests_run
                 mtlx-image-map-draws.py
                 --timeout 240)
+
+# A made home keeps what is cached at Qt's cache locations inside itself:
+# runs on one wrote the account's %LOCALAPPDATA% -- the Addon Manager's and
+# the download manager's network caches, Qt Quick's pipeline cache and Qt
+# Gui's program binaries -- found 2026-12-05. A normal start keeps them
+# where they always were (the control: on a stand-in for the profile).
+fc_add_gui_test(GuiQtCachesStayInMadeHome_tests_run
+                qt-caches-stay-in-made-home.py
+                --timeout 600)

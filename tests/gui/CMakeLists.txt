@@ -2831,6 +2831,14 @@ fc_add_gui_test(GuiPreferencesCloseDoesNotWait_tests_run
                 preferences-close-does-not-wait.py
                 --timeout 180)
 
+# The preferences dialog acts on its Reset menu's entry after the menu's
+# exec() returns: "Reset all" closes the dialog, which deletes itself, and
+# from inside the menu's loop that deletion could land under the stack menu
+# (SIGABRT on the Mac mini). Cancel keeps the dialog and the settings.
+fc_add_gui_test(GuiPreferencesResetAfterItsMenu_tests_run
+                preferences-reset-after-its-menu.py
+                --timeout 180)
+
 # The omni search lists the items last confirmed in it when it comes up: a
 # command run, a parameter or a property opened, the newest first, gone as
 # soon as more is typed, carried out again when picked.

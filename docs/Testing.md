@@ -1583,6 +1583,16 @@ does: `DONE` and no `FAIL` or `ABORT` line, exit 0; anything else, exit 1.
 `FC_BUILD` or `FC_EXE` names another build, `GT_ADDONS` a Mod directory of
 addons linked in as the test's own.
 
+Two variables are read by both launchers. `GT_SEED_CFG` names a `user.cfg`
+the run's profile starts from, for a preference the main window takes as it
+is built (`gui-test.sh` since 2026-11-30). `GT_ADDONS` names a Mod folder,
+linked as the Mod folder of the run's own home (`gui-test.sh` since
+2026-12-06): only ever the made home, under the output folder -- the
+launcher refuses one in the user's `~/.local/share`, `~/.config`,
+`~/.FreeCAD` or `~/Library` -- and the addons run in place. Named and
+missing, either fails the run at once. `GuiTestAddonsLinked` loads the
+fixture addon in `tests/gui/addons-fixture` through it.
+
 **Windows runs go on a hidden desktop by default** (`GT_DESKTOP=hidden`,
 the user, 2026-10-29). `scripts/run-on-hidden-desktop.ps1` creates a desktop
 of its own (`WinSta0\fcad-gui-test`) and starts the test there: the windows

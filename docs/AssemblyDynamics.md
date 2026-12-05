@@ -1419,7 +1419,22 @@ Phase D1 is under way (2026-10-28):
   - The run (`advance()`, ChronoBackend): a load touches while its deepest
     point presses (depth above none), read at the end of each substep
     kept on the points found there, and from the run's start: what
-    presses at the start was never made, and makes no event. A change is
+    presses at the start was never made, and makes no event. Nor what
+    starts within the study's tolerance of pressing (GlobalErrorTolerance
+    as a length, 1e-6 mm as it comes, 1e-9 mm at least; 2026-12-05): parts
+    assembled onto each other start at a depth of none, its sign in the
+    last digits. Measured on the hopping roller of TestCamJoint, its start
+    placed off where the cam has it: on the cam 6.8e-19 m; 1e-12 mm off
+    -9.6e-16 m; 1e-9 mm off -3.6e-18 m; 0.1 mm off, either way, -3.2e-12 m
+    -- the Cam joint assembles it back, the offset does not reach the run.
+    Those under none began 2e-13 s to 5e-7 s on, a ContactBegin with a
+    speed of 1e-9 to 3e-3 mm/s before the first let go, on Linux at some
+    offsets and on the Intel Mac as placed. Such a load is taken as
+    touching, 'seeded' (ContactLoad): its first pressing is no event; gone
+    further than the tolerance without having pressed, it never was a
+    contact, and its leaving no event either; between the two it stays as
+    it started, so one that hovers there the whole run reports nothing.
+    Once it has pressed, its letting go is reported as any. A change is
     located within its substep where that point's depth crosses none, on
     the line between the substep's two ends, both read on the points found
     at its start (a change those points do not see: at the end, or at the

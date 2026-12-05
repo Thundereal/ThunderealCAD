@@ -20,6 +20,10 @@ struct OpenFoamInstall
     bool cleanEnvironment = true;  // run without this process's library paths
     std::string version;   // its API number, "2412"
     bool parallel = false;  // its programs can run under MPI
+    // The bash its commands are run by: empty for the one on PATH; on
+    // Windows the MSYS2 bash ESI's build ships (docs/FluidSimulation.md
+    // sec 14.57)
+    std::string shell;
     std::string searched;   // when not found: where was looked, and why not
     // An install that was found and is not used: where, and what is wrong
     // with it. Empty when there is none.
@@ -60,7 +64,9 @@ public:
     // duct run along x and along y, which must lose the same pressure.
     // Empty when it is right, and when the ducts could not be run -- an
     // install is not refused for what was not seen.
-    static std::string viscousFault(const std::string& preamble, bool cleanEnvironment);
+    static std::string viscousFault(const std::string& preamble,
+                                    bool cleanEnvironment,
+                                    const std::string& shell = {});
     // The same of the OpenFOAM in a folder, or made callable by a file;
     // empty as well when there is none there.
     static std::string faultAt(const std::string& place);

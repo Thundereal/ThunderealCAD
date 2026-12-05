@@ -22,6 +22,9 @@ namespace Fluid::Solver::OpenFoam
 struct CaseOptions
 {
     int processes = 1;  // above 1: decomposed, run under MPI
+    // What runs the solver on that many processes, the count after it:
+    // MS-MPI's is mpiexec -n, on Windows
+    std::string launcher = "mpirun -np";
 };
 
 // What the case's steps are called on, in order.

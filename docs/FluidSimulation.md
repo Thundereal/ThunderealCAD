@@ -5510,3 +5510,123 @@ length, which failed before `videoLabels` was there, an AttributeError). The but
 itself and the pictures' labels have no test of their own: tried by
 hand in the GUI run above. Before: no such names. After: TestPlayback
 57 pass.
+
+### 14.57 OpenFOAM on Windows: ESI's own build (2026-12-05)
+
+Asked by the user (2026-12-05: "yes try esi build"), after the MSVC
+route was looked at: OpenFOAM's build system does not take MSVC; the
+one MSVC build found is an unofficial port of v2606
+(github.com/WHUT666/OpenFOAM-v2606-Windows: the whole tree copied and
+changed in place, CMake made from wmake's files, two stars, no release;
+its README names simpleFoam, pimpleFoam and snappyHexMesh as run, none
+of the buoyant or conjugate solvers). ESI ships a Windows build of its
+own, cross-compiled with MinGW, which is what this backend now drives.
+
+What the installer holds, read from it (OpenFOAM-v2606-windows-mingw.exe
+of 2026-07-31, 203 MB, listed with 7-Zip, not run): an NSIS installer
+of a 194 MB msys64.7z (1.13 GB, 30357 files), MS-MPI 10's own setup,
+and the .bat files. Its README: the v2512 code with fixes, built on
+openSUSE with the MinGW cross-compiler; no compiling of OpenFOAM or of
+dynamic code (this backend writes no coded conditions, so none is
+needed). Inside msys64: `usr/bin/bash.exe` with ldd, stat, awk and
+cygpath, and `home/ofuser/OpenFOAM/OpenFOAM-v2606/` with `etc/bashrc`
+(its `etc/prefs.sh` sets WM_COMPILER=Mingw, WM_MPLIB=msmpi-10.0) and in
+`platforms/win64MingwDPInt32Opt/bin` every program the backend runs:
+blockMesh, snappyHexMesh, checkMesh, topoSet, createPatch,
+splitMeshRegions, setFields, decomposePar, simpleFoam, pimpleFoam,
+interFoam, buoyantBoussinesqSimpleFoam, buoyantBoussinesqPimpleFoam,
+chtMultiRegionSimpleFoam. Its shortcut script puts a user's install at
+`%APPDATA%\Keysight-OpenCFD\OpenFOAM\v2606`, and its MSYS2 .bat runs
+with HOME=/home/ofuser, USER=ofuser.
+
+So the backend keeps its way of running OpenFOAM -- bash commands that
+source etc/bashrc -- and on Windows runs them by that MSYS2 bash:
+- `OpenFoamInstall::shell`, the bash of an install: on Windows the
+  `msys64\usr\bin\bash.exe` in the folder it was installed to, found
+  above the place given (`shellOf()`); empty elsewhere, the bash on PATH.
+- The commands' paths in MSYS2's form, C: as /c (`shellPath()`).
+- The environment: Windows' own variables, MSYS2's tools, MS-MPI's
+  folder (MSMPI_BIN) when there is one, HOME and USER as ESI's .bat sets
+  them (`windowsEnvironment()`); a run stopped by `taskkill /T /F` on
+  the bash, which ends what it started.
+- Where it looks: the preference, FLUID_OPENFOAM_PATH, then
+  `%APPDATA%\Keysight-OpenCFD\OpenFOAM\v*` and the same under Program
+  Files (an administrator's install, there by guess, not seen). A place
+  may be that folder, the OpenFOAM inside its msys64, or its etc/bashrc.
+  The environment's own PATH is not looked in: there is no bash in it.
+- Parallel only when `mpiexec` is there (MS-MPI is installed apart and
+  as administrator); run as `mpiexec -n N` (`CaseOptions::launcher`).
+- The viscous check of sec 14.2 runs on it as on any install found.
+- Download OpenFOAM, on Windows: one button, Download and Install. The
+  user asked for it to be intuitive (2026-12-05: "g1pro then. but make
+  sure the installation is intuitive for user"); notes set the bounds
+  for a download that is then started (2026-12-05), and these are them:
+  - Pinned: ESI's versioned link,
+    dl.openfoam.com/source/v2606/OpenFOAM-v2606-windows-mingw.exe, never
+    "latest". It sends on through sourceforge.net to a mirror (seen
+    2026-12-05: dl.openfoam.com -> sourceforge.net/projects/... ->
+    downloads.sourceforge.net -> twds.dl.sourceforge.net). Every
+    redirect is checked (`hostAllowed()`): https, and dl.openfoam.com,
+    sourceforge.net or a subdomain of either; any other stops the
+    download and nothing is started.
+  - Checked before it runs (`checkInstaller()`): 203083004 bytes and the
+    sha256 the source carries; a file that is not it is removed.
+  - Told first: the dialog names the file, its size, where it comes from,
+    that it is ESI's installer and not ours, what it installs (OpenFOAM
+    v2606 with its own MSYS2) and that with administrator rights it also
+    installs MS-MPI; pressing the button is the agreement. The download
+    shows its progress and can be cancelled, which leaves nothing.
+  - Run as it is (`installerCommand()`): no switches, so its own pages
+    show and the user steps through them; started detached, as the user,
+    never elevated by us -- closing the dialog or the program leaves it
+    open. A timer sees its process end (`processAlive()`), and the
+    program then looks for OpenFOAM by itself. If Windows refuses to
+    start it (an installer that asks for administrator rights would be
+    refused this way), the dialog says where the file is, to open by
+    hand, and offers Look Again.
+  - Kept in `<user data>/Fluid/downloads/` while needed, a checked file
+    there is used again rather than fetched again, and it is removed
+    once OpenFOAM is found.
+  macOS is still not offered.
+
+Tests: `OpenFoamCase.filesOfASteadyFlow` (the launcher, mpiexec -n 4);
+`TestDownload`: `test_windows_is_esi_installer` (the offer on Windows and
+macOS, the platform faked; the dialog's words),
+`test_installer_hosts`, `test_installer_checked_before_it_runs`,
+`test_installer_runs_as_itself`, `test_installer_watched_until_it_closes`,
+`test_installer_kept_until_found`, `test_download_names_the_program`.
+None of them fetches or starts anything. Before: 4 of 11 pass (the seven
+new error); after: 11 of 11.
+
+The dialog itself was driven on Linux under Xvfb with Windows faked
+(2026-12-05; a scratch profile, `sleep 3` in place of the installer):
+- The first fetch stopped at sourceforge.net with HTTP 403: Qt 6 sends no
+  User-Agent, and SourceForge refuses a request without one (curl, which
+  names itself, was let through). The download now names the program and
+  its version (`clientName()`, e.g. Thundereal/2026.10).
+- Then: five redirects, all to allowed hosts (sourceforge.net three
+  times, downloads.sourceforge.net, twds.dl.sourceforge.net), 203083004
+  bytes in 16 s, size and sum matched, the stand-in started, its end seen,
+  the look made (not found, as on Linux it must be), the buttons Look
+  Again and Start the Installer Again offered, no .part left.
+- Pressed again with the file kept: "already here and checked", no
+  fetch, started again.
+
+`TestStudy.TestBackends.test_openfoam_is_listed_first`: on Windows the
+not-found reason now names OpenFoamPath and Keysight-OpenCFD, where it
+named WSL. On Linux, with this change built (2026-12-05):
+Fluid_tests_run 91 of 91; the Fluid Python suite without TestSplish (40
+of its 46 classes, no SPlisHSPlasH run beside another session's) Ran 184
+OK, one skip by environment ("no OpenFOAM with the fault is named on this
+machine") -- nothing moved on Linux.
+
+NOT run on Windows: nothing of this has run there yet -- that the bashrc
+sources in MSYS2 from another folder, that the solvers take the case's
+folder, the stop, the check, the cases, the installer started and waited
+for (if it hands itself on to another process and ends, the dialog looks
+too early and says to start it again). The first runs of the Fluid
+suite on a test box use the payload alone (msys64.7z unpacked into a
+folder, nothing outside it), so their result does not hang on an
+installer run; the button is tried by the user or on their say.
+The Fluid test classes skip with "no OpenFOAM on this machine" until it
+is installed; then they run against v2606, where Linux runs v2412.

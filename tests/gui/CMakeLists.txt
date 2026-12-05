@@ -456,6 +456,14 @@ fc_add_gui_test(GuiClosedViewLetsGoOfItsRoot_tests_run
                 close-frees-view-root.py
                 --timeout 400)
 
+# Found 2026-12-05: on D3D11 (NVIDIA 610.88) every open and close of a
+# document kept about 6 MiB of dedicated GPU memory -- the driver keeps what
+# a never-presenting device frees until IDXGIDevice3::Trim(). Windows and
+# D3D11 only; SKIP where the driver keeps nothing (the control phase says).
+fc_add_gui_test(GuiD3D11TrimAfterViewRelease_tests_run
+                d3d11-trim-after-view-release.py
+                --timeout 400)
+
 # The user, 2026-12-03: "Yes datum point through solid". A datum point of
 # PartDesign inside its body's solid is seen through it and picked through
 # its face, hidden or in a hidden body it is neither; a datum line, plane or

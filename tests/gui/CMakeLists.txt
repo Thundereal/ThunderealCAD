@@ -3323,3 +3323,11 @@ fc_add_gui_test(GuiSelectAfterLinkingDocumentClosed_tests_run
 fc_add_gui_test(GuiToolButtonKeepsOneConnection_tests_run
                 tool-button-keeps-one-connection.py
                 --timeout 120)
+
+# The Transaction log panel's minimum width does not follow what it says: its
+# status line is cut short in the room it has and the pair's combo is as wide
+# as some 14 characters, each with its full text as a tooltip -- a minimum
+# that moved with them made every overlay's fit a moving target.
+fc_add_gui_test(GuiTransactionLogSteadyMinimum_tests_run
+                transaction-log-steady-minimum.py
+                --timeout 180)

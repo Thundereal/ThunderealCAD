@@ -108,7 +108,10 @@ class Run(threading.Thread):
             env = dict(os.environ)
             env["ANIMATION_PHASES"] = self.phase_path
             env["ANIMATION_RESULT"] = self.result_path
-            env.setdefault("ANIMATION_SAMPLES", "16")
+            # Many readings: a shot of a software-drawn page takes 0.3 to
+            # 0.5 s (SwiftShader, 2026-12-05), and a reading counts below
+            # only where its whole window lies in what it is read for
+            env.setdefault("ANIMATION_SAMPLES", "40")
             env.setdefault("ANIMATION_GAP_MS", "120")
             with open(self.log_path, "w") as log:
                 proc = subprocess.Popen(
@@ -297,11 +300,15 @@ def verify():
         states = [s.get("state") or {} for s in samples]
         # Only the readings the shot of which is of the Time they say
         # (the earliest and the latest Time the shot can be of): the two
-        # states, while they are near enough to say something
+        # states, while they are near enough to say something. A reading is
+        # counted for a stretch of Time only where its whole window lies in
+        # it, so a slow shot loses no claim and proves none it should not:
+        # the windows were cut at 0.3 s before, and on a slow page that kept
+        # 4 readings of 16, all late (2026-12-05)
         caught = []
         for st, s in zip(states, samples):
             a, b = st.get("time", 0.0), (s.get("after") or {}).get("time", 99.0)
-            if abs(b - a) < 0.3:
+            if abs(b - a) < 0.6:
                 caught.append(((min(a, b), max(a, b)), s))
         note("readings of a known Time: %d of %d" % (len(caught), len(samples)))
         check("with every blob in",
@@ -311,16 +318,16 @@ def verify():
         check("and every mesh they name",
               states and states[-1].get("meshesIn", 0) > 0
               and states[-1].get("meshesWanted") == 0, states[-1:])
-        timed = sorted((round((lo + hi) / 2, 3), spot(s, "red")[0]) for (lo, hi), s in caught)
-        early = [n for t, n in timed if t < 0.9]
-        late = [n for t, n in timed if t > 2.1]
+        timed = sorted((round(lo, 3), round(hi, 3), spot(s, "red")[0]) for (lo, hi), s in caught)
+        early = [n for lo, hi, n in timed if hi < 0.9]
+        late = [n for lo, hi, n in timed if lo > 2.1]
         check("the red box is drawn smaller as the Time goes on",
               early and late and min(early) > 1.4 * max(late) and max(late) > 100, timed)
-        # Wherever the Time is, the drawn size follows it: one size a time
-        pairs = [(timed[i], timed[i + 1]) for i in range(len(timed) - 1)
-                 if timed[i + 1][0] - timed[i][0] > 0.1]
+        # Wherever the Time is, the drawn size follows it: one size a time,
+        # for readings whose windows are apart by more than 0.1 s
+        pairs = [(a, b) for a in timed for b in timed if b[0] - a[1] > 0.1]
         check("and only as the Time does",
-              pairs and all(b[1] < a[1] for a, b in pairs), pairs)
+              pairs and all(b[2] < a[2] for a, b in pairs), pairs[:12])
         greens = [(lo, hi, spot(s, "green")[0]) for (lo, hi), s in caught]
         inside = [n for lo, hi, n in greens if 1.05 < lo and hi < 1.95]
         outside = [n for lo, hi, n in greens if hi < 0.95 or lo > 2.05]
@@ -329,10 +336,10 @@ def verify():
         # The navigation cube's Y axis is green too, some 60 pixels of it
         check("and nowhere else", outside and all(n < 200 for n in outside), greens)
         # Read by its yellow: the background's gradient is blue too
-        yellows = sorted((round((lo + hi) / 2, 3), spot(s, "yellow")[0]) for (lo, hi), s in caught)
+        yellows = sorted((round(lo, 3), round(hi, 3), spot(s, "yellow")[0]) for (lo, hi), s in caught)
         # Halfway (1.5 s) it is a grey, no yellow yet
-        early = [y for t, y in yellows if t < 1.5]
-        late = [y for t, y in yellows if t > 2.25]
+        early = [y for lo, hi, y in yellows if hi < 1.5]
+        late = [y for lo, hi, y in yellows if lo > 2.25]
         check("the blue box turns yellow as the Time goes on",
               early and late and all(y < 50 for y in early) and all(y > 200 for y in late),
               yellows)

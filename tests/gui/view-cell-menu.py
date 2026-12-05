@@ -31,6 +31,7 @@ from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+OPEN_VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/OpenView")
 DOC = "CellMenu"
 
 
@@ -228,12 +229,20 @@ def run():
     try:
         import TechDrawGui  # noqa: F401
         import SpreadsheetGui  # noqa: F401
+        # Room for three cells, as sheet-view-on-request has (28f3cf2d7c): the
+        # case is the cell menu, not how small a cell may be. Under Xvfb's
+        # 1280x1024 the view area split once leaves cells of about 428 x 569,
+        # and the default minimum of 300 refuses a split of either ("A view
+        # of 428 x 569 is not split top and bottom"), so the spreadsheet went
+        # elsewhere and the pick scenario had nothing to start from.
+        OPEN_VIEW.SetInt("MinimumCellSize", 200)
         driver = MenuDriver()
         pick_scenario(driver)
         listing_scenario(driver)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
+        OPEN_VIEW.RemInt("MinimumCellSize")
         note("DONE")
         QtCore.QTimer.singleShot(0, FreeCADGui.getMainWindow().close)
 

@@ -371,7 +371,8 @@ def verify():
         buttons = out.get("buttons1") or []
         with_icon = [b for b in buttons if b.get("icon")]
         check("the buttons have their icons", buttons and len(with_icon) >= len(buttons) * 0.8,
-              "%d of %d" % (len(with_icon), len(buttons)))
+              "%d of %d, the icons in after %s ms" % (len(with_icon), len(buttons),
+                                                      out.get("iconsMs")))
         check("the panels on the top edge clear the strip",
               out.get("topInset", "").strip() not in ("", "0px"), out.get("topInset"))
 

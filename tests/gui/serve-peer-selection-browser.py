@@ -349,10 +349,22 @@ def verify():
               isinstance(out.get("goneVsPainted"), int)
               and out["goneVsPainted"] > max(200, (noise or 0) * 4),
               (out.get("goneVsPainted"), noise))
+        # Back where it started; or, where something else on the canvas
+        # changed between the baseline and the pick and stayed (410 pixels in
+        # two runs of eight, 2026-12-05: the highlight itself, 2711, went
+        # whole every time), with no more of the highlight's palette left
+        # than the baseline had. A highlight left behind keeps its palette
+        # (1419 against 13 when painted) and fails either way.
+        base_pal, painted_pal = out.get("basePalette"), out.get("paintedPalette")
+        gone_pal = out.get("gonePalette")
+        back = (isinstance(out.get("goneVsBase"), int)
+                and out["goneVsBase"] <= max(200, (noise or 0) * 4))
+        if not back and isinstance(gone_pal, int) and isinstance(base_pal, int) \
+                and isinstance(painted_pal, int) and painted_pal > base_pal:
+            back = gone_pal <= base_pal + max(50, (painted_pal - base_pal) // 20)
         check("back to the canvas it started from",
-              isinstance(out.get("goneVsBase"), int)
-              and out["goneVsBase"] <= max(200, (noise or 0) * 4),
-              (out.get("goneVsBase"), noise))
+              back, (out.get("goneVsBase"), noise, "palette base %s, painted %s, gone %s"
+                     % (base_pal, painted_pal, gone_pal)))
     except Exception:
         note("ABORT verify:\n" + traceback.format_exc())
     finish()

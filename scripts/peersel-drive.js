@@ -239,10 +239,23 @@ async function capture(page, name) {
 
     // The noise floor: two shots of a scene nobody has touched. Any
     // later reading is a multiple of this or it is nothing.
+    // Taken once the canvas has settled: two shots 1.2 s apart that are
+    // equal. A baseline taken while the scene was still coming in (66563
+    // pixels between the two shots in one run, 2026-12-05) left its last
+    // change to land after it -- 410 pixels that were neither the highlight
+    // nor taken away with it, read as a canvas not back where it started.
     await capture(watcher, 'base');
     await sleep(1200);
     await capture(watcher, 'base2');
     out.noise = await watcher.evaluate(() => window.__fcDiff('base', 'base2'));
+    out.settleShots = 2;
+    for (let i = 0; i < 20 && out.noise > 0; ++i) {
+      await capture(watcher, 'base');
+      await sleep(1200);
+      await capture(watcher, 'base2');
+      out.noise = await watcher.evaluate(() => window.__fcDiff('base', 'base2'));
+      out.settleShots += 2;
+    }
     out.basePalette = await watcher.evaluate(() => window.__fcPalette('base2'));
     out.watcherSelBefore = await watcher.evaluate(() => window.__fcSel.length);
 
@@ -283,6 +296,7 @@ async function capture(page, name) {
         () => window.__fcDiff('painted', 'gone'));
     out.goneVsBase = await watcher.evaluate(
         () => window.__fcDiff('base2', 'gone'));
+    out.gonePalette = await watcher.evaluate(() => window.__fcPalette('gone'));
     out.watcherSelEnd = await watcher.evaluate(() => window.__fcSel.length);
     out.watcherOwnSel = await watcher.evaluate(
         () => window.__fcSel[window.__fcSel.length - 1] || []);

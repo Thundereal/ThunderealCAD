@@ -28,12 +28,13 @@ set to; off while it is not, also after its link is set back to true.
 Before the change the link's false switched them off, and its true
 switched an unselectable original's back on.
 """
+import json
 import os
 import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtGui
+from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtOpenGLWidgets
 
 OUT = os.environ["GT_OUT"]
@@ -91,6 +92,32 @@ def away():
     settle(300)
 
 
+def which_drawing():
+    """Says whose frames the colours below are read from: the render
+    engine's when one of its frames arrives (a dump that waits on nothing
+    gives up after 5 s without one), else the render cache's own, Coin's --
+    where the engine does not draw (a GL context below 3.1, a Mac's legacy
+    2.1 one) or the render type is Legacy. The claims stand on either."""
+    path = os.path.join(OUT, "which.png")
+    try:
+        S["view"].saveRenderDump(path, wait=False)
+        with open(path + ".json", encoding="utf-8") as f:
+            backend = json.load(f).get("backend") or "?"
+        note("INFO the frames are the engine's (%s)" % backend)
+        S["engine"] = True
+        return
+    except (RuntimeError, OSError, ValueError) as e:
+        why = str(e)
+    report = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+    for line in (report.toPlainText() if report else "").splitlines():
+        if "drawing through the render cache instead" in line or "below the 3.1" in line:
+            why = line.strip()
+    note("INFO the engine is not drawing here (%s); the frames are Coin's" % why)
+    # and each frame is read from the GL widget at once: a render dump would
+    # wait 5 s for a frame of the engine that never comes
+    S["engine"] = False
+
+
 def frame():
     """What the 3D view shows: the render dump, or with no render engine
     the GL widget's own frame buffer."""
@@ -98,6 +125,8 @@ def frame():
     path = os.path.join(OUT, "frame.png")
     settle(300)
     try:
+        if S.get("engine") is False:
+            raise RuntimeError("the engine is not drawing here")
         view.saveRenderDump(path, metadata=False)
     except RuntimeError:
         gl = view.graphicsView().findChildren(QtOpenGLWidgets.QOpenGLWidget)
@@ -231,6 +260,7 @@ def start():
         link.Placement.Base = V(30, y, 0)
     doc.recompute()
     view_of(doc)
+    which_drawing()
     FreeCADGui.Selection.clearSelection()
     judge("baseline", None)
 

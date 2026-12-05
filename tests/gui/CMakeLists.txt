@@ -394,9 +394,11 @@ fc_add_gui_test(GuiPickVertexOverDatum_tests_run pick-vertex-over-datum.py
 
 # A datum point on a box's corner: the vertex is picked whichever of the two
 # the scene holds first -- the datum made before the box and after it -- in
-# both pick modes. A datum's mark ended the pick before the vertex was reached
-# where the datum came first. A datum line through the corner made first still
-# gives the edge: printed as an open order dependence, not claimed.
+# both pick modes, and the same with a datum line through the corner. A datum's
+# mark ended the pick before the vertex was reached where the datum came first,
+# and a datum line ended the choice among the hits. Elsewhere a datum line
+# keeps what it had: the edge it crosses behind, the line in front of a face,
+# and in front of the edge near the corner.
 fc_add_gui_test(GuiPickDatumPointOnCorner_tests_run pick-datum-point-on-corner.py
                 --timeout 300)
 

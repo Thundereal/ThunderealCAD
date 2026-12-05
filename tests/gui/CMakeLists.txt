@@ -3727,6 +3727,14 @@ fc_add_gui_test(GuiTitleBarKeepsItsRoom_tests_run title-bar-keeps-its-room.py
 set_property(TEST GuiTitleBarKeepsItsRoom_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/title-bar-custom.user.cfg")
 
+# The Dot line pattern is two pixels on, two off, and a stored old Dot
+# (0xaaaa) is read as it: the run starts from a user.cfg that stores the old
+# one (GT_SEED_CFG, both launchers), which the start reads before the test.
+fc_add_gui_test(GuiLinePatternDot_tests_run line-pattern-dot.py
+                --timeout 180)
+set_property(TEST GuiLinePatternDot_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/line-pattern-dot.user.cfg")
+
 # The Draw Styles page's Shadow "Synchronize" reaches the views it names:
 # it wrote Shadow_* view properties, which the views have not had since
 # the Shadow draw style was retired; they are RenderShadow_* now.

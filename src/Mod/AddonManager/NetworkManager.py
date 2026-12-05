@@ -156,7 +156,7 @@ if HAVE_QTNETWORK:
             self.QNAM.proxyAuthenticationRequired.connect(self.__authenticate_proxy)
             self.QNAM.authenticationRequired.connect(self.__authenticate_resource)
 
-            qnam_cache = QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.CacheLocation)
+            qnam_cache = _cache_directory()
             os.makedirs(qnam_cache, exist_ok=True)
             self.diskCache = QtNetwork.QNetworkDiskCache()
             self.diskCache.setCacheDirectory(qnam_cache)
@@ -608,6 +608,17 @@ else:  # HAVE_QTNETWORK is false:
 
         def abort(self, _):
             """There is nothing to abort in this case"""
+
+
+def _cache_directory() -> str:
+    """Where the network cache goes: Qt's cache location, or a made home's own
+    cache folder. Qt's location is the account's whatever user home is made
+    (FREECAD_USER_HOME or FREECAD_USER_TEMP, which FreeCAD says as Config
+    "UserCacheMade"), so runs on a made home -- tests -- filled the account's
+    cache (as App::Application::getUserQtCachePath decides for C++)."""
+    if HAVE_FREECAD and FreeCAD.ConfigGet("UserCacheMade") == "1":
+        return FreeCAD.getUserCachePath()
+    return QtCore.QStandardPaths.writableLocation(QtCore.QStandardPaths.CacheLocation)
 
 
 def InitializeNetworkManager():

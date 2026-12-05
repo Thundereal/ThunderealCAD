@@ -592,6 +592,17 @@ public:
     static std::string getTempPath();
     static std::string getTempFileName(const char* FileName=nullptr);
     static std::string getUserCachePath();
+    /*!
+     Where what keeps a cache at Qt's cache location
+     (QStandardPaths::CacheLocation) is to keep it: the user cache folder
+     where the user home is made (FREECAD_USER_HOME or FREECAD_USER_TEMP,
+     Config "UserCacheMade"), else Qt's location, as always. Qt's location
+     is the account's whatever home is made, so runs on a made home (tests)
+     filled the account's cache: the Addon Manager's and the download
+     manager's network caches, and before 69384650ac the renderer's
+     compiled user shaders.
+     */
+    static std::string getUserQtCachePath();
     static std::string getUserConfigPath();
     static std::string getUserAppDataDir();
     /// The user data folder this build uses with none of the FREECAD_USER_*

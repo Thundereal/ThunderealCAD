@@ -47,6 +47,7 @@
 #include "MainWindow.h"
 #include "ui_DlgAuthorization.h"
 #include "Tools.h"
+#include <App/Application.h>
 #include <App/Document.h>
 
 
@@ -166,7 +167,9 @@ NetworkAccessManager::NetworkAccessManager(QObject *parent)
             this, &NetworkAccessManager::proxyAuthenticationRequired);
 
     auto diskCache = new QNetworkDiskCache(this);
-    QString location = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    // Qt's cache location, or a made home's own cache folder: Qt's is the
+    // account's whatever home is made (App::Application::getUserQtCachePath)
+    QString location = QString::fromStdString(App::Application::getUserQtCachePath());
     diskCache->setCacheDirectory(location);
     setCache(diskCache);
 }

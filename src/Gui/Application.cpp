@@ -3027,6 +3027,43 @@ void preAppSetup()
 {
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 
+    // A made home (FREECAD_USER_HOME or FREECAD_USER_TEMP) keeps what Qt
+    // itself caches on disk inside itself. Qt puts those caches under its
+    // own cache locations, which are the account's whatever home is made,
+    // and asks nobody: runs on a made home (tests) wrote the account's
+    // %LOCALAPPDATA% (2026-12-05, tests/gui/qt-caches-stay-in-made-home.py).
+    //  - Qt Quick's pipeline cache (qtpipelinecache-<arch>, under
+    //    CacheLocation; Qt Quick is brought up by a QWebEngineView, the Web
+    //    workbench's browser): moved into the made home's cache by
+    //    QSG_RHI_PIPELINE_CACHE_SAVE/_LOAD, which also keep Quick from
+    //    making its automatic one. Measured: with the browser on the OpenGL
+    //    backend pinned below, Quick only ever made the folder and saved
+    //    nothing in it, and saves nothing at the redirected path either.
+    //  - Qt Gui's OpenGL program binary cache (qtshadercache-<arch>, under
+    //    GenericCacheLocation, written as the windows are composited): Qt
+    //    takes no location for it, so a made home goes without it --
+    //    QT_DISABLE_SHADER_DISK_CACHE, which Qt Quick reads too. A made home
+    //    trades that cache for staying inside itself; measured, a made-home
+    //    start that opens a browser takes no longer to load the page without
+    //    it (2026-12-05, warm cache against none: 4.985 s against 4.976 s,
+    //    the medians of 6 each).
+    // Neither is touched where the caller has set it, nor on a normal start.
+    if (App::Application::Config().count("UserCacheMade")) {
+        const QString cache = QDir(QString::fromStdString(App::Application::getUserCachePath()))
+                                  .absoluteFilePath(QStringLiteral("qtpipelinecache.bin"));
+        if (qEnvironmentVariableIsEmpty("QSG_RHI_PIPELINE_CACHE_SAVE")
+            && qEnvironmentVariableIsEmpty("QSG_RHI_PIPELINE_CACHE_LOAD")) {
+            qputenv("QSG_RHI_PIPELINE_CACHE_SAVE", cache.toLocal8Bit());
+            // only once there is one: Qt says so of a file it cannot open
+            if (QFileInfo::exists(cache)) {
+                qputenv("QSG_RHI_PIPELINE_CACHE_LOAD", cache.toLocal8Bit());
+            }
+        }
+        if (qEnvironmentVariableIsEmpty("QT_DISABLE_SHADER_DISK_CACHE")) {
+            qputenv("QT_DISABLE_SHADER_DISK_CACHE", "1");
+        }
+    }
+
     // FC_SWAP_INTERVAL: how many display refreshes a buffer swap waits
     // for. Qt's default is 1, which pins the frame to the vblank grid --
     // a frame whose real cost is 19.5 ms is presented in 33.3 ms on a
@@ -3962,7 +3999,7 @@ void Application::runApplication(void)
     // home is made (BGFXRenderer.cpp reads this property).
     if (App::Application::Config().count("UserCacheMade")) {
         mainApp.setProperty("fcMadeUserCachePath",
-                            QString::fromUtf8(App::Application::getUserCachePath().c_str()));
+                            QString::fromStdString(App::Application::getUserQtCachePath()));
     }
 
     // check if a single or multiple instances can run

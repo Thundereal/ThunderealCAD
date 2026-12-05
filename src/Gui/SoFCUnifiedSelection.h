@@ -261,6 +261,14 @@ public:
 
     SoFCRenderCacheManager * getRenderManager();
 
+    /// Let go of every path this node keeps of its own scene: its highlight
+    /// and detail paths, and its render cache manager's (whatever the
+    /// render cache mode, SoFCRenderCacheManager::releaseScene()). Each
+    /// starts at this node and holds it, and they all live in this node,
+    /// so without this it would never be destroyed. Called by the owner
+    /// before it drops its reference to this node.
+    void releaseScene();
+
     /// Attach an optional external render backend to the render cache
     /// manager (see SoFCRenderer::setExternalRenderer()). Unlike
     /// getRenderManager(), this works regardless of the current render

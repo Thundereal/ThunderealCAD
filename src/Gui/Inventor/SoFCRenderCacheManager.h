@@ -102,6 +102,16 @@ public:
 
   void clear();
 
+  /// Let go of everything this manager holds of its scene -- the paths it
+  /// keeps (pick-through, late picks, path caches, highlights, selections),
+  /// the scene root of the pick-through paths, its caches and its
+  /// renderer's scene -- while the thread's node-keyed cache tables, which
+  /// every manager shares, stay as they are (clear() empties them too).
+  /// For the owner of a scene root this manager lives in: each of those
+  /// paths starts at the root and holds it, so the root could never die
+  /// otherwise (SoFCUnifiedSelection::releaseRenderManager()).
+  void releaseScene();
+
   /// Attach an optional external render backend (see
   /// SoFCRenderer::setExternalRenderer()). Pass null to detach. \a view
   /// optionally identifies the owning 3D view for per-view dynamic

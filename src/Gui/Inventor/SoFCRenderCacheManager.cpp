@@ -1122,6 +1122,37 @@ SoFCRenderCacheManager::clear()
   PRIVATE(this)->deadpathcaches.clear();
 }
 
+void
+SoFCRenderCacheManager::releaseScene()
+{
+  auto self = PRIVATE(this);
+  self->stack.clear();
+  self->selnodeid.clear();
+  self->nodeset.clear();
+  self->selcaches.clear();
+  self->invalidsels.clear();
+  self->shadercaches.clear();
+  self->selpaths.clear();
+  self->sharedcache.clear();
+  self->renderer->clear();
+  self->publishdelta.clear();
+  self->latepicktable.clear();
+  self->latepickpaths.truncate(0);
+  self->deadlatepicks.clear();
+  self->pathcachetable.clear();
+  self->deadpathcaches.clear();
+  self->throughpaths.clear();
+  self->throughseen = 0;
+  self->throughroot.reset();
+  self->highlightcache.reset();
+  self->highlightpath.reset();
+  self->highlightitems.clear();
+  self->vcache.reset();
+  self->verifyprebuilt.reset();
+  // a later capture is a whole new one
+  self->sceneid = 0;
+}
+
 bool
 SoFCRenderCacheManager::isOnTop(const std::string & key, bool altonly) const
 {

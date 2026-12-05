@@ -1956,6 +1956,32 @@ std::vector<ViewProvider*> Document::getViewProvidersOfType(const Base::Type& ty
     return Objects;
 }
 
+std::vector<ViewProviderDocumentObject*> Document::getViewProvidersInOrder() const
+{
+    // The map is keyed by the object's address, so walking it gives the
+    // allocator's order: a view made after its objects held them in an
+    // order of its own, which neither the first view nor the next one
+    // shared. Where two hits tie in depth the pick takes the one the scene
+    // holds first, so a click could pick differently in two views of one
+    // document (and in the browser, whose served root was given the map's
+    // order too).
+    std::vector<ViewProviderDocumentObject*> vps;
+    vps.reserve(d->_ViewProviderMap.size());
+    for (auto obj : d->_pcDocument->getObjects()) {
+        auto it = d->_ViewProviderMap.find(obj);
+        if (it != d->_ViewProviderMap.end())
+            vps.push_back(it->second);
+    }
+    if (vps.size() != d->_ViewProviderMap.size()) {
+        std::set<const ViewProviderDocumentObject*> listed(vps.begin(), vps.end());
+        for (const auto &v : d->_ViewProviderMap) {
+            if (!listed.count(v.second))
+                vps.push_back(v.second);
+        }
+    }
+    return vps;
+}
+
 ViewProvider *Document::getViewProviderByName(const char* name) const
 {
     // first check on feature name
@@ -6002,10 +6028,10 @@ View3DInventor *Document::createView3D()
         //     view3D->getViewer()->setOverrideMode(overrideMode);
         // }
 
-        std::map<const App::DocumentObject*,ViewProviderDocumentObject*>::const_iterator It1;
-        for (It1=d->_ViewProviderMap.begin();It1!=d->_ViewProviderMap.end();++It1) {
-            view3D->getViewer()->addViewProvider(It1->second);
-        }
+        // In the document's order, as the first view has them (see
+        // getViewProvidersInOrder())
+        for (auto vp : getViewProvidersInOrder())
+            view3D->getViewer()->addViewProvider(vp);
         std::map<std::string,ViewProvider*>::const_iterator It2;
         for (It2=d->_ViewProviderMapAnnotation.begin();It2!=d->_ViewProviderMapAnnotation.end();++It2) {
             view3D->getViewer()->addViewProvider(It2->second);
@@ -6106,10 +6132,10 @@ Gui::MDIView* Document::cloneView(Gui::MDIView* oldview, bool transferEdit)
 
         view3D->getViewer()->setAxisCross(firstView->getViewer()->hasAxisCross());
 
-        std::map<const App::DocumentObject*,ViewProviderDocumentObject*>::const_iterator It1;
-        for (It1=d->_ViewProviderMap.begin();It1!=d->_ViewProviderMap.end();++It1) {
-            view3D->getViewer()->addViewProvider(It1->second);
-        }
+        // In the document's order, as the first view has them (see
+        // getViewProvidersInOrder())
+        for (auto vp : getViewProvidersInOrder())
+            view3D->getViewer()->addViewProvider(vp);
         std::map<std::string,ViewProvider*>::const_iterator It2;
         for (It2=d->_ViewProviderMapAnnotation.begin();It2!=d->_ViewProviderMapAnnotation.end();++It2) {
             view3D->getViewer()->addViewProvider(It2->second);

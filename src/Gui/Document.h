@@ -407,6 +407,14 @@ public:
     /// set the feature transformation (only viewing)
     void setPos(const char* name, const Base::Matrix4D& rclMtrx);
     std::vector<ViewProvider*> getViewProvidersOfType(const Base::Type& typeId) const;
+    /** The objects' view providers in the document's object order
+     *  (App::Document::getObjects()): the order a view open while they were
+     *  made holds them in, and the order every view made later is given them
+     *  in, so that each holds its children alike. One whose object is not in
+     *  that list -- an undo brings the view provider back before its object
+     *  -- comes after the rest.
+     */
+    std::vector<ViewProviderDocumentObject*> getViewProvidersInOrder() const;
     ViewProvider *getViewProviderByName(const char* name) const;
     /// set the ViewProvider in special edit mode
     bool setEdit(Gui::ViewProvider* p, int ModNum=0, const char *subname=nullptr);

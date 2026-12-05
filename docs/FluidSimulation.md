@@ -1876,11 +1876,11 @@ test the same, the backend's check passes, the pipe of the table above
 at +0.21% of Hagen-Poiseuille at 20 cells across and +1.14% at 10, and
 the workbench's tests that run OpenFOAM pass on it as they did.
 
-One thing the trial found: where the machine's own conda settings say
-strict channel priority, mamba and micromamba refuse a build that is in
-one channel when the package's name is in two, whichever channel is
-named first (mamba 2.5.0; conda itself does not). The download's command
-says `--channel-priority flexible` to those two.
+One thing the trial found: under strict channel priority, mamba 2.5.0
+can refuse our build -- the package's name is in both channels. The
+download's command says `--channel-priority flexible` to mamba and
+micromamba. What exactly does it, and what a hand install gets instead,
+was found later: sec 14.60.
 
 ### 14.3 F1 as built, step 1: the fluid's space (2026-11-23)
 
@@ -5717,3 +5717,54 @@ stand-ins), `TestDownload.test_mpi_reason_shown_as_it_is`. Before: 15 of
 18 in those two classes (the three new fail); after: 18 of 18, one skip
 by environment. Whether the workbench should offer to do the copy itself
 is the user's to decide; it is not built.
+
+### 14.60 Installing our OpenFOAM by hand: mamba, strict priority and miniforge's own settings (2026-12-06)
+
+The v2606 build of our feedstock would not install under
+`--channel-priority strict` ("openfoam =2606 h7ecdde7_100 is not
+installable because it conflicts with any installable versions previously
+reported"). Chased by dry runs only (`create --dry-run`, mamba 2.5.0 and
+conda 26.5.3 of this box's miniforge; the channels reached through an
+ssh SOCKS proxy, as this box cannot reach anaconda.org directly):
+
+- It is not v2606's doing. The published v2412 build fails the same way:
+  `mamba create -c realthunder -c conda-forge --override-channels
+  --strict-channel-priority 'openfoam=2412=*_100'`.
+- It is not a dependency. Of the 77 packages the solve installs, the only
+  name the realthunder channel also has is `openfoam`; a package only
+  realthunder has (splishsplash) installs from it under the same settings.
+- It is not strict priority as such. mamba with `--no-rc`, strict, takes
+  ours (v2412 pinned or not, and v2606 from a local channel); so does
+  conda under strict with the machine's settings.
+- It is miniforge's own settings file in its root folder,
+  `~/miniforge3/.condarc` (as miniforge installs it: `channels:
+  conda-forge` and `mirrored_channels` for conda-forge). Read from there,
+  alone (`--rc-file`), it makes the solve fail; a byte-identical copy
+  read from another folder does not, nor does the user's `~/.condarc`.
+  With it, mamba puts conda-forge ahead of a realthunder named first, and
+  strict priority then leaves our `openfoam` out. Why the file's folder
+  matters inside mamba is not traced.
+- Unpinned it is worse: `mamba create -c realthunder -c conda-forge
+  --strict-channel-priority openfoam=2412` solves -- with conda-forge's
+  `openfoam-2412-h946d6a9_1`, the build that computes viscous flow
+  wrongly (sec 14.2), though realthunder was named first.
+
+What installs ours, on this box: `conda create ... -c realthunder -c
+conda-forge --override-channels 'openfoam=2412=*_100'` (strict or not),
+or mamba or micromamba with `--channel-priority flexible`, the build
+always pinned to `*_100`. The workbench's Download OpenFOAM is not
+affected: it pins the build and says flexible to mamba and micromamba
+(`FluidOpenFoam.priorityFlag()`).
+
+A machine that got conda-forge's build by such a hand command is not
+given wrong results: the backend's check refuses it, and the workbench
+says, before where it looked:
+
+"The OpenFOAM at <folder> is not used: it computes viscous flow wrongly --
+the same flow along a duct loses 23.7% more pressure laid along x than
+along y, as conda-forge's build of v2412 does; a mended build is what
+Download OpenFOAM installs."
+
+(The sentence of `OpenFoamBackend::viscousFault()`; 23.7% is the figure
+measured on `openfoam-2412-h946d6a9_1`, 0.169510023 along against
+0.137072008 across.)

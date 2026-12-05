@@ -16,6 +16,9 @@
 //                  point at "from" px or more from it), "from", "dx", "dy"}],
 //        "at": [{"name", "x", "y"}]}   (fixed pixels, from an earlier leg)
 // The result: the colours found, each aim's pixel, and the two answers.
+//
+// PUPPETEER_PATH names a puppeteer-core install, CHROME the browser, and
+// CHROME_LIBS is prepended to its LD_LIBRARY_PATH, as scripts/request-drive.js.
 const ppPath = process.env.PUPPETEER_PATH || 'puppeteer-core';
 const puppeteer = require(ppPath);
 const fs = require('fs');
@@ -184,6 +187,10 @@ function aimAt(aim, found) {
   const settleMs = parseInt(settleArg || '12000', 10);
   const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
   const out = {aims: [], picks: []};
+  const env = Object.assign({}, process.env);
+  if (process.env.CHROME_LIBS)
+    env.LD_LIBRARY_PATH = process.env.CHROME_LIBS
+      + (env.LD_LIBRARY_PATH ? ':' + env.LD_LIBRARY_PATH : '');
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROME,
     headless: true,
@@ -193,6 +200,7 @@ function aimAt(aim, found) {
            '--disable-background-timer-throttling',
            '--disable-backgrounding-occluded-windows',
            '--disable-renderer-backgrounding'],
+    env,
   });
   try {
     const page = (await browser.pages())[0] || await browser.newPage();

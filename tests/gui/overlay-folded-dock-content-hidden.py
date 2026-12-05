@@ -390,26 +390,43 @@ def after_reopen_by_action():
     back("its toggle action")
 
 
+def panels_action():
+    """View > Panels's own entry in the View menu. The ACTION is kept, never
+    a menu: on PySide 6.11.1 (the mini, macOS) a QMenu wrapper that
+    QAction.menu() gave is dead after the next menu() call or a turn of the
+    event loop ("Internal C++ object (QMenu) already deleted"), so a menu is
+    fetched from its action where it is used"""
+    for act in mw().menuBar().actions():
+        if act.text().replace("&", "") != "View":
+            continue
+        view = act.menu()
+        if view is None:
+            continue
+        for sub in view.actions():
+            if sub.text().replace("&", "") == "Panels":
+                return sub
+    return None
+
+
 def by_panels():
     """View > Panels, the dock's entry clicked in the shown menu; the menu is
     closed after a deadline whatever happens"""
-    panels = None
-    for act in mw().menuBar().actions():
-        if act.text().replace("&", "") == "View" and act.menu() is not None:
-            for sub in act.menu().actions():
-                if sub.menu() is not None and sub.text().replace("&", "") == "Panels":
-                    panels = sub.menu()
-    if not check("there is a View > Panels menu", panels is not None):
+    act = panels_action()
+    if not check("there is a View > Panels menu", act is not None and act.menu() is not None):
         return
-    KEEP.append(panels)
+    KEEP.append(act)
+
+    def panels():
+        return act.menu()
 
     def pick():
         # FreeCAD makes the entries as the menu shows
-        entries = [x for x in panels.actions() if x.text().replace("&", "").startswith(NAME)]
+        menu = panels()
+        entries = [x for x in menu.actions() if x.text().replace("&", "").startswith(NAME)]
         if not check("the Panels menu lists the dock", bool(entries), len(entries)):
-            panels.close()
+            menu.close()
             return
-        if not panels.isVisible():
+        if not menu.isVisible():
             # the Wayland path: a popup shown from a timer on a private
             # headless compositor does not come up, so the entry is
             # triggered as the click would trigger it
@@ -417,13 +434,18 @@ def by_panels():
                  % QtGui.QGuiApplication.platformName())
             entries[0].trigger()
             return
-        at = panels.actionGeometry(entries[0]).center()
-        QTest.mouseMove(panels, at)
-        QTest.mouseClick(panels, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
+        at = menu.actionGeometry(entries[0]).center()
+        QTest.mouseMove(menu, at)
+        QTest.mouseClick(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
+
+    def close():
+        menu = panels() if shiboken6.isValid(act) else None
+        if menu is not None and menu.isVisible():
+            menu.close()
 
     QtCore.QTimer.singleShot(600, pick)
-    QtCore.QTimer.singleShot(3000, lambda: shiboken6.isValid(panels) and panels.close())
-    panels.popup(mw().mapToGlobal(QtCore.QPoint(200, 200)))
+    QtCore.QTimer.singleShot(3000, close)
+    panels().popup(mw().mapToGlobal(QtCore.QPoint(200, 200)))
 
 
 def after_close_by_panels():

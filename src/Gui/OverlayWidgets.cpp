@@ -53,6 +53,8 @@
 
 #include "OverlayWidgets.h"
 
+#include <algorithm>
+
 #include <Base/Tools.h>
 #include <Base/Console.h>
 #include <App/Application.h>
@@ -422,6 +424,8 @@ OverlayTabWidget::OverlayTabWidget(QWidget *parent, Qt::DockWidgetArea pos)
     _imageScale = 0.0;
 
     splitter = new OverlaySplitter(this);
+    // its resizes decide whether the members' minimums fit (fitMembers)
+    splitter->installEventFilter(this);
 
     _graphicsEffect = new OverlayGraphicsEffect(splitter);
     splitter->setGraphicsEffect(_graphicsEffect);
@@ -851,6 +855,8 @@ bool OverlayTabWidget::eventFilter(QObject *o, QEvent *ev)
         if (auto dock = qobject_cast<QDockWidget*>(o))
             foldContent(dock);
     }
+    if (ev->type() == QEvent::Resize && o == splitter)
+        fitMembers();
     return QTabWidget::eventFilter(o, ev);
 }
 
@@ -874,6 +880,99 @@ void OverlayTabWidget::foldContent(QDockWidget *dock)
         return;
     if (dock->geometry().intersects(splitter->rect()))
         dock->move(-dock->width() - 1, -dock->height() - 1);
+}
+
+/// What a member's content needs along each axis: the minimum saved when it
+/// yielded, else its own (QDockWidgetLayout imposes its content's minimum on
+/// it), else its hint
+OverlayTabWidget::Yielded *OverlayTabWidget::yielded(QDockWidget *dock)
+{
+    // the entries of docks gone go first: their address may be a new one's
+    _yielded.erase(std::remove_if(_yielded.begin(), _yielded.end(),
+                                  [](const auto &entry) { return entry.first.isNull(); }),
+                   _yielded.end());
+    for (auto &entry : _yielded) {
+        if (entry.first == dock)
+            return &entry.second;
+    }
+    return nullptr;
+}
+
+QSize OverlayTabWidget::memberMinimum(QDockWidget *dock) const
+{
+    for (const auto &entry : _yielded) {
+        if (!entry.first.isNull() && entry.first == dock)
+            return entry.second.contentMinimum;
+    }
+    const QSize own = dock->minimumSize();
+    const QSize hint = dock->minimumSizeHint();
+    return {own.width() > 0 ? own.width() : hint.width(),
+            own.height() > 0 ? own.height() : hint.height()};
+}
+
+void OverlayTabWidget::yieldMinimum(QDockWidget *dock)
+{
+    if (yielded(dock))
+        return;
+    QLayout *layout = dock->layout();
+    const Yielded saved {layout ? layout->sizeConstraint() : QLayout::SetDefaultConstraint,
+                         dock->minimumSize(), memberMinimum(dock)};
+    _yielded.emplace_back(QPointer<QDockWidget>(dock), saved);
+    if (layout)
+        layout->setSizeConstraint(QLayout::SetNoConstraint);
+    dock->setMinimumSize(1, 1);
+}
+
+void OverlayTabWidget::restoreMinimum(QDockWidget *dock)
+{
+    Yielded *entry = yielded(dock);
+    if (!entry)
+        return;
+    const Yielded saved = *entry;
+    _yielded.erase(std::remove_if(_yielded.begin(), _yielded.end(),
+                                  [dock](const auto &e) { return e.first == dock; }),
+                   _yielded.end());
+    dock->setMinimumSize(saved.ownMinimum);
+    if (QLayout *layout = dock->layout())
+        layout->setSizeConstraint(saved.constraint);
+}
+
+void OverlayTabWidget::fitMembers()
+{
+    if (_fitting)
+        return;
+    Base::StateLocker guard(_fitting);
+    const bool across = splitter->orientation() == Qt::Horizontal;
+    const int room = across ? splitter->width() : splitter->height();
+    if (room <= 0)
+        return;
+    const auto sizes = splitter->sizes();
+    std::vector<QDockWidget*> members;
+    int need = 0;
+    for (int i = 0; i < splitter->count(); ++i) {
+        auto dock = qobject_cast<QDockWidget*>(splitter->widget(i));
+        if (!dock || dock->isHidden())
+            continue;
+        members.push_back(dock);
+        if (i < sizes.size() && sizes[i] == 0)
+            continue;   // folded: it asks for no room
+        const QSize minimum = memberMinimum(dock);
+        need += across ? minimum.width() : minimum.height();
+    }
+    // The handles as they are laid out: the overlay's own are wider than
+    // handleWidth() says (18 px where it says 4, under Xvfb)
+    for (int i = 1; i < splitter->count(); ++i) {
+        QSplitterHandle *handle = splitter->handle(i);
+        if (handle && handle->isVisible())
+            need += across ? handle->width() : handle->height();
+    }
+    const bool fits = need <= room;
+    for (auto dock : members) {
+        if (fits)
+            restoreMinimum(dock);
+        else
+            yieldMinimum(dock);
+    }
 }
 
 void OverlayTabWidget::restore(ParameterGrp::handle handle)
@@ -1701,6 +1800,7 @@ void OverlayTabWidget::addWidget(QDockWidget *dock, const QString &title)
     touch();
 
     saveTabs();
+    fitMembers();
 }
 
 int OverlayTabWidget::dockWidgetIndex(QDockWidget *dock) const
@@ -1717,6 +1817,9 @@ void OverlayTabWidget::removeWidget(QDockWidget *dock, QDockWidget *lastDock)
     OverlayManager::instance()->unregisterDockWidget(dock->objectName(), this);
 
     dock->removeEventFilter(this);
+    // Docked or floating again, it has its own layout's constraint and its
+    // own minimum back, whatever this overlay's room was
+    restoreMinimum(dock);
 
     OverlayManager::setFocusView();
     dock->show();
@@ -1745,6 +1848,7 @@ void OverlayTabWidget::removeWidget(QDockWidget *dock, QDockWidget *lastDock)
     OverlayManager::updateScrollBars(dock);
 
     saveTabs();
+    fitMembers();
 }
 
 void OverlayTabWidget::resizeEvent(QResizeEvent *ev)

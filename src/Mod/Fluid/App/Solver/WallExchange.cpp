@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
+#include <mutex>
+
 #include "WallExchange.h"
 
 using namespace Fluid::Solver;

@@ -3,8 +3,11 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <cstdint>
 #include <limits>
+#include <memory>
 #include <mutex>
+#include <numbers>
 #include <thread>
 
 #include <BRepAdaptor_Surface.hxx>

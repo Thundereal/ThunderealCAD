@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <array>
 #include <limits>
 #include <memory>
 #include <string>

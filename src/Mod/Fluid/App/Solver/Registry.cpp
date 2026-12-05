@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 
 #include <algorithm>
+#include <memory>
+#include <string_view>
 
 #include "Registry.h"
 

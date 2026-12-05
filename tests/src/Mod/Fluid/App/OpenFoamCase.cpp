@@ -4,6 +4,8 @@
 // back (docs/FluidSimulation.md sec 12, S2). Text only: no OpenFOAM is run.
 
 #include <algorithm>
+#include <array>
+#include <cstdio>
 #include <numbers>
 #include <gtest/gtest.h>
 

@@ -3292,6 +3292,13 @@ fc_add_gui_test(GuiTitleBarKeepsItsRoom_tests_run title-bar-keeps-its-room.py
 set_property(TEST GuiTitleBarKeepsItsRoom_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/title-bar-custom.user.cfg")
 
+# GT_ADDONS, both launchers: the folder is linked as the Mod folder of the
+# run's own home, and the addon in it (tests/gui/addons-fixture) loads.
+fc_add_gui_test(GuiTestAddonsLinked_tests_run gui-test-addons-linked.py
+                --timeout 120)
+set_property(TEST GuiTestAddonsLinked_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_ADDONS=${CMAKE_CURRENT_SOURCE_DIR}/addons-fixture")
+
 # The Draw Styles page's Shadow "Synchronize" reaches the views it names:
 # it wrote Shadow_* view properties, which the views have not had since
 # the Shadow draw style was retired; they are RenderShadow_* now.

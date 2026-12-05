@@ -12,6 +12,17 @@ could pick differently in two views of one document, and in the browser,
 whose served root was attached by the same walk. Every view made later is
 now given them in the document's order (Document::getViewProvidersInOrder).
 
+What that changes on screen, and is not a regression: a later view now
+draws in the first view's order, so it draws as the first view does. Only
+where two draws tie -- the edge lines of overlapping transparent parts, say
+-- can the order show, and there a later view's picture used to follow its
+map's order, so it differed from run to run (two runs of one model before
+the change: 134 pixels apart in the second view). After the change the second
+view's picture is the same in every run; next to one from before the change
+it differs by a few dozen pixels on those tied edge lines (59 and 75 in two
+runs), with the same draws, objects and vertices in the scene (fcscenediff:
+identical). The first view's picture does not change (0 pixels).
+
 So that the old order cannot pass by luck -- a fresh heap may well hand out
 rising addresses, the document's order exactly -- each document has objects
 deleted and new ones made before its later views: the new ones reuse the
@@ -32,12 +43,17 @@ Claims, per document:
     holds them as the first does;
   - a view's getViewProvidersOfType() lists them in the document's order
     (what a script is handed; it walked the map as well);
-  - saved twice, split and whole, the same GuiDocument.xml, its view
-    provider records in the document's order -- and saved split, the
-    archive's per-object view entries in that order too (they were written
-    in the map's order, so the same document saved in two runs differed).
-Measured and printed, not claimed (INFO): after doc.reorderObjects, the
-first view's order, the document's, and a view made then.
+  - saved twice whole (a .FCStd), the same GuiDocument.xml and the same
+    archive entries in the same order, its view provider records in the
+    document's order; saved twice split -- into a folder, the only place a
+    split save goes (App::Document saves split only when the target is a
+    folder) -- the same GuiDocument.xml, its list of per-object view files
+    in the document's order, and each of those files the same (they were
+    written in the map's order, so the same document saved in two runs
+    differed);
+  - doc.reorderObjects changes the tree's order (TreeRank) only, and leaves
+    doc.Objects as it was: the first view and a view made after it still
+    hold them in doc.Objects' order. The tree's order is printed beside it.
 """
 import os
 import re
@@ -52,6 +68,7 @@ from PySide import QtCore, QtWidgets
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 RENDER = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/Render")
+OPEN_VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View/OpenView")
 S = {}
 
 KINDS = ["Part::Box", "Part::Cylinder", "Part::DatumPoint", "Part::Sphere",
@@ -103,16 +120,21 @@ def make(doc, kind, name):
     doc.addObject(kind, name)
 
 
-def activate(doc):
+def activate(doc, view=None):
     """The document active, and one of its 3D views the active window --
-    which the commands below act on."""
+    which the commands below act on. A split acts on the active window
+    itself, which the document's activation does not settle: that view is
+    made the active window."""
     FreeCADGui.setActiveDocument(doc.Name)
     pump(10)
+    if view is not None:
+        FreeCADGui.getMainWindow().setActiveWindow(view)
+        pump(10)
 
 
-def new_view(doc, command):
+def new_view(doc, command, on=None):
     before = views(doc)
-    activate(doc)
+    activate(doc, on)
     FreeCADGui.runCommand(command)
     pump(60)
     fresh = [v for v in views(doc) if all(v is not b for b in before)]
@@ -172,9 +194,12 @@ def second_views():
 
 
 def clones():
+    # the views are sub-windows of about 390 x 370 here, and a split that
+    # leaves a cell under the minimum cell size (300 x 300) is refused
+    OPEN_VIEW.SetInt("MinimumCellSize", 100)
     for doc in S["docs"]:
         first = S[doc.Name]
-        view = new_view(doc, "Std_ViewSplitRight")
+        view = new_view(doc, "Std_ViewSplitRight", on=first)
         ok = view is not None and view is not first
         check("%s: Std_ViewSplitRight made a view (a clone)" % doc.Name, ok, len(views(doc)))
         if not ok:
@@ -255,55 +280,80 @@ def gui_xml(path):
         return z.read("GuiDocument.xml"), z.namelist()
 
 
+def read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
 def saves():
     """The same document saved twice gives the same GuiDocument.xml, its
-    view provider records in the document's order -- and, saved split, the
-    archive's per-object view entries in that order too."""
+    view provider records in the document's order: whole, into a .FCStd,
+    with the archive's entries alike; split, into a folder, with each
+    object's view file alike."""
     doc = S["docs"][2]
-    for split in (True, False):
-        doc.SplitXML = split
-        form = "split" if split else "whole"
-        paths = [os.path.join(OUT, "same-%s-%s.FCStd" % (form, n)) for n in "ab"]
-        for path in paths:
-            doc.saveCopy(path)
-        pump(10)
-        (xml_a, list_a), (xml_b, list_b) = gui_xml(paths[0]), gui_xml(paths[1])
-        check("%s saved twice (%s): the same GuiDocument.xml" % (doc.Name, form),
-              xml_a == xml_b, "%d and %d bytes" % (len(xml_a), len(xml_b)))
-        text = xml_a.decode("utf-8")
-        if split:
-            records = re.findall(r'<File obj="([^"]+)"', text)
-            entries = [n[:-len(".Gui.xml")] for n in list_a if n.endswith(".Gui.xml")]
-            check("%s saved split: the archive's view entries in the document's order"
-                  % doc.Name, entries == names(doc), "entries %s, doc %s" % (entries, names(doc)))
-        else:
-            records = re.findall(r'<ViewProvider name="([^"]+)"', text)
-        check("%s saved (%s): GuiDocument.xml lists the view providers in the document's "
-              "order" % (doc.Name, form), records == names(doc),
-              "file %s, doc %s" % (records, names(doc)))
     doc.SplitXML = True
+    # whole: a .FCStd archive (an archive is never split)
+    paths = [os.path.join(OUT, "same-whole-%s.FCStd" % n) for n in "ab"]
+    for path in paths:
+        doc.saveCopy(path)
+    pump(10)
+    (xml_a, list_a), (xml_b, list_b) = gui_xml(paths[0]), gui_xml(paths[1])
+    check("%s saved twice (whole): the same GuiDocument.xml" % doc.Name,
+          xml_a == xml_b, "%d and %d bytes" % (len(xml_a), len(xml_b)))
+    check("%s saved twice (whole): the same archive entries, in the same order" % doc.Name,
+          list_a == list_b, "%d and %d entries" % (len(list_a), len(list_b)))
+    records = re.findall(r'<ViewProvider name="([^"]+)"', xml_a.decode("utf-8"))
+    check("%s saved (whole): GuiDocument.xml lists the view providers in the document's "
+          "order" % doc.Name, records == names(doc), "file %s, doc %s" % (records, names(doc)))
+    # split: a folder
+    dirs = [os.path.join(OUT, "same-split-%s" % n) for n in "ab"]
+    for path in dirs:
+        os.makedirs(path, exist_ok=True)
+        doc.saveCopy(path)
+    pump(10)
+    xml_a = read(os.path.join(dirs[0], "GuiDocument.xml"))
+    xml_b = read(os.path.join(dirs[1], "GuiDocument.xml"))
+    text = xml_a.decode("utf-8")
+    check("%s saved split: GuiDocument.xml lists per-object view files" % doc.Name,
+          "<ViewProviderFiles" in text, "%d bytes" % len(xml_a))
+    check("%s saved twice (split): the same GuiDocument.xml" % doc.Name,
+          xml_a == xml_b, "%d and %d bytes" % (len(xml_a), len(xml_b)))
+    files = re.findall(r'<File obj="([^"]+)" name="([^"]+)"', text)
+    records = [obj for obj, name in files]
+    check("%s saved (split): GuiDocument.xml lists the view files in the document's order"
+          % doc.Name, records == names(doc), "file %s, doc %s" % (records, names(doc)))
+    differ = [name for obj, name in files
+              if not os.path.exists(os.path.join(dirs[0], name))
+              or read(os.path.join(dirs[0], name)) != read(os.path.join(dirs[1], name))]
+    check("%s saved twice (split): each object's view file the same" % doc.Name,
+          files and not differ, "%d files, differing or missing %s" % (len(files), differ))
+
+
+def tree_order(doc):
+    return [o.Name for o in sorted(doc.Objects, key=lambda o: o.TreeRank)]
 
 
 def reorder():
     doc = S["docs"][1]
     first = S[doc.Name]
+    was = names(doc)
     doc.reorderObjects([doc.getObject("N03"), doc.getObject("O20")], doc.getObject("O02"))
     pump(20)
-    note("INFO %s after reorderObjects([N03, O20], O02): doc %s" % (doc.Name, names(doc)))
-    note("INFO %s after the reorder: the first view %s (%s)"
-         % (doc.Name, held(doc, first),
-            "the document's order" if held(doc, first) == names(doc)
-            else "NOT the document's order"))
+    note("INFO %s after reorderObjects([N03, O20], O02): the tree's order (TreeRank) %s"
+         % (doc.Name, tree_order(doc)))
+    check("%s: reorderObjects leaves doc.Objects as it was" % doc.Name,
+          names(doc) == was, "doc %s, before %s" % (names(doc), was))
+    check("%s after the reorder: the first view holds them in doc.Objects' order" % doc.Name,
+          held(doc, first) == names(doc), "first %s, doc %s" % (held(doc, first), names(doc)))
     view = new_view(doc, "Std_ViewCreate")
-    if view is not None:
-        note("INFO %s after the reorder: a view made then %s (%s)"
-             % (doc.Name, held(doc, view),
-                "the document's order" if held(doc, view) == names(doc)
-                else "NOT the document's order"))
+    check("%s after the reorder: a view made then holds them as the first does" % doc.Name,
+          view is not None and held(doc, view) == held(doc, first),
+          "new %s, first %s" % (held(doc, view) if view else None, held(doc, first)))
 
 
 def finish():
     RENDER.RemBool("ProgressiveLoad")
+    OPEN_VIEW.RemInt("MinimumCellSize")
     for name in list(FreeCAD.listDocuments()):
         FreeCAD.closeDocument(name)
     note("DONE")

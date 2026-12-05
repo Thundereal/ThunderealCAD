@@ -317,17 +317,31 @@ def run():
         # widget takes ("already deleted" on an object just found)
         def settings_work(menu):
             out = {"read": read_menu(menu)}
-            sub = action(menu, "Settings").menu()
+
+            # The sub-menu as it is shown: among the visible top-level menus,
+            # not through QAction.menu(). On PySide 6.11.1 (the mini, macOS)
+            # the wrapper menu() gave was dead after the key press that
+            # opened it ("Internal C++ object (QMenu) already deleted"); and
+            # fetching it again from menu() (6.11.2, dell) let the earlier
+            # wrapper take the menu's check box with it
+            def shown_settings():
+                for w in QtWidgets.QApplication.topLevelWidgets():
+                    if isinstance(w, QtWidgets.QMenu) and w.isVisible() and w is not menu \
+                            and w.menuAction().text().replace("&", "") == "Settings":
+                        return w
+                return None
             # opened from its parent, as a user does (a popup() of its own
             # closes the parent, whose widgets go with it)
             menu.setActiveAction(action(menu, "Settings"))
             pump(5)
             QtTest.QTest.keyClick(menu, Qt.Key_Right)
+            sub = None
             for _ in range(30):
-                if sub.isVisible():
+                sub = shown_settings()
+                if sub is not None:
                     break
                 pump(5)
-            out["open"] = sub.isVisible()
+            out["open"] = sub is not None
             if not out["open"]:
                 return out
             coarse = sub.findChild(QtWidgets.QCheckBox, "OnViewSettingEnableCoarseSnap")

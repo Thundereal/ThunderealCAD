@@ -57,9 +57,13 @@ def sweep():
     box = QtWidgets.QApplication.activeModalWidget()
     if not isinstance(box, QtWidgets.QMessageBox):
         return
-    ASKED.append(box.windowTitle())
+    # by its title, or on macOS -- where a message box has none: Qt drops the
+    # title it is given, and windowTitle() reads empty -- by its text
+    revert = box.windowTitle() == "Revert document" or box.text().startswith(
+        "This will discard all the changes since last file save")
+    ASKED.append("Revert document" if revert else (box.windowTitle() or box.text()))
     yes = box.button(QtWidgets.QMessageBox.Yes)
-    if box.windowTitle() == "Revert document" and yes is not None:
+    if revert and yes is not None:
         yes.click()
         return
     no = box.button(QtWidgets.QMessageBox.No)

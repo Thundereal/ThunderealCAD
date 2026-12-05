@@ -1593,6 +1593,26 @@ launcher refuses one in the user's `~/.local/share`, `~/.config`,
 missing, either fails the run at once. `GuiTestAddonsLinked` loads the
 fixture addon in `tests/gui/addons-fixture` through it.
 
+**GuiAddonGuiByWorker's OpticsWorkbench.** Its Optics part runs where the
+build's cache names a Mod folder holding the addon, `FC_TEST_OPTICS_MOD`
+(empty: the part skips, "OpticsWorkbench not installed"). The addon is the
+user's own fork, `https://github.com/realthunder/OpticsWorkbench`, branch
+`dev` -- where the user's patches are; its default branch `main` has none,
+and needs `scipy`, which the env does not have -- at
+`f26ca22585f28fbbdcefd35e262195e7c08ba8a9` (2026-12-06). Make the folder as
+a REAL folder, not a symlink inside it: the rule on a document's Proxy
+module (`Base::Type::moduleAllowed`, `docs/Sandbox.md` sec 11) compares
+resolved paths, and a symlinked addon resolves outside the Mod folder, so a
+worker refuses its Proxy ("not under a Mod directory"):
+
+    git clone https://github.com/realthunder/OpticsWorkbench.git <clone>
+    mkdir -p <mod>/OpticsWorkbench
+    git -C <clone> archive f26ca22585f28fbbdcefd35e262195e7c08ba8a9 | tar -x -C <mod>/OpticsWorkbench
+    git -C <clone> rev-parse f26ca22585f28fbbdcefd35e262195e7c08ba8a9 > <mod>/OpticsWorkbench/COMMIT
+    cmake -DFC_TEST_OPTICS_MOD=<mod> <build>
+
+The test's INFO line names the commit from that `COMMIT` file.
+
 **Windows runs go on a hidden desktop by default** (`GT_DESKTOP=hidden`,
 the user, 2026-10-29). `scripts/run-on-hidden-desktop.ps1` creates a desktop
 of its own (`WinSta0\fcad-gui-test`) and starts the test there: the windows

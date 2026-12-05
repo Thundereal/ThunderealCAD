@@ -2372,6 +2372,16 @@ fc_add_gui_test(GuiHoldPerDocument_tests_run hold-per-document.py
 # a ray on a mirror too.
 fc_add_gui_test(GuiAddonGuiByWorker_tests_run addon-gui-by-worker.py
                 --timeout 300)
+# Its OpticsWorkbench part runs where a box has the addon: FC_TEST_OPTICS_MOD
+# names a Mod folder holding it as a real folder (a symlink inside it is
+# refused by the Proxy rule, Base::Type::moduleAllowed), made as
+# docs/Testing.md says. Empty, that part skips with its reason.
+set(FC_TEST_OPTICS_MOD "" CACHE PATH
+    "A Mod folder holding OpticsWorkbench (the user's fork, branch dev) for GuiAddonGuiByWorker")
+if(FC_TEST_OPTICS_MOD)
+    set_property(TEST GuiAddonGuiByWorker_tests_run APPEND PROPERTY ENVIRONMENT
+                 "GT_ADDONS=${FC_TEST_OPTICS_MOD}")
+endif()
 
 # Every built-in object of the install's documents is recomputed by a worker
 # (docs/WorkerProcess.md sec 73): Mod/Test/TestWorkerBuiltIns.py's sweep in

@@ -29,9 +29,10 @@ which hands it to a worker. Claims:
     the one object so, an addon's, and the Report view names it and what
     it touched;
   - the result is whole: nothing touched, each size the edited one.
-With OpticsWorkbench installed (GT_ADDONS), a ray on a mirror, its length
-and wavelength edited: made by the worker, its colour that of the new
-wavelength, nothing touched.
+With OpticsWorkbench installed (GT_ADDONS; the ctest registration gives it
+the folder FC_TEST_OPTICS_MOD names), a ray on a mirror, its length and
+wavelength edited: made by the worker, its colour that of the new
+wavelength, nothing touched. An INFO line names the commit it had.
 """
 import os
 import time
@@ -161,6 +162,16 @@ def optics():
     except ImportError:
         note("INFO OpticsWorkbench not installed (GT_ADDONS): its part skipped")
         return
+    # Which Optics the run had: the commit its folder was exported from
+    # (docs/Testing.md, "GuiAddonGuiByWorker's OpticsWorkbench")
+    where = os.path.dirname(os.path.abspath(OpticsWorkbench.__file__))
+    commit = "unknown (no COMMIT file)"
+    try:
+        with open(os.path.join(where, "COMMIT")) as f:
+            commit = f.read().strip() or commit
+    except OSError:
+        pass
+    note("INFO OpticsWorkbench from %s, commit %s" % (where, commit))
     doc = FreeCAD.newDocument("OpticsByWorker")
     box = doc.addObject("Part::Box", "MirrorBase")
     box.Placement.Base = FreeCAD.Vector(50, -5, -5)

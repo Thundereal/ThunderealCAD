@@ -164,6 +164,8 @@ recompute path. Also, it enables more complicated dependencies beyond trees.
 #if defined(HAVE_BACKTRACE_SYMBOLS)
 # include <execinfo.h>
 #endif
+#include <cstdio>   // MEASURE ONLY: FC_TXN_TRACE
+#include <cstdlib>
 #include <zipios++/zipfile.h>
 #include <zipios++/zipinputstream.h>
 #include <zipios++/zipoutputstream.h>
@@ -2558,6 +2560,20 @@ int Document::_openTransaction(const char* name, int id, bool implicit)
             _clearMyRedos();
 
         d->activeUndoTransaction = new Transaction(id);
+        {   // MEASURE ONLY: FC_TXN_TRACE
+            static const bool txnTrace = std::getenv("FC_TXN_TRACE") != nullptr;
+            if (txnTrace) {
+                std::fprintf(stderr, "TXN-OPEN %p doc=%s restoring=%d closing=%d clearing=%d implicit=%d live=%ld name=%s\n",
+                             (void*)d->activeUndoTransaction, getName(), (int)testStatus(Restoring),
+                             (int)d->closing, (int)d->clearing, (int)implicit, Transaction::liveCount(), name ? name : "");
+#if defined(HAVE_BACKTRACE_SYMBOLS)
+                void* stack[24];
+                const int frames = backtrace(stack, 24);
+                backtrace_symbols_fd(stack, frames, 2);
+#endif
+                std::fprintf(stderr, "TXN-END-STACK\n");
+            }
+        }
         if (!name)
             name = "<empty>";
         d->activeUndoTransaction->Name = name;

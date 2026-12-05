@@ -31,6 +31,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdlib>
+#include <cstdio>   // MEASURE ONLY: FC_TXN_TRACE
 #include <vector>
 #include <Base/Console.h>
 #include <Base/ExceptionSafeCall.h>
@@ -127,6 +128,11 @@ Transaction::Transaction(int id)
 Transaction::~Transaction()
 {
     --_LiveTransactions;
+    {   // MEASURE ONLY: FC_TXN_TRACE
+        static const bool txnTrace = std::getenv("FC_TXN_TRACE") != nullptr;
+        if (txnTrace)
+            std::fprintf(stderr, "TXN-DEL %p live=%ld\n", (void*)this, _LiveTransactions.load());
+    }
     auto &index = _Objects.get<0>();
     for (const auto & It : index) {
         if (It.second->status == TransactionObject::New) {

@@ -48,6 +48,15 @@ point, and the origin's X axis. Claims:
 
 Needs the renderer, so a screen: under QT_QPA_PLATFORM=offscreen it says
 SKIP.
+
+A claim whose view cannot be brought to the front SKIPs with that reason
+(pick_in, after one try to bring it there). Mind how a run is scored: the
+drivers (scripts/gui-test.cmd, gui-test.sh) call a run with SKIP lines and
+no PASS a skip (exit 77), but a run with some PASS and some SKIP -- 21 PASS
+15 SKIP, seen at -j 3 with the workers on one shared desktop, 2026-12-05 --
+a PASS (exit 0), as for every test. Read the SKIP count, not only the
+verdict; whether a partial skip should count otherwise is the drivers'
+question, not this test's.
 """
 import os
 import time

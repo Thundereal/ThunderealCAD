@@ -901,6 +901,45 @@ void refuseEditInUse(const App::DocumentObject *obj, Gui::Document *editDoc,
 
 } // namespace
 
+/// The parent an edit is started under when nothing on screen says so: the
+/// object's one containing path, by the document model's own account.
+///
+/// setEdit() with no subname asks the selection context, then the
+/// selection, then the tree (checkTopParent) -- and the tree answers only
+/// for an object it already shows. A script that makes an object and edits
+/// it at once found no item yet, and the object became its own parent: an
+/// edit outside its body, so a PartDesign panel had no body to take a pick
+/// in, and a dress-up feature showed no preview (2026-12-06). The document
+/// knows the containers whatever the tree has caught up with. Taken only
+/// when it is ONE path: an object reached through several parents, or
+/// through a link to its parent as well, stays its own parent as before,
+/// as does one in no container, and a parent in another document.
+static void parentFromDocument(App::DocumentObject *obj, App::DocumentObject *&parent,
+                               std::string &subname)
+{
+    App::DocumentObject *top = nullptr;
+    std::string sub;
+    // (the same path comes once for each time the parent links the object)
+    for (auto &path : obj->getParents()) {
+        if (!path.first)
+            continue;
+        if (!top) {
+            top = path.first;
+            sub = path.second;
+        }
+        else if (top != path.first || sub != path.second) {
+            FC_LOG("editing " << obj->getFullName() << ": more than one parent path, "
+                   "editing it as its own parent");
+            return;
+        }
+    }
+    if (!top || top->getDocument() != obj->getDocument()
+            || top->getSubObject(sub.c_str()) != obj)
+        return;
+    parent = top;
+    subname = std::move(sub);
+}
+
 bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
 {
     static bool _Busy;
@@ -976,6 +1015,8 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
         if (!found) {
             parentObj = obj;
             Gui::Selection().checkTopParent(parentObj, _subname);
+            if (parentObj == obj && _subname.empty())
+                parentFromDocument(obj, parentObj, _subname);
         }
         if(parentObj) {
             FC_LOG("deduced editing reference " << parentObj->getFullName() << '.' << _subname);

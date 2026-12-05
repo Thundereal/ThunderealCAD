@@ -261,3 +261,41 @@ TEST_F(XLinkOwnerClosedTest, theLinkedDocumentClosedTheOwnersStaying)
     _owner->recompute();
     EXPECT_EQ(prop->getValue(), nullptr);
 }
+
+// Every document closed at once, the link still set: whichever of the two
+// goes first, nothing is read that is gone and nothing is left. The linked
+// document made first, as in every case above ...
+TEST_F(XLinkOwnerClosedTest, allDocumentsClosedTheLinkedMadeFirst)
+{
+    link();
+    _linked = _owner = nullptr;
+    _bolt = _holder = nullptr;
+    App::GetApplication().closeAllDocuments();
+    EXPECT_TRUE(App::GetApplication().getDocuments().empty());
+}
+
+// ... and the owner's document made first. Then the same pair made again
+// and the owner's closed alone: the set of the links without a DocInfo
+// holds nothing of the documents that went.
+TEST_F(XLinkOwnerClosedTest, allDocumentsClosedTheOwnersMadeFirst)
+{
+    auto& app = App::GetApplication();
+    app.closeAllDocuments();
+    for (int round = 0; round < 2; ++round) {
+        _owner = app.newDocument("OwnerClosedOwner", "test");
+        _holder = _owner->addObject("App::FeaturePython", "Holder");
+        _linked = app.newDocument("OwnerClosedLinked", "test");
+        _bolt = _linked->addObject("App::FeaturePython", "Bolt");
+        link();
+        if (round == 0) {
+            _linked = _owner = nullptr;
+            _bolt = _holder = nullptr;
+            app.closeAllDocuments();
+            EXPECT_TRUE(app.getDocuments().empty());
+        }
+        else {
+            closeOwner();
+            expectLetGo();
+        }
+    }
+}

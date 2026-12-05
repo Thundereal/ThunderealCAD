@@ -1297,6 +1297,15 @@ fc_add_gui_test(GuiUserShaderInputs_tests_run
                 user-shader-inputs.py
                 --timeout 240)
 
+# A user shader the OpenGL driver refuses ends nothing: FreeCAD's bgfx
+# callback lets a USER shader's InvalidShader pass (told by its hash), the
+# renderer drops the program, reports "user shader compile failed" with the
+# driver's text, and the stock surface stands in. g1pro's MaterialX
+# hextiledimage case, which ended the session on every GL (2026-12-05).
+fc_add_gui_test(GuiUserShaderRefusedByGlNotFatal_tests_run
+                user-shader-refused-by-gl-not-fatal.py
+                --timeout 180)
+
 # Released per-view-shown objects (hidden objects no view shows any more,
 # kept in the capture for a quick show again) are evicted first when
 # memory stands over PerViewShownEvictWatermark, never one a view still

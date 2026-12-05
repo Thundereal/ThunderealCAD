@@ -8102,6 +8102,128 @@ TEST_F(TransactionLogTest, aCopyBroughtUpToDateHoldsWhatACopyMadeWholeDoes)
     }
 }
 
+/// The guard of destroyedObjectsLeaveNothingHeld: values stay right when
+/// the log forgets. An object whose removal is undone comes back with its
+/// own properties -- the same ids -- which the log holds again, and a
+/// snapshot composed after it (verify on) carries its values and restores
+/// them; another object, destroyed when its removal's step is dropped,
+/// takes nothing of the first's with it.
+TEST_F(TransactionLogTest, anUndoneRemovalComesBackWithItsValues)
+{
+    doc()->SplitXML.setValue(false);
+    doc()->openTransaction("create");
+    auto obj = make("Obj");
+    obj->Integer.setValue(21);
+    obj->String.setValue("kept");
+    make("Gone")->Integer.setValue(5);
+    doc()->commitTransaction();
+    ASSERT_GT(doc()->snapshotToLog(), 0);
+    std::vector<App::Property*> props;
+    obj->getPropertyList(props);
+    auto heldOfObj = [&]() {
+        size_t n = 0;
+        for (auto prop : props)
+            n += log().recorded(*prop);
+        return n;
+    };
+    const size_t heldBefore = heldOfObj();
+    ASSERT_GT(heldBefore, 0u);
+
+    doc()->openTransaction("remove Gone");
+    doc()->removeObject("Gone");
+    doc()->commitTransaction();
+    doc()->openTransaction("remove Obj");
+    doc()->removeObject("Obj");
+    doc()->commitTransaction();
+    ASSERT_TRUE(doc()->undo());
+    ASSERT_EQ(doc()->getObject("Obj"), obj);
+    // Gone's removal is not undoable from here: it is destroyed
+    doc()->clearUndos();
+    EXPECT_FALSE(doc()->getObject("Gone"));
+    // What the log held of Obj it holds again, to be claimed by the next
+    // snapshot rather than written again
+    EXPECT_EQ(heldOfObj(), heldBefore) << "of Obj's " << props.size() << " properties";
+
+    const bool verify = App::DocumentParams::getTransactionLogVerify();
+    App::DocumentParams::setTransactionLogVerify(true);
+    const int64_t v = doc()->snapshotToLog();
+    App::DocumentParams::setTransactionLogVerify(verify);
+    ASSERT_GT(v, 0);
+    auto manifest = log().store().manifest(v);
+    ASSERT_FALSE(manifest.empty());
+    App::CapturedValue composed;
+    ASSERT_TRUE(log().readValue(manifest[0].hash, composed));
+    EXPECT_NE(composed.fragment.find("<Integer value=\"21\"/>"), std::string::npos);
+    EXPECT_NE(composed.fragment.find("kept"), std::string::npos);
+    EXPECT_EQ(composed.fragment.find("Gone"), std::string::npos);
+
+    doc()->openTransaction("edit");
+    obj->Integer.setValue(22);
+    doc()->commitTransaction();
+    ASSERT_TRUE(doc()->restoreVersion(v));
+    auto restored = static_cast<App::FeatureTest*>(doc()->getObject("Obj"));
+    ASSERT_TRUE(restored);
+    EXPECT_EQ(restored->Integer.getValue(), 21);
+    EXPECT_STREQ(restored->String.getValue(), "kept");
+    EXPECT_FALSE(doc()->getObject("Gone"));
+}
+
+/// A property id is never taken again, so what the log holds of a property
+/// is dead weight once its object is destroyed. It was kept for the life of
+/// the file's log: the worker's hash by id and the document's set of ids it
+/// holds grew by an object's properties with every object ever destroyed.
+/// The ways an object is destroyed for good, 200 times over: its removal's
+/// step dropped (here by clearUndos; the undo limit drops them the same
+/// way) and its removal with undo off -- each held 44 ids an object more
+/// before -- and its creation aborted, which reaches no row and so holds
+/// nothing either way. Neither count may grow past what it was after the
+/// first rounds.
+TEST_F(TransactionLogTest, destroyedObjectsLeaveNothingHeld)
+{
+    doc()->openTransaction("create");
+    make("Kept")->Integer.setValue(1);
+    doc()->commitTransaction();
+
+    auto round = [&](int i) {
+        doc()->openTransaction("create");
+        auto o = make("Removed");
+        o->Integer.setValue(i);
+        o->String.setValue("removed");
+        doc()->commitTransaction();
+        doc()->openTransaction("remove");
+        doc()->removeObject(o->getNameInDocument());
+        doc()->commitTransaction();
+
+        doc()->openTransaction("aborted");
+        make("Aborted")->Integer.setValue(i);
+        doc()->abortTransaction();
+
+        doc()->setUndoMode(0);
+        auto u = make("Unrecorded");
+        u->Integer.setValue(i);
+        doc()->recompute();
+        doc()->removeObject(u->getNameInDocument());
+        doc()->setUndoMode(1);
+    };
+    for (int i = 0; i < 10; ++i)
+        round(i);
+    doc()->clearUndos();
+    ASSERT_GT(doc()->snapshotToLog(), 0);
+    const size_t held = log().heldCount();
+    const size_t recorded = log().recordedCount();
+
+    for (int i = 10; i < 210; ++i) {
+        round(i);
+        if (i % 20 == 0)
+            doc()->clearUndos();
+    }
+    doc()->clearUndos();
+    ASSERT_GT(doc()->snapshotToLog(), 0);
+    EXPECT_LE(log().heldCount(), held) << "after the first 10 rounds: " << held;
+    EXPECT_LE(log().recordedCount(), recorded) << "after the first 10 rounds: " << recorded;
+    EXPECT_EQ(doc()->getObjects().size(), 1u);
+}
+
 #ifdef _WIN32
 # include <windows.h>
 

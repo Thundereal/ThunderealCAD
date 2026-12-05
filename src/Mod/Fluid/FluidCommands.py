@@ -2653,17 +2653,7 @@ class DownloadOpenFoam(QtWidgets.QDialog):
                 )
             )
             return
-        self.state.setText(
-            translate(
-                "Fluid",
-                "{}\nIf the installer did not finish, press Start the Installer Again; "
-                "the download is kept.",
-            ).format(
-                found[0].get("Reason", "")
-                if found and found[0].get("Reason")
-                else translate("Fluid", "OpenFOAM was not found.")
-            )
-        )
+        self.state.setText(FluidOpenFoam.lookedText(found[0].get("Reason", "") if found else ""))
         self.lookButton.show()
         self.startButton.setText(translate("Fluid", "Start the Installer Again"))
         self.startButton.setEnabled(True)

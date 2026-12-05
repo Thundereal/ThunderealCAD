@@ -141,6 +141,93 @@ class TestBackends(unittest.TestCase):
         self.assertIn("computes viscous flow wrongly", foam["Reason"])
         self.assertIn(named, foam["Reason"])
 
+    @staticmethod
+    def builtForMsMpi(folder, imports=True):
+        """A folder laid out as ESI's Windows OpenFOAM, files only: its
+        etc/bashrc and, in platforms/<type>/bin, a libPstream.dll and the
+        libPstream.dll-dummy shipped beside it (sec 14.59)."""
+        os.makedirs(os.path.join(folder, "etc"))
+        with open(os.path.join(folder, "etc", "bashrc"), "w") as out:
+            out.write("export FOAM_API=2606\n")
+        bin = os.path.join(folder, "platforms", "win64MingwDPInt32Opt", "bin")
+        os.makedirs(bin)
+        with open(os.path.join(bin, "libPstream.dll"), "wb") as out:
+            out.write(b"MZ" + (b"msmpi.dll\0" if imports else b"") + b"x" * 200)
+        with open(os.path.join(bin, "libPstream.dll-dummy"), "wb") as out:
+            out.write(b"MZ" + b"y" * 40)
+        return bin
+
+    def test_an_openfoam_built_for_ms_mpi_is_refused(self):
+        """Without Microsoft MPI the as-shipped Windows build's programs do
+        not start (measured on Windows, sec 14.59): it is refused, with the
+        two ways out and the folder named. Files only: nothing is run."""
+        folder = tempfile.mkdtemp()
+        try:
+            bin = self.builtForMsMpi(os.path.join(folder, "foam"))
+            why = FluidApp.checkOpenFoam(os.path.join(folder, "foam"))
+            self.assertIn("built for Microsoft MPI", why)
+            self.assertIn("administrator", why)
+            self.assertIn("libPstream.dll-dummy", why)
+            self.assertIn(bin, why)
+            # so is the same folder found by the search
+            named = os.environ.get("FLUID_OPENFOAM_PATH")
+            os.environ["FLUID_OPENFOAM_PATH"] = os.path.join(folder, "foam")
+            try:
+                FluidApp.refreshBackends()
+                foam = {b["Name"]: b for b in FluidApp.getBackends()}["OpenFOAM"]
+                if not foam["Available"]:
+                    self.assertIn("built for Microsoft MPI", foam["Reason"])
+            finally:
+                if named is None:
+                    del os.environ["FLUID_OPENFOAM_PATH"]
+                else:
+                    os.environ["FLUID_OPENFOAM_PATH"] = named
+                FluidApp.refreshBackends()
+            # Microsoft MPI beside the programs: not refused for it
+            with open(os.path.join(bin, "msmpi.dll"), "wb") as out:
+                out.write(b"MZ")
+            self.assertNotIn("Microsoft MPI", FluidApp.checkOpenFoam(os.path.join(folder, "foam")))
+            # the stand-in copied over it: not refused for it either
+            other = os.path.join(folder, "copied")
+            bin = self.builtForMsMpi(other)
+            shutil.copyfile(
+                os.path.join(bin, "libPstream.dll-dummy"), os.path.join(bin, "libPstream.dll")
+            )
+            self.assertNotIn("Microsoft MPI", FluidApp.checkOpenFoam(other))
+            # a library that does not ask for msmpi.dll is not taken for one
+            self.builtForMsMpi(os.path.join(folder, "plain"), imports=False)
+            self.assertNotIn("Microsoft MPI", FluidApp.checkOpenFoam(os.path.join(folder, "plain")))
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+    @unittest.skipIf(
+        os.name == "nt",
+        "the stand-in OpenFOAMs are bash scripts in a temporary folder; on Windows the "
+        "backend runs a folder's OpenFOAM only by the MSYS2 bash of ESI's build above it",
+    )
+    def test_programs_that_do_not_load_are_refused(self):
+        """A program that cannot be loaded is a refusal, not 'nothing seen':
+        the check does not pass an install none of whose programs start."""
+        folder = tempfile.mkdtemp()
+        try:
+            broken = os.path.join(folder, "broken")
+            self.pretended(broken, 0.1, 0.1)
+            with open(os.path.join(broken, "bin", "blockMesh"), "w") as out:
+                out.write(
+                    "#!/bin/bash\n"
+                    "echo 'blockMesh: error while loading shared libraries: libfoo.so: "
+                    "cannot open shared object file: No such file or directory' >&2\n"
+                    "exit 127\n"
+                )
+            why = FluidApp.checkOpenFoam(broken)
+            self.assertIn("do not start", why)
+            self.assertIn("error while loading shared libraries: libfoo.so", why)
+            # a program that is missing is still 'could not be run', not refused
+            os.remove(os.path.join(broken, "bin", "blockMesh"))
+            self.assertEqual(FluidApp.checkOpenFoam(broken), "")
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
     def test_free_fall_is_listed_as_test_data(self):
         backends = {b["Name"]: b for b in FluidApp.getBackends()}
         self.assertIn("FreeFall", backends)

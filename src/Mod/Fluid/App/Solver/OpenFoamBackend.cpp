@@ -355,7 +355,8 @@ double ductRun(const std::string& preamble,
                bool clean,
                const std::string& shell,
                const fs::path& base,
-               int axis)
+               int axis,
+               std::string& notStarted)
 {
     const double none = std::numeric_limits<double>::quiet_NaN();
     const OpenFoam::Case made = OpenFoam::ductCase(axis);
@@ -379,6 +380,17 @@ double ductRun(const std::string& preamble,
             + "cd " + quoted(shellPath(folder)) + " && " + step.command + " > log." + step.name
             + " 2>&1";
         if (runShell(command, clean, shell, nullptr, nullptr) != 0) {
+            // a program the system could not load (bash's and MSYS2's
+            // words): the install's programs do not start, which is not
+            // the same as nothing seen
+            std::istringstream log(readFile(folder / ("log." + step.name)));
+            for (std::string line; std::getline(log, line);) {
+                if (line.find("error while loading shared libraries") != std::string::npos) {
+                    line.erase(line.find_last_not_of("\r\n \t") + 1);
+                    notStarted = line;
+                    break;
+                }
+            }
             return none;
         }
     }
@@ -442,6 +454,16 @@ OpenFoamInstall search()
                        bool clean,
                        const std::string& shell) {
         std::string whyNot;
+        // programs that cannot start for want of Microsoft MPI: refused
+        // before anything is run (sec 14.59)
+        if (const std::string missing = OpenFoamBackend::mpiMissingAt(where);
+            !missing.empty()) {
+            if (refused.empty()) {
+                refused = "The OpenFOAM at " + where + " is not used: " + missing + ".";
+            }
+            looked.push_back(where + " (not used)");
+            return false;
+        }
         if (probe(preamble, clean, shell, install, whyNot)) {
             const std::string fault = OpenFoamBackend::viscousFault(preamble, clean, shell);
             if (fault.empty()) {
@@ -1316,10 +1338,17 @@ std::string OpenFoamBackend::viscousFault(const std::string& preamble,
     if (base.empty()) {
         return {};
     }
-    const double along = ductRun(preamble, cleanEnvironment, shell, base, 0);
-    const double across = ductRun(preamble, cleanEnvironment, shell, base, 1);
+    std::string notStarted;
+    const double along = ductRun(preamble, cleanEnvironment, shell, base, 0, notStarted);
+    const double across = notStarted.empty()
+        ? ductRun(preamble, cleanEnvironment, shell, base, 1, notStarted)
+        : std::numeric_limits<double>::quiet_NaN();
     std::error_code ec;
     fs::remove_all(base, ec);
+    if (!notStarted.empty()) {
+        // its programs do not start: refused, and not kept as a verdict
+        return "its programs do not start (" + notStarted + ")";
+    }
     if (!(along > 0.0) || !(across > 0.0)) {
         return {};  // not seen: not refused
     }
@@ -1335,8 +1364,87 @@ std::string OpenFoamBackend::viscousFault(const std::string& preamble,
 
 std::string OpenFoamBackend::faultAt(const std::string& place)
 {
+    if (std::string missing = mpiMissingAt(place); !missing.empty()) {
+        return missing;
+    }
     const std::string preamble = preambleOf(place);
     return preamble.empty() ? std::string() : viscousFault(preamble, true, shellOf(place));
+}
+
+std::string OpenFoamBackend::mpiMissing(const std::string& bin,
+                                        const std::vector<std::string>& dllFolders)
+{
+    std::error_code ec;
+    const fs::path folder(bin);
+    const fs::path used = folder / "libPstream.dll";
+    if (!fs::is_regular_file(used, ec)) {
+        return {};
+    }
+    // what the library asks for: an import names its DLL in ASCII
+    std::string bytes = readFile(used);
+    std::ranges::transform(bytes, bytes.begin(), [](unsigned char c) {
+        return static_cast<char>(std::tolower(c));
+    });
+    if (bytes.find("msmpi.dll") == std::string::npos) {
+        return {};
+    }
+    // the serial stand-in copied over it, as ESI's notes say to do by hand
+    const fs::path dummy = folder / "libPstream.dll-dummy";
+    if (fs::is_regular_file(dummy, ec) && readFile(dummy) == readFile(used)) {
+        return {};
+    }
+    if (fs::exists(folder / "msmpi.dll", ec)) {
+        return {};
+    }
+    for (const auto& other : dllFolders) {
+        if (!other.empty() && fs::exists(fs::path(other) / "msmpi.dll", ec)) {
+            return {};
+        }
+    }
+    return "it was built for Microsoft MPI, which is not installed on this computer, so none "
+           "of its programs can start. Installing Microsoft MPI (it needs administrator "
+           "rights) mends that; for runs on one processor, the stand-in OpenFOAM ships beside "
+           "it does too: copy libPstream.dll-dummy over libPstream.dll in "
+        + folder.string();
+}
+
+std::string OpenFoamBackend::mpiMissingAt(const std::string& place)
+{
+    std::error_code ec;
+    const fs::path at(place);
+    // the OpenFOAM's own folder: of its etc/bashrc, or the folder itself,
+    // or the newest inside the MSYS2 of ESI's build
+    fs::path project;
+    if (fs::is_regular_file(at, ec)) {
+        project = at.parent_path().parent_path();
+    }
+    else if (fs::exists(at / "etc" / "bashrc", ec)) {
+        project = at;
+    }
+    else {
+        for (const auto& found :
+             globbed(at / "msys64" / "home" / "ofuser" / "OpenFOAM", "OpenFOAM-")) {
+            if (fs::exists(found / "etc" / "bashrc", ec)) {
+                project = found;
+                break;
+            }
+        }
+    }
+    if (project.empty()) {
+        return {};
+    }
+    std::vector<std::string> system;
+    if (const char* root = std::getenv("SystemRoot"); root && *root) {
+        system.push_back((fs::path(root) / "System32").string());
+        system.emplace_back(root);
+    }
+    for (const auto& platform : fs::directory_iterator(project / "platforms", ec)) {
+        std::string missing = mpiMissing((platform.path() / "bin").string(), system);
+        if (!missing.empty()) {
+            return missing;
+        }
+    }
+    return {};
 }
 
 const OpenFoamInstall& OpenFoamBackend::install()

@@ -56,6 +56,20 @@ class TestDownload(unittest.TestCase):
             self.assertIn("not supported on macOS in this release", why)
             self.assertEqual(why.count(". "), 0)
 
+    def test_mpi_reason_shown_as_it_is(self):
+        """After the installer, a refusal for want of Microsoft MPI is shown
+        as the backend words it, without telling the user to run the
+        installer again; any other reason keeps that hint."""
+        mpi = (
+            "The OpenFOAM at C:/x is not used: it was built for Microsoft MPI, which is "
+            "not installed on this computer, so none of its programs can start."
+        )
+        self.assertEqual(FluidOpenFoam.lookedText(mpi), mpi)
+        other = FluidOpenFoam.lookedText("OpenFOAM was not found. Looked in: C:/y")
+        self.assertIn("Start the Installer Again", other)
+        self.assertIn("Looked in: C:/y", other)
+        self.assertIn("Start the Installer Again", FluidOpenFoam.lookedText(""))
+
     def test_installer_hosts(self):
         """The download follows redirects to ESI's site and SourceForge's
         mirrors only, and over https only."""

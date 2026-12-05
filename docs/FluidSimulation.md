@@ -5658,3 +5658,58 @@ sentence, and one sentence only) -- before 10 of 11, after 11 of 11;
 sentence as the reason on macOS. The `__APPLE__` branch is compiled on
 macOS only: not built on this box; the Mac's build of this branch is its
 test.
+
+### 14.59 ESI's Windows build without Microsoft MPI: refused, and why said (2026-12-06)
+
+Measured on Windows (g1pro, 2026-12-06, the unpacked v2606, no MS-MPI on
+the box): the `libPstream.dll` ESI ships in
+`platforms\win64MingwDPInt32Opt\bin` is byte for byte its
+`libPstream.dll-msmpi` and imports `msmpi.dll`; `libPstream.dll-dummy`,
+shipped beside it, imports no MPI. With it as shipped, the backend said
+OpenFOAM v2606 was available, the viscous check could run nothing and so
+passed it, and the first study failed at once in blockMesh with
+"error while loading shared libraries: libwinpthread-1.dll" -- a DLL that is
+there; MSYS2 names the wrong one. With the dummy copied over it, every
+OpenFOAM test ran. Nothing in the installer's text files or ESI's scripts
+does that copy (ESI's `bin/tools/createMingwRuntime` keeps both "for manual
+replacement if needed"); the installer's own NSIS script could not be read
+(7-Zip 26.06 lists none). MS-MPI needs administrator rights to install, so
+a user who installs without them is in this case.
+
+Now:
+- `OpenFoamBackend::mpiMissing(bin, folders)`: the programs in bin cannot
+  start when their `libPstream.dll` names `msmpi.dll` (its import, in
+  ASCII in the file), is not the same bytes as the `libPstream.dll-dummy`
+  beside it, and no `msmpi.dll` is in bin or in the folders given.
+  `mpiMissingAt(place)` finds the OpenFOAM's `platforms/*/bin` from a
+  folder, its etc/bashrc or the MSYS2 tree of ESI's build, and gives the
+  folders Windows loads from besides the program's own:
+  `%SystemRoot%\System32` and `%SystemRoot%` (where MS-MPI puts
+  `msmpi.dll`). The user's PATH is not looked in: the programs run under
+  MSYS2's PATH, not the user's. Files only; nothing is run.
+- The search refuses such an install before running anything: "The
+  OpenFOAM at <folder> is not used: it was built for Microsoft MPI, which
+  is not installed on this computer, so none of its programs can start.
+  Installing Microsoft MPI (it needs administrator rights) mends that; for
+  runs on one processor, the stand-in OpenFOAM ships beside it does too:
+  copy libPstream.dll-dummy over libPstream.dll in <bin>." The backend
+  changes no file in ESI's folder.
+- The viscous check (`viscousFault()`): a step whose log says "error while
+  loading shared libraries" is a refusal, "its programs do not start
+  (<that line>)", and is not kept as a verdict; a program that is not there
+  at all is still "could not be run", not refused. `checkOpenFoam()` (the
+  check of a folder) says the Microsoft MPI reason first.
+- The download dialog, looking again after the installer, shows that
+  reason as it is, without "press Start the Installer Again", which would
+  not mend it (`FluidOpenFoam.lookedText()`).
+
+Tests (files only, no solver): `TestBackends.test_an_openfoam_built_for_ms_mpi_is_refused`
+(a folder laid out as ESI's: refused by the check and by the search
+through FLUID_OPENFOAM_PATH; not refused with msmpi.dll beside the
+programs, with the dummy copied over, or with a library that does not ask
+for msmpi.dll), `test_programs_that_do_not_load_are_refused` (a blockMesh
+that prints the loader's words and exits 127; skipped on Windows, bash
+stand-ins), `TestDownload.test_mpi_reason_shown_as_it_is`. Before: 15 of
+18 in those two classes (the three new fail); after: 18 of 18, one skip
+by environment. Whether the workbench should offer to do the copy itself
+is the user's to decide; it is not built.

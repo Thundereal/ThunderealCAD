@@ -101,6 +101,47 @@ def report():
     view = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
     return view.toPlainText() if view else ""
 
+def renderer_line():
+    """The renderer's own word for falling back, when it said one"""
+    for line in report().splitlines():
+        if "drawing through the render cache instead" in line or "below the 3.1" in line:
+            return line.strip()
+    return ""
+
+
+def gl_backend_drawing(view):
+    """Whether bgfx's OpenGL backend is what draws this view: a frame of it
+    arrives (a dump that waits on nothing, which gives up after 5 s without
+    one) and its sidecar names that backend. Not the platform's name: a Mac's
+    legacy 2.1 context and a Linux box's draw through the render cache alike"""
+    path = os.path.join(OUT, "backend.png")
+    try:
+        view.saveRenderDump(path, wait=False)
+    except RuntimeError as e:
+        return False, renderer_line() or "no frame of the backend: %s" % e
+    meta = {}
+    try:
+        with open(path + ".json", encoding="utf-8") as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        pass
+    backend = meta.get("backend") or ""
+    if not backend.startswith("bgfx - OpenGL"):
+        return False, renderer_line() or "the backend drawing is %r" % backend
+    return True, "%s, %s" % (backend, meta.get("device"))
+
+
+def shader_binaries():
+    """The compiled user shaders in the renderer's cache: what a program
+    built leaves (BGFXRenderer.cpp, <user cache>/BGFXUserShaders)"""
+    folder = os.path.join(FreeCAD.getUserCachePath(), "BGFXUserShaders")
+    try:
+        return {f: os.path.getmtime(os.path.join(folder, f)) for f in os.listdir(folder)
+                if f.endswith(".bin")}
+    except OSError:
+        return {}
+
+
 
 def make_case():
     case = os.path.join(OUT, "case")
@@ -191,6 +232,13 @@ def run():
         box.Label = "Box"
         doc.recompute()
         settle(1.0)
+        drawing, why = gl_backend_drawing(FreeCADGui.ActiveDocument.ActiveView)
+        if not drawing:
+            note("SKIP bgfx's OpenGL backend is not drawing here: %s" % why)
+            FreeCAD.closeDocument(doc.Name)
+            return
+        note("INFO the backend: %s" % why)
+        compiled = shader_binaries()
         import ImportGui
         before = report()
         ImportGui.insert(path, doc.Name)
@@ -218,8 +266,11 @@ def run():
                   said[-400:].replace("\n", " / "))
         # The fork's bgfx loader maps the name glsl-optimizer gives an array
         # sampler's textureGrad, so the driver takes this shader
-        check("the driver takes the shader: nothing is refused", not refused,
-              "%d refusal(s)" % refused)
+        # "Nothing refused" counts only for a program that was built: the
+        # cache holds a binary made by this run
+        built = sorted(f for f, t in shader_binaries().items() if compiled.get(f) != t)
+        check("the driver takes the shader: nothing is refused, and the program was built",
+              not refused and bool(built), "%d refusal(s), %d binaries built" % (refused, len(built)))
         shown, backend, device = dump(view, "shown")
         if refused:
             share = face_share(shown)

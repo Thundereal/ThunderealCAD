@@ -17,6 +17,16 @@ rejected() is emitted. A deletion posted there can be delivered only by an
 event loop at or below that level. Before the change it was one level above
 the click, inside the menu's loop; now it is the click's own.
 
+Driven as a user drives it: the mouse clicks the entry's row in the shown
+menu. A synthetic Return to the menu (setActiveAction and QTest.keyClick)
+did not take on the Mac mini (Qt 6.11.1), and the test hung inside the
+menu's exec() until its timeout; nothing in QMenu's key handling is
+Cocoa-only, and why is not known. Every wait has a deadline: a menu or a
+box still up after it is closed with a FAIL line, so a failure ends in DONE.
+On a box where the old code aborts (the Mac), the abort itself is the
+fail-before: the dialog is destroyed inside the menu's loop before the loop
+level is read, and the run ends with no DONE.
+
 Claims, on a session with no document, a marker setting written first:
   - "Reset all" and No in its question: the dialog stays open and the marker
     is still there;
@@ -35,6 +45,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
+import shiboken6
 from PySide import QtCore, QtWidgets
 from PySide6.QtTest import QTest
 
@@ -91,37 +102,84 @@ def marker():
     return FreeCAD.ParamGet(MARK).GetString("Mark", "")
 
 
+STEP = [0]
+
+
+def close_popups(why):
+    """A menu or a box still up is closed, so a step that failed ends in a
+    FAIL line and goes on, never in a hang: the Reset menu's exec() and the
+    question's are what a step waits on"""
+    left = []
+    for w in QtWidgets.QApplication.topLevelWidgets():
+        if w.isVisible() and isinstance(w, (QtWidgets.QMenu, QtWidgets.QMessageBox)):
+            left.append(w.metaObject().className())
+            if isinstance(w, QtWidgets.QMessageBox):
+                w.reject()
+            else:
+                w.close()
+    if left:
+        note("FAIL %s: still up, closed -- %s" % (why, left))
+
+
+def deadline(ms, why):
+    """close_popups after `ms`, unless the step that set it is over"""
+    step = STEP[0]
+    QtCore.QTimer.singleShot(ms, lambda: STEP[0] == step and close_popups(why))
+
+
+def entry_of(menu, entry):
+    for act in menu.actions():
+        if act.text().replace("&", "").startswith(entry):
+            return act
+    return None
+
+
 def choose(entry, answer=None):
-    """Click Reset, pick the entry whose text starts with `entry`, and answer
-    the question that follows with `answer` (a QMessageBox button), if any"""
+    """Click Reset, click the entry whose text starts with `entry` as a user
+    does -- the mouse on its row -- and answer the question that follows
+    with `answer` (a QMessageBox button), if any"""
+    STEP[0] += 1
+
     def reply():
         box = on_screen(QtWidgets.QMessageBox)
         if box is None:
             note("FAIL the entry asked its question")
             return
         SEEN["asked"] = True
-        box.button(answer).click()
+        button = box.button(answer)
+        if button is not None:
+            button.click()
+        else:
+            box.reject()
+
+    def taken(menu):
+        if shiboken6.isValid(menu) and menu.isVisible():
+            note("FAIL a click on the entry took it (the menu is still up)")
+            menu.close()
 
     def pick():
         menu = on_screen(QtWidgets.QMenu)
         if menu is None:
             note("FAIL the Reset button opened its menu")
             return
-        for act in menu.actions():
-            if act.text().replace("&", "").startswith(entry):
-                if answer is not None:
-                    QtCore.QTimer.singleShot(500, reply)
-                menu.setActiveAction(act)
-                QTest.keyClick(menu, QtCore.Qt.Key_Return)
-                return
-        note("FAIL the menu has '%s'" % entry)
-        menu.close()
+        act = entry_of(menu, entry)
+        if act is None:
+            note("FAIL the menu has '%s'" % entry)
+            menu.close()
+            return
+        if answer is not None:
+            QtCore.QTimer.singleShot(1000, reply)
+        at = menu.actionGeometry(act).center()
+        QTest.mouseMove(menu, at)
+        QTest.mouseClick(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
+        QtCore.QTimer.singleShot(800, lambda: taken(menu))
 
     SEEN.pop("asked", None)
     # the dialog is held: PySide lets a child's wrapper go with its parent's
     dlg = dialog()
     button = dlg.findChild(QtWidgets.QPushButton, "buttonReset")
     QtCore.QTimer.singleShot(500, pick)
+    deadline(5000, "the step's deadline")
     button.click()
 
 
@@ -166,14 +224,15 @@ def reset_page_by_trigger():
         if menu is None:
             note("FAIL the Reset button opened its menu")
             return
-        for act in menu.actions():
-            if act.text().replace("&", "").startswith("Reset page"):
-                act.trigger()
-                break
+        act = entry_of(menu, "Reset page")
+        if act is not None:
+            act.trigger()
         menu.close()
 
+    STEP[0] += 1
     button = dlg.findChild(QtWidgets.QPushButton, "buttonReset")
     QtCore.QTimer.singleShot(500, pick)
+    deadline(5000, "the step's deadline")
     button.click()
     settle(0.5)
     still = dialog()

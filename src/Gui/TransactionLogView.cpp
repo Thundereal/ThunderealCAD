@@ -362,6 +362,44 @@ protected:
  * states has, which is where it changed -- or by its faces, which of them
  * changed. Anything that is not two solids is shown by its faces.
  */
+namespace
+{
+/// A line of text that takes the room it is given and no more: what does
+/// not fit is cut short with an ellipsis, not pushing the layout wider; one
+/// line high whatever it says, nothing included.
+class ElidedLabel: public QLabel
+{
+public:
+    explicit ElidedLabel(QWidget* parent)
+        : QLabel(parent)
+    {
+        setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Fixed);
+    }
+
+    /// One line high, said or not
+    QSize sizeHint() const override
+    {
+        const QMargins m = contentsMargins();
+        return {fontMetrics().horizontalAdvance(text()) + m.left() + m.right(),
+                fontMetrics().height() + m.top() + m.bottom()};
+    }
+
+    QSize minimumSizeHint() const override
+    {
+        return {0, sizeHint().height()};
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        const QRect room = contentsRect();
+        painter.drawText(room, int(alignment()) | Qt::TextSingleLine,
+                         fontMetrics().elidedText(text(), Qt::ElideRight, room.width()));
+    }
+};
+}  // namespace
+
 class Gui::DockWnd::TransactionDiffBar: public QWidget, public Gui::SelectionObserver
 {
 public:
@@ -425,8 +463,15 @@ public:
         _pair->setObjectName(QStringLiteral("diffPair"));
         _pair->addItems(pairs);
         _pair->addItem(QObject::tr("nothing"));
-        // A pair is named again by setPairLabel(): as wide as what it says
-        _pair->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+        // As wide as some 14 characters whatever the pairs are named:
+        // setPairLabel() names them again, and a combo as wide as its
+        // longest item made the panel's minimum width -- every overlay's fit
+        // and a docked panel's push on its neighbours -- move with it. A
+        // name cut short is the item's tooltip in full.
+        _pair->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        _pair->setMinimumContentsLength(14);
+        for (int i = 0; i < _pair->count(); ++i)
+            _pair->setItemData(i, _pair->itemText(i), Qt::ToolTipRole);
         layout->addWidget(_pair);
         _mode = new QComboBox(this);
         _mode->setObjectName(QStringLiteral("diffMode"));
@@ -447,9 +492,16 @@ public:
         _only = new QCheckBox(QObject::tr("Differences only"), this);
         _only->setObjectName(QStringLiteral("diffOnly"));
         layout->addWidget(_only);
-        _said = new QLabel(this);
+        layout->addStretch(1);
+        // What it says -- what to do next, what a comparison found -- has a
+        // row of its own under the controls, the panel's whole width, one
+        // line high whether it says anything or not, cut short only where
+        // that width ends: a label as wide as its text made the panel's
+        // minimum width follow whatever it last said, and a row that came
+        // and went would move its height
+        _said = new ElidedLabel(this);
         _said->setObjectName(QStringLiteral("diffStatus"));
-        layout->addWidget(_said, 1);
+        rows->addWidget(_said);
         QObject::connect(_pair, qOverload<int>(&QComboBox::currentIndexChanged), this,
                          [this](int index) {
                              // Whoever gives the values may have this pair's
@@ -523,8 +575,10 @@ public:
     /// against after, or a version against now.
     void setPairLabel(int index, const QString& text)
     {
-        if (_pair->itemText(index) != text)
+        if (_pair->itemText(index) != text) {
             _pair->setItemText(index, text);
+            _pair->setItemData(index, text, Qt::ToolTipRole);
+        }
     }
 
     /** The values to show, of `doc`. With `chosenOnly`, those of the
@@ -877,6 +931,7 @@ private:
         if (!note.isEmpty() && index >= 0 && index < _pair->count() - 1)
             text += (text.isEmpty() ? QString() : QStringLiteral("; ")) + note;
         _said->setText(text);
+        _said->setToolTip(text);
     }
 
     /// Of what update() asked for: shapes the log no longer holds, read from

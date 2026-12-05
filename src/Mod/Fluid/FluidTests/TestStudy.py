@@ -105,7 +105,11 @@ class TestBackends(unittest.TestCase):
                 out.write(text)
             os.chmod(path, 0o755)
 
-    @unittest.skipIf(os.name == "nt", "the backend drives no OpenFOAM on Windows yet")
+    @unittest.skipIf(
+        os.name == "nt",
+        "the stand-in OpenFOAMs are bash scripts in a temporary folder; on Windows the "
+        "backend runs a folder's OpenFOAM only by the MSYS2 bash of ESI's build above it",
+    )
     def test_an_openfoam_is_put_to_the_duct(self):
         folder = tempfile.mkdtemp()
         try:

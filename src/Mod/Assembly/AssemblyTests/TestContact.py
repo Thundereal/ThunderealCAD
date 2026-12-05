@@ -939,6 +939,25 @@ class TestContact(unittest.TestCase):
         # I = m ((L^2 + h^2) / 12 + (L/2)^2), 147 rad/s^2
         free = G * 50.0 / ((100.0**2 + 10.0**2) / 12.0 + 50.0**2)
         self.assertAlmostEqual(body["AngularAcceleration"].Length, free, delta=1e-6 * free)
+        self.assertNoBeginAtStart()
+
+    def assertNoBeginAtStart(self):
+        """The run just made reports no ContactBegin before its first
+        output frame: a part that starts on another, or within the study's
+        tolerance of it, was there, and its contact did not begin
+        (docs/AssemblyDynamics.md, the contact events). Parts placed on a
+        surface start at a depth of none to rounding -- the lever's posts
+        at -5.2e-18 m, a ball on its plate at -1.7e-18 m, a roller at
+        -5.1e-13 m (measured 2026-12-05) -- and those under none reported
+        one in the first instant"""
+        sim = self.assembly.getGroup("Simulations").Group[-1]
+        events = self.assembly.getSimulationResults()["Events"]
+        early = [
+            e
+            for e in events
+            if e["Kind"] == "ContactBegin" and e["Time"] < sim.TimeStepOutput.Value
+        ]
+        self.assertEqual(early, [])
 
     def test_lever_on_fast_cam(self):
         """A steel lever on a steel eccentric disc turned at 2 rev/s, by the
@@ -1287,6 +1306,7 @@ class TestContact(unittest.TestCase):
         App.Console.PrintMessage(
             "Roller rolling down: %.4f mm/s^2, %.3g off 2/3 g sin\n" % (accel, accel / closed - 1)
         )
+        self.assertNoBeginAtStart()
 
     def test_ball_rolls_on_level(self):
         """A ball sent rolling at 1 m/s on a level plate keeps its speed.
@@ -1297,6 +1317,7 @@ class TestContact(unittest.TestCase):
         accel = self.roll("ball", 0.15, slope=0.0, speed=1000.0)
         App.Console.PrintMessage("Ball rolling on level: %.3g mm/s^2\n" % accel)
         self.assertLess(abs(accel), 5e-3)
+        self.assertNoBeginAtStart()
 
     def test_roller_rolls_on_level(self):
         """A roller sent rolling at 1 m/s on its side keeps its speed: it

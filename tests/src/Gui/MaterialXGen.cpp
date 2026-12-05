@@ -1064,10 +1064,15 @@ TEST_F(MaterialXGenerator, oneDeclaredInputReadTwiceIsOneUniform)
         "    </multiply>\n"));
     ASSERT_TRUE(out.valid) << out.error;
     // MaterialX publishes a value per node input; a parameter is one
-    // uniform however many places read it.
-    EXPECT_EQ(out.source.find("uniform vec4 u_gain"),
-              out.source.rfind("uniform vec4 u_gain"))
-        << out.source;
+    // uniform however many places read it -- in each backend's text (the
+    // stage is written once for Direct3D and once for the rest)
+    const std::size_t e = out.source.find("#else\n");
+    ASSERT_NE(e, std::string::npos);
+    for (const std::string &text : {out.source.substr(0, e), out.source.substr(e)}) {
+        EXPECT_NE(text.find("uniform vec4 u_gain"), std::string::npos) << out.source;
+        EXPECT_EQ(text.find("uniform vec4 u_gain"), text.rfind("uniform vec4 u_gain"))
+            << out.source;
+    }
     EXPECT_NE(out.source.find("first_in2 = u_gain.x"), std::string::npos)
         << out.source;
     EXPECT_NE(out.source.find("mul_in2 = u_gain.x"), std::string::npos);
@@ -1274,6 +1279,232 @@ TEST_F(MaterialXGenerator, aDocumentWithoutTheNamedFileIsLeftAlone)
     files.push_back({"absent.png", "/tmp/somewhere.png"});
     EXPECT_EQ(Render::MaterialX::substituteImages(xml, files), xml);
     EXPECT_TRUE(Render::MaterialX::imageReferences(xml).empty());
+}
+
+// -- the text Direct3D compiles (MaterialXHlsl.cpp) ----------------------
+//
+// The generator writes GLSL, and the Windows default backend, Direct3D 11,
+// compiled none of it: every MaterialX surface drew as the stock one there
+// from the day Direct3D became the default (2026-09-10). These pin the
+// rewrite rule by rule, then compile generated documents for every
+// backend's profile with the build's own shaderc.
+
+namespace
+{
+
+std::string hlslOf(const std::string &glsl, std::vector<std::string> *unsure = nullptr)
+{
+    auto v = Render::MaterialX::backendTexts(glsl);
+    if (unsure)
+        *unsure = v.unsure;
+    // the overload set comes first; the rewritten text after it
+    const std::string marker = "// --\n";
+    return v.hlsl.substr(v.hlsl.find(marker) + marker.size());
+}
+
+}  // namespace
+
+TEST(MaterialXHlsl, theLibrarysMatrixProductsSwapIntoMul)
+{
+    // mx_math.glsl's three forms, as MaterialX 1.39.5 writes them. Every
+    // matrix is built from its components in the generated text, and a
+    // constructor fills columns in GLSL and rows in HLSL: on HLSL each
+    // operand is the transpose, so GLSL's A * B is mul(B, A).
+    const std::string glsl =
+        "vec2 mx_matrix_mul(vec2 v, mat2 m) { return v * m; }\n"
+        "vec3 mx_matrix_mul(mat3 m, vec3 v) { return m * v; }\n"
+        "mat4 mx_matrix_mul(mat4 m1, mat4 m2) { return m1 * m2; }\n";
+    std::vector<std::string> unsure;
+    const std::string out = hlslOf(glsl, &unsure);
+    EXPECT_NE(out.find("{ return mul(m, v); }"), std::string::npos) << out;
+    EXPECT_NE(out.find("{ return mul(v, m); }"), std::string::npos) << out;
+    EXPECT_NE(out.find("{ return mul(m2, m1); }"), std::string::npos) << out;
+    EXPECT_TRUE(unsure.empty());
+}
+
+TEST(MaterialXHlsl, aLocalMatrixTimesAVectorSwapsToo)
+{
+    // mx_flake.glsl's own product, outside mx_matrix_mul
+    const std::string glsl =
+        "vec3 rot(vec3 p, float a)\n"
+        "{\n"
+        "    mat3 m = mat3(a, 0.0, 0.0, 0.0, a, 0.0, 0.0, 0.0, 1.0);\n"
+        "    return m * p;\n"
+        "}\n";
+    const std::string out = hlslOf(glsl);
+    EXPECT_NE(out.find("return mul(p, m);"), std::string::npos) << out;
+    // the constructor itself is left: its transposed fill is what the
+    // swap answers
+    EXPECT_NE(out.find("mat3 m = mat3(a, 0.0"), std::string::npos) << out;
+}
+
+TEST(MaterialXHlsl, aMatrixTimesAScalarIsLeftAlone)
+{
+    // component-wise in both languages
+    const std::string glsl = "mat2 f(mat2 m, float s) { return m * s + m * 2.0; }\n";
+    std::vector<std::string> unsure;
+    const std::string out = hlslOf(glsl, &unsure);
+    EXPECT_NE(out.find("return m * s + m * 2.0;"), std::string::npos) << out;
+    EXPECT_TRUE(unsure.empty());
+}
+
+TEST(MaterialXHlsl, aProductItCannotReadIsLeftAndNamed)
+{
+    // the right operand is a call: its type is not known here, so the
+    // product is left as written -- and said, so a compile failure on
+    // Direct3D has its construct named in the log already
+    const std::string glsl =
+        "vec3 f(mat3 m) { return m * vec3(1.0, 0.0, 0.0); }\n"
+        "vec3 g(mat3 m, vec3 v) { v *= m; return v; }\n";
+    std::vector<std::string> unsure;
+    const std::string out = hlslOf(glsl, &unsure);
+    EXPECT_NE(out.find("return m * vec3(1.0, 0.0, 0.0);"), std::string::npos) << out;
+    EXPECT_NE(out.find("v *= m;"), std::string::npos) << out;
+    ASSERT_EQ(unsure.size(), 2u);
+    EXPECT_NE(unsure[0].find("return m * vec3(1.0, 0.0, 0.0);"), std::string::npos);
+    EXPECT_NE(unsure[1].find("v *= m;"), std::string::npos);
+}
+
+TEST(MaterialXHlsl, aOneArgumentVectorConstructorGoesThroughTheOverloads)
+{
+    const std::string glsl =
+        "vec3 f(float x, vec4 c, vec2 a, vec2 b)\n"
+        "{\n"
+        "    vec3 s = vec3(0.0031308);\n"
+        "    vec3 t = vec3(max(x, 1.0));\n"
+        "    vec3 u = vec3(c);\n"
+        "    vec3 w = vec3(a, 1.0);\n"
+        "    ivec2 i = ivec2(a);\n"
+        "    return s + t + u + w;\n"
+        "}\n";
+    const std::string out = hlslOf(glsl);
+    EXPECT_NE(out.find("vec3 s = fcVec3(0.0031308);"), std::string::npos) << out;
+    EXPECT_NE(out.find("vec3 t = fcVec3(max(x, 1.0));"), std::string::npos) << out;
+    EXPECT_NE(out.find("vec3 u = fcVec3(c);"), std::string::npos) << out;
+    EXPECT_NE(out.find("ivec2 i = fcIvec2(a);"), std::string::npos) << out;
+    // two arguments are HLSL's constructor already; a declaration is not
+    // a call
+    EXPECT_NE(out.find("vec3 w = vec3(a, 1.0);"), std::string::npos) << out;
+    EXPECT_NE(out.find("vec3 f(float x"), std::string::npos) << out;
+}
+
+TEST(MaterialXHlsl, aOneArgumentMatrixConstructorIsLeftAndNamed)
+{
+    std::vector<std::string> unsure;
+    const std::string out = hlslOf("mat3 f(float x) { return mat3(x); }\n", &unsure);
+    EXPECT_NE(out.find("return mat3(x);"), std::string::npos) << out;
+    ASSERT_EQ(unsure.size(), 1u);
+    EXPECT_NE(unsure[0].find("mat3"), std::string::npos);
+}
+
+TEST(MaterialXHlsl, aTwoArgumentAtanIsAtan2)
+{
+    const std::string out =
+        hlslOf("float f(float y, float x) { return atan(y, x) + atan(y / x) + atan(g(y, x)); }\n");
+    EXPECT_NE(out.find("atan2(y, x) + atan(y / x) + atan(g(y, x))"), std::string::npos)
+        << out;
+    // the atan2 node's inline code calls MaterialX's spelling, which its
+    // own #define maps to atan
+    const std::string mx = hlslOf("float f(float y, float x) { return mx_atan(y, x) + "
+                                  "mx_atan(y); }\n");
+    EXPECT_NE(mx.find("return atan2(y, x) + mx_atan(y);"), std::string::npos) << mx;
+}
+
+TEST(MaterialXHlsl, aFileScopeConstIsStatic)
+{
+    // HLSL's global without `static` is a uniform: the stated values
+    // read 0 and every surface drew black
+    const std::string glsl =
+        "const float node1_base = 1.000000;\n"
+        "const vec3 node1_color = vec3(0.6, 0.03, 0.03);\n"
+        "float f(const float x)\n"
+        "{\n"
+        "    const int i = 0;\n"
+        "    return x + node1_base;\n"
+        "}\n"
+        "static const float done = 2.0;\n";
+    const std::string out = hlslOf(glsl);
+    EXPECT_NE(out.find("static const float node1_base = 1.000000;\n"
+                       "static const vec3 node1_color = vec3(0.6, 0.03, 0.03);"),
+              std::string::npos)
+        << out;
+    // a parameter and a local are constants in both; one already static
+    // is left
+    EXPECT_NE(out.find("float f(const float x)"), std::string::npos) << out;
+    EXPECT_NE(out.find("    const int i = 0;"), std::string::npos) << out;
+    EXPECT_NE(out.find("\nstatic const float done = 2.0;"), std::string::npos) << out;
+    EXPECT_EQ(out.find("static static"), std::string::npos) << out;
+}
+
+TEST(MaterialXHlsl, aFunctionHlslHasNoFormOfIsNamed)
+{
+    // the matrix divide and invertmatrix nodes call mx_inverse
+    std::vector<std::string> unsure;
+    const std::string out = hlslOf("mat3 f(mat3 m) { return mx_inverse(m); }\n", &unsure);
+    EXPECT_NE(out.find("return mx_inverse(m);"), std::string::npos) << out;
+    ASSERT_EQ(unsure.size(), 1u);
+    EXPECT_NE(unsure[0].find("mx_inverse"), std::string::npos);
+}
+
+TEST(MaterialXHlsl, commentsAndDirectivesAreNotRewritten)
+{
+    const std::string glsl =
+        "#define SPLAT vec3(1.0)\n"
+        "// return v * m; vec3(0.0)\n"
+        "/* atan(y, x) */\n"
+        "float f(float y) { return y; }\n";
+    EXPECT_NE(hlslOf(glsl).find(glsl), std::string::npos);
+}
+
+TEST(MaterialXHlsl, aMatrixUniformAndAnArrayConstructorAreNamed)
+{
+    std::vector<std::string> unsure;
+    hlslOf("uniform mat3 u_m;\nfloat a[2] = float[](1.0, 2.0);\n", &unsure);
+    ASSERT_EQ(unsure.size(), 2u);
+    EXPECT_NE(unsure[0].find("uniform mat3 u_m;"), std::string::npos);
+    EXPECT_NE(unsure[1].find("float[]("), std::string::npos);
+}
+
+TEST(MaterialXHlsl, aDeclaredNameThatIsAnIntrinsicIsRenamedEverywhere)
+{
+    // mx_hextile.glsl's shape: after bgfx's `#define dFdx(_x) ddx(_x)`
+    // HLSL reads a variable called as a function
+    const std::string glsl =
+        "struct T { vec2 ddx[3]; };\n"
+        "T f(vec2 coord, mat2 rm)\n"
+        "{\n"
+        "    T t;\n"
+        "    vec2 ddx = dFdx(coord);\n"
+        "    t.ddx[0] = ddx * rm;\n"
+        "    return t;\n"
+        "}\n";
+    const std::string out = hlslOf(glsl);
+    EXPECT_NE(out.find("struct T { vec2 fc_ddx[3]; };"), std::string::npos) << out;
+    EXPECT_NE(out.find("vec2 fc_ddx = dFdx(coord);"), std::string::npos) << out;
+    // the product spells its operand renamed
+    EXPECT_NE(out.find("t.fc_ddx[0] = mul(rm, fc_ddx);"), std::string::npos) << out;
+    // a name only called is the intrinsic, and stays
+    EXPECT_NE(hlslOf("float f(float x) { return saturate(x); }\n").find("return saturate(x);"),
+              std::string::npos);
+}
+
+TEST(MaterialXHlsl, everyOtherBackendGetsTheTextWithAtan2Spelled)
+{
+    // between #else and #endif: the generated text, but for atan(y, x),
+    // which glslang's HLSL front end (SPIR-V, Metal) has no overload of
+    // and bgfx defines back to atan for GLSL and ESSL
+    const std::string glsl =
+        "vec2 f(vec2 v, mat2 m) { vec2 ddx = vec2(1.0); return v * m + ddx; }\n"
+        "float g(float y, float x) { return atan(y, x) + atan(y); }\n";
+    const auto texts = Render::MaterialX::backendTexts(glsl);
+    const std::string all = Render::MaterialX::forEveryBackend(texts);
+    EXPECT_EQ(all.rfind("#if BGFX_SHADER_LANGUAGE_HLSL || BGFX_SHADER_LANGUAGE_PSSL\n", 0), 0u);
+    const std::size_t e = all.find("#else\n");
+    ASSERT_NE(e, std::string::npos);
+    EXPECT_EQ(all.substr(e + 6),
+              "vec2 f(vec2 v, mat2 m) { vec2 ddx = vec2(1.0); return v * m + ddx; }\n"
+              "float g(float y, float x) { return atan2(y, x) + atan(y); }\n"
+              "#endif\n");
 }
 
 // -- compiled, for every backend -------------------------------------------

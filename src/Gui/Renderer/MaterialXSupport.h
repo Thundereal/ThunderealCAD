@@ -261,6 +261,32 @@ RendererExport GeneratedMaterial generate(const std::string &xml,
                                           const std::string &sourcePath = {},
                                           const std::string &surface = {});
 
+/// The generated text for each backend (MaterialXHlsl.cpp).
+///
+/// `hlsl` is what Direct3D's compiler takes (HLSL, and PSSL): GLSL's
+/// products with a matrix operand as mul() with the operands swapped
+/// (every matrix there is built, and so transposed, on HLSL), its
+/// one-argument vector constructors through overloads that do what GLSL
+/// does, atan(y, x) as atan2, declared names that are HLSL intrinsics
+/// renamed, and a file-scope const made static (HLSL's would be a
+/// uniform). What that rewrite is not sure of is left as GLSL
+/// wrote it and named in `unsure`, one line each.
+///
+/// `other` is for every other backend: the text as generated with
+/// atan(y, x) spelled atan2, which glslang's HLSL front end (SPIR-V,
+/// Metal, WGSL) needs, and which bgfx defines back to atan for GLSL and
+/// ESSL -- they preprocess to exactly what they did before.
+struct BackendTexts {
+    std::string hlsl;
+    std::string other;
+    std::vector<std::string> unsure;
+};
+RendererExport BackendTexts backendTexts(const std::string &generated);
+
+/// The one text every backend compiles: `hlsl` under a shader-language
+/// guard, `other` in its #else.
+RendererExport std::string forEveryBackend(const BackendTexts &texts);
+
 /// One image file a document refers to.
 ///
 /// `name` is what the DOCUMENT calls the file, with the inherited

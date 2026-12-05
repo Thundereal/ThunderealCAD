@@ -134,17 +134,56 @@ def window_point(v, model_point):
     return mw().mapFromGlobal(target.mapToGlobal(local)), (int(round(x)), int(round(y)))
 
 
-def pick_in(v, model_point):
-    """Move into a view to a point of the model, read the preselection,
-    click, read the selection; the selection cleared first and after."""
-    win = mw().windowHandle()
+def in_front(v, model_point):
+    """Where a point of the model is in the window, and what is under it:
+    (point, pixel, widget under it, whether that is the view's own)."""
     at, pixel = window_point(v, model_point)
-    # never a blind click: a view that is not in front maps to wherever its
-    # widget would be, a toolbar's button for one
     w = v.graphicsView()
     under = QtWidgets.QApplication.widgetAt(mw().mapToGlobal(at))
     inside = under is not None and (under is w or w.isAncestorOf(under) or under.isAncestorOf(w))
-    if not w.isVisible() or v.getSize()[0] < 300 or not inside:
+    return at, pixel, under, w.isVisible() and v.getSize()[0] >= 300 and inside
+
+
+def bring_to_front(v):
+    """Once, before a claim is given up: the main window raised and made the
+    active one, and the view's own window the active one in the MDI area."""
+    mw().showNormal()
+    mw().raise_()
+    mw().activateWindow()
+    area = mw().findChild(QtWidgets.QMdiArea)
+    w = v.graphicsView()
+    if area is not None:
+        for sub in area.subWindowList():
+            if sub.isAncestorOf(w):
+                area.setActiveSubWindow(sub)
+                break
+    pump(100)
+
+
+def pick_in(v, model_point):
+    """Move into a view to a point of the model, read the preselection,
+    click, read the selection; the selection cleared first and after.
+    Raises RuntimeError where the view is not in front -- a claim then
+    SKIPs with that reason, never ABORTs the run."""
+    win = mw().windowHandle()
+    # never a blind click: a view that is not in front maps to wherever its
+    # widget would be, a toolbar's button for one. Found under load (the GUI
+    # set at -j 3, 2026-12-05, Windows): no widget under the pointer at all,
+    # every claim given up. So the view is brought to the front once and
+    # looked at again before that; the times it was and was not are said at
+    # the end (INFO).
+    at, pixel, under, ok = in_front(v, model_point)
+    size = v.getSize()
+    if not (0 <= pixel[0] < size[0] and 0 <= pixel[1] < size[1]):
+        # off the view's own picture: nothing to bring to the front
+        raise RuntimeError("the point is outside the view (pixel %s of %s; widget under the "
+                           "pointer: %r)" % (pixel, size, under))
+    if not ok:
+        bring_to_front(v)
+        at, pixel, under, ok = in_front(v, model_point)
+        S["front_tries"] = S.get("front_tries", 0) + 1
+        S["front_won"] = S.get("front_won", 0) + (1 if ok else 0)
+    if not ok:
         raise RuntimeError("the view is not in front (widget under the pointer: %r)" % (under,))
     FreeCADGui.Selection.clearSelection()
     pump(10)
@@ -392,10 +431,8 @@ def linked_across():
              "to the front")
         return
     fit()
-    pre, sel, pixel = pick_in(S["new"], AT)
-    check("the linked document closed: the program is alive and the first document's own datum "
-          "point is picked in the new view", both(pre, sel, "Point"),
-          "pre %s, sel %s at %s" % (pre, sel, pixel))
+    claim("the linked document closed: the program is alive and the first document's own datum "
+          "point is picked in the new view", S["new"], AT, "Point")
     try:
         pre, sel, pixel = pick_in(S["new"], AT + off)
         note("INFO the linked document closed, the copy's place in the new view: pre %s, sel %s"
@@ -491,10 +528,8 @@ def other_document():
     ov.viewIsometric()
     ov.fitAll()
     pump(150)
-    pre, sel, pixel = pick_in(ov, AT)
-    check("another document, a box at the same place and no datum: its face is picked there",
-          "OtherBox" in pre and len(sel) == 1 and "OtherBox" in sel[0],
-          "pre %s, sel %s at %s" % (pre, sel, pixel))
+    other_box("another document, a box at the same place and no datum: its face is picked there",
+              ov)
     # the first document's views again, the other one open
     area = mw().findChild(QtWidgets.QMdiArea)
     shown = False
@@ -519,15 +554,26 @@ def other_document():
     ov.viewIsometric()
     ov.fitAll()
     pump(150)
-    pre, sel, pixel = pick_in(ov, AT)
-    check("the first document closed: the other document's face is picked still",
-          "OtherBox" in pre and len(sel) == 1 and "OtherBox" in sel[0],
-          "pre %s, sel %s at %s" % (pre, sel, pixel))
+    other_box("the first document closed: the other document's face is picked still", ov)
+
+
+def other_box(what, ov):
+    """The other document's box picked at AT in its view; SKIP where the view is not in front"""
+    try:
+        pre, sel, pixel = pick_in(ov, AT)
+    except RuntimeError as e:
+        note("SKIP %s | %s" % (what, e))
+        return False
+    return check(what, "OtherBox" in pre and len(sel) == 1 and "OtherBox" in sel[0],
+                 "pre %s, sel %s at %s" % (pre, sel, pixel))
 
 
 def finish():
     for name in list(FreeCAD.listDocuments()):
         FreeCAD.closeDocument(name)
+    if "front_tries" in S:
+        note("INFO a view not in front was brought to the front %d of %d times"
+             % (S["front_won"], S["front_tries"]))
     note("DONE")
     QtCore.QTimer.singleShot(300, mw().close)
 

@@ -2232,19 +2232,20 @@ FC_PMI_NIST=$HOME/works/sw/pmi-data/sfa-2026-02/NIST-PMI-STEP-Files ./bin/FreeCA
 
 `tests/gui` held 121 scripts that ctest never ran, 89 of them with no reason
 written anywhere. Each was run once on dell (Linux, Xvfb, 2026-12-05):
-99 are registered now -- 94 passed as they were, and five were test faults
+100 are registered now -- 94 passed as they were, and five were test faults
 fixed in the same change (`view-cell-menu.py` had no room for three cells,
 `serve-toolbar-browser.py` read the icons before they came,
 `serve-animation-sequence-browser.py` lost its early readings to slow shots,
 `serve-peer-selection-browser.py` took its baseline before the canvas was
-still, and `techdraw-view-click-through.py` still assumed frames on) -- and
-this table is where a script left out says why. They add about 16% to
-the GUI column on dell, 2131 s run one after another. These 22 stay out:
+still, and `techdraw-view-click-through.py` still assumed frames on); and
+`line-pattern-dot.py` runs from the seed it asks for,
+`tests/gui/line-pattern-dot.user.cfg` (2026-12-06) -- and this table is where
+a script left out says why. They add about 16% to the GUI column on dell,
+2131 s run one after another. These 21 stay out:
 
 | Script | Why it is not registered |
 |---|---|
-| `overlay-text-ground.py` | Needs a bottom overlay with room for its two panels. The overlay's size and members come from the profile's `MainWindow/DockWindows/OverlayBottom` group, which the Linux runner cannot seed (below); under Xvfb's 1280x1024 the report view is a 42 px strip and the text reaches the panel's bottom, so "below its last line" has nothing to read. |
-| `line-pattern-dot.py` | Needs `GT_SEED_CFG` naming a `user.cfg` that stores `SelectionLinePattern` 43690 (its header); the repository has none, and the Linux runner does not read the variable (below). |
+| `overlay-text-ground.py` | Needs a bottom overlay with room for its two panels: under Xvfb's 1280x1024 the report view is a 42 px strip and the text reaches the panel's bottom, so "below its last line" has nothing to read (6 FAIL). A seed of the overlay's stored members and sizes (`MainWindow/DockWindows/OverlayBottom` Widgets, Sizes, Height; tried 2026-12-06) is not enough: the panels are in the overlay from the start, so the test's own setup (every dock overlaid) does not run, and 10 claims fail. It needs its setup changed, not only a seed. |
 | `shape-string-table-after-gui-open.py` | Reads the run's `FreeCAD.log`, which `scripts/gui-test.sh` does not write ("FreeCAD.log missing"). |
 | `overlay-panel-bar-hover-pointer.py` | Wants the real screen and the system pointer (`QCursor.setPos`, its header); under Xvfb it ended on a deleted scroll bar's wrapper. |
 | `techdraw-blender-pan-no-menu.py` | Platform: Windows shows the context menu on the right button's release, which the claims are about; on X11 the menu comes with the press. |
@@ -2266,12 +2267,11 @@ the GUI column on dell, 2131 s run one after another. These 22 stay out:
 | `qt_settings_child.py` | A helper of `no-native-qt-settings.py` and `qt-settings-imported-once.py`. |
 | `serve_pd_multi_user.py` | A helper of the `serve-pd-multi-user-*` scripts. |
 
-**The two runners differ.** `scripts/gui-test.cmd` (Windows) honours
-`GT_SEED_CFG` (a `user.cfg` the test's profile starts from) and `GT_ADDONS` (a
-Mod folder linked in as the test's own); `scripts/gui-test.sh` reads neither --
-`scripts/gui-test-suite.py` passes them through, and nothing uses them. So on
-Linux `line-pattern-dot.py` and `overlay-text-ground.py`, which wait on a seed,
-cannot run, and `GuiAddonGuiByWorker`'s OpticsWorkbench part always skips.
+**The two runners differ in one variable.** Both honour `GT_SEED_CFG` (a
+`user.cfg` the test's profile starts from; `scripts/gui-test.sh` since
+2026-11-30). Only `scripts/gui-test.cmd` (Windows) honours `GT_ADDONS` (a Mod
+folder linked in as the test's own); `scripts/gui-test.sh` does not read it,
+so on Linux `GuiAddonGuiByWorker`'s OpticsWorkbench part always skips.
 
 ### On another OCCT than the fork (2026-10-15)
 

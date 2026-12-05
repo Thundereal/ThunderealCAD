@@ -2650,7 +2650,11 @@ bool Document::transactionsWanted() const
     // progress bar of the load that followed, and the log asked a deleted
     // object what it was (docs/HandsOnQueue.md entry 97; the same record of
     // freed memory ~Document keeps out of the log with d->closing).
-    if (d->clearing)
+    // Nor one being closed: ~Document has cleared its undo stack before it
+    // destroys its objects, so a transaction a destructor's write opened --
+    // a SubShapeBinder's resets its _CopiedLink -- was on no stack and never
+    // freed, one per close (the Mac mini's `leaks`, 2026-12-06).
+    if (d->clearing || d->closing)
         return false;
     return d->iUndoMode || DocumentParams::getTransactionLog() != 0;
 }

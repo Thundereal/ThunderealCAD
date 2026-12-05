@@ -144,12 +144,15 @@ def supported():
     """Whether the download can be made on this machine; and why not."""
     if windows():
         return True, ""
-    if platform.system() != "Linux":
+    if platform.system() == "Darwin":
+        # ruled 2026-12-05 (docs/FluidSimulation.md sec 14.58)
         return False, translate(
             "Fluid",
-            "The download is for Linux and Windows. On macOS OpenFOAM runs in a "
-            "container, which the workbench does not drive yet.",
+            "OpenFOAM is not supported on macOS in this release, so the studies that need "
+            "it run on Linux and Windows only.",
         )
+    if platform.system() != "Linux":
+        return False, translate("Fluid", "The OpenFOAM download is for Linux and Windows.")
     if platform.machine() not in ("x86_64", "AMD64"):
         return False, translate(
             "Fluid", "conda-forge has OpenFOAM for 64 bit Intel and AMD processors only."

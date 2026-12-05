@@ -418,6 +418,13 @@ std::vector<fs::path> globbed(const fs::path& folder, const std::string& prefix)
 OpenFoamInstall search()
 {
     OpenFoamInstall install;
+#ifdef __APPLE__
+    // No OpenFOAM on macOS in this release (ruled 2026-12-05,
+    // docs/FluidSimulation.md sec 14.58): nothing is looked for
+    install.searched = "OpenFOAM is not supported on macOS in this release, so the studies "
+                       "that need it run on Linux and Windows only.";
+    return install;
+#endif
     std::vector<std::string> looked;
     std::string refused;
     auto attempt = [&](const std::string& where,

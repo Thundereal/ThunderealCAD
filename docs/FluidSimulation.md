@@ -5633,3 +5633,28 @@ folder, nothing outside it), so their result does not hang on an
 installer run; the button is tried by the user or on their say.
 The Fluid test classes skip with "no OpenFOAM on this machine" until it
 is installed; then they run against v2606, where Linux runs v2412.
+
+### 14.58 No OpenFOAM on macOS in this release (2026-12-05)
+
+Ruled by the user (2026-12-05): this release offers no OpenFOAM on macOS.
+The one ready build read (gerlero's openfoam-app, from its source on
+GitHub: a disk image whose etc/bashrc mounts it and sources OpenFOAM's
+own, Open MPI inside, built with Clang) needs Apple silicon and macOS 15,
+where this release's lowest are macOS 13.3 on Apple silicon and 12 on
+Intel, and the Mac this work is tested on runs 13.4: it could be neither
+tested here nor run on the lowest systems the release supports.
+
+So, as Windows was before sec 14.57 with WSL, the backend looks for
+nothing on macOS and says why in one sentence: "OpenFOAM is not
+supported on macOS in this release, so the studies that need it run on
+Linux and Windows only." (`search()` in OpenFoamBackend.cpp, under
+`__APPLE__`; the download dialog's `supported()` in FluidOpenFoam.py says
+the same.) `checkOpenFoam()`, the viscous check of a folder handed to it,
+is left as it is; SPlisHSPlasH studies are not touched.
+
+Tests: `TestDownload.test_windows_is_esi_installer` (macOS faked: the
+sentence, and one sentence only) -- before 10 of 11, after 11 of 11;
+`TestStudy.TestBackends.test_openfoam_is_listed_first` expects the
+sentence as the reason on macOS. The `__APPLE__` branch is compiled on
+macOS only: not built on this box; the Mac's build of this branch is its
+test.

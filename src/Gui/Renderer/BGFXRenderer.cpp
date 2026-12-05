@@ -1888,6 +1888,7 @@ void BGFXRendererLibP::removeView(QOpenGLWidget *widget)
     }
 }
 
+#ifndef FC_RENDERER_STANDALONE
 namespace Render
 {
 bool bgfxTrimDxgiDevice(void *device);  // BGFXDeviceTrim.cpp
@@ -1963,6 +1964,12 @@ void BGFXRendererLibP::trimDriverMemorySoon()
             trimDriverMemory();
     });
 }
+#else
+// The standalone tier (the WASM viewer) has no Qt, no D3D11 and does
+// not link BGFXDeviceTrim.cpp: nothing to trim there.
+void BGFXRendererLibP::trimDriverMemory(bool) {}
+void BGFXRendererLibP::trimDriverMemorySoon() {}
+#endif // !FC_RENDERER_STANDALONE
 
 BGFXView *BGFXRendererLibP::getView(QOpenGLWidget *widget, RendererType::Enum type)
 {

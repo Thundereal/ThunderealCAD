@@ -1,32 +1,40 @@
-"""A dock folded inside an overlay paints nothing outside its slot.
+"""A panel closed while overlaid closes; one folded paints nothing outside its slot.
 
-A dock in an overlay, asked to close by its toggle action or by its entry in
-View > Panels, is folded to nothing in the overlay's splitter and stays a
-member -- that is the overlay's design (OverlayManager's onToggleDockWidget,
-"rely on its splitter size"); whether a close should close is a question of
-its own and not claimed here. What was not meant: QSplitter "collapses" a
+The user's ruling (2026-12-05): View > Panels HONOURS the close of an
+overlaid panel. Its entry, like the panel's own toggle action, used to fold
+it to nothing in its overlay's splitter and keep it a member, checked: the
+overlay's design for its own controls (OverlayManager's onToggleDockWidget,
+"rely on its splitter size"). Now that close takes the panel out of its
+overlay and its tab and closes it, the overlay's saved members follow, and
+reopening it from the same entry puts it back where it was. Folding stays the
+overlay's own: its splitter dragged to nothing, a tab chosen, the Tasks shown
+and hidden with their panel.
+
+And a folded panel paints nothing outside its slot. QSplitter "collapses" a
 member by moving it up and left by the slot it computed, and setGeometry()
-then grows the dock to its minimum size. The Transaction log's minimum is
-579 x 321, the bottom overlay 208 high under Xvfb's 1280x1024: folded, the
-log's content stayed 112 px inside the splitter at its full size, and the
-overlay painted it over the console, the Animation panel and the left
-overlay's selection and property views -- and so was any member the
-overlay folds when it unfolds another (Animation and the report view, when
-the log came back). A folded member is now moved wholly out of the
-splitter, by its real size, as QSplitter means it to be.
+then grows the dock to its minimum size: the Transaction log's 579 x 321 in
+the bottom overlay's 208 under Xvfb's 1280x1024 left 578 x 112 of it inside
+the splitter, painted over the console, the Animation panel and the left
+overlay's selection and property views. A folded member is now moved wholly
+out of the splitter, by its real size, as QSplitter means it to be.
 
 Claims, every dock overlaid, the Transaction log in the bottom overlay:
-  - at the start no two shown docks' contents overlap;
-  - folded by its toggle action: its slot is 0, nothing of it lies in its
-    overlay, and no two shown docks' contents overlap (a dock in an overlay
+  - at the start no two shown docks' contents overlap (a dock in an overlay
     counted by what of it lies in the overlay's splitter, which is what the
     overlay paints);
-  - unfolded by the action again: its content is shown, whole, inside the
-    overlay, and still nothing overlaps;
-  - the same folded through View > Panels, the entry clicked in the menu
-    (on a headless Wayland session, where that popup does not come up, the
-    entry is triggered as the click would trigger it, and an INFO line says
-    so), and unfolded by the splitter itself (its sizes set, as a drag does);
+  - closed by its toggle action: it has left the overlay, it is closed with
+    its entry unchecked, the overlay's saved members leave it out, and
+    nothing overlaps;
+  - reopened by the action: back in its overlay in its place among its
+    neighbours, open and checked, the slots as they were, saved again,
+    shown inside the overlay, nothing overlapping;
+  - the same closed and reopened through View > Panels, the entry clicked in
+    the menu (on a headless Wayland session, where that popup does not come
+    up, the entry is triggered as the click would trigger it, and an INFO
+    line says so);
+  - folded by the splitter (its slot set to 0, as a drag does): nothing of it
+    lies in its overlay and nothing overlaps; unfolded by the splitter: shown
+    inside the overlay;
   - not overlaid, the toggle action closes the dock (the control).
 """
 import os
@@ -137,10 +145,10 @@ def whole(how):
     inside = tab is not None and w is not None and not painted(d).isEmpty() \
         and rect(tab).left() - 2 <= rect(w).left() and rect(w).right() <= rect(tab).right() + 2 \
         and rect(tab).top() - 2 <= rect(w).top()
-    check("unfolded by %s: its content is shown, inside the overlay" % how,
+    check("%s: its content is shown, inside the overlay" % how,
           slot() and inside, (slot(), rect(w).getRect() if w else None,
                               rect(tab).getRect() if tab else None))
-    check("unfolded by %s: no two shown docks' contents overlap" % how, overlaps() == [], overlaps())
+    check("%s: no two shown docks' contents overlap" % how, overlaps() == [], overlaps())
 
 
 def start():
@@ -148,6 +156,14 @@ def start():
     FreeCAD.newDocument("Folded")
     if bottom() is None or not bottom().isVisible():
         FreeCADGui.runCommand("Std_DockOverlayAll")
+
+
+START = {}
+BOTTOM_PARAM = "User parameter:BaseApp/MainWindow/DockWindows/OverlayBottom"
+
+
+def saved_members():
+    return [n for n in FreeCAD.ParamGet(BOTTOM_PARAM).GetString("Widgets", "").split(",") if n]
 
 
 def at_start():
@@ -159,27 +175,57 @@ def at_start():
         d.toggleViewAction().trigger()
         settle()
     check("at the start no two shown docks' contents overlap", overlaps() == [], overlaps())
+    sp = splitter()
+    START["index"] = sp.indexOf(d)
+    START["sizes"] = sp.sizes()
+    START["members"] = [sp.widget(i).objectName() for i in range(sp.count())]
 
 
-def fold_by_action():
+def closed(how):
+    d = dock()
+    check("closed by %s: it has left the overlay" % how, slot() is None, slot())
+    check("closed by %s: it is closed, its entry unchecked" % how,
+          not d.isVisible() and not d.toggleViewAction().isChecked(),
+          (d.isVisible(), d.toggleViewAction().isChecked()))
+    check("closed by %s: the overlay's saved members leave it out" % how,
+          NAME not in saved_members(), saved_members())
+    check("closed by %s: no two shown docks' contents overlap" % how, overlaps() == [], overlaps())
+
+
+def back(how):
+    d = dock()
+    sp = splitter()
+    members = [sp.widget(i).objectName() for i in range(sp.count())] if sp else []
+    check("reopened by %s: back in its overlay, in its place among its neighbours" % how,
+          members == START["members"] and sp.indexOf(d) == START["index"],
+          (members, START["members"]))
+    check("reopened by %s: open, its entry checked, its slots as they were" % how,
+          d.isVisible() and d.toggleViewAction().isChecked() and sp.sizes() == START["sizes"],
+          (d.isVisible(), d.toggleViewAction().isChecked(), sp.sizes(), START["sizes"]))
+    check("reopened by %s: the overlay's saved members have it again" % how,
+          NAME in saved_members(), saved_members())
+    whole("reopened by " + how)
+
+
+def close_by_action():
     dock().toggleViewAction().trigger()
 
 
-def after_fold_by_action():
-    folded("its toggle action")
+def after_close_by_action():
+    closed("its toggle action")
 
 
-def unfold_by_action():
+def reopen_by_action():
     dock().toggleViewAction().trigger()
 
 
-def after_unfold_by_action():
-    whole("its toggle action")
+def after_reopen_by_action():
+    back("its toggle action")
 
 
-def fold_by_panels():
-    """View > Panels, the entry clicked in the shown menu; the menu is closed
-    after a deadline whatever happens"""
+def by_panels():
+    """View > Panels, the dock's entry clicked in the shown menu; the menu is
+    closed after a deadline whatever happens"""
     panels = None
     for act in mw().menuBar().actions():
         if act.text().replace("&", "") == "View" and act.menu() is not None:
@@ -213,8 +259,27 @@ def fold_by_panels():
     panels.popup(mw().mapToGlobal(QtCore.QPoint(200, 200)))
 
 
-def after_fold_by_panels():
-    folded("its Panels entry")
+def after_close_by_panels():
+    closed("its Panels entry")
+
+
+def after_reopen_by_panels():
+    back("its Panels entry")
+
+
+def fold_by_splitter():
+    """The overlay's own control: its splitter dragged to nothing for the dock"""
+    sp, d = splitter(), dock()
+    sizes = sp.sizes()
+    i = sp.indexOf(d)
+    j = (i + 1) % len(sizes)
+    sizes[j] += sizes[i]
+    sizes[i] = 0
+    sp.setSizes(sizes)
+
+
+def after_fold_by_splitter():
+    folded("its splitter")
 
 
 def unfold_by_splitter():
@@ -229,7 +294,7 @@ def unfold_by_splitter():
 
 
 def after_unfold_by_splitter():
-    whole("the splitter")
+    whole("unfolded by the splitter")
 
 
 def not_overlaid():
@@ -273,7 +338,8 @@ def advance():
     QtCore.QTimer.singleShot(1500, advance)
 
 
-STEPS[:] = [start, at_start, fold_by_action, after_fold_by_action, unfold_by_action,
-            after_unfold_by_action, fold_by_panels, after_fold_by_panels, unfold_by_splitter,
+STEPS[:] = [start, at_start, close_by_action, after_close_by_action, reopen_by_action,
+            after_reopen_by_action, by_panels, after_close_by_panels, by_panels,
+            after_reopen_by_panels, fold_by_splitter, after_fold_by_splitter, unfold_by_splitter,
             after_unfold_by_splitter, not_overlaid, control, after_control]
 QtCore.QTimer.singleShot(3000, advance)

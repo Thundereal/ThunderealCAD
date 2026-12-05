@@ -430,6 +430,11 @@ bool BGFXRenderer::Private::render(const QColor &col,
                           int(view->hdrScene),
                           int(view->hdrSceneWanted()));
         view->init(!progChanged);
+        // The old-size targets are held by the D3D11 driver until a
+        // trim (BGFXRendererLibP::trimDriverMemory): one, once the
+        // resizing stops.
+        if (std::strcmp(initWhy, "viewport size") == 0)
+            _BGFXLib.trimDriverMemorySoon();
         // Whether the rebuild answered. A rebuild that does not is
         // what turns "rebuilt once" into "rebuilds forever", and the
         // condition above cannot tell the two apart.

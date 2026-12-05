@@ -195,7 +195,9 @@ class Run(threading.Thread):
             return []
 
     def ack(self, name):
-        with open(self.ack_path, "a") as f:
+        # "\n" as written: scripts/toolbar-drive.js splits the file on "\n",
+        # and text mode on Windows wrote "settled\r\n", which it never found
+        with open(self.ack_path, "a", newline="\n") as f:
             f.write(name + "\n")
 
     def tail(self, lines=25):

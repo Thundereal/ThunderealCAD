@@ -4087,13 +4087,25 @@ public:
     /// slotDeleteDocument for the links no DocInfo holds
     static void slotDeleteUntracked(const App::Document &doc) {
         std::map<App::PropertyLinkBase*,std::vector<App::PropertyXLink*> > parentLinks;
+        std::vector<App::PropertyXLink*> going;
         auto &untracked = untrackedLinks();
         for (auto it = untracked.begin(); it != untracked.end();) {
             auto link = *it;
             auto owner = dynamic_cast<DocumentObject*>(link->getContainer());
             if (owner && owner->getDocument() == &doc) {
-                // the owner goes with the document, and its link with it
+                // The owner goes with the document, and its link with it --
+                // which has to let go of what it links NOW, as
+                // slotDeleteDocument() has the links of a DocInfo do: once
+                // the document marks its objects as being destroyed, a link
+                // leaves its back link alone (resetLink()), and the linked
+                // object, in a document that stays, kept the deleted owner
+                // in its in list. Whoever read that list next read freed
+                // memory: the tree, asking for the group of an object
+                // selected after the link's document was closed (dell,
+                // 2026-12-05). Unlinked below, outside this walk of the
+                // set: unlink() takes the link out of it by itself.
                 it = untracked.erase(it);
+                going.push_back(link);
                 continue;
             }
             if (link->_pcLink && link->_pcLink->getDocument() == &doc) {
@@ -4104,6 +4116,8 @@ public:
             }
             ++it;
         }
+        for (auto link : going)
+            link->unlink();
         for (auto &v : parentLinks) {
             if (v.first) {
                 v.first->setFlag(PropertyLinkBase::LinkDetached);

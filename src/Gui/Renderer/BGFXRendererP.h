@@ -1893,6 +1893,19 @@ public:
 
     void removeView(QOpenGLWidget *widget);
 
+    /// Have the D3D11 driver hand back what it kept of the memory freed
+    /// by the destroys already queued -- after running the frame that
+    /// executes them, unless  frameRun says the caller just did. A
+    /// no-op on every other backend and on a device this library did
+    /// not create. See the comment in the definition for what was
+    /// measured.
+    void trimDriverMemory(bool frameRun = false);
+    /// trimDriverMemory() once things have been quiet for a while: a
+    /// drag-resize rebuilds the targets at every step, and a trim per
+    /// step would hitch it.
+    void trimDriverMemorySoon();
+    unsigned trimGeneration = 0;
+
     void shutdown();
     /// Whether bgfx is initialised right now. Every bgfx call after
     /// shutdown() is undefined (bgfx::getStats() locks a mutex that no

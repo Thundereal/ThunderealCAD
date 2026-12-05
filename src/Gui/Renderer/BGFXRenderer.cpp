@@ -760,6 +760,10 @@ bool BGFXRenderer::releaseTargets()
     // just handed to pendingRemoves.
     _BGFXLib.makeCurrent();
     bgfx::frame();
+    // The memory those destroys freed comes back from the D3D11 driver
+    // only on a trim (trimDriverMemory): without it a view sent to the
+    // background and back kept its targets' worth every time.
+    _BGFXLib.trimDriverMemory(true);
     // Not inside a paint: leave no context current rather than the
     // caller's, which there is none of here.
     _BGFXLib.doneCurrent();
@@ -1879,7 +1883,85 @@ void BGFXRendererLibP::removeView(QOpenGLWidget *widget)
         warnedViewBudget = false;
         if (views.empty())
             _BGFXLib.shutdown();
+        else
+            trimDriverMemory();
     }
+}
+
+namespace Render
+{
+bool bgfxTrimDxgiDevice(void *device);  // BGFXDeviceTrim.cpp
+}
+
+/// Measured, not superstition: on NVIDIA's D3D11 driver (610.88, RTX
+/// 5060, Windows 11, 2026-12-05) a device that never presents -- ours:
+/// the widget path brings D3D11 up headless and reads frames back --
+/// keeps the memory of every render target it destroys and does not
+/// reuse it. Each 3D view opened and closed left its targets' worth
+/// behind: +6.24 MiB of dedicated GPU memory an open at 860x586, in
+/// proportion to the view's area, with every count bgfx keeps (frame
+/// buffers, textures, their bytes) flat across the opens and GL and the
+/// Legacy renderer flat. A 60-line bgfx program on a headless D3D11
+/// device showed the same, +2.69 MiB a create/clear/destroy of an
+/// RGBA8+D24S8 target; IDXGIDevice3::Trim() after the destroy returned
+/// all of it, and here it holds dedicated memory flat over 20 opens.
+/// It is driver retention, not a leak of ours: the objects are gone.
+///
+/// The frame first because bgfx executes a destroy on the frame after
+/// it is asked for; until then the driver has nothing to give back. One
+/// frame is enough (measured: flat with one, as with the probe's two).
+/// FC_BGFX_D3D11_TRIM=0 turns this off (read on each call, so a test
+/// can compare), =report prints what it cost.
+///
+/// What it costs there: the trim 1.5-3 ms (12-33 ms the first time in a
+/// process), the frame 0.3-0.6 ms; the next view's first frame took a
+/// median 19.6 ms against 16.7 ms untrimmed (the driver filling its
+/// pools again).
+///
+/// Called where sized targets go and were measured to stay held: a view
+/// released (+6.24 MiB an open), a view sent to the background (+13 MiB
+/// a round trip of two views, linear) and a resize, debounced (20
+/// sizes: +240 MiB over two sweeps, then flat). A bloom switched off and
+/// on measured flat and has none.
+void BGFXRendererLibP::trimDriverMemory(bool frameRun)
+{
+    if (currentType == RendererType::Noop
+            || bgfx::getRendererType() != RendererType::Direct3D11)
+        return;
+    const char *env = getenv("FC_BGFX_D3D11_TRIM");
+    if (env && env[0] == '0')
+        return;
+    void *device = bgfx::getInternalData()->context;
+    // Never a device someone else owns: its memory is theirs to manage.
+    if (!device || (adopted.valid() && adopted.device == device))
+        return;
+    const int64_t t0 = bx::getHPCounter();
+    if (!frameRun)
+        bgfx::frame();
+    const int64_t t1 = bx::getHPCounter();
+    const bool trimmed = bgfxTrimDxgiDevice(device);
+    const int64_t t2 = bx::getHPCounter();
+    if (env && std::strcmp(env, "report") == 0) {
+        const double freq = double(bx::getHPFrequency());
+        std::printf("bgfx: D3D11 trim %s: frame %.2f ms, trim %.2f ms\n",
+                    trimmed ? "done" : "unavailable",
+                    1000.0 * double(t1 - t0) / freq,
+                    1000.0 * double(t2 - t1) / freq);
+        std::fflush(stdout);
+    }
+}
+
+void BGFXRendererLibP::trimDriverMemorySoon()
+{
+    if (currentType != RendererType::Direct3D11 || !QCoreApplication::instance())
+        return;
+    // A generation instead of a restartable timer: nothing to own, and a
+    // later call simply makes the earlier one's shot do nothing.
+    const unsigned gen = ++trimGeneration;
+    QTimer::singleShot(500, QCoreApplication::instance(), [this, gen]() {
+        if (gen == trimGeneration)
+            trimDriverMemory();
+    });
 }
 
 BGFXView *BGFXRendererLibP::getView(QOpenGLWidget *widget, RendererType::Enum type)

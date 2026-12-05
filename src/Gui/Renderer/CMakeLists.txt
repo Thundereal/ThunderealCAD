@@ -64,6 +64,7 @@ endif()
 if(BUILD_BGFX)
     add_definitions(-DHAVE_BGFX)
     list(APPEND Renderer_CPP_SRCS
+        BGFXDeviceTrim.cpp
         BGFXDrawDevice.cpp
         BGFXRenderer.cpp
         BGFXViewEnv.cpp

@@ -1434,7 +1434,21 @@ Phase D1 is under way (2026-10-28):
     further than the tolerance without having pressed, it never was a
     contact, and its leaving no event either; between the two it stays as
     it started, so one that hovers there the whole run reports nothing.
-    Once it has pressed, its letting go is reported as any. A change is
+    Once it has pressed, its letting go is reported as any.
+    In a user's words: a part that starts in contact, or within the
+    study's error tolerance of it, reports no contact-begin event at the
+    start; its first reported event is its letting go or a later contact.
+    Before, such a part could report a begin in the first instant,
+    depending on rounding -- and not the cam's roller alone: of the 195
+    contacts the Assembly tests start with, 34 in 24 tests were under none
+    by rounding (parts placed on a surface: a lever on its posts -5.2e-18
+    m, a ball on a plate -1.7e-18 m, a roller -5.1e-13 m) and each
+    reported one. Claimed now by assertNoBeginAtStart() in TestContact
+    (test_start_with_contact, test_ball_rolls_on_level,
+    test_roller_rolls_down), which fail on the code before, a begin at
+    9.7e-13 s, 3.6e-13 s and 1.3e-7 s. NOT checked: a saved study with a
+    sensor on ContactBegin, or impact frames at its very start, may see
+    one event fewer when run again. A change is
     located within its substep where that point's depth crosses none, on
     the line between the substep's two ends, both read on the points found
     at its start (a change those points do not see: at the end, or at the

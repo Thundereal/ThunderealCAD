@@ -22,6 +22,17 @@ XDG homes on Linux. macOS takes some locations from the account's directory
 entry rather than HOME, and no Mac was at hand to see which: there the
 test SKIPs.
 
+A leg runs only where the stand-in can be shown to hold everything the
+child reads of the account's; elsewhere it SKIPs with the reason. The made
+start reads nothing of the profile's but Qt's cache location (its config
+is the made home), so it runs on Windows and -- by reading, not yet run --
+on Linux. The normal start reads the profile's config and cache: on
+Windows each of those follows USERPROFILE/APPDATA/LOCALAPPDATA (measured
+2026-12-05), but on Linux the program takes the user's home from
+getpwuid, not HOME, for the old dot-folder lookup -- a normal child there
+may read the account's own home, so that leg SKIPs on Linux until that is
+shown otherwise.
+
   - a start on a made home: the stand-in gains nothing of the program's
     (what the graphics driver and Windows keep there for any process that
     draws -- NVIDIA\, Microsoft\, LocalLow\ -- is listed and not
@@ -380,6 +391,12 @@ def run():
     check("made start: the network cache's folders are there (data8)",
           "data8" in made_tree, sorted(made_tree)[:5])
 
+    if sys.platform != "win32":
+        note("SKIP the normal start | the program takes the user's home from getpwuid, "
+             "not HOME, for its old dot-folder lookup, so a normal start here may read "
+             "the account's own home; not run until the stand-in is shown to hold "
+             "everything it reads")
+        return
     n = start("normal", normal=True)
     common("normal", n)
     qt = n.get("qt_cache") or ""

@@ -945,7 +945,9 @@ SoFCUnifiedSelection::Private::pathAboveRoot() const
     // traversed before this root, as in getPickedInfoOnTop() below. For the
     // picks along paths the render cache manager keeps, which start at this
     // root (SoFCRenderCacheManager::doLatePick()). Null where there is no
-    // view to pick in; the path is the caller's until its next call.
+    // view to pick in; the path is the caller's until its next call, and
+    // the caller truncates it when done: it holds the nodes along it, so
+    // kept it held a closed view's scene until the next pick anywhere.
     static FC_COIN_THREAD_LOCAL SoTempPath *path;
     if (!path) {
         path = new SoTempPath(20);
@@ -1218,7 +1220,10 @@ SoFCUnifiedSelection::Private::getPickedList(const SbVec2s &pos,
             if (paths || (useRenderer() && !pcViewer)) {
                 this->rayPickAction.setLatePicking(true);
                 if (useRenderer()) {
-                    manager.doLatePick(&this->rayPickAction, pathAboveRoot());
+                    SoPath *above = pathAboveRoot();
+                    manager.doLatePick(&this->rayPickAction, above);
+                    if (above)
+                        above->truncate(0);
                 } else if (paths->getLength()) {
                     this->rayPickAction.apply(*paths, FALSE);
                 } else {
@@ -1333,7 +1338,10 @@ SoFCUnifiedSelection::Private::pickThroughFace(std::vector<PickedInfo> &ret,
     const auto pickMode = this->rayPickAction.getPickMode();
     this->rayPickAction.setPickMode(SoFCRayPickAction::PickMode::FrontFace);
     this->rayPickAction.setPickAll(true);
-    manager.doThroughPick(&this->rayPickAction, pathAboveRoot());
+    SoPath *above = pathAboveRoot();
+    manager.doThroughPick(&this->rayPickAction, above);
+    if (above)
+        above->truncate(0);
     this->rayPickAction.setPickMode(pickMode);
     this->rayPickAction.setPickAll(pickAll);
     const SoPickedPointList &hits = this->rayPickAction.getPrioPickedPointList();

@@ -28,10 +28,22 @@ start reads nothing of the profile's but Qt's cache location (its config
 is the made home), so it runs on Windows and -- by reading, not yet run --
 on Linux. The normal start reads the profile's config and cache: on
 Windows each of those follows USERPROFILE/APPDATA/LOCALAPPDATA (measured
-2026-12-05), but on Linux the program takes the user's home from
-getpwuid, not HOME, for the old dot-folder lookup -- a normal child there
-may read the account's own home, so that leg SKIPs on Linux until that is
-shown otherwise.
+2026-12-05). On Linux it SKIPs: there a normal start still takes
+UserHomePath from the account's passwd entry (App getUserHome, getpwuid),
+not HOME, and two consumers use it -- Gui/FileDialog.cpp restoreLocation
+(the folder a file dialog opens in: a read) and Fem's
+femsolver/settings.py get_custom_dir with femtools/objecttools.py (the
+default solver working directory: a write, when a solver writes its
+case). So pointing HOME and the XDG homes at a stand-in does not show that
+the child reads nothing of the account's home. (The old dot-folder lookup
+also uses that home, but it is reached only with
+--keep-deprecated-paths, so it is not the reason; occt read main,
+2026-12-05.)
+
+On Linux nothing outside the program wrote into the stand-in, because
+scripts/gui-test.sh points MESA_SHADER_CACHE_DIR at a folder of its own.
+A bare run without the launcher would let Mesa write mesa_shader_cache
+under XDG_CACHE_HOME, the stand-in's (inferred, not measured).
 
   - a start on a made home: the stand-in gains nothing of the program's
     (what the graphics driver and Windows keep there for any process that
@@ -392,10 +404,11 @@ def run():
           "data8" in made_tree, sorted(made_tree)[:5])
 
     if sys.platform != "win32":
-        note("SKIP the normal start | the program takes the user's home from getpwuid, "
-             "not HOME, for its old dot-folder lookup, so a normal start here may read "
-             "the account's own home; not run until the stand-in is shown to hold "
-             "everything it reads")
+        note("SKIP the normal start | a normal start takes UserHomePath from the passwd "
+             "entry (getpwuid), not HOME, and the file dialog's default folder "
+             "(Gui/FileDialog.cpp restoreLocation) and Fem's default solver directory "
+             "(femsolver/settings.py get_custom_dir) use it, so a stand-in HOME does not "
+             "show that the child reads nothing of the account's home")
         return
     n = start("normal", normal=True)
     common("normal", n)

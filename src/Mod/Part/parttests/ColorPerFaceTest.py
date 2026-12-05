@@ -27,11 +27,25 @@ class ColorPerFaceTest(unittest.TestCase):
         App.closeDocument(self.doc.Name)
 
     def faceMaterial(self, obj):
-        """The material of the faces: the one under the faces' root
-        (FlatRoot), not the third one found. The third was the faces' in
-        upstream's scene; here the edges' and the points' materials come
-        after the faces', and the third is the points' -- one colour, which
-        read as "1 != 6" while six were drawn (g1pro, 2026-12-06)."""
+        """The material of the faces, once the view has it.
+
+        Two things read here are this fork's, not upstream's. A restored
+        document's visuals are built after the load, by the event loop
+        (52db9d9350, docs/DocumentLoad.md): until FreeCADGui says it is no
+        longer building them, the faces' material holds the one colour it
+        was made with. And the faces' material is the one under the faces'
+        root (FlatRoot), not the third one found: the third was the faces'
+        in upstream's scene, and is the points' here. Either way the test
+        read "1 != 6" while the box drew its six colours (g1pro,
+        2026-12-06)."""
+        import FreeCADGui
+        from PySide import QtCore, QtWidgets
+
+        deadline = QtCore.QDeadlineTimer(30000)
+        while FreeCADGui.isBuildingVisuals() and not deadline.hasExpired():
+            QtWidgets.QApplication.processEvents(QtCore.QEventLoop.AllEvents, 50)
+        self.assertFalse(FreeCADGui.isBuildingVisuals(), "the visuals not built in 30 s")
+        QtWidgets.QApplication.processEvents()
         sa = coin.SoSearchAction()
         sa.setType(coin.SoMaterial.getClassTypeId())
         sa.setInterest(coin.SoSearchAction.ALL)

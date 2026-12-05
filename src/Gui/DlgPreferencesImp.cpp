@@ -594,7 +594,13 @@ void DlgPreferencesImp::showResetOptions()
         chosen = action;
         menu.close();
     });
-    if (QAction* picked = menu.exec(QCursor::pos())) {
+    // At the Reset button, below it, not at the pointer: the button is
+    // pressed by the mouse, a key, an accessibility client or a script, and
+    // the pointer may be anywhere then -- one pixel below the screen, on the
+    // Mac mini (2026-12-05), where Cocoa gave the menu no height and it was
+    // never shown.
+    const QPoint at = ui->buttonReset->mapToGlobal(QPoint(0, ui->buttonReset->height()));
+    if (QAction* picked = menu.exec(at)) {
         chosen = picked;
     }
     if (chosen == pageAction) {

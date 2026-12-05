@@ -11,6 +11,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -18,6 +19,7 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #include "Gui/Renderer/MaterialXSupport.h"
 #include "Gui/Renderer/Renderer.h"
@@ -1273,3 +1275,242 @@ TEST_F(MaterialXGenerator, aDocumentWithoutTheNamedFileIsLeftAlone)
     EXPECT_EQ(Render::MaterialX::substituteImages(xml, files), xml);
     EXPECT_TRUE(Render::MaterialX::imageReferences(xml).empty());
 }
+
+// -- compiled, for every backend -------------------------------------------
+
+#ifdef FC_TEST_SHADERC
+namespace
+{
+
+/// A texture coordinate through `chain`, into an OpenPBR surface's
+/// `input` (node `out`'s output): the procedural and transform cases.
+std::string patternDoc(const std::string &chain, const std::string &input,
+                       const std::string &type, const std::string &out,
+                       const std::string &output = {})
+{
+    return openPbrDoc("    <input name=\"" + input + "\" type=\"" + type + "\" nodename=\""
+                          + out + "\"" + (output.empty() ? "" : " output=\"" + output + "\"")
+                          + " />\n",
+                      "  <texcoord name=\"tc\" type=\"vector2\" />\n" + chain);
+}
+
+struct Compiled
+{
+    bool ok = false;
+    std::string log;
+};
+
+/// The generated function spliced the way the engine splices it
+/// (BGFXRenderer's MaterialX variant: after the mesh stage, or after the
+/// glass body stage), compiled by the build's shaderc.
+Compiled compile(const std::string &generated, const std::string &platform,
+                 const std::string &profile, const std::string &tag,
+                 const std::string &splice = "fc_mesh_fs.sh")
+{
+    namespace fs = std::filesystem;
+    // not fc-mtlxgen-<name>: that is ScratchImages', which removes its
+    // folder when it goes
+    const fs::path dir = fs::temp_directory_path() / "fc-mtlxgen-shaderc";
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    const std::string stem = tag + "." + splice.substr(0, splice.find('.'));
+    const fs::path sc = dir / (stem + ".sc");
+    const fs::path bin = dir / (stem + "." + profile + ".bin");
+    const fs::path log = dir / (stem + "." + profile + ".log");
+    {
+        std::ofstream f(sc, std::ios::binary);
+        f << "$input v_normal, v_color0, v_color1, v_color2, v_texcoord0, "
+             "v_vpos, v_opos, v_onrm, v_findex\n"
+             "#include <bgfx_shader.sh>\n"
+             "#define FC_USER_MATERIAL 1\n"
+             "#include \""
+          << splice << "\"\n"
+          << generated;
+    }
+    const std::string inc = std::string(FC_TEST_RENDERER_RESOURCES) + "bgfx/assets/shaders/src";
+    const std::string cmd = "\"\"" + std::string(FC_TEST_SHADERC) + "\" -f \"" + sc.string()
+        + "\" -o \"" + bin.string() + "\" --type f --platform " + platform + " -p " + profile
+        + " -i \"" + inc + "\" --varyingdef \"" + inc + "/varying.def.sc\" > \"" + log.string()
+        + "\" 2>&1\"";
+    Compiled out;
+    out.ok = std::system(cmd.c_str()) == 0;
+    std::ifstream in(log, std::ios::binary);
+    std::ostringstream buf;
+    buf << in.rdbuf();
+    out.log = buf.str();
+    return out;
+}
+
+/// Whether this box's shaderc compiles HLSL at all: it needs Direct3D's
+/// compiler, which is Windows' own (d3d4linux and Wine can stand in on
+/// Linux; macOS has none).
+bool hlslHere(std::string &why)
+{
+    auto probe = Render::MaterialX::generate(
+        openPbrDoc("    <input name=\"base_color\" type=\"color3\" value=\"0.5, 0.5, 0.5\" />\n"));
+    if (!probe.valid) {
+        why = probe.error;
+        return false;
+    }
+    Compiled c = compile(probe.source, "windows", "s_5_0", "probe");
+    if (c.log.find("not supported on this platform") != std::string::npos
+        || c.log.find("Unable to find D3DCompiler") != std::string::npos
+        || c.log.find("Unable to load D3DCompiler") != std::string::npos) {
+        why = "shaderc here compiles no HLSL (it needs Direct3D's compiler): " + c.log;
+        return false;
+    }
+    return true;
+}
+
+struct Case
+{
+    std::string name;
+    std::string xml;
+    std::string path;
+    std::string surface;
+};
+
+void compilesEverywhere(const std::vector<Case> &cases)
+{
+    std::string why;
+    const bool hlsl = hlslHere(why);
+    static const char *const gl[][2] = {
+        {"linux", "140"}, {"linux", "spirv"}, {"android", "300_es"}};
+    for (const Case &c : cases) {
+        auto out = Render::MaterialX::generate(c.xml, c.path, c.surface);
+        ASSERT_TRUE(out.valid) << c.name << ": " << out.error;
+        // the mesh stage, and the glass body stage a surface claimed as
+        // glass wears
+        for (const char *splice : {"fc_mesh_fs.sh", "fc_glass_fs.sh"}) {
+            for (const auto &p : gl) {
+                Compiled r = compile(out.source, p[0], p[1], c.name, splice);
+                EXPECT_TRUE(r.ok) << c.name << " in " << splice << " for " << p[1] << ":\n"
+                                  << r.log;
+            }
+            if (hlsl) {
+                Compiled r = compile(out.source, "windows", "s_5_0", c.name, splice);
+                EXPECT_TRUE(r.ok) << c.name << " in " << splice << " for Direct3D (s_5_0):\n"
+                                  << r.log;
+            }
+        }
+    }
+    if (!hlsl)
+        GTEST_SKIP() << "the GL profiles compiled; Direct3D's not tried: " << why;
+}
+
+}  // namespace
+
+TEST_F(MaterialXGenerator, everyImagelessDocumentCompilesForEveryBackend)
+{
+    // "compiles on two profiles of three" was the GL family: Direct3D,
+    // the Windows default, compiled none of these
+    std::vector<Case> cases;
+    cases.push_back({"constant",
+                     openPbrDoc("    <input name=\"base_color\" type=\"color3\" "
+                                "value=\"0.6, 0.03, 0.03\" />\n")});
+    cases.push_back({"standard_surface",
+                     "<?xml version=\"1.0\"?>\n<materialx version=\"1.39\">\n"
+                     "  <standard_surface name=\"S\" type=\"surfaceshader\">\n"
+                     "    <input name=\"base_color\" type=\"color3\" value=\"0.6, 0.03, 0.03\" />\n"
+                     "  </standard_surface>\n"
+                     "  <surfacematerial name=\"M\" type=\"material\">\n"
+                     "    <input name=\"surfaceshader\" type=\"surfaceshader\" nodename=\"S\" />\n"
+                     "  </surfacematerial>\n</materialx>\n"});
+    const std::string ramp =
+        "  <ramplr name=\"r\" type=\"color3\">\n"
+        "    <input name=\"valuel\" type=\"color3\" value=\"1, 0, 0\" />\n"
+        "    <input name=\"valuer\" type=\"color3\" value=\"0, 0, 1\" />\n"
+        "    <input name=\"texcoord\" type=\"vector2\" nodename=\"x\" />\n"
+        "  </ramplr>\n";
+    cases.push_back({"place2d_rotate",
+                     patternDoc("  <place2d name=\"x\" type=\"vector2\">\n"
+                                "    <input name=\"texcoord\" type=\"vector2\" nodename=\"tc\" />\n"
+                                "    <input name=\"rotate\" type=\"float\" value=\"30\" />\n"
+                                "  </place2d>\n" + ramp,
+                                "base_color", "color3", "r")});
+    cases.push_back({"transformmatrix_rotation",
+                     patternDoc("  <transformmatrix name=\"x\" type=\"vector2\">\n"
+                                "    <input name=\"in\" type=\"vector2\" nodename=\"tc\" />\n"
+                                "    <input name=\"mat\" type=\"matrix33\" "
+                                "value=\"0.866, 0.5, 0, -0.5, 0.866, 0, 0, 0, 1\" />\n"
+                                "  </transformmatrix>\n" + ramp,
+                                "base_color", "color3", "r")});
+    cases.push_back({"atan2",
+                     patternDoc("  <extract name=\"e\" type=\"float\">\n"
+                                "    <input name=\"in\" type=\"vector2\" nodename=\"tc\" />\n"
+                                "    <input name=\"index\" type=\"integer\" value=\"0\" />\n"
+                                "  </extract>\n"
+                                "  <atan2 name=\"a\" type=\"float\">\n"
+                                "    <input name=\"iny\" type=\"float\" value=\"0.5\" />\n"
+                                "    <input name=\"inx\" type=\"float\" nodename=\"e\" />\n"
+                                "  </atan2>\n",
+                                "specular_roughness", "float", "a")});
+    cases.push_back({"noise2d",
+                     patternDoc("  <noise2d name=\"n\" type=\"float\">\n"
+                                "    <input name=\"texcoord\" type=\"vector2\" nodename=\"tc\" />\n"
+                                "  </noise2d>\n",
+                                "specular_roughness", "float", "n")});
+    cases.push_back({"flake2d",
+                     patternDoc("  <flake2d name=\"f\" type=\"multioutput\">\n"
+                                "    <input name=\"texcoord\" type=\"vector2\" nodename=\"tc\" />\n"
+                                "  </flake2d>\n",
+                                "specular_roughness", "float", "f", "rand")});
+    cases.push_back({"normalmap",
+                     patternDoc("  <normalmap name=\"n\" type=\"vector3\">\n"
+                                "    <input name=\"in\" type=\"vector3\" value=\"0.6, 0.5, 1.0\" />\n"
+                                "  </normalmap>\n",
+                                "geometry_normal", "vector3", "n")});
+    compilesEverywhere(cases);
+}
+
+TEST_F(MaterialXGenerator, everyImageDocumentCompilesForEveryBackend)
+{
+    // The images are the layers of one array on a unit of its own; on
+    // Direct3D a unit two samplers name is a compile error (X4500), not
+    // the silent draw GL gives it.
+    ScratchImages scratch("compile");
+    const std::string file = scratch.file("map.png");
+    auto image = [&](const std::string &type, const std::string &name) {
+        return "  <image name=\"" + name + "\" type=\"" + type + "\">\n"
+               "    <input name=\"file\" type=\"filename\" value=\"" + file + "\" />\n"
+               "  </image>\n";
+    };
+    std::vector<Case> cases;
+    cases.push_back({"image_base_color",
+                     openPbrDoc("    <input name=\"base_color\" type=\"color3\" nodename=\"i\" />\n",
+                                image("color3", "i")),
+                     scratch.document()});
+    cases.push_back({"image_roughness",
+                     openPbrDoc("    <input name=\"specular_roughness\" type=\"float\" "
+                                "nodename=\"i\" />\n",
+                                image("float", "i")),
+                     scratch.document()});
+    cases.push_back({"image_normal_map",
+                     openPbrDoc("    <input name=\"geometry_normal\" type=\"vector3\" "
+                                "nodename=\"n\" />\n",
+                                image("vector3", "i")
+                                    + "  <normalmap name=\"n\" type=\"vector3\">\n"
+                                      "    <input name=\"in\" type=\"vector3\" nodename=\"i\" />\n"
+                                      "  </normalmap>\n"),
+                     scratch.document()});
+    cases.push_back({"hextiled_image",
+                     openPbrDoc("    <input name=\"base_color\" type=\"color3\" nodename=\"h\" />\n",
+                                "  <hextiledimage name=\"h\" type=\"color3\">\n"
+                                "    <input name=\"file\" type=\"filename\" value=\""
+                                    + file + "\" />\n"
+                                "  </hextiledimage>\n"),
+                     scratch.document()});
+    const std::string chess = std::string(FC_TEST_MATERIALX_RESOURCES)
+        + "Materials/Examples/StandardSurface/standard_surface_chess_set.mtlx";
+    std::ifstream in(chess, std::ios::binary);
+    if (in) {
+        // every one of its fifteen materials
+        std::ostringstream buf;
+        buf << in.rdbuf();
+        const std::string xml = buf.str();
+        for (const auto &m : Render::MaterialX::inspect(xml, chess).materials)
+            cases.push_back({"chess_" + m, xml, chess, m});
+    }
+    compilesEverywhere(cases);
+}
+#endif  // FC_TEST_SHADERC

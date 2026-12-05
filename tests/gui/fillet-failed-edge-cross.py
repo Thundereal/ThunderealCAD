@@ -132,6 +132,17 @@ def run():
         gdoc = FreeCADGui.getDocument(DOC)
         gdoc.setEdit(fillet, 0)
         pump(120)
+        # The view the pictures need, set rather than assumed: a document
+        # made from Python starts looking from the top (Rotation (0,0,0,1);
+        # NewDocumentCameraOrientation is applied by Std_New only), where
+        # the failed edge's preview face is seen edge-on and its selection
+        # showed as an outline alone (dell, 2026-12-06: 247 pixels from the
+        # top, 404 isometric; g1pro's Windows run, from the top: 0)
+        view = gdoc.ActiveView
+        view.viewIsometric()
+        view.fitAll()
+        pump(60)
+        note("INFO camera %s" % view.getCameraOrientation())
         check("the fillet is in edit", gdoc.getInEdit() is not None)
         found = crosses()
         note("INFO marks: %s" % found)
@@ -161,6 +172,7 @@ def run():
         # after the made ones in the preview's shape.
         faces = len(fillet.DressUpShape.Faces)
         note("INFO preview faces %d" % faces)
+        failed_lit = None
         if check("the preview has the failed edge's face", faces > 0):
             FreeCADGui.Selection.clearSelection()
             pump(20)
@@ -174,6 +186,7 @@ def run():
                  % (sel, before, after))
             check("... selected (as the base's edge it stands for), the preview face shows "
                   "the selection colour", after > before + 50, (before, after))
+            failed_lit = after - before
             FreeCADGui.Selection.clearSelection()
             pump(40)
             gone = selection_pixels("cleared.png")
@@ -195,8 +208,9 @@ def run():
         check("the radius made good: no cross", crosses() == [], crosses())
         # 182's other half (the reporter 13:49): a WORKING edge selected --
         # its face's click selects the base's edge -- leaves the preview face
-        # unlit; only the edge's own line shows selected (a few pixels, far
-        # fewer than a lit face's 270 or so)
+        # unlit; only the edge's own line shows selected: far fewer pixels
+        # than the failed edge's face lit above (isometric, dell: the line
+        # 118, the face 402) -- under half of it
         FreeCADGui.Selection.clearSelection()
         pump(20)
         base_ = selection_pixels("working-before.png")
@@ -205,8 +219,9 @@ def run():
         lit = selection_pixels("working-selected.png")
         note("INFO a working edge selected: selection-coloured pixels %d before, %d after"
              % (base_, lit))
-        check("a working edge selected: its preview face is not lit", lit - base_ < 120,
-              (base_, lit))
+        bound = failed_lit / 2 if failed_lit else 120
+        check("a working edge selected: its preview face is not lit", lit - base_ < bound,
+              (base_, lit, "under %d" % bound))
         FreeCADGui.Selection.clearSelection()
         pump(20)
     except Exception:

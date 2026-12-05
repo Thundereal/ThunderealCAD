@@ -38,6 +38,7 @@ Claims, every dock overlaid, the Transaction log in the bottom overlay:
   - not overlaid, the toggle action closes the dock (the control).
 """
 import os
+import time
 import traceback
 
 import FreeCAD
@@ -151,8 +152,139 @@ def whole(how):
     check("%s: no two shown docks' contents overlap" % how, overlaps() == [], overlaps())
 
 
+# Each dock's layout's own size constraint, before any overlay: what a dock
+# is to have back when it leaves one, however cramped the overlay was. (Its
+# minimum is not read here: a dock never shown has had no layout activated,
+# and reads 0 x 0; its own minimum is its layout's, own_minimum().)
+CONSTRAINT_BEFORE = {}
+
+
+def constraints():
+    return {d.objectName(): (d.layout().sizeConstraint() if d.layout() else None)
+            for d in mw().findChildren(QtWidgets.QDockWidget)}
+
+
+def minimums():
+    return {d.objectName(): (d.minimumWidth(), d.minimumHeight())
+            for d in mw().findChildren(QtWidgets.QDockWidget)}
+
+
+def own_minimum(d):
+    """What a dock's content needs: its layout's minimum, which the layout
+    imposes on it (QDockWidgetLayout, SetMinAndMaxSize) unless it yields"""
+    m = d.layout().minimumSize() if d.layout() else d.minimumSizeHint()
+    return (m.width(), m.height())
+
+
+def fit_state(name):
+    """(need, room, fits) for an overlay: its shown, unfolded members' own
+    minimums and its handles as laid out, against the splitter's extent"""
+    sp = overlay_splitter(name)
+    across = sp.orientation() == QtCore.Qt.Horizontal
+    need = sum(own_minimum(sp.widget(i))[0 if across else 1] for i, size in enumerate(sp.sizes())
+               if size > 0 and sp.widget(i).isVisible())
+    need += sum((sp.handle(i).width() if across else sp.handle(i).height())
+                for i in range(1, sp.count()) if sp.handle(i).isVisible())
+    room = sp.width() if across else sp.height()
+    return need, room, need <= room
+
+
+def check_fit(how, name):
+    """Whole when its members fit: their own minimums, each slot holding its
+    member's; cramped when they do not: each yields, laid out inside its slot"""
+    sp = overlay_splitter(name)
+    need, room, fits = fit_state(name)
+    across = sp.orientation() == QtCore.Qt.Horizontal
+    live = [(sp.widget(i).objectName(), (sp.widget(i).minimumWidth(), sp.widget(i).minimumHeight()),
+             own_minimum(sp.widget(i)), size) for i, size in enumerate(sp.sizes())]
+    if fits:
+        check("%s: %s holds its members (%d of %d): own minimums, each slot holding them"
+              % (how, name, need, room),
+              all(m == own for _, m, own, _ in live)
+              and all(size >= own[0 if across else 1] for _, _, own, size in live if size > 0),
+              live)
+    else:
+        check("%s: %s cannot hold its members (%d of %d): they yield, each inside its slot"
+              % (how, name, need, room),
+              all(m == (1, 1) for _, m, _, size in live if size > 0)
+              and members_in_slots(name) == [], (live, members_in_slots(name)))
+
+
+def overlay(name):
+    for w in mw().findChildren(QtWidgets.QWidget):
+        if cls(w) == "Gui::OverlayTabWidget" and w.objectName() == name:
+            return w
+    return None
+
+
+def overlay_splitter(name):
+    tab = overlay(name)
+    for w in (tab.findChildren(QtWidgets.QSplitter) if tab else []):
+        return w
+    return None
+
+
+def layout_now():
+    out = []
+    for name in ("OverlayLeft", "OverlayRight", "OverlayTop", "OverlayBottom"):
+        sp = overlay_splitter(name)
+        if sp is not None and sp.isVisible():
+            out.append((name, sp.width(), sp.height(), tuple(sp.sizes())))
+    return tuple(out), tuple(overlaps())
+
+
+def wait_settled(limit=10.0):
+    """Until two looks at every overlay's sizes and the docks' overlaps, 200 ms
+    apart, are the same: a layout still coming in is not read as one"""
+    begun = time.monotonic()
+    last = layout_now()
+    while time.monotonic() - begun < limit:
+        settle(200)
+        now = layout_now()
+        if now == last:
+            return True, round(time.monotonic() - begun, 2)
+        last = now
+    return False, round(time.monotonic() - begun, 2)
+
+
+def members_in_slots(name):
+    """Each member of an overlay laid out within its slot, along the
+    splitter's direction: (member, its extent, its slot) of each that is not"""
+    sp = overlay_splitter(name)
+    if sp is None:
+        return ["no %s" % name]
+    across = sp.orientation() == QtCore.Qt.Horizontal
+    out = []
+    for i, size in enumerate(sp.sizes()):
+        w = sp.widget(i)
+        if size == 0 or not w.isVisible():
+            continue
+        extent = w.width() if across else w.height()
+        if extent > size + 1:
+            out.append((w.objectName(), extent, size))
+    return out
+
+
+def describe(name):
+    sp = overlay_splitter(name)
+    if sp is None:
+        return "no %s" % name
+    across = sp.orientation() == QtCore.Qt.Horizontal
+    return "window %dx%d, %s %dx%d, sizes %s, minimums %s" % (
+        mw().width(), mw().height(), name, sp.width(), sp.height(), sp.sizes(),
+        [(sp.widget(i).objectName(),
+          sp.widget(i).minimumWidth() if across else sp.widget(i).minimumHeight())
+         for i in range(sp.count())])
+
+
+def resize_window(width, height):
+    mw().showNormal()
+    mw().resize(width, height)
+
+
 def start():
     assert FreeCAD.getUserConfigDir().startswith(os.environ["FREECAD_USER_HOME"])
+    CONSTRAINT_BEFORE.update(constraints())
     FreeCAD.newDocument("Folded")
     if bottom() is None or not bottom().isVisible():
         FreeCADGui.runCommand("Std_DockOverlayAll")
@@ -167,6 +299,13 @@ def saved_members():
 
 
 def at_start():
+    ok, took = wait_settled()
+    check("at the start the layout settles (two equal looks 200 ms apart)", ok, "%s s" % took)
+    note("INFO at the start: " + describe("OverlayBottom"))
+    START["window"] = (mw().width(), mw().height())
+    START["minimums"] = {d.objectName(): own_minimum(d)
+                         for d in mw().findChildren(QtWidgets.QDockWidget)}
+    check_fit("at the start", "OverlayBottom")
     d = dock()
     if not check("the Transaction log is a member of the bottom overlay",
                  d is not None and slot() is not None, slot()):
@@ -183,6 +322,13 @@ def at_start():
 
 def closed(how):
     d = dock()
+    # hidden in the main window, its layout re-imposes the docked minimum
+    # (title bar included) only when shown: what is checked is that it is its
+    # layout's to impose again, not the yielded 1 x 1
+    check("closed by %s: its layout's constraint is back, its minimum not yielded" % how,
+          constraints().get(NAME) == CONSTRAINT_BEFORE.get(NAME)
+          and minimums().get(NAME) != (1, 1),
+          (minimums().get(NAME), constraints().get(NAME), CONSTRAINT_BEFORE.get(NAME)))
     check("closed by %s: it has left the overlay" % how, slot() is None, slot())
     check("closed by %s: it is closed, its entry unchecked" % how,
           not d.isVisible() and not d.toggleViewAction().isChecked(),
@@ -297,7 +443,96 @@ def after_unfold_by_splitter():
     whole("unfolded by the splitter")
 
 
+# A window narrower than the bottom overlay's members' minimums add up to
+# (44 + 579 + 406 + 44 and three 18 px handles, 1127 under Xvfb): the
+# members' minimums yield to their slots, so each is laid out inside its slot
+# and nothing of one paints over the next (the Transaction log was laid out
+# at its 579 in a 424 slot, over the Animation panel, 137 px)
+def narrow():
+    resize_window(1000, 700)
+
+
+def after_narrow():
+    ok, took = wait_settled()
+    note("INFO narrow window (settled %s, %s s): %s" % (ok, took, describe("OverlayBottom")))
+    check("a narrow window: no two shown docks' contents overlap", overlaps() == [], overlaps())
+    check("a narrow window: each bottom member lies within its slot",
+          members_in_slots("OverlayBottom") == [], members_in_slots("OverlayBottom"))
+    check_fit("a narrow window", "OverlayBottom")
+    try:
+        screen = QtGui.QGuiApplication.primaryScreen()
+        at = mw().mapToGlobal(QtCore.QPoint(0, 0))
+        screen.grabWindow(0, at.x(), at.y(), mw().width(), mw().height()).save(
+            os.path.join(OUT, "narrow.png"))
+    except Exception as e:
+        note("INFO no picture: %r" % e)
+
+
+def yielding():
+    return dock().minimumWidth() <= 1
+
+
+def across_the_threshold():
+    """Small steps of the window's width down across where the members stop
+    fitting and back up: the yield switches once each way, not back and forth"""
+    sp = overlay_splitter("OverlayBottom")
+    need = fit_state("OverlayBottom")[0]
+    resize_window(START["window"][0], 700)
+    wait_settled()
+    edge = START["window"][0] - sp.width()
+    threshold = need + edge
+    states = []
+    for width in (threshold + 9, threshold + 3, threshold + 1, threshold - 1, threshold - 3,
+                  threshold - 9, threshold - 3, threshold - 1, threshold + 1, threshold + 3,
+                  threshold + 9):
+        resize_window(width, 700)
+        wait_settled(4.0)
+        states.append((width, sp.width(), yielding()))
+    note("INFO across the threshold (window %d): %s" % (threshold, states))
+    switches = sum(1 for a, b in zip(states, states[1:]) if a[2] != b[2])
+    check("across the threshold, the members' minimums switch once each way", switches == 2,
+          (switches, states))
+    check("... yielding exactly while the splitter is narrower than they need",
+          all(s[2] == (s[1] < need) for s in states), (need, states))
+
+
+def widen():
+    resize_window(*START["window"])
+
+
+def after_widen():
+    ok, took = wait_settled()
+    note("INFO widened again (settled %s, %s s): %s" % (ok, took, describe("OverlayBottom")))
+    sp = splitter()
+    check_fit("widened again", "OverlayBottom")
+    # (Not the start's slots: QSplitter does not give those back after a
+    # narrowing, yield or no yield -- [147, 579, 428, 44] from [169, 579, 406,
+    # 44] under Xvfb both with the yield and on 9c4c13902f without it.)
+    check("widened again: no two shown docks' contents overlap", overlaps() == [], overlaps())
+
+
+# The same for a left overlay, whose members are stacked: a short window
+def short():
+    # short enough that the left overlay cannot hold its members' minimums,
+    # not so short that it has no room at all (420 left it 0 high)
+    resize_window(START["window"][0], 540)
+
+
+def after_short():
+    ok, took = wait_settled()
+    note("INFO short window (settled %s, %s s): %s" % (ok, took, describe("OverlayLeft")))
+    left = overlay_splitter("OverlayLeft")
+    check("a short window: the left overlay is there, cramped",
+          left is not None and left.isVisible() and left.height() > 0, describe("OverlayLeft"))
+    check("a short window: no two shown docks' contents overlap", overlaps() == [], overlaps())
+    check("a short window: each left member lies within its slot",
+          members_in_slots("OverlayLeft") == [], members_in_slots("OverlayLeft"))
+    check_fit("a short window", "OverlayLeft")
+    resize_window(*START["window"])
+
+
 def not_overlaid():
+    wait_settled()
     FreeCADGui.runCommand("Std_DockOverlayAll")
 
 
@@ -316,6 +551,15 @@ def after_control():
           (d.toggleViewAction().isChecked(), d.isVisible(), slot()))
     check("and it is closed", not d.isVisible() and not d.toggleViewAction().isChecked(),
           (d.toggleViewAction().isChecked(), d.isVisible()))
+    # Docked, a dock's layout imposes the minimum it needs there (its title
+    # bar included: the Selection view 210 x 108 docked, 210 x 63 overlaid),
+    # so it is compared with no overlay's value: its own constraint back, and
+    # not the yielded 1 x 1
+    changed = {n: (c, CONSTRAINT_BEFORE.get(n)) for n, c in constraints().items()
+               if n in CONSTRAINT_BEFORE and c != CONSTRAINT_BEFORE[n]}
+    changed.update({n: m for n, m in minimums().items() if m == (1, 1)})
+    check("overlays off: every dock has its own layout constraint back, its minimum not yielded",
+          changed == {}, changed)
 
 
 def finish():
@@ -341,5 +585,6 @@ def advance():
 STEPS[:] = [start, at_start, close_by_action, after_close_by_action, reopen_by_action,
             after_reopen_by_action, by_panels, after_close_by_panels, by_panels,
             after_reopen_by_panels, fold_by_splitter, after_fold_by_splitter, unfold_by_splitter,
-            after_unfold_by_splitter, not_overlaid, control, after_control]
+            after_unfold_by_splitter, narrow, after_narrow, across_the_threshold, widen,
+            after_widen, short, after_short, not_overlaid, control, after_control]
 QtCore.QTimer.singleShot(3000, advance)

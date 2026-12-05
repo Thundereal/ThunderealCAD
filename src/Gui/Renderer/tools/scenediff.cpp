@@ -328,6 +328,34 @@ int usage()
     return 2;
 }
 
+/// Why a dump would not load, as far as its first eight bytes say: the
+/// reader refuses a dump of another format version whole (its chunks
+/// carry their own version, which moves with the format), so the
+/// likeliest cause is a dump saved by an older or newer build.
+void cannotRead(const char *path)
+{
+    FILE *fp = std::fopen(path, "rb");
+    if (!fp) {
+        std::fprintf(stderr, "scenediff: cannot open %s\n", path);
+        return;
+    }
+    char head[8];
+    const size_t got = std::fread(head, 1, sizeof(head), fp);
+    std::fclose(fp);
+    const uint32_t theirs = sceneSnapshotVersion(head, got);
+    const uint32_t mine = sceneDumpVersion();
+    if (!theirs)
+        std::fprintf(stderr, "scenediff: cannot read %s: not a scene dump\n", path);
+    else if (theirs != mine)
+        std::fprintf(stderr,
+                     "scenediff: cannot read %s: a v%u dump, and this build is v%u "
+                     "-- take the dump again with this build\n",
+                     path, unsigned(theirs), unsigned(mine));
+    else
+        std::fprintf(stderr, "scenediff: cannot read %s: a v%u dump, damaged or cut short\n",
+                     path, unsigned(theirs));
+}
+
 }  // namespace
 
 /// `--mesh KEY A.fcsd`: the raw arrays of one object's draws, the ones a
@@ -336,7 +364,7 @@ int printMeshes(const char *path, uint64_t key)
 {
     SceneSnapshot s;
     if (!loadSceneSnapshot(path, s)) {
-        std::fprintf(stderr, "scenediff: cannot read %s\n", path);
+        cannotRead(path);
         return 2;
     }
     size_t n = 0;
@@ -418,11 +446,11 @@ int main(int argc, char **argv)
     SceneSnapshot a;
     SceneSnapshot b;
     if (!loadSceneSnapshot(paths[0], a)) {
-        std::fprintf(stderr, "scenediff: cannot read %s\n", paths[0]);
+        cannotRead(paths[0]);
         return 2;
     }
     if (!loadSceneSnapshot(paths[1], b)) {
-        std::fprintf(stderr, "scenediff: cannot read %s\n", paths[1]);
+        cannotRead(paths[1]);
         return 2;
     }
     std::printf("A = %s\nB = %s\n", paths[0], paths[1]);

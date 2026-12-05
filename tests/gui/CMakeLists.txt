@@ -3255,3 +3255,12 @@ fc_add_gui_test(GuiRenderPageSync_tests_run
 fc_add_gui_test(GuiOnTopWhenSelected_tests_run
                 ontop-when-selected.py
                 --timeout 400)
+
+# A selection in a document after the document that linked to it was closed:
+# the tree, asked for the selection by Std_LinkMake's state, read an in list
+# that still named the closed document's link, and the program died. The
+# cause is App's (tests/src/App/XLinkOwnerClosed.cpp); these are the user's
+# steps.
+fc_add_gui_test(GuiSelectAfterLinkingDocumentClosed_tests_run
+                select-after-linking-document-closed.py
+                --timeout 120)

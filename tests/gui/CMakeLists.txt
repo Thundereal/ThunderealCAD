@@ -402,6 +402,14 @@ fc_add_gui_test(GuiPickVertexOverDatum_tests_run pick-vertex-over-datum.py
 fc_add_gui_test(GuiPickDatumPointOnCorner_tests_run pick-datum-point-on-corner.py
                 --timeout 300)
 
+# Every 3D view of a document holds its objects in the document's order: a
+# second view, a split (a clone), a view made after an undo brings an object
+# back, and the views a file restores, eagerly and progressively -- three
+# documents made interleaved, with objects deleted and made again so that
+# the allocator's order cannot match by luck.
+fc_add_gui_test(GuiViewsInDocumentOrder_tests_run views-hold-objects-in-document-order.py
+                --timeout 300)
+
 # An origin's axis is picked where it is seen dashed through a solid, with
 # the origin's planes shown: the pick through a face takes the line nearest
 # to the pointer, where it took the first along the view -- the border of

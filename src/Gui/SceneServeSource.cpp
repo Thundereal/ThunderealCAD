@@ -1143,9 +1143,11 @@ public:
     {
         if (!doc || !root)
             return;
-        for (auto *vp : doc->getViewProvidersOfType(
-                 ViewProviderDocumentObject::getClassTypeId()))
-            addViewProvider(static_cast<ViewProviderDocumentObject &>(*vp));
+        // In the document's order, as a desktop view has them: where two
+        // hits tie in depth the pick takes the one the root holds first,
+        // and the browser picks as the desktop does.
+        for (auto *vp : doc->getViewProvidersInOrder())
+            addViewProvider(*vp);
     }
 
     void addViewProvider(const ViewProviderDocumentObject &vp)

@@ -758,7 +758,9 @@ void BGFXView::setTriangleFrameState(const Render::Material &mat, int pass,
                              bgfx::isValid(bulbTintTex)
                                  ? bulbTintTex : m_whiteTex);
         if (bgfx::isValid(s_texBulbNear))
-            bgfx::setTexture(13, s_texBulbNear,
+            // 14, not 13: 13 is a MaterialX material's image array
+            // (kImageUnit), bound by pushUserImages() on the same draw
+            bgfx::setTexture(14, s_texBulbNear,
                              bgfx::isValid(bulbNearTex)
                                  ? bulbNearTex : m_whiteTex);
     }

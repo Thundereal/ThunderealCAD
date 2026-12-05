@@ -85,6 +85,13 @@ std::string resolveFile(const mx::DocumentPtr &doc, const std::string &name);
 /// naming a great many is paying for that on each. The cap below is
 /// where that stops being worth it; beyond it the document is refused
 /// whole rather than drawn with some of its maps missing.
+///
+/// The unit is this material's alone in the program it is spliced into:
+/// a stock sampler on it overrides the array and the surface draws no
+/// faces (the bulbs' near map did, 2026-11-25 to 12-05). The table of
+/// the mesh program's units is at the bulb maps in fc_mesh_lighting.sh;
+/// tests/render/shader_sampler_units.py fails when a stock sampler of a
+/// program a user fragment is spliced into takes this unit.
 constexpr int kImageUnit = 13;
 constexpr int kMaxImageLayers = 16;
 

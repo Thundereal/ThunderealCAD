@@ -9,6 +9,12 @@
 #include <App/Document.h>
 #include <App/Transactions.h>
 #include <Base/Interpreter.h>
+#include <Mod/Part/App/SubShapeBinder.h>
+#include <App/PropertyLinks.h>
+
+#include <fastsignals/connection.h>
+
+#include <functional>
 
 #include <src/App/InitApplication.h>
 
@@ -90,4 +96,68 @@ TEST_F(ClosedDocumentTransactionsTest, closedWithAnOpenStepOrAllTogetherLeavesNo
     }
     App::GetApplication().closeAllDocuments();
     EXPECT_EQ(App::Transaction::liveCount(), before) << "after closeAllDocuments of 4";
+}
+
+namespace
+{
+/// The changes to a binder's _CopiedLink signalled while `closing()` runs
+int copiedLinkChangesDuring(const std::function<void()>& closing)
+{
+    int changes = 0;
+    auto count = [&changes](const App::DocumentObject& obj, const App::Property& prop) {
+        if (obj.isDerivedFrom<Part::SubShapeBinder>() && prop.getName()
+            && std::string(prop.getName()) == "_CopiedLink") {
+            ++changes;
+        }
+    };
+    fastsignals::scoped_connection before =
+        App::GetApplication().signalBeforeChangeObject.connect(count);
+    fastsignals::scoped_connection after =
+        App::GetApplication().signalChangedObject.connect(count);
+    closing();
+    return changes;
+}
+}  // namespace
+
+// A binder with nothing copied has nothing to drop as its document closes,
+// and makes no write: its destructor used to reset _CopiedLink all the same,
+// a change signalled on an object half destroyed (and, before e3d083fdbb, a
+// transaction opened in the closing document for it).
+TEST_F(ClosedDocumentTransactionsTest, aBinderWithNoCopiesSignalsNoChangeAsItsDocumentCloses)
+{
+    const std::string name = make(1);
+    EXPECT_EQ(copiedLinkChangesDuring([&]() { App::GetApplication().closeDocument(name.c_str()); }),
+              0);
+}
+
+// One that holds copies (BindCopyOnChange Mutated: its support copied into a
+// temporary document of its own) still drops them as its document closes:
+// the path with work to do keeps doing it.
+TEST_F(ClosedDocumentTransactionsTest, aBinderWithCopiesStillDropsThemAsItsDocumentCloses)
+{
+    const std::string name = make(2);
+    App::Document* doc = App::GetApplication().getDocument(name.c_str());
+    Base::Interpreter().runString(
+        ("doc = FreeCAD.getDocument('" + name + "')\n"
+         "binder = doc.getObject('Binder')\n"
+         "binder.BindCopyOnChange = 'Mutated'\n"
+         "binder.recompute()\n"
+         "doc.recompute()\n")
+            .c_str());
+    auto binder = dynamic_cast<Part::SubShapeBinder*>(doc->getObject("Binder"));
+    ASSERT_TRUE(binder);
+    auto link = dynamic_cast<App::PropertyXLink*>(binder->getPropertyByName("_CopiedLink"));
+    ASSERT_TRUE(link);
+    const App::DocumentObject* copy = link->getValue();
+    ASSERT_TRUE(copy) << "the binder made no copy";
+    App::Document* tmp = copy->getDocument();
+    ASSERT_NE(tmp, doc);
+    const std::string tmpName = tmp->getName();
+    const int copies = tmp->countObjects();
+    ASSERT_GT(copies, 0);
+
+    App::GetApplication().closeDocument(name.c_str());
+    App::Document* still = App::GetApplication().getDocument(tmpName.c_str());
+    EXPECT_TRUE(!still || still->countObjects() == 0)
+        << tmpName << " still holds " << (still ? still->countObjects() : 0) << " of " << copies;
 }

@@ -26711,3 +26711,37 @@ check counts steps by id (`edcafe4fad`), and `edit-group-undo.py` picks the
 step by name, OK's step being there only when it changed something;
 `serve_pd_multi_user.py` takes one step for one undo where her OK, without
 the preview, had nothing left to make.
+
+### 39.7 What a closed document and its destroyed objects leave behind (2026-12-06)
+
+Three leaks, measured and closed on branch `transaction-log-forgets-closed`:
+
+- **The values of destroyed objects.** The log kept, by property id, the hash of
+  each property's newest value (`_hashById`, the worker's) and the ids it held
+  (`_recorded`, the document's) for the life of the file's log, though a
+  property id is never reused: 44 ids for every `App::FeatureTest` ever
+  destroyed. `TransactionLog::forgetProperties()` now drops them when an object
+  is destroyed for good (its removal's step deleted, a removal with undo off, a
+  rollback) and when a dynamic property is removed (an undo makes a new one, of
+  another id), the worker's erase queued behind every job before it.
+- **A transaction per close.** `~Document` clears its undo stack, then destroys
+  its objects; a destructor's write -- `Part::SubShapeBinder` resets
+  `_CopiedLink` -- opened an implicit transaction nothing freed, one per close
+  of a document holding a binder (the Mac mini's `leaks` on the scanner model;
+  `App::Transaction::liveCount()` counts them). `transactionsWanted()` now says
+  no while `d->closing`, as it did while `d->clearing`.
+- **The write itself.** `SubShapeBinder::clearCopiedObjects()` returns at once
+  when the binder holds no copies and no link, so its destructor writes nothing
+  then; a binder with copies still drops them.
+
+**Deferred until after the release: writes from an object being destroyed.**
+`clearDocument()` sets `ObjectStatus::Destroy` on every object before deleting
+it, and `DocumentObject::onBeforeChange` reads that flag only for the pinned
+check; it still forwards the write to the document and the application's
+change signals fire, on an object whose derived destructors have already run
+(a `PartDesign::SubShapeBinder` is a `Part::SubShapeBinder` by then). Not
+forwarding a write -- and not signalling it -- while `Destroy` is set would
+end the class rather than its one known member. It waits on a sweep of who
+relies on a signal at destruction: observers that clean up their own state
+from `signalChangedObject`, links letting go of a target, the Gui's view
+providers. The closing document's transactions no longer depend on it.

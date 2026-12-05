@@ -90,6 +90,12 @@
 # the run's isolated home, never the user's) -- for a preference the main
 # window takes when it is built. Named and missing, the run fails at once.
 #
+# GT_ADDONS=<a Mod folder>: linked as the Mod folder of the run's own home,
+# as gui-test.cmd does, so the addons in it load as a user's would. Only the
+# run's made home is ever given the link, never a profile of the user's.
+# Named and missing, the run fails at once. The addons are run in place: a
+# Python cache they write lands in that folder.
+#
 # GT_FORCE_WAYLAND=1 (Linux): a test that would run on xcb under Xvfb runs as
 # a native Wayland client of the private headless compositor instead, exactly
 # as a `# gui-test: wayland` test does -- for running the suite natively on
@@ -163,6 +169,11 @@ done
 # instead, a test that needs it says SKIP or passes for the wrong reason.
 if [ -n "${GT_SEED_CFG:-}" ] && [ ! -f "$GT_SEED_CFG" ]; then
     echo "GUI TEST FAILED: GT_SEED_CFG names no file: $GT_SEED_CFG"
+    exit 2
+fi
+# The same for an addons folder: without it the test runs with none
+if [ -n "${GT_ADDONS:-}" ] && [ ! -d "$GT_ADDONS" ]; then
+    echo "GUI TEST FAILED: GT_ADDONS names no folder: $GT_ADDONS"
     exit 2
 fi
 SCRIPT=$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")
@@ -259,6 +270,26 @@ mkdir -p "$ISO/cache" "$ISO/config" "$ISO/data"
 # run like the rest.
 rm -rf "$ISO/home"
 mkdir -p "$ISO/home"
+# GT_ADDONS: the folder linked as the made home's Mod, as gui-test.cmd has it
+# (rm -rf above takes an earlier run's link, never what it points to). The
+# home must be the run's own, under the output folder and in none of the
+# user's profile folders: the link is never made anywhere else.
+if [ -n "${GT_ADDONS:-}" ]; then
+    MADE=$(cd "$ISO/home" && pwd -P)
+    case "$MADE/" in
+        "$(cd "$OUT" && pwd -P)"/*) ;;
+        *) echo "GUI TEST FAILED: the run's home $MADE is not under $OUT: no addons linked"
+           exit 2;;
+    esac
+    for real in "$HOME/.local/share" "$HOME/.config" "$HOME/.FreeCAD" "$HOME/Library"; do
+        case "$MADE/" in
+            "$real"/*) echo "GUI TEST FAILED: the run's home $MADE is in $real: no addons linked"
+                       exit 2;;
+        esac
+    done
+    ln -s "$(cd "$GT_ADDONS" && pwd -P)" "$ISO/home/Mod" \
+        || { echo "GUI TEST FAILED: GT_ADDONS not linked: $GT_ADDONS"; exit 2; }
+fi
 # The system's temporary folder too, the run's own: what the test leaves
 # there is listed after the run (the temp guard, below) rather than lost in
 # the shared one, where a run's leftovers used to pile up unseen (8 Start

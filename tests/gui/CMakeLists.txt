@@ -1108,6 +1108,14 @@ fc_add_gui_test(GuiUserShaderRefusedByGlNotFatal_tests_run
                 user-shader-refused-by-gl-not-fatal.py
                 --timeout 180)
 
+# The same guard with a program that stays refused: textureGradOffset on an
+# array sampler, which Mesa does not define under glsl-optimizer's name (on
+# llvmpipe, every Linux run under Xvfb). NVIDIA takes it; there only the
+# session and the box are claimed.
+fc_add_gui_test(GuiUserShaderRefusedNotFatal_tests_run
+                user-shader-refused-not-fatal.py
+                --timeout 180)
+
 # Released per-view-shown objects (hidden objects no view shows any more,
 # kept in the capture for a quick show again) are evicted first when
 # memory stands over PerViewShownEvictWatermark, never one a view still

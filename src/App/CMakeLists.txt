@@ -362,10 +362,13 @@ if(BUILD_EXPR_IMAGE_HOST)
                     DESTINATION ${CMAKE_INSTALL_DATADIR}/Pyodide)
             set(_pyodide_data ${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Pyodide)
             # The mirror is what a dev-tree FreeCAD boots from, so it must
-            # follow the guest wheel too, not only pyodide.js: a rebuilt
-            # fcx_image wheel copied beside the runtime used to sit unseen
-            # while the mirror kept serving the previous one.
-            file(GLOB _pyodide_wheels ${FREECAD_PYODIDE_DIR}/fcx_image-*.whl)
+            # follow every wheel beside the runtime, not only pyodide.js: a
+            # rebuilt fcx_image wheel, or a package's (the local package
+            # mirror the sandbox tests install numpy from), used to sit
+            # unseen while the mirror kept serving what it had. Checked at
+            # each build (CONFIGURE_DEPENDS), so a wheel added after the
+            # configure is seen too; adding one re-runs CMake once.
+            file(GLOB _pyodide_wheels CONFIGURE_DEPENDS ${FREECAD_PYODIDE_DIR}/*.whl)
             add_custom_command(
                 OUTPUT ${_pyodide_data}/pyodide.js
                 COMMAND ${CMAKE_COMMAND} -E copy_directory

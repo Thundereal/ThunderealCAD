@@ -4903,3 +4903,11 @@ fc_add_gui_test(GuiTdEditHeldStepKeptPastACopy_tests_run
 fc_add_gui_test(GuiExitWithQueuedDeletes_tests_run
                 exit-with-queued-deletes.py
                 --timeout 600)
+
+# The same for a served document's own scene root (SceneServeSource), let go
+# by the same commit (2f00d6fe04): with a datum shown, its render cache
+# manager keeps a path from the served root to the datum's pick-through node,
+# which held the root. Seen on the datum's root, which that path holds.
+fc_add_gui_test(GuiServeCloseFreesServedRoot_tests_run
+                serve-close-frees-served-root.py
+                --timeout 300)

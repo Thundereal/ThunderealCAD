@@ -320,6 +320,7 @@ protected:
     void paintEvent(QPaintEvent* ev) override;
     bool event(QEvent* ev) override;
     bool eventFilter(QObject* obj, QEvent* ev) override;
+    void foldContent(QDockWidget *dock);
 
     void retranslate();
     void refreshIcons();

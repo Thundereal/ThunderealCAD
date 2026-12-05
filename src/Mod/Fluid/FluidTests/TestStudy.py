@@ -134,6 +134,11 @@ class TestBackends(unittest.TestCase):
         if not named or FluidApp.checkOpenFoam(named) == "":
             self.skipTest("no OpenFOAM with the fault is named on this machine")
         foam = {b["Name"]: b for b in FluidApp.getBackends()}["OpenFOAM"]
+        if platform.system() == "Darwin":
+            # the search looks at nothing on macOS (sec 14.58)
+            self.assertFalse(foam["Available"])
+            self.assertIn("not supported on macOS in this release", foam["Reason"])
+            return
         if foam["Available"]:
             # another one was found, and that one is right
             return
@@ -170,13 +175,19 @@ class TestBackends(unittest.TestCase):
             self.assertIn("administrator", why)
             self.assertIn("libPstream.dll-dummy", why)
             self.assertIn(bin, why)
-            # so is the same folder found by the search
+            # so is the same folder found by the search -- except on macOS,
+            # where the search looks at nothing (OpenFoamBackend.cpp, search();
+            # sec 14.58) and says why whatever is named
             named = os.environ.get("FLUID_OPENFOAM_PATH")
             os.environ["FLUID_OPENFOAM_PATH"] = os.path.join(folder, "foam")
             try:
                 FluidApp.refreshBackends()
                 foam = {b["Name"]: b for b in FluidApp.getBackends()}["OpenFOAM"]
-                if not foam["Available"]:
+                if platform.system() == "Darwin":
+                    self.assertFalse(foam["Available"])
+                    self.assertIn("not supported on macOS in this release", foam["Reason"])
+                    self.assertNotIn("Microsoft MPI", foam["Reason"])
+                elif not foam["Available"]:
                     self.assertIn("built for Microsoft MPI", foam["Reason"])
                     # the preference is offered for another install, not this one
                     self.assertIn(

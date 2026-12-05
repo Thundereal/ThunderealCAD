@@ -3024,6 +3024,14 @@ fc_add_gui_test(GuiPreferencesEnterInAnEditBox_tests_run
 fc_add_gui_test(GuiOverlayTitleButtonsTheme_tests_run
                 overlay-title-buttons-theme.py
                 --timeout 240)
+
+# A dock folded inside an overlay -- its toggle action or its View > Panels
+# entry, which fold an overlaid dock rather than close it -- is moved wholly
+# out of the overlay's splitter: its minimum size had left part of it inside,
+# painted over its neighbours. It comes back whole when unfolded.
+fc_add_gui_test(GuiOverlayFoldedDockContentHidden_tests_run
+                overlay-folded-dock-content-hidden.py
+                --timeout 180)
 # The Light and Dark packs switch the window to the custom title bar, and this
 # test runs through that switch: it is what guards the window being Qt's
 # active window again after it. On X11 it was not -- no overlaid panel had the

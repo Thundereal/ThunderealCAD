@@ -387,6 +387,14 @@ if(TARGET FreeCADRenderer)
         # MaterialX data library is missing from this install".
         FC_TEST_RENDERER_RESOURCES="${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_DATADIR}/Renderer/"
         FC_TEST_MATERIALX_RESOURCES="${CMAKE_SOURCE_DIR}/src/3rdParty/MaterialX/resources/")
+    # And the build's shaderc, which compiles generated documents for
+    # every backend's profile -- Direct3D's included, where this box's
+    # shaderc has a D3D compiler (Windows).
+    if(TARGET shaderc)
+        target_compile_definitions(MaterialXGen_tests_run PRIVATE
+            FC_TEST_SHADERC="$<TARGET_FILE:shaderc>")
+        add_dependencies(MaterialXGen_tests_run Renderer_assets)
+    endif()
     add_test(NAME MaterialXGen_tests_run COMMAND MaterialXGen_tests_run)
 
     add_executable(MeshSimplify_tests_run

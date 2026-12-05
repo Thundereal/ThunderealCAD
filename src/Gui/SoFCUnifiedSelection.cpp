@@ -1458,8 +1458,15 @@ SoFCUnifiedSelection::Private::postProcessPickedList(std::vector<PickedInfo> &re
                         && beatsCoplanarFace(first, info.pp)) {
                 picked = hits[n];
             }
-            else if (last_vpd != info.vpd && !isInFacePlane(first, info.pp)) {
-                // another object, behind the first: the search ends
+            else if (last_vpd != info.vpd && !isInFacePlane(first, info.pp)
+                        && !yieldsToVertex(info.pp)) {
+                // another object, behind the first: the search ends --
+                // but not at a datum's line or point mark, which gives
+                // way to a vertex (above, getPickedInfo()): a datum line
+                // through a box's corner hits at the vertex's very
+                // depth, and where the scene held it first the search
+                // ended there, the vertex behind it unseen, and the box's
+                // edge a hair nearer took the pick
                 break;
             }
         }

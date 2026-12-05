@@ -37,7 +37,19 @@ crossing the box's edge mid-span a millimetre behind it leaves the edge; a
 line in front of a face is the line; and a line in front of the edge near
 the corner, ten pixels up it, outside the vertex's pick radius, is the line
 (within the radius a datum line gives way to the vertex, which
-GuiPickVertexOverDatum claims).
+GuiPickVertexOverDatum claims). On Linux (occt, 2026-12-05) main gave the
+edge for the datum line made after the box too, in both modes -- not traced
+there; it passes after the change.
+
+Known limit, not opened by this change: while an object is in edit, any
+other object a single pick meets ends it (getPickedInfo()'s exclusive-edit
+branch) -- the same dependence on the scene's child order this change removes
+for a datum. Not measured here. The branch for an unselectable object is not
+reached by one with Selectable false: its selection root is Unpickable, and
+the ray pick does not enter it at all (SoFCSelectionRoot::rayPick). Measured
+(dwin, 2026-12-05, three runs): an unselectable datum point on the corner,
+made before the box and after it, and before it with UseNewRayPick on --
+the vertex every time. The test prints those (INFO); it claims nothing there.
 
 Claims, by the user's steps -- the pointer moved and clicked through the
 window (QTest), preselection read before the click, selection after; the
@@ -47,8 +59,10 @@ pointer one pixel up the edge from the vertex; UseNewRayPick off:
   - the same, made after the box (the box first): the vertex, both;
   - a datum line across the view through the corner, made before the box and
     after it: the vertex, both;
+  - a datum point and a datum line both on the corner, made before the box
+    (two yielding hits in a row ahead of the vertex): the vertex, both;
 and with UseNewRayPick on, the datum point and the datum line made first:
-the vertex, both. In every case the scene holds the two in the order made,
+the vertex, both. In every case the scene holds them in the order made,
 and the edge's point under the pointer is within 0.447 of the vertex.
 And, made before the box and after it, the pointer on the line:
   - a datum line crossing the edge mid-span behind it: the edge, both;
@@ -243,15 +257,24 @@ def scene_order(names):
     return order
 
 
-def case(kind, datum_first, new_ray_pick=False):
+def case(kind, datum_first, new_ray_pick=False, selectable=True):
+    """kind: "point", "line", or "point+line" (both, the point made first).
+    selectable False: the datums are made unselectable, and the pick is
+    measured only (INFO), not claimed -- a known limit, see the header."""
     new_doc(new_ray_pick)
     corner, near = choose_corner()
+    kinds = kind.split("+")
+    datums = []
+    if not datum_first:
+        box = make_box()
+    for k in kinds:
+        datums.append(make_datum(k, corner))
     if datum_first:
-        datum = make_datum(kind, corner)
         box = make_box()
-    else:
-        box = make_box()
-        datum = make_datum(kind, corner)
+    if not selectable:
+        for d in datums:
+            d.ViewObject.Selectable = False
+        pump(20)
     view().viewIsometric()
     view().fitAll()
     pump(30)
@@ -271,16 +294,23 @@ def case(kind, datum_first, new_ray_pick=False):
     off = math.hypot(x - x0, y - y0) * cam.height.getValue() / view().getSize()[1] / sine
     check("the edge under the pointer is within 0.447 of the vertex", 0 < off < 0.2 ** 0.5,
           "%.3f, the vertex at (%.2f, %.2f)" % (off, x0, y0))
-    order = scene_order(["Body", datum.Name])
+    order = scene_order(["Body"] + [d.Name for d in datums])
     first = "the datum" if datum_first else "the box"
-    name = "a datum %s on the corner, %s made first" % (kind, first)
+    if len(kinds) > 1:
+        name = "a datum point and a datum line on the corner, the datums made first"
+    else:
+        name = "a datum %s on the corner, %s made first" % (kind, first)
+    if not selectable:
+        name = "an unselectable" + name[1:]
     if new_ray_pick:
         name += ", UseNewRayPick on"
     note("INFO %s: corner %s (%s), the edge towards %s, pointer (%.1f, %.1f) in %s, scene order %s"
          % (name, corner, vertex, near, x, y, tuple(view().getSize()), order))
     check(name + ": the scene holds them in the order made",
-          order[datum.Name] >= 0 and order["Body"] >= 0
-          and (order[datum.Name] < order["Body"]) == datum_first, order)
+          order["Body"] >= 0
+          and all(order[d.Name] >= 0 and (order[d.Name] < order["Body"]) == datum_first
+                  for d in datums)
+          and all(order[a.Name] < order[b.Name] for a, b in zip(datums, datums[1:])), order)
     FreeCADGui.Selection.clearSelection()
     pump(10)
     move(x, y)
@@ -290,6 +320,11 @@ def case(kind, datum_first, new_ray_pick=False):
     FreeCADGui.Selection.clearSelection()
     pump(10)
     detail = "pre %s, sel %s" % (pre, sel)
+    if not selectable:
+        # measured, not claimed: the known limit in the header
+        got = "the vertex" if len(sel) == 1 and is_vertex(sel[0], vertex) else "NOT the vertex"
+        note("INFO %s: %s (%s)" % (name, got, detail))
+        return
     check(name + ": the vertex is preselected", is_vertex(pre, vertex), detail)
     check(name + ": the click selects the vertex", len(sel) == 1 and is_vertex(sel[0], vertex), detail)
 
@@ -418,6 +453,22 @@ def line_datum_first_new_ray_pick():
     case("line", True, new_ray_pick=True)
 
 
+def point_and_line_datum_first():
+    case("point+line", True)
+
+
+def unselectable_point_datum_first():
+    case("point", True, selectable=False)
+
+
+def unselectable_point_box_first():
+    case("point", False, selectable=False)
+
+
+def unselectable_point_datum_first_new_ray_pick():
+    case("point", True, new_ray_pick=True, selectable=False)
+
+
 def line_mid_edge_datum_first():
     line_case("mid-edge", True)
 
@@ -454,7 +505,10 @@ STEPS = [start, point_datum_first, point_box_first, line_datum_first, line_box_f
          point_datum_first_new_ray_pick, line_datum_first_new_ray_pick,
          line_mid_edge_datum_first, line_mid_edge_box_first,
          line_face_datum_first, line_face_box_first,
-         line_near_corner_datum_first, line_near_corner_box_first]
+         line_near_corner_datum_first, line_near_corner_box_first,
+         point_and_line_datum_first,
+         unselectable_point_datum_first, unselectable_point_box_first,
+         unselectable_point_datum_first_new_ray_pick]
 
 
 def advance():

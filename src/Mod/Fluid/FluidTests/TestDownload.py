@@ -71,10 +71,13 @@ class TestDownload(unittest.TestCase):
         self.assertFalse(allowed("file:///C:/x.exe"))
         self.assertFalse(allowed("not a url"))
 
-    def test_download_names_the_program(self):
-        """The download says which program asks for it."""
-        name = FluidOpenFoam.clientName()
-        self.assertRegex(name, r"^\S+/\d+\.\d+$")
+    def test_download_agent_is_curl_style(self):
+        """The download sends one fixed, generic curl-style agent, the one
+        measured through the whole chain: curl's default (curl/8.5.0) was let
+        through, Qt's request with no agent was refused (HTTP 403) at
+        sourceforge.net. It names neither this program nor its version."""
+        self.assertEqual(FluidOpenFoam.WINDOWS_AGENT, "curl/8.5.0")
+        self.assertFalse(hasattr(FluidOpenFoam, "clientName"))
 
     def test_installer_checked_before_it_runs(self):
         """A file of the wrong size or sum is refused, and removed; only the

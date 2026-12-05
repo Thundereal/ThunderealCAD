@@ -26,6 +26,14 @@ button, Gui::OverlayToolButton):
     connection of FreeCAD's own from the action's changed() carries: the
     workaround drops every connection from changed() to the button, and this
     one had the button as its context, so it went too.
+
+The overlay button is the first by its object names, from the main window
+down, among those whose action is visible. QApplication.allWidgets() has no
+fixed order, and some title buttons' actions are hidden while they have
+nothing to do: OBTN TaskHost's, while no task panel can be sent to a view.
+Qt reports an invisible QAction as disabled whatever setEnabled() says, so
+for such a button the enabled claim would fail whether or not the button
+follows its action.
 """
 import os
 import traceback
@@ -76,6 +84,16 @@ def plain(button):
             and len(button.actions()) <= 1)
 
 
+def path(w):
+    """The object names from the top widget down to w: a title button's name
+    repeats in every overlay panel, the path does not."""
+    names = []
+    while w is not None:
+        names.append(w.objectName())
+        w = w.parentWidget()
+    return "/".join(reversed(names))
+
+
 def tool_buttons():
     # the button is kept with its action: PySide lets the action's wrapper
     # go with the button's
@@ -114,13 +132,18 @@ def start():
             break
     else:
         note("FAIL no tool-bar button for Std_Copy")
-    # one of FreeCAD's own buttons that sets its default action by hand
-    for w in buttons:
-        if cls(w) == "Gui::OverlayToolButton" and plain(w):
-            cases.append(("an overlay title button (%s)" % w.objectName(), w))
-            break
+    # one of FreeCAD's own buttons that sets its default action by hand: the
+    # first by name whose action is visible (see the header)
+    overlay = sorted((w for w in buttons
+                      if cls(w) == "Gui::OverlayToolButton" and plain(w)
+                      and w.defaultAction().isVisible()), key=path)
+    if overlay:
+        w = overlay[0]
+        note("INFO the overlay title button: %s (of %d with a plain, visible action)"
+             % (path(w), len(overlay)))
+        cases.append(("an overlay title button (%s)" % w.objectName(), w))
     else:
-        note("FAIL no Gui::OverlayToolButton with a plain action")
+        note("FAIL no Gui::OverlayToolButton with a plain, visible action")
     S["cases"] = cases
 
 

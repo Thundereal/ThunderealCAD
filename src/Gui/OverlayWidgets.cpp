@@ -839,7 +839,35 @@ bool OverlayTabWidget::eventFilter(QObject *o, QEvent *ev)
         if (_state <= State::Normal)
             timer.start(10);
     }
+    // Every change of the splitter's sizes -- a drag, a dock's toggle
+    // action, a tab switch, a restored layout -- moves or resizes its docks
+    if (ev->type() == QEvent::Move || ev->type() == QEvent::Resize) {
+        if (auto dock = qobject_cast<QDockWidget*>(o))
+            foldContent(dock);
+    }
     return QTabWidget::eventFilter(o, ev);
+}
+
+/// A member folded to nothing in the splitter (its slot 0) is put wholly
+/// out of the splitter's sight. QSplitter "collapses" a member by moving it
+/// up and left by the size it computed for the slot, without hiding it
+/// (QSplitterPrivate::setGeo), and setGeometry() then grows it to its minimum
+/// size: a dock whose minimum is larger than the overlay -- the Transaction
+/// log's 579 x 321 in a 208 high bottom overlay -- was left partly inside the
+/// splitter, and the overlay's effect painted it there, over its neighbours'
+/// panels and the next overlay's (2026-12-05). It is moved out by its real
+/// size, as QSplitter means to. Not hidden: the overlay goes by its members'
+/// visibility when it unfolds one (hidden, an unfold left every slot at 0).
+void OverlayTabWidget::foldContent(QDockWidget *dock)
+{
+    int index = dockWidgetIndex(dock);
+    if (index < 0)
+        return;
+    const auto sizes = splitter->sizes();
+    if (index >= sizes.size() || sizes[index] != 0)
+        return;
+    if (dock->geometry().intersects(splitter->rect()))
+        dock->move(-dock->width() - 1, -dock->height() - 1);
 }
 
 void OverlayTabWidget::restore(ParameterGrp::handle handle)
@@ -1633,6 +1661,7 @@ void OverlayTabWidget::addWidget(QDockWidget *dock, const QString &title)
 
     dock->show();
     splitter->addWidget(dock);
+    dock->installEventFilter(this);
     auto dummyWidget = new QWidget(this);
     addTab(dummyWidget, title);
     connect(dock, &QObject::destroyed, dummyWidget, &QObject::deleteLater);
@@ -1680,6 +1709,8 @@ void OverlayTabWidget::removeWidget(QDockWidget *dock, QDockWidget *lastDock)
         return;
 
     OverlayManager::instance()->unregisterDockWidget(dock->objectName(), this);
+
+    dock->removeEventFilter(this);
 
     OverlayManager::setFocusView();
     dock->show();

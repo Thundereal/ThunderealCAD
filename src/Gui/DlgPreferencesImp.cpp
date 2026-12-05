@@ -549,22 +549,26 @@ void DlgPreferencesImp::showResetOptions()
     auto pageText = currentPageItem->text();
     auto groupText = currentGroupItem->text();
 
+    // The entries are acted on after menu.exec() has returned, not from their
+    // triggered() inside the menu's event loop. "Reset all" ends in reject(),
+    // and this dialog deletes itself on close (WA_DeleteOnClose): a reject()
+    // inside the loop posts that deletion while the menu -- the dialog's child,
+    // on this stack frame -- is still executing, and a platform that delivers
+    // it before the loop unwinds destroys the dialog, and the menu with it,
+    // under QMenu::exec(). The Mac mini's whole GUI set did: a free of the
+    // stack menu, SIGABRT. Out here the deletion waits for an event loop
+    // below this call, which runs only after the menu is gone.
+
     // Reset per page
-    QAction* pageAction = menu.addAction(tr("Reset page '%1'...").arg(pageText),
-                                         this,
-                                         [&] { restorePageDefaults(currentPageItem); });
+    QAction* pageAction = menu.addAction(tr("Reset page '%1'...").arg(pageText));
     pageAction->setToolTip(tr("Resets the user settings for the page '%1'").arg(pageText));
 
     // Reset per group
-    QAction* groupAction = menu.addAction(tr("Reset group '%1'...").arg(groupText),
-                                          this,
-                                          [&] { restorePageDefaults(static_cast<PreferencesPageItem*>(currentPageItem->parent())); });
+    QAction* groupAction = menu.addAction(tr("Reset group '%1'...").arg(groupText));
     groupAction->setToolTip(tr("Resets the user settings for the group '%1'").arg(groupText));
 
     // Reset all
-    QAction* allAction = menu.addAction(tr("Reset all..."),
-                                        this,
-                                        &DlgPreferencesImp::restoreDefaults);
+    QAction* allAction = menu.addAction(tr("Reset all..."));
     allAction->setToolTip(tr("Resets the user settings entirely"));
 
     connect(&menu, &QMenu::hovered, [&menu](QAction* hover) {
@@ -574,7 +578,24 @@ void DlgPreferencesImp::showResetOptions()
         QToolTip::showText(pos, hover->toolTip());
     });
 
-    menu.exec(QCursor::pos());
+    // exec() returns an entry clicked or chosen with the keyboard. One
+    // triggered by QAction::trigger() -- an accessibility client, a script --
+    // is seen only through triggered(): exec() returns null for it. Either
+    // way the entry is acted on below, after exec().
+    QAction* chosen = nullptr;
+    connect(&menu, &QMenu::triggered, &menu, [&chosen](QAction* action) { chosen = action; });
+    if (QAction* picked = menu.exec(QCursor::pos())) {
+        chosen = picked;
+    }
+    if (chosen == pageAction) {
+        restorePageDefaults(currentPageItem);
+    }
+    else if (chosen == groupAction) {
+        restorePageDefaults(currentGroupItem);
+    }
+    else if (chosen == allAction) {
+        restoreDefaults();
+    }
 }
 
 void DlgPreferencesImp::restoreDefaults()

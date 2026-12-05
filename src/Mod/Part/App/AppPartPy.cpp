@@ -1200,6 +1200,9 @@ private:
             pids.append(Py::Long(pid));
         d.setItem("Pids", pids);
         d.setItem("Directory", Py::String(s.directory));
+        // the helpers' receive buffers' room here, and the most one keeps
+        d.setItem("Held", Py::Long(static_cast<long>(App::ServiceWorkers::held())));
+        d.setItem("HeldMost", Py::Long(static_cast<long>(App::ServiceWorkers::HeldMost)));
         Py::Dict calls;
         for (auto& [what, n] : i.calls)
             calls.setItem(what, Py::Long(n));

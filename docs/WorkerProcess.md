@@ -5995,3 +5995,40 @@ right after `TerminateProcess` of a reader holding `history/log.db` and
 `blobs/seg-*` open must succeed, and a trace of `FileInfo::renameFile`
 (as dwin's, sec 45) should show it did on the first try, not by the
 retries added for outside openers.
+
+## 91. A helper's receive buffer lets a large message's room go (2026-12-06)
+
+Found with macOS allocation stacks, over 20 opens of a big model: under
+`receive()` in `Service::run()` one block per helper kept the room of its
+largest reply -- 16.0 MB in 7 blocks at the first open, 33.2 MB in 8 at the
+twentieth. A message is appended to a `std::string` as it comes and taken
+off it by `erase()`, which keeps the capacity, so each buffer held its
+largest message's room (and up to twice that, as appends grow it) for as
+long as its helper lived. Bounded by message size times helpers, not by
+opens, but held idle. The helper's own buffer, which requests come in,
+does the same in its process.
+
+Measured on Linux, scanner2.FCStd (686 objects): every one of its 330
+shapes with faces meshed by a helper at the view's default deflection
+(Deviation 0.5, AngularDeflection 28.5; a temporary size log, not kept):
+
+    replies:  median 52.5 KB, 90th 394 KB, 99th 4.28 MB, largest 11.7 MB
+    requests: median 25.8 KB, 90th 532 KB, 99th 7.39 MB, largest 16.5 MB
+    held after:  19.4 MB here, 32.7 MB in the helper
+
+Seven of the eight largest replies came from containers meshed as one
+compound -- App::Part, App::Link to one, App::LinkGroup -- which a view
+does not do; the eighth, a Part::Feature, sent 2.24 MB and got 2.87 MB.
+
+Now `take()` empties a buffer whose room is past `ServiceWorkers::HeldMost`
+(1 MiB, above nine replies in ten) once the message is taken and nothing of
+a next one is in it, on both sides. A message past it grows the buffer
+again as it comes, as the first did; one under it reuses the room. The
+330 shapes take 18.3 s either way (two runs each). A sphere meshed at
+0.0005 (a 6.45 MB reply) left 7.0 MB held here before, 15 bytes after.
+
+`ServiceWorkers::held()` (and `Held`, `HeldMost` in
+`Part.meshServiceInfo()`) is the room the helpers' buffers here hold:
+`MeshServiceTest.testALargeReplysRoomIsNotKept` claims it is under
+`HeldMost` after a reply of twice that. The helper's side has no door; it
+runs the same `take()`.

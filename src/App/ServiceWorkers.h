@@ -23,6 +23,7 @@
 #ifndef APP_SERVICE_WORKERS_H
 #define APP_SERVICE_WORKERS_H
 
+#include <cstddef>
 #include <functional>
 #include <string>
 #include <vector>
@@ -95,6 +96,12 @@ public:
         std::string directory;  ///< the helpers' logs
     };
     static Info info();
+    /// The most room a receive buffer keeps once its message is taken; one
+    /// with more is emptied to none (docs/WorkerProcess.md sec 91)
+    static constexpr std::size_t HeldMost = std::size_t(1) << 20;
+    /// The room the helpers' receive buffers here hold now, all of them: a
+    /// test's and diagnostics' door
+    static std::size_t held();
     /// On the application's thread, as it starts: the parameters the helpers
     /// are started by read there, and read again there as they change. A
     /// call comes on any thread, and a parameter group is not to be read

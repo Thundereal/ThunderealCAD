@@ -309,6 +309,14 @@ int take(std::string& buffer, json& header, std::string& body)
                          nullptr, false);
     body.assign(buffer, 8 + head, size);
     buffer.erase(0, 8 + head + size);
+    if (buffer.empty() && buffer.capacity() > ServiceWorkers::HeldMost) {
+        // A large message's room is let go once it is taken: erase() keeps
+        // it, and the buffer of each helper, and its owner's here, held its
+        // largest message for as long as it lived -- 19.4 MB here and 32.7
+        // MB in the helper after one big model's compounds were meshed
+        // (docs/WorkerProcess.md sec 91). The next large one grows it again
+        std::string().swap(buffer);
+    }
     return header.is_object() ? 1 : -1;
 }
 
@@ -521,6 +529,16 @@ public:
         return std::max(0.0, settings().idle);
     }
 
+    std::size_t held()
+    {
+        std::lock_guard<std::mutex> lock(m);
+        std::size_t all = 0;
+        for (auto& o : owners) {
+            all += o->held;
+        }
+        return all;
+    }
+
     ServiceWorkers::Info info()
     {
         std::lock_guard<std::mutex> lock(m);
@@ -551,6 +569,7 @@ private:
         bool busy = false;
         long pid = 0;
         int number = 0;
+        std::size_t held = 0;  ///< its helper's receive buffer's room, after a call
     };
 
     /// Under the lock: the directory and the configuration the helpers read
@@ -751,11 +770,12 @@ private:
         return how;
     }
 
-    void finish(Owner& me, const std::shared_ptr<Call>& c)
+    void finish(Owner& me, const Helper& h, const std::shared_ptr<Call>& c)
     {
         std::lock_guard<std::mutex> lock(m);
         c->done = true;
         me.busy = false;
+        me.held = h.buffer.capacity();
         done.notify_all();
     }
 
@@ -778,6 +798,7 @@ private:
                         h = Helper();
                         lock.lock();
                         me.pid = 0;
+                        me.held = 0;
                         ++idleEnded;
                         continue;
                     }
@@ -819,7 +840,7 @@ private:
                             startFailedWhy = why;
                         }
                     }
-                    finish(me, c);
+                    finish(me, h, c);
                     continue;
                 }
                 {
@@ -851,7 +872,7 @@ private:
                 // Stopped in the middle of it: not the call's doing
                 h.process->kill();
                 c->reply.error = "the helpers were stopped";
-                finish(me, c);
+                finish(me, h, c);
                 break;
             }
             if (got == Got::Message) {
@@ -876,7 +897,7 @@ private:
                 std::lock_guard<std::mutex> lock(m);
                 me.pid = 0;
             }
-            finish(me, c);
+            finish(me, h, c);
         }
         end(h);  // told to stop
     }
@@ -968,6 +989,11 @@ void ServiceWorkers::init()
             }
             scheduleCopies();
         });
+}
+
+std::size_t ServiceWorkers::held()
+{
+    return Service::instance().held();
 }
 
 void ServiceWorkers::stop()

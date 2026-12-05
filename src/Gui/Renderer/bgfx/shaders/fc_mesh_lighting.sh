@@ -326,8 +326,21 @@ uniform mat4 u_bulbShadowRot;
 SAMPLER2D(s_texBulbShadow, 8);
 // The bulb tiles' tint and near maps: what translucent and glass casters
 // let through of a bulb's light, and the nearest of them, tile for tile.
+// Unit 13 is NOT free here: a MaterialX material spliced into this
+// program binds its image array there (kImageUnit, MaterialXSupportP.h,
+// since 2026-09-01). The near map sat on 13 from 2026-11-25 and every
+// MaterialX surface with an image drew no faces. The units of the mesh
+// fragment program (fc_mesh_fs.sh + this file):
+//    0 s_texColor        5 s_texOcclusion          10 s_texFace
+//    1 s_texEnv          6 s_texMetallicRoughness  11 s_texShadowNear
+//    2 s_texBump         7 s_texShadowTint         12 s_texBulbTint
+//    3 s_texShadow       8 s_texBulbShadow         13 MaterialX images
+//    4 s_texEmissive     9 s_texAOScreen           14 s_texBulbNear
+//   15 free
+// tests/render/shader_sampler_units.py checks that no two samplers of a
+// program share a unit and that 13 stays the MaterialX one.
 SAMPLER2D(s_texBulbTint, 12);
-SAMPLER2D(s_texBulbNear, 13);
+SAMPLER2D(s_texBulbNear, 14);
 // Screen-space ambient occlusion (the SSAO/GTAO chain result, its own
 // resolution, normalized uv): folded into the ambient / IBL terms
 // only. The directional scene light and the local effect lights carry

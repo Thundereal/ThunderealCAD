@@ -163,7 +163,15 @@ def preselected():
     # the element the panel preselects: the base's edge for a present edge,
     # the preview's kept face for a missing one
     sel = FreeCADGui.Selection.getPreselection()
-    names = list(sel.SubElementNames) if sel and sel.Object else []
+    try:
+        names = list(sel.SubElementNames) if sel and sel.Object else []
+    except RuntimeError as e:
+        # the mini (macOS) once: "Object already deleted" -- a preselection
+        # naming an object no longer there. Said, so a run shows which one
+        note("INFO the preselection names an object that is gone: %s#%s.%s (%s)" % (
+            getattr(sel, "DocumentName", "?"), getattr(sel, "ObjectName", "?"),
+            list(getattr(sel, "SubElementNames", []) or []), e))
+        return "<gone>"
     return names[0] if names else ""
 
 

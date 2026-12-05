@@ -187,6 +187,32 @@ def share_overlay(tree, editor):
          % editor.viewport().height())
 
 
+def give_rows(tree, editor):
+    """The property view takes five sixths of the overlay it shares with the
+    tree, for its rows to be counted: the tree's own claims are read by then.
+    Halved, a 1280x720 screen (the window 607 px high) left it 61 px, two
+    rows (the mini, macOS)."""
+    w = editor
+    while w is not None:
+        parent = w.parentWidget()
+        if isinstance(parent, QtWidgets.QSplitter) and parent.isAncestorOf(tree):
+            total = sum(parent.sizes())
+            sizes = [0] * parent.count()
+            for i in range(parent.count()):
+                child = parent.widget(i)
+                if child.isAncestorOf(editor) or child is editor:
+                    sizes[i] = total * 5 // 6
+                elif child.isAncestorOf(tree) or child is tree:
+                    sizes[i] = total - total * 5 // 6
+            parent.setSizes(sizes)
+            settle(500)
+            break
+        w = parent
+    note("INFO for the rows: split %s, window %dx%d, property view %d px"
+         % (parent.sizes() if w is not None else None, mw().width(), mw().height(),
+            editor.viewport().height()))
+
+
 def rows(view):
     """The indexes of the rows a tree shows, top to bottom. By the model:
     an item of the tree taken hold of from a script is not always there
@@ -355,12 +381,21 @@ def one_theme(theme):
           near(colour, asked + (ALPHA,)), "%s, asked %s" % (colour, asked + (ALPHA,)))
     item = colour
 
+    give_rows(tree, editor)
     FreeCADGui.Selection.addSelection(doc.getObject("Box0"))
     settle(800)
     every = rows_ground("%s-property-rows" % theme, editor)
     backed = [r for r in every if r is not None]
     kinds = sorted(set(backed))
-    if check("%s: the property view shows rows of two kinds" % theme,
+    line = editor.visualRect(rows(editor)[0]).height() if rows(editor) else 0
+    if len(backed) < 4 and line > 0 and editor.viewport().height() < 6 * line:
+        # four property rows (and the group's title, the current row) do not
+        # fit: what this screen leaves the view, not what the theme drew
+        note("SKIP %s: the property view shows rows of two kinds: it has room for %d "
+             "rows here (%d px, a %dx%d window), four are needed"
+             % (theme, editor.viewport().height() // line, editor.viewport().height(),
+                mw().width(), mw().height()))
+    elif check("%s: the property view shows rows of two kinds" % theme,
              len(backed) >= 4 and len(kinds) == 2,
              "%d rows, %s; every %s, view %d px" % (len(backed), kinds, every,
                                                    editor.viewport().height())):
@@ -375,6 +410,7 @@ def one_theme(theme):
                   if every[i] is not None and every[i + 1] is not None), every)
     FreeCADGui.Selection.clearSelection()
     settle(300)
+    share_overlay(tree, editor)
 
     # the focus in the tree: solid without the transparent mode, see-through with it
     check("%s: the focus is in the tree" % theme, focus_tree(tree))

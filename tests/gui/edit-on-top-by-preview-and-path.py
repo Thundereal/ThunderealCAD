@@ -215,12 +215,22 @@ def left():
     doc.getObject("Body").ViewObject.Visibility = False
     settle(1.2)
     empty = picture("6-left-body-hidden")
-    # (the navigation cube is in the picture, a two hundredth of it)
-    middle = empty[empty.shape[0] // 2, :, :]
+    # Where the model is drawn: the middle of the view, the camera fitted to
+    # it. Not a share of the whole view: the navigation cube and the corner
+    # marks are drawn at a size of their own, a two hundredth of a 1400x1000
+    # window's view and 1.7% of a 1280x607 one's (the mini, macOS)
+    h, w = empty.shape[0], empty.shape[1]
+    inner = empty[h // 5:h - h // 5, w // 5:w - w // 5, :]
+    middle = empty[h // 2, :, :]
+    mask = np.abs(empty - empty[:, :1, :]).max(axis=2) > LEVELS
+    ys, xs = np.nonzero(mask)
+    note("INFO left, the body hidden: %.4f of the view drawn on, within x %s y %s of %dx%d"
+         % (drawn_on(empty), (int(xs.min()), int(xs.max())) if len(xs) else None,
+            (int(ys.min()), int(ys.max())) if len(ys) else None, w, h))
     check("the edit left, the body hidden: nothing of it is drawn",
-          drawn_on(empty) < 0.01 and float(np.abs(middle - middle[0]).max()) <= 2 * LEVELS,
-          "%.4f of the view drawn on; the middle row's spread %.0f"
-          % (drawn_on(empty), float(np.abs(middle - middle[0]).max())))
+          drawn_on(inner) < 0.001 and float(np.abs(middle - middle[0]).max()) <= 2 * LEVELS,
+          "%.4f of the view's middle drawn on; the middle row's spread %.0f"
+          % (drawn_on(inner), float(np.abs(middle - middle[0]).max())))
 
 
 def finish():

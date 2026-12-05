@@ -10,8 +10,13 @@ light grey, Windows' dark grey and black, into icons.png for a look:
   - its corners are clear (no ground of its own): the alpha at the four
     corners of the 48 px pixmap is 0;
   - the title-bar logo button, rendered by itself, is saved beside them.
+On macOS the program sets no window icon (Gui/Application.cpp: the Dock
+shows the bundle's): the window icon's three claims are skipped with that
+reason, and the corners and the sheet are of Gui.getIcon("freecad") --
+else a null icon's corners read clear and passed on nothing.
 """
 import os
+import sys
 import traceback
 
 import FreeCADGui
@@ -38,20 +43,31 @@ def run():
         app = QtWidgets.QApplication.instance()
         win = app.windowIcon()
         mine = FreeCADGui.getIcon("freecad")
-        check("the window icon is set", not win.isNull())
-        sizes_ok = all(not win.pixmap(s, s).isNull() for s in SIZES)
-        check("... a pixmap at 16, 24, 32 and 48 px", sizes_ok)
-        a = win.pixmap(32, 32).toImage().convertToFormat(QtGui.QImage.Format_ARGB32)
-        b = mine.pixmap(32, 32).toImage().convertToFormat(QtGui.QImage.Format_ARGB32)
-        same = a.size() == b.size() and sum(
-            1 for y in range(a.height()) for x in range(a.width()) if a.pixel(x, y) != b.pixel(x, y)
-        ) <= a.width() * a.height() // 50
-        check("the window icon is Gui.getIcon('freecad') at 32 px", same)
+        if sys.platform == "darwin":
+            for claim in ("the window icon is set", "... a pixmap at 16, 24, 32 and 48 px",
+                          "the window icon is Gui.getIcon('freecad') at 32 px"):
+                note("SKIP %s: on macOS the program sets no window icon, the Dock shows "
+                     "the application bundle's" % claim)
+            check("Gui.getIcon('freecad') has a pixmap at 16, 24, 32 and 48 px",
+                  all(not mine.pixmap(s, s).isNull() for s in SIZES))
+            win = mine
+        else:
+            check("the window icon is set", not win.isNull())
+            sizes_ok = all(not win.pixmap(s, s).isNull() for s in SIZES)
+            check("... a pixmap at 16, 24, 32 and 48 px", sizes_ok)
+            a = win.pixmap(32, 32).toImage().convertToFormat(QtGui.QImage.Format_ARGB32)
+            b = mine.pixmap(32, 32).toImage().convertToFormat(QtGui.QImage.Format_ARGB32)
+            same = a.size() == b.size() and sum(
+                1 for y in range(a.height()) for x in range(a.width())
+                if a.pixel(x, y) != b.pixel(x, y)
+            ) <= a.width() * a.height() // 50
+            check("the window icon is Gui.getIcon('freecad') at 32 px", same)
         big = win.pixmap(48, 48).toImage().convertToFormat(QtGui.QImage.Format_ARGB32)
         w, h = big.width(), big.height()
         corners = [QtGui.QColor.fromRgba(big.pixel(x, y)).alpha()
                    for x, y in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1))]
-        check("no ground of its own: the 48 px corners are clear", max(corners) == 0, corners)
+        check("no ground of its own: the 48 px corners are clear",
+              w > 0 and h > 0 and max(corners) == 0, (w, h, corners))
 
         # the sheet: a row per ground, the four sizes side by side
         cell = 64

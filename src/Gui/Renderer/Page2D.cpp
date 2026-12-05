@@ -36,6 +36,7 @@
 // points degrade to a false return without it.
 #ifdef HAVE_BGFX
 #include <bgfx/bgfx.h>
+#include "BGFXCallback.h"
 #include <bx/math.h>
 
 #include <vg/vg.h>
@@ -1673,6 +1674,7 @@ bool Page2D::renderOffscreen(uint16_t width, uint16_t height,
         // commands out of band. init() on an initialized bgfx is a
         // harmless refusal, and then we share the existing device.
         bgfx::Init init;
+        init.callback = &Render::BGFXCallback::instance();   // a user shader is no fatal
 #ifdef __linux__
         // Auto-selection takes OpenGL when a DISPLAY exists, and under a
         // virtual X server that is Mesa swrast, which crashes in bgfx's

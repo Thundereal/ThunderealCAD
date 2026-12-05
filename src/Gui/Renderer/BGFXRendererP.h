@@ -137,6 +137,7 @@
 
 
 #include <bgfx/bgfx.h>
+#include "BGFXCallback.h"
 #include <bx/timer.h>
 #include <bx/math.h>
 
@@ -1969,6 +1970,7 @@ public:
         if (currentType == RendererType::Noop) {
             currentType = type;
             bgfx::Init init;
+            init.callback = &Render::BGFXCallback::instance();   // a user shader is no fatal
             init.type = type;
             init.platformData.nwh = windowHandle;
             init.resolution.width = standaloneWidth;
@@ -2044,6 +2046,7 @@ public:
         currentType = type;
         bgfx::renderFrame();
         bgfx::Init init;
+        init.callback = &Render::BGFXCallback::instance();   // a user shader is no fatal
         init.type = currentType;
         init.platformData.context = dev.device;
         // The queue is backend-specific and bgfx says so in the code:
@@ -2135,6 +2138,7 @@ public:
 
             bgfx::renderFrame();
             bgfx::Init init;
+            init.callback = &Render::BGFXCallback::instance();   // a user shader is no fatal
             init.type = currentType;
 
             if (currentType == RendererType::OpenGL) {
@@ -2415,6 +2419,10 @@ public:
     struct UserProgram {
         bgfx::ProgramHandle prog = BGFX_INVALID_HANDLE;
         bool failed = false;
+        /// The hashes of its user stages, as bgfx and BGFXCallback have
+        /// them (0: a stock stage): a driver that refuses one is told by it
+        uint32_t fsHash = 0;
+        uint32_t vsHash = 0;
         /// The frameSerial of the last lookup (sweepUserCaches).
         uint32_t lastUsed = 0;
     };
@@ -2467,6 +2475,10 @@ public:
     /// and keeps it only within the frame, which is what makes a drop
     /// after bgfx::frame() safe. Called once per frame, after it.
     void sweepUserCaches();
+    /// The user programs whose shader the driver refused since the last
+    /// call (BGFXCallback) are dropped: failed from here on, the stock
+    /// surface standing in, the driver's message reported once.
+    void dropRefusedUserPrograms();
     /// The MaterialX generation warnings already printed, so a document
     /// edited per gesture reports each note once.
     std::set<std::string> materialXWarned;

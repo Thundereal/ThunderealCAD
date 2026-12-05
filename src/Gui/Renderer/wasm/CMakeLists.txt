@@ -85,6 +85,7 @@ add_executable(fcviewer
     # The draw facade: the streamed frame is blitted through a
     # FrameConsumer (docs/CyclesIntegration.md sec 7.1).
     ../DrawDevice.cpp
+    ../BGFXCallback.cpp
     ../BGFXDrawDevice.cpp
     ../FrameImageConsumer.cpp
     ../BGFXFrame.cpp

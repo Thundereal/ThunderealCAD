@@ -2041,7 +2041,8 @@ bool shadercTarget(std::string &platform, std::string &profile,
 #ifndef FC_RENDERER_STANDALONE
 // Load a compiled shader binary into bgfx (the bgfx_utils loader with
 // an explicit full path instead of the name/asset-root convention).
-static bgfx::ShaderHandle loadShaderFile(const std::string &path)
+static bgfx::ShaderHandle loadShaderFile(const std::string &path,
+                                         uint32_t *userHash = nullptr)
 {
     QFile f(QString::fromStdString(path));
     if (!f.open(QIODevice::ReadOnly))
@@ -2052,6 +2053,12 @@ static bgfx::ShaderHandle loadShaderFile(const std::string &path)
     const bgfx::Memory *mem = bgfx::copy(data.constData(),
                                          uint32_t(data.size()) + 1);
     mem->data[mem->size - 1] = '\0';
+    if (userHash) {
+        // A user shader: its hash told to the callback, so a driver that
+        // refuses it ends nothing (BGFXCallback)
+        *userHash = Render::BGFXCallback::userShaderHash(mem->data, mem->size);
+        Render::BGFXCallback::instance().noteUserShader(*userHash);
+    }
     return bgfx::createShader(mem);
 }
 #endif // !FC_RENDERER_STANDALONE
@@ -2679,6 +2686,7 @@ BGFXRendererLibP::getUserProgram(const Render::UserShader &shader,
     std::string key =
         QCryptographicHash::hash(keyed, QCryptographicHash::Sha1)
             .toHex().toStdString();
+    dropRefusedUserPrograms();
     auto &entry = userPrograms[key];
     entry.lastUsed = frameSerial;
     if (bgfx::isValid(entry.prog) || entry.failed)
@@ -2702,7 +2710,7 @@ BGFXRendererLibP::getUserProgram(const Render::UserShader &shader,
         return BGFX_INVALID_HANDLE;
     }
 
-    bgfx::ShaderHandle fsh = loadShaderFile(fsBin.toStdString());
+    bgfx::ShaderHandle fsh = loadShaderFile(fsBin.toStdString(), &entry.fsHash);
     if (!bgfx::isValid(fsh)) {
         entry.failed = true;
         // Drop the cache entry (e.g. truncated by a crashed compile) so
@@ -2724,7 +2732,7 @@ BGFXRendererLibP::getUserProgram(const Render::UserShader &shader,
         }
     }
     else {
-        vsh = loadShaderFile(vsBin.toStdString());
+        vsh = loadShaderFile(vsBin.toStdString(), &entry.vsHash);
     }
     if (!bgfx::isValid(vsh)) {
         entry.failed = true;
@@ -2808,18 +2816,22 @@ BGFXRendererLibP::getUserProgram(const Render::UserShader &shader,
     if (!vsBin.empty())
         key.append(reinterpret_cast<const char *>(vsBin.data()),
                    vsBin.size());
+    dropRefusedUserPrograms();
     auto &entry = userPrograms[key];
     entry.lastUsed = frameSerial;
     if (bgfx::isValid(entry.prog) || entry.failed)
         return entry.prog;
 
-    auto shaderFromBin = [](const std::vector<uint8_t> &bin) {
+    auto shaderFromBin = [](const std::vector<uint8_t> &bin, uint32_t &hash) {
         const bgfx::Memory *mem = bgfx::alloc(uint32_t(bin.size()) + 1);
         std::memcpy(mem->data, bin.data(), bin.size());
         mem->data[bin.size()] = '\0';
+        // A user shader: its hash told to the callback (BGFXCallback)
+        hash = Render::BGFXCallback::userShaderHash(mem->data, mem->size);
+        Render::BGFXCallback::instance().noteUserShader(hash);
         return bgfx::createShader(mem);
     };
-    bgfx::ShaderHandle fsh = shaderFromBin(fsBin);
+    bgfx::ShaderHandle fsh = shaderFromBin(fsBin, entry.fsHash);
     if (!bgfx::isValid(fsh)) {
         entry.failed = true;
         fprintf(stderr, "user shader: shipped fragment binary "
@@ -2828,7 +2840,7 @@ BGFXRendererLibP::getUserProgram(const Render::UserShader &shader,
     }
     bgfx::ShaderHandle vsh = vsBin.empty()
         ? fcLoadShader(stockVs, shaderPath().c_str())
-        : shaderFromBin(vsBin);
+        : shaderFromBin(vsBin, entry.vsHash);
     if (!bgfx::isValid(vsh)) {
         entry.failed = true;
         bgfx::destroy(fsh);
@@ -2859,6 +2871,32 @@ BGFXRendererLibP::~BGFXRendererLibP()
 #endif
 }
 
+void BGFXRendererLibP::dropRefusedUserPrograms()
+{
+    auto &callback = Render::BGFXCallback::instance();
+    if (!callback.hasFailures())
+        return;
+    for (const auto &failure : callback.takeFailures()) {
+        for (auto &kv : userPrograms) {
+            auto &entry = kv.second;
+            if (entry.fsHash != failure.first && entry.vsHash != failure.first)
+                continue;
+            // bgfx left the refused stage's GL id 0 and the program
+            // unlinked; it is not drawn with again
+            if (bgfx::isValid(entry.prog))
+                bgfx::destroy(entry.prog);
+            entry.prog = BGFX_INVALID_HANDLE;
+            entry.failed = true;
+        }
+        callback.forgetUserShader(failure.first);
+#ifndef FC_RENDERER_STANDALONE
+        Base::Console().Error("user shader compile failed:\n%s\n", failure.second.c_str());
+#else
+        fprintf(stderr, "user shader compile failed:\n%s\n", failure.second.c_str());
+#endif
+    }
+}
+
 void BGFXRendererLibP::sweepUserCaches()
 {
     // Caps and age. A whole asset's material set is well under the
@@ -2880,6 +2918,10 @@ void BGFXRendererLibP::sweepUserCaches()
     if (userPrograms.size() > kKeepPrograms) {
         for (auto it = userPrograms.begin(); it != userPrograms.end();) {
             if (now - it->second.lastUsed > kStaleFrames) {
+                if (it->second.fsHash)
+                    Render::BGFXCallback::instance().forgetUserShader(it->second.fsHash);
+                if (it->second.vsHash)
+                    Render::BGFXCallback::instance().forgetUserShader(it->second.vsHash);
                 // The program owns its shaders (createProgram with
                 // destroyShaders): one destroy frees all three handles.
                 if (bgfx::isValid(it->second.prog))

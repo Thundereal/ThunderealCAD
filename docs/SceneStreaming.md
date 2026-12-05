@@ -1130,6 +1130,16 @@ nothing short of clearing it recovers):
   shadow, outline and segment-instancing paths as well as the guarded submit
   one. Textures are the exception, since a draw renders untextured.
 
+A saved or bundled `.fcsd` capture is no cache, but the first rule reaches it
+too: the reader refuses a dump whose chunks carry another layout version, and
+refuses it whole, so a capture from an older build stops loading after any
+format bump that moves `kChunkVersion` (v91, the datum pick flags, did:
+chunk version 24 -> 25). Accepting older chunk versions would be a scheme of
+its own and is not done. The live stream is unaffected: a viewer page of
+another version reloads itself at the version handshake. Take the capture
+again with the new build; `fcscenediff` names the dump's version and its own
+when it refuses one.
+
 Because the table can now arrive after the draws that use it, a draw carries its
 table index (`DrawCall::materialIndex`, load side only) and the fill takes the
 snapshot **at call time** — a staged snapshot is moved before it is applied, and

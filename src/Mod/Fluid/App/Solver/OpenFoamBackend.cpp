@@ -521,13 +521,19 @@ OpenFoamInstall search()
     }
 #ifdef _WIN32
     text += "; and where ESI's Windows installer puts it (%APPDATA% and Program Files, "
-            "Keysight-OpenCFD\\OpenFOAM). Set the preference Mod/Fluid/OpenFoamPath to the "
-            "folder it was installed to.";
+            "Keysight-OpenCFD\\OpenFOAM).";
+    const std::string folder = "the folder it was installed to";
 #else
     text += "; and the usual places (" + OpenFoamBackend::downloadFolder()
-        + ", /usr/lib/openfoam, /opt, ~/OpenFOAM). Set the preference Mod/Fluid/OpenFoamPath "
-          "to its folder or its etc/bashrc.";
+        + ", /usr/lib/openfoam, /opt, ~/OpenFOAM).";
+    const std::string folder = "its folder or its etc/bashrc";
 #endif
+    // with one found and refused, the preference cannot mend that one: it
+    // is offered for another (sec 14.59)
+    text += refused.empty()
+        ? " Set the preference Mod/Fluid/OpenFoamPath to " + folder + "."
+        : " If another OpenFOAM is installed elsewhere, set the preference "
+          "Mod/Fluid/OpenFoamPath to " + folder + ".";
     install.searched = text;
     install.refused = refused;
     return install;
@@ -1403,8 +1409,8 @@ std::string OpenFoamBackend::mpiMissing(const std::string& bin,
     }
     return "it was built for Microsoft MPI, which is not installed on this computer, so none "
            "of its programs can start. Installing Microsoft MPI (it needs administrator "
-           "rights) mends that; for runs on one processor, the stand-in OpenFOAM ships beside "
-           "it does too: copy libPstream.dll-dummy over libPstream.dll in "
+           "rights) mends that; for runs on one processor, the stand-in library that OpenFOAM "
+           "ships beside it does too: copy libPstream.dll-dummy over libPstream.dll in "
         + folder.string();
 }
 

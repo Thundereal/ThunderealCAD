@@ -5691,9 +5691,13 @@ Now:
   OpenFOAM at <folder> is not used: it was built for Microsoft MPI, which
   is not installed on this computer, so none of its programs can start.
   Installing Microsoft MPI (it needs administrator rights) mends that; for
-  runs on one processor, the stand-in OpenFOAM ships beside it does too:
-  copy libPstream.dll-dummy over libPstream.dll in <bin>." The backend
-  changes no file in ESI's folder.
+  runs on one processor, the stand-in library that OpenFOAM ships beside
+  it does too: copy libPstream.dll-dummy over libPstream.dll in <bin>."
+  The places looked in follow; with an install found and refused, the
+  preference is offered for another one only: "If another OpenFOAM is
+  installed elsewhere, set the preference Mod/Fluid/OpenFoamPath to ..."
+  (where nothing was found it still reads "Set the preference ...").
+  The backend changes no file in ESI's folder.
 - The viscous check (`viscousFault()`): a step whose log says "error while
   loading shared libraries" is a refusal, "its programs do not start
   (<that line>)", and is not kept as a verdict; a program that is not there

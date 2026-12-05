@@ -28,10 +28,14 @@ fail-before: the dialog is destroyed inside the menu's loop before the loop
 level is read, and the run ends with no DONE.
 
 Claims, on a session with no document, a marker setting written first:
-  - the Reset menu opens at the Reset button, below it, with the pointer
-    far away: it used to open at the pointer, which a key, an accessibility
-    client or a script leaves anywhere -- on the Mac mini one pixel below the
-    screen, where Cocoa gave the menu no height and never showed it;
+  - the Reset menu opens at the Reset button -- in its column, from its top
+    to a little under its foot, as the platform's style may lay it over the
+    button -- and not at the pointer, put far away first: it used to open at
+    the pointer, which a key, an accessibility client or a script leaves
+    anywhere -- on the Mac mini one pixel below the screen, where Cocoa gave
+    the menu no height and never showed it. Where the pointer cannot be moved
+    (Cocoa without the Accessibility permission) an INFO line says so, and
+    the second half is claimed only when the pointer is away from the button;
   - "Reset all" and No in its question: the dialog stays open and the marker
     is still there;
   - "Reset page": the dialog stays open and the page shown is a new one;
@@ -193,8 +197,16 @@ def menu_at_button():
     dlg = dialog()
     button = dlg.findChild(QtWidgets.QPushButton, "buttonReset")
     screen = QtGui.QGuiApplication.primaryScreen().geometry()
-    QtGui.QCursor.setPos(screen.right() - 5, screen.top() + 5)
-    want = button.mapToGlobal(QtCore.QPoint(0, button.height()))
+    asked = QtCore.QPoint(screen.right() - 5, screen.top() + 5)
+    QtGui.QCursor.setPos(asked)
+    settle(0.2)
+    pointer = QtGui.QCursor.pos()
+    if (pointer - asked).manhattanLength() > 2:
+        # Cocoa moves the pointer only with the Accessibility permission
+        note("INFO the pointer could not be moved: asked for %s, it reads %s; "
+             "the menu is looked at with the pointer where it was"
+             % (asked.toTuple(), pointer.toTuple()))
+    rect = QtCore.QRect(button.mapToGlobal(QtCore.QPoint(0, 0)), button.size())
 
     def look():
         menu = on_screen(QtWidgets.QMenu)
@@ -202,10 +214,24 @@ def menu_at_button():
             note("FAIL the Reset button opened its menu")
             return
         got = menu.geometry().topLeft()
-        check("the Reset menu opens at the Reset button, not at the pointer",
-              abs(got.x() - want.x()) <= 8 and abs(got.y() - want.y()) <= 8,
-              "menu at %s, the button's foot at %s, the pointer at %s"
-              % (got.toTuple(), want.toTuple(), QtGui.QCursor.pos().toTuple()))
+        where = ("menu %s, button %s, pointer %s"
+                 % (menu.geometry().getRect(), rect.getRect(), pointer.toTuple()))
+        # The button's column, and from its top to a little under its foot:
+        # the platform's style may lay the menu over the button (macOS:
+        # 12 px above the foot, the mini, 2026-12-06)
+        check("the Reset menu opens at the Reset button",
+              abs(got.x() - rect.left()) <= 8
+              and rect.top() <= got.y() <= rect.bottom() + 1 + 8, where)
+        # A menu opened at the pointer has the pointer on or by it, the
+        # platform having moved it onto the screen or not (xcb puts its
+        # corner a menu's width left of a pointer at the screen's right) --
+        # told apart only when the pointer is away from the button
+        if rect.adjusted(-24, -24, 24, 24).contains(pointer):
+            note("INFO the pointer is by the button: 'not at the pointer' is not "
+                 "told apart here | " + where)
+        else:
+            check("the Reset menu does not open at the pointer",
+                  not menu.geometry().adjusted(-24, -24, 24, 24).contains(pointer), where)
         menu.close()
 
     QtCore.QTimer.singleShot(500, look)

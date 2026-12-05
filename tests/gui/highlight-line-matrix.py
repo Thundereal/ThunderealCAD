@@ -35,7 +35,8 @@ the selection at some, the face at others).
 The crops of every cell are saved as cell-<n>.png in GT_OUT (cell-o<n>.png
 with the Origin shown), and the
 classes in cells.txt, for a side-by-side of the two renderers.
-GT_RENDER_TYPE picks the renderer, GT_AA the anti-aliasing (3 = MSAA 4x),
+GT_RENDER_TYPE picks the renderer ("Default": the platform's own bgfx
+backend, whichever it is), GT_AA the anti-aliasing (3 = MSAA 4x),
 (an engine type where the engine does not draw -- a GL context below 3.1 --
 is a SKIP with the renderer's reason, not the render cache's cells),
 GT_REPORTER_COLOURS=1 the reporter's colours.
@@ -92,9 +93,11 @@ def view():
 
 
 def engine_requested():
-    """The engine type GT_RENDER_TYPE names, or "" for Legacy"""
+    """The engine type GT_RENDER_TYPE names -- "Default" for the platform's
+    own (Metal on macOS, Direct3D 11 on Windows, OpenGL on Linux) -- or ""
+    for Legacy"""
     kind = os.environ.get("GT_RENDER_TYPE") or ""
-    return kind if kind.startswith("bgfx") else ""
+    return kind if kind.startswith("bgfx") or kind == "Default" else ""
 
 
 def renderer_line():
@@ -121,7 +124,7 @@ def engine_gate():
         view().saveRenderDump(path, wait=False)
         with open(path + ".json", encoding="utf-8") as f:
             backend = json.load(f).get("backend") or ""
-        if backend != kind:
+        if not backend.startswith("bgfx") if kind == "Default" else backend != kind:
             why = "the backend drawing is %r" % backend
     except (RuntimeError, OSError, ValueError) as e:
         why = "no frame of it: %s" % e
@@ -129,7 +132,7 @@ def engine_gate():
         note("SKIP the render engine (%s) is not drawing here: %s" % (kind, renderer_line() or why))
         STEPS[:] = []
         return
-    note("INFO the engine draws: %s" % kind)
+    note("INFO the engine draws: %s" % (backend if kind == "Default" else kind))
 
 
 def dump(name):

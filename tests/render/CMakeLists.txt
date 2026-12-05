@@ -84,6 +84,19 @@ if(TARGET fcvgsmoke)
     endif()
 endif()
 
+# The texture units of the shader programs, read off the sources: no two
+# samplers of one program on one unit, and the MaterialX image unit
+# (kImageUnit) left to the material spliced into the mesh program. The
+# bulbs' near map took that unit on 2026-11-25 and every MaterialX surface
+# with an image drew no faces. Needs no build and no GL: a script over the
+# sources, so it runs wherever the bgfx renderer is built.
+if(BUILD_BGFX)
+    add_test(NAME ShaderSamplerUnits_tests_run
+             COMMAND ${Python3_EXECUTABLE}
+                     ${CMAKE_CURRENT_SOURCE_DIR}/shader_sampler_units.py
+                     ${CMAKE_SOURCE_DIR})
+endif()
+
 # The golden captures need the whole application, a display to put it on
 # and the harness' own conda wrapper. Anything missing means the test
 # cannot run here -- report that once, at configure time, rather than

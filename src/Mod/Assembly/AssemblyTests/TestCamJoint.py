@@ -616,26 +616,14 @@ class TestCamJoint(CamMechanism, JointTestBase):
         self.assertEqual(self.assembly.generateSimulation(sim), 0)
         events = self.assembly.getSimulationResults()["Events"]
         contacts = [e for e in events if e["Kind"] in ("ContactBegin", "ContactEnd")]
-        # The roller starts touching the cam, and whether that start is
-        # itself reported as a ContactBegin is at the mercy of the last
-        # digits: none on Linux as the parts are placed, one on the Intel
-        # Mac (its run of 2026-12-04, this test failing there), and one on
-        # Linux too with the roller's start moved by 1e-12, 1e-10, 1e-9 or
-        # 1e-3 mm (at 2e-13 to 3e-10 s; none at 1e-8 or 1e-7; 2026-12-05).
-        # Moving the start does not settle it -- 0.1 mm either way reports
-        # one as well, at 5e-7 s -- so the claim is put on what follows the
-        # start: a ContactBegin before the first output frame (0.0012 s; the
-        # first let go is at 0.0207 s) is the start's and is set aside, with
-        # its mark. Whether a contact there from the start should report a
-        # ContactBegin at all is OPEN, for the owner of the contact events;
-        # this test takes no side.
+        # The roller starts on the cam: that contact is no ContactBegin,
+        # wherever the last digits leave its depth (one was reported on the
+        # Intel Mac, at 2.06e-13 s, and on Linux with the start moved by
+        # 1e-12 to 0.1 mm, until a contact within the study's tolerance of
+        # pressing at the start was taken as touching, 2026-12-05;
+        # test_cam_contact_start_begins_nothing). The first event is the
+        # first let go, after the first output frame (0.0012 s)
         first_frame = sim.TimeStepOutput.Value
-        at_start = [
-            e for e in contacts[:1] if e["Kind"] == "ContactBegin" and e["Time"] < first_frame
-        ]
-        for e in at_start:
-            self.assertEqual(e["Bodies"], (cam, f), e)
-        contacts = contacts[len(at_start) :]
         self.assertEqual(contacts[0]["Kind"], "ContactEnd", contacts)
         self.assertGreater(contacts[0]["Time"], first_frame, contacts)
         made = [e for e in contacts if e["Kind"] == "ContactBegin"]
@@ -644,12 +632,36 @@ class TestCamJoint(CamMechanism, JointTestBase):
             self.assertEqual(e["Bodies"], (cam, f), e)
             self.assertGreaterEqual(e["Value"], 0.0, e)
         marks = [e for e in events if e["Kind"] == "Sensor" and e["Object"] == on_roller]
-        marks = [m for m in marks if not any(m["Time"] == e["Time"] for e in at_start)]
         self.assertEqual([m["Time"] for m in marks], [e["Time"] for e in made])
         self.assertEqual([e for e in events if e["Kind"] == "Sensor" and e["Object"] == on_stem],
                          [])
 
-    def hopping_roller(self, rate=45.0):
+    def test_cam_contact_start_begins_nothing(self):
+        """A contact there from the start reports no ContactBegin for it,
+        wherever the last digits leave it: the hopping roller placed 1e-9 mm
+        and 0.1 mm off where the cam has it is assembled back onto the cam,
+        to a depth of -3.6e-18 m and -3.2e-12 m (measured 2026-12-05) -- not
+        pressing by that much, and begun 1.3e-12 s and 4.9e-7 s on. Its first
+        event is the first let go, after the first output frame, as with
+        the roller placed on the cam (a depth of 6.8e-19 m)"""
+        if "Chrono" not in self.backends():
+            self.skipTest("the Chrono backend is not built")
+        for start_error in (1e-9, 0.1):
+            with self.subTest(start_error=start_error):
+                if start_error != 1e-9:
+                    # A document of its own, as a test has
+                    self.tearDown()
+                    self.setUp()
+                cam, f, stem, lifted, sim = self.hopping_roller(start_error=start_error)
+                self.doc.recompute()
+                self.assertEqual(self.assembly.generateSimulation(sim), 0)
+                events = self.assembly.getSimulationResults()["Events"]
+                contacts = [e for e in events if e["Kind"] in ("ContactBegin", "ContactEnd")]
+                self.assertEqual(contacts[0]["Kind"], "ContactEnd", contacts[:2])
+                self.assertGreater(contacts[0]["Time"], sim.TimeStepOutput.Value, contacts[:2])
+                self.assertEqual(len(contacts), 40, contacts)
+
+    def hopping_roller(self, rate=45.0, start_error=0.0):
         """The disk cam turning four times at rate, its roller fixed to a
         stem (the stem first in their group) on the slider, a cam contact
         letting it off the cam, gravity down the slider, an output step of
@@ -657,7 +669,7 @@ class TestCamJoint(CamMechanism, JointTestBase):
         the simulation, not run"""
         import CommandCreateContact
 
-        cam, rev, f = self.disk_mechanism(ROLLER)
+        cam, rev, f = self.disk_mechanism(ROLLER, start_error)
         stem = self.box("Stem", plc(-2, f.Placement.Base.y - 2, CAM_H + 4), size=4.0)
         self.joint("Fixed", (stem, ["Face5"]), plc(2, 2, 0), (f, ["Face2"]), plc(0, 0, 4))
         self.doc.recompute()

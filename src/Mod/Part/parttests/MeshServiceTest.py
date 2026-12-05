@@ -121,6 +121,23 @@ class MeshServiceTest(unittest.TestCase):
         self.assertFalse(Part.meshDigest(shape).startswith("faces 0 "))
         self.assertGreater(Part.meshServiceInfo()["Spawned"], info["Spawned"])
 
+    def testALargeReplysRoomIsNotKept(self):
+        """The receive buffer a helper's reply came in keeps no more than
+        HeldMost once the reply is taken: erase() kept the room of the
+        largest, 19.4 MB here after a big model's compounds were meshed
+        (docs/WorkerProcess.md sec 91)"""
+        before = Part.meshServiceInfo()
+        most = before["HeldMost"]
+        sphere = Part.makeSphere(10)
+        self.assertTrue(Part.meshShape(sphere, 0.0005, 0.1, "worker"))
+        after = Part.meshServiceInfo()
+        # a reply past the most, else this claims nothing
+        self.assertGreater(after["Received"] - before["Received"], 2 * most)
+        self.assertLessEqual(after["Held"], most * after["Helpers"], after)
+        # and a small one after it is still met
+        self.assertTrue(Part.meshShape(Part.makeBox(1, 2, 3), 0.1, 0.5, "worker"))
+        self.assertLessEqual(Part.meshServiceInfo()["Held"], most * after["Helpers"])
+
     def setting(self, kind, name, value):
         """A setting of Preferences/Workers for this test only"""
         getattr(self.params, "Set" + kind)(name, value)

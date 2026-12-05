@@ -29,7 +29,9 @@ Claims, per document:
     are made: the first view and a view made then hold them alike;
   - the file saved with its views and opened again, eagerly
     (ProgressiveLoad off) and progressively: every view the open restores
-    holds them as the first does.
+    holds them as the first does;
+  - a view's getViewProvidersOfType() lists them in the document's order
+    (what a script is handed; it walked the map as well).
 Measured and printed, not claimed (INFO): after doc.reorderObjects, the
 first view's order, the document's, and a view made then.
 """
@@ -234,6 +236,14 @@ def reopen_progressive():
     reopen(True)
 
 
+def scripts_list():
+    for doc in S["docs"]:
+        vps = S[doc.Name].getViewProvidersOfType("Gui::ViewProviderDocumentObject")
+        got = [vp.Object.Name for vp in vps]
+        check("%s: a view's getViewProvidersOfType() lists them in the document's order"
+              % doc.Name, got == names(doc), "listed %s, doc %s" % (got, names(doc)))
+
+
 def reorder():
     doc = S["docs"][1]
     first = S[doc.Name]
@@ -259,7 +269,8 @@ def finish():
     QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
 
 
-STEPS = [start, second_views, clones, undo_and_make, reorder, reopen_eager, reopen_progressive]
+STEPS = [start, second_views, clones, scripts_list, undo_and_make, reorder, reopen_eager,
+         reopen_progressive]
 
 
 def advance():

@@ -1947,11 +1947,13 @@ ViewProvider* Document::getViewProvider(const App::DocumentObject* Feat) const
 
 std::vector<ViewProvider*> Document::getViewProvidersOfType(const Base::Type& typeId) const
 {
+    // In the document's order, not the map's (by address): what a script is
+    // handed, and what a caller building a scene of its own takes, is the
+    // same list every run.
     std::vector<ViewProvider*> Objects;
-    for (std::map<const App::DocumentObject*,ViewProviderDocumentObject*>::const_iterator it =
-         d->_ViewProviderMap.begin(); it != d->_ViewProviderMap.end(); ++it ) {
-        if (it->second->getTypeId().isDerivedFrom(typeId))
-            Objects.push_back(it->second);
+    for (auto vp : getViewProvidersInOrder()) {
+        if (vp->getTypeId().isDerivedFrom(typeId))
+            Objects.push_back(vp);
     }
     return Objects;
 }

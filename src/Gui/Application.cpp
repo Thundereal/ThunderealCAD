@@ -2762,7 +2762,13 @@ _qt_msg_handler_old old_qtmsg_handler = nullptr;
 void messageHandler(QtMsgType type, const QMessageLogContext &context, const QString &msg)
 {
     QByteArray output;
-    if (context.category && strcmp(context.category, "default") != 0) {
+    // A message in a logging category of its own (qt.qpa.wayland,
+    // qt.text.font.db, ...) is Qt or a library telling a developer about its
+    // internals: it goes to the Report view and the log as before, but not to
+    // the notification area, which is for the user. Plain qWarning() and
+    // qCritical() calls are in the "default" category and still notify.
+    const bool categorized = context.category && strcmp(context.category, "default") != 0;
+    if (categorized) {
         output.append('(');
         output.append(context.category);
         output.append(')');
@@ -2783,10 +2789,16 @@ void messageHandler(QtMsgType type, const QMessageLogContext &context, const QSt
 #endif
         break;
     case QtWarningMsg:
-        Base::Console().Warning("%s\n", output.constData());
+        if (categorized)
+            Base::Console().DeveloperWarning(std::string(), "%s\n", output.constData());
+        else
+            Base::Console().Warning("%s\n", output.constData());
         break;
     case QtCriticalMsg:
-        Base::Console().Error("%s\n", output.constData());
+        if (categorized)
+            Base::Console().DeveloperError(std::string(), "%s\n", output.constData());
+        else
+            Base::Console().Error("%s\n", output.constData());
         break;
     case QtFatalMsg:
         Base::Console().Error("%s\n", output.constData());

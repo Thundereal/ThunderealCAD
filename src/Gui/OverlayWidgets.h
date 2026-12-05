@@ -32,6 +32,8 @@
 #include <QImage>
 #include <QDockWidget>
 #include <QSplitter>
+#include <QPointer>
+#include <QLayout>
 #include <QMenu>
 
 #include <Base/Parameter.h>
@@ -321,6 +323,21 @@ protected:
     bool event(QEvent* ev) override;
     bool eventFilter(QObject* obj, QEvent* ev) override;
     void foldContent(QDockWidget *dock);
+    /** The members' minimums yield to their slots while the splitter cannot
+     * hold them all (an overlay narrower, or for a left or right one
+     * shorter, than its members' minimums and handles add up to), and come
+     * back once it can: each yielded dock's layout stops imposing its
+     * content's minimum (QDockWidgetLayout's SetMinAndMaxSize) and its
+     * minimum is 1, so the dock is laid out in its slot and its content is
+     * clipped inside it rather than painted over the next member. Decided
+     * from the minimums saved at the yield, so the yield itself, which
+     * changes the live minimums, does not undo it: one switch per crossing.
+     */
+    void fitMembers();
+    void yieldMinimum(QDockWidget *dock);
+    void restoreMinimum(QDockWidget *dock);
+    /// The minimum of a member's content: the saved one while it yields
+    QSize memberMinimum(QDockWidget *dock) const;
 
     void retranslate();
     void refreshIcons();
@@ -398,6 +415,17 @@ private:
     State _state = State::Normal;
 
     std::map<QDockWidget *, int> _sizemap;
+    /// A yielded member's own constraint and minimum, given back at the end
+    struct Yielded {
+        QLayout::SizeConstraint constraint;
+        QSize ownMinimum;      ///< what the dock's minimumSize() was, to restore
+        QSize contentMinimum;  ///< what its content needs, to decide the fit by
+    };
+    /// Kept by QPointer, not by a destroyed() connection: at the end the
+    /// docks die as the splitter's children, after this widget's members
+    std::vector<std::pair<QPointer<QDockWidget>, Yielded>> _yielded;
+    Yielded *yielded(QDockWidget *dock);
+    bool _fitting = false;
     bool _saving = false;
 
     // NOLINTBEGIN

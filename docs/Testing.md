@@ -1362,33 +1362,31 @@ browser page cannot send that header, so the browser tests issue an invitation t
 page's name instead, `wsclient.invitation(token, name)`, and put `&token=...&client=...`
 on the viewer's URL. The C++ wire tests use `known()`.
 
-**Nine of them are not registered, and are meant not to be**:
-`camera-uplink-browser.py`, `serve-edit-browser.py`,
+**The browser scripts are registered, like the rest (2026-12-05).** Seven
+more joined the eight that were: `serve-edit-browser.py`,
 `serve-peer-selection-browser.py` and `serve-client-visibility-browser.py`
-drive a real Chrome
-through the built WASM viewer, `sandbox-console-browser.py` boots the
-sandbox guest in a page served by FreeCAD (docs/Sandbox.md 7.20, C1; its
-endpoints without a browser are the registered `GuiSandboxConsoleServe`), and
+drive a real Chrome through the built WASM viewer, `sandbox-console-browser.py`
+boots the sandbox guest in a page served by FreeCAD (docs/Sandbox.md 7.20, C1;
+its endpoints without a browser are `GuiSandboxConsoleServe`),
 `sandbox-bridge-browser.py` has that guest read and write the served document
-over the socket (C2; the same wire without a browser is the registered
-`GuiSandboxBridgeServe`, which also carries C3's client principal), and
+over the socket (C2; the same wire without a browser is
+`GuiSandboxBridgeServe`, which also carries C3's client principal),
 `sandbox-console-panel-browser.py` uses the console panel on top of it the way
 a person does -- lines, a block, Tab, the history, a paste, Interrupt, a
 document switch -- from a gate page with no WASM viewer (C4), and
-`sandbox-console-viewer-browser.py` opens the real viewer page with
-`?console` to show the console rides the viewer's own connection (one
-client, its view-only mode, its document switch), and
-`sandbox-latency-browser.py` times the statements a console user types with
-`scripts/delay-proxy.js` holding the page's connection at a LAN's or a
-tunnel's round-trip time, and reads the page's processes' memory (C5), and
-`sandbox-console-safari.py` runs C4's drive in Safari, where the guest is in
-a worker because there is no JSPI (C6, and see the macOS note below), so
-they need what this repository does not carry -- `build/wasm` (for the console
-page only the web bundle, `npm run build` in `src/Gui/Renderer/web`), a
-`puppeteer-core` install, and a Chrome binary -- and they skip rather than fail
-when any is missing. Registering them would
-put a test in the ctest count that says SKIP on every box but this one, which
-is a worse lie than an unregistered test. Run them by hand:
+`sandbox-console-viewer-browser.py` opens the real viewer page with `?console`
+to show the console rides the viewer's own connection (one client, its
+view-only mode, its document switch). They need what this repository does not
+carry -- `build/wasm` (for the console page only the web bundle, `npm run
+build` in `src/Gui/Renderer/web`), a `puppeteer-core` install, and a Chrome
+binary -- and they SKIP rather than fail when any is missing, which ctest
+counts as skipped (exit 77), not passed. This paragraph used to keep them out
+on the ground that a test saying SKIP on every box but one is a worse lie than
+an unregistered one; that was never applied to the eight registered already,
+and it left 121 scripts unregistered with nothing written down for most
+(sec 4, "The GUI scripts not registered"). `camera-uplink-browser.py`, `sandbox-latency-browser.py`
+(C5, a measurement) and `sandbox-console-safari.py` (C6, Safari) stay out, for
+the reasons that table gives. Run one by hand:
 
     PUPPETEER_PATH=~/works/sw/fcad-probes/node_modules/puppeteer-core \
     CHROME=~/.cache/puppeteer/chrome/*/chrome-linux64/chrome \
@@ -1496,8 +1494,9 @@ box moves on the host. The second is the half only a canvas shows, 16
 checks by colour: a red box drawn somewhere else at each of eight readings
 on one publish, a green one that stays, the paused pose held at the host's
 Time, the rest pose back after Stop. It takes `NODE` as well as
-`PUPPETEER_PATH` and `CHROME`. Neither is registered, the browser one for
-the reason above and the first because it plays by the wall clock. On mini
+`PUPPETEER_PATH` and `CHROME`. The browser one is registered
+(`GuiServeAnimationBrowser`, 2026-12-05); the first is not, because it
+plays by the wall clock. On mini
 (macOS, no `gui-test.sh` display): `tests/gui` on `PYTHONPATH`, the manual's
 `tools/run-gui-script.sh`, node from `~/works/sw/emsdk/node`, puppeteer-core
 in `~/works/sw/fcad-probes`, the system Chrome.
@@ -2228,6 +2227,51 @@ find a file of either edition:
 ```
 FC_PMI_NIST=$HOME/works/sw/pmi-data/sfa-2026-02/NIST-PMI-STEP-Files ./bin/FreeCADCmd -t TestPMIApp
 ```
+
+### The GUI scripts not registered
+
+`tests/gui` held 121 scripts that ctest never ran, 89 of them with no reason
+written anywhere. Each was run once on dell (Linux, Xvfb, 2026-12-05):
+99 are registered now -- 94 passed as they were, and five were test faults
+fixed in the same change (`view-cell-menu.py` had no room for three cells,
+`serve-toolbar-browser.py` read the icons before they came,
+`serve-animation-sequence-browser.py` lost its early readings to slow shots,
+`serve-peer-selection-browser.py` took its baseline before the canvas was
+still, and `techdraw-view-click-through.py` still assumed frames on) -- and
+this table is where a script left out says why. They add about 16% to
+the GUI column on dell, 2131 s run one after another. These 22 stay out:
+
+| Script | Why it is not registered |
+|---|---|
+| `overlay-text-ground.py` | Needs a bottom overlay with room for its two panels. The overlay's size and members come from the profile's `MainWindow/DockWindows/OverlayBottom` group, which the Linux runner cannot seed (below); under Xvfb's 1280x1024 the report view is a 42 px strip and the text reaches the panel's bottom, so "below its last line" has nothing to read. |
+| `line-pattern-dot.py` | Needs `GT_SEED_CFG` naming a `user.cfg` that stores `SelectionLinePattern` 43690 (its header); the repository has none, and the Linux runner does not read the variable (below). |
+| `shape-string-table-after-gui-open.py` | Reads the run's `FreeCAD.log`, which `scripts/gui-test.sh` does not write ("FreeCAD.log missing"). |
+| `overlay-panel-bar-hover-pointer.py` | Wants the real screen and the system pointer (`QCursor.setPos`, its header); under Xvfb it ended on a deleted scroll bar's wrapper. |
+| `techdraw-blender-pan-no-menu.py` | Platform: Windows shows the context menu on the right button's release, which the claims are about; on X11 the menu comes with the press. |
+| `serve-handle-touch-browser.py` | Opens a headful Chrome, which Ubuntu 26.04's AppArmor leaves no sandbox ("No usable sandbox!"); needs an AppArmor profile for Chrome for Testing or `--no-sandbox` in its drive. |
+| `camera-uplink-browser.py` | Passes, but its comparison of the uplink policies needs a page drawing faster than the 10 Hz throttle; on SwiftShader (1.1 frames/s) it skips that claim. A real GPU display. |
+| `animation-export-clock.py` | Wants a real GL or Metal device (a flame drawn by the renderer). |
+| `sandbox-console-safari.py` | macOS only (Safari, the guest in a worker, C6). |
+| `techdraw-print-native-vector.py` | Windows only, with "Microsoft Print to PDF" installed. |
+| `animation-cache.py` | By hand: the frame cache's timings and pictures, run per backend (above, 2026-11-13). |
+| `navicube-per-view.py` | By hand, in a live FreeCAD (its header: through `scripts/mcp_run.py`). |
+| `pattern-markers-follow-recompute.py` | By hand, as `FreeCAD <this script>` with `GT_OUT` set (its header). |
+| `serve-animation.py` | Plays by the wall clock (above). |
+| `camera-uplink-bench.py` | A measurement, not a pass/fail test (its header). |
+| `pan-timing.py` | A diagnostic, not a pass/fail test (its header). |
+| `visibility-context-bench.py` | A measurement, run once per render mode (`BENCH_MODE`, its header). |
+| `visibility-resolve-bench.py` | A measurement of keeping per-view visibility resolved (`--timeout 1800`, its header). |
+| `sandbox-latency-browser.py` | A measurement, not a gate (C5, about seven minutes). |
+| `wsclient.py` | A helper: the serving-tier tests' RFC 6455 client. |
+| `qt_settings_child.py` | A helper of `no-native-qt-settings.py` and `qt-settings-imported-once.py`. |
+| `serve_pd_multi_user.py` | A helper of the `serve-pd-multi-user-*` scripts. |
+
+**The two runners differ.** `scripts/gui-test.cmd` (Windows) honours
+`GT_SEED_CFG` (a `user.cfg` the test's profile starts from) and `GT_ADDONS` (a
+Mod folder linked in as the test's own); `scripts/gui-test.sh` reads neither --
+`scripts/gui-test-suite.py` passes them through, and nothing uses them. So on
+Linux `line-pattern-dot.py` and `overlay-text-ground.py`, which wait on a seed,
+cannot run, and `GuiAddonGuiByWorker`'s OpticsWorkbench part always skips.
 
 ### On another OCCT than the fork (2026-10-15)
 

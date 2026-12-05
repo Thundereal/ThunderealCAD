@@ -36,6 +36,8 @@ The crops of every cell are saved as cell-<n>.png in GT_OUT (cell-o<n>.png
 with the Origin shown), and the
 classes in cells.txt, for a side-by-side of the two renderers.
 GT_RENDER_TYPE picks the renderer, GT_AA the anti-aliasing (3 = MSAA 4x),
+(an engine type where the engine does not draw -- a GL context below 3.1 --
+is a SKIP with the renderer's reason, not the render cache's cells),
 GT_REPORTER_COLOURS=1 the reporter's colours.
 
 Legacy on Mesa's d3d12 GL driver (a GPU under WSL, gui-test.sh --gl nvidia)
@@ -43,6 +45,7 @@ does not pass, and not for the engine's reasons: without MSAA it draws the
 dashed line solid (no line stipple), with MSAA 4x every highlighted line
 wider and washed out. Software GL and native Windows pass.
 """
+import json
 import os
 import traceback
 
@@ -88,11 +91,56 @@ def view():
     return FreeCADGui.getDocument(DOC).ActiveView
 
 
+def engine_requested():
+    """The engine type GT_RENDER_TYPE names, or "" for Legacy"""
+    kind = os.environ.get("GT_RENDER_TYPE") or ""
+    return kind if kind.startswith("bgfx") else ""
+
+
+def renderer_line():
+    """The renderer's own word for falling back, when it said one"""
+    report = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+    for line in (report.toPlainText() if report else "").splitlines():
+        if "drawing through the render cache instead" in line or "below the 3.1" in line:
+            return line.strip()
+    return ""
+
+
+def engine_gate():
+    """The engine leg runs only where the engine draws: a frame of it arrives
+    (a dump that waits on nothing gives up after 5 s without one) and its
+    sidecar names the type asked for. Elsewhere -- a GL context below 3.1,
+    a Mac's legacy 2.1 one -- the render cache draws instead, and the cells
+    would be Legacy's, claimed as the engine's"""
+    kind = engine_requested()
+    if not kind:
+        return
+    path = os.path.join(OUT, "engine.png")
+    why = ""
+    try:
+        view().saveRenderDump(path, wait=False)
+        with open(path + ".json", encoding="utf-8") as f:
+            backend = json.load(f).get("backend") or ""
+        if backend != kind:
+            why = "the backend drawing is %r" % backend
+    except (RuntimeError, OSError, ValueError) as e:
+        why = "no frame of it: %s" % e
+    if why:
+        note("SKIP the render engine (%s) is not drawing here: %s" % (kind, renderer_line() or why))
+        STEPS[:] = []
+        return
+    note("INFO the engine draws: %s" % kind)
+
+
 def dump(name):
     path = os.path.join(OUT, name + ".png")
     try:
         view().saveRenderDump(path, metadata=False)
     except RuntimeError:
+        # The engine leg has no other picture: a cell read off the GL
+        # widget would be the render cache's drawing, claimed as the engine's
+        if engine_requested():
+            raise
         # no render engine ("Legacy"): the GL widget's own frame buffer
         gl = view().graphicsView().findChildren(QtOpenGLWidgets.QOpenGLWidget)
         if not gl and isinstance(view().graphicsView(), QtOpenGLWidgets.QOpenGLWidget):
@@ -351,5 +399,5 @@ def advance():
 kind = os.environ.get("GT_RENDER_TYPE")
 if kind:
     RENDER.SetString("Type", kind)
-STEPS[:] = [start, run_cells, show_origin, lambda: run_cells("o")]
+STEPS[:] = [start, engine_gate, run_cells, show_origin, lambda: run_cells("o")]
 QtCore.QTimer.singleShot(3000, advance)

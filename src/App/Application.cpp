@@ -1496,6 +1496,14 @@ std::string Application::getUserCachePath()
     return mConfig["UserCachePath"];
 }
 
+std::string Application::getUserQtCachePath()
+{
+    if (mConfig.count("UserCacheMade")) {
+        return getUserCachePath();
+    }
+    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation).toStdString();
+}
+
 std::string Application::getUserConfigPath()
 {
     return mConfig["UserConfigPath"];

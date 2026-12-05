@@ -37,7 +37,12 @@ AREA = "User parameter:BaseApp/Preferences/NotificationArea"
 STEPS = []
 S = {}
 TAG = uuid.uuid4().hex[:8]
-CAT = QtCore.QLoggingCategory("gt.test.category")
+# QLoggingCategory keeps the char pointer it is given, and PySide gives it
+# the str's own bytes (it takes no bytes): the str is held for the process,
+# or a freed one leaves the category named by whatever string reuses its
+# memory -- "()" and "(incrementalencoder)" on the mini
+CAT_NAME = "gt.test.category"
+CAT = QtCore.QLoggingCategory(CAT_NAME)
 
 
 def note(msg):
@@ -87,6 +92,9 @@ def start():
             group.GetBool("DeveloperErrorSubscriptionEnabled", False))
     check("the developer subscriptions are off", subs == (False, False), subs)
     check("the notification area is there", area() is not None)
+    # strings made and held across the messages: the memory of any string
+    # freed since the category was made is in use when its name is read
+    S["churn"] = [("identifier%05d" % i) for i in range(50000)]
     QtCore.qWarning(text("PlainWarning"))
     QtCore.qCritical(text("PlainCritical"))
     QtCore.qCWarning(CAT, text("CategorizedWarning"))
@@ -104,6 +112,7 @@ def read():
         check("a %s is not in the notification area" % name,
               not any(text(name) in t for t in mine))
     rep = report()
+    S.pop("churn", None)
     check("all four are in the Report view, the categorized ones after their category",
           text("PlainWarning") in rep and text("PlainCritical") in rep
           and "(gt.test.category) " + text("CategorizedWarning") in rep

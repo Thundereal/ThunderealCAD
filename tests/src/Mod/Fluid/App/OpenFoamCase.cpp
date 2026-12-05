@@ -368,6 +368,11 @@ TEST(OpenFoamCase, filesOfASteadyFlow)
     EXPECT_EQ(made.steps[3].name, "decomposePar");
     EXPECT_EQ(made.steps[4].command, "mpirun -np 4 simpleFoam -parallel");
     EXPECT_TRUE(has(made.files["system/decomposeParDict"], "numberOfSubdomains 4;"));
+
+    // MS-MPI's launcher, as the backend asks for on Windows
+    four.launcher = "mpiexec -n";
+    ASSERT_TRUE(makeCase(ductModel(), four, made, why)) << why;
+    EXPECT_EQ(made.steps[4].command, "mpiexec -n 4 simpleFoam -parallel");
 }
 
 TEST(OpenFoamCase, filesOfAFlowThroughTime)

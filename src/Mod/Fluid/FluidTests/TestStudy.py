@@ -73,12 +73,12 @@ class TestBackends(unittest.TestCase):
         self.assertTrue(foam["FreeSurface"])
         if foam["Available"]:
             self.assertTrue(foam["Version"])
-        elif platform.system() == "Windows":
-            # no search there: it says why (OpenFoamBackend.cpp, search())
-            self.assertIn("WSL", foam["Reason"])
         else:
-            # it says where it looked
+            # it says where it looked; on Windows that is ESI's install folder
+            # (OpenFoamBackend.cpp, search())
             self.assertIn("OpenFoamPath", foam["Reason"])
+            if platform.system() == "Windows":
+                self.assertIn("Keysight-OpenCFD", foam["Reason"])
 
     @staticmethod
     def pretended(folder, along, across):

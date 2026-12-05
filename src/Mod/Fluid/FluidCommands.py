@@ -463,9 +463,7 @@ class CommandAddTurningRegion:
         revolutions, ok = QtWidgets.QInputDialog.getDouble(
             Gui.getMainWindow(),
             translate("Fluid", "Turning Region"),
-            translate(
-                "Fluid", "Revolutions a minute, right-handed about the cylinder's axis:"
-            ),
+            translate("Fluid", "Revolutions a minute, right-handed about the cylinder's axis:"),
             60.0,
             -1.0e6,
             1.0e6,
@@ -2429,7 +2427,9 @@ class TaskFluidStudy:
 
 class DownloadOpenFoam(QtWidgets.QDialog):
     """Says what the download is and makes it when the user starts it,
-    showing what the installer prints (FluidOpenFoam.py)."""
+    showing what the installer prints (FluidOpenFoam.py). On Windows it
+    fetches ESI's installer, checks it, starts it, and looks for OpenFOAM
+    when it closes (docs/FluidSimulation.md sec 14.57)."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -2443,12 +2443,29 @@ class DownloadOpenFoam(QtWidgets.QDialog):
         self.log = QtWidgets.QPlainTextEdit()
         self.log.setReadOnly(True)
         layout.addWidget(self.log, 1)
+        if FluidOpenFoam.windows():
+            # nothing to show until the download starts
+            self.log.hide()
+            layout.addStretch(1)
+        self.bar = QtWidgets.QProgressBar()
+        self.bar.setRange(0, 1000)
+        self.bar.hide()
+        layout.addWidget(self.bar)
         self.state = QtWidgets.QLabel("")
         self.state.setWordWrap(True)
+        self.state.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
         layout.addWidget(self.state)
         row = QtWidgets.QHBoxLayout()
         row.addStretch(1)
-        self.startButton = QtWidgets.QPushButton(translate("Fluid", "Download"))
+        self.lookButton = QtWidgets.QPushButton(translate("Fluid", "Look Again"))
+        self.lookButton.clicked.connect(self.lookAgain)
+        self.lookButton.hide()
+        row.addWidget(self.lookButton)
+        self.startButton = QtWidgets.QPushButton(
+            translate("Fluid", "Download and Install")
+            if FluidOpenFoam.windows()
+            else translate("Fluid", "Download")
+        )
         self.startButton.clicked.connect(self.start)
         row.addWidget(self.startButton)
         self.closeButton = QtWidgets.QPushButton(translate("Fluid", "Close"))
@@ -2456,6 +2473,10 @@ class DownloadOpenFoam(QtWidgets.QDialog):
         row.addWidget(self.closeButton)
         layout.addLayout(row)
         self.process = None
+        self.reply = None
+        self.part = None
+        self.refused = ""
+        self.installer = None
         self.succeeded = False
         can, why = FluidOpenFoam.supported()
         if not can:
@@ -2463,6 +2484,9 @@ class DownloadOpenFoam(QtWidgets.QDialog):
             self.state.setText(why)
 
     def start(self):
+        if FluidOpenFoam.windows():
+            self.startWindows()
+            return
         self.startButton.setEnabled(False)
         self.closeButton.setText(translate("Fluid", "Cancel"))
         self.state.setText(translate("Fluid", "Downloading..."))
@@ -2472,6 +2496,179 @@ class DownloadOpenFoam(QtWidgets.QDialog):
         self.process.finished.connect(self.onFinished)
         script = FluidOpenFoam.installScript(tool=FluidOpenFoam.condaTool())
         self.process.start("bash", ["-c", script])
+
+    # Windows: ESI's installer, pinned by version, size and sum
+
+    def startWindows(self):
+        path = FluidOpenFoam.installerFile()
+        if os.path.isfile(path) and not FluidOpenFoam.checkInstaller(path):
+            self.log.appendPlainText(
+                translate("Fluid", "The installer is already here and checked: {}").format(path)
+            )
+            self.runInstaller(path)
+            return
+        from PySide import QtNetwork
+
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        self.part = QtCore.QFile(path + ".part")
+        if not self.part.open(QtCore.QIODevice.WriteOnly):
+            self.state.setText(
+                translate("Fluid", "Cannot write the download to {}").format(path + ".part")
+            )
+            self.part = None
+            return
+        self.refused = ""
+        self.log.show()
+        self.startButton.setEnabled(False)
+        self.lookButton.hide()
+        self.closeButton.setText(translate("Fluid", "Cancel"))
+        self.bar.setValue(0)
+        self.bar.show()
+        self.log.appendPlainText(
+            translate("Fluid", "Fetching {}").format(FluidOpenFoam.WINDOWS_INSTALLER)
+        )
+        self.state.setText(translate("Fluid", "Downloading..."))
+        Request = QtNetwork.QNetworkRequest
+        request = Request(QtCore.QUrl(FluidOpenFoam.WINDOWS_INSTALLER))
+        # Qt names no client of its own; SourceForge refuses a request without one
+        request.setHeader(Request.KnownHeaders.UserAgentHeader, FluidOpenFoam.clientName())
+        request.setAttribute(
+            Request.Attribute.RedirectPolicyAttribute,
+            Request.RedirectPolicy.UserVerifiedRedirectPolicy,
+        )
+        self.network = QtNetwork.QNetworkAccessManager(self)
+        self.reply = self.network.get(request)
+        self.reply.redirected.connect(self.onRedirected)
+        self.reply.readyRead.connect(self.onData)
+        self.reply.downloadProgress.connect(self.onProgress)
+        self.reply.finished.connect(self.onDownloaded)
+
+    def onRedirected(self, url):
+        if FluidOpenFoam.hostAllowed(url.toString()):
+            self.log.appendPlainText(translate("Fluid", "Sent on to {}").format(url.host()))
+            self.reply.redirectAllowed.emit()
+            return
+        self.refused = translate(
+            "Fluid",
+            "The download was sent on to {}, which is neither OpenCFD's site nor "
+            "SourceForge's: it was stopped, and nothing was started.",
+        ).format(url.toString())
+        self.reply.abort()
+
+    def onData(self):
+        if self.reply is not None and self.part is not None:
+            self.part.write(self.reply.readAll())
+
+    def onProgress(self, got, _total):
+        size = FluidOpenFoam.WINDOWS_INSTALLER_SIZE
+        self.bar.setValue(min(1000, int(1000 * got / size)))
+        self.state.setText(
+            translate("Fluid", "Downloading: {} of {} MB").format(
+                round(got / 1e6), round(size / 1e6)
+            )
+        )
+
+    def onDownloaded(self):
+        from PySide import QtNetwork
+
+        self.onData()
+        reply, self.reply = self.reply, None
+        self.part.close()
+        self.part = None
+        reply.deleteLater()
+        self.bar.hide()
+        self.closeButton.setText(translate("Fluid", "Close"))
+        path = FluidOpenFoam.installerFile()
+        failed = self.refused
+        if not failed and reply.error() != QtNetwork.QNetworkReply.NetworkError.NoError:
+            failed = translate("Fluid", "The download stopped: {}").format(reply.errorString())
+        if failed:
+            if os.path.exists(path + ".part"):
+                os.remove(path + ".part")
+            self.state.setText(failed)
+            self.startButton.setEnabled(True)
+            return
+        os.replace(path + ".part", path)
+        self.state.setText(translate("Fluid", "Checking the download..."))
+        QtWidgets.QApplication.processEvents()
+        why = FluidOpenFoam.checkInstaller(path)
+        if why:
+            self.state.setText(why)
+            self.startButton.setEnabled(True)
+            return
+        self.log.appendPlainText(translate("Fluid", "Size and sha256 sum match: {}").format(path))
+        self.runInstaller(path)
+
+    def runInstaller(self, path):
+        self.log.show()
+        # detached: the installer is the user's, and closing this dialog or
+        # the program leaves it open; a timer sees when it closes
+        program, args = FluidOpenFoam.installerCommand(path)
+        self.log.appendPlainText(translate("Fluid", "Starting OpenCFD's installer."))
+        started, pid = QtCore.QProcess.startDetached(program, args)
+        if not started:
+            self.state.setText(
+                translate(
+                    "Fluid",
+                    "Windows did not let this program start the installer. It is kept "
+                    "in\n{}\nOpen it from there, step through it, then press Look Again.",
+                ).format(path)
+            )
+            self.lookButton.show()
+            self.startButton.setText(translate("Fluid", "Start the Installer Again"))
+            self.startButton.setEnabled(True)
+            return
+        self.startButton.setEnabled(False)
+        self.lookButton.hide()
+        self.state.setText(
+            translate(
+                "Fluid",
+                "OpenCFD's installer is open in a window of its own: step through its "
+                "pages there. When it closes, this program looks for OpenFOAM.",
+            )
+        )
+        self.installer = QtCore.QTimer(self)
+        self.installer.timeout.connect(lambda: self.watchInstaller(pid))
+        self.installer.start(1000)
+
+    def watchInstaller(self, pid):
+        if FluidOpenFoam.processAlive(pid):
+            return
+        self.installer.stop()
+        self.installer = None
+        self.log.appendPlainText(translate("Fluid", "The installer closed."))
+        self.lookAgain()
+
+    def lookAgain(self):
+        FluidApp.refreshBackends()
+        found = [b for b in FluidApp.getBackends() if b["Name"] == "OpenFOAM"]
+        if found and found[0]["Available"]:
+            self.succeeded = True
+            FluidOpenFoam.dropInstaller()
+            self.lookButton.hide()
+            self.startButton.setEnabled(False)
+            self.state.setText(
+                translate("Fluid", "OpenFOAM {} is installed and found.").format(
+                    found[0]["Version"]
+                )
+            )
+            return
+        self.state.setText(
+            translate(
+                "Fluid",
+                "{}\nIf the installer did not finish, press Start the Installer Again; "
+                "the download is kept.",
+            ).format(
+                found[0].get("Reason", "")
+                if found and found[0].get("Reason")
+                else translate("Fluid", "OpenFOAM was not found.")
+            )
+        )
+        self.lookButton.show()
+        self.startButton.setText(translate("Fluid", "Start the Installer Again"))
+        self.startButton.setEnabled(True)
+
+    # Linux: the conda installer's output
 
     def onOutput(self):
         text = bytes(self.process.readAllStandardOutput()).decode("utf-8", "replace")
@@ -2517,6 +2714,19 @@ class DownloadOpenFoam(QtWidgets.QDialog):
             self.process.kill()
             self.process.waitForFinished(3000)
             self.process = None
+        if self.reply is not None:
+            # a cancelled download leaves nothing behind
+            reply, self.reply = self.reply, None
+            reply.finished.disconnect(self.onDownloaded)
+            reply.abort()
+            reply.deleteLater()
+            self.part.close()
+            self.part.remove()
+            self.part = None
+        if self.installer is not None:
+            # the installer runs on: only the watch on it stops
+            self.installer.stop()
+            self.installer = None
         super().reject()
 
 

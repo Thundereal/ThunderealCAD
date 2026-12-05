@@ -7,9 +7,13 @@ package, put in a folder of the workbench's own by micromamba (or a conda or
 mamba already here): our own build of conda-forge's recipe
 (Thundereal/openfoam-feedstock, in the realthunder channel), since
 conda-forge's computes viscous flow wrongly (sec 14.2) and the backend
-refuses it; what it runs on comes from conda-forge."""
+refuses it; what it runs on comes from conda-forge. On Windows it is ESI's
+own build: ESI's installer, fetched, checked and started here, which the
+user steps through; the backend runs it through the MSYS2 bash it ships
+(sec 14.57)."""
 
 import glob
+import hashlib
 import os
 import platform
 import shutil
@@ -21,6 +25,15 @@ translate = App.Qt.translate
 # our build of it and no other: conda-forge's own is numbered below 100
 PACKAGE = "openfoam=2412=*_100"
 CHANNELS = ("realthunder", "conda-forge")
+# ESI's Windows build, cross-compiled with MinGW: v2606 and no other. ESI's
+# link sends on to SourceForge's mirrors; the file is checked against this
+# size and sum before it is started (docs/FluidSimulation.md sec 14.57)
+WINDOWS_VERSION = "v2606"
+WINDOWS_INSTALLER = "https://dl.openfoam.com/source/v2606/OpenFOAM-v2606-windows-mingw.exe"
+WINDOWS_INSTALLER_SIZE = 203083004
+WINDOWS_INSTALLER_SHA256 = "020321d58b42e1d2ad0b616cdde17f92503608edd902388fb8c73e94e9cb1e25"
+# where the download may be sent: these hosts and their own subdomains
+WINDOWS_HOSTS = ("dl.openfoam.com", "sourceforge.net")
 MICROMAMBA = (
     "https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-{}"
 )
@@ -35,13 +48,108 @@ def toolsFolder():
     return os.path.join(App.getUserAppDataDir(), "Fluid", "tools")
 
 
+def installerFile():
+    """Where ESI's installer is kept while it is needed."""
+    return os.path.join(
+        App.getUserAppDataDir(), "Fluid", "downloads", WINDOWS_INSTALLER.rsplit("/", 1)[1]
+    )
+
+
+def hostAllowed(url):
+    """Whether the download may go to that address: https, and one of
+    WINDOWS_HOSTS or a subdomain of one."""
+    from urllib.parse import urlsplit
+
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    host = (parts.hostname or "").lower()
+    return parts.scheme == "https" and any(
+        host == h or host.endswith("." + h) for h in WINDOWS_HOSTS
+    )
+
+
+def clientName():
+    """What the download says it is: the program and its version."""
+    version = App.Version()
+    return "{}/{}.{}".format(App.ConfigGet("ExeName") or "FreeCAD", version[0], version[1])
+
+
+def checkInstaller(path):
+    """Empty when the file at path is the installer our source names, by size
+    and sha256; else why not. A file that is not it is removed."""
+    if not os.path.isfile(path):
+        return translate("Fluid", "The installer is not there: {}").format(path)
+    size = os.path.getsize(path)
+    if size != WINDOWS_INSTALLER_SIZE:
+        os.remove(path)
+        return translate(
+            "Fluid", "The download has the wrong size ({} bytes, not {}); it was removed."
+        ).format(size, WINDOWS_INSTALLER_SIZE)
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    if digest.hexdigest() != WINDOWS_INSTALLER_SHA256:
+        os.remove(path)
+        return translate(
+            "Fluid",
+            "The download's sha256 sum is not the one ESI's {} installer has; "
+            "it was removed and not started.",
+        ).format(WINDOWS_VERSION)
+    return ""
+
+
+def installerCommand(path):
+    """The installer as it is, with no switches: its own pages, as the user."""
+    return path, []
+
+
+def processAlive(pid):
+    """Whether the process numbered pid is still running."""
+    if windows():
+        import ctypes
+
+        kernel = ctypes.windll.kernel32
+        handle = kernel.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return False
+        try:
+            return kernel.WaitForSingleObject(handle, 0) == 0x102  # WAIT_TIMEOUT
+        finally:
+            kernel.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def dropInstaller():
+    """Removes the kept installer and any part of one."""
+    path = installerFile()
+    for each in (path, path + ".part"):
+        if os.path.exists(each):
+            os.remove(each)
+
+
+def windows():
+    """Whether OpenFOAM comes from ESI's Windows installer here."""
+    return platform.system() == "Windows"
+
+
 def supported():
     """Whether the download can be made on this machine; and why not."""
+    if windows():
+        return True, ""
     if platform.system() != "Linux":
         return False, translate(
             "Fluid",
-            "The download is for Linux. On Windows OpenFOAM runs under WSL and on macOS "
-            "in a container, which the workbench does not drive yet.",
+            "The download is for Linux and Windows. On macOS OpenFOAM runs in a "
+            "container, which the workbench does not drive yet.",
         )
     if platform.machine() not in ("x86_64", "AMD64"):
         return False, translate(
@@ -127,6 +235,29 @@ def fixParallel(folder=None):
 
 def explanation():
     """What the download is, for the user to agree to."""
+    if windows():
+        return translate(
+            "Fluid",
+            "OpenFOAM is the solver this study runs on. It is free software under the GNU "
+            "General Public License, made by OpenCFD and others, and is not part of this "
+            "program: it runs as programs of its own.\n\n"
+            "Download and Install will:\n"
+            "1. Download OpenCFD's Windows installer, {name} ({mb} MB), from "
+            "dl.openfoam.com, served by SourceForge's mirrors (sourceforge.net). It is "
+            "OpenCFD's installer, not ours.\n"
+            "2. Check it against the sum this program carries, and only then start it.\n"
+            "3. Open the installer's own pages: step through them and keep the folder it "
+            "suggests. It installs OpenFOAM {version} with the MSYS2 it runs in. With "
+            "administrator rights it also installs Microsoft MPI (MS-MPI), which running "
+            "on several processors needs; without it studies run on one.\n"
+            "4. Look for OpenFOAM when the installer closes.\n\n"
+            "The installer is kept in\n{file}\nuntil OpenFOAM is found, then removed.",
+        ).format(
+            name=WINDOWS_INSTALLER.rsplit("/", 1)[1],
+            mb=round(WINDOWS_INSTALLER_SIZE / 1e6),
+            file=installerFile(),
+            version=WINDOWS_VERSION,
+        )
     return translate(
         "Fluid",
         "OpenFOAM is the solver this study runs on. It is free software under the GNU "

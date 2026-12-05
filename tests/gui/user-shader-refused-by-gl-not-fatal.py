@@ -18,17 +18,27 @@ draws the stock surface. A stock shader's refusal, or any other fatal
 error, still ends the session as before.
 
 The case is g1pro's, whole: a Box, and a MaterialX document assigning a
-hextiledimage-fed open_pbr_surface to it, inserted with ImportGui. On a
-build whose bgfx loader maps texture2DArrayGradARB (a later change) the
-driver accepts the shader and nothing is refused; the test then says so in
-an INFO line and claims only that the session lives and the box is drawn.
+hextiledimage-fed open_pbr_surface to it, inserted with ImportGui. The
+fork's bgfx loader now maps texture2DArrayGradARB to textureGrad, so the
+driver takes this shader: nothing is refused, an INFO line says so, and the
+claims are that nothing is refused and the box shows the hex-tiled image
+-- all four of its colours.
+That needs the MaterialX images off the unit the bulbs' map took
+(mtlx-image-unit-collision, occt's): without it the surface draws nothing
+on GL and the claim fails, "no colour of the image". With a loader that
+does not map the name, the refusal claims below apply.
 
 Claims, on bgfx - OpenGL:
   - the session survives the frames that draw the surface (this step is
     reached; before the change the run ended in bgfx's fatal);
   - when the driver refused the shader: the Report view says "user shader
     compile failed" with the driver's text, once;
-  - the box is drawn, the frames after the refusal with the stock surface:
+  - the driver takes the shader: nothing is refused (before the loader
+    mapped the name: refused, and the claims below);
+  - when the driver took it: the box shows the hex-tiled image, each of
+    its four colours over 2 percent of the view's middle;
+  - when it refused it: the box is drawn, the frames after the refusal
+    with the stock surface:
     over half of the view's middle differs from the background at the same
     height (the background is a top-to-bottom gradient; a surface that
     draws nothing leaves it as it is). A draw in the refusing frame itself
@@ -128,6 +138,31 @@ def face_share(path):
     return 100.0 * drawn / max(1, n)
 
 
+def image_colours(path):
+    """The share of the view's middle in each of the image's four colours
+    (red, green, blue, yellow), in percent, as the lit surface shows them"""
+    img = QtGui.QImage(path)
+    if img.isNull():
+        return {}
+    n = 0
+    seen = {"red": 0, "green": 0, "blue": 0, "yellow": 0}
+    w, h = img.width(), img.height()
+    for y in range(int(h * 0.3), int(h * 0.7), 3):
+        for x in range(int(w * 0.35), int(w * 0.65), 3):
+            c = QtGui.QColor(img.pixel(x, y))
+            r, g, b = c.red(), c.green(), c.blue()
+            n += 1
+            if r > 80 and r > 1.8 * g and r > 1.8 * b:
+                seen["red"] += 1
+            elif g > 80 and g > 1.8 * r and g > 1.8 * b:
+                seen["green"] += 1
+            elif b > 80 and b > 1.8 * r and b > 1.8 * g:
+                seen["blue"] += 1
+            elif r > 80 and g > 80 and r > 1.8 * b and g > 1.8 * b:
+                seen["yellow"] += 1
+    return {k: round(100.0 * v / max(1, n), 1) for k, v in seen.items()}
+
+
 def dump(view, name):
     path = os.path.join(OUT, name + ".png")
     meta = None
@@ -181,13 +216,23 @@ def run():
             check("the refusal is reported once, with the driver's text",
                   refused == 1 and "Failed to compile shader" in said,
                   said[-400:].replace("\n", " / "))
-        else:
-            note("INFO the driver took the shader: nothing was refused here")
+        # The fork's bgfx loader maps the name glsl-optimizer gives an array
+        # sampler's textureGrad, so the driver takes this shader
+        check("the driver takes the shader: nothing is refused", not refused,
+              "%d refusal(s)" % refused)
         shown, backend, device = dump(view, "shown")
-        share = face_share(shown)
-        check("the box is drawn%s" % (", with the stock surface" if refused else ""),
-              share > 50.0, "%.1f%% of the view's middle is drawn on; %s, %s"
-              % (share, backend, device))
+        if refused:
+            share = face_share(shown)
+            check("the box is drawn, with the stock surface",
+                  share > 50.0, "%.1f%% of the view's middle is drawn on; %s, %s"
+                  % (share, backend, device))
+        else:
+            # The driver took it (texture2DArrayGradARB mapped by bgfx's
+            # loader): the hex-tiled image itself, its four colours
+            seen = image_colours(shown)
+            check("the driver took the shader: the box shows the hex-tiled image, "
+                  "its four colours", seen and min(seen.values()) > 2.0,
+                  "%s; %s, %s" % (seen, backend, device))
         FreeCAD.closeDocument(doc.Name)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

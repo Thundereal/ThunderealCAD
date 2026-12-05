@@ -449,6 +449,13 @@ fc_add_gui_test(GuiPickThroughSecondView_tests_run
                 pick-through-second-view.py
                 --timeout 500)
 
+# Found 2026-12-05: every open and close of a document kept about 16 MiB --
+# a closed view's scene root was never destroyed, held by its own render
+# cache manager (the pick-through scene root and the paths it keeps).
+fc_add_gui_test(GuiClosedViewLetsGoOfItsRoot_tests_run
+                close-frees-view-root.py
+                --timeout 400)
+
 # The user, 2026-12-03: "Yes datum point through solid". A datum point of
 # PartDesign inside its body's solid is seen through it and picked through
 # its face, hidden or in a hidden body it is neither; a datum line, plane or

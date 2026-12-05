@@ -8224,6 +8224,106 @@ TEST_F(TransactionLogTest, destroyedObjectsLeaveNothingHeld)
     EXPECT_EQ(doc()->getObjects().size(), 1u);
 }
 
+/// A dynamic property removed is destroyed -- an undo makes a new one, of
+/// another id -- so what the log holds of it is dead weight from the
+/// removal on. It was kept for the life of the file's log, and the row a
+/// commit writes of the removal put it back (the before value, held under
+/// the dead id). 100 rounds of a property added, set and removed in steps
+/// the undo stack keeps, then 100 of one added and set in a step and
+/// removed with undo off: neither count may grow past what it was after the
+/// first rounds.
+TEST_F(TransactionLogTest, removedDynamicPropertiesLeaveNothingHeld)
+{
+    doc()->openTransaction("create");
+    auto host = make("Host");
+    doc()->commitTransaction();
+
+    auto kept = [&](int i) {
+        doc()->openTransaction("add");
+        auto prop = host->addDynamicProperty("App::PropertyInteger", "Dyn");
+        ASSERT_TRUE(prop);
+        static_cast<App::PropertyInteger*>(prop)->setValue(i);
+        doc()->commitTransaction();
+        doc()->openTransaction("remove");
+        ASSERT_TRUE(host->removeDynamicProperty("Dyn"));
+        doc()->commitTransaction();
+    };
+    auto unrecorded = [&](int i) {
+        doc()->openTransaction("add");
+        auto prop = host->addDynamicProperty("App::PropertyInteger", "Off");
+        ASSERT_TRUE(prop);
+        static_cast<App::PropertyInteger*>(prop)->setValue(i);
+        doc()->commitTransaction();
+        doc()->setUndoMode(0);
+        ASSERT_TRUE(host->removeDynamicProperty("Off"));
+        doc()->setUndoMode(1);
+    };
+    for (int i = 0; i < 10; ++i) {
+        kept(i);
+        unrecorded(i);
+    }
+    ASSERT_GT(doc()->snapshotToLog(), 0);
+    const size_t held = log().heldCount();
+    const size_t recorded = log().recordedCount();
+
+    for (int i = 10; i < 110; ++i)
+        kept(i);
+    ASSERT_GT(doc()->snapshotToLog(), 0);
+    EXPECT_LE(log().heldCount(), held) << "undo on; after the first rounds: " << held;
+    EXPECT_LE(log().recordedCount(), recorded) << "undo on; after the first rounds: " << recorded;
+
+    for (int i = 110; i < 210; ++i)
+        unrecorded(i);
+    ASSERT_GT(doc()->snapshotToLog(), 0);
+    EXPECT_LE(log().heldCount(), held) << "undo off; after the first rounds: " << held;
+    EXPECT_LE(log().recordedCount(), recorded) << "undo off; after the first rounds: " << recorded;
+}
+
+/// The guard of removedDynamicPropertiesLeaveNothingHeld: a dynamic
+/// property whose removal is undone comes back -- a new property of the
+/// same name -- with its value, which the next composed snapshot (verify
+/// on) carries and restores.
+TEST_F(TransactionLogTest, anUndoneDynamicPropertyRemovalComesBackWithItsValue)
+{
+    doc()->SplitXML.setValue(false);
+    doc()->openTransaction("create");
+    auto host = make("Host");
+    auto prop = host->addDynamicProperty("App::PropertyInteger", "Dyn");
+    ASSERT_TRUE(prop);
+    static_cast<App::PropertyInteger*>(prop)->setValue(4242);
+    doc()->commitTransaction();
+    ASSERT_GT(doc()->snapshotToLog(), 0);
+
+    doc()->openTransaction("remove");
+    ASSERT_TRUE(host->removeDynamicProperty("Dyn"));
+    doc()->commitTransaction();
+    ASSERT_TRUE(doc()->undo());
+    auto back = dynamic_cast<App::PropertyInteger*>(host->getDynamicPropertyByName("Dyn"));
+    ASSERT_TRUE(back);
+    EXPECT_EQ(back->getValue(), 4242);
+
+    const bool verify = App::DocumentParams::getTransactionLogVerify();
+    App::DocumentParams::setTransactionLogVerify(true);
+    const int64_t v = doc()->snapshotToLog();
+    App::DocumentParams::setTransactionLogVerify(verify);
+    ASSERT_GT(v, 0);
+    auto manifest = log().store().manifest(v);
+    ASSERT_FALSE(manifest.empty());
+    App::CapturedValue composed;
+    ASSERT_TRUE(log().readValue(manifest[0].hash, composed));
+    EXPECT_NE(composed.fragment.find("4242"), std::string::npos);
+
+    doc()->openTransaction("edit");
+    back->setValue(1);
+    doc()->commitTransaction();
+    ASSERT_TRUE(doc()->restoreVersion(v));
+    auto restored = static_cast<App::FeatureTest*>(doc()->getObject("Host"));
+    ASSERT_TRUE(restored);
+    auto again = dynamic_cast<App::PropertyInteger*>(restored->getDynamicPropertyByName("Dyn"));
+    ASSERT_TRUE(again);
+    EXPECT_EQ(again->getValue(), 4242);
+}
+
 #ifdef _WIN32
 # include <windows.h>
 

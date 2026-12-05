@@ -15,6 +15,8 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <string>
@@ -1527,9 +1529,31 @@ std::string patternDoc(const std::string &chain, const std::string &input,
 
 struct Compiled
 {
-    bool ok = false;
+    bool ran = false;  ///< shaderc itself started: its log is its own
+    bool ok = false;   ///< ran, and compiled
     std::string log;
 };
+
+/// One command line for std::system, each argument quoted once. cmd.exe
+/// (std::system on Windows) takes the whole line inside one more pair of
+/// quotes, or it strips the first and last of them; /bin/sh (std::system
+/// everywhere else) reads such a line as one word, a command named by all of
+/// it -- which until this helper made every compile here fail on POSIX
+/// before shaderc ran (the mini, 2026-12-06).
+std::string commandLine(const std::vector<std::string> &args, const std::string &log)
+{
+    std::string line;
+    for (const std::string &a : args) {
+        if (!line.empty())
+            line += ' ';
+        line += '"' + a + '"';
+    }
+    line += " > \"" + log + "\" 2>&1";
+#ifdef _WIN32
+    line = '"' + line + '"';
+#endif
+    return line;
+}
 
 /// The generated function spliced the way the engine splices it
 /// (BGFXRenderer's MaterialX variant: after the mesh stage, or after the
@@ -1559,38 +1583,73 @@ Compiled compile(const std::string &generated, const std::string &platform,
           << generated;
     }
     const std::string inc = std::string(FC_TEST_RENDERER_RESOURCES) + "bgfx/assets/shaders/src";
-    const std::string cmd = "\"\"" + std::string(FC_TEST_SHADERC) + "\" -f \"" + sc.string()
-        + "\" -o \"" + bin.string() + "\" --type f --platform " + platform + " -p " + profile
-        + " -i \"" + inc + "\" --varyingdef \"" + inc + "/varying.def.sc\" > \"" + log.string()
-        + "\" 2>&1\"";
+    const std::string exe = FC_TEST_SHADERC;
     Compiled out;
-    out.ok = std::system(cmd.c_str()) == 0;
+    fs::remove(log, ec);
+    if (!fs::exists(exe, ec)) {
+        out.log = "no shaderc at " + exe;
+        return out;
+    }
+    const std::string cmd = commandLine({exe, "-f", sc.string(), "-o", bin.string(), "--type",
+                                         "f", "--platform", platform, "-p", profile, "-i", inc,
+                                         "--varyingdef", inc + "/varying.def.sc"},
+                                        log.string());
+    const int status = std::system(cmd.c_str());
     std::ifstream in(log, std::ios::binary);
     std::ostringstream buf;
     buf << in.rdbuf();
     out.log = buf.str();
+    // What the shell says when it could not start the program, by the
+    // codes it uses for that (sh: 126 not executable, 127 not found;
+    // cmd.exe: 9009) and its words: shaderc did not run, so the log is the
+    // shell's and nothing was compiled or refused.
+#ifdef _WIN32
+    const int code = status;
+    const bool notStarted = code == 9009
+        || out.log.find("is not recognized as an internal or external command")
+            != std::string::npos;
+#else
+    const int code = (status != -1 && (status & 0x7f) == 0) ? ((status >> 8) & 0xff) : -1;
+    const bool notStarted = status == -1 || code == 126 || code == 127;
+#endif
+    out.ran = !notStarted;
+    out.ok = out.ran && code == 0;
+    if (!out.ran)
+        out.log = "shaderc did not run (" + cmd + "): " + out.log;
     return out;
 }
 
-/// Whether this box's shaderc compiles HLSL at all: it needs Direct3D's
-/// compiler, which is Windows' own (d3d4linux and Wine can stand in on
-/// Linux; macOS has none).
+/// Whether this box's shaderc compiles HLSL at all, by what it says of a
+/// trivial s_5_0 compile: it needs Direct3D's compiler, which is Windows'
+/// own (d3d4linux and Wine can stand in on Linux; macOS has none). Only
+/// shaderc saying so is a reason to leave Direct3D out; a shaderc that did
+/// not run, or a trivial document it refused for anything else, is a
+/// failure of the test, not a reason to skip or to try Direct3D.
 bool hlslHere(std::string &why)
 {
     auto probe = Render::MaterialX::generate(
         openPbrDoc("    <input name=\"base_color\" type=\"color3\" value=\"0.5, 0.5, 0.5\" />\n"));
     if (!probe.valid) {
-        why = probe.error;
+        ADD_FAILURE() << "the probe document does not generate: " << probe.error;
         return false;
     }
     Compiled c = compile(probe.source, "windows", "s_5_0", "probe");
+    if (!c.ran) {
+        ADD_FAILURE() << c.log;
+        return false;
+    }
+    if (c.ok)
+        return true;
     if (c.log.find("not supported on this platform") != std::string::npos
         || c.log.find("Unable to find D3DCompiler") != std::string::npos
         || c.log.find("Unable to load D3DCompiler") != std::string::npos) {
         why = "shaderc here compiles no HLSL (it needs Direct3D's compiler): " + c.log;
         return false;
     }
-    return true;
+    ADD_FAILURE() << "shaderc refused the trivial probe for Direct3D (s_5_0), for no reason "
+                     "that says it has no HLSL here:\n"
+                  << c.log;
+    return false;
 }
 
 struct Case
@@ -1605,28 +1664,37 @@ void compilesEverywhere(const std::vector<Case> &cases)
 {
     std::string why;
     const bool hlsl = hlslHere(why);
-    static const char *const gl[][2] = {
-        {"linux", "140"}, {"linux", "spirv"}, {"android", "300_es"}};
+    if (::testing::Test::HasFailure())
+        return;
+    // the GL family, and Metal (macOS's backend: shaderc compiles it on
+    // every host, through SPIR-V)
+    static const char *const profiles[][2] = {
+        {"linux", "140"}, {"linux", "spirv"}, {"android", "300_es"}, {"osx", "metal"}};
+    std::map<std::string, std::pair<int, int>> tally;  // profile: compiled, tried
+    auto tryOne = [&](const std::string &source, const Case &c, const char *splice,
+                      const char *platform, const char *profile, const std::string &label) {
+        Compiled r = compile(source, platform, profile, c.name, splice);
+        ++tally[label].second;
+        if (r.ok)
+            ++tally[label].first;
+        EXPECT_TRUE(r.ok) << c.name << " in " << splice << " for " << label << ":\n" << r.log;
+    };
     for (const Case &c : cases) {
         auto out = Render::MaterialX::generate(c.xml, c.path, c.surface);
         ASSERT_TRUE(out.valid) << c.name << ": " << out.error;
         // the mesh stage, and the glass body stage a surface claimed as
         // glass wears
         for (const char *splice : {"fc_mesh_fs.sh", "fc_glass_fs.sh"}) {
-            for (const auto &p : gl) {
-                Compiled r = compile(out.source, p[0], p[1], c.name, splice);
-                EXPECT_TRUE(r.ok) << c.name << " in " << splice << " for " << p[1] << ":\n"
-                                  << r.log;
-            }
-            if (hlsl) {
-                Compiled r = compile(out.source, "windows", "s_5_0", c.name, splice);
-                EXPECT_TRUE(r.ok) << c.name << " in " << splice << " for Direct3D (s_5_0):\n"
-                                  << r.log;
-            }
+            for (const auto &p : profiles)
+                tryOne(out.source, c, splice, p[0], p[1], p[1]);
+            if (hlsl)
+                tryOne(out.source, c, splice, "windows", "s_5_0", "Direct3D (s_5_0)");
         }
     }
+    for (const auto &[label, n] : tally)
+        std::cout << "[ compiled ] " << label << ": " << n.first << " of " << n.second << '\n';
     if (!hlsl)
-        GTEST_SKIP() << "the GL profiles compiled; Direct3D's not tried: " << why;
+        GTEST_SKIP() << "the other profiles compiled; Direct3D's not tried: " << why;
 }
 
 }  // namespace

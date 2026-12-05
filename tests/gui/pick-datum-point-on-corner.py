@@ -27,13 +27,17 @@ UseNewRayPick off -- the single pick gathering the ray's whole sorted list,
 as the browser's does -- and with it on (the default), the pick merging hit
 by hit.
 
-NOT covered: a datum line through the corner still depends on the scene's
-order. Made before the box, it gives the box's edge there, before this change
-and after it, in both pick modes (never the line itself); made after the box,
-the vertex. That is an open item (fcad-fb notes 2026-12-05, "a datum line
-through a corner"), not a claim here: the test prints what those two picks
-took on an INFO line marked "order dependence, open", so the log shows the
-day it changes.
+A datum line through the corner, made before the box, gave the edge after
+that too, in both modes: the choice among the hits (postProcessPickedList)
+ended its search at the line -- another object after the first hit, the
+edge -- before the vertex behind it at the very same depth. A datum's line
+or point mark no longer ends that search either. Where a datum line lies
+elsewhere it keeps what it had, claimed here in both creation orders: a line
+crossing the box's edge mid-span a millimetre behind it leaves the edge; a
+line in front of a face is the line; and a line in front of the edge near
+the corner, ten pixels up it, outside the vertex's pick radius, is the line
+(within the radius a datum line gives way to the vertex, which
+GuiPickVertexOverDatum claims).
 
 Claims, by the user's steps -- the pointer moved and clicked through the
 window (QTest), preselection read before the click, selection after; the
@@ -41,11 +45,16 @@ pointer one pixel up the edge from the vertex; UseNewRayPick off:
   - a datum point on the corner, made before the box (the datum first in the
     scene): the vertex, both;
   - the same, made after the box (the box first): the vertex, both;
-  - a datum line across the view through the corner, made after the box:
-    the vertex, both;
-and with UseNewRayPick on, the datum point made first: the vertex, both.
-In every case the scene holds the two in the order made, and the edge's
-point under the pointer is within 0.447 of the vertex.
+  - a datum line across the view through the corner, made before the box and
+    after it: the vertex, both;
+and with UseNewRayPick on, the datum point and the datum line made first:
+the vertex, both. In every case the scene holds the two in the order made,
+and the edge's point under the pointer is within 0.447 of the vertex.
+And, made before the box and after it, the pointer on the line:
+  - a datum line crossing the edge mid-span behind it: the edge, both;
+  - a datum line in front of a face: the line, both;
+  - a datum line in front of the edge near the corner, the pointer more than
+    one and a half pick radii from the vertex (claimed): the line, both.
 """
 import math
 import os
@@ -54,6 +63,7 @@ import traceback
 
 import FreeCAD
 import FreeCADGui
+import Part
 from PySide import QtCore, QtWidgets
 
 try:
@@ -68,8 +78,6 @@ VIEW = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/View")
 V = FreeCAD.Vector
 S = {}
 MM_PER_PX = 0.2
-OPEN_LINE = ("order dependence, open: a datum line through a corner "
-             "(fcad-fb notes 2026-12-05), not covered by the datum mark fix")
 
 
 def note(msg):
@@ -171,18 +179,50 @@ def make_box():
     return box
 
 
-def make_datum(kind, corner):
+def make_datum(kind, corner, name=None):
     if kind == "point":
-        datum = doc().addObject("Part::DatumPoint", "Corner")
+        datum = doc().addObject("Part::DatumPoint", name or "Corner")
         datum.Placement.Base = corner
     else:
         # across the view: Part's datum line runs along its x, which the
         # camera's orientation turns to the screen's right
-        datum = doc().addObject("Part::DatumLine", "CornerLine")
+        datum = doc().addObject("Part::DatumLine", name or "CornerLine")
         datum.Placement = FreeCAD.Placement(corner, view().getCameraOrientation())
     doc().recompute()
     pump(20)
     return datum
+
+
+def centre_on(point):
+    """The camera centred on the point, MM_PER_PX millimetres a pixel."""
+    cam = view().getCameraNode()
+    direction = view().getViewDirection()
+    position = point - direction * 500.0
+    cam.position.setValue(position.x, position.y, position.z)
+    cam.focalDistance.setValue(500.0)
+    cam.height.setValue(MM_PER_PX * view().getSize()[1])
+    pump(60)
+    return cam, direction
+
+
+def new_doc(new_ray_pick):
+    VIEW.SetBool("UseNewRayPick", new_ray_pick)
+    S["doc"] = "PickCornerDatum%d" % len(S["docs"])
+    FreeCAD.newDocument(S["doc"])
+    S["docs"].append(S["doc"])
+    pump(30)
+    view().setCameraType("Orthographic")
+    view().viewIsometric()
+    pump(30)
+
+
+def element_name(shape, kind, point):
+    """The box's face or edge through the point, by its name."""
+    items = shape.Faces if kind == "Face" else shape.Edges
+    for i, item in enumerate(items):
+        if item.distToShape(Part.Vertex(point))[0] < 1e-7:
+            return "%s%d" % (kind, i + 1)
+    raise RuntimeError("no %s at %s" % (kind, point))
 
 
 def vertex_name(shape, point):
@@ -204,15 +244,7 @@ def scene_order(names):
 
 
 def case(kind, datum_first, new_ray_pick=False):
-    VIEW.SetBool("UseNewRayPick", new_ray_pick)
-    n = len(S["docs"])
-    S["doc"] = "PickCornerDatum%d" % n
-    FreeCAD.newDocument(S["doc"])
-    S["docs"].append(S["doc"])
-    pump(30)
-    view().setCameraType("Orthographic")
-    view().viewIsometric()
-    pump(30)
+    new_doc(new_ray_pick)
     corner, near = choose_corner()
     if datum_first:
         datum = make_datum(kind, corner)
@@ -223,14 +255,7 @@ def case(kind, datum_first, new_ray_pick=False):
     view().viewIsometric()
     view().fitAll()
     pump(30)
-    # centred on the corner, MM_PER_PX millimetres a pixel
-    cam = view().getCameraNode()
-    direction = view().getViewDirection()
-    position = corner - direction * 500.0
-    cam.position.setValue(position.x, position.y, position.z)
-    cam.focalDistance.setValue(500.0)
-    cam.height.setValue(MM_PER_PX * view().getSize()[1])
-    pump(60)
+    cam, direction = centre_on(corner)
     vertex = vertex_name(box.Shape, corner)
     # one pixel from the vertex's up the edge towards the camera
     x0, y0 = view().getPointOnViewport(corner)
@@ -265,13 +290,97 @@ def case(kind, datum_first, new_ray_pick=False):
     FreeCADGui.Selection.clearSelection()
     pump(10)
     detail = "pre %s, sel %s" % (pre, sel)
-    if kind == "line" and datum_first:
-        note("INFO %s: picked %s (the vertex: %s) -- %s"
-             % (name, detail, "yes" if is_vertex(pre, vertex) and len(sel) == 1
-                and is_vertex(sel[0], vertex) else "no", OPEN_LINE))
-        return
     check(name + ": the vertex is preselected", is_vertex(pre, vertex), detail)
     check(name + ": the click selects the vertex", len(sel) == 1 and is_vertex(sel[0], vertex), detail)
+
+
+def is_box_element(text, element):
+    return ".Box." in ("." + text) and text.endswith("." + element)
+
+
+def is_object(text, name):
+    return text.split(".")[0] == name
+
+
+def line_case(where, datum_first):
+    """A datum line elsewhere than on the vertex, which a datum line after
+    the first hit no longer hides from the pick and must not take from it
+    either: crossing the box's edge mid-span a hair behind it (the edge),
+    in front of a face (the line), in front of the edge near the corner but
+    outside the vertex's pick radius (the line)."""
+    new_doc(False)
+    corner, near = choose_corner()
+    direction = view().getViewDirection()
+    unit = near - corner
+    unit.normalize()
+    sine = unit.cross(direction).Length / direction.Length
+    if where == "mid-edge":
+        target = corner + unit * 50.0
+        base = target + direction * 1.0  # behind the edge
+        centre = target
+    elif where == "face":
+        target = V(corner.x, 50.0, 50.0)
+        base = target - direction * 5.0  # in front of the face
+        centre = target
+    else:
+        # ten pixels up the edge, in front of it
+        target = corner + unit * (10 * MM_PER_PX / sine)
+        base = target - direction * 5.0
+        centre = corner
+    names = {"mid-edge": "EdgeLine", "face": "FaceLine", "near-corner": "NearLine"}
+    if datum_first:
+        datum = make_datum("line", base, names[where])
+        box = make_box()
+    else:
+        box = make_box()
+        datum = make_datum("line", base, names[where])
+    view().viewIsometric()
+    view().fitAll()
+    pump(30)
+    centre_on(centre)
+    x0, y0 = view().getPointOnViewport(target)
+    x, y = round(x0), round(y0)
+    vx, vy = view().getPointOnViewport(corner)
+    order = scene_order(["Body", datum.Name])
+    first = "the datum" if datum_first else "the box"
+    if where == "mid-edge":
+        name = "a datum line crossing the edge mid-span behind it, %s made first" % first
+        expect = element_name(box.Shape, "Edge", target)
+        want = "the edge %s" % expect
+    elif where == "face":
+        name = "a datum line in front of a face, %s made first" % first
+        expect = None
+        want = "the line (in front of %s)" % element_name(box.Shape, "Face", target)
+    else:
+        name = "a datum line in front of the edge near the corner, %s made first" % first
+        expect = None
+        want = "the line"
+    note("INFO %s: target %s, pointer (%d, %d), the vertex at (%.1f, %.1f), scene order %s"
+         % (name, target, x, y, vx, vy, order))
+    check(name + ": the scene holds them in the order made",
+          order[datum.Name] >= 0 and order["Body"] >= 0
+          and (order[datum.Name] < order["Body"]) == datum_first, order)
+    if where == "near-corner":
+        radius = VIEW.GetFloat("PickRadius", 5.0)
+        check(name + ": the pointer is outside the vertex's pick radius",
+              math.hypot(x - vx, y - vy) > 1.5 * radius, "%.1f px" % math.hypot(x - vx, y - vy))
+    FreeCADGui.Selection.clearSelection()
+    pump(10)
+    move(x, y)
+    pre = preselection()
+    click(x, y)
+    sel = selection()
+    FreeCADGui.Selection.clearSelection()
+    pump(10)
+    detail = "pre %s, sel %s" % (pre, sel)
+    if expect:
+        ok_pre = is_box_element(pre, expect)
+        ok_sel = len(sel) == 1 and is_box_element(sel[0], expect)
+    else:
+        ok_pre = is_object(pre, datum.Name)
+        ok_sel = len(sel) == 1 and is_object(sel[0], datum.Name)
+    check(name + ": %s is preselected" % want, ok_pre, detail)
+    check(name + ": the click selects %s" % want, ok_sel, detail)
 
 
 def start():
@@ -309,6 +418,30 @@ def line_datum_first_new_ray_pick():
     case("line", True, new_ray_pick=True)
 
 
+def line_mid_edge_datum_first():
+    line_case("mid-edge", True)
+
+
+def line_mid_edge_box_first():
+    line_case("mid-edge", False)
+
+
+def line_face_datum_first():
+    line_case("face", True)
+
+
+def line_face_box_first():
+    line_case("face", False)
+
+
+def line_near_corner_datum_first():
+    line_case("near-corner", True)
+
+
+def line_near_corner_box_first():
+    line_case("near-corner", False)
+
+
 def finish():
     VIEW.RemBool("UseNewRayPick")
     for name in list(FreeCAD.listDocuments()):
@@ -318,7 +451,10 @@ def finish():
 
 
 STEPS = [start, point_datum_first, point_box_first, line_datum_first, line_box_first,
-         point_datum_first_new_ray_pick, line_datum_first_new_ray_pick]
+         point_datum_first_new_ray_pick, line_datum_first_new_ray_pick,
+         line_mid_edge_datum_first, line_mid_edge_box_first,
+         line_face_datum_first, line_face_box_first,
+         line_near_corner_datum_first, line_near_corner_box_first]
 
 
 def advance():

@@ -36,6 +36,14 @@
 class TopoDS_Edge;
 
 namespace TechDraw {
+
+/// A cosmetic element's own Python object, made invalid as the element `self`
+/// goes: a script that kept it gets ReferenceError instead of reading freed
+/// memory (the object holds a raw pointer to the element). Only if it is
+/// `self`'s: a copy of an element by value (TaskCenterLine's orig_cl) holds
+/// the same object, and its end must leave the element's alone. Released
+/// here, under the interpreter's lock
+TechDrawExport void releasePythonTwin(Py::Object& twin, const void* self);
 class DrawViewPart;
 
 

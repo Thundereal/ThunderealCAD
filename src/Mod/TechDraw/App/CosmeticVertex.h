@@ -45,7 +45,7 @@ public:
     CosmeticVertex();
     CosmeticVertex(const CosmeticVertex* cv);
     CosmeticVertex(const Base::Vector3d& loc);
-    ~CosmeticVertex() override = default;
+    ~CosmeticVertex() override;
 
     void move(const Base::Vector3d& newPos);
     void moveRelative(const Base::Vector3d& movement);

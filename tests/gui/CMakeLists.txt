@@ -3145,6 +3145,40 @@ fc_add_gui_test(GuiFemWorkbench_tests_run
                 fem-workbench-suite.py
                 --timeout 600)
 
+# The GUI-only unit test modules (FreeCAD.__unit_test__ in a GUI start; the
+# console run, FreeCADCmd -t, never sees them), one test per module through
+# unit-module-suite.py: GT_UT_WB the workbench it activates (empty: none),
+# GT_UT_MOD the module it loads. Written out one by one, not through a
+# function: the Windows runner reads these calls from this file. The
+# modules left out, and why, are in the script's docstring.
+fc_add_gui_test(GuiUnitPart_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitPart_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=PartWorkbench" "GT_UT_MOD=TestPartGui")
+fc_add_gui_test(GuiUnitDraft_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitDraft_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=DraftWorkbench" "GT_UT_MOD=TestDraftGui")
+fc_add_gui_test(GuiUnitTechDraw_tests_run unit-module-suite.py --timeout 600)
+set_property(TEST GuiUnitTechDraw_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=TechDrawWorkbench" "GT_UT_MOD=TestTechDrawGui")
+fc_add_gui_test(GuiUnitArch_tests_run unit-module-suite.py --timeout 600)
+set_property(TEST GuiUnitArch_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=BIMWorkbench" "GT_UT_MOD=TestArchGui")
+fc_add_gui_test(GuiUnitCAM_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitCAM_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=CAMWorkbench" "GT_UT_MOD=TestCAMGui")
+fc_add_gui_test(GuiUnitOpenSCAD_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitOpenSCAD_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=OpenSCADWorkbench" "GT_UT_MOD=TestOpenSCADGui")
+fc_add_gui_test(GuiUnitWeb_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitWeb_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=WebWorkbench" "GT_UT_MOD=TestWebGui")
+fc_add_gui_test(GuiUnitSandbox_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitSandbox_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=" "GT_UT_MOD=SandboxGui")
+fc_add_gui_test(GuiUnitMenu_tests_run unit-module-suite.py --timeout 300)
+set_property(TEST GuiUnitMenu_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=TestWorkbench" "GT_UT_MOD=Menu")
+
 # The animation timeline driven as a user drives it (docs/Animation.md 3.9,
 # 6): scrub, drag and delete keys, the key menu, Play / Pause / Stop, the
 # property editor's marks and I key, Record of a property and of a view's,

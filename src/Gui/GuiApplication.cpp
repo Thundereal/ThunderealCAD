@@ -114,6 +114,11 @@ namespace {
 /// action's changed() to the button goes: a connection of our own from an
 /// action's changed() to a tool button that shows it takes another context
 /// object (OverlayTabWidget::createTitleButton's).
+/// For workbench and addon authors, in C++ or Python: a slot on a tool button
+/// (or a lambda with the button as its context) connected to the changed()
+/// of the button's own default action is dropped at that action's next
+/// change -- connect it to another object (a QObject made as the button's
+/// child will do), or to the action's toggled() or triggered() instead.
 /// On a Qt that carries the fix this is a disconnect and a connect per change.
 /// Remove when the env's Qt carries the fix.
 void keepOneDefaultActionConnection(QObject *receiver, QEvent *event)

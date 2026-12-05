@@ -2044,6 +2044,14 @@ View3DInventorViewer::~View3DInventorViewer()
     // that it prevents all children from being deleted. To reduce this
     // likelihood we explicitly remove all child nodes now.
     coinRemoveAllChildren(this->pcViewProviderRoot);
+    // The selection root keeps paths that start at it -- its highlight, and
+    // its render cache manager's -- and so hold it: without this the root,
+    // the manager and every cache it built for the document stayed for good
+    // (about 16 MiB an open of the scanner model, 2026-12-05). Nothing has
+    // rendered or picked through the root since setSceneGraph(nullptr) above,
+    // and nothing runs between this and the unref.
+    if (this->selectionRoot)
+        this->selectionRoot->releaseScene();
     this->pcViewProviderRoot->unref();
     this->pcViewProviderRoot = nullptr;
     this->nonObjectGroup->unref();

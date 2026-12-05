@@ -1125,6 +1125,9 @@ public:
         // that is already being destroyed.
         if (root) {
             root->setExternalRenderer(nullptr);
+            // the root holds itself through the paths it keeps
+            // (View3DInventorViewer's destructor says the same)
+            root->releaseScene();
             root->unref();
         }
         if (camera)

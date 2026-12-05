@@ -511,6 +511,13 @@ SoFCRenderCacheManager *SoFCUnifiedSelection::getRenderManager()
     return nullptr;
 }
 
+void SoFCUnifiedSelection::releaseScene()
+{
+    pimpl->currentHighlight->truncate(0);
+    pimpl->detailPath->truncate(0);
+    pimpl->manager.releaseScene();
+}
+
 void SoFCUnifiedSelection::setViewObject(App::PropertyContainer *view)
 {
     pimpl->viewobject = view;

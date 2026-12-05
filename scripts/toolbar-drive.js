@@ -162,7 +162,22 @@ const HELPERS = () => {
     catch (e) {
       out.firstBarsMs = null;
     }
-    await sleep(4000);   // icons, and the stream's first coalesced ticks
+    await sleep(4000);   // the stream's first coalesced ticks
+    // The icons, waited for and not slept for: each is fetched by name after
+    // its bar arrives, and a button shows a blank (.fc-tb-blank) until its
+    // icon is in or has failed (then its text). On a slow page 4 s were not
+    // enough for the last bars (49 of 66 under SwiftShader, 2026-12-05).
+    const tIcons = Date.now();
+    try {
+      await page.waitForFunction(
+          () => document.querySelectorAll('.fc-tb-btn').length > 0
+             && document.querySelectorAll('.fc-tb-btn .fc-tb-blank').length === 0,
+          {timeout: settleMs});
+      out.iconsMs = Date.now() - tIcons;
+    }
+    catch (e) {
+      out.iconsMs = null;   // some never came: the count below says how many
+    }
     phase('settled');
     await waitAck('settled');
     out.bars1 = await page.evaluate(() => window.__fcBars());

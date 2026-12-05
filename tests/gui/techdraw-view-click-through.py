@@ -8,10 +8,15 @@ pickable". A view took a click anywhere inside its frame: Qt picks an item
 by its shape, and a view's was its whole bounding rectangle.
 
 A part view at 1:1 of two 20 mm boxes 40 mm apart: its frame spans both,
-the gap between them is empty. Claims:
-  - a click in the gap selects nothing;
-  - a click on the frame's top line, over the gap, selects the view;
-  - a click on the view's label selects the view;
+the gap between them is empty. Claims, with the frames off as a new page
+has them (5bb09a4fe1) and again with them on:
+  - a click in the gap selects nothing -- read 8 mm off the view's middle:
+    at the middle itself, frames off, a part view still takes the click
+    within the 4x4-unit box about its origin, which an INFO line names
+    (open, not yet a claim);
+  - frames off, a click where the frame's top line and the label would be
+    selects nothing; frames on, a click on the frame's top line, over the
+    gap, selects the view, and so does one on the view's label;
   - a click on an edge selects that edge, as before;
   - entry 148 (the reporter, 16:38 and 16:47: edges and faces that light
     on hover and select nothing): with a diagonal dimension across the
@@ -145,17 +150,42 @@ def clicks():
     page_view().grab().save(os.path.join(OUT, "view.png"))
     # the two boxes are 40 mm wide each side of the gap's middle, 20 high:
     # x from -40 to 40 about the view's place, the gap from -20 to 20
-    gap = click_mm(VIEW_X, VIEW_Y)
-    check("a click in the gap between the boxes selects nothing", gap == [], gap)
+    # Frames off, as a new page has them since "TD: Show Frames off on a new
+    # page" (5bb09a4fe1): the frame's line and the label are not drawn, and
+    # a click where they would be goes through like one in the gap.
+    page_gui = FreeCADGui.getDocument(DOC).getObject("Page")
+    check("a new page has its frames off", not page_gui.ShowFrames, page_gui.ShowFrames)
+    # The gap read 8 mm off the view's middle: at the middle itself a part
+    # view with its frame hidden still takes the click (below, not a claim)
+    gap = click_mm(VIEW_X + 8.0, VIEW_Y)
+    check("frames off: a click in the gap between the boxes selects nothing", gap == [], gap)
+    centre = click_mm(VIEW_X, VIEW_Y)
+    note("INFO frames off, a click at the view's very centre picked %s -- open: a part view "
+         "with its frame hidden takes a click within its 4x4-unit origin box" % (centre,))
+    line = [click_mm(VIEW_X + 8.0, VIEW_Y + dy) for dy in (10.2, 10.0, 10.5, 11.0)]
+    check("frames off: a click where the frame's top line would be selects nothing",
+          all(c == [] for c in line), line)
+    label = [click_mm(VIEW_X, VIEW_Y - dy) for dy in (13.0, 12.0, 14.0, 15.0)]
+    check("frames off: a click where the view's label would be selects nothing",
+          all(c == [] for c in label), label)
+    # The same three with the frames shown, which the rest of this script
+    # assumes until it hides them again
+    page_gui.ShowFrames = True
+    for view in FreeCAD.getDocument(DOC).getObject("Page").Views:
+        if hasattr(view, "requestPaint"):
+            view.requestPaint()
+    QtWidgets.QApplication.processEvents()
+    gap = click_mm(VIEW_X + 8.0, VIEW_Y)
+    check("frames on: a click in the gap between the boxes selects nothing", gap == [], gap)
     # the frame's top line, over the gap, a hair above the geometry
     frame = []
     for dy in (10.2, 10.0, 10.5, 11.0):
-        frame = click_mm(VIEW_X, VIEW_Y + dy)
+        frame = click_mm(VIEW_X + 8.0, VIEW_Y + dy)
         if frame:
             note("INFO the frame's line picked %.1f mm above the view's middle" % dy)
             FRAMES["view"] = dy
             break
-    check("a click on the frame's top line selects the view",
+    check("frames on: a click on the frame's top line selects the view",
           [n for n, _ in frame] == ["View"] and frame[0][1] in ([], [""]), frame)
     label = []
     for dy in (13.0, 12.0, 14.0, 15.0):
@@ -163,7 +193,7 @@ def clicks():
         if label:
             note("INFO the label picked %.1f mm below the view's middle" % dy)
             break
-    check("a click on the view's label selects the view",
+    check("frames on: a click on the view's label selects the view",
           [n for n, _ in label] == ["View"], label)
     edge = []
     for dx in (0.0, 0.1, -0.1, 0.2):

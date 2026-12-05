@@ -1574,6 +1574,23 @@ SoFCUnifiedSelection::getPickedPoint(SoHandleEventAction *action) const {
     return 0;
 }
 
+bool
+SoFCUnifiedSelection::pickInView(const SbVec2s &pos,
+                                 const SbViewportRegion &viewport,
+                                 std::unique_ptr<SoPickedPoint> &picked) const
+{
+    // A served click used to be a plain ray pick, the nearest hit along the
+    // ray: a datum behind a face was never picked through it from a
+    // browser, a vertex lost to the face it bounds, and a datum point gave
+    // no way to a vertex there (2026-12-04). Only where no viewer owns this
+    // root: a desktop view picks by its events, as before.
+    if (pimpl->pcViewer || !pimpl->pickView())
+        return false;
+    auto res = pimpl->getPickedList(pos, viewport, true);
+    picked.reset(res.size() && res[0].pp ? res[0].pp->copy() : nullptr);
+    return true;
+}
+
 void SoFCUnifiedSelection::doAction(SoAction *action)
 {
     SoState * state = action->getState();

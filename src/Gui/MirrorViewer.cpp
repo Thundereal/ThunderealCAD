@@ -623,6 +623,23 @@ SoPickedPoint* MirrorViewer::pickRay(
         bboxAction.apply(pimpl->scene);
     }
 
+    // The nearest hit is what a click on the desktop takes, by the desktop's
+    // own pick: the served root's, at the point of this viewport the ray
+    // came from, in this view (the caller's ViewerScope). The ranking and
+    // the pick through a face are that code's, not a copy of it. A caller
+    // filtering the hits by what they are walks them all, as below.
+    if (!accept && ViewerContext::current() == this
+        && pimpl->scene->isOfType(SoFCUnifiedSelection::getClassTypeId())) {
+        const SbVec2s& size = pimpl->viewport.getViewportSizePixels();
+        const SbVec2s pos(short(std::lround(normPoint[0] * float(size[0]))),
+                          short(std::lround(normPoint[1] * float(size[1]))));
+        std::unique_ptr<SoPickedPoint> picked;
+        if (static_cast<SoFCUnifiedSelection*>(pimpl->scene)
+                ->pickInView(pos, pimpl->viewport, picked)) {
+            return picked.release();
+        }
+    }
+
     SoRayPickAction action(pimpl->viewport);
     action.setNormalizedPoint(normPoint);
     action.setRadius(pimpl->state.pickRadius);

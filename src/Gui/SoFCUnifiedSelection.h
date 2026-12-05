@@ -25,6 +25,7 @@
 
 #include <array>
 #include <list>
+#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -254,6 +255,18 @@ public:
     void setSelectAll(bool enable);
 
     SoPickedPoint* getPickedPoint(SoHandleEventAction*) const;
+
+    /// For a root no viewer owns -- the headless serve source's -- picked
+    /// in the view open in a ViewerScope on it (a served client's mirror,
+    /// MirrorViewer::pickRay): the hit a desktop view's click at \a pos
+    /// takes, by the same code. A vertex, then an edge, before a coincident
+    /// face; a line that gives way to a vertex does; and a pick that ends
+    /// on a face asked again of what is picked through faces (a datum's
+    /// lines and points). \a picked is that hit's copy, or null for none.
+    /// False, \a picked untouched, where there is no such view to pick in
+    /// or a viewer owns this root: the caller picks as it did before.
+    bool pickInView(const SbVec2s &pos, const SbViewportRegion &viewport,
+                    std::unique_ptr<SoPickedPoint> &picked) const;
 
     std::vector<App::SubObjectT> getPickedSelections(const SbVec2s &pos,
                                                      const SbViewportRegion &viewport,

@@ -681,6 +681,10 @@ private:
         /// it (Property::holdForOffThread): held from the commit until the
         /// task is gone, which is after it was written.
         std::shared_ptr<void> hold;
+        /// The before value of a dynamic property removed: `key` resolves
+        /// what waits on it, and is a dead id after -- the worker drops what
+        /// it holds of it rather than taking this value as its newest.
+        bool gone {false};
         void captureNow(const CaptureConfig& config);
     };
 

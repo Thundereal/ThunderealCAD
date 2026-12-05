@@ -2271,6 +2271,12 @@ void Document::addOrRemovePropertyOfObject(TransactionalObject* obj, Property *p
 
 void Document::_addOrRemoveProperty(TransactionalObject* obj, Property *prop, bool add)
 {
+    // A dynamic property removed is destroyed: an undo makes a new one, of
+    // another id, and ids are never reused. What the log holds of it goes
+    // now, behind the jobs queued; the row a commit writes of its removal
+    // holds nothing of it either (ValueTask::gone).
+    if (!add && prop && d->transactionLog)
+        d->transactionLog->forgetProperties({prop->getID()});
     if (d->bookkeeping)
         return;
     noteSavedChange(obj);

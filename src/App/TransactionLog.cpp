@@ -4106,7 +4106,10 @@ void TransactionLog::writeTaskValues(std::vector<ValueTask>& tasks, std::vector<
         }
         if (task.hashOut)
             *task.hashOut = hash;
-        if (task.key && !hash.empty()) {
+        if (task.key && task.gone) {
+            _c._hashById.erase(task.key);
+        }
+        else if (task.key && !hash.empty()) {
             _c._hashById[task.key] = hash;
         }
         else if (task.key && (task.copy || task.isCaptured)) {
@@ -4587,6 +4590,10 @@ int64_t TransactionLog::onCommit(const Transaction& txn, const char* kind, const
                     auto o = emit("delprop", data.name, typeName);
                     o->meta = dynamicMeta(data, data.property);
                     task(share(data), "durable", last(), kv.first);
+                    // The property is destroyed, its id never taken again:
+                    // nothing of it is held (Document::_addOrRemoveProperty)
+                    tasks.back().gone = true;
+                    _recorded.erase(kv.first);
                     continue;
                 }
                 if (!logged(*c.container, *prop))

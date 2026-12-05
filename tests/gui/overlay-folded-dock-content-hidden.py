@@ -112,7 +112,13 @@ def painted(d):
     w = d.widget()
     if w is None or not w.isVisible() or w.width() <= 0 or w.height() <= 0:
         return QtCore.QRect()
-    r = rect(w)
+    # a child is drawn clipped to its parent: what of the content can show is
+    # within its dock, and for a dock in an overlay within the splitter. The
+    # cut cannot hide a dock drawn over a neighbour: the dock's own rectangle
+    # against its slot is a claim of its own (members_in_slots, check_fit),
+    # and a content laid out wider than its dock is said in where_now()'s
+    # INFO lines
+    r = rect(w).intersected(rect(d))
     holder = d.parentWidget()
     if isinstance(holder, QtWidgets.QSplitter):
         r = r.intersected(rect(holder))
@@ -278,8 +284,23 @@ def describe(name):
 
 
 def resize_window(width, height):
+    """The window resized, and waited for until the overlays have followed it:
+    they lay themselves out from a timer after the window's resize (10 ms
+    here; g1pro's Windows desktop still showed the 1000 px window's splitter
+    after the next two equal looks, so a settle alone read a stale room)"""
     mw().showNormal()
+    before = layout_now()
+    old = (mw().width(), mw().height())
     mw().resize(width, height)
+    if (width, height) == old:
+        return
+    until = time.monotonic() + 5.0
+    while time.monotonic() < until:
+        settle(50)
+        if (mw().width(), mw().height()) != old and layout_now() != before:
+            return
+    note("INFO the overlays did not follow a resize to %dx%d within 5 s (window %dx%d)"
+         % (width, height, mw().width(), mw().height()))
 
 
 def start():
@@ -424,7 +445,21 @@ def fold_by_splitter():
     sp.setSizes(sizes)
 
 
+def where_now(how):
+    """For a run elsewhere to say what happened: the fit, the yield, and the
+    Transaction log's dock and content against its slot"""
+    need, room, fits = fit_state("OverlayBottom")
+    d = dock()
+    note("INFO %s: need %d of room %d (%s), yielding %s, slot %s, dock %s, content %s, "
+         "content minimum %s / hint %d" % (
+             how, need, room, "fits" if fits else "does not fit", yielding(), slot(),
+             rect(d).getRect(), rect(d.widget()).getRect() if d.widget() else None,
+             (d.widget().minimumWidth() if d.widget() else None),
+             d.widget().minimumSizeHint().width() if d.widget() else -1))
+
+
 def after_fold_by_splitter():
+    where_now("folded by the splitter")
     folded("its splitter")
 
 
@@ -440,6 +475,7 @@ def unfold_by_splitter():
 
 
 def after_unfold_by_splitter():
+    where_now("unfolded by the splitter")
     whole("unfolded by the splitter")
 
 
@@ -538,11 +574,23 @@ def moving_minimum():
     check("a content's minimum grown past the room, the window as it was: the members yield",
           not fits2 and yielding() and members_in_slots("OverlayBottom") == [],
           (need2, room2, yielding(), members_in_slots("OverlayBottom")))
+    # shrunk to just inside the room, no resize: the members get their own
+    # minimums back -- and the slots they had while yielding must take them
+    # (g1pro's r2: restored at a room it fit, then 74 px over the Animation)
+    content.setMinimumWidth(own_minimum(dock())[0] - (need2 - room2) - 10)
+    ok, took = wait_settled()
+    need4, room4, fits4 = fit_state("OverlayBottom")
+    check("shrunk to just inside the room: the members have their own minimums again, "
+          "each inside its slot, nothing overlapping",
+          fits4 and not yielding() and members_in_slots("OverlayBottom") == []
+          and overlaps() == [],
+          (need4, room4, yielding(), members_in_slots("OverlayBottom"), overlaps()))
     content.setMinimumWidth(old)
     ok, took = wait_settled()
     need3, room3, fits3 = fit_state("OverlayBottom")
-    check("... shrunk back: the members have their own minimums again",
-          fits3 and not yielding(), (need3, room3, yielding()))
+    check("... shrunk back: the members have their own minimums again, nothing overlapping",
+          fits3 and not yielding() and overlaps() == [],
+          (need3, room3, yielding(), overlaps()))
 
 
 def widen():

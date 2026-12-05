@@ -604,7 +604,13 @@ QWidget *OverlayTabWidget::createTitleButton(QAction *action, int size)
     // only while the Tasks tab shows a panel that has a view.
     if (!action->isVisible())
         button->hide();
-    QObject::connect(action, &QAction::changed, button, [button, action]() {
+    // A context of its own, gone with the button, and not the button itself:
+    // GUIApplication drops every connection from an action's changed() to a
+    // tool button showing it before Qt makes its own one again
+    // (keepOneDefaultActionConnection in GuiApplication.cpp), and with the
+    // button as the context this one went too.
+    auto follower = new QObject(button);
+    QObject::connect(action, &QAction::changed, follower, [button, action]() {
         if (button->isHidden() == action->isVisible())
             button->setVisible(action->isVisible());
     });

@@ -68,8 +68,22 @@ public:
                                     bool cleanEnvironment,
                                     const std::string& shell = {});
     // The same of the OpenFOAM in a folder, or made callable by a file;
-    // empty as well when there is none there.
+    // empty as well when there is none there. An OpenFOAM whose programs
+    // cannot start for want of Microsoft MPI (mpiMissingAt()) is said so.
     static std::string faultAt(const std::string& place);
+    // Why the OpenFOAM whose programs are in bin cannot start: its
+    // libPstream.dll asks for Microsoft MPI's msmpi.dll -- it is not the
+    // libPstream.dll-dummy ESI ships beside it -- and there is no msmpi.dll
+    // in bin or in any of dllFolders (docs/FluidSimulation.md sec 14.59).
+    // Empty otherwise. Files only: nothing is run.
+    static std::string mpiMissing(const std::string& bin,
+                                  const std::vector<std::string>& dllFolders);
+    // The same of the OpenFOAM in a folder or made callable by a file (its
+    // platforms/<type>/bin), with the folders Windows loads a program's
+    // libraries from besides its own: %SystemRoot%\System32 and
+    // %SystemRoot%. The programs' PATH is MSYS2's, not the user's, so the
+    // user's PATH is not looked in.
+    static std::string mpiMissingAt(const std::string& place);
     // The folders an install is looked for in, after the preference and the
     // environment: our download's first.
     static std::vector<std::string> usualPlaces();

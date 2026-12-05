@@ -75,6 +75,21 @@ def hostAllowed(url):
     )
 
 
+def lookedText(reason):
+    """What the dialog says when OpenFOAM is still not found after the
+    installer: the backend's reason, and the hint to start the installer
+    again -- except when the install was found and refused for want of
+    Microsoft MPI (sec 14.59), which running the installer again does not
+    mend."""
+    if "Microsoft MPI" in reason:
+        return reason
+    return translate(
+        "Fluid",
+        "{}\nIf the installer did not finish, press Start the Installer Again; "
+        "the download is kept.",
+    ).format(reason or translate("Fluid", "OpenFOAM was not found."))
+
+
 def checkInstaller(path):
     """Empty when the file at path is the installer our source names, by size
     and sha256; else why not. A file that is not it is removed."""

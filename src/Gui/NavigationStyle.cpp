@@ -1703,9 +1703,9 @@ SbBool NavigationStyle::processClickEvent(const SoMouseButtonEvent * const event
         const double dx = double(pos[0]) - double(last[0]);
         const double dy = double(pos[1]) - double(last[1]);
         const double ratio = viewer ? viewer->devicePixelRatio() : 1.0;
-        const double near = QGuiApplication::styleHints()->mouseDoubleClickDistance() * ratio;
+        const double reach = QGuiApplication::styleHints()->mouseDoubleClickDistance() * ratio;
         // a double-click?
-        if (tmp < dci && dx * dx + dy * dy <= near * near) {
+        if (tmp < dci && dx * dx + dy * dy <= reach * reach) {
             mouseDownConsumedEvent = *event;
             mouseDownConsumedEvent.setTime(event->getTime());
             processed = true;

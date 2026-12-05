@@ -1,0 +1,211 @@
+"""The Transaction log panel's minimum width does not follow what it says.
+
+The panel's widest row is its diff bar's: "In the 3D view:", the pair of
+states shown (a combo), the mode, the slider, "Differences only" and a
+status line. The combo was as wide as its longest item and the status line
+as wide as what it last said, so the panel's minimum width -- and with it
+every overlay's fit and a docked panel's push on its neighbours -- moved
+with the pair's name and the status text (Windows read 601..690, once 800
+and more).
+
+The status has a row of its own under the controls, one line high whether
+it says anything or not, so its height does not move either.
+
+Claims:
+  - a status -- none, Add pressed ("Pick an object in the tree or the
+    view"), and 300 characters set on the status line itself -- changes
+    neither the panel's minimum width nor its minimum height; what the
+    status says in full is its tooltip;
+  - at the panel's width as it starts, "Pick an object in the tree or the
+    view" is shown in full, not cut short;
+  - a long name of a pair does not change the panel's minimum width; each
+    pair's full name is its item's tooltip;
+  - a window narrower than the status leaves the panel no wider than the
+    room it is given (the status is cut short, not pushing).
+Pictures of the row: row-before.png, row-picking.png, row-long.png. The combo is as wide
+as some 14 characters ('x's of the font), as the default pair's name needed
+before; a longer name is cut short, its tooltip in full.
+"""
+import os
+import time
+
+import FreeCAD
+import FreeCADGui
+from PySide import QtCore, QtWidgets
+
+OUT = os.environ["GT_OUT"]
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+NAME = "Transaction log"
+LONG = ("a status line that goes on and on, far longer than any panel is wide, "
+        "to see whether the panel follows it -- " * 3).strip()
+STEPS = []
+S = {}
+
+
+def note(msg):
+    with open(RESULT, "a") as f:
+        f.write(str(msg) + "\n")
+        f.flush()
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def mw():
+    return FreeCADGui.getMainWindow()
+
+
+def settle(ms):
+    end = time.monotonic() + ms / 1000.0
+    while time.monotonic() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def dock():
+    for d in mw().findChildren(QtWidgets.QDockWidget):
+        if d.objectName() == NAME:
+            return d
+    return None
+
+
+def panel():
+    return dock().widget()
+
+
+def bar():
+    return panel().findChild(QtWidgets.QWidget, "TransactionDiffBar")
+
+
+def status():
+    return bar().findChild(QtWidgets.QLabel, "diffStatus")
+
+
+def pair():
+    return bar().findChild(QtWidgets.QComboBox, "diffPair")
+
+
+def minimum():
+    """The panel's minimum width as a layout takes it"""
+    return panel().minimumSizeHint().width()
+
+
+def minimum_height():
+    return panel().minimumSizeHint().height()
+
+
+def picture(name):
+    path = os.path.join(OUT, name + ".png")
+    row = bar()
+    row.grab().save(path)
+    note("INFO picture %s: the diff bar %dx%d" % (path, row.width(), row.height()))
+
+
+def start():
+    assert FreeCAD.getUserConfigDir().startswith(os.environ["FREECAD_USER_HOME"])
+    FreeCAD.newDocument("SteadyMinimum")
+    d = dock()
+    if not check("the Transaction log panel is there", d is not None):
+        STEPS[:] = []
+        return
+    if not d.toggleViewAction().isChecked():
+        d.toggleViewAction().trigger()
+    mw().showNormal()
+    mw().resize(1400, 900)
+    settle(800)
+    S["min"] = minimum()
+    S["minh"] = minimum_height()
+    note("INFO at the start: the panel's minimum %dx%d, %d wide, the status %r, the pairs %r" % (
+        S["min"], S["minh"], panel().width(), status().text(), [pair().itemText(i) for i in range(pair().count())]))
+    picture("row-before")
+
+
+def picking():
+    add = bar().findChild(QtWidgets.QPushButton, "diffAdd")
+    add.click()
+    settle(400)
+    said = status().text()
+    m = minimum()
+    check("Add pressed: the status says what to do, and the panel's minimum width is as before",
+          bool(said) and m == S["min"], (said, m, S["min"]))
+    check("... and its minimum height is as before",
+          minimum_height() == S["minh"], (minimum_height(), S["minh"]))
+    check("... and what it says in full is the status's tooltip",
+          status().toolTip() == said, (status().toolTip(), said))
+    need = status().fontMetrics().horizontalAdvance(said)
+    check("... and it is shown in full: the status line is as wide as what it says",
+          status().isVisible() and status().contentsRect().width() >= need,
+          (status().contentsRect().width(), need, panel().width()))
+    picture("row-picking")
+    add.click()
+    settle(300)
+
+
+def long_status():
+    status().setText(LONG)
+    settle(300)
+    m = minimum()
+    check("a status far wider than the panel: the panel's minimum width is as before",
+          m == S["min"], (m, S["min"]))
+    check("... and its minimum height is as before",
+          minimum_height() == S["minh"], (minimum_height(), S["minh"]))
+    picture("row-long")
+    status().setText("")
+    settle(300)
+
+
+def long_pair():
+    combo = pair()
+    S["pair0"] = combo.itemText(0)
+    combo.setItemText(0, LONG)
+    settle(300)
+    m = minimum()
+    check("a pair's name far wider than the panel: the panel's minimum width is as before",
+          m == S["min"], (m, S["min"]))
+    combo.setItemText(0, S["pair0"])
+    settle(200)
+    tips = [(combo.itemText(i), combo.itemData(i, QtCore.Qt.ToolTipRole))
+            for i in range(combo.count())]
+    check("each pair's full name is its item's tooltip",
+          all(t == tip for t, tip in tips), tips)
+
+
+def narrow():
+    """The status still long: the panel fits a narrow dock area"""
+    d = dock()
+    area = mw().dockWidgetArea(d)
+    horizontal = area in (QtCore.Qt.TopDockWidgetArea, QtCore.Qt.BottomDockWidgetArea)
+    note("INFO the panel is in dock area %s, floating %s" % (area, d.isFloating()))
+    mw().resize(700, 600)
+    settle(800)
+    status().setText(LONG)
+    settle(400)
+    room = d.width()
+    check("in a 700 px window the panel's minimum width is within it",
+          minimum() <= 700, (minimum(), room, horizontal))
+    check("... and the status line ends inside the panel",
+          status().mapTo(d, QtCore.QPoint(status().width(), 0)).x() <= d.width(),
+          (status().geometry().getRect(), d.width()))
+
+
+def finish():
+    for n in list(FreeCAD.listDocuments()):
+        FreeCAD.closeDocument(n)
+    note("DONE")
+    QtCore.QTimer.singleShot(300, mw().close)
+
+
+def run():
+    try:
+        while STEPS:
+            STEPS.pop(0)()
+    except Exception:
+        import traceback
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finish()
+
+
+STEPS[:] = [start, picking, long_status, long_pair, narrow]
+QtCore.QTimer.singleShot(2500, run)

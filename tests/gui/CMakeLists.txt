@@ -3382,3 +3382,11 @@ fc_add_gui_test(GuiQtCachesStayInMadeHome_tests_run
 fc_add_gui_test(GuiSetEditParentWithoutTheTree_tests_run
                 setedit-parent-without-the-tree.py
                 --timeout 180)
+
+# The Transaction log panel's minimum width does not follow what it says: its
+# status line is cut short in the room it has and the pair's combo is as wide
+# as some 14 characters, each with its full text as a tooltip -- a minimum
+# that moved with them made every overlay's fit a moving target.
+fc_add_gui_test(GuiTransactionLogSteadyMinimum_tests_run
+                transaction-log-steady-minimum.py
+                --timeout 180)

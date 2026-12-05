@@ -2707,6 +2707,31 @@ void TransactionLog::forgetValue(const Property& prop)
     _recorded.erase(prop.getID());
 }
 
+void TransactionLog::forgetProperties(std::vector<int64_t> ids)
+{
+    if (ids.empty())
+        return;
+    for (int64_t id : ids)
+        _recorded.erase(id);
+    if (_c.isReader())
+        return;   // writes nothing, so holds nothing
+    post([this, ids = std::move(ids)]() {
+        for (int64_t id : ids)
+            _c._hashById.erase(id);
+    });
+}
+
+bool TransactionLog::recorded(const Property& prop) const
+{
+    return _recorded.count(prop.getID()) != 0;
+}
+
+size_t TransactionLog::heldCount()
+{
+    flush();
+    return _c._hashById.size();
+}
+
 bool TransactionLog::objectsChangedSince(int64_t seq, std::set<long>& objects,
                                          std::set<long>* views)
 {

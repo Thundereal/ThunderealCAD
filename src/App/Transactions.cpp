@@ -260,6 +260,20 @@ bool Transaction::destroysObjects() const
     return false;
 }
 
+void Transaction::destroyedProperties(std::vector<int64_t>& ids) const
+{
+    std::vector<Property*> props;
+    for (auto& info : _Objects.get<0>()) {
+        if (info.second->status != TransactionObject::New || !info.first
+                || info.first->isAttachedToDocument())
+            continue;
+        props.clear();
+        info.first->getPropertyList(props);
+        for (auto prop : props)
+            ids.push_back(prop->getID());
+    }
+}
+
 Transaction* Transaction::coldCopy(const Transaction& t)
 {
     auto stub = new Transaction(t.getID());

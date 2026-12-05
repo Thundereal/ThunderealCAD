@@ -213,6 +213,14 @@ public:
      * the document drains the log's queue first (sec 24.3).
      */
     bool destroysObjects() const;
+    /**
+     * Append the ids of every property of what deleting this transaction
+     * destroys (the objects destroysObjects() looks for: a document object,
+     * or a view provider the Gui recorded with it). Property ids are never
+     * reused, so the transaction log forgets what it holds of them
+     * (TransactionLog::forgetProperties()).
+     */
+    void destroyedProperties(std::vector<int64_t>& ids) const;
     /// A cold stub of `t`, which the caller deletes.
     static Transaction* coldCopy(const Transaction& t);
 

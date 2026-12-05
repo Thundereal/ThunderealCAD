@@ -525,6 +525,24 @@ public:
      */
     bool coalesceRows(int64_t prevSeq, int64_t laterSeq, const std::set<int64_t>& implicit);
     size_t pendingCount() const { return _pending.size(); }
+    /// The property ids this document's log takes the worker to hold the
+    /// newest value of (_recorded), and the ids the file's log holds a hash
+    /// for (the worker's map, read after a flush): what forgetProperties()
+    /// keeps from growing with every object ever destroyed.
+    size_t recordedCount() const { return _recorded.size(); }
+    bool recorded(const Property& prop) const;
+    size_t heldCount();
+
+    /**
+     * The properties of objects destroyed for good: no snapshot claims them
+     * again, since a property id is never reused, so what the log holds of
+     * them is dropped -- here at once, on the worker as a job of the queue,
+     * after every job already queued (a version queued earlier may still
+     * resolve a claimed part by one of these ids). Not for an object a
+     * transaction keeps for undo: its properties come back with it.
+     * Main thread.
+     */
+    void forgetProperties(std::vector<int64_t> ids);
 
     /// The store, for reading: what it returns waits for every queued
     /// write before each call, so the reference can be kept.

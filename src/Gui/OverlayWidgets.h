@@ -330,14 +330,18 @@ protected:
      * content's minimum (QDockWidgetLayout's SetMinAndMaxSize) and its
      * minimum is 1, so the dock is laid out in its slot and its content is
      * clipped inside it rather than painted over the next member. Decided
-     * from the minimums saved at the yield, so the yield itself, which
-     * changes the live minimums, does not undo it: one switch per crossing.
+     * from each member's layout's minimum, read at each decision: the yield
+     * does not change it (one switch per crossing), and a content whose
+     * minimum moves is followed. Decided again on the splitter's resize and
+     * on a member's LayoutRequest.
      */
     void fitMembers();
     void yieldMinimum(QDockWidget *dock);
     void restoreMinimum(QDockWidget *dock);
-    /// The minimum of a member's content: the saved one while it yields
-    QSize memberMinimum(QDockWidget *dock) const;
+    /// The minimum Qt imposes on a member, read now from its layout, which is
+    /// made to compute again first when it asks for more than its content
+    QSize memberMinimum(QDockWidget *dock);
+    void recomputeMinimum(QDockWidget *dock);
 
     void retranslate();
     void refreshIcons();
@@ -418,8 +422,6 @@ private:
     /// A yielded member's own constraint and minimum, given back at the end
     struct Yielded {
         QLayout::SizeConstraint constraint;
-        QSize ownMinimum;      ///< what the dock's minimumSize() was, to restore
-        QSize contentMinimum;  ///< what its content needs, to decide the fit by
     };
     /// Kept by QPointer, not by a destroyed() connection: at the end the
     /// docks die as the splitter's children, after this widget's members

@@ -857,6 +857,9 @@ bool OverlayTabWidget::eventFilter(QObject *o, QEvent *ev)
     }
     if (ev->type() == QEvent::Resize && o == splitter)
         fitMembers();
+    // a member's content whose minimum changed: the fit is decided again
+    if (ev->type() == QEvent::LayoutRequest && qobject_cast<QDockWidget*>(o))
+        fitMembers();
     return QTabWidget::eventFilter(o, ev);
 }
 
@@ -882,9 +885,6 @@ void OverlayTabWidget::foldContent(QDockWidget *dock)
         dock->move(-dock->width() - 1, -dock->height() - 1);
 }
 
-/// What a member's content needs along each axis: the minimum saved when it
-/// yielded, else its own (QDockWidgetLayout imposes its content's minimum on
-/// it), else its hint
 OverlayTabWidget::Yielded *OverlayTabWidget::yielded(QDockWidget *dock)
 {
     // the entries of docks gone go first: their address may be a new one's
@@ -898,16 +898,54 @@ OverlayTabWidget::Yielded *OverlayTabWidget::yielded(QDockWidget *dock)
     return nullptr;
 }
 
-QSize OverlayTabWidget::memberMinimum(QDockWidget *dock) const
+/// What a member's content needs along each axis, read now: its layout's
+/// minimum, which is what QDockWidgetLayout imposes on it and what it is
+/// computed from whether or not the dock yields -- so a yield does not move
+/// it, and a content whose minimum changes (its rows, its fonts) is followed
+/// rather than pinned at the value read at the yield
+QSize OverlayTabWidget::memberMinimum(QDockWidget *dock)
 {
-    for (const auto &entry : _yielded) {
-        if (!entry.first.isNull() && entry.first == dock)
-            return entry.second.contentMinimum;
+    QLayout *layout = dock->layout();
+    if (!layout)
+        return dock->minimumSizeHint();
+    // What Qt will impose on the dock is what counts. But a dock that yielded
+    // keeps its layout's minimum from before its content shrank: the
+    // Transaction log's 744 stayed after its content went back to 579, in an
+    // overlay only (docked, it follows; measured 2026-12-06). So when the
+    // layout asks for more than its content needs, it is made to compute again
+    // first.
+    QSize minimum = layout->minimumSize();
+    if (QWidget *content = dock->widget()) {
+        const QSize own = content->minimumSize();
+        const QSize hint = content->minimumSizeHint();
+        const int width = own.width() > 0 ? own.width() : hint.width();
+        const int height = own.height() > 0 ? own.height() : hint.height();
+        if (minimum.width() > width + 4 || minimum.height() > height + 4) {
+            recomputeMinimum(dock);
+            minimum = layout->minimumSize();
+        }
     }
-    const QSize own = dock->minimumSize();
-    const QSize hint = dock->minimumSizeHint();
-    return {own.width() > 0 ? own.width() : hint.width(),
-            own.height() > 0 ? own.height() : hint.height()};
+    return minimum;
+}
+
+/// The constraint cycle that makes a dock's layout compute its minimum again
+/// (only it did, of a constraint cycle, setWidget() and a hide and show of
+/// the content), the dock left yielded or not as it was
+void OverlayTabWidget::recomputeMinimum(QDockWidget *dock)
+{
+    QLayout *layout = dock->layout();
+    if (!layout)
+        return;
+    const QLayout::SizeConstraint constraint = layout->sizeConstraint();
+    const bool yields = yielded(dock) != nullptr;
+    layout->setSizeConstraint(QLayout::SetNoConstraint);
+    dock->setMinimumSize(0, 0);
+    layout->invalidate();
+    layout->activate();
+    layout->setSizeConstraint(constraint);
+    if (yields)
+        dock->setMinimumSize(1, 1);
+    layout->activate();
 }
 
 void OverlayTabWidget::yieldMinimum(QDockWidget *dock)
@@ -915,8 +953,7 @@ void OverlayTabWidget::yieldMinimum(QDockWidget *dock)
     if (yielded(dock))
         return;
     QLayout *layout = dock->layout();
-    const Yielded saved {layout ? layout->sizeConstraint() : QLayout::SetDefaultConstraint,
-                         dock->minimumSize(), memberMinimum(dock)};
+    const Yielded saved {layout ? layout->sizeConstraint() : QLayout::SetDefaultConstraint};
     _yielded.emplace_back(QPointer<QDockWidget>(dock), saved);
     if (layout)
         layout->setSizeConstraint(QLayout::SetNoConstraint);
@@ -932,9 +969,17 @@ void OverlayTabWidget::restoreMinimum(QDockWidget *dock)
     _yielded.erase(std::remove_if(_yielded.begin(), _yielded.end(),
                                   [dock](const auto &e) { return e.first == dock; }),
                    _yielded.end());
-    dock->setMinimumSize(saved.ownMinimum);
-    if (QLayout *layout = dock->layout())
+    // No number written back: the layout computes the minimum it imposes
+    // again (a saved one is how a transient got pinned)
+    if (QLayout *layout = dock->layout()) {
         layout->setSizeConstraint(saved.constraint);
+        dock->setMinimumSize(0, 0);
+        layout->invalidate();
+        layout->activate();
+    }
+    else {
+        dock->setMinimumSize(0, 0);
+    }
 }
 
 void OverlayTabWidget::fitMembers()

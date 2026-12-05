@@ -3,6 +3,9 @@
 // The fluid workbench's solver-neutral model, its registry, the backend of
 // test data and the results' archive (docs/FluidSimulation.md secs 11, 12).
 
+#include <algorithm>
+#include <array>
+#include <memory>
 #include <numbers>
 #include <gtest/gtest.h>
 

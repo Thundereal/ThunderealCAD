@@ -10,10 +10,9 @@ by its shape, and a view's was its whole bounding rectangle.
 A part view at 1:1 of two 20 mm boxes 40 mm apart: its frame spans both,
 the gap between them is empty. Claims, with the frames off as a new page
 has them (5bb09a4fe1) and again with them on:
-  - a click in the gap selects nothing -- read 8 mm off the view's middle:
-    at the middle itself, frames off, a part view still takes the click
-    within the 4x4-unit box about its origin, which an INFO line names
-    (open, not yet a claim);
+  - a click in the gap selects nothing, 8 mm off the view's middle and,
+    frames off, at the middle itself: with its frame hidden a part view
+    took a click on its origin (an empty shape that was a point to Qt);
   - frames off, a click where the frame's top line and the label would be
     selects nothing; frames on, a click on the frame's top line, over the
     gap, selects the view, and so does one on the view's label;
@@ -155,13 +154,14 @@ def clicks():
     # a click where they would be goes through like one in the gap.
     page_gui = FreeCADGui.getDocument(DOC).getObject("Page")
     check("a new page has its frames off", not page_gui.ShowFrames, page_gui.ShowFrames)
-    # The gap read 8 mm off the view's middle: at the middle itself a part
-    # view with its frame hidden still takes the click (below, not a claim)
+    # The gap read 8 mm off the view's middle, and at the middle itself:
+    # with the frame hidden a part view's shape was an empty path with one
+    # element, a point at its origin, which Qt's hit test took for a point
+    # to hit
     gap = click_mm(VIEW_X + 8.0, VIEW_Y)
     check("frames off: a click in the gap between the boxes selects nothing", gap == [], gap)
     centre = click_mm(VIEW_X, VIEW_Y)
-    note("INFO frames off, a click at the view's very centre picked %s -- open: a part view "
-         "with its frame hidden takes a click within its 4x4-unit origin box" % (centre,))
+    check("frames off: a click at the view's very centre selects nothing", centre == [], centre)
     line = [click_mm(VIEW_X + 8.0, VIEW_Y + dy) for dy in (10.2, 10.0, 10.5, 11.0)]
     check("frames off: a click where the frame's top line would be selects nothing",
           all(c == [] for c in line), line)

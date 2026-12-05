@@ -18,9 +18,11 @@ program, each with the account's profile replaced by a stand-in folder of
 the test's own -- USERPROFILE, APPDATA and LOCALAPPDATA on Windows, which
 Qt's AppData locations, the program's config root (CSIDL_APPDATA) and
 Python's user site all follow (TMP is moved too, beside it); HOME and the
-XDG homes on Linux. macOS takes some locations from the account's directory
-entry rather than HOME, and no Mac was at hand to see which: there the
-test SKIPs.
+XDG homes on Linux. On macOS a stand-in is not possible: Qt's cache
+location follows the account, not HOME -- with HOME and the XDG homes on
+the stand-in, the child still reports CacheLocation as
+~/Library/Caches/<org> of the account (the Mac mini, 2026-12-06) -- so the
+test SKIPs there, saying so.
 
 A leg runs only where the stand-in can be shown to hold everything the
 child reads of the account's; elsewhere it SKIPs with the reason. The made
@@ -280,14 +282,15 @@ FOREIGN_WINDOWS = ("appdata/local/microsoft", "appdata/local/nvidia", "appdata/l
 # 2026-12-06 by QtWebEngine's GPU process), and Mesa's shader cache, which
 # scripts/gui-test.sh redirects but a run outside the launcher writes there.
 FOREIGN_LINUX = (".cache/nvidia", ".cache/mesa_shader_cache")
-# Not decided: left empty until the HOME probe on the Mac mini shows what
-# the system and the driver write there. Not a guess; the test skips on
-# macOS today.
-FOREIGN_MACOS_UNDECIDED = ()
+# Empty, and not used: a stand-in is not possible on macOS, because Qt's
+# cache location does not follow HOME (it stays the account's
+# ~/Library/Caches/<org>; the Mac mini, 2026-12-06), so the test skips there
+# before any of these is read.
+FOREIGN_MACOS = ()
 if sys.platform == "win32":
     FOREIGN = FOREIGN_WINDOWS
 elif sys.platform == "darwin":
-    FOREIGN = FOREIGN_MACOS_UNDECIDED
+    FOREIGN = FOREIGN_MACOS
 else:
     FOREIGN = FOREIGN_LINUX
 
@@ -393,9 +396,10 @@ def common(label, r):
 
 def run():
     if sys.platform == "darwin":
-        note("SKIP the caches of a made home | on macOS Qt takes some locations from the "
-             "account's directory entry, not HOME, so a stand-in for the profile cannot "
-             "be made by the environment")
+        note("SKIP the caches of a made home | a stand-in is not possible on macOS: Qt's "
+             "cache location does not follow HOME (it stays the account's "
+             "~/Library/Caches/<org>), so no environment can put the profile it would "
+             "write into elsewhere")
         return
     if not program():
         note("SKIP the caches of a made home | the program is not found in the build")

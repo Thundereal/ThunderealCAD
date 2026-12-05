@@ -5564,7 +5564,11 @@ void Document::SaveDocFile (Base::Writer &writer) const
         writer.Stream() << writer.ind() << "<ViewProviderFiles Count=\""
                         << d->_ViewProviderMap.size() << "\">\n";
         writer.incInd();
-        for(const auto &v : d->_ViewProviderMap) {
+        // In the document's order, not the map's (by address): this list and
+        // the order of the entries it adds to the archive are then the same
+        // for the same document on every save, in every run.
+        for (auto vp : getViewProvidersInOrder()) {
+            const App::DocumentObject *obj = vp->getObject();
             // What the writer settled on, which is not always what was asked
             // for: it makes the name one a file system will take. Written
             // down, because the reader must take the name from here rather
@@ -5572,13 +5576,13 @@ void Document::SaveDocFile (Base::Writer &writer) const
             // with the object rather than reading its name back out of a file
             // name.
             const std::string& entry = writer.addFile(
-                    std::string(v.first->getNameInDocument())+FC_XML_GUI_POSTFIX,this);
-            d->_splitXmlEntries[entry] = v.first;
+                    std::string(obj->getNameInDocument())+FC_XML_GUI_POSTFIX,this);
+            d->_splitXmlEntries[entry] = obj;
             // Kept as the folder has it when nothing changed it since the
             // folder's last save (sec 38.14).
-            getDocument()->keepViewFile(writer, v.first, entry, viewHead(v.first, v.second));
+            getDocument()->keepViewFile(writer, obj, entry, viewHead(obj, vp));
             writer.Stream() << writer.ind() << "<File obj=\""
-                            << encodeAttribute(v.first->getNameInDocument())
+                            << encodeAttribute(obj->getNameInDocument())
                             << "\" name=\"" << encodeAttribute(entry) << "\"/>\n";
         }
         writer.decInd();
@@ -5586,8 +5590,6 @@ void Document::SaveDocFile (Base::Writer &writer) const
         writer.decInd();
     } else {
         writer.incInd(); 
-
-        std::map<const App::DocumentObject*,ViewProviderDocumentObject*>::const_iterator it;
 
         // View providers of one class are nearly identical: a colour here, a
         // display mode there, and everything else is what the constructor
@@ -5623,8 +5625,10 @@ void Document::SaveDocFile (Base::Writer &writer) const
         };
         pointAtDefaults(true);
         try {
-            for(it = d->_ViewProviderMap.begin(); it != d->_ViewProviderMap.end(); ++it)
-                writeObject(writer,it->first, it->second);
+            // In the document's order (see the split list above): the same
+            // document is written the same, save after save, run after run.
+            for (auto vp : getViewProvidersInOrder())
+                writeObject(writer, vp->getObject(), vp);
         }
         catch (...) {
             pointAtDefaults(false);

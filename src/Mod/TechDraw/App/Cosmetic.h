@@ -171,12 +171,29 @@ public:
     boost::uuids::uuid getTag() const;
     virtual std::string getTagAsString() const;
 
+    /// How many GeomFormat objects are alive in the process: a test and
+    /// diagnostics aid (who owns a restored format, and does it go), not
+    /// anything a document or a user setting reads.
+    static long liveCount();
+
 protected:
     void createNewTag();
     void assignTag(const TechDraw::GeomFormat* gf);
 
     boost::uuids::uuid tag;
     Py::Object PythonObject;
+
+private:
+    // counts the object in and out whatever constructor made it, the
+    // implicit copy included
+    struct TechDrawExport LiveCounter
+    {
+        LiveCounter();
+        LiveCounter(const LiveCounter&);
+        LiveCounter& operator=(const LiveCounter&) { return *this; }
+        ~LiveCounter();
+    };
+    LiveCounter liveCounter;
 };
 
 } //end namespace TechDraw

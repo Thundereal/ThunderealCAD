@@ -30,6 +30,7 @@
 # include <boost/uuid/uuid_io.hpp>
 #endif
 
+#include <atomic>
 // boost/uuid/uuid_generators.hpp used to pull this in; boost 1.90 does not.
 #include <boost/random.hpp>
 
@@ -434,6 +435,30 @@ GeomFormat::GeomFormat(const int idx,
 
 GeomFormat::~GeomFormat()
 {
+}
+
+namespace {
+std::atomic<long> geomFormatsAlive {0};
+}
+
+GeomFormat::LiveCounter::LiveCounter()
+{
+    ++geomFormatsAlive;
+}
+
+GeomFormat::LiveCounter::LiveCounter(const LiveCounter&)
+{
+    ++geomFormatsAlive;
+}
+
+GeomFormat::LiveCounter::~LiveCounter()
+{
+    --geomFormatsAlive;
+}
+
+long GeomFormat::liveCount()
+{
+    return geomFormatsAlive.load();
 }
 
 void GeomFormat::dump(const char* title) const

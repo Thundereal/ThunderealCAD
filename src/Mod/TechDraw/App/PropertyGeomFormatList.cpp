@@ -193,8 +193,15 @@ void PropertyGeomFormatList::Restore(Base::XMLReader &reader)
 
     reader.readEndElement("GeomFormatList");
 
-    // assignment
+    // assignment -- setValues() keeps CLONES of what it is given (the list
+    // owns its formats), so the formats made above are this function's to
+    // delete. They were not, and every restored format leaked one object,
+    // each time a page was opened (found by the macOS allocation history and
+    // heaptrack, 2026-12-05).
     setValues(values);
+    for (GeomFormat* made : values) {
+        delete made;
+    }
 }
 
 App::Property *PropertyGeomFormatList::Copy() const

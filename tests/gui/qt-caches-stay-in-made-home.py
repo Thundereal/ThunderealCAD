@@ -46,10 +46,12 @@ A bare run without the launcher would let Mesa write mesa_shader_cache
 under XDG_CACHE_HOME, the stand-in's (inferred, not measured).
 
   - a start on a made home: the stand-in gains nothing of the program's
-    (what the graphics driver and Windows keep there for any process that
-    draws -- NVIDIA\, Microsoft\, LocalLow\ -- is listed and not
-    counted), and the Addon Manager's and the download manager's caches
-    are in the made home's cache folder (FreeCAD.getUserCachePath());
+    (what the graphics driver and the system keep there for any process
+    that draws -- on Windows NVIDIA\, Microsoft\, LocalLow\; on Linux
+    .cache/nvidia and .cache/mesa_shader_cache -- is set aside, each entry
+    present named in an INFO line, and not counted), and the Addon
+    Manager's and the download manager's caches are in the made home's
+    cache folder (FreeCAD.getUserCachePath());
   - a normal start (no made home) on the same stand-in: those two caches are
     at Qt's location as before, which is the stand-in's -- the control that
     nothing was turned off for users -- and the stand-in's Thundereal cache
@@ -269,10 +271,25 @@ def stand_in(base, normal):
     return env
 
 
-# What the graphics driver and Windows keep under a profile's AppData for
-# any process that draws: not the program's, and not what this is about.
-FOREIGN = ("appdata/local/microsoft", "appdata/local/nvidia", "appdata/locallow",
-           "appdata/local/amd", "appdata/local/intel", "appdata/local/d3dscache")
+# What the graphics driver and the system keep in a profile for any process
+# that draws: not the program's, and not what this is about. Each entry is a
+# folder relative to the stand-in, lower case.
+FOREIGN_WINDOWS = ("appdata/local/microsoft", "appdata/local/nvidia", "appdata/locallow",
+                   "appdata/local/amd", "appdata/local/intel", "appdata/local/d3dscache")
+# Under XDG_CACHE_HOME: NVIDIA's driver cache (GLCache, written on dell
+# 2026-12-06 by QtWebEngine's GPU process), and Mesa's shader cache, which
+# scripts/gui-test.sh redirects but a run outside the launcher writes there.
+FOREIGN_LINUX = (".cache/nvidia", ".cache/mesa_shader_cache")
+# Not decided: left empty until the HOME probe on the Mac mini shows what
+# the system and the driver write there. Not a guess; the test skips on
+# macOS today.
+FOREIGN_MACOS_UNDECIDED = ()
+if sys.platform == "win32":
+    FOREIGN = FOREIGN_WINDOWS
+elif sys.platform == "darwin":
+    FOREIGN = FOREIGN_MACOS_UNDECIDED
+else:
+    FOREIGN = FOREIGN_LINUX
 
 
 def ours(gained):
@@ -389,9 +406,11 @@ def run():
     cache = r.get("user_cache") or ""
     check("made start: the run is on a made home (Config UserCacheMade)",
           r.get("made") == "1" and inside(cache, r["made_home"]), "%s %s" % (r.get("made"), cache))
-    foreign = sorted(set(r["gained"]) - set(ours(r["gained"])))
-    note("INFO made start, the driver's and Windows' own in the stand-in (not counted): %d "
-         "entries, %s" % (len(foreign), sorted({"/".join(f.split("/")[:3]) for f in foreign})))
+    for f in FOREIGN:
+        under = [g for g in r["gained"] if g.lower() == f or g.lower().startswith(f + "/")]
+        if under:
+            note("INFO made start, set aside (the driver's or the system's, not counted): "
+                 "%s, %d entries" % (f, len(under)))
     check("made start: the stand-in gained nothing of the program's",
           not ours(r["gained"]), ours(r["gained"])[:20])
     check("made start: the Addon Manager's network cache is in the made home's cache",

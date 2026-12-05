@@ -666,6 +666,14 @@ QPainterPath QGIView::shape() const
             path.addRect(mapFromItem(item, item->boundingRect()).boundingRect());
         }
     }
+    // Nothing shown to click -- the frame hidden, no label: no shape at all.
+    // setFillRule() above gave the path its one starting element, a point at
+    // the origin; Qt does not take such a path for empty, and its hit test
+    // treats a one-element path as a point (QPainterPath::intersects), so a
+    // click on the view's origin selected the whole view.
+    if (path.isEmpty()) {
+        return {};
+    }
     return path;
 }
 

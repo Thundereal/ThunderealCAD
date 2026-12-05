@@ -582,9 +582,17 @@ public:
       }
     }
 
+    // Detached before the path below goes: SoPathSensor holds no
+    // reference of its own on what it watches.
+    ~PathCacheSensor() override { detach(); }
+
     RenderCachePtr cache;
     SoFCRenderCacheManagerP *master = nullptr;
     PathPtr path;
+    // the live copy watched: held here, as nothing else holds it (it
+    // was a new path at a count of 0, never deleted, and with it a
+    // reference on every node of the path -- the scene root included)
+    PathPtr watched;
   };
 
   class LatePickPathSensor : public SoPathSensor
@@ -1261,7 +1269,8 @@ SoFCRenderCacheManagerP::pathCache(SoPath * path, bool ontop)
     auto &sensor = this->pathcachetable[tmppath];
     sensor.path = tmppath;
     sensor.master = this;
-    sensor.attach(path->copy());
+    sensor.watched = path->copy();
+    sensor.attach(sensor.watched);
     sensor.cache = cache;
   }
   return cache;

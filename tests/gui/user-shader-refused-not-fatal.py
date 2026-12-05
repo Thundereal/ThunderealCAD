@@ -23,6 +23,7 @@ Claims, on bgfx - OpenGL:
     of the view's middle differs from the background at the same height;
   - when it took it: the box is drawn.
 """
+import json
 import os
 import time
 import traceback
@@ -69,6 +70,46 @@ def report():
     view = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
     return view.toPlainText() if view else ""
 
+def renderer_line():
+    """The renderer's own word for falling back, when it said one"""
+    for line in report().splitlines():
+        if "drawing through the render cache instead" in line or "below the 3.1" in line:
+            return line.strip()
+    return ""
+
+
+def gl_backend_drawing(view):
+    """Whether bgfx's OpenGL backend is what draws this view: a frame of it
+    arrives (a dump that waits on nothing, which gives up after 5 s without
+    one) and its sidecar names that backend. Not the platform's name: a Mac's
+    legacy 2.1 context and a Linux box's draw through the render cache alike"""
+    path = os.path.join(OUT, "backend.png")
+    try:
+        view.saveRenderDump(path, wait=False)
+    except RuntimeError as e:
+        return False, renderer_line() or "no frame of the backend: %s" % e
+    meta = {}
+    try:
+        with open(path + ".json", encoding="utf-8") as f:
+            meta = json.load(f)
+    except (OSError, ValueError):
+        pass
+    backend = meta.get("backend") or ""
+    if not backend.startswith("bgfx - OpenGL"):
+        return False, renderer_line() or "the backend drawing is %r" % backend
+    return True, "%s, %s" % (backend, meta.get("device"))
+
+
+def shader_binaries():
+    """The compiled user shaders in the renderer's cache: what a program
+    built leaves (BGFXRenderer.cpp, <user cache>/BGFXUserShaders)"""
+    folder = os.path.join(FreeCAD.getUserCachePath(), "BGFXUserShaders")
+    try:
+        return {f: os.path.getmtime(os.path.join(folder, f)) for f in os.listdir(folder)
+                if f.endswith(".bin")}
+    except OSError:
+        return {}
+
 
 def face_share(path):
     """The share of the view's middle that is not background, in percent:
@@ -104,6 +145,13 @@ def run():
         view.viewIsometric()
         view.fitAll()
         settle(1.0)
+        drawing, why = gl_backend_drawing(view)
+        if not drawing:
+            note("SKIP bgfx's OpenGL backend is not drawing here: %s" % why)
+            FreeCAD.closeDocument(doc.Name)
+            return
+        note("INFO the backend: %s" % why)
+        compiled = shader_binaries()
         before = report()
         program = doc.addObject("App::ShaderProgram", "Program")
         program.FragmentProgram = PROGRAM
@@ -140,7 +188,11 @@ def run():
             check("the box is drawn by the stock program", share > 50.0,
                   "%.1f%% of the view's middle drawn on" % share)
         else:
-            note("INFO the driver took the program: nothing was refused here")
+            # taken: claimed only for a program that was built (the cache
+            # holds a binary this run made), else nothing was compiled
+            built = sorted(f for f, t in shader_binaries().items() if compiled.get(f) != t)
+            check("the driver took the program: nothing refused, and the program was built",
+                  bool(built), "%d binaries built" % len(built))
             check("the box is drawn", share > 50.0, "%.1f%% of the view's middle drawn on" % share)
         FreeCAD.closeDocument(doc.Name)
     except Exception:

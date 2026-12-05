@@ -214,6 +214,11 @@ void SubShapeBinder::setupCopyOnChange() {
 }
 
 void SubShapeBinder::clearCopiedObjects() {
+    // Nothing copied and no link: nothing to drop, and no write. The
+    // destructor calls this, and its write was a change signalled on an
+    // object half destroyed as its document closed.
+    if (_CopiedObjs.empty() && !_CopiedLink.getValue())
+        return;
     std::vector<App::DocumentObjectT> objs;
     objs.swap(_CopiedObjs);
     // The link first: the copies live in another document, so removing

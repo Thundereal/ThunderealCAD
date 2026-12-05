@@ -456,6 +456,14 @@ fc_add_gui_test(GuiClosedViewLetsGoOfItsRoot_tests_run
                 close-frees-view-root.py
                 --timeout 400)
 
+# The same for a served document's own scene root (SceneServeSource), let go
+# by the same commit (2f00d6fe04): with a datum shown, its render cache
+# manager keeps a path from the served root to the datum's pick-through node,
+# which held the root. Seen on the datum's root, which that path holds.
+fc_add_gui_test(GuiServeCloseFreesServedRoot_tests_run
+                serve-close-frees-served-root.py
+                --timeout 300)
+
 # The user, 2026-12-03: "Yes datum point through solid". A datum point of
 # PartDesign inside its body's solid is seen through it and picked through
 # its face, hidden or in a hidden body it is neither; a datum line, plane or

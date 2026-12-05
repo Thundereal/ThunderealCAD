@@ -73,6 +73,10 @@ class TestBackends(unittest.TestCase):
         self.assertTrue(foam["FreeSurface"])
         if foam["Available"]:
             self.assertTrue(foam["Version"])
+        elif platform.system() == "Darwin":
+            # no OpenFOAM on macOS this release: nothing is looked for, and
+            # the reason says so (OpenFoamBackend.cpp, search(); sec 14.58)
+            self.assertIn("not supported on macOS in this release", foam["Reason"])
         else:
             # it says where it looked; on Windows that is ESI's install folder
             # (OpenFoamBackend.cpp, search())

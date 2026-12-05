@@ -49,10 +49,12 @@ class TestDownload(unittest.TestCase):
         self.assertTrue(url.startswith("https://dl.openfoam.com/source/v2606/"))
         self.assertNotIn("latest", url)
         self.assertEqual(len(FluidOpenFoam.WINDOWS_INSTALLER_SHA256), 64)
+        # no OpenFOAM on macOS this release (sec 14.58), said in one sentence
         with mock.patch.object(FluidOpenFoam.platform, "system", return_value="Darwin"):
             can, why = FluidOpenFoam.supported()
             self.assertFalse(can)
-            self.assertIn("macOS", why)
+            self.assertIn("not supported on macOS in this release", why)
+            self.assertEqual(why.count(". "), 0)
 
     def test_installer_hosts(self):
         """The download follows redirects to ESI's site and SourceForge's

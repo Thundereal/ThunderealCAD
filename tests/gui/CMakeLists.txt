@@ -3281,3 +3281,13 @@ fc_add_gui_test(GuiOnTopWhenSelected_tests_run
 fc_add_gui_test(GuiSelectAfterLinkingDocumentClosed_tests_run
                 select-after-linking-document-closed.py
                 --timeout 120)
+
+# A tool button keeps one connection to its action, however often the action
+# changes: Qt 6.11.2 connected QAction::changed to the button once more on
+# every change (QTBUG-147826), so a long session piled them up and every
+# later change fanned out to all of them. GUIApplication drops the connection
+# before Qt makes it again; on a Qt with the upstream fix the count is flat
+# either way.
+fc_add_gui_test(GuiToolButtonKeepsOneConnection_tests_run
+                tool-button-keeps-one-connection.py
+                --timeout 120)

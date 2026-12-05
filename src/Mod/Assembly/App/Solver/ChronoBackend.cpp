@@ -1703,6 +1703,9 @@ public:
     // Whether it pressed at the end of the last substep kept, for the
     // contact events (advance())
     bool touching = false;
+    // Taken as touching at the start by the tolerance alone, not pressing
+    // yet: no event of its pressing, nor of its leaving without having
+    bool seeded = false;
 
     // The law's restitution as Hunt and Crossley's a (huntCrossley()), the
     // damping's factor a speed v0 makes
@@ -17154,9 +17157,26 @@ Status ChronoSession::simulateDynamics(
             q.reading = nullptr;
         }
     };
+    // How near none a depth at the start is a contact's: the study's
+    // tolerance, a length (resting()'s too)
+    const double startBand = std::max(spec.errorTolerance, 1e-9) * SI::length;
     auto noteTouch =
         [&](ContactLoad& load, double t0, double h, const Touch& from, const Touch& to) {
-            const bool now = pressing(load) > 0.0;
+            const double depth = pressing(load);
+            const bool now = depth > 0.0;
+            if (load.seeded) {
+                // Pressing: the contact it started in. Gone beyond the
+                // tolerance without having pressed: it never was one.
+                // Between the two, as it started
+                if (now) {
+                    load.seeded = false;
+                }
+                else if (!(depth > -startBand)) {
+                    load.seeded = false;
+                    load.touching = false;
+                }
+                return;
+            }
             if (now == load.touching) {
                 return;
             }
@@ -18183,7 +18203,7 @@ Status ChronoSession::simulateDynamics(
             struct LoadState
             {
                 double impact, low, high, calm, period, mark, since, drift;
-                bool settled, touching;
+                bool settled, touching, seeded;
             };
             std::vector<LoadState> loads;
             std::vector<std::pair<double, bool>> cams;
@@ -18212,7 +18232,8 @@ Status ChronoSession::simulateDynamics(
                                    load->since,
                                    load->drift,
                                    load->settled,
-                                   load->touching});
+                                   load->touching,
+                                   load->seeded});
             }
             s.queued = queued;
             if (contactHandover) {
@@ -18263,6 +18284,7 @@ Status ChronoSession::simulateDynamics(
                 load.drift = kept.drift;
                 load.settled = kept.settled;
                 load.touching = kept.touching;
+                load.seeded = kept.seeded;
             }
             queued = s.queued;
             if (contactHandover) {
@@ -18455,7 +18477,16 @@ Status ChronoSession::simulateDynamics(
                 if (contact) {
                     sys.ComputeCollisions();
                     for (const auto& load : contactLoads) {
-                        load->touching = pressing(*load) > 0.0;
+                        // Within the tolerance of touching too: parts
+                        // assembled onto each other start at a depth of
+                        // none, its sign in the last digits -- a cam's
+                        // roller at 6.8e-19 m, or -3.6e-18 m placed 1e-9 mm
+                        // off, or -3.2e-12 m placed 0.1 mm off -- and the
+                        // ones not pressing by that much began 1e-12 s to
+                        // 5e-7 s on, on one machine and not another
+                        const double depth = pressing(*load);
+                        load->touching = depth > -startBand;
+                        load->seeded = load->touching && !(depth > 0.0);
                     }
                 }
                 atStart = true;

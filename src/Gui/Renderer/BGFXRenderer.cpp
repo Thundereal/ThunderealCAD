@@ -1924,6 +1924,18 @@ bool bgfxTrimDxgiDevice(void *device);  // BGFXDeviceTrim.cpp
 /// a round trip of two views, linear) and a resize, debounced (20
 /// sizes: +240 MiB over two sweeps, then flat). A bloom switched off and
 /// on measured flat and has none.
+///
+/// Known, not measured, and given no Trim of their own: an effect or
+/// SSAO resolution change, an HDR format change, an MSAA or shader-
+/// generation change (a full destroy), a shadow precision change, a split
+/// sub-view dropped or drained, and saveRenderDump's view-sized targets.
+/// The driver may hold what each of them frees until the next Trim. A
+/// Trim gives back everything held so far, not only what its own path
+/// freed (measured: the first trimmed open after eight untrimmed ones
+/// took dedicated memory from 123.7 MiB back to 51.9), so any later view
+/// close, settled resize or background release settles them. Between two
+/// of those they are not bounded: one of them repeated with no view
+/// closed, resized or sent to the background keeps adding.
 void BGFXRendererLibP::trimDriverMemory(bool frameRun)
 {
     if (currentType == RendererType::Noop

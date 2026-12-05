@@ -1871,7 +1871,7 @@ bool steadyCase(const Model& model, const CaseOptions& options, Case& made, std:
         made.steps.push_back(
             {"decomposePar", conjugate ? "decomposePar -allRegions" : "decomposePar"});
         made.steps.push_back({solver,
-                              "mpirun -np " + std::to_string(options.processes) + " " + solver
+                              options.launcher + " " + std::to_string(options.processes) + " " + solver
                                   + " -parallel",
                               true});
     }
@@ -2254,7 +2254,7 @@ bool Fluid::Solver::OpenFoam::makeCase(const Model& model,
     if (options.processes > 1) {
         made.steps.push_back({"decomposePar", "decomposePar"});
         made.steps.push_back({"interFoam",
-                              "mpirun -np " + std::to_string(options.processes)
+                              options.launcher + " " + std::to_string(options.processes)
                                   + " interFoam -parallel",
                               true});
     }

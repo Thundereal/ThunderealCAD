@@ -18,6 +18,7 @@
 # include <csignal>
 # include <unistd.h>
 #endif
+#include <cctype>
 
 #include <QCoreApplication>
 #include <QProcess>
@@ -65,6 +66,66 @@ std::string quoted(const std::string& text)
     return out + "'";
 }
 
+// A path as the shell the commands run in takes it: on Windows MSYS2's,
+// the drive C: as /c; elsewhere as it is. UTF-8, as the command is.
+std::string shellPath(const fs::path& path)
+{
+#ifdef _WIN32
+    const std::u8string wide = path.generic_u8string();
+    std::string text(wide.begin(), wide.end());
+    if (text.size() >= 2 && text[1] == ':') {
+        text = "/" + std::string(1, static_cast<char>(std::tolower(text[0]))) + text.substr(2);
+    }
+    return text;
+#else
+    return path.string();
+#endif
+}
+
+#ifdef _WIN32
+// What ESI's Windows build runs in: Windows' own variables, MSYS2's tools
+// beside its bash, MS-MPI's mpiexec when it is installed, and the user its
+// MSYS2 home is made for (its OpenFOAM-MSYS2.bat sets the same).
+QProcessEnvironment windowsEnvironment(const std::string& shell)
+{
+    QProcessEnvironment env;
+    const QProcessEnvironment mine = QProcessEnvironment::systemEnvironment();
+    for (const char* name : {"SystemRoot",
+                             "windir",
+                             "SystemDrive",
+                             "USERPROFILE",
+                             "APPDATA",
+                             "LOCALAPPDATA",
+                             "TEMP",
+                             "TMP",
+                             "COMPUTERNAME",
+                             "NUMBER_OF_PROCESSORS",
+                             "PROCESSOR_ARCHITECTURE",
+                             "ProgramFiles",
+                             "MSMPI_BIN",
+                             "MSMPI_INC",
+                             "MSMPI_LIB64"}) {
+        const QString key = QString::fromLatin1(name);
+        if (mine.contains(key)) {
+            env.insert(key, mine.value(key));
+        }
+    }
+    QString path = QString::fromStdWString(fs::path(shell).parent_path().wstring());
+    if (mine.contains(QStringLiteral("MSMPI_BIN"))) {
+        path += QLatin1Char(';') + mine.value(QStringLiteral("MSMPI_BIN"));
+    }
+    const QString root = mine.value(QStringLiteral("SystemRoot"), QStringLiteral("C:\\Windows"));
+    path += QLatin1Char(';') + root + QStringLiteral("\\System32");
+    env.insert(QStringLiteral("PATH"), path);
+    env.insert(QStringLiteral("MSYSTEM"), QStringLiteral("MSYS"));
+    env.insert(QStringLiteral("CHERE_INVOKING"), QStringLiteral("1"));
+    env.insert(QStringLiteral("HOME"), QStringLiteral("/home/ofuser"));
+    env.insert(QStringLiteral("USER"), QStringLiteral("ofuser"));
+    env.insert(QStringLiteral("USERNAME"), QStringLiteral("ofuser"));
+    return env;
+}
+#endif
+
 // This process's environment without what points programs at its own
 // libraries: an OpenFOAM of another prefix must load its own.
 QProcessEnvironment cleanEnvironment()
@@ -86,17 +147,46 @@ QProcessEnvironment cleanEnvironment()
 // the solvers under it.
 int runShell(const std::string& command,
              bool clean,
+             const std::string& shell,
              const std::function<bool()>& stop,
              const std::function<void()>& idle,
              std::string* output = nullptr)
 {
 #ifdef _WIN32
-    (void)command;
+    // ESI's build: its MSYS2 bash, the tree of what it started ended by
+    // taskkill when stopped (mpiexec and the solvers under it)
     (void)clean;
-    (void)stop;
-    (void)idle;
-    (void)output;
-    return -1;
+    if (shell.empty()) {
+        return -1;
+    }
+    QProcess process;
+    process.setProcessEnvironment(windowsEnvironment(shell));
+    process.setProcessChannelMode(QProcess::MergedChannels);
+    process.start(QString::fromStdWString(fs::path(shell).wstring()),
+                  QStringList() << QStringLiteral("-c") << QString::fromStdString(command));
+    if (!process.waitForStarted(10000)) {
+        return -1;
+    }
+    const qint64 pid = process.processId();
+    while (!process.waitForFinished(200)) {
+        if (output) {
+            *output += process.readAll().toStdString();
+        }
+        if (stop && stop()) {
+            QProcess::execute(QStringLiteral("taskkill"),
+                              QStringList() << QStringLiteral("/T") << QStringLiteral("/F")
+                                            << QStringLiteral("/PID") << QString::number(pid));
+            process.waitForFinished(5000);
+            return -7;
+        }
+        if (idle) {
+            idle();
+        }
+    }
+    if (output) {
+        *output += process.readAll().toStdString();
+    }
+    return process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1;
 #else
     QProcess process;
     process.setProcessEnvironment(clean ? cleanEnvironment()
@@ -105,7 +195,7 @@ int runShell(const std::string& command,
         ::setsid();
     });
     process.setProcessChannelMode(QProcess::MergedChannels);
-    process.start(QStringLiteral("bash"),
+    process.start(shell.empty() ? QStringLiteral("bash") : QString::fromStdString(shell),
                   QStringList() << QStringLiteral("-c") << QString::fromStdString(command));
     if (!process.waitForStarted(10000)) {
         return -1;
@@ -139,6 +229,33 @@ int runShell(const std::string& command,
 std::string preambleOf(const fs::path& place)
 {
     std::error_code ec;
+#ifdef _WIN32
+    // ESI's Windows build: the folder it was installed to, or its OpenFOAM
+    // inside the MSYS2 it ships, or that OpenFOAM's etc/bashrc
+    const auto bashrcIn = [&](const fs::path& folder) {
+        const fs::path home = folder / "msys64" / "home" / "ofuser" / "OpenFOAM";
+        std::vector<fs::path> found;
+        for (const auto& entry : fs::directory_iterator(home, ec)) {
+            if (entry.path().filename().string().rfind("OpenFOAM-", 0) == 0
+                && fs::exists(entry.path() / "etc" / "bashrc", ec)) {
+                found.push_back(entry.path() / "etc" / "bashrc");
+            }
+        }
+        std::ranges::sort(found, std::greater<>());
+        return found.empty() ? fs::path() : found.front();
+    };
+    fs::path bashrc;
+    if (fs::is_regular_file(place, ec)) {
+        bashrc = place;
+    }
+    else if (fs::exists(place / "etc" / "bashrc", ec)) {
+        bashrc = place / "etc" / "bashrc";
+    }
+    else {
+        bashrc = bashrcIn(place);
+    }
+    return bashrc.empty() ? std::string() : "source " + quoted(shellPath(bashrc));
+#endif
     if (fs::is_regular_file(place, ec)) {
         return "source " + quoted(place.string());
     }
@@ -154,8 +271,35 @@ std::string preambleOf(const fs::path& place)
     return {};
 }
 
+// The bash the OpenFOAM at a place is run by: on Windows the MSYS2 bash of
+// ESI's build, in the folder it was installed to above that place; empty
+// elsewhere, for the bash on PATH -- and on Windows when there is none.
+std::string shellOf(const fs::path& place)
+{
+#ifdef _WIN32
+    std::error_code ec;
+    for (fs::path at = fs::absolute(place, ec); !at.empty(); at = at.parent_path()) {
+        const fs::path bash = at / "msys64" / "usr" / "bin" / "bash.exe";
+        if (fs::exists(bash, ec)) {
+            return bash.string();
+        }
+        if (at == at.parent_path()) {
+            break;
+        }
+    }
+    return {};
+#else
+    (void)place;
+    return {};
+#endif
+}
+
 // Whether that preamble gives an interFoam we can drive; what it is.
-bool probe(const std::string& preamble, bool clean, OpenFoamInstall& found, std::string& whyNot)
+bool probe(const std::string& preamble,
+           bool clean,
+           const std::string& shell,
+           OpenFoamInstall& found,
+           std::string& whyNot)
 {
     std::string out;
     const std::string script =
@@ -163,8 +307,13 @@ bool probe(const std::string& preamble, bool clean, OpenFoamInstall& found, std:
         + "command -v interFoam >/dev/null 2>&1 || { echo NONE; exit 0; }; "
           "echo \"API ${FOAM_API:-none}\"; "
           "if ldd \"$(command -v interFoam)\" 2>/dev/null | grep -q '/dummy/libPstream'; "
-          "then echo SERIAL; else echo PARALLEL; fi";
-    if (runShell(script, clean, nullptr, nullptr, &out) != 0 || out.find("NONE") != std::string::npos
+          "then echo SERIAL; else echo PARALLEL; fi"
+#ifdef _WIN32
+          // MS-MPI's mpiexec is installed apart, and only as administrator
+          "; command -v mpiexec >/dev/null 2>&1 || echo NOMPI"
+#endif
+        ;
+    if (runShell(script, clean, shell, nullptr, nullptr, &out) != 0 || out.find("NONE") != std::string::npos
         || out.find("API ") == std::string::npos) {
         whyNot = "no interFoam";
         return false;
@@ -182,14 +331,20 @@ bool probe(const std::string& preamble, bool clean, OpenFoamInstall& found, std:
     found.found = true;
     found.preamble = preamble;
     found.cleanEnvironment = clean;
+    found.shell = shell;
     found.version = api;
-    found.parallel = out.find("PARALLEL") != std::string::npos;
+    found.parallel =
+        out.find("PARALLEL") != std::string::npos && out.find("NOMPI") == std::string::npos;
     return true;
 }
 
 // One duct of the check, run in a folder of its own under base: what its
 // flow lost, NaN when it did not run.
-double ductRun(const std::string& preamble, bool clean, const fs::path& base, int axis)
+double ductRun(const std::string& preamble,
+               bool clean,
+               const std::string& shell,
+               const fs::path& base,
+               int axis)
 {
     const double none = std::numeric_limits<double>::quiet_NaN();
     const OpenFoam::Case made = OpenFoam::ductCase(axis);
@@ -210,9 +365,9 @@ double ductRun(const std::string& preamble, bool clean, const fs::path& base, in
     }
     for (const auto& step : made.steps) {
         const std::string command = (preamble.empty() ? std::string() : preamble + " >/dev/null 2>&1; ")
-            + "cd " + quoted(folder.string()) + " && " + step.command + " > log." + step.name
+            + "cd " + quoted(shellPath(folder)) + " && " + step.command + " > log." + step.name
             + " 2>&1";
-        if (runShell(command, clean, nullptr, nullptr) != 0) {
+        if (runShell(command, clean, shell, nullptr, nullptr) != 0) {
             return none;
         }
     }
@@ -226,14 +381,14 @@ fs::path verdictsFile()
     return fs::path(App::Application::getUserCachePath()) / "Fluid" / "openfoam-viscous.txt";
 }
 
-std::string testedOf(const std::string& preamble, bool clean)
+std::string testedOf(const std::string& preamble, bool clean, const std::string& shell)
 {
     std::string out;
     const std::string script = (preamble.empty() ? std::string() : preamble + " >/dev/null 2>&1; ")
         + "lib=$(ldd \"$(command -v simpleFoam)\" 2>/dev/null | "
           "awk '/libincompressibleTurbulenceModels/ {print $3; exit}'); "
           "[ -n \"$lib\" ] && stat -Lc 'TESTED %n %s %Y' \"$lib\"";
-    if (runShell(script, clean, nullptr, nullptr, &out) != 0) {
+    if (runShell(script, clean, shell, nullptr, nullptr, &out) != 0) {
         return {};
     }
     const auto at = out.find("TESTED ");
@@ -262,17 +417,15 @@ std::vector<fs::path> globbed(const fs::path& folder, const std::string& prefix)
 OpenFoamInstall search()
 {
     OpenFoamInstall install;
-#ifdef _WIN32
-    install.searched = "on Windows OpenFOAM runs under WSL, which this backend does not "
-                       "drive yet";
-    return install;
-#else
     std::vector<std::string> looked;
     std::string refused;
-    auto attempt = [&](const std::string& where, const std::string& preamble, bool clean) {
+    auto attempt = [&](const std::string& where,
+                       const std::string& preamble,
+                       bool clean,
+                       const std::string& shell) {
         std::string whyNot;
-        if (probe(preamble, clean, install, whyNot)) {
-            const std::string fault = OpenFoamBackend::viscousFault(preamble, clean);
+        if (probe(preamble, clean, shell, install, whyNot)) {
+            const std::string fault = OpenFoamBackend::viscousFault(preamble, clean, shell);
             if (fault.empty()) {
                 install.where = where;
                 install.refused = refused;
@@ -294,7 +447,7 @@ OpenFoamInstall search()
         if (preamble.empty()) {
             looked.push_back(set + " (the preference OpenFoamPath: no OpenFOAM there)");
         }
-        else if (attempt(set, preamble, true)) {
+        else if (attempt(set, preamble, true, shellOf(set))) {
             return install;
         }
     }
@@ -304,16 +457,19 @@ OpenFoamInstall search()
         if (preamble.empty()) {
             looked.push_back(std::string(named) + " (FLUID_OPENFOAM_PATH: no OpenFOAM there)");
         }
-        else if (attempt(named, preamble, true)) {
+        else if (attempt(named, preamble, true, shellOf(named))) {
             return install;
         }
     }
-    if (attempt("the environment", "", false)) {
+#ifndef _WIN32
+    // on Windows there is no shell of its own to look in
+    if (attempt("the environment", "", false, {})) {
         return install;
     }
+#endif
     for (const auto& place : OpenFoamBackend::usualPlaces()) {
         const std::string preamble = preambleOf(place);
-        if (!preamble.empty() && attempt(place, preamble, true)) {
+        if (!preamble.empty() && attempt(place, preamble, true, shellOf(place))) {
             return install;
         }
     }
@@ -323,13 +479,18 @@ OpenFoamInstall search()
     for (std::size_t i = 0; i < looked.size(); ++i) {
         text += (i ? "; " : "") + looked[i];
     }
+#ifdef _WIN32
+    text += "; and where ESI's Windows installer puts it (%APPDATA% and Program Files, "
+            "Keysight-OpenCFD\\OpenFOAM). Set the preference Mod/Fluid/OpenFoamPath to the "
+            "folder it was installed to.";
+#else
     text += "; and the usual places (" + OpenFoamBackend::downloadFolder()
         + ", /usr/lib/openfoam, /opt, ~/OpenFOAM). Set the preference Mod/Fluid/OpenFoamPath "
           "to its folder or its etc/bashrc.";
+#endif
     install.searched = text;
     install.refused = refused;
     return install;
-#endif
 }
 
 std::mutex installMutex;
@@ -380,6 +541,9 @@ public:
         }
         OpenFoam::CaseOptions options;
         options.processes = processesFor(given);
+#ifdef _WIN32
+        options.launcher = "mpiexec -n";
+#endif
         if (!OpenFoam::makeCase(model, options, made, why)) {
             return model.fluids.empty() && !steady() ? Status::Empty : Status::Unsupported;
         }
@@ -443,11 +607,12 @@ public:
         for (const auto& step : made.steps) {
             const std::string command = (install.preamble.empty() ? std::string()
                                                                    : install.preamble + "; ")
-                + "cd " + quoted(folder.string()) + " && " + step.command + " > log." + step.name
+                + "cd " + quoted(shellPath(folder)) + " && " + step.command + " > log." + step.name
                 + " 2>&1";
             const int code = runShell(
                 command,
                 install.cleanEnvironment,
+                install.shell,
                 [&] {
                     return sink.cancelled();
                 },
@@ -1083,7 +1248,9 @@ std::unique_ptr<Session> OpenFoamBackend::createSession() const
     return std::make_unique<OpenFoamSession>(install());
 }
 
-std::string OpenFoamBackend::viscousFault(const std::string& preamble, bool cleanEnvironment)
+std::string OpenFoamBackend::viscousFault(const std::string& preamble,
+                                          bool cleanEnvironment,
+                                          const std::string& shell)
 {
     const auto said = [](double along, double across) {
         char text[320];
@@ -1097,7 +1264,7 @@ std::string OpenFoamBackend::viscousFault(const std::string& preamble, bool clea
         return std::string(text);
     };
     // what was tested before is not tested again
-    const std::string tested = testedOf(preamble, cleanEnvironment);
+    const std::string tested = testedOf(preamble, cleanEnvironment, shell);
     const fs::path kept = verdictsFile();
     if (!tested.empty()) {
         std::ifstream in(kept);
@@ -1131,8 +1298,8 @@ std::string OpenFoamBackend::viscousFault(const std::string& preamble, bool clea
     if (base.empty()) {
         return {};
     }
-    const double along = ductRun(preamble, cleanEnvironment, base, 0);
-    const double across = ductRun(preamble, cleanEnvironment, base, 1);
+    const double along = ductRun(preamble, cleanEnvironment, shell, base, 0);
+    const double across = ductRun(preamble, cleanEnvironment, shell, base, 1);
     std::error_code ec;
     fs::remove_all(base, ec);
     if (!(along > 0.0) || !(across > 0.0)) {
@@ -1151,7 +1318,7 @@ std::string OpenFoamBackend::viscousFault(const std::string& preamble, bool clea
 std::string OpenFoamBackend::faultAt(const std::string& place)
 {
     const std::string preamble = preambleOf(place);
-    return preamble.empty() ? std::string() : viscousFault(preamble, true);
+    return preamble.empty() ? std::string() : viscousFault(preamble, true, shellOf(place));
 }
 
 const OpenFoamInstall& OpenFoamBackend::install()
@@ -1178,6 +1345,20 @@ std::string OpenFoamBackend::downloadFolder()
 std::vector<std::string> OpenFoamBackend::usualPlaces()
 {
     std::vector<std::string> places {downloadFolder()};
+#ifdef _WIN32
+    // ESI's Windows installer (v2606): %APPDATA%/Keysight-OpenCFD/OpenFOAM/v2606
+    // as a user, as its own shortcut script names it; Program Files the
+    // same way as an administrator, not seen
+    for (const char* root : {"APPDATA", "ProgramFiles"}) {
+        if (const char* at = std::getenv(root)) {
+            for (const auto& found :
+                 globbed(fs::path(at) / "Keysight-OpenCFD" / "OpenFOAM", "v")) {
+                places.push_back(found.string());
+            }
+        }
+    }
+    return places;
+#endif
     for (const auto& found : globbed("/usr/lib/openfoam", "openfoam")) {
         places.push_back(found.string());
     }

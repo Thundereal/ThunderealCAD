@@ -4,11 +4,14 @@
 # what the installer is told to do, and the package's parallel layer mended.
 # Nothing is fetched here.
 
+import hashlib
 import os
 import platform
 import shutil
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 import FreeCAD as App
 
@@ -20,8 +23,113 @@ class TestDownload(unittest.TestCase):
         folder = FluidOpenFoam.downloadFolder()
         self.assertTrue(folder.startswith(App.getUserAppDataDir()))
         self.assertTrue(folder.endswith(os.path.join("Fluid", "openfoam")))
-        self.assertIn(folder, FluidOpenFoam.explanation())
-        self.assertIn("General Public License", FluidOpenFoam.explanation())
+        with mock.patch.object(FluidOpenFoam.platform, "system", return_value="Linux"):
+            self.assertIn(folder, FluidOpenFoam.explanation())
+            self.assertIn("General Public License", FluidOpenFoam.explanation())
+
+    def test_windows_is_esi_installer(self):
+        """On Windows the offer is ESI's own installer, v2606 and no other,
+        fetched by the dialog (docs/FluidSimulation.md sec 14.57); on macOS
+        there is none."""
+        with mock.patch.object(FluidOpenFoam.platform, "system", return_value="Windows"):
+            self.assertTrue(FluidOpenFoam.windows())
+            self.assertEqual(FluidOpenFoam.supported(), (True, ""))
+            text = FluidOpenFoam.explanation()
+            # what is fetched, how big, from where, whose it is, what it does
+            self.assertIn("OpenFOAM-v2606-windows-mingw.exe", text)
+            self.assertIn("203 MB", text)
+            self.assertIn("dl.openfoam.com", text)
+            self.assertIn("sourceforge.net", text)
+            self.assertIn("not ours", text)
+            self.assertIn("General Public License", text)
+            self.assertIn("MS-MPI", text)
+            self.assertIn("administrator", text)
+            self.assertIn(FluidOpenFoam.installerFile(), text)
+        url = FluidOpenFoam.WINDOWS_INSTALLER
+        self.assertTrue(url.startswith("https://dl.openfoam.com/source/v2606/"))
+        self.assertNotIn("latest", url)
+        self.assertEqual(len(FluidOpenFoam.WINDOWS_INSTALLER_SHA256), 64)
+        with mock.patch.object(FluidOpenFoam.platform, "system", return_value="Darwin"):
+            can, why = FluidOpenFoam.supported()
+            self.assertFalse(can)
+            self.assertIn("macOS", why)
+
+    def test_installer_hosts(self):
+        """The download follows redirects to ESI's site and SourceForge's
+        mirrors only, and over https only."""
+        allowed = FluidOpenFoam.hostAllowed
+        self.assertTrue(allowed(FluidOpenFoam.WINDOWS_INSTALLER))
+        self.assertTrue(
+            allowed("https://sourceforge.net/projects/openfoam/files/v2606/x.exe/download")
+        )
+        self.assertTrue(allowed("https://downloads.sourceforge.net/project/openfoam/v2606/x.exe"))
+        self.assertTrue(allowed("https://twds.dl.sourceforge.net/project/openfoam/v2606/x.exe"))
+        self.assertFalse(allowed("http://downloads.sourceforge.net/project/openfoam/x.exe"))
+        self.assertFalse(allowed("https://evilsourceforge.net/x.exe"))
+        self.assertFalse(allowed("https://sourceforge.net.example.com/x.exe"))
+        self.assertFalse(allowed("https://example.com/OpenFOAM-v2606-windows-mingw.exe"))
+        self.assertFalse(allowed("file:///C:/x.exe"))
+        self.assertFalse(allowed("not a url"))
+
+    def test_download_names_the_program(self):
+        """The download says which program asks for it."""
+        name = FluidOpenFoam.clientName()
+        self.assertRegex(name, r"^\S+/\d+\.\d+$")
+
+    def test_installer_checked_before_it_runs(self):
+        """A file of the wrong size or sum is refused, and removed; only the
+        file whose sum our source carries passes. Nothing is fetched or run."""
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "OpenFOAM-v2606-windows-mingw.exe")
+            self.assertIn("not there", FluidOpenFoam.checkInstaller(path))
+            with open(path, "wb") as f:
+                f.write(b"MZ" + b"x" * 98)
+            self.assertIn("size", FluidOpenFoam.checkInstaller(path))
+            self.assertFalse(os.path.exists(path))
+            with open(path, "wb") as f:
+                f.write(b"MZ" + b"x" * 98)
+            with mock.patch.object(FluidOpenFoam, "WINDOWS_INSTALLER_SIZE", 100):
+                self.assertIn("sum", FluidOpenFoam.checkInstaller(path))
+                self.assertFalse(os.path.exists(path))
+                with open(path, "wb") as f:
+                    f.write(b"MZ" + b"x" * 98)
+                with open(path, "rb") as f:
+                    digest = hashlib.sha256(f.read()).hexdigest()
+                with mock.patch.object(FluidOpenFoam, "WINDOWS_INSTALLER_SHA256", digest):
+                    self.assertEqual(FluidOpenFoam.checkInstaller(path), "")
+                    self.assertTrue(os.path.exists(path))
+
+    def test_installer_runs_as_itself(self):
+        """The installer is started as it is: no switch that hides its pages
+        or picks its folder, and nothing that asks for elevation."""
+        path = os.path.join("C:\\x", "OpenFOAM-v2606-windows-mingw.exe")
+        program, args = FluidOpenFoam.installerCommand(path)
+        self.assertEqual(program, path)
+        self.assertEqual(args, [])
+
+    def test_installer_watched_until_it_closes(self):
+        """The dialog sees the installer close by its process number."""
+        self.assertTrue(FluidOpenFoam.processAlive(os.getpid()))
+        done = subprocess.Popen(["true"])
+        done.wait()
+        self.assertFalse(FluidOpenFoam.processAlive(done.pid))
+
+    def test_installer_kept_until_found(self):
+        """The installer is kept in the workbench's own downloads folder until
+        OpenFOAM is found after it, then removed."""
+        path = FluidOpenFoam.installerFile()
+        self.assertTrue(path.startswith(App.getUserAppDataDir()))
+        self.assertTrue(
+            path.endswith(os.path.join("Fluid", "downloads", "OpenFOAM-v2606-windows-mingw.exe"))
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            kept = os.path.join(folder, "OpenFOAM-v2606-windows-mingw.exe")
+            with open(kept, "wb") as f:
+                f.write(b"MZ")
+            open(kept + ".part", "wb").close()
+            with mock.patch.object(FluidOpenFoam, "installerFile", return_value=kept):
+                FluidOpenFoam.dropInstaller()
+            self.assertEqual(os.listdir(folder), [])
 
     def test_script_with_a_tool_already_here(self):
         script = FluidOpenFoam.installScript("/data/of", "/usr/bin/mamba")

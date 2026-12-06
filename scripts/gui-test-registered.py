@@ -15,6 +15,7 @@ FC_BUILD and what the test registers.
 
   python3 scripts/gui-test-registered.py --out /tmp/gui-run
       [--build build/mac-relwithdebinfo-801] [--filter REGEX] [--again] [--list]
+      [--summary-only]
 
 Rules it keeps, as the Windows suite does:
 
@@ -51,6 +52,18 @@ xvfb-run on Linux -- it is left to decide.
 Nothing here is platform-specific beyond what gui-test.sh decides: a bare
 Linux box can run the set the same way.
 
+A PASS whose run.log holds Python tracebacks -- an exception in a callback
+the test did not claim, which its own verdict never sees -- is said, as the
+Windows suite says it: "PASS with N tracebacks" on its line, and a WARN line
+in the summary naming each with its count. A WARN, not a failure, for now.
+The count is taken from run.log when the summary is made, so a column run
+before this counted is counted by re-reading it.
+
+--summary-only re-reads a finished column: the verdicts in --out, the
+tracebacks counted afresh, summary.txt written again. It runs nothing and
+needs neither FreeCAD nor the lock; a selected test without a verdict is
+said so and makes the exit 1.
+
 Exit 0 when every selected test has a verdict and passed, skipped or was not
 run; 1 otherwise; 2 for a usage error, a setup error or a lock held by another
 run.
@@ -71,6 +84,7 @@ CMAKE = os.path.join(REPO, "tests", "gui", "CMakeLists.txt")
 LAUNCHER = os.path.join(REPO, "scripts", "gui-test.sh")
 SUITE = runpy.run_path(os.path.join(REPO, "scripts", "gui-test-suite.py"),
                        run_name="gui_test_suite")
+TRACEBACK = SUITE["TRACEBACK"]
 
 
 def balanced(text, start):
@@ -199,6 +213,24 @@ def counts(result):
     return out
 
 
+def tracebacks(out, name):
+    """Python tracebacks in a test's run.log: one header each, counted where
+    it stands -- a header can follow other text on its line"""
+    try:
+        with open(os.path.join(out, name, "run.log"), errors="replace") as f:
+            return f.read().count(TRACEBACK)
+    except OSError:
+        return 0
+
+
+def said(line, n):
+    """A verdict line with its PASS said as one with tracebacks, when it has"""
+    if not n:
+        return line
+    return re.sub(r"^(\S+: PASS) ", r"\1 with %d traceback%s " % (n, "" if n == 1 else "s"),
+                  line, count=1)
+
+
 def given_text(pairs):
     return " ".join("%s=%s" % kv for kv in pairs) if pairs else "nothing registered"
 
@@ -256,6 +288,8 @@ def main():
     ap.add_argument("--filter", default="", help="run only the tests whose name this matches")
     ap.add_argument("--again", action="store_true", help="run tests that have a verdict too")
     ap.add_argument("--list", action="store_true", help="print the header and the tests; run nothing")
+    ap.add_argument("--summary-only", action="store_true",
+                    help="re-read the verdicts in --out and write the summary; run nothing")
     args = ap.parse_args()
     args.out = os.path.abspath(args.out)
     build = os.path.abspath(args.build) if args.build else ""
@@ -328,35 +362,49 @@ def main():
             print("%s %s %d" % (name, script, timeout))
         return 0
 
-    missing = preflight(chosen, env_of, base_env)
-    if missing:
-        print("SETUP: gui-test.sh cannot run here, nothing was run -- missing: "
-              + "; ".join(missing))
-        return 2
-    os.makedirs(args.out, exist_ok=True)
-    lock_path = os.path.join(tempfile.gettempdir(), "gui-test-registered.%d.lock" % os.getuid())
-    lock = open(lock_path, "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        print("another gui-test-registered.py run holds %s: one FreeCAD at a time" % lock_path)
-        return 2
-    with open(os.path.join(args.out, "header.txt"), "w") as f:
-        f.write("\n".join(head) + "\n")
-    print("\n".join(head), flush=True)
+    if args.summary_only:
+        if not os.path.isdir(args.out):
+            print("no column in %s" % args.out)
+            return 2
+    else:
+        missing = preflight(chosen, env_of, base_env)
+        if missing:
+            print("SETUP: gui-test.sh cannot run here, nothing was run -- missing: "
+                  + "; ".join(missing))
+            return 2
+        os.makedirs(args.out, exist_ok=True)
+        lock_path = os.path.join(tempfile.gettempdir(),
+                                 "gui-test-registered.%d.lock" % os.getuid())
+        lock = open(lock_path, "w")
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            print("another gui-test-registered.py run holds %s: one FreeCAD at a time"
+                  % lock_path)
+            return 2
+        with open(os.path.join(args.out, "header.txt"), "w") as f:
+            f.write("\n".join(head) + "\n")
+        print("\n".join(head), flush=True)
 
     lines = []
+    warned = []
     for i, (name, script, timeout) in enumerate(chosen, 1):
         done = os.path.join(args.out, name + ".verdict")
         if name in not_run:
             entry, why = not_run[name][0]
             line = "NOT RUN %s: needs %s, which this runner cannot give (%s)" % (
                 name, entry, why)
-        elif os.path.exists(done) and not args.again:
+        elif os.path.exists(done) and (args.summary_only or not args.again):
             with open(done) as f:
                 line = f.read().strip() + " [from an earlier run]"
+        elif args.summary_only:
+            line = "NO VERDICT %s: not run in this column" % name
         else:
             line = run_one(args, name, script, timeout, env_of.get(name, []), base_env)
+        n = tracebacks(args.out, name) if line.startswith(name + ": PASS ") else 0
+        line = said(line, n)
+        if n:
+            warned.append((name, n))
         lines.append(line)
         print("[%d/%d] %s" % (i, len(chosen), line), flush=True)
 
@@ -367,10 +415,16 @@ def main():
             tally[m.group(1)] += 1
         elif line.startswith("NOT RUN "):
             tally["NOT RUN"] += 1
-    total = "%d passed, %d skipped, %d failed, %d not run, of %d" % (
-        tally["PASS"], tally["SKIP"], tally["FAIL"], tally["NOT RUN"], len(chosen))
+    warn = ("%d passed with Python tracebacks (a WARN, not a failure: an exception the test "
+            "did not claim; its run.log has them): %s" % (
+                len(warned), ", ".join("%s (%d)" % w for w in warned) or "none"))
+    missing = sum(1 for line in lines if line.startswith("NO VERDICT "))
+    total = "%d passed (%d of them with tracebacks), %d skipped, %d failed, %d not run%s, of %d" % (
+        tally["PASS"], len(warned), tally["SKIP"], tally["FAIL"], tally["NOT RUN"],
+        ", %d without a verdict" % missing if missing else "", len(chosen))
     with open(os.path.join(args.out, "summary.txt"), "w") as f:
-        f.write("\n".join(lines + [total]) + "\n")
+        f.write("\n".join(lines + [warn, total]) + "\n")
+    print(warn)
     print(total)
     return 0 if tally["PASS"] + tally["SKIP"] + tally["NOT RUN"] == len(chosen) else 1
 

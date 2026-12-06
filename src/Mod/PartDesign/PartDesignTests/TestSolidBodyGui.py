@@ -767,6 +767,7 @@ class TestOpenedBodyGui(unittest.TestCase):
     def setUp(self):
         self.path = os.path.join(_temp.folder(), "PartDesignTestOpenedBody.FCStd")
         self.Doc = None
+        self.saved = None
 
     def tearDown(self):
         if self.Doc:
@@ -778,27 +779,39 @@ class TestOpenedBodyGui(unittest.TestCase):
         doc = App.newDocument("PartDesignTestOpenedBody")
         make(doc)
         doc.recompute()
-        # saved before its origin is sized, so the load has it to size
+        # saved before its origin is sized, so the load has it to size; the
+        # size it is saved at is what the load's sizing changes
+        self.saved = tuple(self.origin(doc).ViewObject.Size)
         doc.saveAs(self.path)
         App.closeDocument(doc.Name)
         self.Doc = App.openDocument(self.path)
         return self.Doc
 
+    @staticmethod
+    def origin(doc):
+        return [o for o in doc.Objects if o.isDerivedFrom("App::Origin")][0]
+
     def assertOpenedUnmodified(self, doc):
         from PySide import QtWidgets
 
         view = Gui.getDocument(doc.Name)
-        origin = [o for o in doc.Objects if o.isDerivedFrom("App::Origin")][0]
-        made = tuple(origin.ViewObject.Size)
+        origin = self.origin(doc)
         self.assertFalse(view.Modified)
-        # the sizing waits out the load, 300 ms at a time
+        # the sizing waits out the load, 300 ms at a time. Compared with the
+        # size the file was saved at, not with one read after the open: the
+        # sizing may have happened by then, and waiting for a change after it
+        # failed with the origin sized (dell, Linux: 4 of 8 runs)
         sized = False
         until = time.time() + 5.0
         while time.time() < until and not sized:
             QtWidgets.QApplication.processEvents()
             time.sleep(0.02)
-            sized = tuple(origin.ViewObject.Size) != made
-        self.assertTrue(sized, "the origin was not sized, so nothing was tested")
+            sized = tuple(origin.ViewObject.Size) != self.saved
+        self.assertTrue(
+            sized,
+            "the origin was not sized, so nothing was tested (saved at %s, now %s)"
+            % (self.saved, tuple(origin.ViewObject.Size)),
+        )
         QtWidgets.QApplication.processEvents()
         self.assertFalse(view.Modified)
 

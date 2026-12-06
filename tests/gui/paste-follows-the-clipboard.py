@@ -126,5 +126,27 @@ def main():
         note("DONE")
         QtCore.QTimer.singleShot(0, FreeCADGui.getMainWindow().close)
 
+def clipboard_is_the_runs():
+    """This test writes the clipboard. Only a run's own may be written: Qt's
+    offscreen platform keeps a clipboard of the process's own, and
+    gui-test.sh's Xvfb or headless compositor is the run's own
+    (GT_PRIVATE_DISPLAY=1). A real window anywhere else -- a Windows hidden
+    desktop shares its window station's clipboard, a Mac account has one --
+    has the user's, and what the user copied is not overwritten."""
+    return (QtWidgets.QApplication.platformName() == "offscreen"
+            or os.environ.get("GT_PRIVATE_DISPLAY") == "1")
 
-QtCore.QTimer.singleShot(1000, main)
+
+def guarded(entry):
+    def start():
+        if not clipboard_is_the_runs():
+            note("SKIP this test writes the clipboard, and this run's clipboard is the user's "
+                 "own (platform %s)" % QtWidgets.QApplication.platformName())
+            note("DONE")
+            QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
+            return
+        entry()
+    return start
+
+
+QtCore.QTimer.singleShot(1000, guarded(main))

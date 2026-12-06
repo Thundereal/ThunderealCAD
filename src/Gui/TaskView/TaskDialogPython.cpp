@@ -973,7 +973,9 @@ void TaskDialogPython::callHook(const char *name)
 {
     Base::PyGILStateLocker lock;
     try {
-        if (dlg.hasAttr(std::string(name))) {
+        // A hook is a method: data of the same name (a panel's own "closed"
+        // flag, say) is not one, and is left alone
+        if (dlg.hasAttr(std::string(name)) && dlg.getAttr(std::string(name)).isCallable()) {
             Py::Callable method(dlg.getAttr(std::string(name)));
             Py::Tuple args;
             method.apply(args);
@@ -1013,6 +1015,12 @@ void TaskDialogPython::activate()
 void TaskDialogPython::deactivate()
 {
     callHook("panelDeactivated");
+}
+
+void TaskDialogPython::closed()
+{
+    TaskDialog::closed();
+    callHook("closed");
 }
 
 bool TaskDialogPython::eventFilter(QObject *watched, QEvent *event)

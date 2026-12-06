@@ -1076,6 +1076,20 @@ of sec 12. Combo mode is now what sec 1 says it is.
 - A panel's `autoClosedOnTransactionChange`, `autoClosedOnResetEdit`,
   `autoClosedOnDeletedDocument` and `autoClosedOnClosedView` are called,
   and its `panelActivated` / `panelDeactivated` (13.3, point 3).
+- A panel's `closed()` is called (2026-12-06) when its dialog is removed,
+  however that came: OK and Cancel (from within the closeDialog() of its
+  accept() or reject()), a macro's `Gui.Control.closeDialog()`, a command
+  replacing the dialog, its view or document closing. It runs
+  synchronously, in `TaskView::removeDialog`, after accept's or reject's
+  own handling and before the dialog's deferred delete -- so before a
+  replacing dialog is built. It is where a panel gives back what it holds:
+  its selection observer, its TempoVis, a transaction of its own that is
+  still open (its own only: check it is the current one before aborting).
+  Without it a Python panel had only its form's `destroyed()`, which comes
+  with the deferred delete, after a replacing dialog may have opened a
+  transaction that then takes in the release (the attachment editor's
+  TempoVis restore was undone by the Elements panel's Cancel). Data of the
+  same name, not a method, is not called.
 
 ### 13.3 Where it departs from the design, to be confirmed
 

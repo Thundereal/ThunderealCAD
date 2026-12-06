@@ -67,6 +67,14 @@ class Array(DraftLink):
 
     def onDocumentRestored(self, obj):
         super(Array, self).onDocumentRestored(obj)
+        # An array saved before the ortho array had a Z direction has no
+        # NumberZ or IntervalZ (the ArchDetail example, its Array from 0.19),
+        # and execute() reads both: they are added with set_properties'
+        # defaults (one copy in Z, an interval of 50 mm), which leave the
+        # array as it was saved.
+        if not hasattr(obj, "NumberZ") or not hasattr(obj, "IntervalZ"):
+            _log(obj.Name + ", added properties 'NumberZ' and 'IntervalZ'")
+            self.set_ortho_properties(obj)
         # Count property was added in v0.21 and PlacementList property was added
         # for non-link arrays in v1.1, obj should be OK if both are present:
         if hasattr(obj, "Count") and hasattr(obj, "PlacementList"):

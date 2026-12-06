@@ -1351,8 +1351,17 @@ void TaskAttacher::visibilityAutomation(bool opening_not_closing)
             }
         }
         ObjectName = ViewProvider->getObject()->getNameInDocument();
+        // The snippet keeps its TempoVis in a console global named by this
+        // postfix. The object's name alone is shared by every panel on the
+        // object: one per view (PerViewEdit), and a reopened edit, whose
+        // panel opens before the closed one's deferred delete runs. The
+        // later panel overwrote the global, the earlier one's close restored
+        // and deleted it, and the later close raised NameError. Show's
+        // TempoVis stack restores in any order, so each panel keeps its own.
+        static unsigned long panels;
+        visPostfix = ObjectName + "_" + std::to_string(++panels);
         try {
-            visAutoFunc(opening_not_closing, ObjectName, ViewProvider, editObj, editSubName);
+            visAutoFunc(opening_not_closing, visPostfix, ViewProvider, editObj, editSubName);
         }
         catch (const Base::Exception &e){
             e.ReportException();
@@ -1364,9 +1373,10 @@ void TaskAttacher::visibilityAutomation(bool opening_not_closing)
     }
     else {
         try {
-            std::string objName;
-            objName.swap(ObjectName);
-            visAutoFunc(opening_not_closing, objName, nullptr, nullptr, std::string());
+            ObjectName.clear();
+            std::string postfix;
+            postfix.swap(visPostfix);
+            visAutoFunc(opening_not_closing, postfix, nullptr, nullptr, std::string());
         }
         catch (Base::Exception &e) {
             e.ReportException();

@@ -767,7 +767,7 @@ def p_rotate_extrude_file(p):
     if 'angle' in p[3]:
         angle = float(p[3]['angle'])
     filen,ext = p[3]['file'] .rsplit('.',1)
-    obj = process_import_file(filen,ext,p[3]['layer'])
+    obj = process_import_file(filen,ext,p[3].get('layer', ''))
     n = int(round(float(p[3]['$fn'])))
     fnmax = FreeCAD.ParamGet(\
         "User parameter:BaseApp/Preferences/Mod/OpenSCAD").\
@@ -857,7 +857,7 @@ def p_import_file1(p):
     'import_file1 : import LPAREN keywordargument_list RPAREN SEMICOL'
     if printverbose: print("Import File")
     filen,ext = p[3]['file'].rsplit('.',1)
-    p[0] = [process_import_file(filen,ext,p[3]['layer'])]
+    p[0] = [process_import_file(filen,ext,p[3].get('layer', ''))]
     if printverbose: print("End Import File")
 
 def p_surface_action(p):

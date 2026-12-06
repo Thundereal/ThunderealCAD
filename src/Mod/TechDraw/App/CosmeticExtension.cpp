@@ -603,12 +603,10 @@ void CosmeticExtension::removeCenterLine(const std::vector<std::string>& delTags
 
 void CosmeticExtension::clearGeomFormats()
 {
+    // The list owns its formats: setValues() deletes those it held. They were
+    // deleted here once more after it -- a double free
     std::vector<GeomFormat*> noFormats;
-    std::vector<GeomFormat*> fmts = GeomFormats.getValues();
     GeomFormats.setValues(noFormats);
-    for (auto& f : fmts) {
-        delete f;
-    }
 }
 
 //returns unique GF id

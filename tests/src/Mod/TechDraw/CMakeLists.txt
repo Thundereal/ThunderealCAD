@@ -2,7 +2,8 @@
 # what it needs, registered with one add_test like the focused suites in
 # tests/src/Mod/Part.
 add_executable(TechDrawRestore_tests_run
-    ${CMAKE_CURRENT_SOURCE_DIR}/App/RestoreOwnership.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/RestoreOwnership.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/FormatOwnership.cpp)
 target_include_directories(TechDrawRestore_tests_run PUBLIC
     ${CMAKE_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/src

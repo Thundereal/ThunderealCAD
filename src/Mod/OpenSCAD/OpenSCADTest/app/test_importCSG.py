@@ -327,10 +327,16 @@ resize(newsize = [0,0,10], auto = [0,0,0]) {
 }""", "resize_non_uniform_sphere")
         object = doc.ActiveObject
         self.assertTrue (object is not None)
-        object.Shape.tessellate(0.025) # To ensure the bounding box calculation is correct
-        self.assertAlmostEqual (object.Shape.BoundBox.XLength, 2*8.5, 1)
-        self.assertAlmostEqual (object.Shape.BoundBox.YLength, 2*8.5, 1)
-        self.assertAlmostEqual (object.Shape.BoundBox.ZLength, 10.0, 1)
+        # The box of the tessellated points: Shape.BoundBox reads the
+        # geometry, never a mesh, and the scaled sphere is a B-spline whose
+        # poles stand well outside it (25.5 x 29.4 x 10 here).
+        points, _ = object.Shape.tessellate(0.025)
+        box = FreeCAD.BoundBox()
+        for point in points:
+            box.add(point)
+        self.assertAlmostEqual (box.XLength, 2*8.5, 1)
+        self.assertAlmostEqual (box.YLength, 2*8.5, 1)
+        self.assertAlmostEqual (box.ZLength, 10.0, 1)
         FreeCAD.closeDocument(doc.Name)
 
     def test_import_surface(self):

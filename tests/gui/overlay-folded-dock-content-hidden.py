@@ -465,18 +465,37 @@ def by_panels():
         active_before = menu.activeAction()
         QTest.mouseMove(menu, at)
         active_moved = menu.activeAction()
-        QTest.mousePress(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
-        active_pressed = menu.activeAction()
+        # A press the menu did not take -- no active action after it -- is
+        # pressed again, said each time: Cocoa dropped the first press into
+        # the just-shown popup over the stacked build's window (cause not
+        # known), and a pass there must say that it happened. Released only
+        # after a press that took; three presses not taken fail below.
+        presses = 0
+        active_pressed = None
+        while presses < 3:
+            QTest.mousePress(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
+            presses += 1
+            active_pressed = menu.activeAction()
+            if active_pressed is not None:
+                break
+            note("INFO the menu did not take the press %.3f s after it showed; pressed again"
+                 % (time.monotonic() - KEEP_T.get("popup", time.monotonic())))
+        if active_pressed is None:
+            check("a press on the Panels menu's entry is taken within three presses", False,
+                  "clicked at %s, actionAt %r" % ((at.x(), at.y()), menu.actionAt(at).text()
+                                                 if menu.actionAt(at) else None))
+            menu.close()
+            return
         QTest.mouseRelease(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
         name = lambda a: a.text() if a is not None else None
         note("INFO Panels click: menu geometry %s, size %s against its hint %s, the entry's "
              "actionGeometry %s, clicked at %s (global %s), actionAt there %r, active before "
-             "%r / after the move %r / after the press %r, %.3f s after the popup was asked for"
+             "%r / after the move %r / after the press %r (presses %d), %.3f s after the popup was asked for"
              % (menu.geometry().getRect(), (menu.width(), menu.height()),
                 (menu.sizeHint().width(), menu.sizeHint().height()),
                 menu.actionGeometry(entries[0]).getRect(), (at.x(), at.y()),
                 (menu.mapToGlobal(at).x(), menu.mapToGlobal(at).y()), name(hit_before),
-                name(active_before), name(active_moved), name(active_pressed), shown_for))
+                name(active_before), name(active_moved), name(active_pressed), presses, shown_for))
         said("click", entries[0], menu, before, entry_before)
 
     def close():

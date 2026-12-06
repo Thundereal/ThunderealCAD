@@ -309,7 +309,9 @@ class AttachmentEditorTaskPanel(FrozenClass):
 
     # task dialog handling
     def getStandardButtons(self):
-        return int(QtGui.QDialogButtonBox.Ok) | int(QtGui.QDialogButtonBox.Cancel)| int(QtGui.QDialogButtonBox.Apply)
+        return (QtGui.QDialogButtonBox.StandardButton.Ok
+                | QtGui.QDialogButtonBox.StandardButton.Cancel
+                | QtGui.QDialogButtonBox.StandardButton.Apply)
 
     def clicked(self,button):
         if button == QtGui.QDialogButtonBox.Apply:

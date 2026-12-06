@@ -3390,3 +3390,11 @@ fc_add_gui_test(GuiSetEditParentWithoutTheTree_tests_run
 fc_add_gui_test(GuiTransactionLogSteadyMinimum_tests_run
                 transaction-log-steady-minimum.py
                 --timeout 180)
+# Again with the made temporary folder named 141 characters without a place to
+# break a line: the log's path has such a stretch on any platform, as a deep
+# profile path gives it on Windows (the path set the panel's minimum there).
+fc_add_gui_test(GuiTransactionLogLongPath_tests_run
+                transaction-log-steady-minimum.py
+                --timeout 180)
+set_property(TEST GuiTransactionLogLongPath_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_TEMP_LEAF=a_temporary_folder_whose_name_runs_on_without_a_single_place_where_a_line_could_break_as_the_head_of_a_deep_made_home_does_on_windows_so_long")

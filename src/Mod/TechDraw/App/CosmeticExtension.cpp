@@ -615,10 +615,12 @@ std::string CosmeticExtension::addGeomFormat(TechDraw::GeomFormat* gf)
 {
 //    Base::Console().Message("CEx::addGeomFormat(gf: %X)\n", gf);
     std::vector<GeomFormat*> formats = GeomFormats.getValues();
-    TechDraw::GeomFormat* newGF = new TechDraw::GeomFormat(gf);
-    formats.push_back(newGF);
+    // A copy with a tag of its own; the list keeps a clone of it (clone()
+    // keeps the tag), so the copy is not kept -- it leaked one per format
+    TechDraw::GeomFormat newGF(gf);
+    formats.push_back(&newGF);
     GeomFormats.setValues(formats);
-    return newGF->getTagAsString();
+    return newGF.getTagAsString();
 }
 
 

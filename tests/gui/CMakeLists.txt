@@ -4116,3 +4116,11 @@ fc_add_gui_test(GuiViewObjectExpressionFollows_tests_run
 fc_add_gui_test(GuiCustomFeatureClose_tests_run
                 custom-feature-close.py
                 --timeout 180)
+
+# A Python feature whose view provider has no Python proxy keeps Proxy None
+# through a restore (an integer 1 was written there to run the deferred
+# attach, and code took it for the proxy object); a file saved with an
+# integer Proxy reads back None; an AssemblyLink's joint copies too.
+fc_add_gui_test(GuiViewProxyNotOne_tests_run
+                view-proxy-not-one.py
+                --timeout 300)

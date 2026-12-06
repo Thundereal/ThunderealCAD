@@ -261,6 +261,9 @@ public:
     static void removePendingProperty(Property *prop);
 
 private:
+    /// Index Obj's entry, noting whose view it is (TransactionObject::_owner)
+    void addEntry(const TransactionalObject *Obj, TransactionObject *To);
+
     int transID;
     using Info = std::pair<const TransactionalObject*, TransactionObject*>;
     bmi::multi_index_container<
@@ -347,6 +350,11 @@ protected:
     std::string _NameInDocument;
     /// -1 when the transaction did not change the object's freeze
     signed char _frozen{-1};
+    /// Whose view this entry is: the container's getTransactionOwner() when
+    /// the entry was made, null for an object's own. Kept so the entry can go
+    /// with its owner without asking the container, which may be gone too
+    /// (Transaction::addObjectNew).
+    const DocumentObject* _owner{nullptr};
 
     friend class TransactionMeasure;
     friend class TransactionLog;

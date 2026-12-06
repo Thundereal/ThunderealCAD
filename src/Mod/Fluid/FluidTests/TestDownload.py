@@ -129,7 +129,13 @@ class TestDownload(unittest.TestCase):
     def test_installer_watched_until_it_closes(self):
         """The dialog sees the installer close by its process number."""
         self.assertTrue(FluidOpenFoam.processAlive(os.getpid()))
-        done = subprocess.Popen(["true"])
+        # a program that ends at once and is there on every machine: Windows
+        # has no `true` (one on PATH is Git's), and sys.executable is FreeCAD
+        # itself, not a Python
+        if os.name == "nt":
+            done = subprocess.Popen([os.environ.get("ComSpec", "cmd.exe"), "/c", "exit 0"])
+        else:
+            done = subprocess.Popen(["true"])
         done.wait()
         self.assertFalse(FluidOpenFoam.processAlive(done.pid))
 

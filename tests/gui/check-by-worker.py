@@ -18,13 +18,25 @@ must have run for its worker to be ended) and the close after it, or the
 two last claims have nothing to read. A fixed 25 x 25 grid did on the Mac
 mini (about 4 s) and not on a faster Windows box, where the check was done
 before EndAfter + 0.5 s (2026-12-06). So the grid is sized on the box: a
-timed BOP check of a small grid here, in this process, gives the seconds a
-sphere costs -- the check is about linear in them, measured 0.13 / 0.60 /
-1.40 / 4.10 s for 25 / 100 / 225 / 625 on the mini, a little more a sphere
+timed BOP check of a 6 x 6 grid here, in this process, gives the seconds a
+sphere costs -- the check is about linear in them, a little more a sphere
 the more there are, so a small dry run errs long -- and the grid gets enough
-spheres for four times EndAfter + 0.5 s, 25 x 25 at least and 50 x 50 at
+spheres for four times EndAfter + 0.5 s, 10 x 10 at least and 100 x 100 at
 most. The worker is ended at the close, so a grid sized long costs only its
-making, not its check.
+making, display and copy, not its check.
+
+The spheres stand 2 apart, radius 3, so each overlaps some 28 others, not 8
+at 4 apart: about four times the work a sphere for the same count (the mini:
+6.3 ms a sphere at 4 apart, 25 ms at 2, both on large grids), so the cap
+reaches further. At 4 apart a fast Windows box (1.58 ms a sphere) hit the
+old 50 x 50 cap at 3.9 s, not the 10 s aimed at. Now the cap reaches the aim
+down to a dry run of 1 ms a sphere: the mini (18.6 ms) is 18 times slower
+than that, the Windows box about 5.
+
+The grid is hidden before its shape is set: shown, the 100 x 100 cap cost
+3.5 s and some 950 MB of footprint on the mini for a picture no claim looks
+at. Check Geometry takes it from the selection all the same, and a claim
+says the hidden grid's check went to a worker.
 """
 import os
 import time
@@ -78,23 +90,23 @@ def panel():
 
 def sphere_grid(side):
     V = FreeCAD.Vector
-    return Part.makeCompound([Part.makeSphere(3, V(i * 4, j * 4, 0))
+    return Part.makeCompound([Part.makeSphere(3, V(i * 2, j * 2, 0))
                               for i in range(side) for j in range(side)])
 
 
 def long_side(end_after):
     """The grid's side for a check that outlasts EndAfter + 0.5 s four times
-    over on this box, from a timed BOP check of an 8 x 8 grid (see the
+    over on this box, from a timed BOP check of a 6 x 6 grid (see the
     module's text); the side and what the dry run read, for an INFO line"""
-    probe = sphere_grid(8)
+    probe = sphere_grid(6)
     t0 = time.perf_counter()
     try:
         probe.check(True)
     except Exception:
         pass  # the overlapping spheres are faulty to the BOP check: that is the work
-    per = max((time.perf_counter() - t0) / 64.0, 1e-4)
+    per = max((time.perf_counter() - t0) / 36.0, 1e-4)
     want = 4.0 * (end_after + 0.5)
-    side = int(min(50, max(25, -(-((want / per) ** 0.5) // 1))))
+    side = int(min(100, max(10, -(-((want / per) ** 0.5) // 1))))
     return side, per, want
 
 
@@ -178,19 +190,27 @@ def run():
         WORKERS.RemBool("CheckCommand")
         side, per, want = long_side(pool.info()["EndAfter"])
         note("INFO the long check's grid: %d x %d spheres, from a dry run of %.2f ms a sphere "
-             "here, for %.1f s of check (4 x (EndAfter %.2f s + 0.5 s))"
-             % (side, side, per * 1000.0, side * side * per, pool.info()["EndAfter"]))
+             "here, for %.1f s of check (4 x (EndAfter %.2f s + 0.5 s))%s"
+             % (side, side, per * 1000.0, side * side * per, pool.info()["EndAfter"],
+                ", at the cap: short of the aim" if side * side * per < want else ""))
         grid = doc.addObject("Part::Feature", "Grid")
+        grid.ViewObject.Visibility = False
         grid.Shape = sphere_grid(side)
         doc.recompute()
         pump(0.5)
         FreeCADGui.Selection.clearSelection()
         FreeCADGui.Selection.addSelection(grid)
+        before = pool.info()
         FreeCADGui.runCommand("Part_CheckGeometry")
         end = time.time() + 60
         while not pool.info()["Busy"] and time.time() < end:
             pump(0.05)
         info = pool.info()
+        tree, text = panel()
+        check("the hidden grid's check goes to a worker",
+              not grid.ViewObject.Visibility and tree is not None and "worker process" in text
+              and info["Busy"] == 1 and info["Done"] == before["Done"],
+              (grid.ViewObject.Visibility, text, before, info))
         pids = info["Pids"]
         done = info["Done"]
         started = time.time()

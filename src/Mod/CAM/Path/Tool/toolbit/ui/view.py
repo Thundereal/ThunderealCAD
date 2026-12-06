@@ -94,8 +94,10 @@ class ViewProvider(object):
         return
 
     def claimChildren(self):
-        if self.obj.BitBody:
-            return [self.obj.BitBody]
+        # asked while the bit is being made, before its BitBody is added
+        body = getattr(getattr(self, "obj", None), "BitBody", None)
+        if body:
+            return [body]
         return []
 
     def doubleClicked(self, vobj):

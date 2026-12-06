@@ -43,11 +43,14 @@
 #   (no line)                     Linux: xcb under Xvfb. macOS: the window
 #                                 system's own. Windows: a hidden desktop of
 #                                 its own (real windows, GL, D3D).
-#   # gui-test: offscreen         Linux and macOS: as with no line. Windows:
-#                                 QT_QPA_PLATFORM=offscreen -- a desktop may
-#                                 refuse a process the system clipboard (a
-#                                 managed box's DLP agent did), offscreen the
-#                                 clipboard is the process's own; only for a
+#   # gui-test: offscreen         Linux: as with no line (Xvfb is the run's
+#                                 own, its clipboard too). Windows and macOS:
+#                                 QT_QPA_PLATFORM=offscreen -- offscreen the
+#                                 clipboard is the process's own, where the
+#                                 window system's is the USER's (a hidden
+#                                 desktop shares its window station's; a Mac
+#                                 account has one): a test that copies must not
+#                                 overwrite what the user copied. Only for a
 #                                 test that reads no pixels (offscreen has no
 #                                 GL on Windows).
 #   # gui-test: offscreen-only    Every platform: QT_QPA_PLATFORM=offscreen
@@ -96,6 +99,10 @@
 # Named and missing, the run fails at once. The addons are run in place: a
 # Python cache they write lands in that folder.
 #
+# GT_PRIVATE_DISPLAY=1 is set for the test when the display is this run's own
+# (its Xvfb, or the headless compositor it started): only there may a test
+# write or read the clipboard. On the user's display (--window), on macOS
+# and on Windows the clipboard is the user's, and a test leaves it alone.
 # GT_FORCE_WAYLAND=1 (Linux): a test that would run on xcb under Xvfb runs as
 # a native Wayland client of the private headless compositor instead, exactly
 # as a `# gui-test: wayland` test does -- for running the suite natively on
@@ -181,13 +188,17 @@ SCRIPT=$(cd "$(dirname "$SCRIPT")" && pwd)/$(basename "$SCRIPT")
 # on macOS -- except for a script with a line `# gui-test: offscreen-only`,
 # one that moves the pointer or asks who has the focus and so holds only on
 # QT_QPA_PLATFORM=offscreen, and says SKIP anywhere else; gui-test.cmd runs
-# it offscreen too. (`# gui-test: offscreen` alone is a Windows matter -- a
-# desktop that may refuse the clipboard -- and does not change it here.)
+# it offscreen too. `# gui-test: offscreen` alone is the clipboard: on macOS
+# it runs offscreen as well, where the clipboard is the process's own and not
+# the account's (on Linux Xvfb is the run's own; gui-test.cmd does the same
+# on Windows).
 PLATFORM_ENV=()
 LINUX_PLATFORM=xcb
 if grep -q '^# gui-test: offscreen-only' "$SCRIPT"; then
     PLATFORM_ENV=(QT_QPA_PLATFORM=offscreen)
     LINUX_PLATFORM=offscreen
+elif grep -q '^# gui-test: offscreen' "$SCRIPT" && [ "$(uname -s)" = Darwin ]; then
+    PLATFORM_ENV=(QT_QPA_PLATFORM=offscreen)
 fi
 # A window manager, for the script that asks for one and only under Xvfb:
 # WM_WRAP is empty everywhere else, and the Xvfb command line is then what it
@@ -490,7 +501,7 @@ elif [ "$WAYLAND" = 1 ]; then
     env "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
-        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" GT_PRIVATE_DISPLAY=1 \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         bash "$REPO/scripts/gui-test-wayland.sh" \
         "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
@@ -500,7 +511,7 @@ elif [ "$WAYLAND" = 2 ]; then
     env -u WAYLAND_DISPLAY "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
-        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" GT_PRIVATE_DISPLAY=1 \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         xvfb-run -a -s "-screen 0 1280x1024x24" \
         bash "$REPO/scripts/gui-test-wayland.sh" --with-x11 \
@@ -511,7 +522,7 @@ else
     env -u WAYLAND_DISPLAY "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
-        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" GT_PRIVATE_DISPLAY=1 \
         QT_QPA_PLATFORM="$LINUX_PLATFORM" \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         xvfb-run -a -s "-screen 0 1280x1024x24" \

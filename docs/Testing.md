@@ -1919,25 +1919,33 @@ layout and colour scheme through `gsettings`, so a test that turns
 `CustomTitleBar` on depends on the box unless
 `CUSTOMTITLEBARKIT_LINUX_DESKTOP` is set.
 
-#### TechDraw's real tests are in the Gui module list
+#### TechDraw's tests: the App list in the console, the Gui list in the GUI
 
-`FreeCADCmd -t TestTechDrawApp` is six cases and none of them projects
-geometry.  The five suites that do -- `DrawViewPartTest`,
-`DrawViewSectionTest`, `DrawViewDetailTest`, `DrawViewDimensionTest`
-and `DrawStoredGeometryTest` -- are imported by `TestTechDrawGui`,
-because each waits for the HLR threads on a `QEventLoop` driven by a
-`QTimer`.  Console mode dispatches neither, so `FreeCADCmd -t TestTechDrawGui` **hangs** instead of
-failing: no output, and it has to be killed.
+The two module lists run in two places, and neither runs in the other's.
 
-They need a running application, not a display of their own, so on
-Windows they run the same way as the two registered GUI tests above: a
+- **`FreeCADCmd -t TestTechDrawApp`, in the console.** Its suites
+  (`DimensionReferenceTest`, `ReferenceCentreTest` and the `Draw*` cases
+  among them) read a view's geometry straight after a recompute, which
+  holds only in console mode, where the projection is synchronous. Loaded
+  into a running GUI, where the projection goes to the HLR threads, 21 of
+  them failed with "No geometry" or "Bnd_Box is void" (2026-12-06, Windows)
+  while every one passed in the console.
+- **`TestTechDrawGui`, in a running application.** The suites that project
+  and wait -- `DrawViewPartTest`, `DrawViewSectionTest`,
+  `DrawViewDetailTest`, `DrawViewDimensionTest`, `DrawStoredGeometryTest`
+  and the others it imports -- wait for the HLR threads on a `QEventLoop`
+  driven by a `QTimer`.  Console mode dispatches neither, so
+  `FreeCADCmd -t TestTechDrawGui` **hangs** instead of failing: no output,
+  and it has to be killed.
+
+The Gui list needs a running application, not a display of its own, so on
+Windows it runs the same way as the two registered GUI tests above: a
 startup script under `run_cdb.ps1 -UserHome <dir> -StartupScript <file>`
-that loads both module lists into one `unittest` suite from a
+(or a `scripts/gui-test.cmd` script) that loads the `TestTechDrawGui`
+module list -- that list only -- into one `unittest` suite from a
 `QTimer.singleShot(0, ...)`, writes PASS/FAIL and `DONE` to a result
-file, and quits.  14 tests, 30 s (11 until
-`docs/TechDrawStoredGeometry.md` added three).  That is the gate every
-TechDraw change in `docs/TopoNamingEnhance.md` section 8 is measured
-against.
+file, and quits.  The two together are the gate every TechDraw change in
+`docs/TopoNamingEnhance.md` section 8 is measured against.
 
 **Three things learnt the hard way (2026-10-02), each from a failure that
 showed only in a full run.**

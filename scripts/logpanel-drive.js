@@ -15,6 +15,7 @@
 // names a directory the pictures are written to.
 const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
 const fs = require('fs');
+const oneScene = require('./browser-capture');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -97,7 +98,7 @@ const HELPERS = () => {
 // The page as it is seen: the cards over the canvas are dark, and no part
 // of what is counted (a canvas of WebGL read back by itself is empty)
 async function magenta(page) {
-  const b64 = await page.screenshot({encoding: 'base64'});
+  const b64 = await oneScene.screenshot(page, {encoding: 'base64'});
   return page.evaluate(d => window.__fcMagenta(d), b64);
 }
 
@@ -121,7 +122,7 @@ async function waitFor(page, fn, ms, ...args) {
     headless: true,
     protocolTimeout: 180000,
     args: ['--no-sandbox', '--enable-unsafe-swiftshader',
-           '--use-angle=swiftshader', '--window-size=1100,900',
+           '--use-angle=swiftshader', oneScene.windowArg({width: 1100, height: 900}),
            '--disable-background-timer-throttling',
            '--disable-backgrounding-occluded-windows',
            '--disable-renderer-backgrounding'],
@@ -130,7 +131,7 @@ async function waitFor(page, fn, ms, ...args) {
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(60000);
-    await page.setViewport({width: 1100, height: 900});
+    await oneScene.setViewport(page, {width: 1100, height: 900});
     page.on('console', m => {
       const t = m.text();
       if (/edit mode|edit refused|PAGEERROR/i.test(t))

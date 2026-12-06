@@ -25,6 +25,7 @@
 const ppPath = process.env.PUPPETEER_PATH || 'puppeteer-core';
 const puppeteer = require(ppPath);
 const fs = require('fs');
+const oneScene = require('./browser-capture');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -108,7 +109,7 @@ async function magenta(page, label) {
     const b = document.getElementById('canvas').getBoundingClientRect();
     return {x: b.left, y: b.top, w: b.width, h: b.height};
   });
-  const b64 = await page.screenshot({
+  const b64 = await oneScene.screenshot(page, {
     encoding: 'base64',
     clip: {x: Math.round(r.x), y: Math.round(r.y),
            width: Math.round(r.w), height: Math.round(r.h)},
@@ -147,14 +148,14 @@ async function magentaUntil(page, label, done, ms) {
   const real = !!process.env.EDIT_REAL;
   const browser = real
     ? await require('./wasm-chrome').launch({
-        headless: false, args: ['--window-size=1100,900'],
+        headless: false, args: [oneScene.windowArg({width: 1100, height: 900})],
       })
     : await puppeteer.launch({
         executablePath: process.env.CHROME,
         headless: true,
         protocolTimeout: 180000,
         args: ['--no-sandbox', '--enable-unsafe-swiftshader',
-               '--use-angle=swiftshader', '--window-size=1100,900',
+               '--use-angle=swiftshader', oneScene.windowArg({width: 1100, height: 900}),
                '--disable-background-timer-throttling',
                '--disable-backgrounding-occluded-windows',
                '--disable-renderer-backgrounding'],
@@ -163,7 +164,7 @@ async function magentaUntil(page, label, done, ms) {
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(60000);
-    await page.setViewport({width: 1100, height: 900});
+    await oneScene.setViewport(page, {width: 1100, height: 900});
     const verbose = !!process.env.EDIT_VERBOSE;
     const cap = verbose ? 400 : 60;
     let kept = 0;

@@ -63,7 +63,11 @@ WASM = os.path.join(REPO, "build", "wasm")
 DRIVER = os.path.join(REPO, "scripts", "animation-drive.js")
 DOC = "ServeAnimationSequence"
 SETTLE_MS = 9000
-RUN_WAIT_S = 300
+# The clip's publish reaches a loaded viewer late: 40 s did not do on a slow
+# Windows box (2026-12-06), and the readings then began before the clip was
+# in. Its wait, and the run's, allow for it
+PLAY_WAIT_S = 180
+RUN_WAIT_S = 480
 
 state = {"doc": None, "done": False, "run": None, "t0": clock(), "acted": set(), "host": {}}
 
@@ -113,6 +117,11 @@ class Run(threading.Thread):
             # only where its whole window lies in what it is read for
             env.setdefault("ANIMATION_SAMPLES", "40")
             env.setdefault("ANIMATION_GAP_MS", "120")
+            env.setdefault("ANIMATION_PLAY_WAIT_MS", str(PLAY_WAIT_S * 1000))
+            # The host's publishes at rest all in before the Play: one landing
+            # after it read as a second publish while playing, and "all on one
+            # publish" failed (the Mac under load, 2026-12-07)
+            env.setdefault("ANIMATION_QUIET_MS", "3000")
             with open(self.log_path, "w") as log:
                 proc = subprocess.Popen(
                     [os.environ.get("NODE", "node"), DRIVER, self.url, str(SETTLE_MS)],
@@ -279,6 +288,7 @@ def verify():
             note(run.tail())
         check("the driver reported no error", not out.get("error"), out.get("error", ""))
         note("host: %s" % jsonlib.dumps(host))
+        note("at rest, the publish stood still: %s" % jsonlib.dumps(out.get("restQuiet")))
         for key in ("rest", "paused1", "paused2", "stopped"):
             note("%s: %s" % (key, jsonlib.dumps(out.get(key))))
         samples = out.get("samples") or []
@@ -293,10 +303,16 @@ def verify():
         check("and plays nothing", rs and not rs.get("plays") and rs.get("clip") == 0, rs)
 
         ps = out.get("playing") or {}
+        after = out.get("playingAfterMs")
+        note("the clip played %s" % ("%.1f s after the host's Play" % (after / 1000.0)
+                                     if after is not None else
+                                     "not within %.0f s" % (out.get("playWaitMs", 0) / 1000.0)))
         check("playing, the viewer holds the clip: a sequence and a track",
               ps.get("plays") and ps.get("clip", 0) > 0 and ps.get("clock") == ps.get("clip")
               and ps.get("sequences") == 1 and ps.get("tracks") == 2
-              and ps.get("lookTracks") == 1 and ps.get("frames") == 61, ps)
+              and ps.get("lookTracks") == 1 and ps.get("frames") == 61,
+              ps or "no state that plays and is playing within %.0f s, the readings then "
+              "taken anyway" % (out.get("playWaitMs", 0) / 1000.0))
         states = [s.get("state") or {} for s in samples]
         # Only the readings the shot of which is of the Time they say
         # (the earliest and the latest Time the shot can be of): the two
@@ -305,12 +321,19 @@ def verify():
         # it, so a slow shot loses no claim and proves none it should not:
         # the windows were cut at 0.3 s before, and on a slow page that kept
         # 4 readings of 16, all late (2026-12-05)
+        # And only the readings whose shot is of a frame posed after their
+        # first state ("fresh", the driver's reading()): the state's time is
+        # the clock's, and on a loaded box the frame on the canvas was posed
+        # well before it -- a reading at 0.038 .. 0.427 drew the red box of
+        # an earlier Time and broke "only as the Time does" (Linux under
+        # ctest -j 3, 2026-12-07)
         caught = []
         for st, s in zip(states, samples):
             a, b = st.get("time", 0.0), (s.get("after") or {}).get("time", 99.0)
-            if abs(b - a) < 0.6:
+            if abs(b - a) < 0.6 and s.get("fresh"):
                 caught.append(((min(a, b), max(a, b)), s))
-        note("readings of a known Time: %d of %d" % (len(caught), len(samples)))
+        note("readings of a known Time: %d of %d (%d with a frame posed after their state)"
+             % (len(caught), len(samples), sum(1 for s in samples if s.get("fresh"))))
         check("with every blob in",
               states and states[-1].get("blobs", 0) > 30
               and states[-1].get("blobsIn") == states[-1].get("blobs"), states[-1:])
@@ -326,8 +349,10 @@ def verify():
         # Wherever the Time is, the drawn size follows it: one size a time,
         # for readings whose windows are apart by more than 0.1 s
         pairs = [(a, b) for a in timed for b in timed if b[0] - a[1] > 0.1]
-        check("and only as the Time does",
-              pairs and all(b[2] < a[2] for a, b in pairs), pairs[:12])
+        wrong = [(a, b) for a, b in pairs if not b[2] < a[2]]
+        check("and only as the Time does", pairs and not wrong,
+              ("%d pairs, %d against the Time" % (len(pairs), len(wrong)),
+               (wrong or pairs)[:12]))
         greens = [(lo, hi, spot(s, "green")[0]) for (lo, hi), s in caught]
         inside = [n for lo, hi, n in greens if 1.05 < lo and hi < 1.95]
         outside = [n for lo, hi, n in greens if hi < 0.95 or lo > 2.05]

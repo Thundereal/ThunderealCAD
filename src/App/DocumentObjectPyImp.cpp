@@ -1124,6 +1124,10 @@ int DocumentObjectPy::setCustomAttributes(const char* attr, PyObject *)
         if (obj->hasUidAttribute() && !obj->getPropertyByName(attr))
             throw Py::AttributeError("Object attribute 'Uid' is read-only");
     }
+    // The view provider's mirror: the Gui sets it, Python reads it, as
+    // upstream's attribute (PropertyContainerPy::getPropertiesList)
+    if (boost::equals(attr, "ViewObject"))
+        throw Py::AttributeError("Object attribute 'ViewObject' is read-only");
     return 0;
 }
 

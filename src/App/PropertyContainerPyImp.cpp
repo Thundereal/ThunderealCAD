@@ -518,8 +518,17 @@ Py::List PropertyContainerPy::getPropertiesList() const
 
     getPropertyContainerPtr()->getPropertyMap(Map);
 
-    for (std::map<std::string,Property*>::const_iterator It=Map.begin(); It!=Map.end(); ++It)
+    // A document object's ViewObject is a property here, for the expression
+    // binding of its view's properties; upstream it is an attribute and not
+    // listed. Listed, a loop copying every property from one object to
+    // another hands the target the source's view provider (BIM's covering
+    // panel, BIM_Unclone, CAM's tool controller copy). C++ still finds it.
+    auto obj = Base::freecad_dynamic_cast<DocumentObject>(getPropertyContainerPtr());
+    for (std::map<std::string,Property*>::const_iterator It=Map.begin(); It!=Map.end(); ++It) {
+        if (obj && It->second == &obj->ViewObject)
+            continue;
         ret.append(Py::String(It->first));
+    }
 
     return ret;
 }

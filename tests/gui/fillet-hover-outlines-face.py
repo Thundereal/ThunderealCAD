@@ -136,22 +136,34 @@ def tree():
 
 
 def point_at(widget, item):
-    if item is None:
-        # below the last item: no item there
-        rect = widget.viewport().rect()
-        return widget.viewport().mapToGlobal(QtCore.QPoint(rect.width() // 2, rect.height() - 3))
-    # the part of the item's row that is on the screen: the panel can reach
-    # past the screen's edge (the window at the screen's available size, the
-    # task panel at its right; x 1408 of a 1280 px Xvfb screen, 1491 of the
-    # mini's 1280), and a pointer sent there stops at the edge
+    """Where the pointer goes for an item (None: below the last item): inside
+    the part of the viewport that is on a screen. The panel can reach past
+    the screen's edge -- the window at the screen's available size, the task
+    panel at its right; a row 600 px wide in a 170 px viewport, x 1408 of a
+    1280 px Xvfb screen, 1282 of the mini's -- and a pointer sent there stops
+    at the edge. Says which rect it used."""
     vp = widget.viewport()
-    row = widget.visualItemRect(item).intersected(vp.rect())
-    shown = QtCore.QRect(vp.mapToGlobal(row.topLeft()), row.size())
-    screen = QtGui.QGuiApplication.screenAt(vp.mapToGlobal(row.center())) \
+    if item is None:
+        # below the last item: the viewport's bottom band, no item there
+        r = vp.rect()
+        area = QtCore.QRect(0, r.height() - 6, r.width(), 6)
+        what = "the viewport's bottom band"
+    else:
+        area = widget.visualItemRect(item).intersected(vp.rect())
+        what = "the row %r" % item.text(0)
+    shown = QtCore.QRect(vp.mapToGlobal(area.topLeft()), area.size())
+    screen = QtGui.QGuiApplication.screenAt(vp.mapToGlobal(vp.rect().center())) \
         or QtGui.QGuiApplication.primaryScreen()
     visible = shown.intersected(screen.geometry())
     if visible.isEmpty():
-        return vp.mapToGlobal(row.center())
+        # nothing of it on a screen: the viewport's centre, as far as it shows
+        seen = QtCore.QRect(vp.mapToGlobal(QtCore.QPoint(0, 0)), vp.size()).intersected(
+            screen.geometry())
+        note("INFO point_at: %s %s lies on no screen (%s); the viewport's visible centre"
+             % (what, shown.getRect(), screen.geometry().getRect()))
+        return seen.center() if not seen.isEmpty() else vp.mapToGlobal(vp.rect().center())
+    note("INFO point_at: %s %s on the screen %s -> %s" % (
+        what, shown.getRect(), screen.geometry().getRect(), visible.getRect()))
     return visible.center()
 
 

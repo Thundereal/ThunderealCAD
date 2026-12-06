@@ -4066,3 +4066,13 @@ fc_add_gui_test(GuiTransientNeutralNames_tests_run
 fc_add_gui_test(GuiVrmlResourcesNeutral_tests_run
                 vrml-resources-neutral.py
                 --timeout 180)
+
+# An object made by copying another's properties keeps its own view object:
+# ViewObject is not in Python's PropertiesList and Python cannot assign it,
+# so BIM's covering panel, BIM_Unclone and CAM's tool controller copy no
+# longer hand the new object the source's view provider (a covering's was
+# its deleted template's: "Cannot access attribute 'RootNode' of deleted
+# object", and no texture).
+fc_add_gui_test(GuiViewObjectOwn_tests_run
+                view-object-own.py
+                --timeout 240)

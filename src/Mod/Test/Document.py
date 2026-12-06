@@ -443,6 +443,50 @@ class DocumentBasicCases(unittest.TestCase):
             obj = self.Doc.addObject("App::DocumentObject", viewType="App::Extension")
             self.assertIsNone(obj.ViewObject)
 
+    def testViewObjectNotListed(self):
+        # ViewObject is a property here (it carries expression binding of
+        # view properties), upstream an attribute: Python sees it as upstream
+        # does -- not in PropertiesList, not assignable -- so a loop copying
+        # every listed property between two objects (BIM's covering panel,
+        # BIM_Unclone, CAM's controller copy) never hands one object the
+        # other's view provider. C++ still finds it by name.
+        obj = self.Doc.addObject("App::FeaturePython", "Own")
+        other = self.Doc.addObject("App::FeaturePython", "Other")
+        self.assertNotIn("ViewObject", obj.PropertiesList)
+        self.assertIn("Label", obj.PropertiesList)
+        own = obj.ViewObject
+        with self.assertRaises(AttributeError):
+            obj.ViewObject = other.ViewObject
+        with self.assertRaises(AttributeError):
+            setattr(obj, "ViewObject", 1)
+        self.assertIs(obj.ViewObject, own)
+        self.assertEqual(obj.getTypeIdOfProperty("ViewObject"), "App::PropertyPythonObject")
+        # a copy of every listed property, as those loops do it (CAM's
+        # copyTC: what refuses to be set is passed over)
+        for prop in other.PropertiesList:
+            if prop in ("Label", "Proxy"):
+                continue
+            try:
+                setattr(obj, prop, getattr(other, prop))
+            except (RuntimeError, AttributeError):
+                pass
+        self.assertIs(obj.ViewObject, own)
+        # its type-level flags are named, distinct from the status bits of
+        # the same meaning, and named for reading only
+        status = obj.getPropertyStatus("ViewObject")
+        for name in ("PropNoPersist", "PropReadOnly", "PropHidden", "PropOutput"):
+            self.assertIn(name, status)
+        self.assertNotIn("ReadOnly", status)
+        self.assertFalse([s for s in status if isinstance(s, int)], status)
+        obj.addProperty("App::PropertyInteger", "Count", "Test", "", 1 | 2)  # read-only, transient
+        status = obj.getPropertyStatus("Count")
+        for name in ("PropDynamic", "PropReadOnly", "PropTransient"):
+            self.assertIn(name, status)
+        with self.assertRaises(ValueError):
+            obj.setPropertyStatus("Count", "PropReadOnly")
+        obj.Count = 3  # read-only is for the property editor: Python writes it
+        self.assertEqual(obj.Count, 3)
+
     def testDuplicateLinks(self):
         obj = self.Doc.addObject("App::FeatureTest","obj")
         grp = self.Doc.addObject("App::DocumentObjectGroup","group")

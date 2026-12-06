@@ -550,6 +550,9 @@ Py::List PropertyContainerPy::getPropertiesList() const
     for (std::map<std::string,Property*>::const_iterator It=Map.begin(); It!=Map.end(); ++It) {
         if (obj && It->second == &obj->ViewObject)
             continue;
+        // the owner's private keeping (Property::isUnlisted)
+        if (It->second->isUnlisted())
+            continue;
         ret.append(Py::String(It->first));
     }
 
@@ -728,6 +731,12 @@ int PropertyContainerPy::setCustomAttributes(const char* attr, PyObject *obj)
         if(prop->testStatus(Property::Immutable)) {
             std::stringstream s;
             s << "Object attribute '" << attr << "' is read-only";
+            throw Py::AttributeError(s.str());
+        }
+        // Not a value of the object: its owner keeps it (Property::isUnlisted)
+        if (prop->isUnlisted()) {
+            std::stringstream s;
+            s << "Object attribute '" << attr << "' is internal and read-only";
             throw Py::AttributeError(s.str());
         }
 

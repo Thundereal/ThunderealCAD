@@ -36,6 +36,19 @@ Claims, every dock overlaid, the Transaction log in the bottom overlay:
     lies in its overlay and nothing overlaps; unfolded by the splitter: shown
     inside the overlay;
   - not overlaid, the toggle action closes the dock (the control).
+
+A press the Panels menu does not take is pressed again, and each one is said
+("the menu did not take the press N s after it showed; pressed again"). On
+macOS, with the steady-minimum branch under this one, the first press into
+the just-shown menu was dropped: the menu, its size, the entry's geometry,
+the point pressed, actionAt there and the delay (0.606 s after the popup)
+were the same in both builds, and only the stacked one read "active after
+the press None"; the window was quiet at idle on Linux and on macOS alike
+(no move, resize, layout request or paint in 5 s, 2% CPU, both builds; a 20
+px resize counted 46-48 events), so it is no relayout of ours under the
+popup. Recorded as Cocoa's, cause unknown (2026-12-06): a pass there says
+how often it happened instead of hiding it. Linux and Windows take the
+first press.
 """
 import os
 import time

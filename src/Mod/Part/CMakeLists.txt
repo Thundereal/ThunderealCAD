@@ -101,6 +101,7 @@ set(Part_tests
     parttests/OffsetFixLevelTest.py
     parttests/dome_fillet_r3.brep
     parttests/FilletFixLevelTest.py
+    parttests/ShapeCacheUnlistedTest.py
     parttests/issue631_arm.brep
 )
 

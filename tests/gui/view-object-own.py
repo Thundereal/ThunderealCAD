@@ -14,8 +14,12 @@ cannot assign it. Claims, through the commands a user runs:
   - the same with Continue ticked;
   - undo takes the covering away and redo brings it back, its ViewObject
     live and its own, and a texture still reaches it;
-  - BIM_Unclone on a component cloned from a wall: the wall made in its
-    place has its own view object, not the original wall's;
+  - BIM_Unclone on a component cloned from a wall, a face of it selected:
+    the command runs to its end (Part's shape cache, which the selection
+    gives the clone, is not in PropertiesList for its copy loop to meet);
+    the wall made in its place has its own view object, not the original
+    wall's, sits in the clone's parent, takes its label and placement, and
+    the clone is gone;
   - CAM's copy of a tool controller (Controller.copyTC): the copy has its
     own view object, not the original controller's;
   - what ViewObject is a property for still works: an expression reads
@@ -57,7 +61,12 @@ def pump(seconds):
         time.sleep(0.01)
 
 
+failed = []
+
+
 def observe(notifier, msg, level):
+    if "Running the Python command 'BIM_Unclone' failed" in msg:
+        failed.append(msg.strip()[:200])
     if "ReferenceError" in msg or "deleted object" in msg:
         reported.append(msg.strip().splitlines()[-1][:200] if msg.strip() else msg)
 
@@ -180,21 +189,37 @@ def run():
         wall = Arch.makeWall(length=3000, width=200, height=2500)
         doc.recompute()
         clone = ArchCommands.cloneComponent(wall)
+        clone.Placement.Base = FreeCAD.Vector(0, 5000, 0)
+        level = doc.addObject("App::DocumentObjectGroup", "Level")
+        level.addObject(clone)
         doc.recompute()
         pump(0.3)
+        cname, clabel, cplace = clone.Name, clone.Label, FreeCAD.Placement(clone.Placement)
         before = {o.Name for o in doc.Objects}
         FreeCADGui.Selection.clearSelection()
-        FreeCADGui.Selection.addSelection(clone)
+        # a face of it, as a click picks: its shape asked with a subname
+        # gives it Part's shape cache, which the unclone's copy loop met
+        FreeCADGui.Selection.addSelection(clone, "Face1")
         FreeCADGui.runCommand("BIM_Unclone")
         pump(0.5)
         made = [o for o in doc.Objects if o.Name not in before]
+        check("BIM_Unclone runs to its end, no failure on the console", not failed, failed[:2])
         if check("BIM_Unclone makes a wall in the clone's place", len(made) == 1,
                  [o.Name for o in made]):
-            live, mine = own(made[0])
+            new = made[0]
+            live, mine = own(new)
             check("... its ViewObject is its own, not the original wall's",
-                  live and mine and made[0].ViewObject is not wall.ViewObject, (live, mine))
+                  live and mine and new.ViewObject is not wall.ViewObject, (live, mine))
             live, mine = own(wall)
             check("... the original wall keeps its own", live and mine, (live, mine))
+            check("... the clone's parent now holds the new wall",
+                  new in level.Group, [o.Name for o in level.Group])
+            check("... and the clone is removed", doc.getObject(cname) is None,
+                  [o.Name for o in level.Group])
+            check("... the new wall takes the clone's label", new.Label == clabel,
+                  (new.Label, clabel))
+            check("... and its placement", new.Placement.isSame(cplace, 1e-7),
+                  (new.Placement, cplace))
 
         # CAM: a tool controller copied into a job
         import Path.Main.Job as PathJob

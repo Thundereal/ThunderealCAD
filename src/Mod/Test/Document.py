@@ -13598,6 +13598,43 @@ class FolderSaveCases(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(path, "Box2.xml")))
         self.assertTrue(os.path.exists(os.path.join(path, "Box1.xml")))
 
+    def testAPropertyNeverSavedKeepsItsObjectsFile(self):
+        # Sec 38.14: a property the file does not hold (Prop_NoPersist), added
+        # or removed, leaves its object's file as the folder has it -- Part's
+        # shape cache is one, added when a shape is asked with a subname (a
+        # selection does it). Each round changes Box0, so the save writes.
+        # A Transient property is not one: its name and type are saved.
+        import Part
+
+        self.noCheck()
+        doc, path = self.saved("NeverSaved")
+        length = [10]
+
+        def save(what, change):
+            length[0] += 1
+            change()
+            self.edit(doc, what, lambda d: setattr(d.Box0, "Length", length[0]))
+            doc.save()
+            last = doc.getLastFolderSave()
+            return last["written"], last["kept"]
+
+        noPersist = 32  # Prop_NoPersist
+        self.assertEqual(
+            save("added", lambda: doc.Box1.addProperty(
+                "App::PropertyInteger", "Unsaved", "Test", "", noPersist)),
+            (1, 2), "a NoPersist property added keeps Box1's file")
+        self.assertEqual(save("removed", lambda: doc.Box1.removeProperty("Unsaved")),
+                         (1, 2), "and so does its removal")
+        self.assertEqual(save("cache", lambda: Part.getShape(doc.Box2, "Face1")),
+                         (1, 2), "Part's shape cache, added, keeps Box2's file")
+        self.assertEqual(doc.Box2.getTypeIdOfProperty("_Part_ShapeCache"),
+                         "Part::PropertyShapeCache", "the cache was made")
+        transient = 2  # Prop_Transient
+        self.assertEqual(
+            save("transient", lambda: doc.Box1.addProperty(
+                "App::PropertyInteger", "Named", "Test", "", transient)),
+            (2, 1), "a Transient property, its name saved, writes Box1's file")
+
     def testASaveFlushedOrNotGoesInWhole(self):
         # Sec 38.16 (Q5): with FolderSaveSync, what a save moves in is
         # flushed to the disk before its record is written. On or off, the

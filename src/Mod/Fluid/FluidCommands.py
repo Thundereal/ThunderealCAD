@@ -2461,6 +2461,15 @@ class DownloadOpenFoam(QtWidgets.QDialog):
         self.lookButton.clicked.connect(self.lookAgain)
         self.lookButton.hide()
         row.addWidget(self.lookButton)
+        # ESI's build refused for want of Microsoft MPI: its stand-in library
+        # copied in, on the user's word (sec 14.63)
+        self.standInButton = QtWidgets.QPushButton(
+            translate("Fluid", "Use OpenFOAM on One Processor...")
+        )
+        self.standInButton.clicked.connect(self.onStandIn)
+        self.standInButton.hide()
+        row.addWidget(self.standInButton)
+        self.standIn = ""
         self.startButton = QtWidgets.QPushButton(
             translate("Fluid", "Download and Install")
             if FluidOpenFoam.windows()
@@ -2482,6 +2491,12 @@ class DownloadOpenFoam(QtWidgets.QDialog):
         if not can:
             self.startButton.setEnabled(False)
             self.state.setText(why)
+        elif FluidOpenFoam.windows():
+            # installed before and refused for want of Microsoft MPI: said
+            # at once, with the way out
+            found = [b for b in FluidApp.getBackends() if b["Name"] == "OpenFOAM"]
+            if found and not found[0]["Available"]:
+                self.offerStandIn(found[0].get("Reason", ""))
 
     def start(self):
         if FluidOpenFoam.windows():
@@ -2653,10 +2668,43 @@ class DownloadOpenFoam(QtWidgets.QDialog):
                 )
             )
             return
-        self.state.setText(FluidOpenFoam.lookedText(found[0].get("Reason", "") if found else ""))
+        reason = found[0].get("Reason", "") if found else ""
+        self.state.setText(FluidOpenFoam.lookedText(reason))
+        self.offerStandIn(reason)
         self.lookButton.show()
         self.startButton.setText(translate("Fluid", "Start the Installer Again"))
         self.startButton.setEnabled(True)
+
+    def offerStandIn(self, reason):
+        self.standIn = FluidOpenFoam.standInFolder(reason)
+        if self.standIn:
+            self.state.setText(reason)
+        self.standInButton.setVisible(bool(self.standIn))
+
+    def onStandIn(self):
+        asked = QtWidgets.QMessageBox.question(
+            self,
+            translate("Fluid", "Use OpenFOAM on One Processor"),
+            FluidOpenFoam.standInQuestion(self.standIn),
+            QtWidgets.QMessageBox.Yes | QtWidgets.QMessageBox.No,
+            QtWidgets.QMessageBox.No,
+        )
+        if asked != QtWidgets.QMessageBox.Yes:
+            return
+        failed = FluidOpenFoam.useStandIn(self.standIn)
+        if failed:
+            self.state.setText(failed)
+            return
+        self.log.show()
+        self.log.appendPlainText(
+            translate(
+                "Fluid",
+                "Copied libPstream.dll-dummy over libPstream.dll in {}; "
+                "OpenFOAM's own is kept as libPstream.dll-msmpi.",
+            ).format(self.standIn)
+        )
+        self.standInButton.hide()
+        self.lookAgain()
 
     # Linux: the conda installer's output
 

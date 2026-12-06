@@ -34,6 +34,7 @@
 const ppPath = process.env.PUPPETEER_PATH || 'puppeteer-core';
 const puppeteer = require(ppPath);
 const fs = require('fs');
+const oneScene = require('./browser-capture');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -98,7 +99,7 @@ function densest(hits, reach) {
 // arrows are green, the others red) or magenta (the sketch's edited-edge
 // colour the serving process sets)
 async function colourNear(page, at, half, magenta) {
-  const b = await page.screenshot({
+  const b = await oneScene.screenshot(page, {
     encoding: 'base64',
     clip: {x: Math.round(at[0] - half), y: Math.round(at[1] - half),
            width: 2 * half, height: 2 * half},
@@ -127,7 +128,7 @@ const magentaNear = (page, at, half) => colourNear(page, at, half, true);
 // The points of `pts` (CSS px) with a magenta pixel within `half` px, off
 // one screenshot of the viewport
 async function onMagenta(page, pts, half) {
-  const b = await page.screenshot({encoding: 'base64'});
+  const b = await oneScene.screenshot(page, {encoding: 'base64'});
   return page.evaluate(async (b64, pts, half) => {
     const img = new Image();
     img.src = 'data:image/png;base64,' + b64;
@@ -169,7 +170,7 @@ async function hudCamera(page) {
     executablePath: process.env.CHROME,
     headless: false,
     protocolTimeout: 180000,
-    args: ['--window-size=1100,900', '--ignore-gpu-blocklist',
+    args: [oneScene.windowArg({width: 1000, height: 760}), '--ignore-gpu-blocklist',
            '--disable-background-timer-throttling',
            '--disable-backgrounding-occluded-windows',
            '--disable-renderer-backgrounding'],
@@ -249,7 +250,7 @@ async function hudCamera(page) {
   try {
     const page = await browser.newPage();
     page.setDefaultTimeout(60000);
-    await page.setViewport({width: 1000, height: 760, hasTouch: true});
+    await oneScene.setViewport(page, {width: 1000, height: 760, hasTouch: true});
     cdp = await page.target().createCDPSession();
     await cdp.send('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
     page.on('console', m => {

@@ -24,6 +24,7 @@
 const ppPath = process.env.PUPPETEER_PATH || 'puppeteer-core';
 const puppeteer = require(ppPath);
 const fs = require('fs');
+const oneScene = require('./browser-capture');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -130,7 +131,7 @@ const HELPERS = () => {
 /// Shoot the canvas of `page` and keep it in that page under `name`.
 async function capture(page, name) {
   const rect = await page.evaluate(() => window.__fcRect());
-  const b64 = await page.screenshot({
+  const b64 = await oneScene.screenshot(page, {
     encoding: 'base64',
     clip: {x: Math.round(rect.x), y: Math.round(rect.y),
            width: Math.round(rect.w), height: Math.round(rect.h)},
@@ -154,7 +155,7 @@ async function capture(page, name) {
   const launch = (i) => real
     ? require('./wasm-chrome').launch({
         headless: false,
-        args: ['--window-size=900,760',
+        args: [oneScene.windowArg({width: 900, height: 760}),
                '--window-position=' + (i * 460) + ',40'],
       })
     : puppeteer.launch({
@@ -162,7 +163,7 @@ async function capture(page, name) {
         headless: true,
         protocolTimeout: 240000,
         args: ['--no-sandbox', '--enable-unsafe-swiftshader',
-               '--use-angle=swiftshader', '--window-size=900,760',
+               '--use-angle=swiftshader', oneScene.windowArg({width: 900, height: 760}),
                '--disable-background-timer-throttling',
                '--disable-backgrounding-occluded-windows',
                '--disable-renderer-backgrounding'],
@@ -175,7 +176,7 @@ async function capture(page, name) {
       const page = (await browsers[i].pages())[0]
           || await browsers[i].newPage();
       page.setDefaultTimeout(60000);
-      await page.setViewport({width: 900, height: 760});
+      await oneScene.setViewport(page, {width: 900, height: 760});
       let kept = 0;
       page.on('console', m => {
         const t = m.text();

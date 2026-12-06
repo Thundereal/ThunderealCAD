@@ -15,6 +15,7 @@
 // stdout to a pipe); PMIVIEW_SHOTS a directory for the pictures.
 const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
 const fs = require('fs');
+const oneScene = require('./browser-capture');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -81,7 +82,7 @@ function walk(items, out = []) {
 
 async function canvasShot(page, label) {
   const el = await page.$('canvas');
-  const b64 = await (el || page).screenshot({encoding: 'base64'});
+  const b64 = await oneScene.screenshot(page, {encoding: 'base64'}, el || page);
   if (process.env.PMIVIEW_SHOTS) {
     try {
       fs.writeFileSync(process.env.PMIVIEW_SHOTS + '/' + label + '.png',
@@ -101,11 +102,11 @@ async function main() {
     executablePath: process.env.CHROME,
     headless: true,
     args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
-           '--window-size=1000,800'],
+           oneScene.windowArg({width: 1000, height: 800})],
   });
   try {
     const page = await browser.newPage();
-    await page.setViewport({width: 1000, height: 800});
+    await oneScene.setViewport(page, {width: 1000, height: 800});
     page.on('console', m => console.log('page:', m.text()));
     await page.evaluateOnNewDocument(HELPERS);
     await page.goto(url, {waitUntil: 'domcontentloaded', timeout: 60000});

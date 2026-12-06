@@ -336,6 +336,14 @@ void Transaction::inheritDerived(
     }
 }
 
+void Transaction::addEntry(const TransactionalObject *Obj, TransactionObject *To)
+{
+    // Asked now, while the container is alive: a view provider names its
+    // object, an object nothing
+    To->_owner = Obj ? Obj->getTransactionOwner() : nullptr;
+    _Objects.get<1>().emplace(Obj, To);
+}
+
 bool Transaction::hasObject(const TransactionalObject *Obj) const
 {
     return !!_Objects.get<1>().count(Obj);
@@ -358,7 +366,7 @@ void Transaction::addOrRemoveProperty(TransactionalObject *Obj,
         else
             To = new TransactionObject;
         To->status = TransactionObject::Chn;
-        index.emplace(Obj,To);
+        addEntry(Obj, To);
     }
 
     To->addOrRemoveProperty(pcProp,add);
@@ -674,6 +682,24 @@ void Transaction::addObjectNew(TransactionalObject *Obj)
             auto second = pos->second;
             auto first = pos->first;
             index.erase(pos);
+            // Created and removed here, the object is gone for good, and
+            // with it whatever this transaction holds of a view of it that
+            // the Gui did not take out with its own view provider (a
+            // view provider's child attached to the same object, as
+            // PartGui::ViewProviderCustom makes): such an entry would undo
+            // nothing, and its owner is a dangling pointer that a commit
+            // reads (TransactionLog's describe()). Matched on the owner kept
+            // when the entry was made -- the container itself may be gone.
+            auto &seq = _Objects.get<0>();
+            for (auto it = seq.begin(); it != seq.end();) {
+                if (it->second->_owner && it->second->_owner == Obj) {
+                    delete it->second;
+                    it = seq.erase(it);
+                }
+                else {
+                    ++it;
+                }
+            }
             Obj->detachFromDocument();
             delete second;
             delete first;
@@ -690,7 +716,7 @@ void Transaction::addObjectNew(TransactionalObject *Obj)
         TransactionObject *To = TransactionFactory::instance().createTransaction(Obj->getTypeId());
         To->status = TransactionObject::New;
         To->_NameInDocument = Obj->detachFromDocument();
-        index.emplace(Obj,To);
+        addEntry(Obj, To);
     }
 }
 
@@ -711,7 +737,7 @@ void Transaction::addObjectDel(const TransactionalObject *Obj)
     else {
         TransactionObject *To = TransactionFactory::instance().createTransaction(Obj->getTypeId());
         To->status = TransactionObject::Del;
-        index.emplace(Obj,To);
+        addEntry(Obj, To);
     }
 }
 
@@ -731,7 +757,7 @@ void Transaction::addObjectChange(const TransactionalObject *Obj, const Property
         else
             To = new TransactionObject;
         To->status = TransactionObject::Chn;
-        index.emplace(Obj,To);
+        addEntry(Obj, To);
     }
 
     To->setProperty(Prop);
@@ -750,7 +776,7 @@ void Transaction::addObjectFreeze(const TransactionalObject *Obj, bool wasFrozen
     else {
         To = TransactionFactory::instance().createTransaction(Obj->getTypeId());
         To->status = TransactionObject::Chn;
-        index.emplace(Obj,To);
+        addEntry(Obj, To);
     }
 
     To->setFrozen(wasFrozen);

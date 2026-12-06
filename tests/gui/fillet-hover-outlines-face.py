@@ -140,10 +140,38 @@ def point_at(widget, item):
         # below the last item: no item there
         rect = widget.viewport().rect()
         return widget.viewport().mapToGlobal(QtCore.QPoint(rect.width() // 2, rect.height() - 3))
-    return widget.viewport().mapToGlobal(widget.visualItemRect(item).center())
+    # the part of the item's row that is on the screen: the panel can reach
+    # past the screen's edge (the window at the screen's available size, the
+    # task panel at its right; x 1408 of a 1280 px Xvfb screen, 1491 of the
+    # mini's 1280), and a pointer sent there stops at the edge
+    vp = widget.viewport()
+    row = widget.visualItemRect(item).intersected(vp.rect())
+    shown = QtCore.QRect(vp.mapToGlobal(row.topLeft()), row.size())
+    screen = QtGui.QGuiApplication.screenAt(vp.mapToGlobal(row.center())) \
+        or QtGui.QGuiApplication.primaryScreen()
+    visible = shown.intersected(screen.geometry())
+    if visible.isEmpty():
+        return vp.mapToGlobal(row.center())
+    return visible.center()
+
+
+def pointer_reason(target, now):
+    """Why the pointer is not where it was sent, or "" when it is. The panel
+    finds the hovered row by QCursor::pos() (TaskDressUpParameters::onTimer),
+    so no posted event reaches what is claimed: where the pointer cannot be
+    moved -- macOS without the Accessibility permission, where setPos posts
+    an event nobody acts on -- the claims cannot be made"""
+    if abs(now.x() - target.x()) <= 2 and abs(now.y() - target.y()) <= 2:
+        return ""
+    screen = QtGui.QGuiApplication.screenAt(target)
+    where = "on the screen" if screen is not None else "off every screen"
+    return ("the pointer cannot be moved here: sent to %s (%s), it is at %s"
+            % ((target.x(), target.y()), where, (now.x(), now.y())))
 
 
 def hover(widget, item):
+    """The pointer on the item (None: below the last); "" when it got there,
+    else why not"""
     target = point_at(widget, item)
     QtGui.QCursor.setPos(target)
     pump(10)
@@ -157,6 +185,7 @@ def hover(widget, item):
     note("INFO hover %s: target %s, cursor %s, item there %s"
          % (item.text(0) if item else None, (target.x(), target.y()), (now.x(), now.y()),
             under.text(0) if under else None))
+    return pointer_reason(target, now)
 
 
 def preselected():
@@ -266,13 +295,19 @@ def run():
              % (rgb, params.GetBool("ShowPreSelectedFaceOutline", True),
                 params.GetBool("NoPreSelFaceHighlightWithOutline", True)))
 
-        hover(widget, None)
+        why = hover(widget, None)
+        if why:
+            note("SKIP the hover claims: %s" % why)
+            return
         base = count_lit(picture("0-none"), rgb)
         check("on no item: no highlight colour in the view", base < 20, base)
         base2 = count_lit(picture("0-none-v2", v2), rgb)
 
         face_on(normal[0])
-        hover(widget, present[0])
+        why = hover(widget, present[0])
+        if why:
+            note("SKIP the hover claims: %s" % why)
+            return
         name = preselected()
         check("on the bottom edge's item: the base feature's edge is preselected (entry 160, "
               "'highlight the edge on base feature too')",
@@ -289,7 +324,10 @@ def run():
               "lit %d (none %d)" % (n2, base2))
 
         face_on(kept.Faces[0])
-        hover(widget, missing[0])
+        why = hover(widget, missing[0])
+        if why:
+            note("SKIP the hover claims: %s" % why)
+            return
         name = preselected()
         check("on the missing top edge's item: a face of the preview is preselected",
               re.search(r"Face[0-9]+$", name) is not None, name)

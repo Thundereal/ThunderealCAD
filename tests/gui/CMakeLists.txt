@@ -3412,3 +3412,12 @@ set_property(TEST GuiTransactionLogLongPath_tests_run APPEND PROPERTY ENVIRONMEN
 # left its observer on a deleted form, a traceback per selection change.
 fc_add_gui_test(GuiPartElementsPanelLetsGo_tests_run part-elements-panel-lets-go.py
                 --timeout 240)
+
+# A Python view provider is restored once and its hooks reach the attached
+# proxy, with ProgressiveLoad on as off: the drain's phase three replayed a
+# kept record whole, Proxy and all -- a second instance, never attached, got
+# onChanged/updateData (CAM's Job and operations, Draft's working plane
+# proxy). The kept record carries no Python proxy now.
+fc_add_gui_test(GuiDeferredReplaySkipsPythonProxies_tests_run
+                deferred-replay-skips-python-proxies.py
+                --timeout 300)

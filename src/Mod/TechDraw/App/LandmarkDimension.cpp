@@ -236,6 +236,11 @@ void LandmarkDimension::onDocumentRestored()
 void LandmarkDimension::unsetupObject()
 {
     TechDraw::DrawViewPart* dvp = getViewPart();
+    if (!dvp) {
+        // made with no view part to measure, or its view part gone first:
+        // there are no reference vertexes of ours to take back
+        return;
+    }
 
     std::vector<std::string> tags = ReferenceTags.getValues();
     for (auto& t: tags) {

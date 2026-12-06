@@ -2682,6 +2682,10 @@ class DownloadOpenFoam(QtWidgets.QDialog):
         self.standInButton.setVisible(bool(self.standIn))
 
     def onStandIn(self):
+        kept, _write, why = FluidOpenFoam.standInPlan(self.standIn)
+        if why:
+            self.state.setText(why)
+            return
         asked = QtWidgets.QMessageBox.question(
             self,
             translate("Fluid", "Use OpenFOAM on One Processor"),
@@ -2700,8 +2704,8 @@ class DownloadOpenFoam(QtWidgets.QDialog):
             translate(
                 "Fluid",
                 "Copied libPstream.dll-dummy over libPstream.dll in {}; "
-                "OpenFOAM's own is kept as libPstream.dll-msmpi.",
-            ).format(self.standIn)
+                "the library it replaced is kept as {}.",
+            ).format(self.standIn, kept)
         )
         self.standInButton.hide()
         self.lookAgain()

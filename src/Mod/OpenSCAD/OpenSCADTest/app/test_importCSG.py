@@ -241,9 +241,11 @@ polyhedron(
         self.assertAlmostEqual (object.Shape.Volume, 4000.000, 3)
         FreeCAD.closeDocument(doc.Name)
 
-        # Fails on OCCT 8.0.1: the twisted sweep's volume is 3999.7647 while
-        # every section has the exact area 200 -- occ-issues local06. Left
-        # failing on purpose until OCCT answers it; the expectation is right.
+        # Fails on OCCT 8.0.1: the twisted sweep's volume is 3999.7647, not
+        # 4000 -- occ-issues local06. Sections across the interior (z 2.5 to
+        # 17.5) have the exact area 200; near the caps they do not (199.999 at
+        # z 0.1, 200.301 at z 19.5, 199.566 at z 19.9). Left failing on purpose
+        # until OCCT answers it; the expectation is right.
         doc = self.utility_create_scad("linear_extrude(height = 20, twist = 90) square([20, 10], center = true);", "linear_extrude_twist")
         object = doc.ActiveObject
         self.assertTrue (object is not None)

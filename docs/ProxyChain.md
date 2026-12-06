@@ -266,7 +266,8 @@ hook, as the templates have it:
     View  startRestoring       base, then Imp (a no-op)    --        --
     View  finishRestoring      Proxy, then base; a None
                                Proxy shows the object and
-                               sets Proxy = 1 instead      ignored   FlagCalling
+                               the template attaches it,
+                               Proxy left None (*)         ignored   FlagCalling
 
 Two hooks look like notifications but are value hooks and stay in
 the value protocol: App `onBeforeChangeLabel` (a returned string is
@@ -285,8 +286,17 @@ the chain's `expViewAttach` calls happen where the Proxy's does, at
 the first `onChanged(&Proxy)`, and ALSO at the first `onChanged(
 &ProxyExp)` when the Proxy is None -- a view provider extended by a
 sheet and nothing else must still attach.  `finishRestoring`'s
-None-Proxy branch (show, `Proxy = 1`) runs only when the chain is
-empty too.
+None-Proxy branch (show, then the template's deferred attach) runs
+only when the chain is empty too.
+
+(*) Until 2026-12-07 the branch set `Proxy = 1`, as upstream still
+does, so that `onChanged(&Proxy)` ran the deferred attach. The 1
+stayed, and code that reads a set Proxy as the proxy object called
+methods on it (Assembly's joints, asm3's assembly: "'int' object has
+no attribute ..."). The template now attaches directly, and a bare
+integer restored into Proxy -- a file saved with that 1, or with a
+script's `Proxy = 0` -- is read back as None
+(`tests/gui/view-proxy-not-one.py`).
 
 Recursion guards: the per-hook `FlagCalling` bit covers the whole
 chain (one entry per hook, as now); `__allow_recursive_<hook>` is read

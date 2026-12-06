@@ -318,11 +318,19 @@ public:
         imp->startRestoring();
     }
     void finishRestoring() override {
+        // A bare integer in Proxy is no proxy: the restore trick of upstream
+        // and of older builds of this fork wrote 1 there, and scripts set 0
+        // "to have something"; a file keeps what it was saved with. Read it
+        // as None, so a set Proxy always means a proxy object.
+        dropIntegerProxy();
         // the links resolve late, so the list only means anything now
         imp->readHookExtensions();
         if (imp->hasHookExtensions())
             attachDeferred();
         imp->finishRestoring();
+        // no Python proxy at all: attach here, and leave Proxy None
+        if (!_attached && proxyIsNone())
+            attachDeferred();
         ViewProviderT::finishRestoring();
     }
     //@}
@@ -527,6 +535,16 @@ protected:
             imp->toggleInSceneGraph();
         }
         ViewProviderT::updateView();
+    }
+
+    bool proxyIsNone() const {
+        Base::PyGILStateLocker lock;
+        return Proxy.getValue().isNone();
+    }
+    void dropIntegerProxy() {
+        Base::PyGILStateLocker lock;
+        if (PyLong_CheckExact(Proxy.getValue().ptr()))
+            Proxy.setValue(Py::Object());
     }
 
     void onChanged(const App::Property* prop) override {

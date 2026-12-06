@@ -389,14 +389,25 @@ public:
         return {0, sizeHint().height()};
     }
 
+    /// Where what does not fit is cut: at the end, or in the middle (a path:
+    /// its drive and its file name both show)
+    void setElideMode(Qt::TextElideMode mode)
+    {
+        _mode = mode;
+        update();
+    }
+
 protected:
     void paintEvent(QPaintEvent*) override
     {
         QPainter painter(this);
         const QRect room = contentsRect();
         painter.drawText(room, int(alignment()) | Qt::TextSingleLine,
-                         fontMetrics().elidedText(text(), Qt::ElideRight, room.width()));
+                         fontMetrics().elidedText(text(), _mode, room.width()));
     }
+
+private:
+    Qt::TextElideMode _mode = Qt::ElideRight;
 };
 }  // namespace
 
@@ -1146,6 +1157,24 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     // the main window ask for 3000 px on a 1920 screen
     _status->setWordWrap(true);
     layout->addWidget(_status);
+    // The log's file on a line of its own. In the wrapped status it set the
+    // panel's minimum width: a wrapped label is as wide as its longest
+    // stretch with no place to break, and a path breaks only at its
+    // separators -- 340..851 px on Windows, by document, with a made home's
+    // C:\...\Thundereal_Doc_<uuid>... Cut short in the middle here, in full
+    // in its tooltip, and copied whole by Copy path (the status was
+    // selectable, and a path is what a user copies).
+    auto path = new ElidedLabel(this);
+    path->setObjectName(QStringLiteral("logPath"));
+    path->setElideMode(Qt::ElideMiddle);
+    path->setContextMenuPolicy(Qt::ActionsContextMenu);
+    auto copyPath = new QAction(tr("Copy path"), path);
+    connect(copyPath, &QAction::triggered, path, [path]() {
+        QApplication::clipboard()->setText(path->toolTip());
+    });
+    path->addAction(copyPath);
+    _path = path;
+    layout->addWidget(_path);
 
     // The requests (sec 30.20 H2): what someone else has done to a copy of
     // this file and offers to it. Shown only while there is one.
@@ -5043,6 +5072,9 @@ void TransactionLogView::pinMenu(QMenu& menu, std::initializer_list<QAction*> re
 
 void TransactionLogView::updateStatus()
 {
+    // the log's file, or none: said again below when there is one
+    _path->clear();
+    _path->setToolTip(QString());
     if (!_doc) {
         _status->setText(tr("No active document"));
         _resolve->setEnabled(false);
@@ -5118,14 +5150,16 @@ void TransactionLogView::updateStatus()
                         .arg(QString::fromStdString(_doc->pendingSaveMerge()));
     else if (_doc->isFileChangedElsewhere())
         modeText += QStringLiteral(", ") + tr("saved by another process: merged at the next save");
-    _status->setText(tr("%1 [%7]: %2 transactions, %3 versions, %4 pending, session %5  --  %6")
+    _status->setText(tr("%1 [%6]: %2 transactions, %3 versions, %4 pending, session %5")
                          .arg(QString::fromUtf8(_doc->getName()))
                          .arg(_lastSeq)
                          .arg(static_cast<qulonglong>(versions))
                          .arg(static_cast<qulonglong>(l->pendingCount()))
                          .arg(static_cast<qlonglong>(l->session()))
-                         .arg(QString::fromStdString(l->path()))
                          .arg(modeText));
+    const QString file = QString::fromStdString(l->path());
+    _path->setText(file);
+    _path->setToolTip(file);
 }
 
 #include "moc_TransactionLogView.cpp"

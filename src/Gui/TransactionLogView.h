@@ -303,6 +303,8 @@ private:
     bool _fillingBranches {false};
 
     QLabel* _status {nullptr};
+    /// the log's file, a line of its own (cut short in the middle)
+    QLabel* _path {nullptr};
     QLineEdit* _filter {nullptr};
     QPushButton* _resolve {nullptr};
     QPushButton* _snapshot {nullptr};

@@ -5768,3 +5768,84 @@ Download OpenFOAM installs."
 (The sentence of `OpenFoamBackend::viscousFault()`; 23.7% is the figure
 measured on `openfoam-2412-h946d6a9_1`, 0.169510023 along against
 0.137072008 across.)
+
+### 14.61 OpenFOAM v2606: our build measured against our v2412 (2026-12-06)
+
+The build: `openfoam-2606-h7ecdde7_100` for linux-64, from our feedstock
+(Thundereal/openfoam-feedstock; the recipe of v2412 moved to v2606, its
+licence file now `LICENSE.md`), built by CI run 47552399398 with uploads
+off -- by its log nothing was uploaded -- and kept as the file itself
+(sha256 `2883908765f9b1af581c04f1e82933512acf401efdd8ebad775757977a6d5469`,
+137334977 bytes). Installed into a folder of its own from a local
+channel and conda-forge: 77 packages, the same builds as the v2412
+install (`~/.cache/fluid/env-openfoam2`) for every one the solvers use --
+mpich 4.3.2 `h79b1c89_101`, scotch and ptscotch 7.0.6, PETSc 3.23.5,
+hypre 2.32.0, kahip, metis, parmetis, zoltan, fftw, MUMPS, ScaLAPACK,
+UCX; newer builds only of curl, ssh, Kerberos, YAML, compression and
+systemd libraries.
+
+The workbench: the build of fluid-windows-2 at 86264a3407, whose fluid
+code is main's at eb0d304a73 but for one test's macOS branch. Each run
+in a profile of its own, serially, nothing else solving on the machine.
+
+- **The tests.** The 16 TestOpenFoam classes on v2606: 56 of 56 pass,
+  none skipped (1308 s).
+- **The viscous check** (sec 14.2), measured anew on each: 0.137071999
+  along and 0.137071999 across, on v2606 as on v2412. (conda-forge's
+  v2412: 0.169510023 along, 0.137072008 across.)
+- **Every figure the tests compare.** The same 16 classes run again on
+  each version with the test case's comparisons -- `assertAlmostEqual`,
+  `assertLess`, `assertGreater` and their equal forms -- wrapped to write
+  both operands down before comparing; the checks themselves unchanged.
+  Both runs pass, 56 of 56, and write 466 pairs in the same order:
+
+| | Figures |
+|---|---|
+| Identical to the nine digits written | 445 |
+| Moved by less than 0.002% | 18 |
+| Moved by 0.443%: the force across a straight pipe, which must be under 1e-4 of its drag (2.65e-6 N) -- 2.768e-10 N on v2412, 2.781e-10 N on v2606, round-off on a zero | 1 |
+| Moved by more than 1%: the dam break's cancel test's frames seen when it stopped waiting (3, 4; it asks 3 or more) and seconds to stop (0.162, 0.181; it asks under 20) -- the machine's timing, not the solver's | 2 |
+
+  Among them the pipe against Hagen-Poiseuille (1.00221294, 1.00221293),
+  Ghia's cavity, Armaly's step, Dennis and Chang's cylinder (1.0065 both),
+  Schiller and Naumann's sphere, Couette, the heated pipe and square, the
+  chimney, the stirrer's torques. The 16 classes took 1260 s on v2412
+  and 1259 s on v2606.
+- **A cylinder at Reynolds 100 in a wide channel**, 160 mm high, 80 mm of
+  it before the cylinder and 110 mm behind, 1 mm cells, 160 s of flow
+  (the script of sec 14.14's table, run on each version alike):
+
+| | v2412 | v2606 |
+|---|---|---|
+| Drag coefficient, mean (its waver) | 1.417159 (0.03019) | 1.417161 (0.03020) |
+| Lift coefficient, most each way | +0.405878, -0.410303 | +0.405768, -0.410316 |
+| The lift's period, 10 periods | 5.951596 s | 5.951590 s |
+| Strouhal number, lift / the fluid behind | 0.1680222 / 0.1680232 | 0.1680223 / 0.1680233 |
+| Took | 306 s | 308 s |
+
+  This is not quite sec 14.14's long channel, which has 150 mm behind
+  the cylinder (sec 14.12; its fluid 1.1016e-4 m^3, this one's
+  9.096e-5): one script, one channel, the two versions -- like for like,
+  but not the figures of sec 14.14's table.
+- **Sec 14.14's long channel itself** (150 mm behind, the rest as
+  above), on each version, beside the run behind sec 14.14's table (v2412
+  on the workbench of 2026-11-28):
+
+| | v2412, sec 14.14's run | v2412, now | v2606 |
+|---|---|---|---|
+| Drag coefficient, mean (its waver) | 1.421565 (0.02962) | 1.421564 (0.02958) | 1.421561 (0.02954) |
+| Lift coefficient, most each way | +0.409295, -0.412255 | +0.409273, -0.412210 | +0.409326, -0.412326 |
+| The lift's period, 10 periods | 5.952779 s | 5.952787 s | 5.952802 s |
+| Strouhal number, lift / the fluid behind | 0.1679888 / 0.1679866 | 0.1679885 / 0.1679862 | 0.1679881 / 0.1679859 |
+| Took | 303 s | 353 s | 333 s |
+
+  The workbench of today gives sec 14.14's figures again on v2412 -- the
+  drag to 3e-7, the lift to 0.011%, the Strouhal number to 2e-6 -- not
+  to the last digit: the workbench's changes since (not traced to one)
+  move the run in its sixth figure, no more. v2606 differs from either
+  by 0.03% at most (the lift). The times are the machine's: other
+  sessions' builds ran beside these two runs.
+
+So v2606, as we build it, computes what v2412 does: no figure of the
+solver moves by 0.5%. Whether it is published to the realthunder channel,
+and the download moved to it, is the user's to decide.

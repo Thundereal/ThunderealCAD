@@ -23,7 +23,7 @@ import FreeCAD as App
 translate = App.Qt.translate
 
 # our build of it and no other: conda-forge's own is numbered below 100
-PACKAGE = "openfoam=2412=*_100"
+PACKAGE = "openfoam=2606=*_100"
 CHANNELS = ("realthunder", "conda-forge")
 # ESI's Windows build, cross-compiled with MinGW: v2606 and no other. ESI's
 # link sends on to SourceForge's mirrors; the file is checked against this
@@ -280,9 +280,9 @@ def explanation():
         "OpenFOAM is the solver this study runs on. It is free software under the GNU "
         "General Public License, made by OpenCFD and others, and is not part of this "
         "program: it runs as programs of its own.\n\n"
-        "The download takes OpenFOAM v2412 as packaged by conda-forge and built again by "
-        "us with its viscous flow put right, about 230 MB to "
-        "fetch and 1.1 GB on disk, into\n{}\n"
+        "The download takes OpenFOAM v2606, built by us from conda-forge's recipe "
+        "with its viscous flow put right, about 260 MB to fetch and 1.1 GB on disk, "
+        "into\n{}\n"
         "and nothing outside that folder is changed. Deleting the folder removes it.\n\n"
         "It is installed by a conda, mamba or micromamba found on this machine; when "
         "there is none, micromamba is fetched first from its project's releases on "

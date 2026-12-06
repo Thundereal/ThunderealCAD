@@ -5849,3 +5849,23 @@ in a profile of its own, serially, nothing else solving on the machine.
 So v2606, as we build it, computes what v2412 does: no figure of the
 solver moves by 0.5%. Whether it is published to the realthunder channel,
 and the download moved to it, is the user's to decide.
+
+### 14.62 Download OpenFOAM installs v2606 (2026-12-06)
+
+The user approved publishing our v2606 build to the realthunder channel
+(sec 14.61 for what it was measured to do), and Download OpenFOAM on
+Linux now takes it: `FluidOpenFoam.PACKAGE` is `openfoam=2606=*_100`,
+still pinned to our build number, still from realthunder with what it
+runs on from conda-forge. The dialog says so: "The download takes
+OpenFOAM v2606, built by us from conda-forge's recipe with its viscous
+flow put right, about 260 MB to fetch and 1.1 GB on disk". Those are the
+figures of v2606 installed from the channel: its 77 packages are 259.6 MB
+fetched and the folder 1.10 GB (the v2412 install's: 253.6 MB and 1.07
+GB). An
+install made by the download before keeps its v2412: the backend still
+takes it, and nothing moves it.
+
+Tests: `TestDownload.test_script_with_a_tool_already_here` (the install
+command names `openfoam=2606=*_100`, with mamba and with conda) and
+`test_folder_is_the_workbench_own` (the text names v2606 and the two
+sizes). Before: 10 of 12 in TestDownload; after: 12 of 12.

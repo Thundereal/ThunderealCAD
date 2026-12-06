@@ -18,6 +18,9 @@
 // <name>.png; ANIMATION_SAMPLES and ANIMATION_GAP_MS say how many readings
 // are taken while it plays and how long is waited between them (8, 200);
 // ANIMATION_SIZE is the window, as WxH (900x760).
+//
+// PUPPETEER_PATH names a puppeteer-core install, CHROME the browser, and
+// CHROME_LIBS is prepended to its LD_LIBRARY_PATH, as scripts/request-drive.js.
 const ppPath = process.env.PUPPETEER_PATH || 'puppeteer-core';
 const puppeteer = require(ppPath);
 const fs = require('fs');
@@ -139,6 +142,10 @@ async function until(page, test, timeoutMs) {
   const samples = parseInt(process.env.ANIMATION_SAMPLES || '8', 10);
   const gapMs = parseInt(process.env.ANIMATION_GAP_MS || '200', 10);
   const size = (process.env.ANIMATION_SIZE || '900x760').split('x').map(Number);
+  const env = Object.assign({}, process.env);
+  if (process.env.CHROME_LIBS)
+    env.LD_LIBRARY_PATH = process.env.CHROME_LIBS
+      + (env.LD_LIBRARY_PATH ? ':' + env.LD_LIBRARY_PATH : '');
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROME,
     headless: true,
@@ -148,6 +155,7 @@ async function until(page, test, timeoutMs) {
            '--disable-background-timer-throttling',
            '--disable-backgrounding-occluded-windows',
            '--disable-renderer-backgrounding'],
+    env,
   });
   const out = {};
   try {

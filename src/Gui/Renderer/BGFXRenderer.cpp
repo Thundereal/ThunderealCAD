@@ -687,6 +687,16 @@ uint64_t BGFXRenderer::completeFrames() const
     return pimpl->completeFrameCount;
 }
 
+bool BGFXRenderer::lastFrameLayout(FrameLayout &layout) const
+{
+    // A copy of what the frame tail kept (Private::frameLayout); nothing
+    // is measured here.
+    if (!pimpl->frameLayout.valid)
+        return false;
+    layout = pimpl->frameLayout;
+    return true;
+}
+
 bool BGFXRenderer::getRenderStats(RenderStats &stats) const
 {
     stats = pimpl->lastStats;

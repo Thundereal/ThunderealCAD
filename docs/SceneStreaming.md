@@ -940,6 +940,13 @@ unchanged: resident cache → IndexedDB → network, writing back what it fetche
 Meshes and materials therefore survive a page reload, so a returning viewer
 reconstructs a large scene from a small root delta plus local reads.
 
+**A diagnostic for tests, beside the page's other `window.fcviewer*` hooks:**
+`window.fcviewerOverlays()` reads, and changes nothing, what the renderer recorded
+for its last frame (`Renderer::lastFrameLayout`: each corner overlay's rect as set
+on its bgfx view, the scene targets' size, the backbuffer's) beside the canvas size,
+pixel ratio and viewport the page gave it -- so a browser test searches a
+screenshot only inside the scene and can tell a frame that is not one scene.
+
 ## 9. Invariants
 
 1. A chunk's key is the SHA-1 of its bytes and depends on nothing else. Two

@@ -1113,6 +1113,45 @@ struct RenderStats {
     bool valid = false;
 };
 
+/// Where the last frame put the viewport chrome, as the backend set it
+/// (Renderer::lastFrameLayout). A diagnostic read by tests: the browser
+/// pick-through test (scripts/pickthrough-drive.js) searches a screenshot
+/// for colours only inside the scene, and judges whether the screenshot
+/// is one scene at all, by these -- the values the frame was drawn with,
+/// not a second computation of them, which would agree with itself rather
+/// than with the picture.
+///
+/// Fixed size, so the frame writes it without allocating: a plain copy
+/// per frame, read by nothing in the desktop GUI.
+struct FrameLayout {
+    static constexpr int MaxOverlays = 16;
+    /// A corner overlay's viewport rect (the navigation cube, its
+    /// buttons, the corner axis cross) exactly as passed to the backend's
+    /// view: top-left canvas pixels, and the overlay feed's id.
+    struct Rect {
+        int id = 0;
+        int x = 0;
+        int y = 0;
+        int w = 0;
+        int h = 0;
+    };
+    /// The size the scene's targets rendered at.
+    int targetWidth = 0;
+    int targetHeight = 0;
+    /// The size the output (the standalone backbuffer) was last reset
+    /// to; 0 where the backend draws into a host's framebuffer instead.
+    int outputWidth = 0;
+    int outputHeight = 0;
+    int numOverlays = 0;
+    /// Corner overlays past MaxOverlays, counted but not kept.
+    int droppedOverlays = 0;
+    Rect overlays[MaxOverlays];
+    /// Which recorded frame this is, counting from 1 (its own count:
+    /// renderedFrames() does not advance in a standalone viewer).
+    uint64_t frame = 0;
+    bool valid = false;
+};
+
 /// Per-frame bump/normal mapping configuration (like AOConfig there is
 /// no GL-renderer counterpart; the GL renderer never draws scene bump
 /// maps). Applies to triangle draws carrying a Material::bumpmap.

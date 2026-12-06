@@ -772,6 +772,11 @@ EM_JS(void, fcviewer_install_control, (), {
     window.fcviewerClientName = function() {
         return UTF8ToString(_fcviewer_client_name());
     };
+    // A diagnostic read by tests (fcviewer_overlays): the last frame's
+    // chrome rects and sizes as the renderer drew them. Reads only.
+    window.fcviewerOverlays = function() {
+        return JSON.parse(UTF8ToString(_fcviewer_overlays()));
+    };
     // The sandbox console's uplink (fcviewer_bridge_event above): one
     // whole 'S' frame, sent as is. False when the socket is down.
     window.fcviewerBridgeSend = function(bytes) {
@@ -11376,6 +11381,53 @@ extern "C" EMSCRIPTEN_KEEPALIVE void fcviewer_set_client(const char *name)
 extern "C" EMSCRIPTEN_KEEPALIVE const char *fcviewer_client_name()
 {
     return s_clientLabel.c_str();
+}
+
+/// window.fcviewerOverlays(): a diagnostic read by tests (the browser
+/// pick-through test, scripts/pickthrough-drive.js). It READS ONLY --
+/// nothing is changed, drawn or dispatched: the sizes this page gave the
+/// renderer (the canvas buffer, the device pixel ratio, the active
+/// viewport) beside what the renderer recorded for its last frame
+/// (Renderer::lastFrameLayout: the size the scene's targets rendered at,
+/// the size the backbuffer was reset to, and each corner overlay's rect as
+/// set on its bgfx view). The renderer's own record, not this file's
+/// overlayRect(): that is a mirror of the renderer's placement, and a
+/// mirror agrees with itself, not with the picture. JSON:
+///   {"canvas":[w,h],"dpr":d,"viewport":[x,y,w,h],"valid":b,
+///    "frame":n,"target":[w,h],"output":[w,h],"dropped":n,
+///    "overlays":[{"id":i,"rect":[x,y,w,h]},...]}
+/// in canvas buffer pixels, top-left; "valid" false (and nothing after it)
+/// until the renderer has drawn a frame.
+extern "C" EMSCRIPTEN_KEEPALIVE const char *fcviewer_overlays()
+{
+    static std::string out;
+    Render::FrameLayout fl;
+    const bool have = s_renderer && s_renderer->lastFrameLayout(fl);
+    char buf[256];
+    std::snprintf(buf, sizeof(buf),
+                  "{\"canvas\":[%d,%d],\"dpr\":%g,\"viewport\":[%g,%g,%g,%g],"
+                  "\"valid\":%s",
+                  s_width, s_height, double(s_dpr), double(vpX()), double(vpY()),
+                  double(vpW()), double(vpH()), have ? "true" : "false");
+    out = buf;
+    if (have) {
+        std::snprintf(buf, sizeof(buf),
+                      ",\"frame\":%llu,\"target\":[%d,%d],\"output\":[%d,%d],"
+                      "\"dropped\":%d,\"overlays\":[",
+                      static_cast<unsigned long long>(fl.frame), fl.targetWidth,
+                      fl.targetHeight, fl.outputWidth, fl.outputHeight,
+                      fl.droppedOverlays);
+        out += buf;
+        for (int i = 0; i < fl.numOverlays; ++i) {
+            const Render::FrameLayout::Rect &r = fl.overlays[i];
+            std::snprintf(buf, sizeof(buf), "%s{\"id\":%d,\"rect\":[%d,%d,%d,%d]}",
+                          i ? "," : "", r.id, r.x, r.y, r.w, r.h);
+            out += buf;
+        }
+        out += "]";
+    }
+    out += "}";
+    return out.c_str();
 }
 
 static void schedulePoll();

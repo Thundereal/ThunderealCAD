@@ -137,14 +137,7 @@ class ViewProvider:
         self.switch = coin.SoSwitch()
         self.sep = coin.SoType.fromName("So3DAnnotation").createInstance()
 
-        self.axs = coin.SoType.fromName("SoFCPlacementIndicatorKit").createInstance()
-        self.axs.axisLength.setValue(1.2)
-
-        # enum values for SoFCPlacementIndicatorKit
-        parts = FreeCADGui.PlacementIndicatorParts
-        self.axs.parts.setValue(
-            parts.Axes | parts.Labels | parts.ArrowHeads | parts.OriginIndicator
-        )
+        self.axs = self.originAxes()
 
         self.sep.addChild(self.axs)
         self.switch.addChild(self.sep)
@@ -153,9 +146,36 @@ class ViewProvider:
         self.showOriginAxis(True)
 
         for base in self.obj.Model.Group:
-            Path.Log.debug(f"{base.Name}: {base.ViewObject.Visibility}")
+            # a reopened document's model may have no view object yet
+            vo = base.ViewObject
+            Path.Log.debug(f"{base.Name}: {vo.Visibility if vo else None}")
+
+    @staticmethod
+    def originAxes():
+        """The axis display at the Job's origin: upstream's
+        SoFCPlacementIndicatorKit where it is registered; otherwise -- this
+        fork has none -- its own SoAxisCrossKit, kept at a constant size on
+        the screen by an SoShapeScale, as ViewProviderPath draws its arrow.
+        Without it createInstance() gave None and attach ended there, on
+        every Job made or opened."""
+        kit = coin.SoType.fromName("SoFCPlacementIndicatorKit")
+        parts = getattr(FreeCADGui, "PlacementIndicatorParts", None)
+        if not kit.isBad() and parts is not None:
+            axs = kit.createInstance()
+            axs.axisLength.setValue(1.2)
+            axs.parts.setValue(
+                parts.Axes | parts.Labels | parts.ArrowHeads | parts.OriginIndicator
+            )
+            return axs
+        scale = coin.SoType.fromName("SoShapeScale").createInstance()
+        scale.setPart("shape", coin.SoType.fromName("SoAxisCrossKit").createInstance())
+        scale.set("scaleFactor 1.2")
+        return scale
 
     def onChanged(self, vobj, prop):
+        # a restore sets the view's properties before attach() has run
+        if getattr(self, "obj", None) is None:
+            return
         if prop == "Visibility":
             self.showOriginAxis(vobj.Visibility)
 
@@ -230,6 +250,8 @@ class ViewProvider:
                     tc.Tool.Visibility = True
 
     def showOriginAxis(self, yes):
+        if getattr(self, "switch", None) is None:
+            return
         sw = coin.SO_SWITCH_ALL if yes else coin.SO_SWITCH_NONE
         self.switch.whichChild = sw
 
@@ -311,17 +333,14 @@ class ViewProvider:
     def updateData(self, obj, prop):
         Path.Log.track(obj.Label, prop)
         # make sure the resource view providers are setup properly
-        if prop == "Model" and self.obj.Model:
-            for base in self.obj.Model.Group:
+        # the object given, not self.obj: a restore updates the data before
+        # attach() has run
+        if prop == "Model" and obj.Model:
+            for base in obj.Model.Group:
                 if base.ViewObject and hasattr(base.ViewObject, "Proxy") and base.ViewObject.Proxy:
                     base.ViewObject.Proxy.onEdit(_OpenCloseResourceEditor)
-        if (
-            prop == "Stock"
-            and self.obj.Stock
-            and self.obj.Stock.ViewObject
-            and self.obj.Stock.ViewObject.Proxy
-        ):
-            self.obj.Stock.ViewObject.Proxy.onEdit(_OpenCloseResourceEditor)
+        if prop == "Stock" and obj.Stock and obj.Stock.ViewObject and obj.Stock.ViewObject.Proxy:
+            obj.Stock.ViewObject.Proxy.onEdit(_OpenCloseResourceEditor)
 
     def rememberBaseVisibility(self, obj, base):
         Path.Log.track()

@@ -44,4 +44,8 @@ make the same sequence of tags, and two processes whose first tags are made
 in the same second do too. The comparisons of tags found in the tree
 (`CosmeticExtension.cpp`, `DrawViewPart.cpp`) look within one list of one
 view, so no harm is known; two views or documents made in parallel runs can
-carry the same tags.
+carry the same tags. The same holds across sessions: two sessions started in
+the same second give the same first tags, so two documents made by them carry
+colliding tags. Harmless while tags are compared only within one view's list;
+anything that later matches cosmetic tags across views or documents must not
+assume they are unique.

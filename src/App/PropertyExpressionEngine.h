@@ -168,6 +168,17 @@ public:
 
     bool depsAreTouched() const;
 
+    /** Does a binding here read \a obj's view through a plain reference?
+     *
+     * That is, a path through \a obj's ViewObject outside any hiddenref().
+     * Such a reader has an ordering edge to \a obj, but a view change never
+     * touches \a obj -- ViewObject is an Output property -- so nothing would
+     * recompute it: DocumentObject::onChanged() asks this of \a obj's
+     * in-list and touches the readers. A hidden reference needs no such
+     * help, it is evaluated on the change itself.
+     */
+    bool readsViewObjectOf(const DocumentObject *obj) const;
+
     virtual bool isTouched() const override;
 
     /* Expression validator */

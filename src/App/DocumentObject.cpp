@@ -1097,6 +1097,50 @@ void DocumentObject::onEarlyChange(const Property *prop)
     signalEarlyChanged(*this, *prop);
 }
 
+namespace {
+
+/// A change of \a obj's view -- its ViewObject touched, which every view
+/// property change does (ViewProviderDocumentObject::onChanged()) -- for the
+/// objects whose expressions read that view through a plain reference
+/// (Reader.Seen = Box.ViewObject.Transparency). ViewObject is an Output
+/// property, so \a obj itself is not touched: its execute has nothing to do
+/// with its colour. Without this nothing touched the reader either, and its
+/// binding kept the old value through every recompute. A hiddenref() needs
+/// none of it -- it has no ordering edge, so it is not in the in-list, and it
+/// is evaluated on the change itself (PropertyExpressionEngine's
+/// slotChangedProperty()).
+///
+/// Not while a document reads in, nor while the view work deferred from a
+/// load is replayed (Document::RestoreDrain): those set view properties from
+/// the file, and a reader's value came from the same file. A frozen or
+/// NoTouch reader is left alone, as onChanged() leaves its own properties.
+void touchViewReaders(DocumentObject& obj)
+{
+    auto doc = obj.getDocument();
+    if (!doc || !obj.isAttachedToDocument() || obj.isRestoring()
+            || GetApplication().isRestoring()
+            || doc->testStatus(Document::Restoring)
+            || doc->testStatus(Document::RestoreDrain))
+        return;
+    // A copy: touching a reader signals, and a slot may change the graph
+    const auto readers = obj.getInList();
+    for (auto reader : readers) {
+        if (!reader || reader == &obj || !reader->isAttachedToDocument()
+                || reader->testStatus(ObjectStatus::NoTouch)
+                || reader->testStatus(ObjectStatus::Freeze)
+                || reader->testStatus(ObjectStatus::Remove)
+                || !reader->ExpressionEngine.readsViewObjectOf(&obj))
+            continue;
+        // Once is enough: a slider drags through many values before the
+        // next recompute, and each touch would move the reader's revision
+        if (reader->isTouched() && reader->testStatus(ObjectStatus::Enforce))
+            continue;
+        reader->touch(false);
+    }
+}
+
+} // namespace
+
 /// get called by the container when a Property was changed
 void DocumentObject::onChanged(const Property* prop)
 {
@@ -1149,6 +1193,9 @@ void DocumentObject::onChanged(const Property* prop)
             }
         }
     }
+
+    if (prop == &ViewObject)
+        touchViewReaders(*this);
 
     //call the parent for appropriate handling
     TransactionalObject::onChanged(prop);

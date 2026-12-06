@@ -88,6 +88,9 @@ struct PropertyExpressionEngine::Private {
     // defined in header, hence the private structure here.
     std::vector<fastsignals::scoped_connection> conns;
     std::unordered_map<std::string, std::vector<ObjectIdentifier> > propMap;
+    // The objects whose view a binding here reads through a plain reference;
+    // compared, never dereferenced. See readsViewObjectOf().
+    std::unordered_set<const DocumentObject*> viewReads;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////
@@ -158,6 +161,7 @@ void PropertyExpressionEngine::refreshDependencies()
     // ordering edge is spurious and is dropped -- that is what lets a child
     // read its container's parameters. See docs/InputProperties.md section 5.
     std::map<App::DocumentObject*,bool> inputOnly;
+    std::unordered_set<const DocumentObject*> viewReads;
     unregisterElementReference();
     UpdateElementReferenceExpressionVisitor<PropertyExpressionEngine> v(*this);
     for(auto &e : expressions) {
@@ -170,6 +174,8 @@ void PropertyExpressionEngine::refreshDependencies()
                 // object input-only nor stops it from being so.
                 if(r.second)
                     continue;
+                if(r.first.second == "ViewObject")
+                    viewReads.insert(r.first.first);
                 bool isInput = InputStratum::isInputRef(owner, r.first);
                 auto res = inputOnly.insert(std::make_pair(r.first.first, isInput));
                 if(!isInput)
@@ -180,6 +186,11 @@ void PropertyExpressionEngine::refreshDependencies()
         }
     }
     registerLabelReferences(std::move(labels));
+
+    if(!viewReads.empty() && !pimpl)
+        pimpl = std::make_unique<Private>();
+    if(pimpl)
+        pimpl->viewReads = std::move(viewReads);
 
     // check if there is any hidden references. Asked before the input-only
     // deps are folded in below, because those must not gain the eager
@@ -1331,6 +1342,11 @@ void PropertyExpressionEngine::getPathsToDocumentObject(DocumentObject* obj,
  * @brief Determine whether any dependencies of any of the registered expressions have been touched.
  * @return True if at least on dependency has been touched.
  */
+
+bool PropertyExpressionEngine::readsViewObjectOf(const DocumentObject *obj) const
+{
+    return pimpl && pimpl->viewReads.count(obj) > 0;
+}
 
 bool PropertyExpressionEngine::depsAreTouched() const
 {

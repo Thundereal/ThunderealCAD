@@ -699,6 +699,13 @@ data block beside `pbr`:
   faces can be assigned Aluminium and keep its three faces.
 - **false**: setting a new card changes nothing visible.
 
+A card with no appearance at all (Air: physical properties only) says
+nothing about the look, and setting it changes nothing visible either way:
+the look and its `Render_*` properties stay as the last card or the user
+left them, so a glass part given Air stays glass (2026-12-06; until then
+such a card applied the Default preset). Reset to material does nothing for
+such a card; a look is chosen in the Appearance dialog.
+
 **The flag gates the moment a card is SET, and nothing else.** Not restore:
 a restore is the file's own record landing, and what the file says this
 object looks like -- its appearance, and the `Render_*` properties beside
@@ -724,6 +731,15 @@ A restored list without the flag gets it derived once, in
 `finishRestoring`, when both the card and the appearance are in hand: base
 equal to the card's look (or to the default while the card has a look) ->
 true; anything else -> false. A document without a card restores false.
+"The card's look" here is the card's own answer
+(`GeoFeature::getCardAppearance()`), the Default preset for a card with no
+appearance: what the code that wrote such a file applied, so a part that
+followed Air then still restores following. The flag has been written
+since 1ae25449a4 (2026-08-30), before a Part object kept its looks in its
+own ElementAppearance (f21a3f034d, 2026-10-07): a file without the flag
+has its look in the view provider's ShapeAppearance, and the view
+provider's derivation is the one that decides, handing the flag to the
+object as it takes the look.
 The derivation decides what a later card set does; it never touches the
 restored look, so guessing it wrong costs nothing until the user assigns a
 card, at which point they have said which look they want.

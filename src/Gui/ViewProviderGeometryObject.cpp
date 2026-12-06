@@ -1522,7 +1522,12 @@ void ViewProviderGeometryObject::deriveFollowMaterial()
     if (!geometry) {
         return;
     }
-    const App::MaterialAppearance card = geometry->getMaterialAppearance();
+    // The card as the code that wrote the file applied it: a card with no
+    // appearance (Air) gave the Default preset then, and a part that
+    // followed it holds that look. Asked of the object, such a card says
+    // nothing about the look now, and the part would restore not following
+    // (2026-12-06).
+    const App::MaterialAppearance card = geometry->getCardAppearance();
     const App::MaterialAppearance none;
     if (card == none) {
         return;   // a document without a card restores not following

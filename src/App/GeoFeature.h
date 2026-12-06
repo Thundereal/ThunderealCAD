@@ -256,6 +256,16 @@ public:
      * appearance, which is what "no card" is to whoever asks.
      */
     virtual App::MaterialAppearance getMaterialAppearance() const;
+    /** The look the card itself answers, including the Default preset a
+     * card with no appearance gives
+     *
+     * getMaterialAppearance() is the object's account: a card that says
+     * nothing about the look says nothing there. A restore that derives
+     * whether an old document's look followed its card compares with what
+     * the code of that time applied, which was this (docs/MaterialStorage.md
+     * 15.4). Defaults to getMaterialAppearance().
+     */
+    virtual App::MaterialAppearance getCardAppearance() const;
     /// Set the feature's material appearance from an App::MaterialAppearance
     virtual void setMaterialAppearance(const App::MaterialAppearance& material);
     /** The look an object has that nobody gave one

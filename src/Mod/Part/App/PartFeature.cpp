@@ -2390,6 +2390,25 @@ const App::PropertyComplexGeoData* Feature::getPropertyOfGeometry() const
 
 App::MaterialAppearance Feature::getMaterialAppearance() const
 {
+    const Materials::Material &card = ShapeMaterial.getValue();
+    // A card with no appearance at all (Air: physical properties only) says
+    // nothing about the look, and the object keeps the one it has. Asked
+    // for one, the card answers the Default preset (Material::
+    // getMaterialAppearance(), which a card's swatch wants), and an object
+    // that took it was repainted by assigning a material that has no
+    // colour -- off the default it was made with by 1/510 in blue
+    // (0.9 against View/DefaultShapeColor's 230/255), and off any look it
+    // had by all of it (TestMaterialDocument
+    // testApplyNoAppearanceThenAppearanceMaterial, 2026-12-06). The empty
+    // appearance is what every reader here takes as "nothing to say".
+    if (!card.hasAppearanceProperties()) {
+        return {};
+    }
+    return card.getMaterialAppearance();
+}
+
+App::MaterialAppearance Feature::getCardAppearance() const
+{
     return ShapeMaterial.getValue().getMaterialAppearance();
 }
 

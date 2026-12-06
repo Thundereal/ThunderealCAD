@@ -36,7 +36,14 @@ PROPERTY_SOURCE(PartGui::ViewProviderCustom, PartGui::ViewProviderPart)
 
 ViewProviderCustom::ViewProviderCustom() = default;
 
-ViewProviderCustom::~ViewProviderCustom() = default;
+ViewProviderCustom::~ViewProviderCustom()
+{
+    // The children are this view provider's own (updateData): nothing else
+    // knows them, so they go with it
+    for (auto& it : propView) {
+        delete it.second;
+    }
+}
 
 void ViewProviderCustom::onChanged(const App::Property* prop)
 {
@@ -61,6 +68,12 @@ void ViewProviderCustom::updateData(const App::Property* prop)
         if (it == propView.end()) {
             Gui::ViewProvider* view = Gui::ViewProviderBuilder::create(prop->getTypeId());
             if (view) {
+                // A part of this view's drawing, not the object's view: what
+                // it changes is no edit of the object -- in no transaction,
+                // where its entry outlived an object created and removed in
+                // one, and a commit read the dead owner -- and attaching it
+                // does not set the object's Visibility from its own
+                view->setStatus(Gui::SecondaryView, true);
                 if (view->isDerivedFrom<Gui::ViewProviderDocumentObject>()) {
                     static_cast<Gui::ViewProviderDocumentObject*>(view)->attach(this->getObject());
                     static_cast<Gui::ViewProviderDocumentObject*>(view)->setDisplayMode(this->getActiveDisplayMode().c_str());

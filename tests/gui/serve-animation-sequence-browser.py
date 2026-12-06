@@ -122,6 +122,12 @@ class Run(threading.Thread):
             # after it read as a second publish while playing, and "all on one
             # publish" failed (the Mac under load, 2026-12-07)
             env.setdefault("ANIMATION_QUIET_MS", "3000")
+            # ... and holding the scene: a cold viewer's first publish drew
+            # neither box and stood still for 3 s all the same (Windows,
+            # 2026-12-07). The two the rest claim reads, at its threshold
+            env.setdefault("ANIMATION_REST_COLOURS", "red,green")
+            env.setdefault("ANIMATION_REST_MIN_PX", "200")
+            env.setdefault("ANIMATION_REST_WAIT_MS", "120000")
             with open(self.log_path, "w") as log:
                 proc = subprocess.Popen(
                     [os.environ.get("NODE", "node"), DRIVER, self.url, str(SETTLE_MS)],
@@ -288,7 +294,14 @@ def verify():
             note(run.tail())
         check("the driver reported no error", not out.get("error"), out.get("error", ""))
         note("host: %s" % jsonlib.dumps(host))
-        note("at rest, the publish stood still: %s" % jsonlib.dumps(out.get("restQuiet")))
+        rq = out.get("restQuiet") or {}
+        note("at rest, %s: the publish still for 3 s at version %s and a shot holding %s "
+             "(%s), after %s shot(s) in %.1f s"
+             % ("ready" if rq.get("ready") else
+                "NOT ready within %.0f s" % ((rq.get("waitMs") or 0) / 1000.0),
+                rq.get("version"), " and ".join(rq.get("asked") or []),
+                ", ".join("%s %s px" % kv for kv in sorted((rq.get("colours") or {}).items())),
+                rq.get("looks"), (rq.get("waitedMs") or 0) / 1000.0))
         for key in ("rest", "paused1", "paused2", "stopped"):
             note("%s: %s" % (key, jsonlib.dumps(out.get(key))))
         samples = out.get("samples") or []

@@ -226,7 +226,8 @@ def p_group_action1(p):
         p[0] = [fuse(p[5], "Group")]
     else:
         if printverbose: print(f"Group {p[5]} type {type(p[5])}")
-        checkObjShape(p[5])
+        if p[5]:
+            checkObjShape(p[5][0])
         p[0] = p[5]
 
 
@@ -482,7 +483,9 @@ def checkObjShape(obj):
     if hasattr(obj, 'Shape'):
         if obj.Shape.isNull():
             if printverbose: print('Shape is Null - recompute')
-            obj.recompute()
+            # With what it is made of: a fuse whose cut was never recomputed
+            # has a null input, and recomputing the fuse alone fails on it.
+            obj.recompute(True)
         if obj.Shape.isNull():
             print(f'Recompute failed : {obj.Name}')
     else:

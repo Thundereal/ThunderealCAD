@@ -310,7 +310,12 @@ fi
 # temporary and cache folder while the guard watched $ISO/home/temp (dell,
 # a ctest root's, 2026-11-29: MaterialIcons/ landed there)
 mkdir -p "$ISO/home/temp"
-HOME_ENV=(FREECAD_USER_HOME="$ISO/home" FREECAD_USER_TEMP="$ISO/home/temp" TMPDIR="$RUNTMP")
+# GT_TEMP_LEAF: the made home's temporary folder one folder deeper, named so --
+# a document's transient folder (its transaction log among it) then lives
+# under that name, as under a deep profile path (Windows' AppData\Local\Temp)
+USER_TEMP="$ISO/home/temp${GT_TEMP_LEAF:+/$GT_TEMP_LEAF}"
+mkdir -p "$USER_TEMP"
+HOME_ENV=(FREECAD_USER_HOME="$ISO/home" FREECAD_USER_TEMP="$USER_TEMP" TMPDIR="$RUNTMP")
 # And FREECAD_USER_DATA not inherited at all: one set in the caller's shell
 # wins over FREECAD_USER_HOME (Application.cpp, getCustomPaths), and the
 # run would write its data -- the transient folders, a crash log, the macros

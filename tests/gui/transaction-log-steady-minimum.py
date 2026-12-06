@@ -22,6 +22,21 @@ Claims:
     pair's full name is its item's tooltip;
   - a window narrower than the status leaves the panel no wider than the
     room it is given (the status is cut short, not pushing).
+And where the log lives does not set the panel's width. The panel's own
+status line (the document, its counts) is word-wrapped, and a wrapped
+label is as wide as its longest stretch without a place to break: the log
+file's path, which ended it, broke only at its separators, so a deep made
+home on Windows (C:\\...\\Thundereal_Doc_<uuid>...) set the panel's minimum
+at 340..851 px, by document. The path has a line of its own, cut short in
+the middle (the drive and the file name show), in full in its tooltip and
+copied whole by its Copy path action. Registered twice: as it is, and as
+GuiTransactionLogLongPath, with GT_TEMP_LEAF naming the made temporary
+folder 141 characters without a break, so the path has such a stretch on
+any platform:
+  - the panel's minimum width is its diff bar's and its margins', not the
+    path's;
+  - the path line says the log's path, in full in its tooltip, and its Copy
+    path action puts that path on the clipboard.
 Pictures of the row: row-before.png, row-picking.png, row-long.png. The combo is as wide
 as some 14 characters ('x's of the font), as the default pair's name needed
 before; a longer name is cut short, its tooltip in full.
@@ -190,6 +205,86 @@ def narrow():
           (status().geometry().getRect(), d.width()))
 
 
+def log_path_line():
+    for w in panel().findChildren(QtWidgets.QLabel):
+        if w.objectName() == "logPath":
+            return w
+    return None
+
+
+def status_line():
+    """The panel's own status: the wrapped label above the path line"""
+    for w in panel().findChildren(QtWidgets.QLabel):
+        if w.wordWrap() and w.parent() is panel():
+            return w
+    return None
+
+
+def longest_unbroken(text):
+    """The longest stretch of the path with no line break opportunity as Qt
+    finds them in a path: after '/' or '\\', after a space, after a '-' that
+    a letter follows"""
+    runs, cur = [], ""
+    for k, ch in enumerate(text):
+        cur += ch
+        nxt = text[k + 1] if k + 1 < len(text) else ""
+        if ch in "/\\ " or (ch == "-" and nxt.isalpha()):
+            runs.append(cur)
+            cur = ""
+    runs.append(cur)
+    return max(runs, key=len)
+
+
+def where_the_log_lives():
+    import FreeCAD
+    doc = FreeCAD.ActiveDocument
+    leaf = os.environ.get("GT_TEMP_LEAF", "")
+    line = log_path_line()
+    path = line.toolTip() if line is not None else ""
+    run = longest_unbroken(path) if path else ""
+    fm = panel().fontMetrics()
+    note("INFO the log's path %r (%d characters), its longest stretch without a break %d "
+         "characters, %d px; the made temporary folder's leaf %r" % (
+             path, len(path), len(run), fm.horizontalAdvance(run), leaf))
+    m = minimum()
+    own = bar().minimumSizeHint().width()
+    check("the panel's minimum width is its diff bar's and margins', not where its log lives",
+          m <= own + 24, (m, own, fm.horizontalAdvance(run)))
+    check("the log's path has a line of its own, in full in its tooltip",
+          line is not None and bool(path) and line.text() == path
+          and (not leaf or leaf in path), (path, line.text() if line is not None else None))
+    copy = [a for a in (line.actions() if line is not None else [])
+            if a.text().replace("&", "") == "Copy path"]
+    if check("... with a Copy path action", bool(copy), [a.text() for a in line.actions()]
+             if line is not None else None):
+        # The clipboard first, with a marker of the test's own: a session that
+        # cannot write or read it at all (gui-test.cmd's hidden desktop on
+        # Windows: OpenClipboard is refused) has nothing to read the action's
+        # effect from, and the action hands the path to QClipboard directly
+        # (no seam to read it at without adding one for the test)
+        board = QtWidgets.QApplication.clipboard()
+        marker = "transaction-log-steady-minimum %s" % time.monotonic()
+        board.setText(marker)
+        settle(200)
+        if board.text() != marker:
+            note("SKIP ... which puts the whole path on the clipboard: the clipboard is not "
+                 "available to this session (a marker set was read back as %r)" % board.text())
+        else:
+            copy[0].trigger()
+            settle(200)
+            got = board.text()
+            check("... which puts the whole path on the clipboard", got == path, (got, path))
+    # the status and the path line, as the panel shows them
+    if line is not None:
+        top = min(line.geometry().top(), status_line().geometry().top()) if status_line() else \
+            line.geometry().top()
+        area = QtCore.QRect(0, top, panel().width(), line.geometry().bottom() - top + 1)
+        path_png = os.path.join(OUT, "path-line.png")
+        panel().grab(area).save(path_png)
+        note("INFO picture %s: the status and the path line, %dx%d" % (
+            path_png, area.width(), area.height()))
+
+
 def finish():
     for n in list(FreeCAD.listDocuments()):
         FreeCAD.closeDocument(n)
@@ -207,5 +302,5 @@ def run():
     finish()
 
 
-STEPS[:] = [start, picking, long_status, long_pair, narrow]
+STEPS[:] = [start, where_the_log_lives, picking, long_status, long_pair, narrow]
 QtCore.QTimer.singleShot(2500, run)

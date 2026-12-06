@@ -4075,3 +4075,10 @@ fc_add_gui_test(GuiTransientNeutralNames_tests_run
 fc_add_gui_test(GuiVrmlResourcesNeutral_tests_run
                 vrml-resources-neutral.py
                 --timeout 180)
+
+# An expression reading another object's view property follows it on the
+# next recompute, and the object read from is not executed for it; a view
+# change nobody reads touches nothing; hiddenref() still follows at once.
+fc_add_gui_test(GuiViewObjectExpressionFollows_tests_run
+                viewobject-expression-follows.py
+                --timeout 180)

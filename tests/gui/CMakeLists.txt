@@ -3398,3 +3398,11 @@ fc_add_gui_test(GuiTransactionLogLongPath_tests_run
                 --timeout 180)
 set_property(TEST GuiTransactionLogLongPath_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_TEMP_LEAF=a_temporary_folder_whose_name_runs_on_without_a_single_place_where_a_line_could_break_as_the_head_of_a_deep_made_home_does_on_windows_so_long")
+
+# A CAM Job's view provider attaches whole, made and reopened: its origin's
+# axis display was built from upstream's SoFCPlacementIndicatorKit, which this
+# fork does not have, and attach raised on every Job (the fork's SoAxisCrossKit
+# stands in where the kit is not registered).
+fc_add_gui_test(GuiCamJobAttachCompletes_tests_run
+                cam-job-attach-completes.py
+                --timeout 180)

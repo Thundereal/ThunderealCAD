@@ -614,17 +614,19 @@ void ViewProviderFeaturePythonImp::startRestoring()
 
 void ViewProviderFeaturePythonImp::finishRestoring()
 {
-    // The None-Proxy branch pokes Proxy so that the template's onChanged runs
-    // the deferred attach; an object extended through ViewProxyExp alone has
-    // no Proxy to poke and does not want one invented, so its attach is the
-    // template's own (docs/ProxyChain.md sec 2.3) and the branch stands down.
+    // A view provider with no Python proxy has no hook to call: it is shown,
+    // and the template runs the deferred attach itself after this returns.
+    // Proxy stays None. It used to be set to the integer 1 here, so that the
+    // template's onChanged(Proxy) ran the attach -- and the 1 stayed, which
+    // code reading a set Proxy as the proxy object called methods on. An
+    // object extended through ViewProxyExp alone is attached by the template
+    // before this, and is not shown from here (docs/ProxyChain.md sec 2.3).
     if (!hasHookExtensions()) {
         Base::PyGILStateLocker lock;
         try {
             Py::Object vp = Proxy.getValue();
             if (vp.isNone()) {
                 object->show();
-                Proxy.setValue(Py::Int(1));
                 return;
             }
         }

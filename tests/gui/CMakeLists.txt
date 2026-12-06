@@ -3398,3 +3398,9 @@ fc_add_gui_test(GuiTransactionLogLongPath_tests_run
                 --timeout 180)
 set_property(TEST GuiTransactionLogLongPath_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_TEMP_LEAF=a_temporary_folder_whose_name_runs_on_without_a_single_place_where_a_line_could_break_as_the_head_of_a_deep_made_home_does_on_windows_so_long")
+
+# The Elements task panel lets the selection go however it closes: the
+# command run again with a panel open, or a macro's Gui.Control.closeDialog(),
+# left its observer on a deleted form, a traceback per selection change.
+fc_add_gui_test(GuiPartElementsPanelLetsGo_tests_run part-elements-panel-lets-go.py
+                --timeout 240)

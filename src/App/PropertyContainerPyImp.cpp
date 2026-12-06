@@ -363,6 +363,21 @@ PyObject*  PropertyContainerPy::getPropertyStatus(PyObject *args)
             if (!enumProp->getPersistEnums())
                 ret.append(Py::String("NoPersistEnums"));
         }
+        // The type a property is declared with (Prop_ReadOnly and the like),
+        // named for reading: they were bare ints, which a filter on
+        // "ReadOnly" or "Output" never saw. Not the status bits' names --
+        // "ReadOnly" is the one setPropertyStatus() sets and clears -- and
+        // not settable: a property's type is its declaration's.
+        static const std::pair<int, const char*> typeNames[] = {
+            {Property::PropOwnerValue, "PropOwnerValue"},
+            {Property::PropDynamic, "PropDynamic"},
+            {Property::PropNoPersist, "PropNoPersist"},
+            {Property::PropNoRecompute, "PropNoRecompute"},
+            {Property::PropReadOnly, "PropReadOnly"},
+            {Property::PropTransient, "PropTransient"},
+            {Property::PropHidden, "PropHidden"},
+            {Property::PropOutput, "PropOutput"},
+        };
         std::bitset<32> bits(prop->getStatus());
         for(size_t i=1;i<bits.size();++i) {
             if(!bits[i]) continue;
@@ -372,6 +387,14 @@ PyObject*  PropertyContainerPy::getPropertyStatus(PyObject *args)
                     ret.append(Py::String(v.first.c_str()));
                     found = true;
                     break;
+                }
+            }
+            for (auto &v : typeNames) {
+                if (found)
+                    break;
+                if (v.first == (int)i) {
+                    ret.append(Py::String(v.second));
+                    found = true;
                 }
             }
             if (!found)

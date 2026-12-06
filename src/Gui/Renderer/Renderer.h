@@ -1723,6 +1723,11 @@ public:
     /// false while none has run.
     virtual bool getRenderStats(RenderStats &stats) const
     { (void)stats; return false; }
+    /// Where the last rendered frame put the viewport chrome and at what
+    /// size (FrameLayout): a diagnostic read by tests. False while no
+    /// frame has run, and from any backend that does not record one.
+    virtual bool lastFrameLayout(FrameLayout &layout) const
+    { (void)layout; return false; }
     /// The GPU (and driver) this backend is actually running on, as a
     /// human-readable line; empty when the backend cannot say.
     ///

@@ -452,6 +452,20 @@ bool BGFXRenderer::Private::render(const QColor &col,
 
     uint16_t width = view->width;
     uint16_t height = view->height;
+    // Renderer::lastFrameLayout (a diagnostic read by tests): the sizes
+    // this frame draws at, as they stand here; configOverlay adds each
+    // corner overlay's rect and the frame tail publishes the record.
+    layoutNext.targetWidth = width;
+    layoutNext.targetHeight = height;
+#ifdef FC_RENDERER_STANDALONE
+    layoutNext.outputWidth = _BGFXLib.resetWidth;
+    layoutNext.outputHeight = _BGFXLib.resetHeight;
+#else
+    layoutNext.outputWidth = 0;
+    layoutNext.outputHeight = 0;
+#endif
+    layoutNext.numOverlays = 0;
+    layoutNext.droppedOverlays = 0;
     // The background's own alpha, not a forced opaque: a screenshot
     // asked for with a transparent background hands one in, and the
     // capture is read back straight out of this target -- geometry
@@ -4168,6 +4182,23 @@ bool BGFXRenderer::Private::render(const QColor &col,
         bgfx::setViewClear(id, uint16_t(BGFX_CLEAR_DEPTH),
                            clearColor, 1.0f, 0);
         bgfx::setViewRect(id, rx, ry, rw, rh);
+        // The rect just set, kept for Renderer::lastFrameLayout: a
+        // corner overlay only (a full-viewport one covers the scene and
+        // says nothing about where the chrome is).
+        if (anchor->corner != Render::OverlayAnchor::FullViewport) {
+            if (layoutNext.numOverlays < Render::FrameLayout::MaxOverlays) {
+                Render::FrameLayout::Rect &r =
+                    layoutNext.overlays[layoutNext.numOverlays++];
+                r.id = frameOverlays[slot].first;
+                r.x = rx;
+                r.y = ry;
+                r.w = rw;
+                r.h = rh;
+            }
+            else {
+                ++layoutNext.droppedOverlays;
+            }
+        }
         bgfx::setViewTransform(id, ovView, ovProj);
         bgfx::setViewMode(id, bgfx::ViewMode::Sequential);
         bgfx::touch(id);
@@ -7276,6 +7307,13 @@ bool BGFXRenderer::Private::render(const QColor &col,
     }
     cpuMark(CpuBlit);
 #endif
+
+    // Renderer::lastFrameLayout: the frame's record, whole. Here, past
+    // the #endif, because both tiers reach this line; the counters
+    // above are the desktop's only, so the record counts its own frames.
+    layoutNext.frame = frameLayout.frame + 1;
+    layoutNext.valid = true;
+    frameLayout = layoutNext;
 
     // The capture lands a frame or two after the copy was queued, the
     // same arrangement and for the same reason as the cull audit

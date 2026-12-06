@@ -187,6 +187,19 @@ public:
      */
     static bool isInternalType(const char* typeName);
 
+    /** Whether Python's PropertiesList leaves this property out, and Python
+     * may not assign it: a class that is its owner's private keeping, not a
+     * value of the object -- Part's shape cache, added on the first shape
+     * asked with a subname (a selection), NoPersist. Listed, a loop copying
+     * every property of one object onto another met it: a fresh object has
+     * none (AttributeError), and its getter gives what its setter refuses
+     * (TypeError), which stopped BIM_Unclone midway. Upstream has no such
+     * properties. Not isInternalType(): such a class is still added as a
+     * dynamic property, which an internal type cannot be. C++ and
+     * getPropertyByName() see it as before, and `obj.<name>` still reads.
+     */
+    virtual bool isUnlisted() const { return false; }
+
     /** Return a fully qualified property name that include its own's name
      * @param python: if true, then return an expression for accessing this property in Python
      */

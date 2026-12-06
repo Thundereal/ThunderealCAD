@@ -269,7 +269,11 @@ def reopen_helix(path, progressive):
         for d in FreeCAD.listDocuments().values():
             for name in ("HPart", "HBody"):
                 obj = d.getObject(name)
-                vp = obj and FreeCADGui.getDocument(d.Name).getObject(obj.Origin.Name)
+                # a restored object's Origin can still be None here: the
+                # poll waits for it rather than raising (9 tracebacks a run)
+                origin = getattr(obj, "Origin", None) if obj is not None else None
+                gdoc = FreeCADGui.getDocument(d.Name) if origin is not None else None
+                vp = gdoc.getObject(origin.Name) if gdoc is not None else None
                 if vp is None or name in seen:
                     continue
                 size = tuple(vp.Size)

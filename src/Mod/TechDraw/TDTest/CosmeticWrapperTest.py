@@ -64,6 +64,22 @@ class CosmeticWrapperTest(unittest.TestCase):
         self.view.GeomFormats = []
         self.assertGone(gf)
 
+    def testClearingTheFormatsLeavesTheSessionAndRaises(self):
+        """clearGeomFormats() empties the list once: the list deletes what it
+        held, and the call deleted the same formats again after it -- a double
+        free, SIGSEGV on main with one format present"""
+        self.view.formatGeometricEdge(0, 2, 0.5, (1.0, 0.0, 0.0), True)
+        self.view.formatGeometricEdge(1, 3, 0.7, (0.0, 1.0, 0.0), True)
+        kept = list(self.view.GeomFormats)
+        self.assertEqual(len(kept), 2)
+        self.view.clearGeomFormats()
+        self.assertEqual(len(self.view.GeomFormats), 0)
+        for gf in kept:
+            self.assertGone(gf)
+        # and the view takes formats again
+        self.view.formatGeometricEdge(0, 2, 0.5, (1.0, 0.0, 0.0), True)
+        self.assertEqual(len(self.view.GeomFormats), 1)
+
     def testAnElementKeptIsStillMet(self):
         """the wrapper of an element that stays is not touched by another's removal"""
         keep = self.view.makeCosmeticLine(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(5, 0, 0))

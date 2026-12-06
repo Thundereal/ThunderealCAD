@@ -23,7 +23,9 @@ class TestDownload(unittest.TestCase):
         folder = FluidOpenFoam.downloadFolder()
         self.assertTrue(folder.startswith(App.getUserAppDataDir()))
         self.assertTrue(folder.endswith(os.path.join("Fluid", "openfoam")))
-        with mock.patch.object(FluidOpenFoam.platform, "system", return_value="Linux"):
+        with mock.patch.object(
+            FluidOpenFoam.platform, "system", return_value="Linux"
+        ), mock.patch.object(FluidOpenFoam.platform, "machine", return_value="x86_64"):
             self.assertIn(folder, FluidOpenFoam.explanation())
             self.assertIn("General Public License", FluidOpenFoam.explanation())
             # the version it installs, and what that takes (sec 14.62)
@@ -272,8 +274,44 @@ class TestDownload(unittest.TestCase):
         )
         self.assertEqual(lines[-1], "echo DONE")
 
+    def test_linux_on_intel_amd_and_arm(self):
+        """The download is our build for 64 bit Intel and AMD processors and
+        for 64 bit ARM ones (sec 14.64); micromamba, when fetched, is the
+        one for the machine."""
+        with mock.patch.object(FluidOpenFoam.platform, "system", return_value="Linux"):
+            for machine, subdir in (
+                ("x86_64", "linux-64"),
+                ("AMD64", "linux-64"),
+                ("aarch64", "linux-aarch64"),
+                ("arm64", "linux-aarch64"),
+            ):
+                with mock.patch.object(FluidOpenFoam.platform, "machine", return_value=machine):
+                    self.assertEqual(FluidOpenFoam.supported(), (True, ""))
+                    self.assertEqual(FluidOpenFoam.condaSubdir(), subdir)
+                    fetch = [
+                        line
+                        for line in FluidOpenFoam.installScript("/data/of", None).splitlines()
+                        if line.startswith("curl ")
+                    ]
+                    self.assertIn("/micromamba-%s' " % subdir, fetch[0] + " ")
+                    self.assertIn("/micromamba-%s.sha256'" % subdir, fetch[1])
+                    # what it takes, as measured for each (sec 14.62, 14.64)
+                    text = FluidOpenFoam.explanation()
+                    if subdir == "linux-64":
+                        self.assertIn("about 260 MB to fetch and 1.1 GB on disk", text)
+                    else:
+                        self.assertIn("about 310 MB to fetch", text)
+                        self.assertNotIn("1.1 GB", text)
+            for machine in ("ppc64le", "riscv64", "i686"):
+                with mock.patch.object(FluidOpenFoam.platform, "machine", return_value=machine):
+                    can, why = FluidOpenFoam.supported()
+                    self.assertFalse(can)
+                    self.assertIn("64 bit Intel, AMD and ARM processors", why)
+                    self.assertEqual(FluidOpenFoam.condaSubdir(), "")
+
     def test_script_fetches_and_checks_the_installer(self):
-        script = FluidOpenFoam.installScript("/data/of", None)
+        with mock.patch.object(FluidOpenFoam.platform, "machine", return_value="x86_64"):
+            script = FluidOpenFoam.installScript("/data/of", None)
         lines = script.splitlines()
         tool = os.path.join(FluidOpenFoam.toolsFolder(), "micromamba")
         fetch = [k for k, line in enumerate(lines) if line.startswith("curl ")]

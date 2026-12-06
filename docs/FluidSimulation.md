@@ -5925,3 +5925,62 @@ case of an -msmpi that differs was found by g1pro's Windows leg (22 of
 headless on Linux with Windows mocked (button at open, the question
 asked first, No changing nothing, Yes copying, no button without the
 refusal); on Windows it is for the Windows leg.
+
+### 14.64 OpenFOAM on 64 bit ARM Linux (2026-12-06)
+
+The user asked for it ("1, yes", publish OpenFOAM for linux-aarch64).
+conda-forge builds OpenFOAM for x86_64 only; every dependency our recipe
+pins exists for linux-aarch64 at the same versions (a dry run against
+conda-forge: fftw, hypre, kahip, scotch and ptscotch, metis, parmetis,
+mpich, PETSc, zoltan, mpfr).
+
+- **The recipe** (Thundereal/openfoam-feedstock) named the x86_64
+  architecture twice: build.sh appended conda's flags to
+  wmake/rules/linux64Gcc, and the activation script set WM_ARCH=linux64
+  and WM_OPTIONS=linux64GccDPInt32Opt. build.sh now uses the rules of
+  ${WM_ARCH}${WM_COMPILER} as OpenFOAM's etc/bashrc sets them, and writes
+  the activation with the build's own WM_ARCH; on x86_64 the installed
+  activation is byte-identical to before. A linux_aarch64 leg builds on
+  GitHub's own ARM runners (ubuntu-24.04-arm), natively.
+- **The build** (a build-only run, nothing uploaded; CI run 47636357649):
+  1 h 29 min on the ARM runner. The recipe's test ran there natively:
+  the pitzDaily tutorial, and the viscous check of sec 14.2 serial and on
+  2 processors -- "pressure lost over 50 mm, along x 0.137072, along y
+  0.137072, along z 0.137072", the three the same, as on x86_64.
+  `openfoam-2606-heb96e40_100` (linux-aarch64), its activation naming
+  linuxARM64.
+- **Published** (CI run 47652870133 on the feedstock's main, the user's
+  word): `openfoam-2606-heb96e40_100` for linux-aarch64 on the realthunder
+  channel, 142005051 bytes, its depends the build-only run's. The x86_64
+  leg built again and was not uploaded -- "Distribution ...
+  openfoam-2606-h7ecdde7_100.conda already exists for realthunder" -- so
+  the x86_64 package on the channel is the one sec 14.62 measured. From
+  the channel, an install on ARM is 91 packages and 310 MB to fetch (77 and
+  260 MB on x86_64: conda-forge's kahip for ARM is a Python build, and
+  brings Python). Its size on disk is not measured here, so the dialog
+  says on ARM "about 310 MB to fetch" and no more.
+- **glibc.** The ARM package's own list of what it needs has no __glibc
+  entry (the x86_64 one has __glibc >=2.17); what its programs and
+  libraries ask of the C library, read from each of them, is GLIBC_2.17
+  at most -- so it runs on NVIDIA's JetPack 5 (Ubuntu 20.04, glibc 2.31)
+  and 6 (22.04, 2.35).
+- **The workbench.** `FluidOpenFoam.supported()` takes a Linux machine
+  that `condaSubdir()` names: linux-64 for x86_64 (or AMD64), and
+  linux-aarch64 for aarch64 (or arm64); any other says "The OpenFOAM
+  download is for 64 bit Intel, AMD and ARM processors only." When
+  micromamba is fetched, it is the one for the machine
+  (micromamba-linux-aarch64 and its published sum on ARM). The dialog's
+  sizes are the machine's: "about 260 MB to fetch and 1.1 GB on disk" on
+  x86_64, "about 310 MB to fetch" on ARM.
+- **Not run on ARM:** the workbench's own tests (this machine is
+  x86_64). The 53 OpenFOAM cases of the TestOpenFoam classes are packed
+  to be replayed on an ARM machine with only conda and the solver
+  (`replay.sh`, outside the repository), against x86_64's results and
+  x86_64's own spread between two runs.
+
+Tests: `TestDownload.test_linux_on_intel_amd_and_arm` (x86_64, AMD64,
+aarch64 and arm64 supported, each with its micromamba and its sizes;
+ppc64le, riscv64 and i686 not, with the sentence);
+`test_script_fetches_and_checks_the_installer` and
+`test_folder_is_the_workbench_own` pin the machine, so they hold when the
+suite runs on ARM. Before: 13 of 14 in TestDownload; after: 14 of 14.

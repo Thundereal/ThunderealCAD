@@ -184,6 +184,9 @@ private:
     QWidget* proxy;
     std::unique_ptr<Ui_TaskAttacher> ui;
     VisibilityFunction visibilityFunc;
+    /// What this panel's visibility function is given to name its state by:
+    /// the object's name and a number of the panel's own
+    std::string visPostfix;
     int transactionID = 0;
     std::function<void()> stepper;
     QString errMessage;

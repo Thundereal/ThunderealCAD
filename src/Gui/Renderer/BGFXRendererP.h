@@ -10796,6 +10796,13 @@ public:
     uint64_t renderedFrameCount = 0;
     uint64_t completeFrameCount = 0;
     Render::RenderStats lastStats;
+    /// Renderer::lastFrameLayout, a diagnostic read by tests: layoutNext
+    /// is written as render() has the values in hand (the target size at
+    /// the top, each corner overlay's rect as configOverlay sets it on
+    /// its bgfx view) and copied to frameLayout at the frame tail, so a
+    /// reader never sees a frame half written. Fixed size, no allocation.
+    Render::FrameLayout layoutNext;
+    Render::FrameLayout frameLayout;
     bool sceneDumped = false;   ///< FC_BGFX_DUMP_SCENE fired
     /// Frames since the feeds last changed, and the fingerprint that is
     /// measured against, for FC_BGFX_DUMP_SCENE_SETTLE.

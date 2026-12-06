@@ -2279,8 +2279,6 @@ void Document::_addOrRemoveProperty(TransactionalObject* obj, Property *prop, bo
         d->transactionLog->forgetProperties({prop->getID()});
     if (d->bookkeeping)
         return;
-    noteSavedChange(obj);
-    checkNotFrozen(add ? "add a property" : "remove a property");
     // A property never saved -- a cache like Part's shape cache, added when
     // a command's isActive() builds a link's shape -- is no change to the
     // document: it opens no transaction, where it opened the running
@@ -2288,6 +2286,12 @@ void Document::_addOrRemoveProperty(TransactionalObject* obj, Property *prop, bo
     // (docs/TransactionLogJournal.md sec 27.17). One open already still records it.
     // Prop_Transient is not one: its name and type are saved.
     const bool unsaved = prop && (prop->getType() & Prop_NoPersist);
+    // Nor is it a change of the object's file, added or removed: a folder
+    // save keeps that file (sec 38.14), where a selection -- which adds the
+    // shape cache -- had it written again
+    if (!unsaved)
+        noteSavedChange(obj);
+    checkNotFrozen(add ? "add a property" : "remove a property");
     if(transactionsWanted() && !isPerformingTransaction() && !d->activeUndoTransaction
             && !unsaved) {
         if(!testStatus(Restoring) || testStatus(Importing)) {

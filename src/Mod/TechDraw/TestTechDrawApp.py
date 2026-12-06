@@ -40,6 +40,7 @@ if _strict is None or _strict not in ("", "1"):
 from TDTest.DrawHatchTest import DrawHatchTest  # noqa: F401
 from TDTest.ReferenceCentreTest import ReferenceCentreTest  # noqa: F401
 from TDTest.CosmeticWrapperTest import CosmeticWrapperTest  # noqa: F401
+from TDTest.LandmarkDimensionTest import LandmarkDimensionTest  # noqa: F401
 from TDTest.DrawViewAnnotationTest import DrawViewAnnotationTest  # noqa: F401
 from TDTest.DrawViewBalloonTest import DrawViewBalloonTest  # noqa: F401
 from TDTest.DrawViewImageTest import DrawViewImageTest  # noqa: F401

@@ -2674,6 +2674,28 @@ class DocumentExpressionCases(unittest.TestCase):
         FreeCAD.closeDocument(self.Doc.Name)
         self.Doc = FreeCAD.openDocument(SaveName)
 
+    def testHiddenReferenceToWholeObjectFollows(self):
+        """A hiddenref() whose dependency is the whole object -- a
+        pseudo-property such as _pla reads the object, not one property of
+        it -- is evaluated on the change itself, as one to a property is.
+
+        Its subscription filed it under "Doc#Box." and a change looked it up
+        as "Doc#Box", so it never fired (both since 2e10ad3beb6)."""
+        box = self.Doc.addObject("App::FeatureTest", "Box")
+        reader = self.Doc.addObject("App::FeatureTest", "Reader")
+        reader.setExpression("Float", "hiddenref(Box._pla.Base.x)")
+        reader.setExpression("Integer", "hiddenref(Box.Integer)")
+        self.Doc.recompute()
+        self.assertEqual((reader.Float, reader.Integer), (0.0, box.Integer))
+
+        box.Integer = 7
+        self.assertEqual(reader.Integer, 7, "a hidden reference to a property follows at once")
+        box.Placement = FreeCAD.Placement(FreeCAD.Vector(5, 0, 0), FreeCAD.Rotation())
+        self.assertEqual(
+            reader.Float, 5.0, "a hidden reference to the whole object follows at once"
+        )
+        self.assertNotIn(box, reader.OutList, "a hidden reference makes no ordering edge")
+
     def testCyclicDependencyOnPlacement(self):
         obj = self.Doc.addObject("App::FeaturePython", "Python")
         obj.addProperty("App::PropertyPlacement", "Placement")

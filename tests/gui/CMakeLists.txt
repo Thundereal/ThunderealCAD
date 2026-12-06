@@ -3582,6 +3582,9 @@ fc_add_gui_test(GuiFemWorkbench_tests_run
 fc_add_gui_test(GuiUnitPart_tests_run unit-module-suite.py --timeout 300)
 set_property(TEST GuiUnitPart_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_UT_WB=PartWorkbench" "GT_UT_MOD=TestPartGui")
+fc_add_gui_test(GuiUnitPartDesign_tests_run unit-module-suite.py --timeout 600)
+set_property(TEST GuiUnitPartDesign_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_UT_WB=PartDesignWorkbench" "GT_UT_MOD=TestPartDesignGui")
 fc_add_gui_test(GuiUnitDraft_tests_run unit-module-suite.py --timeout 300)
 set_property(TEST GuiUnitDraft_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_UT_WB=DraftWorkbench" "GT_UT_MOD=TestDraftGui")

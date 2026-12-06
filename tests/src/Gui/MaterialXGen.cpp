@@ -17,6 +17,7 @@
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -1619,37 +1620,81 @@ Compiled compile(const std::string &generated, const std::string &platform,
     return out;
 }
 
-/// Whether this box's shaderc compiles HLSL at all, by what it says of a
-/// trivial s_5_0 compile: it needs Direct3D's compiler, which is Windows'
-/// own (d3d4linux and Wine can stand in on Linux; macOS has none). Only
-/// shaderc saying so is a reason to leave Direct3D out; a shaderc that did
-/// not run, or a trivial document it refused for anything else, is a
-/// failure of the test, not a reason to skip or to try Direct3D.
-bool hlslHere(std::string &why)
+/// What a failed compile's log says of the source it was given: a compile
+/// error in it (Direct3D's "(line,col): error X####", which shaderc reports
+/// as "D3DCompile failed"), as against a compiler that is not there.
+bool namesASourceError(const std::string &log)
+{
+    static const std::regex error(
+        R"(D3DCompile failed|error X[0-9]{4}|\([0-9]+,[0-9]+(-[0-9]+)?\): error)");
+    return std::regex_search(log, error);
+}
+
+/// The log on one line, short enough for a skip's reason
+std::string oneLine(const std::string &log)
+{
+    std::string line;
+    std::istringstream in(log);
+    for (std::string part; std::getline(in, part);) {
+        while (!part.empty() && (part.back() == '\r' || part.back() == ' '))
+            part.pop_back();
+        if (part.empty())
+            continue;
+        if (!line.empty())
+            line += " | ";
+        line += part;
+    }
+    return line.size() > 400 ? line.substr(0, 400) + " ..." : line;
+}
+
+enum class Hlsl
+{
+    Here,     ///< shaderc compiles HLSL
+    NotHere,  ///< it has no HLSL compiler; the reason in `why`
+    Failed,   ///< the probe itself is at fault: a failure of the test, recorded
+};
+
+/// Whether this box's shaderc compiles HLSL, by one trivial compile.
+///
+/// HLSL needs Direct3D's compiler, which is Windows' own (d3d4linux and Wine
+/// stand in on Linux where shaderc is built with them; macOS has none), and
+/// each shaderc says it is missing in its own words -- a list of those
+/// sentences grew by one with every platform, and turned the corpus red on
+/// the next. So the probe decides by what it knows: it is a document known
+/// to be good, and it is compiled for GLSL first to prove that here. Its
+/// HLSL compile failing then means there is no HLSL here, unless the log
+/// names a compile error in the probe's own source, which is a failure of
+/// the test. A shaderc that did not run is one too.
+Hlsl hlslHere(std::string &why)
 {
     auto probe = Render::MaterialX::generate(
         openPbrDoc("    <input name=\"base_color\" type=\"color3\" value=\"0.5, 0.5, 0.5\" />\n"));
     if (!probe.valid) {
         ADD_FAILURE() << "the probe document does not generate: " << probe.error;
-        return false;
+        return Hlsl::Failed;
+    }
+    Compiled gl = compile(probe.source, "linux", "140", "probe");
+    if (!gl.ok) {
+        ADD_FAILURE() << "the probe does not compile for GLSL (140), so its HLSL compile "
+                         "would say nothing of HLSL:\n"
+                      << gl.log;
+        return Hlsl::Failed;
     }
     Compiled c = compile(probe.source, "windows", "s_5_0", "probe");
     if (!c.ran) {
         ADD_FAILURE() << c.log;
-        return false;
+        return Hlsl::Failed;
     }
     if (c.ok)
-        return true;
-    if (c.log.find("not supported on this platform") != std::string::npos
-        || c.log.find("Unable to find D3DCompiler") != std::string::npos
-        || c.log.find("Unable to load D3DCompiler") != std::string::npos) {
-        why = "shaderc here compiles no HLSL (it needs Direct3D's compiler): " + c.log;
-        return false;
+        return Hlsl::Here;
+    if (namesASourceError(c.log)) {
+        ADD_FAILURE() << "shaderc compiles HLSL here and refused the probe, which compiles "
+                         "for GLSL:\n"
+                      << c.log;
+        return Hlsl::Failed;
     }
-    ADD_FAILURE() << "shaderc refused the trivial probe for Direct3D (s_5_0), for no reason "
-                     "that says it has no HLSL here:\n"
-                  << c.log;
-    return false;
+    why = "shaderc here compiles no HLSL: " + oneLine(c.log);
+    return Hlsl::NotHere;
 }
 
 struct Case
@@ -1660,49 +1705,74 @@ struct Case
     std::string surface;
 };
 
-void compilesEverywhere(const std::vector<Case> &cases)
+struct Profile
 {
-    std::string why;
-    const bool hlsl = hlslHere(why);
-    if (::testing::Test::HasFailure())
-        return;
-    // the GL family, and Metal (macOS's backend: shaderc compiles it on
-    // every host, through SPIR-V)
-    static const char *const profiles[][2] = {
-        {"linux", "140"}, {"linux", "spirv"}, {"android", "300_es"}, {"osx", "metal"}};
+    const char *platform;
+    const char *profile;
+    const char *label;
+};
+
+/// The GL family, and Metal (macOS's backend: shaderc compiles it on every
+/// host, through SPIR-V) -- what any box can compile, so the corpus's
+/// verdict
+const std::vector<Profile> &portableProfiles()
+{
+    static const std::vector<Profile> profiles = {{"linux", "140", "140"},
+                                                  {"linux", "spirv", "spirv"},
+                                                  {"android", "300_es", "300_es"},
+                                                  {"osx", "metal", "metal"}};
+    return profiles;
+}
+
+/// Direct3D, the Windows default: compiled where there is HLSL
+const std::vector<Profile> &direct3DProfiles()
+{
+    static const std::vector<Profile> profiles = {{"windows", "s_5_0", "Direct3D (s_5_0)"}};
+    return profiles;
+}
+
+/// Every case, in the mesh stage and the glass body stage a surface claimed
+/// as glass wears, for every profile given
+void compilesFor(const std::vector<Case> &cases, const std::vector<Profile> &profiles)
+{
     std::map<std::string, std::pair<int, int>> tally;  // profile: compiled, tried
-    auto tryOne = [&](const std::string &source, const Case &c, const char *splice,
-                      const char *platform, const char *profile, const std::string &label) {
-        Compiled r = compile(source, platform, profile, c.name, splice);
-        ++tally[label].second;
-        if (r.ok)
-            ++tally[label].first;
-        EXPECT_TRUE(r.ok) << c.name << " in " << splice << " for " << label << ":\n" << r.log;
-    };
     for (const Case &c : cases) {
         auto out = Render::MaterialX::generate(c.xml, c.path, c.surface);
         ASSERT_TRUE(out.valid) << c.name << ": " << out.error;
-        // the mesh stage, and the glass body stage a surface claimed as
-        // glass wears
         for (const char *splice : {"fc_mesh_fs.sh", "fc_glass_fs.sh"}) {
-            for (const auto &p : profiles)
-                tryOne(out.source, c, splice, p[0], p[1], p[1]);
-            if (hlsl)
-                tryOne(out.source, c, splice, "windows", "s_5_0", "Direct3D (s_5_0)");
+            for (const Profile &p : profiles) {
+                Compiled r = compile(out.source, p.platform, p.profile, c.name, splice);
+                ++tally[p.label].second;
+                if (r.ok)
+                    ++tally[p.label].first;
+                EXPECT_TRUE(r.ok) << c.name << " in " << splice << " for " << p.label << ":\n"
+                                  << r.log;
+            }
         }
     }
     for (const auto &[label, n] : tally)
         std::cout << "[ compiled ] " << label << ": " << n.first << " of " << n.second << '\n';
-    if (!hlsl)
-        GTEST_SKIP() << "the other profiles compiled; Direct3D's not tried: " << why;
 }
 
-}  // namespace
-
-TEST_F(MaterialXGenerator, everyImagelessDocumentCompilesForEveryBackend)
+/// The Direct3D half: skipped, with shaderc's own words, where there is no HLSL
+void compilesForDirect3D(const std::vector<Case> &cases)
 {
-    // "compiles on two profiles of three" was the GL family: Direct3D,
-    // the Windows default, compiled none of these
+    std::string why;
+    switch (hlslHere(why)) {
+        case Hlsl::Failed:
+            return;
+        case Hlsl::NotHere:
+            GTEST_SKIP() << why;
+        case Hlsl::Here:
+            break;
+    }
+    compilesFor(cases, direct3DProfiles());
+}
+
+/// Documents without images: a constant, a translated model, and the
+/// pattern nodes whose generated code differs most between the languages
+std::vector<Case> imagelessCases()
+{
     std::vector<Case> cases;
     cases.push_back({"constant",
                      openPbrDoc("    <input name=\"base_color\" type=\"color3\" "
@@ -1759,15 +1829,15 @@ TEST_F(MaterialXGenerator, everyImagelessDocumentCompilesForEveryBackend)
                                 "    <input name=\"in\" type=\"vector3\" value=\"0.6, 0.5, 1.0\" />\n"
                                 "  </normalmap>\n",
                                 "geometry_normal", "vector3", "n")});
-    compilesEverywhere(cases);
+    return cases;
 }
 
-TEST_F(MaterialXGenerator, everyImageDocumentCompilesForEveryBackend)
+/// Documents with images, their file in `scratch`: the images are the layers
+/// of one array on a unit of its own, and on Direct3D a unit two samplers
+/// name is a compile error (X4500), not the silent draw GL gives it. Every
+/// material of the chess set too, where the example resources are.
+std::vector<Case> imageCases(ScratchImages &scratch)
 {
-    // The images are the layers of one array on a unit of its own; on
-    // Direct3D a unit two samplers name is a compile error (X4500), not
-    // the silent draw GL gives it.
-    ScratchImages scratch("compile");
     const std::string file = scratch.file("map.png");
     auto image = [&](const std::string &type, const std::string &name) {
         return "  <image name=\"" + name + "\" type=\"" + type + "\">\n"
@@ -1803,13 +1873,41 @@ TEST_F(MaterialXGenerator, everyImageDocumentCompilesForEveryBackend)
         + "Materials/Examples/StandardSurface/standard_surface_chess_set.mtlx";
     std::ifstream in(chess, std::ios::binary);
     if (in) {
-        // every one of its fifteen materials
         std::ostringstream buf;
         buf << in.rdbuf();
         const std::string xml = buf.str();
         for (const auto &m : Render::MaterialX::inspect(xml, chess).materials)
             cases.push_back({"chess_" + m, xml, chess, m});
     }
-    compilesEverywhere(cases);
+    return cases;
+}
+
+}  // namespace
+
+// The corpus's verdict is the four portable profiles, which every box
+// compiles; Direct3D is a test of its own, skipped where shaderc has no HLSL.
+// "Compiles on two profiles of three" was the GL family: Direct3D, the
+// Windows default, compiled none of these documents.
+
+TEST_F(MaterialXGenerator, everyImagelessDocumentCompilesForThePortableBackends)
+{
+    compilesFor(imagelessCases(), portableProfiles());
+}
+
+TEST_F(MaterialXGenerator, everyImagelessDocumentCompilesForDirect3D)
+{
+    compilesForDirect3D(imagelessCases());
+}
+
+TEST_F(MaterialXGenerator, everyImageDocumentCompilesForThePortableBackends)
+{
+    ScratchImages scratch("compile");
+    compilesFor(imageCases(scratch), portableProfiles());
+}
+
+TEST_F(MaterialXGenerator, everyImageDocumentCompilesForDirect3D)
+{
+    ScratchImages scratch("compile-d3d");
+    compilesForDirect3D(imageCases(scratch));
 }
 #endif  // FC_TEST_SHADERC

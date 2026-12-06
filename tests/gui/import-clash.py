@@ -340,6 +340,10 @@ def guarded(entry):
             note("DONE")
             QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
             return
+        platform = QtWidgets.QApplication.platformName()
+        note("INFO the clipboard is this run's own: %s" % (
+            "platform offscreen" if platform == "offscreen"
+            else "GT_PRIVATE_DISPLAY=1 (platform %s)" % platform))
         entry()
     return start
 

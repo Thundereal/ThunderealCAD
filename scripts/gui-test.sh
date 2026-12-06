@@ -90,6 +90,10 @@
 # the run's isolated home, never the user's) -- for a preference the main
 # window takes when it is built. Named and missing, the run fails at once.
 #
+# GT_PRIVATE_DISPLAY=1 is set for the test when the display is this run's own
+# (its Xvfb, or the headless compositor it started): only there may a test
+# write or read the clipboard. On the user's display (--window), on macOS
+# and on Windows the clipboard is the user's, and a test leaves it alone.
 # GT_FORCE_WAYLAND=1 (Linux): a test that would run on xcb under Xvfb runs as
 # a native Wayland client of the private headless compositor instead, exactly
 # as a `# gui-test: wayland` test does -- for running the suite natively on
@@ -464,7 +468,7 @@ elif [ "$WAYLAND" = 1 ]; then
     env "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
-        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" GT_PRIVATE_DISPLAY=1 \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         bash "$REPO/scripts/gui-test-wayland.sh" \
         "$RUN" "$FCBIN" --user-cfg "$ISO/user.cfg" \
@@ -474,7 +478,7 @@ elif [ "$WAYLAND" = 2 ]; then
     env -u WAYLAND_DISPLAY "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
-        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" GT_PRIVATE_DISPLAY=1 \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         xvfb-run -a -s "-screen 0 1280x1024x24" \
         bash "$REPO/scripts/gui-test-wayland.sh" --with-x11 \
@@ -485,7 +489,7 @@ else
     env -u WAYLAND_DISPLAY "${GL[@]}" "${MESA_ENV[@]}" "${FONT_ENV[@]}" \
         "${HOME_ENV[@]}" \
         XDG_CACHE_HOME="$ISO/cache" XDG_CONFIG_HOME="$ISO/config" XDG_DATA_HOME="$ISO/data" \
-        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" \
+        GT_OUT="$OUT" GT_RESULT="$RESULT" GT_PGID_FILE="$PGID_FILE" GT_PRIVATE_DISPLAY=1 \
         QT_QPA_PLATFORM="$LINUX_PLATFORM" \
         "${OWN_GROUP[@]}" timeout -k 15 "$TIMEOUT" \
         xvfb-run -a -s "-screen 0 1280x1024x24" \

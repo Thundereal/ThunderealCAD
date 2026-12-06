@@ -154,9 +154,10 @@ class ViewProvider:
     def originAxes():
         """The axis display at the Job's origin: upstream's
         SoFCPlacementIndicatorKit where it is registered; otherwise -- this
-        fork has none -- its own SoAxisCrossKit, kept at a constant size on
-        the screen by an SoShapeScale, as ViewProviderPath draws its arrow.
-        Without it createInstance() gave None and attach ended there, on
+        fork has none -- the look this fork's Job had before CAM was taken
+        from upstream (d4d6c2f4bb): its SoAxisCrossKit, the heads scaled 2 3 2,
+        in an SoShapeScale of 0.5, and a translucent origin sphere in one of
+        10. Without it createInstance() gave None and attach ended there, on
         every Job made or opened."""
         kit = coin.SoType.fromName("SoFCPlacementIndicatorKit")
         parts = getattr(FreeCADGui, "PlacementIndicatorParts", None)
@@ -167,10 +168,26 @@ class ViewProvider:
                 parts.Axes | parts.Labels | parts.ArrowHeads | parts.OriginIndicator
             )
             return axs
-        scale = coin.SoType.fromName("SoShapeScale").createInstance()
-        scale.setPart("shape", coin.SoType.fromName("SoAxisCrossKit").createInstance())
-        scale.set("scaleFactor 1.2")
-        return scale
+        axs = coin.SoType.fromName("SoAxisCrossKit").createInstance()
+        axs.set("xHead.transform", "scaleFactor 2 3 2")
+        axs.set("yHead.transform", "scaleFactor 2 3 2")
+        axs.set("zHead.transform", "scaleFactor 2 3 2")
+        sca = coin.SoType.fromName("SoShapeScale").createInstance()
+        sca.setPart("shape", axs)
+        # the field itself: SoBaseKit.set() takes part names, and
+        # "scaleFactor 0.5" there sets nothing
+        sca.scaleFactor.setValue(0.5)
+        mat = coin.SoMaterial()
+        mat.diffuseColor = coin.SbColor(0.9, 0, 0.9)
+        mat.transparency = 0.85
+        scs = coin.SoType.fromName("SoShapeScale").createInstance()
+        scs.setPart("shape", coin.SoSphere())
+        scs.scaleFactor.setValue(10)
+        group = coin.SoSeparator()
+        group.addChild(sca)
+        group.addChild(mat)
+        group.addChild(scs)
+        return group
 
     def onChanged(self, vobj, prop):
         # a restore sets the view's properties before attach() has run

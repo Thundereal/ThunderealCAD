@@ -66,6 +66,10 @@ NAME = "Transaction log"
 STEPS = []
 KEEP = []
 KEEP_T = {}
+# a Panels pick under way: the steps after by_panels read what it did, so
+# they wait for it -- a retry reopens the menu on timers of its own, and the
+# claims were read before its press landed (the Mac, 55/3)
+PENDING = {"pick": False, "since": 0.0}
 
 
 def press_taken(menu, presses):
@@ -458,6 +462,12 @@ def by_panels():
                  dock() is not None and entry is dock().toggleViewAction()))
 
     def pick():
+        try:
+            pick_once()
+        finally:
+            PENDING["pick"] = False
+
+    def pick_once():
         # FreeCAD makes the entries as the menu shows
         menu = panels()
         entries = [x for x in menu.actions() if x.text().replace("&", "").startswith(NAME)]
@@ -481,10 +491,13 @@ def by_panels():
         # the click itself, for the Mac whose first click stacked on the
         # steady-minimum branch changed nothing (measured, not acted on)
         shown_for = time.monotonic() - KEEP_T.get("popup", time.monotonic())
-        hit_before = menu.actionAt(at)
-        active_before = menu.activeAction()
+        # names, read now: a reopened menu is filled again and its old
+        # entries deleted, so an action kept across a retry is gone
+        name = lambda a: a.text() if a is not None else None
+        hit_before = name(menu.actionAt(at))
+        active_before = name(menu.activeAction())
         QTest.mouseMove(menu, at)
-        active_moved = menu.activeAction()
+        active_moved = name(menu.activeAction())
         # A press the menu did not take -- no active action after it -- is
         # tried again, said each time: Cocoa dropped the first press into
         # the just-shown popup over the stacked build's window (cause not
@@ -527,15 +540,14 @@ def by_panels():
             menu.close()
             return
         QTest.mouseRelease(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
-        name = lambda a: a.text() if a is not None else None
         note("INFO Panels click: menu geometry %s, size %s against its hint %s, the entry's "
              "actionGeometry %s, clicked at %s (global %s), actionAt there %r, active before "
              "%r / after the move %r / after the press %r (presses %d), %.3f s after the popup was asked for"
              % (menu.geometry().getRect(), (menu.width(), menu.height()),
                 (menu.sizeHint().width(), menu.sizeHint().height()),
                 menu.actionGeometry(entries[0]).getRect(), (at.x(), at.y()),
-                (menu.mapToGlobal(at).x(), menu.mapToGlobal(at).y()), name(hit_before),
-                name(active_before), name(active_moved), name(active_pressed), presses, shown_for))
+                (menu.mapToGlobal(at).x(), menu.mapToGlobal(at).y()), hit_before,
+                active_before, active_moved, name(active_pressed), presses, shown_for))
         said("click", entries[0], menu, before, entry_before)
 
     def close():
@@ -543,6 +555,8 @@ def by_panels():
         if menu is not None and menu.isVisible():
             menu.close()
 
+    PENDING["pick"] = True
+    PENDING["since"] = time.monotonic()
     QtCore.QTimer.singleShot(600, pick)
     # a deadline past the retries' reopenings (0.6 s, then 0.75 s each)
     QtCore.QTimer.singleShot(5000, close)
@@ -856,6 +870,13 @@ def finish():
 
 
 def advance():
+    # not past a Panels pick that has yet to act or fail for good
+    if PENDING["pick"]:
+        if time.monotonic() - PENDING["since"] < 10.0:
+            QtCore.QTimer.singleShot(200, advance)
+            return
+        note("INFO the Panels pick did not finish within 10 s; the steps go on")
+        PENDING["pick"] = False
     if not STEPS:
         finish()
         return

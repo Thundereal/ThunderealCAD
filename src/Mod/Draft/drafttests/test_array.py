@@ -32,12 +32,34 @@
 # @{
 
 import Draft
+import FreeCAD as App
 from FreeCAD import Vector
 from drafttests import test_base
 
 
 class DraftArray(test_base.DraftTestCaseDoc):
     """Test Draft array functions."""
+
+    def test_old_ortho_array_gets_its_z(self):
+        """An ortho array saved before NumberZ and IntervalZ existed (the
+        ArchDetail example's Array, from 0.19) opens with both, at one copy
+        in Z, and recomputes; execute() read the missing IntervalZ."""
+        import os
+
+        path = os.path.join(App.getResourceDir(), "examples", "ArchDetail.FCStd")
+        if not os.path.exists(path):
+            self.skipTest("no examples installed: %s" % path)
+        doc = App.openDocument(path)
+        self.addCleanup(App.closeDocument, doc.Name)
+        array = doc.getObject("Array")
+        self.assertEqual(array.ArrayType, "ortho")
+        self.assertTrue(hasattr(array, "NumberZ") and hasattr(array, "IntervalZ"),
+                        array.PropertiesList)
+        self.assertEqual(array.NumberZ, 1)
+        self.assertEqual(array.IntervalZ, Vector(0, 0, 50))
+        array.touch()
+        self.assertTrue(array.recompute(), array.State)
+        self.assertFalse(array.Shape.isNull())
 
     def test_link_array(self):
         """Create a link array."""

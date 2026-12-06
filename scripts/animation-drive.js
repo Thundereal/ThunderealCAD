@@ -17,7 +17,11 @@
 // ANIMATION_SHOTS names a folder to keep each reading's canvas in, as
 // <name>.png; ANIMATION_SAMPLES and ANIMATION_GAP_MS say how many readings
 // are taken while it plays and how long is waited between them (8, 200);
-// ANIMATION_SIZE is the window, as WxH (900x760).
+// ANIMATION_SIZE is the window, as WxH (900x760); ANIMATION_PLAY_WAIT_MS
+// how long the host's playing is waited for before the readings (40000);
+// ANIMATION_QUIET_MS how long the scene's publish must have stood still at
+// rest before the rest reading and "ready" (0: not waited for), up to a
+// minute.
 //
 // PUPPETEER_PATH names a puppeteer-core install, CHROME the browser, and
 // CHROME_LIBS is prepended to its LD_LIBRARY_PATH, as scripts/request-drive.js.
@@ -93,11 +97,29 @@ const HELPERS = () => {
   };
 };
 
-// The state first: what it says is of the frame the shot then catches,
-// give or take one
-async function reading(page, name) {
+// The state first, then the shot. The state's time is the clock's, not
+// the frame's: the frame on the canvas was posed at the last tick, which on
+// a loaded box can be well before the state was read. So, while it plays
+// (fresh), the shot waits for a frame posed after the state: its "poses"
+// moved on. The frame the shot catches is then of a Time between the
+// state's and the one read after the shot, and the reading says so
+// ("fresh"); one that waited in vain says it is not.
+async function reading(page, name, fresh) {
   const state = await page.evaluate(
       () => window.fcviewerAnimationState ? window.fcviewerAnimationState() : null);
+  let posed = null;
+  if (fresh && state) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < 10000) {
+      const now = await page.evaluate(
+          () => window.fcviewerAnimationState ? window.fcviewerAnimationState() : null);
+      if (now && now.poses > state.poses) {
+        posed = Date.now() - t0;
+        break;
+      }
+      await sleep(20);
+    }
+  }
   const rect = await page.evaluate(() => window.__fcRect());
   const b64 = await oneScene.screenshot(page, {
     encoding: 'base64',
@@ -117,7 +139,8 @@ async function reading(page, name) {
   // states disagree says nothing of which frame was caught
   const after = await page.evaluate(
       () => window.fcviewerAnimationState ? window.fcviewerAnimationState() : null);
-  return {state: state, after: after, colours: colours, at: Date.now()};
+  return {state: state, after: after, colours: colours, at: Date.now(),
+          fresh: posed !== null, posedMs: posed};
 }
 
 async function until(page, test, timeoutMs) {
@@ -142,6 +165,8 @@ async function until(page, test, timeoutMs) {
   const samples = parseInt(process.env.ANIMATION_SAMPLES || '8', 10);
   const gapMs = parseInt(process.env.ANIMATION_GAP_MS || '200', 10);
   const size = (process.env.ANIMATION_SIZE || '900x760').split('x').map(Number);
+  const playWaitMs = parseInt(process.env.ANIMATION_PLAY_WAIT_MS || '40000', 10);
+  const quietMs = parseInt(process.env.ANIMATION_QUIET_MS || '0', 10);
   const env = Object.assign({}, process.env);
   if (process.env.CHROME_LIBS)
     env.LD_LIBRARY_PATH = process.env.CHROME_LIBS
@@ -174,15 +199,41 @@ async function until(page, test, timeoutMs) {
     await page.goto(url, {waitUntil: 'domcontentloaded'});
     await page.evaluate(HELPERS);
     await sleep(settleMs);
+    // A publish the host makes at rest can land late on a loaded box --
+    // after the Play, where it reads as a second publish while playing
+    // (2026-12-07). So the rest reading, and the Play after it, wait for
+    // the scene's version to stand still
+    if (quietMs > 0) {
+      const t0 = Date.now();
+      let version = null, since = Date.now();
+      while (Date.now() - t0 < 60000) {
+        const st = await page.evaluate(
+            () => window.fcviewerAnimationState ? window.fcviewerAnimationState() : null);
+        const v = st ? st.version : null;
+        if (v !== version) {
+          version = v;
+          since = Date.now();
+        }
+        else if (Date.now() - since >= quietMs) {
+          break;
+        }
+        await sleep(100);
+      }
+      out.restQuiet = {waitedMs: Date.now() - t0, version: version,
+                       stillMs: Date.now() - since};
+    }
     out.rest = await reading(page, 'rest');
     phase('ready');
 
     // 1. The host plays. The viewer is sent the clip and the clock, and
     // from there moves the box itself.
-    out.playing = await until(page, s => s.plays && s.playing, 40000);
+    const playT0 = Date.now();
+    out.playing = await until(page, s => s.plays && s.playing, playWaitMs);
+    out.playingAfterMs = out.playing ? Date.now() - playT0 : null;
+    out.playWaitMs = playWaitMs;
     out.samples = [];
     for (let i = 0; i < samples; ++i) {
-      out.samples.push(await reading(page, 'play' + i));
+      out.samples.push(await reading(page, 'play' + i, true));
       await sleep(gapMs);
     }
     phase('played');

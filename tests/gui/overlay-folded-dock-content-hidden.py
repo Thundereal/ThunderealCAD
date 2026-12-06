@@ -419,6 +419,23 @@ def by_panels():
     def panels():
         return act.menu()
 
+    def state():
+        d = dock()
+        a = d.toggleViewAction() if d is not None else None
+        return (a.isChecked() if a is not None else None, d.isVisible() if d is not None else None)
+
+    def said(path, entry, menu, before, entry_before):
+        # what the pick did, 300 ms on: the macOS stack's picks came out one
+        # off (the first closed nothing, the second closed it), so each says
+        # which path it took and what changed (measured, not acted on)
+        settle(300)
+        note("INFO Panels pick by %s: menu visible %s, the active popup %s, entry %r "
+             "checked %s -> %s, the dock's toggle action (checked, dock visible) %s -> %s, "
+             "the entry is the dock's toggle action %s" % (
+                 path, before["visible"], before["popup"], entry.text(), entry_before,
+                 entry.isChecked(), before["state"], state(),
+                 dock() is not None and entry is dock().toggleViewAction()))
+
     def pick():
         # FreeCAD makes the entries as the menu shows
         menu = panels()
@@ -426,6 +443,10 @@ def by_panels():
         if not check("the Panels menu lists the dock", bool(entries), len(entries)):
             menu.close()
             return
+        before = {"visible": menu.isVisible(),
+                  "popup": QtWidgets.QApplication.activePopupWidget() is menu,
+                  "state": state()}
+        entry_before = entries[0].isChecked()
         if not menu.isVisible():
             # the Wayland path: a popup shown from a timer on a private
             # headless compositor does not come up, so the entry is
@@ -433,10 +454,12 @@ def by_panels():
             note("INFO the Panels menu did not show (%s): its entry triggered as a click would"
                  % QtGui.QGuiApplication.platformName())
             entries[0].trigger()
+            said("trigger", entries[0], menu, before, entry_before)
             return
         at = menu.actionGeometry(entries[0]).center()
         QTest.mouseMove(menu, at)
         QTest.mouseClick(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
+        said("click", entries[0], menu, before, entry_before)
 
     def close():
         menu = panels() if shiboken6.isValid(act) else None

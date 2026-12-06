@@ -4075,3 +4075,10 @@ fc_add_gui_test(GuiTransientNeutralNames_tests_run
 fc_add_gui_test(GuiVrmlResourcesNeutral_tests_run
                 vrml-resources-neutral.py
                 --timeout 180)
+
+# A Part::CustomFeature made and dropped in one transaction does not crash
+# the commit: the transaction drops a view's entry with its destroyed owner,
+# and ViewProviderCustom's children are its own drawing, in no transaction.
+fc_add_gui_test(GuiCustomFeatureClose_tests_run
+                custom-feature-close.py
+                --timeout 180)

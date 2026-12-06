@@ -16,6 +16,7 @@
 const ppPath = process.env.PUPPETEER_PATH || 'puppeteer-core';
 const puppeteer = require(ppPath);
 const fs = require('fs');
+const oneScene = require('./browser-capture');
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -130,7 +131,7 @@ async function waitFor(page, fn, ms) {
     headless: true,
     protocolTimeout: 180000,
     args: ['--no-sandbox', '--enable-unsafe-swiftshader',
-           '--use-angle=swiftshader', '--window-size=1100,900',
+           '--use-angle=swiftshader', oneScene.windowArg({width: 1100, height: 900}),
            '--disable-background-timer-throttling',
            '--disable-backgrounding-occluded-windows',
            '--disable-renderer-backgrounding'],

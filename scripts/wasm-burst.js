@@ -33,6 +33,7 @@
 // logic and layout, not device-GPU precision.
 const path = process.env.PUPPETEER_PATH || 'puppeteer';
 const puppeteer = require(path);
+const oneScene = require('./browser-capture');
 
 (async () => {
   const url = process.argv[2];
@@ -48,7 +49,7 @@ const puppeteer = require(path);
   const browser = await puppeteer.launch({
     headless: 'new',
     args: ['--no-sandbox', '--enable-unsafe-swiftshader',
-           '--use-angle=swiftshader', '--window-size=1100,900'],
+           '--use-angle=swiftshader', oneScene.windowArg({width: 1100, height: 900})],
   });
   const page = await browser.newPage();
   await page.setViewport({width: 1100, height: 900});

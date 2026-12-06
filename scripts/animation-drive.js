@@ -20,8 +20,10 @@
 // ANIMATION_SIZE is the window, as WxH (900x760); ANIMATION_PLAY_WAIT_MS
 // how long the host's playing is waited for before the readings (40000);
 // ANIMATION_QUIET_MS how long the scene's publish must have stood still at
-// rest before the rest reading and "ready" (0: not waited for), up to a
-// minute.
+// rest before the rest reading and "ready" (0: not waited for), and
+// ANIMATION_REST_COLOURS the colours a shot of it must then hold, each at
+// least ANIMATION_REST_MIN_PX pixels (200), as "red,green" -- all within
+// ANIMATION_REST_WAIT_MS (60000).
 //
 // PUPPETEER_PATH names a puppeteer-core install, CHROME the browser, and
 // CHROME_LIBS is prepended to its LD_LIBRARY_PATH, as scripts/request-drive.js.
@@ -167,6 +169,9 @@ async function until(page, test, timeoutMs) {
   const size = (process.env.ANIMATION_SIZE || '900x760').split('x').map(Number);
   const playWaitMs = parseInt(process.env.ANIMATION_PLAY_WAIT_MS || '40000', 10);
   const quietMs = parseInt(process.env.ANIMATION_QUIET_MS || '0', 10);
+  const restColours = (process.env.ANIMATION_REST_COLOURS || '').split(',').filter(c => c);
+  const restMinPx = parseInt(process.env.ANIMATION_REST_MIN_PX || '200', 10);
+  const restWaitMs = parseInt(process.env.ANIMATION_REST_WAIT_MS || '60000', 10);
   const env = Object.assign({}, process.env);
   if (process.env.CHROME_LIBS)
     env.LD_LIBRARY_PATH = process.env.CHROME_LIBS
@@ -202,11 +207,15 @@ async function until(page, test, timeoutMs) {
     // A publish the host makes at rest can land late on a loaded box --
     // after the Play, where it reads as a second publish while playing
     // (2026-12-07). So the rest reading, and the Play after it, wait for
-    // the scene's version to stand still
+    // the scene's version to stand still. And standing still is not enough
+    // on a cold start: an early publish that draws nothing stood still for
+    // 3 s on a Windows box (2026-12-07). So a shot of the still scene must
+    // also hold the colours asked for; a shot that does not waits for the
+    // next stretch of stillness. The reading that passes is the rest one.
     if (quietMs > 0) {
       const t0 = Date.now();
-      let version = null, since = Date.now();
-      while (Date.now() - t0 < 60000) {
+      let version = null, since = Date.now(), looks = 0, last = null, ok = false;
+      while (Date.now() - t0 < restWaitMs) {
         const st = await page.evaluate(
             () => window.fcviewerAnimationState ? window.fcviewerAnimationState() : null);
         const v = st ? st.version : null;
@@ -215,14 +224,33 @@ async function until(page, test, timeoutMs) {
           since = Date.now();
         }
         else if (Date.now() - since >= quietMs) {
-          break;
+          if (!restColours.length) {
+            ok = true;
+            break;
+          }
+          const r = await reading(page, 'rest');
+          ++looks;
+          last = r.colours;
+          const after = r.after ? r.after.version : null;
+          if (after === version
+              && restColours.every(c => ((r.colours || {})[c] || {}).n >= restMinPx)) {
+            out.rest = r;
+            ok = true;
+            break;
+          }
+          since = Date.now();
         }
         await sleep(100);
       }
-      out.restQuiet = {waitedMs: Date.now() - t0, version: version,
-                       stillMs: Date.now() - since};
+      const px = {};
+      for (const c of restColours)
+        px[c] = ((last || {})[c] || {}).n || 0;
+      out.restQuiet = {ready: ok, waitedMs: Date.now() - t0, version: version,
+                       stillMs: Date.now() - since, looks: looks, colours: px,
+                       asked: restColours, minPx: restMinPx, waitMs: restWaitMs};
     }
-    out.rest = await reading(page, 'rest');
+    if (!out.rest)
+      out.rest = await reading(page, 'rest');
     phase('ready');
 
     // 1. The host plays. The viewer is sent the clip and the clock, and

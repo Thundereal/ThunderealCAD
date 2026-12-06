@@ -36,7 +36,10 @@ any platform:
   - the panel's minimum width is its diff bar's and its margins', not the
     path's;
   - the path line says the log's path, in full in its tooltip, and its Copy
-    path action puts that path on the clipboard.
+    path action carries that path; it is copied and read back only on a
+    display that is the run's own (GT_PRIVATE_DISPLAY, set by gui-test.sh for
+    its Xvfb or headless compositor) -- elsewhere the clipboard is the
+    user's and is not touched.
 Pictures of the row: row-before.png, row-picking.png, row-long.png. The combo is as wide
 as some 14 characters ('x's of the font), as the default pair's name needed
 before; a longer name is cut short, its tooltip in full.
@@ -239,37 +242,44 @@ def where_the_log_lives():
     import FreeCAD
     doc = FreeCAD.ActiveDocument
     leaf = os.environ.get("GT_TEMP_LEAF", "")
+    # the leaf only where the launcher laid it: gui-test.sh honours
+    # GT_TEMP_LEAF, gui-test.cmd does not (the suite sets it either way)
+    made_temp = os.environ.get("FREECAD_USER_TEMP", "").rstrip("/\\")
+    laid = bool(leaf) and os.path.basename(made_temp) == leaf
+    if leaf and not laid:
+        note("INFO GT_TEMP_LEAF is set but the made temporary folder %r does not end in it: "
+             "the launcher did not lay it (gui-test.cmd); the path is as the platform makes it"
+             % made_temp)
     line = log_path_line()
     path = line.toolTip() if line is not None else ""
     run = longest_unbroken(path) if path else ""
     fm = panel().fontMetrics()
     note("INFO the log's path %r (%d characters), its longest stretch without a break %d "
          "characters, %d px; the made temporary folder's leaf %r" % (
-             path, len(path), len(run), fm.horizontalAdvance(run), leaf))
+             path, len(path), len(run), fm.horizontalAdvance(run), leaf if laid else ""))
     m = minimum()
     own = bar().minimumSizeHint().width()
     check("the panel's minimum width is its diff bar's and margins', not where its log lives",
           m <= own + 24, (m, own, fm.horizontalAdvance(run)))
     check("the log's path has a line of its own, in full in its tooltip",
           line is not None and bool(path) and line.text() == path
-          and (not leaf or leaf in path), (path, line.text() if line is not None else None))
+          and (not laid or leaf in path), (path, line.text() if line is not None else None))
     copy = [a for a in (line.actions() if line is not None else [])
             if a.text().replace("&", "") == "Copy path"]
     if check("... with a Copy path action", bool(copy), [a.text() for a in line.actions()]
              if line is not None else None):
-        # The clipboard first, with a marker of the test's own: a session that
-        # cannot write or read it at all (gui-test.cmd's hidden desktop on
-        # Windows: OpenClipboard is refused) has nothing to read the action's
-        # effect from, and the action hands the path to QClipboard directly
-        # (no seam to read it at without adding one for the test)
-        board = QtWidgets.QApplication.clipboard()
-        marker = "transaction-log-steady-minimum %s" % time.monotonic()
-        board.setText(marker)
-        settle(200)
-        if board.text() != marker:
-            note("SKIP ... which puts the whole path on the clipboard: the clipboard is not "
-                 "available to this session (a marker set was read back as %r)" % board.text())
+        # what a copy would put on the clipboard, read without copying
+        check("... enabled, carrying the whole path", copy[0].isEnabled()
+              and copy[0].data() == path, (copy[0].isEnabled(), copy[0].data(), path))
+        # The clipboard itself only on a display that is this run's own:
+        # elsewhere it is the user's -- on Windows a hidden desktop shares its
+        # window station's clipboard, and a test's marker and path once
+        # overwrote what the user had copied (g1pro, 2026-12-06)
+        if os.environ.get("GT_PRIVATE_DISPLAY") != "1":
+            note("SKIP ... which puts the whole path on the clipboard: this run's clipboard is "
+                 "the user's own, not touched")
         else:
+            board = QtWidgets.QApplication.clipboard()
             copy[0].trigger()
             settle(200)
             got = board.text()

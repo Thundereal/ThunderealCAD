@@ -1168,9 +1168,12 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     path->setObjectName(QStringLiteral("logPath"));
     path->setElideMode(Qt::ElideMiddle);
     path->setContextMenuPolicy(Qt::ActionsContextMenu);
+    // the path to copy is the action's data, set with the line's text: what
+    // a copy would put on the clipboard can be read without copying
     auto copyPath = new QAction(tr("Copy path"), path);
-    connect(copyPath, &QAction::triggered, path, [path]() {
-        QApplication::clipboard()->setText(path->toolTip());
+    copyPath->setObjectName(QStringLiteral("copyLogPath"));
+    connect(copyPath, &QAction::triggered, path, [copyPath]() {
+        QApplication::clipboard()->setText(copyPath->data().toString());
     });
     path->addAction(copyPath);
     _path = path;
@@ -5075,6 +5078,10 @@ void TransactionLogView::updateStatus()
     // the log's file, or none: said again below when there is one
     _path->clear();
     _path->setToolTip(QString());
+    for (auto action : _path->actions()) {
+        action->setData(QString());
+        action->setEnabled(false);
+    }
     if (!_doc) {
         _status->setText(tr("No active document"));
         _resolve->setEnabled(false);
@@ -5160,6 +5167,10 @@ void TransactionLogView::updateStatus()
     const QString file = QString::fromStdString(l->path());
     _path->setText(file);
     _path->setToolTip(file);
+    for (auto action : _path->actions()) {
+        action->setData(file);
+        action->setEnabled(!file.isEmpty());
+    }
 }
 
 #include "moc_TransactionLogView.cpp"

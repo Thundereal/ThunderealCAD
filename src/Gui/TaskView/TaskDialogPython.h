@@ -199,6 +199,19 @@ public:
      */
     void activate() override;
     void deactivate() override;
+    /** The panel's closed(): the dialog is removed, however that came.
+     *
+     * Called synchronously from TaskView::removeDialog for every removal --
+     * OK and Cancel (from within the Gui.Control.closeDialog() of the
+     * panel's accept() or reject()), a macro's closeDialog(), a command
+     * replacing the dialog, its view or document closing -- before the
+     * dialog's deferred delete, and before any dialog that replaces it is
+     * built. That is where a panel gives back what it holds: a selection
+     * observer, a TempoVis, a transaction of its own still open. The
+     * form's destroyed() comes only with the deferred delete, after a
+     * replacing dialog may have opened a transaction of its own.
+     */
+    void closed() override;
 
     /// event handling
     bool eventFilter(QObject *watched, QEvent *event) override;

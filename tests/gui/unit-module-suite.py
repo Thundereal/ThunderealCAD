@@ -16,6 +16,12 @@ first. TestPartDesignGui.testMoveSingleFeature answers its "Select body"
 box from a 500 ms timer, and a sweeper that closed boxes at once beat it
 and failed it (g1pro, 2026-12-05).
 
+A first start's own boxes are not the tests': the made home is a first
+start, so the BIM workbench showed its Welcome box on activation (its
+FirstTime preference, src/Mod/BIM/InitGui.py) and the sweeper closed it.
+The preference is set as a user who has seen it has it, before any
+workbench is activated, so no box appears.
+
 Not registered through this wrapper, and why:
   - TestSketcherGui: every case in it is commented out; it loads nothing.
   - TestAddonManagerGui: TestInstallerGui's setUp makes an AddonInstaller,
@@ -106,6 +112,9 @@ def run():
             raise SystemExit
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool(
             "AutoSaveEnabled", False)
+        # BIM's first-start Welcome box (see the docstring)
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/BIM").SetBool(
+            "FirstTime", False)
         if WB:
             FreeCADGui.activateWorkbench(WB)
             active = FreeCADGui.activeWorkbench().name()

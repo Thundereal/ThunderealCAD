@@ -3436,3 +3436,9 @@ fc_add_gui_test(GuiDeferredReplaySkipsPythonProxies_tests_run
 # OpenSCAD's panels their Close).
 fc_add_gui_test(GuiTaskPanelStandardButtons_tests_run task-panel-standard-buttons.py
                 --timeout 180)
+
+# The Python attachment editor (PartGui.AttachmentEditor.editAttachment) gives
+# back its selection observer and its TempoVis however it closes: a macro's
+# Gui.Control.closeDialog(), or a command replacing the dialog, left both.
+fc_add_gui_test(GuiAttachmentEditorLetsGo_tests_run attachment-editor-lets-go.py
+                --timeout 240)

@@ -112,35 +112,80 @@ def standInFolder(reason):
     return ""
 
 
+# where the library in use is kept when ESI's -msmpi is not that library
+STAND_IN_BEFORE = "libPstream.dll-before-one-processor"
+
+
+def _same(a, b):
+    try:
+        with open(a, "rb") as f, open(b, "rb") as g:
+            return f.read() == g.read()
+    except OSError:
+        return False
+
+
+def standInPlan(folder):
+    """Where the libPstream.dll in use is kept before the stand-in is copied
+    over it, and whether that file is still to be written: ESI's own
+    libPstream.dll-msmpi when there is none or it is that library (as ESI
+    ships it); else STAND_IN_BEFORE, never overwritten. (name, write, why):
+    why is not empty when nothing may be copied."""
+    lib = os.path.join(folder, "libPstream.dll")
+    msmpi = lib + "-msmpi"
+    if not os.path.exists(msmpi):
+        return "libPstream.dll-msmpi", True, ""
+    if _same(lib, msmpi) or _same(lib, lib + "-dummy"):
+        return "libPstream.dll-msmpi", False, ""
+    before = os.path.join(folder, STAND_IN_BEFORE)
+    if not os.path.exists(before):
+        return STAND_IN_BEFORE, True, ""
+    if _same(lib, before):
+        return STAND_IN_BEFORE, False, ""
+    return (
+        STAND_IN_BEFORE,
+        False,
+        translate(
+            "Fluid",
+            "Nothing was copied: libPstream.dll in {} is neither OpenFOAM's "
+            "libPstream.dll-msmpi nor the {} kept there before, and neither of them is "
+            "overwritten. Copy libPstream.dll-dummy over libPstream.dll by hand if you "
+            "want it.",
+        ).format(folder, STAND_IN_BEFORE),
+    )
+
+
 def standInQuestion(folder):
-    """What the user is asked before the stand-in is copied (sec 14.63)."""
+    """What the user is asked before the stand-in is copied (sec 14.63),
+    naming the file that will hold the library in use."""
+    kept = standInPlan(folder)[0]
     return translate(
         "Fluid",
-        "OpenFOAM's programs in\n{}\ncannot start: they are built for Microsoft MPI, "
+        "OpenFOAM's programs in\n{folder}\ncannot start: they are built for Microsoft MPI, "
         "which is not installed on this computer.\n\n"
         "OpenFOAM ships a stand-in library for runs on one processor beside them. "
         "This copies libPstream.dll-dummy over libPstream.dll in that folder. "
-        "OpenFOAM's own libPstream.dll stays beside it as libPstream.dll-msmpi. "
+        "The libPstream.dll there now is kept beside it as {kept}. "
         "Studies then run on one processor.\n\n"
-        "To undo it, copy libPstream.dll-msmpi over libPstream.dll in that folder, "
+        "To undo it, copy {kept} over libPstream.dll in that folder, "
         "or install Microsoft MPI and do the same.\n\n"
         "Copy the stand-in now?",
-    ).format(folder)
+    ).format(folder=folder, kept=kept)
 
 
 def useStandIn(folder):
     """Copies the stand-in library over libPstream.dll in folder, keeping
-    the library there first as libPstream.dll-msmpi when there is no such
-    file yet; an existing one is never overwritten. Empty when done, else
-    why nothing changed."""
+    the library in use first as standInPlan() says; no kept file is ever
+    overwritten. Empty when done, else why nothing changed."""
     lib = os.path.join(folder, "libPstream.dll")
     dummy = lib + "-dummy"
-    kept = lib + "-msmpi"
     if not os.path.isfile(dummy):
         return translate("Fluid", "There is no libPstream.dll-dummy in {}.").format(folder)
+    kept, write, why = standInPlan(folder)
+    if why:
+        return why
     try:
-        if not os.path.exists(kept):
-            shutil.copy2(lib, kept)
+        if write:
+            shutil.copy2(lib, os.path.join(folder, kept))
         shutil.copyfile(dummy, lib)
     except OSError as e:
         return translate(

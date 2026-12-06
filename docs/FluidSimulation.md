@@ -5890,15 +5890,21 @@ the press.
 - **The question first.** "OpenFOAM's programs in <folder> cannot start:
   they are built for Microsoft MPI, which is not installed on this
   computer. ... This copies libPstream.dll-dummy over libPstream.dll in
-  that folder. OpenFOAM's own libPstream.dll stays beside it as
-  libPstream.dll-msmpi. Studies then run on one processor. To undo it,
-  copy libPstream.dll-msmpi over libPstream.dll in that folder, or install
-  Microsoft MPI and do the same." No is the default; No changes nothing.
-- **The copy** (`FluidOpenFoam.useStandIn()`): libPstream.dll is first
-  kept as libPstream.dll-msmpi when no such file is there -- ESI ships
-  one, identical to the library as installed (sec 14.59), and an
-  existing one is never overwritten, so a second press does not replace
-  ESI's copy with the stand-in -- then the stand-in is copied over
+  that folder. The libPstream.dll there now is kept beside it as <kept>.
+  Studies then run on one processor. To undo it, copy <kept> over
+  libPstream.dll in that folder, or install Microsoft MPI and do the
+  same." No is the default; No changes nothing. <kept> is the file that
+  will hold the library in use (below).
+- **The copy** (`FluidOpenFoam.useStandIn()`, where to keep the library
+  from `standInPlan()`): the libPstream.dll in use is kept first, and no
+  kept file is ever overwritten. ESI ships libPstream.dll-msmpi identical
+  to the library as installed (sec 14.59), so there it is the kept copy
+  already and nothing new is written; with no -msmpi, one is made. An
+  -msmpi that is NOT the library in use (changed by hand) is left alone,
+  and the library is kept as libPstream.dll-before-one-processor; if
+  that name is taken by yet another library, nothing is copied and the
+  dialog says so before asking anything. A second press (the stand-in
+  already in place) writes nothing new. Then the stand-in is copied over
   libPstream.dll. A folder that cannot be written (an install under
   Program Files without administrator rights) changes nothing and says
   so, with the way to do it by hand. Then the dialog looks again; the
@@ -5910,8 +5916,12 @@ Tests (files only, no solver; Linux):
 the check's reason and from the search's (in a folder named with ". "),
 the question's words, the copy with ESI's library kept, the check passing
 after, a second press keeping ESI's copy, ESI's own -msmpi kept as it is,
-no stand-in and a read-only folder each changing nothing. Before: 12 of
-13 in TestDownload; after: 13 of 13. The dialog itself was driven once
+an -msmpi that differs (the library kept as
+libPstream.dll-before-one-processor, which the undo names) and that name
+taken too (nothing copied), no stand-in and a read-only folder each
+changing nothing. Before: 12 of 13 in TestDownload; after: 13 of 13. The
+case of an -msmpi that differs was found by g1pro's Windows leg (22 of
+22 otherwise, on folders laid out as ESI's). The dialog itself was driven once
 headless on Linux with Windows mocked (button at open, the question
 asked first, No changing nothing, Yes copying, no button without the
 refusal); on Windows it is for the Windows leg.

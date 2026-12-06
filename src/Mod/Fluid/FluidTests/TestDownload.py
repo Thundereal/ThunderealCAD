@@ -118,13 +118,45 @@ class TestDownload(unittest.TestCase):
         self.assertEqual(FluidOpenFoam.useStandIn(bin), "")
         with open(kept, "rb") as f:
             self.assertEqual(f.read(), shipped)
-        # ESI's own layout, with its copy already there: kept as it is
-        other = TestBackends.builtForMsMpi(os.path.join(folder, "esi"))
+        # ESI's own layout: its -msmpi is the library as installed, and stays
+        esi = TestBackends.builtForMsMpi(os.path.join(folder, "esi"))
+        shutil.copyfile(
+            os.path.join(esi, "libPstream.dll"), os.path.join(esi, "libPstream.dll-msmpi")
+        )
+        self.assertIn(
+            "libPstream.dll-msmpi over libPstream.dll", FluidOpenFoam.standInQuestion(esi)
+        )
+        self.assertEqual(FluidOpenFoam.useStandIn(esi), "")
+        with open(os.path.join(esi, "libPstream.dll-msmpi"), "rb") as f:
+            self.assertEqual(f.read(), shipped)
+        self.assertFalse(os.path.exists(os.path.join(esi, FluidOpenFoam.STAND_IN_BEFORE)))
+        # an -msmpi that is not the library in use: the library is kept under
+        # a name of its own first, and the undo names that file
+        other = TestBackends.builtForMsMpi(os.path.join(folder, "other"))
         with open(os.path.join(other, "libPstream.dll-msmpi"), "wb") as f:
             f.write(b"ESI")
+        before = os.path.join(other, FluidOpenFoam.STAND_IN_BEFORE)
+        question = FluidOpenFoam.standInQuestion(other)
+        self.assertIn("copy %s over libPstream.dll" % FluidOpenFoam.STAND_IN_BEFORE, question)
+        self.assertNotIn("libPstream.dll-msmpi over libPstream.dll", question)
         self.assertEqual(FluidOpenFoam.useStandIn(other), "")
         with open(os.path.join(other, "libPstream.dll-msmpi"), "rb") as f:
             self.assertEqual(f.read(), b"ESI")
+        with open(before, "rb") as f:
+            self.assertEqual(f.read(), shipped)
+        # and that name is never overwritten: with it there too, nothing is
+        # copied, and it says so
+        third = TestBackends.builtForMsMpi(os.path.join(folder, "third"))
+        with open(os.path.join(third, "libPstream.dll-msmpi"), "wb") as f:
+            f.write(b"ESI")
+        with open(os.path.join(third, FluidOpenFoam.STAND_IN_BEFORE), "wb") as f:
+            f.write(b"OLD")
+        failed = FluidOpenFoam.useStandIn(third)
+        self.assertIn(FluidOpenFoam.STAND_IN_BEFORE, failed)
+        with open(os.path.join(third, "libPstream.dll"), "rb") as f:
+            self.assertEqual(f.read(), shipped)
+        with open(os.path.join(third, FluidOpenFoam.STAND_IN_BEFORE), "rb") as f:
+            self.assertEqual(f.read(), b"OLD")
         # no stand-in there: nothing changes, and it says why
         bare = TestBackends.builtForMsMpi(os.path.join(folder, "bare"))
         os.remove(os.path.join(bare, "libPstream.dll-dummy"))

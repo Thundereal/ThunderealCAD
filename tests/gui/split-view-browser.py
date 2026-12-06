@@ -43,6 +43,13 @@ are this test's:
 Needs the built viewer with its DOM bundle (build/wasm, `ninja -C
 build/wasm`), node, PUPPETEER_PATH (a puppeteer-core install) and CHROME.
 Skips rather than fails when any is missing.
+
+The page's server is quiet: it logs no request, and a connection the
+browser drops while an answer is written is not an error. The viewer polls
+/scene, which plain files do not have, and the 404s, with the browser
+dropping one as it was written, put a line per request and a chained
+traceback (FileNotFoundError, then ConnectionAbortedError) in the Report
+view of a passing run.
 """
 import functools
 import http.server
@@ -51,6 +58,7 @@ import os
 import runpy
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -66,6 +74,24 @@ DRIVER = os.path.join(REPO, "scripts", "splitview-drive.js")
 RUN_WAIT_S = 240
 
 state = {"done": False, "httpd": None, "run": None, "t0": time.monotonic()}
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    """The built viewer as plain files, no request logged (a log_message
+    set on the functools.partial that made the handler never reached it)"""
+
+    def log_message(self, *args):
+        pass
+
+
+class QuietServer(http.server.ThreadingHTTPServer):
+    """A client gone in the middle of an answer -- the browser dropping a
+    poll -- is not an error of the test's; anything else is reported"""
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return
+        super().handle_error(request, client_address)
 
 
 def viewer_stale():
@@ -178,9 +204,8 @@ def start():
         if not os.environ.get("CHROME"):
             skip("CHROME is unset (a Chrome executable)")
             return
-        handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=WASM)
-        handler.log_message = lambda *a, **k: None
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        handler = functools.partial(QuietHandler, directory=WASM)
+        server = QuietServer(("127.0.0.1", 0), handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         state["httpd"] = server
         port = server.server_address[1]

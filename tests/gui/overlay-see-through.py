@@ -387,13 +387,15 @@ def one_theme(theme):
     every = rows_ground("%s-property-rows" % theme, editor)
     backed = [r for r in every if r is not None]
     kinds = sorted(set(backed))
-    line = editor.visualRect(rows(editor)[0]).height() if rows(editor) else 0
-    if len(backed) < 4 and line > 0 and editor.viewport().height() < 6 * line:
-        # four property rows (and the group's title, the current row) do not
-        # fit: what this screen leaves the view, not what the theme drew
-        note("SKIP %s: the property view shows rows of two kinds: it has room for %d "
-             "rows here (%d px, a %dx%d window), four are needed"
-             % (theme, editor.viewport().height() // line, editor.viewport().height(),
+    below = len(rows(editor)) - len(every)
+    if len(backed) < 4 and below > 0:
+        # four property rows are not shown and more are below the view: what
+        # this screen leaves the view, not what the theme drew. (A group's
+        # title and the current row are shown but hold no property ground.)
+        note("SKIP %s: the property view shows rows of two kinds: it shows %d rows here, "
+             "%d of them a property's (a group's title and the current row are not), "
+             "four are needed and %d more are below the view (%d px, a %dx%d window)"
+             % (theme, len(every), len(backed), below, editor.viewport().height(),
                 mw().width(), mw().height()))
     elif check("%s: the property view shows rows of two kinds" % theme,
              len(backed) >= 4 and len(kinds) == 2,

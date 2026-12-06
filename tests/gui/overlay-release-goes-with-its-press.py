@@ -180,6 +180,22 @@ def at(kind, g):
         QtTest.QTest.mouseRelease(win, Qt.LeftButton, Qt.NoModifier, local)
 
 
+def pointer_moves(g):
+    """Whether the pointer goes where it is sent. The overlays route a mouse
+    event by the widget under QCursor::pos() (OverlayManager), so a press,
+    a move or a release delivered to the window cannot stand in for a
+    pointer that stays put -- macOS without the Accessibility permission,
+    where setPos posts an event nobody acts on"""
+    QtGui.QCursor.setPos(g)
+    settle(100)
+    now = QtGui.QCursor.pos()
+    if abs(now.x() - g.x()) <= 2 and abs(now.y() - g.y()) <= 2:
+        return True
+    note("SKIP the drag claims: the pointer cannot be moved here: sent to %s, it is at %s"
+         % ((g.x(), g.y()), (now.x(), now.y())))
+    return False
+
+
 def frames_shown():
     return [w for w in mw().findChildren(QtWidgets.QWidget)
             if w.objectName() == "ViewAreaDragFrames" and w.isVisible()]
@@ -193,6 +209,8 @@ def drag():
     splitter = handle.splitter()
     before = list(splitter.sizes())
     start = handle.mapToGlobal(QtCore.QPoint(handle.width() // 2, handle.height() // 2))
+    if not pointer_moves(start):
+        return
     at("move", start)
     settle(200)
     at("press", start)
@@ -234,6 +252,8 @@ def lost():
     splitter = handle.splitter()
     before = list(splitter.sizes())
     start = handle.mapToGlobal(QtCore.QPoint(handle.width() // 2, handle.height() // 2))
+    if not pointer_moves(start):
+        return
     at("move", start)
     settle(150)
     at("press", start)

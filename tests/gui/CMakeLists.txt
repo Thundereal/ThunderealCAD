@@ -3429,3 +3429,10 @@ fc_add_gui_test(GuiCamJobAttachCompletes_tests_run
 fc_add_gui_test(GuiDeferredReplaySkipsPythonProxies_tests_run
                 deferred-replay-skips-python-proxies.py
                 --timeout 300)
+
+# A Python task panel's getStandardButtons gives the buttons it names: five
+# returned int() of a QDialogButtonBox enum, which PySide6 refuses, and the
+# dialog fell back to OK and Cancel (the attachment editor lost Apply,
+# OpenSCAD's panels their Close).
+fc_add_gui_test(GuiTaskPanelStandardButtons_tests_run task-panel-standard-buttons.py
+                --timeout 180)

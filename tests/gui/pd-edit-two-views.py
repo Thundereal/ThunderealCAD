@@ -42,7 +42,16 @@ Claims:
   - a primitive's edit beside the fillet's: its length and its
     attachment offset typed in its two panels go with its Cancel, the
     fillet's change after them stays; its OK keeps a length and ends its
-    edit only.
+    edit only;
+  - the primitive edited again: its panel opens before the cancelled
+    one's deferred delete, and each restores only the visibility it
+    changed -- what the box's edit hides in its view (the edit session's
+    entries, not Visibility) stays hidden while the second edit is open
+    after the first panel goes, and the console has no "name '_tv_Box' is
+    not defined" (the attacher's visibility snippet named its state by the
+    object alone, so the first panel's close restored the second's).
+    Deferred deletes are flushed there, as the main loop does between a
+    user's actions; in the run they otherwise waited for the exit.
 """
 import os
 import traceback
@@ -91,6 +100,21 @@ def settle(ms=300):
         time.sleep(0.01)
     for _ in range(5):
         QtCore.QCoreApplication.processEvents()
+
+
+def flush():
+    # The closed panels go by deleteLater, which processEvents() in this
+    # timer callback does not run; the main loop would, between two clicks
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
+    settle(300)
+
+
+reported = []
+
+
+def observe(notifier, msg, level):
+    if "_tv_" in msg:
+        reported.append(msg.strip().splitlines()[-1][:200] if msg.strip() else msg)
 
 
 def activate(view):
@@ -474,7 +498,11 @@ def run():
               (boolean.Type, in_edit(gdoc, v2), in_edit(gdoc, v1), boolean.State))
 
         # A primitive's dialog: its own panel and the attachment's
+        FreeCAD.Console.AttachObserver(observe)
         edit(gdoc, v2, box, "Edit Box")
+        # What its panel hides in its view: the edit session's entries
+        hidden = sorted(o.Name for o in doc.Objects if gdoc.getEditVisibility(o) is False)
+        note("INFO the box's edit hides " + ", ".join(hidden))
         check("the primitive goes in edit beside the fillet",
               (in_edit(gdoc, v1), in_edit(gdoc, v2)) == ("Fillet", "Box"),
               (in_edit(gdoc, v1), in_edit(gdoc, v2)))
@@ -505,10 +533,19 @@ def run():
         check("the fillet stays in edit (primitive)", in_edit(gdoc, v1) == "Fillet",
               in_edit(gdoc, v1))
         edit(gdoc, v2, box, "Edit Box")
+        flush()   # the cancelled panel goes, the new one is open
+        activate(v2)
+        still = [n for n in hidden if gdoc.getEditVisibility(doc.getObject(n)) is False]
+        check("the box edited again keeps what it hides when the cancelled panel goes",
+              hidden and still == hidden, (still, hidden))
         type_into(v2, "boxLength", "11")
         activate(v2)
         FreeCADGui.Control.activeTaskDialog(view=v2).accept()
         settle(1000)
+        flush()
+        FreeCAD.Console.DetachObserver(observe)
+        check("each panel restores its own visibility: no '_tv_' error on the console",
+              not reported, reported[:3])
         check("OK of the primitive keeps its length and ends its edit only",
               round(box.Length.Value, 3) == 11.0 and in_edit(gdoc, v2) is None
               and in_edit(gdoc, v1) == "Fillet",
@@ -526,6 +563,10 @@ def finish():
         return
     state["done"] = True
     VIEW.SetBool("PerViewEdit", False)
+    try:
+        FreeCAD.Console.DetachObserver(observe)
+    except Exception:
+        pass
     try:
         FreeCADGui.resetEdit()
     except Exception:

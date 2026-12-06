@@ -629,6 +629,16 @@ Seen, not fixed:
   Python QTimer runs, does not enter edit: its panel shows, and the console
   has "name '_tv_Cylinder' is not defined" from TaskAttacher's visibility
   snippet. Not seen by hand; the GUI test edits one feature per document.
+  **Fixed 2026-12-06** (branch attacher-two-views-name): the snippet kept
+  its TempoVis in a console global named by the object alone, and a
+  reopened edit's panel -- or a second view's, with PerViewEdit -- opens
+  before the closed panel's deferred delete runs. That delete restored
+  and deleted the open panel's TempoVis, its view showing again what the
+  edit hides, and the open panel's own close then raised the NameError.
+  Each panel names its global by the object and a number of its own now;
+  Show's TempoVis stack restores in any order. GuiPdEditTwoViews edits a
+  box twice with the deferred deletes flushed and claims both;
+  GuiPartDesignDefects watches its console for the error.
 - An edit started within about 10 ms of leaving a Transform edit is lost,
   a Part box's as well; after 200 ms it is not. No hand is that quick.
 - `ReferenceSelection`'s planar filter keeps OCCT's 1e-7, so a picked face

@@ -208,12 +208,29 @@ def test_delete():
 
 
 def test_edit_mode():
-    # A document and a feature for each mode: a second edit of the same
-    # primitive, started from a script while a Python QTimer runs (the
-    # sweep above), does not enter edit -- its panel shows, and the console
-    # has "name '_tv_Cylinder' is not defined" from TaskAttacher's
-    # visibility snippet. Not the defect under test, not seen by hand, and
-    # open (docs/PartDesignPort.md sec 7).
+    # A document and a feature for each mode. A second edit of the same
+    # primitive in one document, started from a script while a Python QTimer
+    # runs (the sweep above), did not enter edit, and the console had "name
+    # '_tv_Cylinder' is not defined": TaskAttacher's visibility snippet named
+    # its state by the object alone, and the first panel's deferred delete
+    # restored and deleted the second's. Each panel names its own now
+    # (GuiPdEditTwoViews edits a box twice, docs/PartDesignPort.md sec 7);
+    # here the console is watched for it.
+    errors = []
+
+    def watch(notifier, msg, level):
+        if "_tv_" in msg:
+            errors.append(msg.strip().splitlines()[-1][:200] if msg.strip() else msg)
+
+    FreeCAD.Console.AttachObserver(watch)
+    try:
+        edit_modes()
+    finally:
+        FreeCAD.Console.DetachObserver(watch)
+    check("a primitive's edits leave no '_tv_' error on the console", not errors, errors[:3])
+
+
+def edit_modes():
     for mode, expect in (("Default", 0), ("Transform", 1)):
         doc, body = new_body("PDEditMode")
         cyl = doc.addObject("PartDesign::AdditiveCylinder", "Cylinder")

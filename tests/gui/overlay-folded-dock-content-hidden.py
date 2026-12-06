@@ -68,6 +68,13 @@ KEEP = []
 KEEP_T = {}
 
 
+def press_taken(menu, presses):
+    """What the press made active: the entry when the menu took it (a
+    module function: a forced copy of the test drops a press here, to run
+    the retry where the window system takes every press)"""
+    return menu.activeAction()
+
+
 def note(msg):
     with open(RESULT, "a") as f:
         f.write(str(msg) + "\n")
@@ -479,20 +486,40 @@ def by_panels():
         QTest.mouseMove(menu, at)
         active_moved = menu.activeAction()
         # A press the menu did not take -- no active action after it -- is
-        # pressed again, said each time: Cocoa dropped the first press into
+        # tried again, said each time: Cocoa dropped the first press into
         # the just-shown popup over the stacked build's window (cause not
-        # known), and a pass there must say that it happened. Released only
-        # after a press that took; three presses not taken fail below.
+        # known), and a pass there must say that it happened. Not into the
+        # same popup at once: pressed three times a millisecond apart, the
+        # Mac's popup then refused every press after (the reopen's too). So
+        # the button is let go, the popup closed, the event loop given its
+        # time, and the menu opened again and waited for as the first was.
         presses = 0
         active_pressed = None
-        while presses < 3:
+        while True:
             QTest.mousePress(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
             presses += 1
-            active_pressed = menu.activeAction()
-            if active_pressed is not None:
+            active_pressed = press_taken(menu, presses)
+            if active_pressed is not None or presses >= 3:
                 break
-            note("INFO the menu did not take the press %.3f s after it showed; pressed again"
-                 % (time.monotonic() - KEEP_T.get("popup", time.monotonic())))
+            note("INFO the menu did not take the press %.3f s after it showed; opened again "
+                 "and pressed again" % (time.monotonic() - KEEP_T.get("popup", time.monotonic())))
+            # let go off the menu: on the entry a release could trigger it, if
+            # the press had reached the menu after all
+            QTest.mouseRelease(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
+                               QtCore.QPoint(-20, -20))
+            if menu.isVisible():
+                menu.close()
+            settle(150)
+            KEEP_T["popup"] = time.monotonic()
+            panels().popup(mw().mapToGlobal(QtCore.QPoint(200, 200)))
+            settle(600)
+            menu = panels()
+            entries = [x for x in menu.actions()
+                       if x.text().replace("&", "").startswith(NAME)]
+            if not entries or not menu.isVisible():
+                break
+            at = menu.actionGeometry(entries[0]).center()
+            QTest.mouseMove(menu, at)
         if active_pressed is None:
             check("a press on the Panels menu's entry is taken within three presses", False,
                   "clicked at %s, actionAt %r" % ((at.x(), at.y()), menu.actionAt(at).text()
@@ -517,7 +544,8 @@ def by_panels():
             menu.close()
 
     QtCore.QTimer.singleShot(600, pick)
-    QtCore.QTimer.singleShot(3000, close)
+    # a deadline past the retries' reopenings (0.6 s, then 0.75 s each)
+    QtCore.QTimer.singleShot(5000, close)
     KEEP_T["popup"] = time.monotonic()
     panels().popup(mw().mapToGlobal(QtCore.QPoint(200, 200)))
 

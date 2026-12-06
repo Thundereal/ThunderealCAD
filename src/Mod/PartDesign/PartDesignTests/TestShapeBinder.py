@@ -103,6 +103,54 @@ class TestSubShapeBinder(unittest.TestCase):
     def tearDown(self):
         FreeCAD.closeDocument("PartDesignTestSubShapeBinder")
 
+    def testAReopenedBinderFollowsItsReResolvedFace(self):
+        """A binder without copies on a cut's face, in a reopened document: the
+        cut's tool moved and recomputed, the face is renumbered (Face6 ->
+        Face11) and the binder follows it, at once and after a second
+        recompute. With nothing copied, the binder's recompute after its
+        Support was re-resolved went by a write of its own copied-link
+        property in clearCopiedObjects(); when that write was skipped
+        (da3874fde4) the binder kept the face's old place, [8,0,0 .. 8,4,4]."""
+        import os
+        import shutil
+        import tempfile
+
+        box = self.Doc.addObject("Part::Box", "Box")
+        box.Length = box.Width = box.Height = 10
+        tool = self.Doc.addObject("Part::Box", "Tool")
+        tool.Length = tool.Width = tool.Height = 4
+        tool.Placement.Base = FreeCAD.Vector(8, 0, 0)
+        cut = self.Doc.addObject("Part::Cut", "Cut")
+        cut.Base, cut.Tool = box, tool
+        self.Doc.recompute()
+        binder = self.Doc.addObject("Part::SubShapeBinder", "Binder")
+        binder.Support = [(cut, ("Face6",))]
+        self.Doc.recompute()
+        folder = tempfile.mkdtemp(prefix="fc-binder-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        # named as the document is: reopened, it takes its file's name
+        name = self.Doc.Name
+        path = os.path.join(folder, name + ".FCStd")
+        self.Doc.saveAs(path)
+        FreeCAD.closeDocument(name)
+        self.Doc = FreeCAD.openDocument(path)
+        # tearDown closes it by the name it was made with
+        self.assertEqual(self.Doc.Name, name)
+        binder = self.Doc.getObject("Binder")
+        self.Doc.getObject("Tool").Placement = FreeCAD.Placement(
+            FreeCAD.Vector(8, 3, 3), FreeCAD.Rotation())
+
+        def box_of(shape):
+            b = shape.BoundBox
+            return [round(v, 6) for v in (b.XMin, b.YMin, b.ZMin, b.XMax, b.YMax, b.ZMax)]
+
+        for _ in range(2):
+            self.Doc.recompute()
+            self.assertEqual([(o.Name, list(s)) for o, s in binder.Support],
+                             [("Cut", ["Face11"])])
+            self.assertEqual(box_of(binder.Shape), [8.0, 3.0, 3.0, 8.0, 7.0, 7.0])
+            self.assertEqual(binder.State, ["Up-to-date"])
+
     def testCopyOnChangeCloses(self):
         """A binder that made a copy on change is closed with its document;
         it crashed, clearing its link to the copy after deleting the copy."""

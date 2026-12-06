@@ -12,6 +12,19 @@ set off. Claims:
   - on again, a check that runs long -- a grid of overlapping spheres --
     and the panel closed while a worker makes it: the worker is ended
     (sec 26), not left making what no one will see.
+
+The long check has to outlast the pool's EndAfter (the time a dropped job
+must have run for its worker to be ended) and the close after it, or the
+two last claims have nothing to read. A fixed 25 x 25 grid did on the Mac
+mini (about 4 s) and not on a faster Windows box, where the check was done
+before EndAfter + 0.5 s (2026-12-06). So the grid is sized on the box: a
+timed BOP check of a small grid here, in this process, gives the seconds a
+sphere costs -- the check is about linear in them, measured 0.13 / 0.60 /
+1.40 / 4.10 s for 25 / 100 / 225 / 625 on the mini, a little more a sphere
+the more there are, so a small dry run errs long -- and the grid gets enough
+spheres for four times EndAfter + 0.5 s, 25 x 25 at least and 50 x 50 at
+most. The worker is ended at the close, so a grid sized long costs only its
+making, not its check.
 """
 import os
 import time
@@ -61,6 +74,28 @@ def panel():
             return tree, " / ".join(t for t in texts
                                     if t and ("processed" in t or "worker" in t))
     return None, ""
+
+
+def sphere_grid(side):
+    V = FreeCAD.Vector
+    return Part.makeCompound([Part.makeSphere(3, V(i * 4, j * 4, 0))
+                              for i in range(side) for j in range(side)])
+
+
+def long_side(end_after):
+    """The grid's side for a check that outlasts EndAfter + 0.5 s four times
+    over on this box, from a timed BOP check of an 8 x 8 grid (see the
+    module's text); the side and what the dry run read, for an INFO line"""
+    probe = sphere_grid(8)
+    t0 = time.perf_counter()
+    try:
+        probe.check(True)
+    except Exception:
+        pass  # the overlapping spheres are faulty to the BOP check: that is the work
+    per = max((time.perf_counter() - t0) / 64.0, 1e-4)
+    want = 4.0 * (end_after + 0.5)
+    side = int(min(50, max(25, -(-((want / per) ** 0.5) // 1))))
+    return side, per, want
 
 
 def rows(tree):
@@ -141,9 +176,12 @@ def run():
         pump(0.5)
 
         WORKERS.RemBool("CheckCommand")
+        side, per, want = long_side(pool.info()["EndAfter"])
+        note("INFO the long check's grid: %d x %d spheres, from a dry run of %.2f ms a sphere "
+             "here, for %.1f s of check (4 x (EndAfter %.2f s + 0.5 s))"
+             % (side, side, per * 1000.0, side * side * per, pool.info()["EndAfter"]))
         grid = doc.addObject("Part::Feature", "Grid")
-        grid.Shape = Part.makeCompound([Part.makeSphere(3, V(i * 4, j * 4, 0))
-                                        for i in range(25) for j in range(25)])
+        grid.Shape = sphere_grid(side)
         doc.recompute()
         pump(0.5)
         FreeCADGui.Selection.clearSelection()
@@ -154,9 +192,14 @@ def run():
             pump(0.05)
         info = pool.info()
         pids = info["Pids"]
+        done = info["Done"]
+        started = time.time()
         pump(info["EndAfter"] + 0.5)
         info = pool.info()
-        check("a long check is with a worker still", info["Busy"] == 1, info)
+        check("a long check is with a worker still", info["Busy"] == 1,
+              (info if info["Done"] == done else
+               "the check ended within %.1f s, before EndAfter + 0.5 s: %s"
+               % (time.time() - started, info)))
         FreeCADGui.Control.closeDialog()
         pump(0.3)
         info = pool.info()

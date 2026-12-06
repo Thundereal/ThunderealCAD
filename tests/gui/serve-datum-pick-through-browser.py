@@ -36,6 +36,24 @@ a datum point of Part. The legs, each a fresh page:
   7. a feature taken out of the body (the line): the point through the face
      again.
 
+What is not claimed, and FAILS instead of passing or failing on a guess
+(the driver's header has the detail):
+  - a leg whose screenshot is not one scene -- the screenshot, the canvas,
+    its buffer, the GL drawing buffer and the size the renderer itself drew
+    at (window.fcviewerOverlays(), the renderer's own record) disagree, or
+    the viewport is not the whole canvas: "the frame is not one scene",
+    every size named, and none of its picks is judged. A buffer the
+    renderer was not told about can draw the top of the scene again lower
+    down, navigation cube and all, and every colour there is a false target.
+  - colours outside the scene: the search skips every corner overlay the
+    renderer drew (navigation cube, its buttons, axis cross) by the rect it
+    drew it in, and everything outside the viewport.
+  - an aim that is not one mark: a point must be exactly as many groups of
+    its colour as the leg expects (one, two for leg 6's original and copy),
+    or "is one mark on the canvas" FAILS naming every group, unclicked.
+  - leg 5 clicks at leg 1's pixels; when leg 1 did not place one of them,
+    leg 5 is not run, and says so as a FAIL.
+
 Needs the built viewer (build/wasm/fcviewer.html), node, PUPPETEER_PATH and
 CHROME. Skips rather than fails without them.
 
@@ -238,6 +256,10 @@ SIX = [
 ]
 
 
+# Leg 5 clicks at leg 1's pixels of these
+LEG5 = ("PdPoint", "PdLine", "PdPlane", "origin")
+
+
 def names(items):
     return " ".join("%s.%s" % (i.get("obj", ""), i.get("sub", "")) for i in (items or []))
 
@@ -261,10 +283,15 @@ def leg_setup(leg):
         show(part=False, corners=True)
         return {"aims": [{"name": "corner", "colour": "yellow", "kind": "points"}]}
     if leg == 5:
+        # leg 1's pixels or nothing: a leg that clicks where leg 1 never
+        # looked would judge the box's face at a guess
+        unplaced = [k for k in LEG5 if k not in state["leg1"]]
+        if unplaced:
+            return {"notRun": "leg 1 did not place %s" % ", ".join(unplaced)}
         show()
         VIEW.SetBool("DatumShowThrough", False)
         at = [{"name": k, "x": v[0], "y": v[1]} for k, v in state["leg1"].items()
-              if k in ("PdPoint", "PdLine", "PdPlane", "origin")]
+              if k in LEG5]
         return {"at": at}
     if leg == 6:
         VIEW.SetBool("DatumShowThrough", True)
@@ -273,7 +300,7 @@ def leg_setup(leg):
         # along X, which the viewer's opening view draws nearer and to the
         # left (the body, with the datum point of Part beside it, to the right)
         return {"aims": [{"name": "PdPoint", "colour": "magenta", "kind": "point",
-                          "which": "left"}]}
+                          "count": 2, "which": "left"}]}
     if leg == 7:
         show()
         body = d.getObject("Body")
@@ -285,12 +312,32 @@ def leg_setup(leg):
 
 
 def leg_verify(leg, out):
-    note("INFO leg %d: colours found %s" % (leg, out.get("found")))
+    scene = out.get("scene") or {}
+    viewer = scene.get("viewer") or {}
+    note("INFO leg %d: screenshot %s, canvas %s CSS px, buffer %s, GL %s, DPR %s; the renderer "
+         "drew at %s, backbuffer %s, frame %s; corner overlays %s"
+         % (leg, scene.get("screenshot"), scene.get("css"), scene.get("buffer"),
+            scene.get("drawing"), scene.get("dpr"), viewer.get("target"), viewer.get("output"),
+            viewer.get("frame"),
+            [(o.get("id"), o.get("rect")) for o in viewer.get("overlays") or []]))
+    if out.get("notOneScene"):
+        # nothing on such a frame is a target: no pick of it is judged
+        check("leg %d: the frame is not one scene" % leg, False,
+              "; ".join(out["notOneScene"]))
+        return
+    note("INFO leg %d: colours found %s (%s screenshot px outside the scene skipped)"
+         % (leg, out.get("found"), out.get("outsideScene")))
     picks = out.get("picks") or []
     for a in out.get("aims") or []:
         if a.get("missing"):
             check("leg %d: %s is drawn on the canvas" % (leg, a["name"]), False,
                   "no %s pixels" % a["missing"])
+        if a.get("ambiguous"):
+            check("leg %d: %s is %d mark(s) on the canvas" % (leg, a["name"], a.get("want", 1)),
+                  False, "%d groups of %s: %s (and %s single pixels)"
+                  % (len(a.get("groups") or []), a["ambiguous"],
+                     ", ".join("%d px at %s" % (g["n"], g["at"]) for g in a.get("groups") or []),
+                     a.get("singlePixels")))
     for p in picks:
         note("INFO leg %d %s at (%s, %s): host %s, browser %s"
              % (leg, p["name"], p["x"], p["y"], names(p.get("host")), names(p.get("local"))))
@@ -411,6 +458,10 @@ def next_leg():
         doc().recompute()
     except Exception:
         note("FAIL leg %d set-up:\n%s" % (leg, traceback.format_exc()))
+        QtCore.QTimer.singleShot(0, next_leg)
+        return
+    if spec and spec.get("notRun"):
+        check("leg %d not run" % leg, False, spec["notRun"])
         QtCore.QTimer.singleShot(0, next_leg)
         return
     state["leg"] = leg

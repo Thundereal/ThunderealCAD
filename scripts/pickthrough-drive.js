@@ -10,12 +10,33 @@
 // user's next command acts on). A click on empty canvas between targets
 // clears both.
 //
+// What it claims nothing on, rather than guess:
+//  - a frame that is not one scene. The screenshot, the canvas, its buffer,
+//    the GL drawing buffer and what the renderer itself drew at
+//    (window.fcviewerOverlays(), the renderer's own record of the frame)
+//    must all agree in size, the viewport must be the whole canvas, and the
+//    record must not change while the picture is taken. Otherwise the
+//    result says "notOneScene" with every size, and nothing is searched or
+//    clicked: a canvas whose buffer the renderer was not told about can
+//    show the top of the scene again further down, navigation cube and
+//    all, and every colour in that band would be a false target.
+//  - a colour outside the scene. The search covers the viewport only, and
+//    skips every corner overlay the renderer drew that frame (the
+//    navigation cube, its buttons, the axis cross) by the rect it drew it
+//    in -- their red and green are the viewer's, not a datum's.
+//  - an aim that is not one mark. A "point" aim must find exactly "count"
+//    groups of its colour (1 unless the spec says), or it is "ambiguous",
+//    every group named, and not clicked.
+//
 // Usage:  node scripts/pickthrough-drive.js <url> <settle_ms> <spec.json> <result.json>
 // spec: {"aims": [{"name", "colour", "kind": "point"|"points"|"line",
 //                  "near": [x, y] (a line: the pixel of it nearest this
-//                  point at "from" px or more from it), "from", "dx", "dy"}],
+//                  point at "from" px or more from it), "from", "dx", "dy",
+//                  "count" (a point: the groups expected, default 1),
+//                  "which": "left"|"right" (of those, the one to click)}],
 //        "at": [{"name", "x", "y"}]}   (fixed pixels, from an earlier leg)
-// The result: the colours found, each aim's pixel, and the two answers.
+// The result: the frame's sizes ("scene"), the colours found, each aim's
+// pixel (or "missing" / "ambiguous"), and the two answers.
 //
 // PUPPETEER_PATH names a puppeteer-core install, CHROME the browser, and
 // CHROME_LIBS is prepended to its LD_LIBRARY_PATH, as scripts/request-drive.js.
@@ -52,9 +73,27 @@ const HELPERS = () => {
     window.__fcMouse('mousedown', x, y, 1, 0);
     window.__fcMouse('mouseup', x, y, 0, 0);
   };
+  // The frame's sizes, every one that has to agree for a screenshot to be
+  // one scene: the canvas's CSS box, its buffer, the GL drawing buffer, the
+  // page's pixel ratio, and the viewer's own record (fcviewerOverlays: what
+  // the renderer drew the last frame at, and its chrome rects).
+  window.__fcGeometry = () => {
+    const c = document.getElementById('canvas');
+    const r = c.getBoundingClientRect();
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    return {
+      css: [r.width, r.height],
+      buffer: [c.width, c.height],
+      drawing: gl ? [gl.drawingBufferWidth, gl.drawingBufferHeight] : null,
+      dpr: window.devicePixelRatio,
+      inner: [window.innerWidth, window.innerHeight],
+      viewer: window.fcviewerOverlays ? window.fcviewerOverlays() : null};
+  };
   // The pixels of each colour class, by hue: saturated and bright enough
-  // that a shaded grey face or the background is none of them.
-  window.__fcFind = async (b64) => {
+  // that a shaded grey face or the background is none of them. "keep" says
+  // which screenshot pixels are the scene: inside the viewport and outside
+  // every corner overlay's rect, both in canvas buffer pixels.
+  window.__fcFind = async (b64, keep) => {
     const img = new Image();
     img.src = 'data:image/png;base64,' + b64;
     await img.decode();
@@ -72,12 +111,31 @@ const HELPERS = () => {
     const out = {};
     for (const k in classes)
       out[k] = [];
+    const sx = keep.scale[0], sy = keep.scale[1];
+    const vp = keep.viewport;
+    let outside = 0;
     for (let i = 0, p = 0; i < s.data.length; i += 4, ++p) {
-      // Not the navigation cube's corner or the axis cross's: their red
-      // and green are the viewer's, not a datum's
+      // Only the scene: inside the viewport, and not under the navigation
+      // cube, its buttons or the axis cross -- their red and green are the
+      // viewer's, not a datum's -- by the rects the renderer drew them in
       const x = p % s.width, y = Math.floor(p / s.width);
-      if ((x > s.width - 200 && y < 200) || (x < 160 && y > s.height - 160))
+      const bx = (x + 0.5) * sx, by = (y + 0.5) * sy;
+      if (bx < vp[0] || by < vp[1] || bx >= vp[0] + vp[2] || by >= vp[1] + vp[3]) {
+        ++outside;
         continue;
+      }
+      let chrome = false;
+      for (const o of keep.overlays) {
+        const q = o.rect;
+        if (bx >= q[0] && by >= q[1] && bx < q[0] + q[2] && by < q[1] + q[3]) {
+          chrome = true;
+          break;
+        }
+      }
+      if (chrome) {
+        ++outside;
+        continue;
+      }
       const r = s.data[i], gg = s.data[i + 1], b = s.data[i + 2];
       const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
       if (mx < 100 || (mx - mn) < 0.2 * mx)
@@ -99,9 +157,55 @@ const HELPERS = () => {
         }
       }
     }
-    return {w: s.width, h: s.height, pixels: out};
+    return {w: s.width, h: s.height, outside: outside, pixels: out};
   };
 };
+
+// Whether a screenshot of w x h is one scene, by every size that has to
+// agree (geo: __fcGeometry before the screenshot, geo2 after it). The
+// problems, each naming its sizes; none when it is.
+function sceneProblems(w, h, geo, geo2) {
+  const p = [];
+  const same = (a, b) => !!a && !!b && a[0] === b[0] && a[1] === b[1];
+  const css = [Math.round(geo.css[0]), Math.round(geo.css[1])];
+  const want = [Math.round(geo.css[0] * geo.dpr), Math.round(geo.css[1] * geo.dpr)];
+  if (w !== css[0] || h !== css[1])
+    p.push('the screenshot is ' + w + 'x' + h + ', the canvas ' + css.join('x') + ' CSS px');
+  if (!same(geo.buffer, want))
+    p.push('the canvas buffer is ' + geo.buffer.join('x') + ', its CSS size at DPR '
+           + geo.dpr + ' is ' + want.join('x'));
+  if (!same(geo.drawing, geo.buffer))
+    p.push('the GL drawing buffer is ' + (geo.drawing ? geo.drawing.join('x') : 'none')
+           + ', the canvas buffer ' + geo.buffer.join('x'));
+  const v = geo.viewer;
+  if (!v || !v.valid) {
+    p.push('the viewer has no record of a frame (fcviewerOverlays '
+           + (v ? 'valid false' : 'missing') + ')');
+    return p;
+  }
+  if (!same(v.canvas, geo.buffer))
+    p.push('the viewer believes the canvas is ' + v.canvas.join('x') + ', it is '
+           + geo.buffer.join('x'));
+  if (!same(v.target, geo.buffer))
+    p.push('the renderer drew the scene at ' + v.target.join('x') + ', the canvas is '
+           + geo.buffer.join('x'));
+  if (!same(v.output, geo.buffer))
+    p.push('the renderer\'s backbuffer was reset to ' + v.output.join('x')
+           + ', the canvas is ' + geo.buffer.join('x'));
+  if (v.viewport[0] !== 0 || v.viewport[1] !== 0
+      || v.viewport[2] !== geo.buffer[0] || v.viewport[3] !== geo.buffer[1])
+    p.push('the viewport is ' + v.viewport.join(',') + ', not the whole canvas '
+           + geo.buffer.join('x'));
+  if (v.dropped)
+    p.push(v.dropped + ' corner overlays past the record\'s room');
+  const v2 = geo2 && geo2.viewer;
+  if (!v2 || !v2.valid || !same(v2.target, v.target) || !same(v2.output, v.output)
+      || JSON.stringify(v2.overlays) !== JSON.stringify(v.overlays)
+      || !same(geo2.buffer, geo.buffer))
+    p.push('the frame changed while the picture was taken: before '
+           + JSON.stringify(v) + ', after ' + JSON.stringify(v2));
+  return p;
+}
 
 // Connected groups of pixels (8-neighbours), largest first
 function clusters(pixels) {
@@ -173,7 +277,20 @@ function aimAt(aim, found) {
     const p = nearest(all, at, aim.from || 0);
     return [{name: aim.name, x: p[0] + dx, y: p[1] + dy, n: all.length}];
   }
-  // the largest, or the one furthest right or left ("which")
+  // A point is exactly as many marks as the spec expects, or it is not
+  // clicked: which one would be is a guess, and a pick on a guess passes
+  // or fails for the wrong reason
+  const want = aim.count || 1;
+  if (groups.length !== want) {
+    const single = clusters(px).length - groups.length;
+    return [{name: aim.name, ambiguous: aim.colour, want: want,
+             groups: groups.map(g => {
+               const c = centroid(g);
+               return {n: g.length, at: [Math.round(c[0]), Math.round(c[1])]};
+             }),
+             singlePixels: single}];
+  }
+  // the one, or of two the one further right or left ("which")
   const side = aim.which === 'right' ? 1 : aim.which === 'left' ? -1 : 0;
   const g = side
     ? groups.reduce((a, b) => side * centroid(b)[0] > side * centroid(a)[0] ? b : a)
@@ -221,20 +338,41 @@ function aimAt(aim, found) {
       'body * { visibility: hidden !important; } ' +
       '#canvas { visibility: visible !important; }'});
     await sleep(500);
+    const geo = await page.evaluate(() => window.__fcGeometry());
     const b64 = await page.screenshot({
       encoding: 'base64',
       clip: {x: Math.round(rect.x), y: Math.round(rect.y),
              width: Math.round(rect.w), height: Math.round(rect.h)}});
+    const geo2 = await page.evaluate(() => window.__fcGeometry());
     await hide.evaluate(n => n.remove());
     fs.writeFileSync(resultPath.replace(/\.json$/, '') + '.png', Buffer.from(b64, 'base64'));
-    const found = await page.evaluate(d => window.__fcFind(d), b64);
+    const size = await page.evaluate(async d => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + d;
+      await img.decode();
+      return [img.width, img.height];
+    }, b64);
+    out.scene = {screenshot: size, css: geo.css, buffer: geo.buffer, drawing: geo.drawing,
+                 dpr: geo.dpr, inner: geo.inner, viewer: geo.viewer};
+    const problems = sceneProblems(size[0], size[1], geo, geo2);
+    if (problems.length) {
+      // Not one scene: nothing in it is a target, and no click on it says
+      // anything about picking
+      out.notOneScene = problems;
+      throw null;
+    }
+    const v = geo.viewer;
+    const keep = {scale: [geo.buffer[0] / size[0], geo.buffer[1] / size[1]],
+                  viewport: v.viewport, overlays: v.overlays};
+    const found = await page.evaluate((d, k) => window.__fcFind(d, k), b64, keep);
     out.found = {};
     for (const k in found.pixels)
       out.found[k] = found.pixels[k].length;
+    out.outsideScene = found.outside;
     for (const aim of spec.aims || []) {
       if (aim.nearAim) {
         const ref = out.aims.find(a => a.name === aim.nearAim);
-        if (ref)
+        if (ref && ref.x !== undefined)
           aim.near = [ref.x, ref.y];
       }
       const got = aimAt(aim, found);
@@ -245,7 +383,7 @@ function aimAt(aim, found) {
     for (const a of spec.at || [])
       out.aims.push({name: a.name, x: a.x, y: a.y, fixed: true});
     for (const a of out.aims) {
-      if (a.missing)
+      if (a.missing || a.ambiguous)
         continue;
       const n0 = await page.evaluate(() => [window.__fcSel.length,
                                             window.__fcHost.length]);
@@ -263,8 +401,11 @@ function aimAt(aim, found) {
     }
   }
   catch (e) {
-    out.error = (e && e.stack) || String(e);
-    console.error(out.error);
+    // null: the frame was refused (out.notOneScene), not an error
+    if (e !== null) {
+      out.error = (e && e.stack) || String(e);
+      console.error(out.error);
+    }
   }
   finally {
     try { await browser.close(); } catch (e) { /* best effort */ }

@@ -51,7 +51,13 @@ under XDG_CACHE_HOME, the stand-in's (inferred, not measured).
     (what the graphics driver and the system keep there for any process
     that draws -- on Windows NVIDIA\, Microsoft\, LocalLow\; on Linux
     .cache/nvidia and .cache/mesa_shader_cache -- is set aside, each entry
-    present named in an INFO line, and not counted), and the Addon
+    present named in an INFO line, and not counted; so is whatever a
+    CONTROL gains: a plain Python, not the program, started on a stand-in
+    of its own made the same way, for as long as the made start ran. A box
+    can run something that writes into the profile of any process --
+    a managed Windows box's agent puts AppData\Roaming\<GUID>\msgs into
+    each, 2026-12-06 -- and the control shows that without a list of such
+    things and without reading the account's real profile), and the Addon
     Manager's and the download manager's caches are in the made home's
     cache folder (FreeCAD.getUserCachePath());
   - a normal start (no made home) on the same stand-in: those two caches are
@@ -341,6 +347,7 @@ def start(label, normal):
         f.write(CHILD)
     env["QC_CHILD_REPORT"] = os.path.join(work, "report.json")
     before = tree(base)
+    began = time.monotonic()
     proc = subprocess.Popen([program(), script], env=env, cwd=work,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     net = []
@@ -357,6 +364,7 @@ def start(label, normal):
         timed_out = True
     else:
         timed_out = False
+    seconds = time.monotonic() - began
     try:
         out = proc.communicate(timeout=30)[0] or b""
     except Exception:
@@ -370,6 +378,7 @@ def start(label, normal):
         report = {"errors": ["no report: exit %s, %s" % (proc.returncode,
                                                           out[-300:].decode(errors="replace"))]}
     report["gained"] = sorted(tree(base) - before)
+    report["seconds"] = round(seconds, 1)
     report["net"] = net
     report["timed_out"] = timed_out
     report["standin"] = base
@@ -378,6 +387,42 @@ def start(label, normal):
         {k: v for k, v in report.items() if k != "gained"})[:1500]))
     note("INFO %s start, the stand-in gained: %s" % (label, report["gained"][:40]))
     return report
+
+
+def plain_python():
+    """A Python that is not the program: the interpreter this program's
+    Python came from. sys.executable is the program itself here."""
+    if sys.platform == "win32":
+        names = [os.path.join(sys.base_prefix, "python.exe")]
+    else:
+        names = [os.path.join(sys.base_prefix, "bin", "python3"), shutil.which("python3") or ""]
+    prog = os.path.normcase(os.path.realpath(program() or ""))
+    for p in names:
+        if p and os.path.isfile(p) and os.path.normcase(os.path.realpath(p)) != prog:
+            return p
+    return None
+
+
+def control(label, normal, seconds):
+    """What a plain process, not the program, gains of a stand-in made the
+    same way in the same time: the box's, not the program's. None without
+    a plain Python to run."""
+    py = plain_python()
+    if not py:
+        return None
+    base = os.path.join(OUT, "control-" + label)
+    env = dict(os.environ)
+    for key in ("FREECAD_USER_HOME", "FREECAD_USER_DATA", "FREECAD_USER_TEMP"):
+        env.pop(key, None)
+    env.update(stand_in(base, normal))
+    before = tree(base)
+    try:
+        subprocess.run([py, "-I", "-c", "import time; time.sleep(%.1f)" % max(seconds, 5.0)],
+                       env=env, cwd=base, timeout=seconds + 120,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception as e:
+        note("INFO %s control: did not run as asked (%s)" % (label, e))
+    return sorted(tree(base) - before)
 
 
 def common(label, r):
@@ -415,8 +460,20 @@ def run():
         if under:
             note("INFO made start, set aside (the driver's or the system's, not counted): "
                  "%s, %d entries" % (f, len(under)))
-    check("made start: the stand-in gained nothing of the program's",
-          not ours(r["gained"]), ours(r["gained"])[:20])
+    gained = ours(r["gained"])
+    ctl = control("made", False, r.get("seconds") or 20.0)
+    if ctl is None:
+        note("INFO made start: no plain Python found to run the control with; nothing is "
+             "set aside by one")
+    else:
+        note("INFO made start: the control (a plain Python on a stand-in of its own, %.1f s) "
+             "gained: %s" % (max(r.get("seconds") or 20.0, 5.0), ctl[:20]))
+        theirs = [g for g in gained if g in ctl]
+        if theirs:
+            note("INFO made start, set aside (the control gained them too, so the box's, not "
+                 "the program's): %s" % theirs[:20])
+        gained = [g for g in gained if g not in ctl]
+    check("made start: the stand-in gained nothing of the program's", not gained, gained[:20])
     check("made start: the Addon Manager's network cache is in the made home's cache",
           bool(r.get("addon_cache")) and inside(r["addon_cache"], cache), r.get("addon_cache"))
     dl = r.get("download_cache") or []

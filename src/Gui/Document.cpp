@@ -4723,6 +4723,62 @@ bool Document::isRestoringViewProviders() const
     return d->_deferVPs;
 }
 
+namespace {
+/// A captured view provider record without its Python proxies -- the
+/// <Property type="App::PropertyPythonObject"> elements, each self-contained
+/// (one <Python/> inside) -- and its <Properties Count> lowered to match,
+/// for the replay in the drain's phase three. That replay reads the whole
+/// record again, and a proxy read again is a new instance: loads() ran a
+/// second time, and every property read after it called onChanged() and
+/// updateData() on that instance, which no attach() had ever seen (CAM's Job
+/// and operations, Draft's working plane proxy: tracebacks on every open
+/// with ProgressiveLoad on). The attached proxy already holds what the
+/// record says; nothing in it is to be read twice.
+std::string withoutPythonProxies(const std::string &xml)
+{
+    static const std::string open = "<Property ";
+    static const std::string close = "</Property>";
+    static const std::string python = "type=\"App::PropertyPythonObject\"";
+    std::string out;
+    out.reserve(xml.size());
+    std::size_t pos = 0;
+    int removed = 0;
+    for (;;) {
+        const auto start = xml.find(open, pos);
+        const auto tagEnd = start == std::string::npos ? start : xml.find('>', start);
+        if (tagEnd == std::string::npos)
+            break;
+        if (xml.substr(start, tagEnd - start).find(python) == std::string::npos) {
+            out.append(xml, pos, tagEnd + 1 - pos);
+            pos = tagEnd + 1;
+            continue;
+        }
+        const auto end = xml.find(close, tagEnd);
+        if (end == std::string::npos)
+            break;
+        out.append(xml, pos, start - pos);
+        pos = end + close.size();
+        if (pos < xml.size() && xml[pos] == '\n')
+            ++pos;
+        ++removed;
+    }
+    out.append(xml, pos, std::string::npos);
+    if (!removed)
+        return xml;
+    static const std::string count = "<Properties Count=\"";
+    const auto at = out.find(count);
+    if (at == std::string::npos)
+        return xml;
+    const auto begin = at + count.size();
+    const auto quote = out.find('"', begin);
+    if (quote == std::string::npos)
+        return xml;
+    const int saved = std::atoi(out.substr(begin, quote - begin).c_str());
+    out.replace(begin, quote - begin, std::to_string(saved - removed));
+    return out;
+}
+}  // namespace
+
 void Document::restoreCapturedViewProvider(const std::string &xml,
         Base::XMLReader &archiveReader)
 {
@@ -4755,7 +4811,8 @@ void Document::restoreCapturedViewProvider(const std::string &xml,
     if (obj && d->_deferVPs) {
         DocumentP::CapturedRecord rec;
         rec.object = obj->getNameInDocument();
-        rec.xml = xml;
+        // Not the Python proxies: see withoutPythonProxies()
+        rec.xml = withoutPythonProxies(xml);
         for (const auto &e : reader.getFileList()) {
             auto prop = dynamic_cast<App::Property*>(e.Object);
             if (prop && prop->getName())
@@ -5100,9 +5157,10 @@ void Document::runDeferredRestoreSlice()
                 // Not the Python proxies: restored again each is a new
                 // instance, and a view provider attaches its proxy once --
                 // the new one never got its attach (a Draft array lost
-                // self.Object, and every child it claims). The attached
-                // instances are held and put back; they carry no saved Gui
-                // state a handler could have overruled.
+                // self.Object, and every child it claims). The record no
+                // longer carries them (withoutPythonProxies), so nothing
+                // reads one again; the attached instances are still held and
+                // put back, a guard for a record that would.
                 std::vector<std::pair<App::PropertyPythonObject*, Py::Object>> proxies;
                 {
                     Base::PyGILStateLocker lock;

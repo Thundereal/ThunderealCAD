@@ -133,7 +133,15 @@ class DocumentTestCases(unittest.TestCase):
         is the MaterialList's body, `color` the packed ShapeColor. Made from
         a document saved here, the way tests/gui/older-looks-open-time.py
         makes its older file. Reopened; the box and the colour Wood gives a
-        fresh box there."""
+        fresh box there.
+
+        A RECONSTRUCTION, not a file of that time: a strip of today's save
+        would be a file that never existed, its looks being in
+        ElementAppearance. The list bodies the tests pass were read off a
+        file saved by e08b748d30's code (a box given Air, saved), and are
+        spelled as today's reader reads them, which a real file of that
+        time may not be. What the tests check is the look and the missing
+        flag."""
         obj = self.doc.addObject("Part::Box", "Box")
         self.doc.recompute()
         obj.ShapeMaterial = Materials.MaterialManager().getMaterial(AIR)

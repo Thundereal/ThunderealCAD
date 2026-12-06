@@ -3412,3 +3412,11 @@ set_property(TEST GuiTransactionLogLongPath_tests_run APPEND PROPERTY ENVIRONMEN
 # left its observer on a deleted form, a traceback per selection change.
 fc_add_gui_test(GuiPartElementsPanelLetsGo_tests_run part-elements-panel-lets-go.py
                 --timeout 240)
+
+# A CAM Job's view provider attaches whole, made and reopened: its origin's
+# axis display was built from upstream's SoFCPlacementIndicatorKit, which this
+# fork does not have, and attach raised on every Job (the fork's SoAxisCrossKit
+# stands in where the kit is not registered).
+fc_add_gui_test(GuiCamJobAttachCompletes_tests_run
+                cam-job-attach-completes.py
+                --timeout 180)

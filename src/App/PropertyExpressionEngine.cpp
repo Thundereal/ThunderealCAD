@@ -302,7 +302,9 @@ void PropertyExpressionEngine::updateHiddenReference(const std::string &key) {
 }
 
 void PropertyExpressionEngine::slotChangedObject(const App::DocumentObject &obj, const App::Property &) {
-    updateHiddenReference(obj.getFullName());
+    // The key a whole-object dependency is filed under in refreshDependencies():
+    // the object's name, a dot, and the empty property name
+    updateHiddenReference(obj.getFullName() + ".");
 }
 
 void PropertyExpressionEngine::slotChangedProperty(const App::DocumentObject &, const App::Property &prop) {

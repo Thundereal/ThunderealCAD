@@ -516,6 +516,9 @@ public:
 
     App::Property *copyBeforeChange() const override {return nullptr;}
 
+    /// The object's cache, not a value of it (App::Property::isUnlisted)
+    bool isUnlisted() const override {return true;}
+
     static PropertyShapeCache *get(const App::DocumentObject *obj, bool create);
     static bool getShape(const App::DocumentObject *obj, TopoShape &shape, const char *subname=0);
     static void setShape(const App::DocumentObject *obj, const TopoShape &shape, const char *subname=0);

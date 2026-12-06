@@ -3398,3 +3398,9 @@ fc_add_gui_test(GuiTransactionLogLongPath_tests_run
                 --timeout 180)
 set_property(TEST GuiTransactionLogLongPath_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_TEMP_LEAF=a_temporary_folder_whose_name_runs_on_without_a_single_place_where_a_line_could_break_as_the_head_of_a_deep_made_home_does_on_windows_so_long")
+
+# The Python attachment editor (PartGui.AttachmentEditor.editAttachment) gives
+# back its selection observer and its TempoVis however it closes: a macro's
+# Gui.Control.closeDialog(), or a command replacing the dialog, left both.
+fc_add_gui_test(GuiAttachmentEditorLetsGo_tests_run attachment-editor-lets-go.py
+                --timeout 240)

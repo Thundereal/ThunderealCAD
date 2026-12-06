@@ -52,6 +52,7 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 NAME = "Transaction log"
 STEPS = []
 KEEP = []
+KEEP_T = {}
 
 
 def note(msg):
@@ -457,8 +458,25 @@ def by_panels():
             said("trigger", entries[0], menu, before, entry_before)
             return
         at = menu.actionGeometry(entries[0]).center()
+        # the click itself, for the Mac whose first click stacked on the
+        # steady-minimum branch changed nothing (measured, not acted on)
+        shown_for = time.monotonic() - KEEP_T.get("popup", time.monotonic())
+        hit_before = menu.actionAt(at)
+        active_before = menu.activeAction()
         QTest.mouseMove(menu, at)
-        QTest.mouseClick(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
+        active_moved = menu.activeAction()
+        QTest.mousePress(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
+        active_pressed = menu.activeAction()
+        QTest.mouseRelease(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
+        name = lambda a: a.text() if a is not None else None
+        note("INFO Panels click: menu geometry %s, size %s against its hint %s, the entry's "
+             "actionGeometry %s, clicked at %s (global %s), actionAt there %r, active before "
+             "%r / after the move %r / after the press %r, %.3f s after the popup was asked for"
+             % (menu.geometry().getRect(), (menu.width(), menu.height()),
+                (menu.sizeHint().width(), menu.sizeHint().height()),
+                menu.actionGeometry(entries[0]).getRect(), (at.x(), at.y()),
+                (menu.mapToGlobal(at).x(), menu.mapToGlobal(at).y()), name(hit_before),
+                name(active_before), name(active_moved), name(active_pressed), shown_for))
         said("click", entries[0], menu, before, entry_before)
 
     def close():
@@ -468,6 +486,7 @@ def by_panels():
 
     QtCore.QTimer.singleShot(600, pick)
     QtCore.QTimer.singleShot(3000, close)
+    KEEP_T["popup"] = time.monotonic()
     panels().popup(mw().mapToGlobal(QtCore.QPoint(200, 200)))
 
 

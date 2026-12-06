@@ -6,6 +6,14 @@ workbench active, so the panels, the tree and the 3D view are there.
 GT_ASSEMBLY_TESTS names one module or case instead (a dotted name, e.g.
 AssemblyTests.TestGuiCommands).
 
+GT_ASSEMBLY_PART ("k/n") runs part k of n of the whole list: its test modules
+(AssemblyTests.TestX) in name order, cut where PART_STARTS says. Every module
+is in exactly one part, so a module added to the list later lands in a part
+by its name, and the parts together run every case the whole list does.
+The whole list took 1666 s alone on a Windows box (2026-12-07), 134 s under
+the one test's 1800 s guard, and the work grows; tests/gui/CMakeLists.txt
+registers one test per part instead.
+
 Each unittest case is written as a PASS or FAIL line, a skipped one as SKIP
 with its reason: some need a sample file that is not given. Deferred deletes
 are flushed after each case, as a long run of task panels otherwise piles
@@ -21,6 +29,11 @@ from PySide import QtCore
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+
+# Where each part's modules start, in name order; part 1 starts at the first.
+# Cut by the modules' times alone on 2026-12-07 (Windows): A..E 473 s,
+# TestFlexible* 589 s (TestFlexibleBody alone 584 s), TestFreeze.. 569 s.
+PART_STARTS = ("", "AssemblyTests.TestFlexible", "AssemblyTests.TestFreeze")
 
 
 def note(msg):
@@ -53,6 +66,38 @@ class Result(unittest.TextTestResult):
         note("SKIP " + test.id() + " | " + reason)
 
 
+def cases(suite):
+    for t in suite:
+        if isinstance(t, unittest.TestSuite):
+            yield from cases(t)
+        else:
+            yield t
+
+
+def part_of(suite, part):
+    """Part k of n ("k/n") of the whole list, or None (a FAIL said) when n is
+    not the number of parts PART_STARTS cuts."""
+    try:
+        k, n = (int(x) for x in part.split("/"))
+    except ValueError:
+        k = n = 0
+    if n != len(PART_STARTS) or not 1 <= k <= n:
+        note("FAIL GT_ASSEMBLY_PART %r is not k/%d" % (part, len(PART_STARTS)))
+        return None
+    lo = PART_STARTS[k - 1]
+    hi = PART_STARTS[k] if k < n else None
+    mods = set()
+    out = unittest.TestSuite()
+    for t in cases(suite):
+        mod = type(t).__module__
+        if mod >= lo and (hi is None or mod < hi):
+            out.addTest(t)
+            mods.add(mod)
+    note("INFO part %d/%d: %d cases of %d modules: %s"
+         % (k, n, out.countTestCases(), len(mods), " ".join(sorted(mods))))
+    return out
+
+
 def run():
     try:
         FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetBool(
@@ -68,6 +113,10 @@ def run():
             import TestAssemblyWorkbench
 
             suite = unittest.defaultTestLoader.loadTestsFromModule(TestAssemblyWorkbench)
+            part = os.environ.get("GT_ASSEMBLY_PART")
+            if part:
+                # a bad part runs nothing: its FAIL is said, then "no test ran"
+                suite = part_of(suite, part) or unittest.TestSuite()
         with open(os.path.join(OUT, "unittest.txt"), "w") as stream:
             result = unittest.TextTestRunner(
                 stream=stream, resultclass=Result, verbosity=2

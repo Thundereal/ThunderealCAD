@@ -3566,10 +3566,27 @@ fc_add_gui_test(GuiSaveTrigger_tests_run
 # The Assembly workbench's tests in the GUI (TestAssemblyWorkbench.py): the
 # panels, the tree and the 3D view the headless run skips. 751 of them, 1132
 # s alone on 2026-11-17 at a load of 8 -- 1200 s in ctest beside the others
-# cut it off after 581, all passing.
-fc_add_gui_test(GuiAssemblyWorkbench_tests_run
+# cut it off after 581, all passing. 777 by 2026-12-07: 1666 s alone on a
+# Windows box, 134 s under the one test's 1800 s, and it ran out in a column.
+# So three tests, one per part of the module list in name order
+# (assembly-workbench-suite.py's PART_STARTS; every module in exactly one):
+# A..E 473 s alone, TestFlexible* 589 s, TestFreeze.. 569 s -- each part's
+# limit about twice its time alone.
+fc_add_gui_test(GuiAssemblyWorkbenchPart1_tests_run
                 assembly-workbench-suite.py
-                --timeout 1800)
+                --timeout 1200)
+set_property(TEST GuiAssemblyWorkbenchPart1_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_ASSEMBLY_PART=1/3")
+fc_add_gui_test(GuiAssemblyWorkbenchPart2_tests_run
+                assembly-workbench-suite.py
+                --timeout 1200)
+set_property(TEST GuiAssemblyWorkbenchPart2_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_ASSEMBLY_PART=2/3")
+fc_add_gui_test(GuiAssemblyWorkbenchPart3_tests_run
+                assembly-workbench-suite.py
+                --timeout 1200)
+set_property(TEST GuiAssemblyWorkbenchPart3_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_ASSEMBLY_PART=3/3")
 
 # An exploded view played by an Animation in a served document: the clip
 # carries the parts' moves as tracks and the steps' trails as sequences

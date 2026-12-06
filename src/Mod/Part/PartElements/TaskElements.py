@@ -133,6 +133,14 @@ class ElementsTaskPanel:
         self.form = self.makeForm()
         self.refresh()
         Gui.Selection.addObserver(self)
+        self.observing = True
+        # OK and Cancel let the selection go (close), but a dialog can also
+        # go without either: Gui.Control.closeDialog(), which edit() itself
+        # calls when the command runs again with a panel open. The observer
+        # then stayed on a deleted form, and every selection change raised
+        # "already deleted" from updateButtons. It goes with the form now,
+        # however the form goes.
+        self.form.destroyed.connect(self.letGo)
         self.updateButtons()
 
     # ------------------------------------------------------------ the form
@@ -304,8 +312,9 @@ class ElementsTaskPanel:
         label = item.text(0).strip()
         if label and label != element.Label:
             element.Label = label
-        # The label may have been made unique among the siblings
-        QtCore.QTimer.singleShot(0, self.refresh)
+        # The label may have been made unique among the siblings. The form is
+        # the timer's context: a panel closed before it fires is not refreshed
+        QtCore.QTimer.singleShot(0, self.form, self.refresh)
 
     def onListSelection(self):
         elements = self.selectedElements()
@@ -335,8 +344,14 @@ class ElementsTaskPanel:
     def getStandardButtons(self):
         return QtWidgets.QDialogButtonBox.Ok | QtWidgets.QDialogButtonBox.Cancel
 
+    def letGo(self, *_):
+        """Stop observing the selection; once, whichever way the panel goes"""
+        if self.observing:
+            self.observing = False
+            Gui.Selection.removeObserver(self)
+
     def close(self):
-        Gui.Selection.removeObserver(self)
+        self.letGo()
         Gui.Selection.clearPreselection()
 
     def accept(self):

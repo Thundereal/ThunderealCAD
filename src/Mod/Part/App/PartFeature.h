@@ -123,6 +123,8 @@ public:
 
     /// Appearance taken from the assigned material card
     App::MaterialAppearance getMaterialAppearance() const override;
+    /// The card's own answer, the Default preset for a card with no appearance
+    App::MaterialAppearance getCardAppearance() const override;
     /// Assign the appearance half of the material card
     void setMaterialAppearance(const App::MaterialAppearance& material) override;
     App::MaterialRenderProperties getMaterialRenderProperties() const override;

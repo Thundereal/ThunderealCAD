@@ -361,6 +361,11 @@ App::MaterialAppearance GeoFeature::getMaterialAppearance() const
     return App::MaterialAppearance();
 }
 
+App::MaterialAppearance GeoFeature::getCardAppearance() const
+{
+    return getMaterialAppearance();
+}
+
 void GeoFeature::setMaterialAppearance(const App::MaterialAppearance& material)
 {
     (void)material;

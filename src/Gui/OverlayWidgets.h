@@ -332,10 +332,15 @@ protected:
      * clipped inside it rather than painted over the next member. Decided
      * from each member's layout's minimum, read at each decision: the yield
      * does not change it (one switch per crossing), and a content whose
-     * minimum moves is followed. Decided again on the splitter's resize and
-     * on a member's LayoutRequest.
+     * minimum moves is followed. Decided again on the splitter's resize, on
+     * a member's LayoutRequest, and (queueFit) when a member is moved,
+     * resized, shown or hidden: a fold or an unfold by the splitter changes
+     * which members ask for room without resizing the splitter.
      */
     void fitMembers();
+    /// fitMembers() once, at the next turn of the event loop, however many
+    /// members moved in this one
+    void queueFit();
     void yieldMinimum(QDockWidget *dock);
     void restoreMinimum(QDockWidget *dock);
     /// The minimum Qt imposes on a member, read now from its layout, which is
@@ -428,6 +433,7 @@ private:
     std::vector<std::pair<QPointer<QDockWidget>, Yielded>> _yielded;
     Yielded *yielded(QDockWidget *dock);
     bool _fitting = false;
+    bool _fitQueued = false;
     bool _saving = false;
 
     // NOLINTBEGIN

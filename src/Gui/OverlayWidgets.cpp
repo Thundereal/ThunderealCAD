@@ -852,9 +852,18 @@ bool OverlayTabWidget::eventFilter(QObject *o, QEvent *ev)
     // Every change of the splitter's sizes -- a drag, a dock's toggle
     // action, a tab switch, a restored layout -- moves or resizes its docks
     if (ev->type() == QEvent::Move || ev->type() == QEvent::Resize) {
-        if (auto dock = qobject_cast<QDockWidget*>(o))
+        if (auto dock = qobject_cast<QDockWidget*>(o)) {
             foldContent(dock);
+            // a fold or an unfold by the splitter (a drag, setSizes) changes
+            // which members ask for room, and the splitter keeps its size:
+            // unfolded past the room, a member kept its minimum and lay over
+            // its neighbour (g1pro's Windows runs that started yielded)
+            queueFit();
+        }
     }
+    if ((ev->type() == QEvent::Show || ev->type() == QEvent::Hide)
+            && qobject_cast<QDockWidget*>(o))
+        queueFit();
     if (ev->type() == QEvent::Resize && o == splitter)
         fitMembers();
     // a member's content whose minimum changed: the fit is decided again
@@ -980,6 +989,20 @@ void OverlayTabWidget::restoreMinimum(QDockWidget *dock)
     else {
         dock->setMinimumSize(0, 0);
     }
+}
+
+void OverlayTabWidget::queueFit()
+{
+    if (_fitQueued)
+        return;
+    _fitQueued = true;
+    QPointer<OverlayTabWidget> self(this);
+    QTimer::singleShot(0, this, [self]() {
+        if (!self)
+            return;
+        self->_fitQueued = false;
+        self->fitMembers();
+    });
 }
 
 void OverlayTabWidget::fitMembers()

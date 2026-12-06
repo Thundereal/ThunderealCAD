@@ -25,6 +25,7 @@
 // CHROME_LIBS is prepended to its LD_LIBRARY_PATH -- the same three knobs
 // as scripts/request-drive.js.
 const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
+const oneScene = require('./browser-capture');
 
 (async () => {
   const [url, profile, timeoutArg] = process.argv.slice(2);
@@ -41,7 +42,7 @@ const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
     executablePath: process.env.CHROME,
     headless: true,
     userDataDir: profile,
-    args: ['--no-sandbox', '--window-size=1280,1000',
+    args: ['--no-sandbox', oneScene.windowArg({width: 1280, height: 1000}),
            '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     env,
   });

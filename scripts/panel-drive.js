@@ -80,6 +80,7 @@
 // CHROME_LIBS is prepended to its LD_LIBRARY_PATH -- the same three knobs
 // console-drive.js takes, for the same reasons (docs/Testing.md).
 const puppeteer = require(process.env.PUPPETEER_PATH || 'puppeteer-core');
+const oneScene = require('./browser-capture');
 
 /// What the card holds, read from the DOM rather than from the client's
 /// own state: the point of this harness is that the two agree.
@@ -314,7 +315,7 @@ function readDialogs() {
     headless: true,
     // The viewer page wants a WebGL context even though this harness only
     // reads the chrome over it.
-    args: ['--no-sandbox', '--window-size=1280,1000',
+    args: ['--no-sandbox', oneScene.windowArg({width: 1280, height: 1000}),
            '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
     env,
   });

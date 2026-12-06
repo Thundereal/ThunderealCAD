@@ -126,7 +126,7 @@ public:
         funcs["RedirectPythonOutput"] = &ReportViewParamsP::updateRedirectPythonOutput;
         RedirectPythonErrors = this->handle->GetBool("RedirectPythonErrors", true);
         funcs["RedirectPythonErrors"] = &ReportViewParamsP::updateRedirectPythonErrors;
-        MaxLines = this->handle->GetInt("MaxLines", 10000);
+        MaxLines = this->handle->GetInt("MaxLines", 3000);
         funcs["MaxLines"] = &ReportViewParamsP::updateMaxLines;
         checkShowReportViewOnWarning = this->handle->GetBool("checkShowReportViewOnWarning", true);
         funcs["checkShowReportViewOnWarning"] = &ReportViewParamsP::updatecheckShowReportViewOnWarning;
@@ -217,7 +217,7 @@ public:
     }
     // Auto generated code (Tools/params_utils.py:314)
     static void updateMaxLines(ReportViewParamsP *self) {
-        self->MaxLines = self->handle->GetInt("MaxLines", 10000);
+        self->MaxLines = self->handle->GetInt("MaxLines", 3000);
     }
     // Auto generated code (Tools/params_utils.py:314)
     static void updatecheckShowReportViewOnWarning(ReportViewParamsP *self) {
@@ -324,7 +324,7 @@ static const App::ParamRegistry::Registrar _ReportViewParamsRegistrar({
         .setTitle("Redirect Python errors")
         .setDoc("Show Python's error output (sys.stderr) in the report view. Also\n"
 "decides where the errors of a macro go."),
-    App::ParamInfo("Gui", "ReportViewParams", "User parameter:BaseApp/Preferences/OutputWindow", "MaxLines", "MaxLines", App::ParamInfo::Int, 10000)
+    App::ParamInfo("Gui", "ReportViewParams", "User parameter:BaseApp/Preferences/OutputWindow", "MaxLines", "MaxLines", App::ParamInfo::Int, 3000)
         .setTitle("Maximum lines")
         .setDoc("Largest number of lines the report view keeps; older lines are\n"
 "dropped. 0 means no limit. Also in the view's context menu."),
@@ -746,7 +746,7 @@ const long & ReportViewParams::getMaxLines() {
 
 // Auto generated code (Tools/params_utils.py:413)
 const long & ReportViewParams::defaultMaxLines() {
-    const static long def = 10000;
+    const static long def = 3000;
     return def;
 }
 

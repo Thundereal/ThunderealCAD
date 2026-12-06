@@ -173,7 +173,7 @@ def run():
             output.RemInt("MaxLines")
             settle(0.4)
             check("the report view takes a line limit, and its default when the key is removed",
-                  limited == 500 and report.document().maximumBlockCount() == 10000,
+                  limited == 500 and report.document().maximumBlockCount() == 3000,
                   (limited, report.document().maximumBlockCount()))
     except Exception:
         note("FAIL the test ran | " + traceback.format_exc().replace("\n", " | "))

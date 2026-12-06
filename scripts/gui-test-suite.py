@@ -34,6 +34,12 @@ apply; each test's line after its verdict says what it was given.
 A run already in --out with its verdict is not run again (--again to redo):
 a suite of hours can be stopped and picked up.
 
+A PASS whose log holds Python tracebacks -- an exception in a callback the
+test did not claim, which its own verdict never sees -- is said: "PASS with
+N tracebacks" on its line, and in summary.md and summary.json, by test. A
+WARN, not a failure, for now: it becomes one when the tests that have them
+are fixed or each has a reason.
+
 It exits 0 only when every test has a verdict in every mode and passed or
 skipped in each; a failure, a stale WASM viewer or a missing verdict make it
 1 (the counts are in summary.md either way). It exited 0 whatever the
@@ -379,6 +385,9 @@ def run_one(args, name, script, timeout, mode, desktop, test_env=()):
         json.dump(verdict, f)
 
 
+TRACEBACK = "Traceback (most recent call last)"
+
+
 def load(args, name, mode):
     out = os.path.join(args.out, mode, name)
     try:
@@ -387,7 +396,21 @@ def load(args, name, mode):
     except (OSError, ValueError):
         return None
     verdict["checks"] = read(os.path.join(out, "checks.txt"))
+    # Python tracebacks the run's log has: one header each, counted where it
+    # stands -- gui-test-checks.py keeps every Err: line, repeats included,
+    # but a header can follow a second "Err: " or close a line a warning
+    # without its newline began ("...ShapeMaterialErr: Traceback")
+    verdict["tracebacks"] = sum(c.count(TRACEBACK) for c in verdict["checks"]
+                                if c.startswith("log | "))
     return verdict
+
+
+def said(v):
+    """A verdict as the run's line and summary.md say it"""
+    if v and v["passed"]:
+        n = v.get("tracebacks", 0)
+        return "PASS with %d traceback%s" % (n, "" if n == 1 else "s") if n else "PASS"
+    return "SKIP" if v and v.get("skipped") else "FAIL"
 
 
 CFG_FINDING = "end | user.cfg "
@@ -441,6 +464,8 @@ def summarise(args, tests, modes):
             row[m] = v[m]["passed"] or v[m].get("skipped", False)
             row[m + "_skipped"] = v[m].get("skipped", False)
             row[m + "_stale"] = v[m].get("stale_viewer", False)
+            # a pass whose log has Python tracebacks: a WARN, not a failure
+            row[m + "_tracebacks"] = v[m].get("tracebacks", 0) if v[m]["passed"] else 0
         if "clone" in modes and "normal" in modes:
             base = set(v["normal"]["checks"])
             # a key the clone run wrote and the normal run wrote too (added on the
@@ -467,6 +492,15 @@ def summarise(args, tests, modes):
     skipped = count(lambda r: any(r[m + "_skipped"] for m in modes))
     lines.append("%d skipped in some mode (SKIP and nothing else; each says why in its "
                  "result.txt): %s" % (len(skipped), ", ".join(r["name"] for r in skipped) or "none"))
+    warned = count(lambda r: any(r[m + "_tracebacks"] for m in modes))
+    lines.append("%d passed with Python tracebacks in some mode (a WARN, not a failure: "
+                 "an exception the test did not claim; checks.txt lists them, FreeCAD.log "
+                 "has them): %s" % (len(warned), ", ".join(
+                     "%s (%s)" % (r["name"], ", ".join(
+                         "%d %s" % (r[m + "_tracebacks"], m) if len(modes) > 1
+                         else str(r[m + "_tracebacks"])
+                         for m in modes if r[m + "_tracebacks"]))
+                     for r in warned) or "none"))
     stale = count(lambda r: any(r[m + "_stale"] for m in modes))
     lines.append("%d failed for a stale WASM viewer in some mode (rebuild build/wasm; not a "
                  "defect of theirs): %s" % (len(stale), ", ".join(r["name"] for r in stale)
@@ -512,8 +546,9 @@ def summarise(args, tests, modes):
         # a skip is neither a pass nor a failure (docs/Testing.md, "A GUI
         # test's skip"): counted apart, so one SKIP is not "1 pass"
         for m in modes:
-            lines.append("%s: %d pass, %d skip, %d fail" % (
+            lines.append("%s: %d pass (%d of them with tracebacks), %d skip, %d fail" % (
                 m, len(count(lambda r: r[m] and not r[m + "_skipped"])),
+                len(count(lambda r: r[m + "_tracebacks"])),
                 len(count(lambda r: r[m + "_skipped"])), len(count(lambda r: not r[m]))))
     with open(os.path.join(args.out, "summary.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
@@ -606,9 +641,7 @@ def main():
                     done[0] += 1
                     v = load(args, name, mode)
                     print("%4d/%d %-6s %-60s %s" % (
-                        done[0], len(work), mode, name,
-                        "PASS" if v and v["passed"] else
-                        "SKIP" if v and v.get("skipped") else "FAIL"), flush=True)
+                        done[0], len(work), mode, name, said(v)), flush=True)
                     if v and v.get("env"):
                         print("          with its registered environment: %s"
                               % " ".join(v["env"]), flush=True)

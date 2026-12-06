@@ -549,6 +549,71 @@ def after_narrow():
         note("INFO no picture: %r" % e)
 
 
+def fold_unfold_yielded(name, how):
+    """Members that do not fit, yielded; the one with the largest minimum
+    folded by the splitter (the rest then fit: the yield ends) and unfolded
+    again (they do not: they must yield again). g1pro's Windows runs that
+    started yielded: the unfold brought the need back over the room with
+    nothing to decide again, and the Transaction log, its own minimum back,
+    lay 68-80 px over the Animation panel"""
+    sp = overlay_splitter(name)
+    need, room, fits = fit_state(name)
+    if fits:
+        note("SKIP %s, a member folded and unfolded while yielded: %s holds its members here "
+             "(%d of %d)" % (how, name, need, room))
+        return
+    across = sp.orientation() == QtCore.Qt.Horizontal
+    before = sp.sizes()
+    shown = [i for i, size in enumerate(before) if size > 0 and sp.widget(i).isVisible()]
+    i = max(shown, key=lambda k: own_minimum(sp.widget(k))[0 if across else 1])
+    member = sp.widget(i).objectName()
+    sizes = list(before)
+    j = shown[(shown.index(i) + 1) % len(shown)]
+    sizes[j] += sizes[i]
+    sizes[i] = 0
+    sp.setSizes(sizes)
+    ok, took = wait_settled()
+    need2, room2, fits2 = fit_state(name)
+    note("INFO %s, %s folded by the splitter: need %d of room %d, %s" % (
+        how, member, need2, room2, describe(name)))
+    check_fit("%s, %s folded by the splitter" % (how, member), name)
+    sp.setSizes(before)
+    ok, took = wait_settled()
+    need3, room3, fits3 = fit_state(name)
+    note("INFO %s, %s unfolded by the splitter: need %d of room %d, %s" % (
+        how, member, need3, room3, describe(name)))
+    check("%s, %s unfolded by the splitter: no two shown docks' contents overlap"
+          % (how, member), overlaps() == [], overlaps())
+    check_fit("%s, %s unfolded by the splitter" % (how, member), name)
+
+
+def fold_unfold_bottom():
+    fold_unfold_yielded("OverlayBottom", "a narrow window")
+
+
+def fold_unfold_left():
+    """The left overlay at a height where folding its largest member makes the
+    rest fit and unfolding it does not (the short window leaves 73 px, under
+    what even two of its members need)"""
+    sp = overlay_splitter("OverlayLeft")
+    resize_window(START["window"][0], 700)
+    wait_settled()
+    need, room, fits = fit_state("OverlayLeft")
+    big = max(own_minimum(sp.widget(k))[1] for k in range(sp.count()) if sp.widget(k).isVisible())
+    target = need - big // 2
+    for _ in range(3):
+        need, room, fits = fit_state("OverlayLeft")
+        if abs(room - target) <= 2:
+            break
+        resize_window(START["window"][0], mw().height() + (target - room))
+        wait_settled()
+    note("INFO the left overlay at need %d of room %d (the largest member's minimum %d)"
+         % (need, room, big))
+    fold_unfold_yielded("OverlayLeft", "a window %d px high" % mw().height())
+    resize_window(*START["window"])
+    wait_settled()
+
+
 def yielding():
     return dock().minimumWidth() <= 1
 
@@ -727,7 +792,7 @@ def advance():
 STEPS[:] = [start, at_start, close_by_action, after_close_by_action, reopen_by_action,
             after_reopen_by_action, by_panels, after_close_by_panels, by_panels,
             after_reopen_by_panels, fold_by_splitter, after_fold_by_splitter, unfold_by_splitter,
-            after_unfold_by_splitter, narrow, after_narrow, across_the_threshold, moving_minimum,
+            after_unfold_by_splitter, narrow, after_narrow, fold_unfold_bottom, across_the_threshold, moving_minimum,
             widen,
-            after_widen, short, after_short, not_overlaid, control, after_control]
+            after_widen, short, after_short, fold_unfold_left, not_overlaid, control, after_control]
 QtCore.QTimer.singleShot(3000, advance)

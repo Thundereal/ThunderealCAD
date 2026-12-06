@@ -5869,3 +5869,49 @@ Tests: `TestDownload.test_script_with_a_tool_already_here` (the install
 command names `openfoam=2606=*_100`, with mamba and with conda) and
 `test_folder_is_the_workbench_own` (the text names v2606 and the two
 sizes). Before: 10 of 12 in TestDownload; after: 12 of 12.
+
+### 14.63 ESI's Windows build without Microsoft MPI: the stand-in copied on the user's word (2026-12-06)
+
+Sec 14.59 left it to the user whether the workbench should copy ESI's
+stand-in library itself; the user ruled it should ("add the button"). So
+for this one file, on the user's press, the workbench now changes a file
+inside ESI's install; nothing else there is touched, and never without
+the press.
+
+- **When it is offered.** The Download OpenFOAM dialog on Windows, when
+  the search's reason is the Microsoft MPI refusal and the stand-in is
+  there: at once when the dialog opens (an install made before), or when
+  the dialog looks again after the installer. The reason is shown whole,
+  with a button **Use OpenFOAM on One Processor...**. The folder comes
+  from the reason itself (`FluidOpenFoam.standInFolder()`: the text after
+  "copy libPstream.dll-dummy over libPstream.dll in ", to the end of its
+  sentence; a folder whose name holds ". " is found too, as each sentence
+  end is tried until a folder with the stand-in is).
+- **The question first.** "OpenFOAM's programs in <folder> cannot start:
+  they are built for Microsoft MPI, which is not installed on this
+  computer. ... This copies libPstream.dll-dummy over libPstream.dll in
+  that folder. OpenFOAM's own libPstream.dll stays beside it as
+  libPstream.dll-msmpi. Studies then run on one processor. To undo it,
+  copy libPstream.dll-msmpi over libPstream.dll in that folder, or install
+  Microsoft MPI and do the same." No is the default; No changes nothing.
+- **The copy** (`FluidOpenFoam.useStandIn()`): libPstream.dll is first
+  kept as libPstream.dll-msmpi when no such file is there -- ESI ships
+  one, identical to the library as installed (sec 14.59), and an
+  existing one is never overwritten, so a second press does not replace
+  ESI's copy with the stand-in -- then the stand-in is copied over
+  libPstream.dll. A folder that cannot be written (an install under
+  Program Files without administrator rights) changes nothing and says
+  so, with the way to do it by hand. Then the dialog looks again; the
+  backend's check passes the stand-in (sec 14.59) and the install is
+  found.
+
+Tests (files only, no solver; Linux):
+`TestDownload.test_stand_in_copied_on_the_users_word` -- the folder from
+the check's reason and from the search's (in a folder named with ". "),
+the question's words, the copy with ESI's library kept, the check passing
+after, a second press keeping ESI's copy, ESI's own -msmpi kept as it is,
+no stand-in and a read-only folder each changing nothing. Before: 12 of
+13 in TestDownload; after: 13 of 13. The dialog itself was driven once
+headless on Linux with Windows mocked (button at open, the question
+asked first, No changing nothing, Yes copying, no button without the
+refusal); on Windows it is for the Windows leg.

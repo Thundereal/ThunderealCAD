@@ -90,6 +90,68 @@ def lookedText(reason):
     ).format(reason or translate("Fluid", "OpenFOAM was not found."))
 
 
+STAND_IN_SAID = "copy libPstream.dll-dummy over libPstream.dll in "
+
+
+def standInFolder(reason):
+    """The bin folder of an ESI build refused for want of Microsoft MPI, as
+    the backend's reason names it (sec 14.59), when its stand-in library is
+    there to copy; empty otherwise."""
+    at = reason.find(STAND_IN_SAID)
+    if at < 0:
+        return ""
+    # the folder runs to the end of its sentence -- a full stop and a space,
+    # a full stop at the end, or the end -- and a folder's own name may hold
+    # either, so each end is tried and the first folder with the stand-in wins
+    rest = reason[at + len(STAND_IN_SAID) :]
+    ends = [k for k in range(len(rest)) if rest[k] == "." and rest[k + 1 : k + 2] in ("", " ")]
+    for end in ends + [len(rest)]:
+        folder = rest[:end]
+        if os.path.isfile(os.path.join(folder, "libPstream.dll-dummy")):
+            return folder
+    return ""
+
+
+def standInQuestion(folder):
+    """What the user is asked before the stand-in is copied (sec 14.63)."""
+    return translate(
+        "Fluid",
+        "OpenFOAM's programs in\n{}\ncannot start: they are built for Microsoft MPI, "
+        "which is not installed on this computer.\n\n"
+        "OpenFOAM ships a stand-in library for runs on one processor beside them. "
+        "This copies libPstream.dll-dummy over libPstream.dll in that folder. "
+        "OpenFOAM's own libPstream.dll stays beside it as libPstream.dll-msmpi. "
+        "Studies then run on one processor.\n\n"
+        "To undo it, copy libPstream.dll-msmpi over libPstream.dll in that folder, "
+        "or install Microsoft MPI and do the same.\n\n"
+        "Copy the stand-in now?",
+    ).format(folder)
+
+
+def useStandIn(folder):
+    """Copies the stand-in library over libPstream.dll in folder, keeping
+    the library there first as libPstream.dll-msmpi when there is no such
+    file yet; an existing one is never overwritten. Empty when done, else
+    why nothing changed."""
+    lib = os.path.join(folder, "libPstream.dll")
+    dummy = lib + "-dummy"
+    kept = lib + "-msmpi"
+    if not os.path.isfile(dummy):
+        return translate("Fluid", "There is no libPstream.dll-dummy in {}.").format(folder)
+    try:
+        if not os.path.exists(kept):
+            shutil.copy2(lib, kept)
+        shutil.copyfile(dummy, lib)
+    except OSError as e:
+        return translate(
+            "Fluid",
+            "Nothing was copied: {} cannot be written here ({}). Copy libPstream.dll-dummy "
+            "over libPstream.dll in that folder by hand, as an administrator if it "
+            "asks.",
+        ).format(folder, e.strerror or e)
+    return ""
+
+
 def checkInstaller(path):
     """Empty when the file at path is the installer our source names, by size
     and sha256; else why not. A file that is not it is removed."""

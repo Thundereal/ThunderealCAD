@@ -75,6 +75,73 @@ class TestDownload(unittest.TestCase):
         self.assertIn("Looked in: C:/y", other)
         self.assertIn("Start the Installer Again", FluidOpenFoam.lookedText(""))
 
+    def test_stand_in_copied_on_the_users_word(self):
+        """Refused for want of Microsoft MPI, ESI's build can be put to runs
+        on one processor by the stand-in library it ships: the folder is read
+        from the reason, the question names what changes and how to undo it,
+        ESI's own library is kept beside it, and the check passes after
+        (sec 14.63). Files only: nothing is run."""
+        import FluidApp
+        from FluidTests.TestStudy import TestBackends
+
+        folder = tempfile.mkdtemp(prefix="of. v2606 ")
+        self.addCleanup(shutil.rmtree, folder, True)
+        foam = os.path.join(folder, "foam")
+        bin = TestBackends.builtForMsMpi(foam)
+        lib = os.path.join(bin, "libPstream.dll")
+        kept = lib + "-msmpi"
+        with open(lib, "rb") as f:
+            shipped = f.read()
+        why = FluidApp.checkOpenFoam(foam)
+        # the folder is in the reason, as the check and the search give it
+        self.assertEqual(FluidOpenFoam.standInFolder(why), bin)
+        searched = "The OpenFOAM at %s is not used: %s. Looked in: %s (not used)." % (
+            foam,
+            why,
+            foam,
+        )
+        self.assertEqual(FluidOpenFoam.standInFolder(searched), bin)
+        self.assertEqual(FluidOpenFoam.standInFolder("OpenFOAM was not found."), "")
+        # the question before anything changes
+        question = FluidOpenFoam.standInQuestion(bin)
+        for said in (bin, "libPstream.dll-dummy", "libPstream.dll-msmpi", "one processor"):
+            self.assertIn(said, question)
+        self.assertIn("To undo it, copy libPstream.dll-msmpi over libPstream.dll", question)
+        # the copy: ESI's library kept beside it, the stand-in in its place
+        self.assertEqual(FluidOpenFoam.useStandIn(bin), "")
+        with open(lib, "rb") as f, open(lib + "-dummy", "rb") as g:
+            self.assertEqual(f.read(), g.read())
+        with open(kept, "rb") as f:
+            self.assertEqual(f.read(), shipped)
+        self.assertNotIn("Microsoft MPI", FluidApp.checkOpenFoam(foam))
+        # pressed again: ESI's kept copy is not overwritten with the stand-in
+        self.assertEqual(FluidOpenFoam.useStandIn(bin), "")
+        with open(kept, "rb") as f:
+            self.assertEqual(f.read(), shipped)
+        # ESI's own layout, with its copy already there: kept as it is
+        other = TestBackends.builtForMsMpi(os.path.join(folder, "esi"))
+        with open(os.path.join(other, "libPstream.dll-msmpi"), "wb") as f:
+            f.write(b"ESI")
+        self.assertEqual(FluidOpenFoam.useStandIn(other), "")
+        with open(os.path.join(other, "libPstream.dll-msmpi"), "rb") as f:
+            self.assertEqual(f.read(), b"ESI")
+        # no stand-in there: nothing changes, and it says why
+        bare = TestBackends.builtForMsMpi(os.path.join(folder, "bare"))
+        os.remove(os.path.join(bare, "libPstream.dll-dummy"))
+        failed = FluidOpenFoam.useStandIn(bare)
+        self.assertIn("libPstream.dll-dummy", failed)
+        self.assertFalse(os.path.exists(os.path.join(bare, "libPstream.dll-msmpi")))
+        # a folder this user cannot write: nothing changes, and it says so
+        if os.name != "nt" and os.geteuid() != 0:
+            locked = TestBackends.builtForMsMpi(os.path.join(folder, "locked"))
+            os.chmod(locked, 0o555)
+            try:
+                failed = FluidOpenFoam.useStandIn(locked)
+            finally:
+                os.chmod(locked, 0o755)
+            self.assertIn(locked, failed)
+            self.assertFalse(os.path.exists(os.path.join(locked, "libPstream.dll-msmpi")))
+
     def test_installer_hosts(self):
         """The download follows redirects to ESI's site and SourceForge's
         mirrors only, and over https only."""

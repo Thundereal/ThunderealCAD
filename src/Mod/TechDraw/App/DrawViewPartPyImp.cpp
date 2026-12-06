@@ -847,9 +847,9 @@ PyObject* DrawViewPartPy::formatGeometricEdge(PyObject *args)
     }
     else {
         TechDraw::LineFormat fmt(style, weight, color, visible);
-        TechDraw::GeomFormat* newGF = new TechDraw::GeomFormat(idx, fmt);
-//                    int idx =
-        dvp->addGeomFormat(newGF);
+        // addGeomFormat() keeps its own; this one is not kept (it leaked)
+        TechDraw::GeomFormat newGF(idx, fmt);
+        dvp->addGeomFormat(&newGF);
     }
 
     Py_Return;

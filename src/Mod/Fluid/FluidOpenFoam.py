@@ -275,11 +275,22 @@ def supported():
         )
     if platform.system() != "Linux":
         return False, translate("Fluid", "The OpenFOAM download is for Linux and Windows.")
-    if platform.machine() not in ("x86_64", "AMD64"):
+    if not condaSubdir():
         return False, translate(
-            "Fluid", "conda-forge has OpenFOAM for 64 bit Intel and AMD processors only."
+            "Fluid", "The OpenFOAM download is for 64 bit Intel, AMD and ARM processors only."
         )
     return True, ""
+
+
+def condaSubdir():
+    """The conda platform of this Linux machine our build is made for:
+    linux-64 or linux-aarch64 (sec 14.64); empty for any other."""
+    machine = platform.machine()
+    if machine in ("x86_64", "AMD64"):
+        return "linux-64"
+    if machine in ("aarch64", "arm64"):
+        return "linux-aarch64"
+    return ""
 
 
 def condaTool():
@@ -309,7 +320,7 @@ def installScript(folder=None, tool=None):
     lines = ["set -e"]
     if tool is None:
         tools = toolsFolder()
-        url = MICROMAMBA.format("linux-64")
+        url = MICROMAMBA.format(condaSubdir() or "linux-64")
         tool = os.path.join(tools, "micromamba")
         lines += [
             "mkdir -p '%s'" % tools,
@@ -382,16 +393,21 @@ def explanation():
             file=installerFile(),
             version=WINDOWS_VERSION,
         )
+    # what it takes, as measured: on x86_64 the install itself; on ARM what
+    # the channel's solve fetches (sec 14.64)
+    if condaSubdir() == "linux-aarch64":
+        size = translate("Fluid", "about 310 MB to fetch")
+    else:
+        size = translate("Fluid", "about 260 MB to fetch and 1.1 GB on disk")
     return translate(
         "Fluid",
         "OpenFOAM is the solver this study runs on. It is free software under the GNU "
         "General Public License, made by OpenCFD and others, and is not part of this "
         "program: it runs as programs of its own.\n\n"
         "The download takes OpenFOAM v2606, built by us from conda-forge's recipe "
-        "with its viscous flow put right, about 260 MB to fetch and 1.1 GB on disk, "
-        "into\n{}\n"
+        "with its viscous flow put right, {size}, into\n{folder}\n"
         "and nothing outside that folder is changed. Deleting the folder removes it.\n\n"
         "It is installed by a conda, mamba or micromamba found on this machine; when "
         "there is none, micromamba is fetched first from its project's releases on "
-        "GitHub, checked against the sum published there, and kept in\n{}",
-    ).format(downloadFolder(), toolsFolder())
+        "GitHub, checked against the sum published there, and kept in\n{tools}",
+    ).format(size=size, folder=downloadFolder(), tools=toolsFolder())

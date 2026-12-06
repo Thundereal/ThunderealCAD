@@ -161,6 +161,8 @@ class AttachmentEditorTaskPanel(FrozenClass):
         self.auto_next = False #if true, references being selected are appended ('Selecting' state is automatically advanced to next button)
 
         self.tv = None #TempoVis class instance
+        self.observing = False #True while the dialog observes the selection
+        self.transaction = None #(name, id) of the dialog's own open transaction, from App.getActiveTransaction
 
         self.create_transaction = True # if false, dialog doesn't mess with transactions.
         self.callback_OK        = None
@@ -272,7 +274,7 @@ class AttachmentEditorTaskPanel(FrozenClass):
         QtCore.QObject.connect(self.form.listOfModes, QtCore.SIGNAL('itemSelectionChanged()'), self.modeSelected)
 
         if self.create_transaction:
-            self.obj.Document.openTransaction(translate('AttachmentEditor',"Edit attachment of {}",None).format(self.obj.Name))
+            self.openTransaction()
 
 
         self.readParameters()
@@ -295,6 +297,16 @@ class AttachmentEditorTaskPanel(FrozenClass):
             self.auto_next = False
 
         Gui.Selection.addObserver(self)
+        self.observing = True
+        # OK and Cancel give back what the dialog holds (cleanUp), but a dialog
+        # also goes without either: Gui.Control.closeDialog() from a macro, or
+        # a command that replaces the open dialog. The closed editor then stayed
+        # a selection observer, raising on its deleted widgets at every pick,
+        # and left its TempoVis (the object at 70% transparency, its dependents
+        # hidden) and its transaction open. closed() gives all three back as
+        # the dialog is removed; the form's destroyed() is the fallback, for a
+        # task view that does not call closed().
+        self.form.destroyed.connect(self.letGo)
 
         self.updatePreview()
         self.updateRefButtons()
@@ -319,7 +331,7 @@ class AttachmentEditorTaskPanel(FrozenClass):
                 self.writeParameters()
             if self.create_transaction:
                 self.obj.Document.commitTransaction()
-                self.obj.Document.openTransaction(translate('AttachmentEditor',"Edit attachment of {}",None).format(self.obj.Name))
+                self.openTransaction()
             self.updatePreview()
             if self.callback_Apply:
                 self.callback_Apply()
@@ -329,6 +341,7 @@ class AttachmentEditorTaskPanel(FrozenClass):
             self.writeParameters()
         if self.create_transaction:
             self.obj.Document.commitTransaction()
+            self.transaction = None
         self.cleanUp()
         Gui.Control.closeDialog()
         if self.callback_OK:
@@ -337,6 +350,7 @@ class AttachmentEditorTaskPanel(FrozenClass):
     def reject(self):
         if self.create_transaction:
             self.obj.Document.abortTransaction()
+            self.transaction = None
         self.cleanUp()
         Gui.Control.closeDialog()
         if self.callback_Cancel:
@@ -610,9 +624,43 @@ class AttachmentEditorTaskPanel(FrozenClass):
             self.form.groupBox_AttachmentOffset.setTitle(translate('AttachmentEditor',"Attachment Offset (inactive - not attached):",None))
             self.form.groupBox_AttachmentOffset.setEnabled(False)
 
+    def letGo(self, *_args):
+        '''What the open dialog holds, given back once, whichever way it closes:
+        the selection observer and the TempoVis.'''
+        if self.observing:
+            self.observing = False
+            Gui.Selection.removeObserver(self)
+        if self.tv:
+            tv, self.tv = self.tv, None
+            try:
+                tv.restore()
+            except Exception as err:
+                App.Console.PrintWarning("Attachment editor: the visibility it changed "
+                                         "was not restored: {}\n".format(err))
+
+    def openTransaction(self):
+        doc = self.obj.Document
+        doc.openTransaction(translate('AttachmentEditor',"Edit attachment of {}",None).format(self.obj.Name))
+        self.transaction = App.getActiveTransaction(doc)
+
+    def closed(self):
+        '''Called by the task view as the dialog is removed, however that came:
+        OK and Cancel, Gui.Control.closeDialog(), a dialog replacing this one.
+        Its own transaction, if still open, is aborted as Cancel aborts it --
+        only its own: one a replacing dialog opened is left alone -- and then
+        what the dialog holds is given back.'''
+        if self.transaction is not None:
+            own, self.transaction = self.transaction, None
+            try:
+                doc = self.obj.Document
+                if App.getActiveTransaction(doc) == own:
+                    doc.abortTransaction()
+            except Exception as err:
+                App.Console.PrintWarning("Attachment editor: its transaction was not "
+                                         "closed: {}\n".format(err))
+        self.letGo()
+
     def cleanUp(self):
         '''stuff that needs to be done when dialog is closed.'''
-        Gui.Selection.removeObserver(self)
-        if self.tv:
-            self.tv.restore()
+        self.letGo()
 

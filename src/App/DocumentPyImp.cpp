@@ -421,13 +421,14 @@ PyObject*  DocumentPy::addObject(PyObject *args, PyObject *kwd)
                 }
             }
 
-            // if a document class is set we also need a view provider defined which must be
-            // something different to None
+            // A document class is set: set the view proxy too, which runs the
+            // view provider's deferred attach. With no view class given it is
+            // set to None, which attaches it all the same; it was set to the
+            // integer 1, which stayed, and code taking a set Proxy for the
+            // proxy object called methods on it.
             Py::Object pyvp;
             if (view)
                 pyvp = Py::Object(view);
-            if (pyvp.isNone())
-                pyvp = Py::Int(1);
             // 'pyvp' is the python class with the implementation for ViewProvider
             if (pyvp.hasAttr("__vobject__")) {
                 pyvp.setAttr("__vobject__", pyftr.getAttr("ViewObject"));

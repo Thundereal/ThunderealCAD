@@ -193,12 +193,58 @@ class TheSites(unittest.TestCase):
         finally:
             tasks.settings, tasks._inputFileName = saved
 
+    def testDwg(self):
+        try:
+            import importDWG
+        except ImportError as e:
+            self.skipTest("no Draft: %s" % e)
+
+        class Params:
+            conv = 1
+
+            @classmethod
+            def get_param(cls, name, *args, **kwargs):
+                return cls.conv
+
+        saved = (
+            importDWG.params,
+            importDWG.FCC,
+            importDWG.get_libredwg_converter,
+            importDWG.get_qcad_converter,
+        )
+        importDWG.params = Params
+        importDWG.FCC = _Quiet()
+        importDWG.get_libredwg_converter = lambda typ: "C:/LibreDWG/" + typ + ".exe"
+        importDWG.get_qcad_converter = lambda: "C:/QCAD/dwg2dwg.bat"
+        # the conversion's folders made under one of the test's own
+        mkdtemp = tempfile.mkdtemp
+        base = tempfile.TemporaryDirectory()
+        tempfile.mkdtemp = lambda *args, **kwargs: mkdtemp(dir=base.name)
+        try:
+            for conv, name in ((1, "LibreDWG"), (3, "QCAD")):
+                Params.conv = conv
+                self.check(name + ", DWG to DXF", lambda: importDWG.convertToDxf("C:/in/a.dwg"))
+                self.check(
+                    name + ", DXF to DWG",
+                    lambda: importDWG.convertToDwg("C:/in/a.dxf", "C:/out/a.dwg"),
+                )
+        finally:
+            tempfile.mkdtemp = mkdtemp
+            base.cleanup()
+            (
+                importDWG.params,
+                importDWG.FCC,
+                importDWG.get_libredwg_converter,
+                importDWG.get_qcad_converter,
+            ) = saved
+
 
 # The files whose program starts go through the helper, as the repository
 # names them; "tests/gui" stands for every script there.
 CONVERTED = [
     "src/Ext/freecad/videoexport.py",
     "src/Mod/Fem/femsolver/mystran/tasks.py",
+    "src/Mod/Draft/importDWG.py",
 ]
 
 DIRECT = {

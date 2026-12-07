@@ -274,7 +274,7 @@ def convertToDxf(dwgfilename):
         The new file produced.
     """
     import os
-    import subprocess
+    from freecad import hiddenprocess
     import tempfile
 
     dwgfilename = dwgfilename.replace("\\", "/")
@@ -297,7 +297,7 @@ or try saving to a lower DWG version.""",
             result = outdir + "/" + os.path.splitext(basename)[0] + ".dxf"
             cmdline = [libredwg, dwgfilename, "-o", result]
             FCC.PrintMessage(translate("draft", "Converting:") + " " + str(cmdline) + "\n")
-            proc = subprocess.Popen(cmdline)
+            proc = hiddenprocess.Popen(cmdline)
             proc.communicate()
             if os.path.exists(result):
                 FCC.PrintMessage(translate("draft", "Conversion successful") + "\n")
@@ -315,7 +315,7 @@ or try saving to a lower DWG version.""",
             basename = os.path.basename(dwgfilename)
             cmdline = [oda, indir, outdir, "ACAD2000", "DXF", "0", "1", basename]
             FCC.PrintMessage(translate("draft", "Converting:") + " " + str(cmdline) + "\n")
-            proc = subprocess.Popen(cmdline)
+            proc = hiddenprocess.Popen(cmdline)
             proc.communicate()
             result = outdir + "/" + os.path.splitext(basename)[0] + ".dxf"
             if os.path.exists(result):
@@ -334,7 +334,8 @@ or try saving to a lower DWG version.""",
             result = outdir + "/" + os.path.splitext(basename)[0] + ".dxf"
             cmdline = [qcad, "-f", "-o", result, dwgfilename]
             FCC.PrintMessage(translate("draft", "Converting:") + " " + str(cmdline) + "\n")
-            proc = subprocess.Popen(cmdline, cwd=os.path.dirname(qcad))  # cwd required for Windows
+            # cwd required for Windows
+            proc = hiddenprocess.Popen(cmdline, cwd=os.path.dirname(qcad))
             proc.communicate()
             if os.path.exists(result):
                 FCC.PrintMessage(translate("draft", "Conversion successful") + "\n")
@@ -375,7 +376,7 @@ def convertToDwg(dxffilename, dwgfilename):
         The same `dwgfilename` file path.
     """
     import os
-    import subprocess
+    from freecad import hiddenprocess
 
     dxffilename = dxffilename.replace("\\", "/")
     dwgfilename = dwgfilename.replace("\\", "/")
@@ -386,7 +387,7 @@ def convertToDwg(dxffilename, dwgfilename):
         if libredwg is not None:
             cmdline = [libredwg, dxffilename, "-y", "-o", dwgfilename]
             FCC.PrintMessage(translate("draft", "Converting:") + " " + str(cmdline) + "\n")
-            proc = subprocess.Popen(cmdline)
+            proc = hiddenprocess.Popen(cmdline)
             proc.communicate()
             return dwgfilename
         elif conv != 0:
@@ -400,7 +401,7 @@ def convertToDwg(dxffilename, dwgfilename):
             basename = os.path.basename(dxffilename)
             cmdline = [oda, indir, outdir, "ACAD2000", "DWG", "0", "1", basename]
             FCC.PrintMessage(translate("draft", "Converting:") + " " + str(cmdline) + "\n")
-            proc = subprocess.Popen(cmdline)
+            proc = hiddenprocess.Popen(cmdline)
             proc.communicate()
             return dwgfilename
         elif conv != 0:
@@ -411,7 +412,8 @@ def convertToDwg(dxffilename, dwgfilename):
         if qcad is not None:
             cmdline = [qcad, "-f", "-o", dwgfilename, dxffilename]
             FCC.PrintMessage(translate("draft", "Converting:") + " " + str(cmdline) + "\n")
-            proc = subprocess.Popen(cmdline, cwd=os.path.dirname(qcad))  # cwd required for Windows
+            # cwd required for Windows
+            proc = hiddenprocess.Popen(cmdline, cwd=os.path.dirname(qcad))
             proc.communicate()
             return dwgfilename
         elif conv != 0:

@@ -14,13 +14,23 @@ back as other features' (Pad's first face, a face of a Thickness).
 
 Claims, on a small file written by a headless FreeCADCmd -- two boxes and
 a cut -- opened in the GUI:
-  - the case is met: the open took the file's table, which disagrees with
-    the one the GUI began (Document.cpp logs it; the test turns the log on);
+  - the file's table joins the one the GUI began: the restore reads it
+    ("string table read", the proof the path was watched) and does not find
+    it disagreeing (Document.cpp logs both; the test turns the log on and
+    hears it with a console observer of its own -- it read the run's
+    FreeCAD.log, which scripts/gui-test.sh does not write);
   - each shape's string table is the document's;
   - each face of the cut walks back through its history to an object of
     the document, and every name on the way says where it comes from.
 
-Runs with QT_QPA_PLATFORM=offscreen.
+The case as it was reported -- the file's table disagreeing, taken in
+place of the GUI's -- is no longer reached by a file written now: since
+2026-11-18 a string's id comes from its content
+(docs/StringTableContentIds.md), so the two tables agree by construction
+and StringHasher::merge() joins them. That is the first claim today; the
+kept-apart branch of Document::Restore needs a file saved with counter ids
+and hashed strings, and no tracked .FCStd is one (2026-12-07: 22 have an
+empty table, 22 none).
 """
 import os
 import re
@@ -93,13 +103,24 @@ def make():
     QtCore.QTimer.singleShot(1000, reopen)
 
 
+heard = []       # what the console said while the file was opened
+
+
+def hear(notifier, msg, level):
+    heard.append(msg)
+
+
 def reopen():
     try:
         # the case is the restore taking the file's table: Document.cpp says
         # so in the log, which is made to show it
         FreeCAD.setLogLevel("App", "Log")
-        doc = FreeCAD.openDocument(PATH)
-        FreeCAD.setLogLevel("App", "Warning")
+        FreeCAD.Console.AttachObserver(hear)
+        try:
+            doc = FreeCAD.openDocument(PATH)
+        finally:
+            FreeCAD.Console.DetachObserver(hear)
+            FreeCAD.setLogLevel("App", "Warning")
         QtCore.QTimer.singleShot(3000, lambda: claims(doc.Name))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
@@ -109,11 +130,12 @@ def reopen():
 def claims(name):
     try:
         doc = FreeCAD.getDocument(name)
-        log = os.path.join(OUT, "FreeCAD.log")
-        text = open(log, encoding="utf-8", errors="replace").read() if os.path.exists(log) else ""
-        check("the case: the open took the file's string table, which disagrees with "
-              "the one the GUI began", "string table disagrees with the file's" in text,
-              "FreeCAD.log %s" % ("read" if text else "missing"))
+        read = [m for m in heard if "string table read" in m]
+        apart = [m for m in heard if "string table disagrees with the file's" in m]
+        check("the file's string table was read and joined the one the GUI began: "
+              "it did not disagree", bool(read) and not apart,
+              "%d console line(s) heard during the open, %d of the table read, "
+              "%d of a disagreement" % (len(heard), len(read), len(apart)))
         # a shape with no element map has no table: left out, but the cut's
         # has one, so the claim is never empty
         tables = [(o.Name, o.Shape.Hasher) for o in doc.Objects

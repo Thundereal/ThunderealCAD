@@ -4154,3 +4154,10 @@ fc_add_gui_test(GuiAssemblyPanelsLetGo_tests_run assembly-panels-let-go.py
 # step no longer stays the active one for the next change to go into.
 fc_add_gui_test(GuiPartElementsCancelAborts_tests_run part-elements-cancel-aborts.py
                 --timeout 300)
+
+# A file written headless, opened in the GUI: its string table joins the
+# one the GUI began, each shape's table is the document's, and the cut's
+# faces walk back through their history (docs/Testing.md sec 4 says what
+# of the reported case is no longer reached).
+fc_add_gui_test(GuiShapeStringTableAfterGuiOpen_tests_run
+                shape-string-table-after-gui-open.py --timeout 300)

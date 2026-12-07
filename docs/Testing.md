@@ -2241,12 +2241,19 @@ still, and `techdraw-view-click-through.py` still assumed frames on); and
 `line-pattern-dot.py` runs from the seed it asks for,
 `tests/gui/line-pattern-dot.user.cfg` (2026-12-06) -- and this table is where
 a script left out says why. They add about 16% to the GUI column on dell,
-2131 s run one after another. These 21 stay out:
+2131 s run one after another. `shape-string-table-after-gui-open.py` came in
+on 2026-12-07: it read the run's `FreeCAD.log`, which `scripts/gui-test.sh`
+does not write, and hears the console itself now. That showed its case gone,
+not merely unread: with a string's id taken from its content
+(`docs/StringTableContentIds.md`) a file written now never disagrees with the
+table the GUI began, so the test claims the join, and the kept-apart branch
+of `Document::Restore` is reached by no test -- it needs a file saved with
+counter ids and hashed strings, and no tracked `.FCStd` is one. These 20 stay
+out:
 
 | Script | Why it is not registered |
 |---|---|
 | `overlay-text-ground.py` | Needs a bottom overlay with room for its two panels: under Xvfb's 1280x1024 the report view is a 42 px strip and the text reaches the panel's bottom, so "below its last line" has nothing to read (6 FAIL). A seed of the overlay's stored members and sizes (`MainWindow/DockWindows/OverlayBottom` Widgets, Sizes, Height; tried 2026-12-06) is not enough: the panels are in the overlay from the start, so the test's own setup (every dock overlaid) does not run, and 10 claims fail. It needs its setup changed, not only a seed. |
-| `shape-string-table-after-gui-open.py` | Reads the run's `FreeCAD.log`, which `scripts/gui-test.sh` does not write ("FreeCAD.log missing"). |
 | `overlay-panel-bar-hover-pointer.py` | Wants the real screen and the system pointer (`QCursor.setPos`, its header); under Xvfb it ended on a deleted scroll bar's wrapper. |
 | `techdraw-blender-pan-no-menu.py` | Platform: Windows shows the context menu on the right button's release, which the claims are about; on X11 the menu comes with the press. |
 | `serve-handle-touch-browser.py` | Opens a headful Chrome, which Ubuntu 26.04's AppArmor leaves no sandbox ("No usable sandbox!"); needs an AppArmor profile for Chrome for Testing or `--no-sandbox` in its drive. |

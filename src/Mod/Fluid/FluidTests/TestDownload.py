@@ -7,6 +7,7 @@
 import hashlib
 import os
 import platform
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -268,13 +269,13 @@ class TestDownload(unittest.TestCase):
         self.assertEqual(lines[0], "set -e")
         self.assertNotIn("curl", script)
         self.assertIn(
-            "'/usr/bin/mamba' create -y -p '/data/of' -c realthunder -c conda-forge "
+            "/usr/bin/mamba create -y -p /data/of -c realthunder -c conda-forge "
             "--override-channels --channel-priority flexible 'openfoam=2606=*_100'",
             lines,
         )
         # conda has no such flag, and needs none
         self.assertIn(
-            "'/opt/conda/bin/conda' create -y -p '/data/of' -c realthunder -c conda-forge "
+            "/opt/conda/bin/conda create -y -p /data/of -c realthunder -c conda-forge "
             "--override-channels 'openfoam=2606=*_100'",
             FluidOpenFoam.installScript("/data/of", "/opt/conda/bin/conda").splitlines(),
         )
@@ -294,17 +295,18 @@ class TestDownload(unittest.TestCase):
         cache = os.path.join(tools, "mamba")
         tool = os.path.join(tools, "micromamba")
         home = os.path.join(tools, "home")
-        root = lines.index("export MAMBA_ROOT_PREFIX='%s'" % cache)
+        q = shlex.quote
+        root = lines.index("export MAMBA_ROOT_PREFIX=%s" % q(cache))
         # its package folders and its home too: micromamba otherwise writes
         # ~/.mamba/pkgs and registers the install in ~/.conda/environments.txt
         # (seen on the Jetson, 2026-12-07)
         self.assertLess(
-            lines.index("export CONDA_PKGS_DIRS='%s'" % os.path.join(cache, "pkgs")), root + 3
+            lines.index("export CONDA_PKGS_DIRS=%s" % q(os.path.join(cache, "pkgs"))), root + 3
         )
-        self.assertLess(lines.index("export HOME='%s'" % home), root + 3)
+        self.assertLess(lines.index("export HOME=%s" % q(home)), root + 3)
         install = [k for k, line in enumerate(lines) if " create -y -p " in line][0]
-        clean = lines.index("'%s' clean -a -y" % tool)
-        removed = lines.index("rm -rf '%s' '%s'" % (cache, home))
+        clean = lines.index("%s clean -a -y" % q(tool))
+        removed = lines.index("rm -rf %s %s" % (q(cache), q(home)))
         self.assertLess(root, install)
         self.assertLess(install, clean)
         self.assertLess(clean, removed)
@@ -314,6 +316,24 @@ class TestDownload(unittest.TestCase):
         self.assertIn("its own package cache", text)
         self.assertIn("removed after the install", text)
         self.assertNotIn("nothing outside that folder is changed", text)
+        # a folder whose name holds a quote, a space or a $: every path is
+        # quoted, and the removal takes exactly the two folders, no more
+        odd = os.path.join(os.sep, "home", "o'brien $x", "data")
+        with mock.patch.object(App, "getUserAppDataDir", return_value=odd), mock.patch.object(
+            FluidOpenFoam.platform, "machine", return_value="x86_64"
+        ):
+            oddtools = FluidOpenFoam.toolsFolder()
+            oddlines = FluidOpenFoam.installScript(os.path.join(odd, "Fluid", "openfoam"), None)
+        oddlines = oddlines.splitlines()
+        rm = [shlex.split(line) for line in oddlines if line.startswith("rm ")]
+        self.assertEqual(
+            rm, [["rm", "-rf", os.path.join(oddtools, "mamba"), os.path.join(oddtools, "home")]]
+        )
+        for line in oddlines:
+            # every line parses back as the shell reads it
+            shlex.split(line)
+        create = [shlex.split(line) for line in oddlines if " create -y -p " in line][0]
+        self.assertEqual(create[4], os.path.join(odd, "Fluid", "openfoam"))
         # the folder removed is only ever the workbench's own: with a tools
         # folder that is empty, relative or not the workbench's, no script
         for bad in ("", "tools", os.path.join("relative", "Fluid", "tools"), os.sep, "/tmp"):
@@ -340,8 +360,10 @@ class TestDownload(unittest.TestCase):
                         for line in FluidOpenFoam.installScript("/data/of", None).splitlines()
                         if line.startswith("curl ")
                     ]
-                    self.assertIn("/micromamba-%s' " % subdir, fetch[0] + " ")
-                    self.assertIn("/micromamba-%s.sha256'" % subdir, fetch[1])
+                    self.assertTrue(shlex.split(fetch[0])[-1].endswith("/micromamba-" + subdir))
+                    self.assertTrue(
+                        shlex.split(fetch[1])[-1].endswith("/micromamba-%s.sha256" % subdir)
+                    )
                     # what it takes, as measured for each (sec 14.62, 14.64)
                     text = FluidOpenFoam.explanation()
                     if subdir == "linux-64":
@@ -369,7 +391,7 @@ class TestDownload(unittest.TestCase):
         # fetched, checked against the published sum, and only then run
         self.assertLess(fetch[-1], check[0])
         self.assertLess(check[0], install[0])
-        self.assertTrue(lines[install[0]].startswith("'%s' create" % tool))
+        self.assertEqual(shlex.split(lines[install[0]])[:2], [tool, "create"])
         self.assertIn("micromamba-linux-64", lines[fetch[0]])
         self.assertIn("https://", lines[fetch[0]])
 

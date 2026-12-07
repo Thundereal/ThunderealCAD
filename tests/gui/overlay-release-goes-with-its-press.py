@@ -20,7 +20,9 @@ Claims, the platform's own pointer (offscreen):
   - the border pressed and the pointer moved to that point: the drag shows
     its frames; let go there, the frames are gone;
   - and the cells take the border's new place (the drag was carried out);
-  - split again, the border dragged and its release never sent: the next
+  - split again -- the widest view split, so that a border is added (the
+    narrow cell the first drag left is refused under MinimumCellSize) --
+    the new border dragged and its release never sent: the next
     mouse event that finds the button up ends the drag -- its frames gone,
     the cells as they were, also after a late release (entry 119 by the
     queue's numbering; the user,
@@ -37,6 +39,7 @@ import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 from PySide6 import QtTest
+import shiboken6
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -196,6 +199,14 @@ def pointer_moves(g):
     return False
 
 
+def view_borders():
+    """The visible borders between side-by-side view cells, by their C++
+    address: a wrapper's id() is no name for the widget across two calls"""
+    return {shiboken6.getCppPointer(h)[0]: h for h in mw().findChildren(QtWidgets.QSplitterHandle)
+            if h.isVisible() and h.orientation() == Qt.Horizontal and h.height() > 100
+            and cls(h.splitter()) == "Gui::ViewAreaSplitter"}
+
+
 def frames_shown():
     return [w for w in mw().findChildren(QtWidgets.QWidget)
             if w.objectName() == "ViewAreaDragFrames" and w.isVisible()]
@@ -237,22 +248,35 @@ def lost():
     finds the button up, its frames gone (entry 119, the user's 11:50: "Will
     a split drag handle got notified it lost tracking? That's the place to
     hide the tracking frame so they do not stall")"""
-    try:
-        mw().setActiveWindow(FreeCADGui.ActiveDocument.ActiveView)
-    except Exception:
-        pass
+    # The split splits the active cell. After the first drag that is the
+    # narrow one left of the border (155 px on the Mac mini), which no
+    # split leaves two cells of MinimumCellSize: the command was refused
+    # ("A view of 155 x 401 is not split side by side"), and the border
+    # the first drag left was taken for a new one; it lies in the left
+    # overlay's span, and its drag showed no frames. So the widest view is
+    # made the active one, and only a border the split adds is dragged.
+    views = [v for v in FreeCADGui.ActiveDocument.mdiViewsOfType("Gui::View3DInventor")]
+    widest = max(views, key=lambda v: v.getSize()[0], default=None)
+    if widest is not None:
+        mw().setActiveWindow(widest)
+        settle(300)
+    borders = view_borders()
     FreeCADGui.runCommand("Std_ViewSplitRight")
     settle(1500)
-    handles = [h for h in mw().findChildren(QtWidgets.QSplitterHandle)
-               if h.isVisible() and h.orientation() == Qt.Horizontal and h.height() > 100
-               and cls(h.splitter()) == "Gui::ViewAreaSplitter"]
-    if not check("split again for a second drag", bool(handles)):
+    new = [h for a, h in view_borders().items() if a not in borders]
+    if not check("split again for a second drag: the split adds a border",
+                 len(new) == 1, ("borders before", len(borders), "added", len(new),
+                                 "views", [v.getSize() for v in views])):
         return
-    handle = handles[0]
+    handle = new[0]
     splitter = handle.splitter()
     before = list(splitter.sizes())
     start = handle.mapToGlobal(QtCore.QPoint(handle.width() // 2, handle.height() // 2))
     if not pointer_moves(start):
+        return
+    under = QtWidgets.QApplication.widgetAt(start)
+    if not check("the new border is what lies under its middle", under is handle,
+                 cls(under) if under is not None else None):
         return
     at("move", start)
     settle(150)

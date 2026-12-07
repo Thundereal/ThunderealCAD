@@ -19,6 +19,10 @@ Claims, case by case in one process (CASES, environment: a subset):
                  its display modes, and is visible);
   oldfile     -- the same with Proxy set to 1 (and to 0) before the save, as
                  the old trick and scripts left it: None after the open, attached;
+  addobject   -- Document.addObject with an App proxy and no view class, with
+                 and without the link attachment (Assembly3's assembly is made
+                 so): the view Proxy is None and the view attached, also once
+                 saved and opened again;
   assemblylink-- an assembly with a joint made by JointObject.Joint(joint, 0)
                  and no ViewProviderJoint, linked by an AssemblyLink and
                  recomputed: no joint's view Proxy is an int, and each joint's
@@ -37,7 +41,7 @@ from PySide import QtCore, QtWidgets
 
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
-CASES = os.environ.get("CASES", "reopen,oldfile,assemblylink,fixture").split(",")
+CASES = os.environ.get("CASES", "reopen,oldfile,addobject,assemblylink,fixture").split(",")
 
 
 def note(msg):
@@ -208,6 +212,54 @@ def case_assemblylink():
     pump(0.3)
 
 
+class AppProxy:
+    """an App proxy with no view class of its own"""
+
+    def __init__(self, obj):
+        obj.Proxy = self
+
+    def execute(self, obj):
+        import Part
+
+        obj.Shape = Part.makeBox(1, 1, 1)
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
+def case_addobject():
+    """Document.addObject(type, name, proxy, None, ...) set the view Proxy to 1"""
+    doc = FreeCAD.newDocument("ProxyNotOneAdd")
+    for attach in (False, True):
+        name = "Added%d" % attach
+        proxy = AppProxy.__new__(AppProxy)
+        obj = doc.addObject("Part::FeaturePython", name, proxy, None, attach)
+        doc.recompute()
+        p = obj.ViewObject.Proxy
+        label = "addObject(..., proxy, None, %s) on %s" % (attach, obj.ViewObject.TypeId)
+        check("%s: the view Proxy is None" % label, p is None, "%s %r" % (type(p).__name__, p))
+        m = modes(obj.ViewObject)
+        check("%s: the view is attached (its display modes are there)" % label,
+              "Flat Lines" in m, m)
+    path = os.path.join(OUT, "added.FCStd")
+    doc.saveAs(path)
+    FreeCAD.closeDocument(doc.Name)
+    pump(0.3)
+    doc = reopened(path, False)
+    for attach in (False, True):
+        obj = doc.getObject("Added%d" % attach)
+        p = obj.ViewObject.Proxy
+        check("addObject, reopened: Added%d's view Proxy is None" % attach, p is None,
+              "%s %r" % (type(p).__name__, p))
+        check("addObject, reopened: Added%d's view is attached" % attach,
+              "Flat Lines" in modes(obj.ViewObject), modes(obj.ViewObject))
+    FreeCAD.closeDocument(doc.Name)
+    pump(0.3)
+
+
 def case_fixture():
     """documents saved by older builds with the 1 (and 0) in their views"""
     import re
@@ -266,7 +318,8 @@ def run():
         for name in CASES:
             note("INFO case %s: begins" % name)
             {"reopen": case_reopen, "oldfile": case_oldfile,
-             "assemblylink": case_assemblylink, "fixture": case_fixture}[name]()
+             "addobject": case_addobject, "assemblylink": case_assemblylink,
+             "fixture": case_fixture}[name]()
     except Exception:  # noqa
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

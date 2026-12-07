@@ -49,6 +49,16 @@ px resize counted 46-48 events), so it is no relayout of ours under the
 popup. Recorded as Cocoa's, cause unknown (2026-12-06): a pass there says
 how often it happened instead of hiding it. Linux and Windows take the
 first press.
+
+The pointer is the test's to place. Each pick moves it onto the entry
+(QTest.mouseMove moves the real pointer where QCursor.setPos does, as on
+the Mac mini), so a popup opened again at the same place opened under a
+pointer already resting on its entry; on the Mac that second popup then
+took none of its three presses, while one opened with the pointer
+elsewhere took the first (2026-12-08: from (186, 397) 4 of 4 runs failed,
+from a pointer moved off the menu before each popup 4 of 4 passed). So
+before each popup the pointer is put off the menu, at the window's upper
+right, and the pick moves it onto the entry as a hand would.
 """
 import os
 import time
@@ -77,6 +87,17 @@ def press_taken(menu, presses):
     module function: a forced copy of the test drops a press here, to run
     the retry where the window system takes every press)"""
     return menu.activeAction()
+
+
+def off_the_menu():
+    """The pointer put off where the Panels menu opens (at the window's
+    (200, 200)), so the pick moves it onto the entry; where it went is said"""
+    w = mw()
+    spot = w.mapToGlobal(QtCore.QPoint(w.width() * 7 // 8, w.height() // 4))
+    QtGui.QCursor.setPos(spot)
+    settle(100)
+    now = QtGui.QCursor.pos()
+    KEEP_T["off"] = (spot.x(), spot.y(), now.x(), now.y())
 
 
 def note(msg):
@@ -523,6 +544,7 @@ def by_panels():
             if menu.isVisible():
                 menu.close()
             settle(150)
+            off_the_menu()
             KEEP_T["popup"] = time.monotonic()
             panels().popup(mw().mapToGlobal(QtCore.QPoint(200, 200)))
             settle(600)
@@ -542,12 +564,14 @@ def by_panels():
         QTest.mouseRelease(menu, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at)
         note("INFO Panels click: menu geometry %s, size %s against its hint %s, the entry's "
              "actionGeometry %s, clicked at %s (global %s), actionAt there %r, active before "
-             "%r / after the move %r / after the press %r (presses %d), %.3f s after the popup was asked for"
+             "%r / after the move %r / after the press %r (presses %d), %.3f s after the popup was asked for; "
+             "the pointer put off the menu at %s, read back %s"
              % (menu.geometry().getRect(), (menu.width(), menu.height()),
                 (menu.sizeHint().width(), menu.sizeHint().height()),
                 menu.actionGeometry(entries[0]).getRect(), (at.x(), at.y()),
                 (menu.mapToGlobal(at).x(), menu.mapToGlobal(at).y()), hit_before,
-                active_before, active_moved, name(active_pressed), presses, shown_for))
+                active_before, active_moved, name(active_pressed), presses, shown_for,
+                KEEP_T.get("off", (None,) * 4)[:2], KEEP_T.get("off", (None,) * 4)[2:]))
         said("click", entries[0], menu, before, entry_before)
 
     def close():
@@ -560,6 +584,7 @@ def by_panels():
     QtCore.QTimer.singleShot(600, pick)
     # a deadline past the retries' reopenings (0.6 s, then 0.75 s each)
     QtCore.QTimer.singleShot(5000, close)
+    off_the_menu()
     KEEP_T["popup"] = time.monotonic()
     panels().popup(mw().mapToGlobal(QtCore.QPoint(200, 200)))
 

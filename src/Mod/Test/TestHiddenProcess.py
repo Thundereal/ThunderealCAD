@@ -238,6 +238,40 @@ class TheSites(unittest.TestCase):
                 importDWG.get_qcad_converter,
             ) = saved
 
+    def testDrawingPatterns(self):
+        try:
+            import DrawingPatterns
+        except ImportError as e:
+            self.skipTest("no Drawing: %s" % e)
+        import shutil
+
+        name = sorted(DrawingPatterns.getPatternNames())[0]
+        asked = []
+        saved = shutil.which
+
+        def which(program, *args, **kwargs):
+            asked.append(program)
+            return "C:/ImageMagick/" + program + ".exe"
+
+        shutil.which = which
+        made = []
+        try:
+
+            def swatch():
+                path = DrawingPatterns.buildFileSwatch(name, png=True)
+                made.append(os.path.splitext(path)[0] + ".svg")
+
+            self.check("DrawingPatterns", swatch)
+        finally:
+            shutil.which = saved
+            for path in made:
+                if os.path.isfile(path):
+                    os.remove(path)
+        # ImageMagick's own program; on Windows never a bare "convert"
+        self.assertEqual(asked[0], "magick")
+        if os.name == "nt":
+            self.assertNotIn("convert", asked)
+
 
 # The files whose program starts go through the helper, as the repository
 # names them; "tests/gui" stands for every script there.
@@ -246,6 +280,7 @@ CONVERTED = [
     "src/Mod/Fem/femsolver/mystran/tasks.py",
     "src/Mod/Draft/importDWG.py",
     "src/Mod/AddonManager/addonmanager_devmode.py",
+    "src/Mod/Drawing/DrawingPatterns.py",
 ]
 
 DIRECT = {

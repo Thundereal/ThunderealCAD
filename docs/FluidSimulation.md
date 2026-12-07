@@ -5990,7 +5990,8 @@ mpich, PETSc, zoltan, mpfr).
   sizes are the machine's: "about 260 MB to fetch and 1.1 GB on disk" on
   x86_64, "about 310 MB to fetch and 1.4 GB on disk" on ARM.
 - **Not run on ARM:** the workbench's own tests (this machine is
-  x86_64). The 53 OpenFOAM cases of the TestOpenFoam classes are packed
+  x86_64; since run on an ARM machine, sec 14.66). The 53 OpenFOAM
+  cases of the TestOpenFoam classes are packed
   to be replayed on an ARM machine with only conda and the solver
   (`replay.sh`, outside the repository), against x86_64's results and
   x86_64's own spread between two runs.
@@ -6054,3 +6055,57 @@ in a folder named `quote test o'brien $x`: a right sum passes to the
 folder `/home/o'brien $x/data`, whose removal line parses back to exactly
 `rm -rf <tools>/mamba <tools>/home` and whose install line names the
 OpenFOAM folder as one argument. Before: 13 of 15; after: 15 of 15.
+
+### 14.66 The workbench's OpenFOAM tests on 64 bit ARM Linux (2026-12-08)
+
+The user's word ("route B"): build the application on the NVIDIA Jetson of
+sec 14.64 and run the OpenFOAM tests there against the ARM package as
+published. Done for 15 of the 16 TestOpenFoam classes; the sixteenth,
+TestOpenFoamDriven, is **not yet run** (below).
+
+- **The build.** main at f70bf08d2b, Release, in a conda environment of
+  its own on the Jetson (6 cores, 7.4 GiB and 2 GiB of swap): Python
+  3.13, OCCT 8.0.1 (realthunder, novtk), boost 1.90, Qt 6.11.2, cogapp
+  from pip (conda-forge has none). Without the GUI and with only the
+  modules the tests need: Part, Material, PartDesign, Sketcher,
+  Spreadsheet, Draft, Assembly, Fluid and Test. 2923 s of building at
+  three jobs; at most 6113 MB of memory in use and 159 MB of swap. The
+  first try stopped half way: with Draft off, the module rules turned
+  Spreadsheet off with a line of status, and Assembly, which links
+  Spreadsheet and had no rule for it, failed to compile on a missing
+  SheetPy.h. Draft was turned on; the rules are mended on their own
+  branch.
+- **The run.** The 16 classes through a harness that logs every
+  compared figure (the one sec 14.61's table came from), against
+  `openfoam-2606-heb96e40_100` as installed from the channel, three
+  processes (the workbench's own count for six cores): 2924 s, at most
+  2758 MB in use. `run 56 failures 0 errors 7`: no assertion failed. The
+  seven errors are TestOpenFoamDriven's, and none is a result: Assembly's
+  Python does not load in a build without the GUI (`JointObject.py`
+  imports PySide and pivy at the top, `Preferences.py` FreeCADGui).
+- **Against x86_64** (the same harness on x86_64, against the x86_64
+  build as published, `openfoam-2606-h7ecdde7_100`, on 8 processors):
+  453 checks logged on ARM, 466 on x86_64 -- the 13 missing are
+  TestOpenFoamDriven's. 266 of the 453 log the same two values. In the
+  other 187, 185 values above 1e-6 in size moved (those under it left
+  aside as noise around zero): 149 by less than 0.01%, 18 by less than
+  0.1%, 11 by less than 1%, and 7 by 1% or more -- each inside its
+  test's bound:
+
+  | Check | x86_64 | ARM | Bound |
+  |---|---|---|---|
+  | StillWater: monitor times after 0.25 s | 11 | 16 | > 10 |
+  | DamBreak: seconds for a cancel to stop (wall clock) | 0.155 | 0.184 | < 20 |
+  | Cylinder: the time the run stopped at rest, s (4 checks) | 100.67 | 99.5 | 40 .. 160 |
+  | Shedding: lowest streak point behind the cylinder | -24.29 | -24.04 | < -5 |
+
+  The largest physical moves after these: the dam break's particle
+  counts (152 -> 153, 860 -> 864), and the Couette torque 0.03015 ->
+  0.03005 (0.34%). Under 1e-6, the force across the pipe (Pipe.py:269)
+  is 1.2e-7 on ARM against 2.8e-10 on x86_64, both under the bound of
+  2.6e-6 -- the largest share of a bound among them, 1/22.
+- **TestOpenFoamDriven** waits for a build with the GUI, on the same
+  machine.
+
+The tools (the harness, the table, the scripts that built and ran it)
+are outside the repository, as for sec 14.61.

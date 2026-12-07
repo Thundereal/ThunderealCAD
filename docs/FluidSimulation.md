@@ -6030,3 +6030,14 @@ three folders set before the install, the clean and the removal after it,
 the dialog's words, no script for a tools folder that is empty, relative
 or not the workbench's) and `test_script_with_a_tool_already_here` (none
 of it with the user's own tool). Before: 14 of 15; after: 15 of 15.
+
+Every path in the script is quoted with `shlex.quote`, not by hand: a
+user data folder whose name holds a single quote (`/home/o'brien`) broke
+every line, the removal's among them. The published sum is read into a
+variable on its own line and checked by a plain `printf ... | sha256sum
+-c -`, so every line also parses back with `shlex.split`; checked in bash
+in a folder named `quote test o'brien $x`: a right sum passes to the
+`mv`, a wrong one stops the script before it. The test case: a user data
+folder `/home/o'brien $x/data`, whose removal line parses back to exactly
+`rm -rf <tools>/mamba <tools>/home` and whose install line names the
+OpenFOAM folder as one argument. Before: 13 of 15; after: 15 of 15.

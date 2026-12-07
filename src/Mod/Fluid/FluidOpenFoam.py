@@ -16,6 +16,7 @@ import glob
 import hashlib
 import os
 import platform
+import shlex
 import shutil
 
 import FreeCAD as App
@@ -337,38 +338,42 @@ def installScript(folder=None, tool=None):
             raise ValueError("not the workbench's own tools folder: %r" % tools)
         url = MICROMAMBA.format(condaSubdir() or "linux-64")
         tool = os.path.join(tools, "micromamba")
+        q = shlex.quote
         lines += [
-            "mkdir -p '%s'" % tools,
+            "mkdir -p %s" % q(tools),
             "echo 'Fetching micromamba'",
-            "curl -fL --retry 3 -o '%s.part' '%s'" % (tool, url),
-            "curl -fL --retry 3 -o '%s.sha256' '%s.sha256'" % (tool, url),
+            "curl -fL --retry 3 -o %s %s" % (q(tool + ".part"), q(url)),
+            "curl -fL --retry 3 -o %s %s" % (q(tool + ".sha256"), q(url + ".sha256")),
             # the published sum, against a download cut short or mangled
-            "echo \"$(cut -d' ' -f1 '%s.sha256')  %s.part\" | sha256sum -c -" % (tool, tool),
-            "mv '%s.part' '%s'" % (tool, tool),
-            "chmod +x '%s'" % tool,
-            "export MAMBA_ROOT_PREFIX='%s'" % cache,
+            # (set -e: a failed cut or a wrong sum ends the script here)
+            "sum=$(cut -d' ' -f1 %s)" % q(tool + ".sha256"),
+            "printf '%%s  %%s\\n' \"$sum\" %s | sha256sum -c -" % q(tool + ".part"),
+            "mv %s %s" % (q(tool + ".part"), q(tool)),
+            "chmod +x %s" % q(tool),
+            "export MAMBA_ROOT_PREFIX=%s" % q(cache),
             # micromamba also keeps ~/.mamba/pkgs among its package folders and
             # registers what it makes in ~/.conda/environments.txt (seen on a
             # Jetson): both pointed inside the tools folder too
-            "export CONDA_PKGS_DIRS='%s'" % os.path.join(cache, "pkgs"),
-            "export HOME='%s'" % home,
+            "export CONDA_PKGS_DIRS=%s" % q(os.path.join(cache, "pkgs")),
+            "export HOME=%s" % q(home),
         ]
+    q = shlex.quote
     lines += [
-        "echo 'Installing %s from %s into %s'" % (PACKAGE, " and ".join(CHANNELS), folder),
-        "'%s' create -y -p '%s' %s --override-channels%s '%s'"
+        "echo %s" % q("Installing %s from %s into %s" % (PACKAGE, " and ".join(CHANNELS), folder)),
+        "%s create -y -p %s %s --override-channels%s %s"
         % (
-            tool,
-            folder,
-            " ".join("-c " + channel for channel in CHANNELS),
+            q(tool),
+            q(folder),
+            " ".join("-c " + q(channel) for channel in CHANNELS),
             priorityFlag(tool),
-            PACKAGE,
+            q(PACKAGE),
         ),
     ]
     if fetched:
         lines += [
             "echo 'Removing the packages it fetched'",
-            "'%s' clean -a -y" % tool,
-            "rm -rf '%s' '%s'" % (cache, home),
+            "%s clean -a -y" % q(tool),
+            "rm -rf %s %s" % (q(cache), q(home)),
         ]
     lines += [
         "echo DONE",

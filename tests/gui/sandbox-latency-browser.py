@@ -32,6 +32,7 @@ import runpy
 import shutil
 import socket
 import subprocess
+from freecad import hiddenprocess
 import threading
 import time
 import traceback
@@ -151,7 +152,7 @@ def start_run():
         state["runs"].append(run)
         port = state["port"]
         if rtt > 0:
-            run["proxy"] = subprocess.Popen(
+            run["proxy"] = hiddenprocess.Popen(
                 [state["node"], PROXY, "127.0.0.1:%d" % port, str(rtt)],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
@@ -172,7 +173,7 @@ def start_run():
         )
         note("NOTE RTT %d ms, prefetch %s: %s" % (rtt, mode, url))
         log = open(os.path.join(OUT, "drive-rtt%d-%s.log" % (rtt, mode)), "w")
-        run["proc"] = subprocess.Popen(
+        run["proc"] = hiddenprocess.Popen(
             [state["node"], DRIVER, url, "fcxLatency", str((RUN_WAIT_S - 30) * 1000)],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

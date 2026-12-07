@@ -68,6 +68,7 @@ import json as jsonlib
 import os
 import runpy
 import subprocess
+from freecad import hiddenprocess
 import threading
 import time
 import traceback
@@ -152,7 +153,7 @@ class Run(threading.Thread):
     def run(self):
         try:
             with open(self.log_path, "w") as log:
-                proc = subprocess.Popen(
+                proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, str(SETTLE_MS), self.spec_path, self.result_path],
                     stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ))
                 proc.wait()
@@ -423,7 +424,7 @@ def build():
             skip("CHROME is unset (a Chrome executable)")
             return
         try:
-            subprocess.run(["node", "--version"], capture_output=True, timeout=30, check=True)
+            hiddenprocess.run(["node", "--version"], capture_output=True, timeout=30, check=True)
         except Exception:
             skip("node is not on PATH")
             return

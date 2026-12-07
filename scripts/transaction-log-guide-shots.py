@@ -240,6 +240,7 @@ def labelSaying(dock, text):
 def twoCopies(dock, tabs):
     """Section 13: another FreeCAD saves the file this one has open."""
     import subprocess
+    from freecad import hiddenprocess
     import sys
 
     folder = tempfile.mkdtemp(prefix="fc-guide-two-")
@@ -268,8 +269,8 @@ def twoCopies(dock, tabs):
     cmd = os.path.join(App.getHomePath(), "bin", "FreeCADCmd")
     if not os.path.exists(cmd):
         cmd = os.path.join(os.path.dirname(sys.executable), "FreeCADCmd")
-    subprocess.run([cmd, other], timeout=300, stdout=subprocess.DEVNULL,
-                   stderr=subprocess.DEVNULL)
+    hiddenprocess.run([cmd, other], timeout=300, stdout=subprocess.DEVNULL,
+                      stderr=subprocess.DEVNULL)
     # The panel looks at the file every few seconds
     until = time.time() + 20
     while time.time() < until and labelSaying(dock, "saved by another process") is None:

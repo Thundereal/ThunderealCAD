@@ -12,6 +12,7 @@ import json
 import os
 import shutil
 import subprocess
+from freecad import hiddenprocess
 import sys
 
 import FreeCAD
@@ -158,7 +159,7 @@ def start(made, base, env_change=None, args=()):
     )
     env.update(env_change or {})
     try:
-        done = subprocess.run(
+        done = hiddenprocess.run(
             [program()] + list(args) + [script], env=env, capture_output=True, text=True, timeout=180
         )
     except subprocess.TimeoutExpired:

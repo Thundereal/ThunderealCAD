@@ -45,6 +45,7 @@ import os
 import runpy
 import shutil
 import subprocess
+from freecad import hiddenprocess
 import tempfile
 import threading
 import time
@@ -179,7 +180,7 @@ class Run(threading.Thread):
                 os.path.join(REPO, ".conda", "freecad", "lib")
                 + os.pathsep + env.get("LD_LIBRARY_PATH", ""))
             with open(self.log_path, "w") as log:
-                proc = subprocess.Popen(
+                proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, self.path, "120000"],
                     stdout=log, stderr=subprocess.STDOUT, env=env)
                 proc.wait()

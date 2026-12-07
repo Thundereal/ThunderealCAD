@@ -75,7 +75,7 @@ def make():
     # its string table does not hold what this GUI hashes into a new
     # document first, and the two disagree. One written by this session
     # agrees with it, and the restore never takes another table.
-    import subprocess
+    from freecad import hiddenprocess
     script = os.path.join(OUT, "make_table_file.py")
     with open(script, "w", encoding="utf-8") as f:
         f.write(MAKER % (DOC, PATH))
@@ -85,7 +85,7 @@ def make():
     exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd + ".exe")
     if not os.path.exists(exe):
         exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd)
-    proc = subprocess.run([exe, script], capture_output=True, text=True, timeout=180)
+    proc = hiddenprocess.run([exe, script], capture_output=True, text=True, timeout=180)
     if not os.path.exists(PATH):
         note("ABORT the file was not written: %s %s" % (proc.returncode, proc.stderr[-500:]))
         finish()

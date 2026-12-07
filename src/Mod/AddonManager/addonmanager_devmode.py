@@ -25,10 +25,10 @@
 
 import os
 import datetime
-import subprocess
 
 import FreeCAD
 import FreeCADGui
+from freecad import hiddenprocess
 from freecad.utils import get_python_exe
 
 from PySide.QtWidgets import (
@@ -624,7 +624,7 @@ class DeveloperMode:
             if not os.path.exists(vendor_path):
                 os.makedirs(vendor_path)
 
-            proc = subprocess.run(
+            proc = hiddenprocess.run(
                 [
                     python_exe,
                     "-m",

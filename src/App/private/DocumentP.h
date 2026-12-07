@@ -135,6 +135,9 @@ struct DocumentP
     bool undoing; ///< document in the middle of undo or redo
     bool committing;
     bool opentransaction;
+    /// The step openTransaction() opened, closed by abortTransaction() or
+    /// commitTransaction() even with nothing recorded in it yet
+    int openedStep = 0;
     std::bitset<32> StatusBits;
     int iUndoMode;
     unsigned int UndoMemSize;

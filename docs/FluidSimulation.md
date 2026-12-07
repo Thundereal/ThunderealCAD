@@ -5957,8 +5957,12 @@ mpich, PETSc, zoltan, mpfr).
   the x86_64 package on the channel is the one sec 14.62 measured. From
   the channel, an install on ARM is 91 packages and 310 MB to fetch (77 and
   260 MB on x86_64: conda-forge's kahip for ARM is a Python build, and
-  brings Python). Its size on disk is not measured here, so the dialog
-  says on ARM "about 310 MB to fetch" and no more.
+  brings Python). Its size on disk was not measured here at first, so the
+  dialog said on ARM "about 310 MB to fetch" and no more; then measured on
+  an NVIDIA Jetson (L4T R39, Ubuntu 24.04, glibc 2.39, 2026-12-07): the
+  install from the channel, 90 packages, a 1.41 GB folder (counted in
+  bytes as the x86_64 1.10 GB was), so the dialog says "about 310 MB to
+  fetch and 1.4 GB on disk".
 - **glibc.** The ARM package's own list of what it needs has no __glibc
   entry (the x86_64 one has __glibc >=2.17); what its programs and
   libraries ask of the C library, read from each of them, is GLIBC_2.17
@@ -5971,7 +5975,7 @@ mpich, PETSc, zoltan, mpfr).
   micromamba is fetched, it is the one for the machine
   (micromamba-linux-aarch64 and its published sum on ARM). The dialog's
   sizes are the machine's: "about 260 MB to fetch and 1.1 GB on disk" on
-  x86_64, "about 310 MB to fetch" on ARM.
+  x86_64, "about 310 MB to fetch and 1.4 GB on disk" on ARM.
 - **Not run on ARM:** the workbench's own tests (this machine is
   x86_64). The 53 OpenFOAM cases of the TestOpenFoam classes are packed
   to be replayed on an ARM machine with only conda and the solver

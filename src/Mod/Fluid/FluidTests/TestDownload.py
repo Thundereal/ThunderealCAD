@@ -306,8 +306,7 @@ class TestDownload(unittest.TestCase):
                     if subdir == "linux-64":
                         self.assertIn("about 260 MB to fetch and 1.1 GB on disk", text)
                     else:
-                        self.assertIn("about 310 MB to fetch", text)
-                        self.assertNotIn("1.1 GB", text)
+                        self.assertIn("about 310 MB to fetch and 1.4 GB on disk", text)
             for machine in ("ppc64le", "riscv64", "i686"):
                 with mock.patch.object(FluidOpenFoam.platform, "machine", return_value=machine):
                     can, why = FluidOpenFoam.supported()

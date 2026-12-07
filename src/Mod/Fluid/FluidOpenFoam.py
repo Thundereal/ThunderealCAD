@@ -393,10 +393,10 @@ def explanation():
             file=installerFile(),
             version=WINDOWS_VERSION,
         )
-    # what it takes, as measured: on x86_64 the install itself; on ARM what
-    # the channel's solve fetches (sec 14.64)
+    # what it takes, as measured: the install itself, on x86_64 here and on
+    # ARM on a Jetson (sec 14.64)
     if condaSubdir() == "linux-aarch64":
-        size = translate("Fluid", "about 310 MB to fetch")
+        size = translate("Fluid", "about 310 MB to fetch and 1.4 GB on disk")
     else:
         size = translate("Fluid", "about 260 MB to fetch and 1.1 GB on disk")
     return translate(

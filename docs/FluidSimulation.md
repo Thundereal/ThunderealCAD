@@ -5535,9 +5535,17 @@ cygpath, and `home/ofuser/OpenFOAM/OpenFOAM-v2606/` with `etc/bashrc`
 blockMesh, snappyHexMesh, checkMesh, topoSet, createPatch,
 splitMeshRegions, setFields, decomposePar, simpleFoam, pimpleFoam,
 interFoam, buoyantBoussinesqSimpleFoam, buoyantBoussinesqPimpleFoam,
-chtMultiRegionSimpleFoam. Its shortcut script puts a user's install at
+chtMultiRegionSimpleFoam. Its shortcut script names a user's install
 `%APPDATA%\Keysight-OpenCFD\OpenFOAM\v2606`, and its MSYS2 .bat runs
-with HOME=/home/ofuser, USER=ofuser.
+with HOME=/home/ofuser, USER=ofuser. (Corrected 2026-12-07: run for real,
+through the workbench's own dialog on g1pro, the installer --
+"Keysight-OpenFOAM-v2606 Setup", 1.2 GB installed, no elevation asked, no
+MS-MPI page -- puts it by default in `%APPDATA%\Keysight\OpenFOAM\v2606`, with
+uninstall.exe in that folder, no uninstall entry in the registry, and a
+desktop shortcut OpenFOAM-v2606-MSYS2-Terminal.lnk. Its libPstream.dll is
+libPstream.dll-msmpi, 178688 bytes; libPstream.dll-dummy is 37888 bytes.
+The search looked only under Keysight-OpenCFD, so an install in the
+default folder was "not found"; it now looks in both, below.)
 
 So the backend keeps its way of running OpenFOAM -- bash commands that
 source etc/bashrc -- and on Windows runs them by that MSYS2 bash:
@@ -5550,8 +5558,11 @@ source etc/bashrc -- and on Windows runs them by that MSYS2 bash:
   them (`windowsEnvironment()`); a run stopped by `taskkill /T /F` on
   the bash, which ends what it started.
 - Where it looks: the preference, FLUID_OPENFOAM_PATH, then
-  `%APPDATA%\Keysight-OpenCFD\OpenFOAM\v*` and the same under Program
-  Files (an administrator's install, there by guess, not seen). A place
+  `%APPDATA%\Keysight\OpenFOAM\v*` (the installer's default, measured)
+  and `%APPDATA%\Keysight-OpenCFD\OpenFOAM\v*` (as its shortcut script
+  names it), each the newest first, and the same two under Program Files
+  (an administrator's install, there by guess, not seen)
+  (`OpenFoamBackend::esiPlaces()`). A place
   may be that folder, the OpenFOAM inside its msys64, or its etc/bashrc.
   The environment's own PATH is not looked in: there is no bash in it.
 - Parallel only when `mpiexec` is there (MS-MPI is installed apart and
@@ -5617,7 +5628,9 @@ The dialog itself was driven on Linux under Xvfb with Windows faked
 
 `TestStudy.TestBackends.test_openfoam_is_listed_first`: on Windows the
 not-found reason now names OpenFoamPath and Keysight-OpenCFD, where it
-named WSL. On Linux, with this change built (2026-12-05):
+named WSL (and since 2026-12-07 Keysight\OpenFOAM as well; the C++ test
+`OpenFoamBackend.esiPlacesFindsBothLayoutsNewestFirst` lays both out
+under stand-in roots on any platform). On Linux, with this change built (2026-12-05):
 Fluid_tests_run 91 of 91; the Fluid Python suite without TestSplish (40
 of its 46 classes, no SPlisHSPlasH run beside another session's) Ran 184
 OK, one skip by environment ("no OpenFOAM with the fault is named on this

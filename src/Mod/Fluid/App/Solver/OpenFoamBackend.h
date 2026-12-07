@@ -87,6 +87,12 @@ public:
     // The folders an install is looked for in, after the preference and the
     // environment: our download's first.
     static std::vector<std::string> usualPlaces();
+    // ESI's Windows installs under each of roots (%APPDATA% and Program
+    // Files on Windows): <root>/Keysight/OpenFOAM/v*, where its v2606
+    // installer puts it by default, then <root>/Keysight-OpenCFD/OpenFOAM/v*,
+    // as its shortcut script names it; each the newest first
+    // (docs/FluidSimulation.md sec 14.57). Names only: nothing is run.
+    static std::vector<std::string> esiPlaces(const std::vector<std::string>& roots);
     // The folder our own download goes to.
     static std::string downloadFolder();
 };

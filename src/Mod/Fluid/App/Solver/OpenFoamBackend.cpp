@@ -520,8 +520,8 @@ OpenFoamInstall search()
         text += (i ? "; " : "") + looked[i];
     }
 #ifdef _WIN32
-    text += "; and where ESI's Windows installer puts it (%APPDATA% and Program Files, "
-            "Keysight-OpenCFD\\OpenFOAM).";
+    text += "; and where ESI's Windows installer puts it (under %APPDATA% and Program "
+            "Files, Keysight\\OpenFOAM and Keysight-OpenCFD\\OpenFOAM).";
     const std::string folder = "the folder it was installed to";
 #else
     text += "; and the usual places (" + OpenFoamBackend::downloadFolder()
@@ -1474,20 +1474,38 @@ std::string OpenFoamBackend::downloadFolder()
     return (fs::path(App::Application::getUserAppDataDir()) / "Fluid" / "openfoam").string();
 }
 
+std::vector<std::string> OpenFoamBackend::esiPlaces(const std::vector<std::string>& roots)
+{
+    std::vector<std::string> places;
+    for (const auto& root : roots) {
+        if (root.empty()) {
+            continue;
+        }
+        // the installer's default (measured on g1pro, 2026-12-07), then the
+        // folder its shortcut script names
+        for (const char* vendor : {"Keysight", "Keysight-OpenCFD"}) {
+            for (const auto& found : globbed(fs::path(root) / vendor / "OpenFOAM", "v")) {
+                places.push_back(found.string());
+            }
+        }
+    }
+    return places;
+}
+
 std::vector<std::string> OpenFoamBackend::usualPlaces()
 {
     std::vector<std::string> places {downloadFolder()};
 #ifdef _WIN32
-    // ESI's Windows installer (v2606): %APPDATA%/Keysight-OpenCFD/OpenFOAM/v2606
-    // as a user, as its own shortcut script names it; Program Files the
-    // same way as an administrator, not seen
+    // ESI's Windows installer (v2606), as a user under %APPDATA%; Program
+    // Files the same way as an administrator, not seen
+    std::vector<std::string> roots;
     for (const char* root : {"APPDATA", "ProgramFiles"}) {
         if (const char* at = std::getenv(root)) {
-            for (const auto& found :
-                 globbed(fs::path(at) / "Keysight-OpenCFD" / "OpenFOAM", "v")) {
-                places.push_back(found.string());
-            }
+            roots.emplace_back(at);
         }
+    }
+    for (auto& found : esiPlaces(roots)) {
+        places.push_back(std::move(found));
     }
     return places;
 #endif

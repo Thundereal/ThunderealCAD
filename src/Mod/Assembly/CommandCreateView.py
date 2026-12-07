@@ -1350,7 +1350,7 @@ class ExplodedViewSelGate:
 
 
 ######### Create Exploded View Task ###########
-class TaskAssemblyCreateView(QtCore.QObject):
+class TaskAssemblyCreateView(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
     def __init__(self, viewObj=None):
         super().__init__()
 
@@ -1360,7 +1360,9 @@ class TaskAssemblyCreateView(QtCore.QObject):
         self.form.stepList.setContextMenuPolicy(QtCore.Qt.CustomContextMenu)
         self.form.stepList.customContextMenuRequested.connect(self.onStepContextMenu)
 
-        view = Gui.activeDocument().activeView()
+        # Kept: what is given back is given back to this view, also when the
+        # dialog goes while another document's view is the active one
+        view = self.view = Gui.activeDocument().activeView()
 
         self.assembly = UtilsAssembly.activeAssembly()
         self.assembly.ViewObject.EnableMovement = False
@@ -1435,6 +1437,7 @@ class TaskAssemblyCreateView(QtCore.QObject):
         self.radialExplosion = False
 
         self.viewObj.purgeTouched()
+        self.holdTransaction(self.assembly.Document)
 
     def accept(self):
         self.deactivate()
@@ -1459,10 +1462,19 @@ class TaskAssemblyCreateView(QtCore.QObject):
         return True
 
     def deactivate(self):
+        """OK or Cancel: given back, the transaction left to them."""
+        self.finish()
+        if Gui.Control.activeDialog():
+            Gui.Control.closeDialog()
+
+    def afterAbort(self):
+        self.assembly.Document.recompute()
+
+    def release(self):
         pref = Preferences.preferences()
         pref.SetBool("PartsAsSingleSolid", self.form.CheckBox_PartsAsSingleSolid.isChecked())
 
-        view = Gui.activeDocument().activeView()
+        view = self.view
         view.removeDraggerCallback(self.asmDragger, "addFinishCallback", self.cbFin)
         view.removeDraggerCallback(self.asmDragger, "addMotionCallback", self.cbMov)
 
@@ -1477,9 +1489,6 @@ class TaskAssemblyCreateView(QtCore.QObject):
         view.removeEventCallback("SoLocation2Event", self.callbackMove)
         view.removeEventCallback("SoMouseButtonEvent", self.callbackClick)
         view.removeEventCallback("SoKeyboardEvent", self.callbackKey)
-
-        if Gui.Control.activeDialog():
-            Gui.Control.closeDialog()
 
     def setDragger(self):
         if self.blockSetDragger:

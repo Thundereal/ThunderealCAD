@@ -120,7 +120,7 @@ class FaceGate:
         return self.task.faceOf(obj, sub) is not None
 
 
-class TaskFlexibleBody(QtCore.QObject):
+class TaskFlexibleBody(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
     """The task panel of a flexible body: its component and material; its
     modes -- how many, the damping, and what they are (Find Modes reduces
     it as the first Dynamic study using it would, and lists the
@@ -151,6 +151,7 @@ class TaskFlexibleBody(QtCore.QObject):
         self.buildForm()
         self.fill()
         Gui.Selection.addObserver(self, Gui.Selection.ResolveMode.NoResolve)
+        self.holdTransaction(self.doc)
 
     # ------------------------------------------------------------- the form
 
@@ -647,6 +648,10 @@ class TaskFlexibleBody(QtCore.QObject):
     # ------------------------------------------------------------- closing
 
     def deactivate(self):
+        """OK or Cancel: given back, the transaction left to them."""
+        self.finish()
+
+    def release(self):
         global activeTask
         if activeTask is self:
             activeTask = None

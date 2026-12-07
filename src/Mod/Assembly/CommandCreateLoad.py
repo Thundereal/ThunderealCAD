@@ -177,7 +177,7 @@ class CommandCreateLoad:
 activeTask = None
 
 
-class TaskFramed(QtCore.QObject):
+class TaskFramed(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
     """The task panel of an item at a frame: where it is, picked on an
     element as a joint's side is (or made a free frame where it is), with an
     offset along the element's normal, and the other component (its property
@@ -224,6 +224,7 @@ class TaskFramed(QtCore.QObject):
             Gui.Selection.addObserver(self, Gui.Selection.ResolveMode.NoResolve)
             if self.view is not None and hasattr(self.view, "addEventCallback"):
                 self.callbackMove = self.view.addEventCallback("SoLocation2Event", self.moveMouse)
+        self.holdTransaction(self.doc)
 
     def open(self):
         """Shown: the gate, on the selection the dialog's view has of its own
@@ -464,6 +465,14 @@ class TaskFramed(QtCore.QObject):
     # ------------------------------------------------------------- closing
 
     def deactivate(self):
+        """OK or Cancel: given back, the transaction left to them."""
+        self.finish()
+
+    def afterAbort(self):
+        if self.assembly is not None:
+            self.doc.recompute()
+
+    def release(self):
         if self.module.activeTask is self:
             self.module.activeTask = None
         Gui.Selection.removeSelectionGate()

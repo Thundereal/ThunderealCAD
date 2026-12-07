@@ -226,7 +226,7 @@ class CommandCreateSpring:
 activeTask = None
 
 
-class TaskSpring(QtCore.QObject):
+class TaskSpring(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
     """The task panel of a spring: its two ends, each picked on an element as
     a joint's side is (an element of the active assembly's components) or
     made a free point where it is, with an offset along the element's normal;
@@ -266,6 +266,7 @@ class TaskSpring(QtCore.QObject):
             Gui.Selection.addObserver(self, Gui.Selection.ResolveMode.NoResolve)
             if self.view is not None and hasattr(self.view, "addEventCallback"):
                 self.callbackMove = self.view.addEventCallback("SoLocation2Event", self.moveMouse)
+        self.holdTransaction(self.doc)
 
     def open(self):
         """Shown: the gate, on the selection the dialog's view has of its own
@@ -568,6 +569,14 @@ class TaskSpring(QtCore.QObject):
     # ------------------------------------------------------------- closing
 
     def deactivate(self):
+        """OK or Cancel: given back, the transaction left to them."""
+        self.finish()
+
+    def afterAbort(self):
+        if self.assembly is not None:
+            self.doc.recompute()
+
+    def release(self):
         global activeTask
         if activeTask is self:
             activeTask = None

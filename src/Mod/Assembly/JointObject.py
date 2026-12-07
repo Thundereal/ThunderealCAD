@@ -2103,7 +2103,7 @@ class MakeJointSelGate:
 activeTask = None
 
 
-class TaskAssemblyCreateJoint(QtCore.QObject):
+class TaskAssemblyCreateJoint(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
     def __init__(self, jointTypeIndex, jointObj=None, subclass=False):
         super().__init__()
 
@@ -2283,6 +2283,7 @@ class TaskAssemblyCreateJoint(QtCore.QObject):
         self.createDeleteAction()
 
         self.addition_rejected = False
+        self.holdTransaction(self.doc)
 
     def accept(self):
         if len(self.refs) != 2:
@@ -2329,8 +2330,19 @@ class TaskAssemblyCreateJoint(QtCore.QObject):
         Gui.Selection.removeObserver(self)
         Gui.Selection.setSelectionStyle(Gui.Selection.SelectionStyle.NormalSelection)
         App.ActiveDocument.abortTransaction()
+        # The rest was its document's, which is going: closed() touches none of it
+        self.forget()
 
     def deactivate(self):
+        """OK or Cancel: given back, the transaction left to them."""
+        self.finish()
+        if Gui.Control.activeDialog():
+            Gui.Control.closeDialog()
+
+    def afterAbort(self):
+        self.assembly.recompute(True)
+
+    def release(self):
         global activeTask
         activeTask = None
 
@@ -2346,8 +2358,6 @@ class TaskAssemblyCreateJoint(QtCore.QObject):
         self.view.removeEventCallback("SoLocation2Event", self.callbackMove)
         self.view.removeEventCallback("SoKeyboardEvent", self.callbackKey)
         UtilsAssembly.setJointsPickableState(self.doc, True)
-        if Gui.Control.activeDialog():
-            Gui.Control.closeDialog()
 
     def handleInitialSelection(self):
         selection = Gui.Selection.getSelectionEx("*", 0)

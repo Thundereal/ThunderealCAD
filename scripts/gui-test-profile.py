@@ -61,6 +61,21 @@ they all move.
     ("gui-test-profile: ..."), in the test's run.log and as a Msg line in
     FreeCAD.log -- not on stderr, which FreeCAD.log records as an error.
 
+  - The real pointer, parked. A test that moves it -- QCursor.setPos does
+    move the pointer on the Mac mini, as Xvfb's and Windows' -- left it
+    where the next test started, on the same screen: the Mac's runs started
+    over the left overlay at (186, 397), where
+    GuiOverlayReleaseGoesWithItsPress left it, and
+    GuiOverlayFoldedDockContentHidden (the Panels menu took no press) and
+    GuiOverlaySeeThrough (17 colour reads) failed 2 of 2 each after it, and
+    passed from elsewhere. Before every test it is put on the main window's
+    status bar, a quarter of the way along: no overlay or dock lies over the
+    status bar, nothing there reacts to a pointer resting on it, and it is
+    in the program's own window, away from the screen's edges and corners,
+    which a desktop may act on. A test that needs the pointer somewhere
+    puts it there itself. Each run says where it was and whether it moved
+    ("gui-test-profile: pointer parked at ...").
+
 Only what is not stored yet is set. scripts/gui-test.sh starts every run
 from a fresh profile, so that is what a test sees unless a --user-cfg is
 handed over by some other means.
@@ -145,3 +160,53 @@ def _room_for_the_view():
 
 
 _room_for_the_view()
+
+
+def _park_the_pointer():
+    """The real pointer where no test left it: on the menu bar, past its
+    menus -- the program's own menu bar, or on macOS the system's, above the
+    window. No overlay or dock lies over a menu bar (they live in the window's
+    central area and dock areas, and on the Mac the status bar was found
+    under the bottom overlay), and a pointer resting there opens nothing and
+    shows no tooltip. A test that needs the pointer somewhere puts it there
+    itself."""
+    try:
+        import FreeCADGui
+        from PySide import QtCore, QtGui
+    except ImportError:
+        return
+    mw = FreeCADGui.getMainWindow()
+    if mw is None:
+        return
+    bar = mw.menuBar()
+    spot, where = None, None
+    if bar is not None and bar.isVisible() and not bar.isNativeMenuBar() and bar.width() > 40:
+        last = max((bar.actionGeometry(a).right() for a in bar.actions() if a.isVisible()),
+                   default=0)
+        x = (last + bar.width()) // 2 if last < bar.width() - 20 else bar.width() - 10
+        spot, where = bar.mapToGlobal(QtCore.QPoint(x, bar.height() // 2)), "the menu bar"
+    else:
+        screen = mw.screen() or QtGui.QGuiApplication.primaryScreen()
+        whole, room = screen.geometry(), screen.availableGeometry()
+        if room.top() - whole.top() >= 8:
+            # the system's menu bar, as tall as the strip the windows leave
+            spot = QtCore.QPoint(whole.left() + whole.width() * 2 // 3,
+                                 (whole.top() + room.top()) // 2)
+            where = "the system's menu bar"
+    if spot is None:
+        FreeCAD.Console.PrintMessage("gui-test-profile: pointer not parked: no menu bar found\n")
+        return
+    was = QtGui.QCursor.pos()
+    QtGui.QCursor.setPos(spot)
+    loop = QtCore.QEventLoop()
+    QtCore.QTimer.singleShot(100, loop.quit)
+    loop.exec()
+    now = QtGui.QCursor.pos()
+    moved = abs(now.x() - spot.x()) <= 2 and abs(now.y() - spot.y()) <= 2
+    FreeCAD.Console.PrintMessage(
+        "gui-test-profile: pointer %s (%d, %d), %s; it was at (%d, %d), now (%d, %d)\n"
+        % ("parked at" if moved else "could not be parked at", spot.x(), spot.y(), where,
+           was.x(), was.y(), now.x(), now.y()))
+
+
+_park_the_pointer()

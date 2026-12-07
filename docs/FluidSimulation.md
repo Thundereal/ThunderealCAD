@@ -6060,8 +6060,7 @@ OpenFOAM folder as one argument. Before: 13 of 15; after: 15 of 15.
 
 The user's word ("route B"): build the application on the NVIDIA Jetson of
 sec 14.64 and run the OpenFOAM tests there against the ARM package as
-published. Done for 15 of the 16 TestOpenFoam classes; the sixteenth,
-TestOpenFoamDriven, is **not yet run** (below).
+published: all 16 TestOpenFoam classes, no check failed.
 
 - **The build.** main at f70bf08d2b, Release, in a conda environment of
   its own on the Jetson (6 cores, 7.4 GiB and 2 GiB of swap): Python
@@ -6104,8 +6103,18 @@ TestOpenFoamDriven, is **not yet run** (below).
   0.03005 (0.34%). Under 1e-6, the force across the pipe (Pipe.py:269)
   is 1.2e-7 on ARM against 2.8e-10 on x86_64, both under the bound of
   2.6e-6 -- the largest share of a bound among them, 1/22.
-- **TestOpenFoamDriven** waits for a build with the GUI, on the same
-  machine.
+- **TestOpenFoamDriven**, then, on the same tree built again with the
+  GUI (BGFX and the rest still off; the bgfx submodule all the same, for
+  the stb headers the renderer library takes from it): 3453 s more at
+  three jobs, at most 6574 MB in use and 307 MB of swap. Alone through
+  the same harness, 11 s: `run 6 failures 0 errors 0 skipped 2`. Its
+  torque, the one figure of the flow among its checks, is x86_64's to
+  0.002% (-2.60097e-05 -> -2.60102e-05; the moments from it alike). The
+  two skipped are the subtests of `test_the_region_turns_as_the_joint_does`
+  that need Assembly's Chrono backend, not built here, as is the one
+  check of `test_the_torque_goes_back_as_a_load` behind it: five
+  compared values of x86_64's thirteen, all of Assembly's own run, none
+  of OpenFOAM's.
 
 The tools (the harness, the table, the scripts that built and ran it)
 are outside the repository, as for sec 14.61.

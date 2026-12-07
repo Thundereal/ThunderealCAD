@@ -236,20 +236,27 @@ def buildFileSwatch(name, scale=5, thickness=1, color="#000000", size=64, png=Fa
     is saved as a temp file, the filepath is returned"""
     s = buildSwatch(name, scale, thickness, color, size)
     if s:
+        import os
         import tempfile
 
-        tf = tempfile.mkstemp(suffix=".svg")[1]
-        f = open(tf, "wb")
-        f.write(s)
-        f.close()
+        fd, tf = tempfile.mkstemp(suffix=".svg")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(s)
         if png:
-            # we use imagemagick's convert because Qt4 doesn't support SVG patterns...
-            import os
+            # ImageMagick draws the PNG (Qt4 did not draw SVG patterns). Its
+            # program is named: "magick" (version 7) first, and "convert"
+            # (version 6) only off Windows, where a bare "convert" can be
+            # System32's disk converter rather than ImageMagick's.
+            import shutil
 
-            if os.system("convert -version") == 0:
+            from freecad import hiddenprocess
+
+            names = ["magick"] if os.name == "nt" else ["magick", "convert"]
+            programs = [p for p in map(shutil.which, names) if p]
+            if programs:
                 ptf = os.path.splitext(tf)[0] + ".png"
-                os.system('convert "' + tf + '" "' + ptf + '"')
-                return ptf
+                if hiddenprocess.run([programs[0], tf, ptf]).returncode == 0:
+                    return ptf
         else:
             return tf
     return None

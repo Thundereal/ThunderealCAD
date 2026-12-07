@@ -65,16 +65,20 @@ they all move.
     move the pointer on the Mac mini, as Xvfb's and Windows' -- left it
     where the next test started, on the same screen: the Mac's runs started
     over the left overlay at (186, 397), where
-    GuiOverlayReleaseGoesWithItsPress left it, and
-    GuiOverlayFoldedDockContentHidden (the Panels menu took no press) and
-    GuiOverlaySeeThrough (17 colour reads) failed 2 of 2 each after it, and
-    passed from elsewhere. Before every test it is put on the main window's
-    status bar, a quarter of the way along: no overlay or dock lies over the
-    status bar, nothing there reacts to a pointer resting on it, and it is
-    in the program's own window, away from the screen's edges and corners,
-    which a desktop may act on. A test that needs the pointer somewhere
-    puts it there itself. Each run says where it was and whether it moved
-    ("gui-test-profile: pointer parked at ...").
+    GuiOverlayReleaseGoesWithItsPress left it, and GuiOverlaySeeThrough
+    (17 colour reads) failed 2 of 2 after it, and passed with the pointer
+    parked. (GuiOverlayFoldedDockContentHidden failed there too; parking
+    did not mend it, the test now places the pointer itself.) Before every
+    test it is put on the menu bar, past its menus: the program's own menu
+    bar where it has one (Linux, Windows), and on macOS, where the menu bar
+    is the system's, that strip above the window -- (853, 12) on the Mac
+    mini. No overlay or dock lies over a menu bar, a pointer resting on its
+    empty stretch opens nothing and shows no tooltip, and it is away from
+    the screen's edges and corners, which a desktop may act on. The status
+    bar was tried first and is no such place: on the Mac it lies under the
+    bottom overlay (SeeThrough failed 8 reads from there). A test that needs
+    the pointer somewhere puts it there itself. Each run says where it was
+    and whether it moved ("gui-test-profile: pointer parked at ...").
 
 Only what is not stored yet is set. scripts/gui-test.sh starts every run
 from a fresh profile, so that is what a test sees unless a --user-cfg is

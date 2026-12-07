@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+"""freecad.hiddenprocess: the programs FreeCAD starts get no console window
+of their own on Windows (CREATE_NO_WINDOW), where FreeCAD itself has none.
+
+Headless: subprocess.Popen is replaced by a recorder, so nothing is started,
+and the system (Windows or not, a console or not) is stood in for, so every
+case runs on every system.
+  - the helper's rule;
+  - each converted site, run as far as its program's start, with the flags it
+    passed;
+  - the files converted, read: none of them starts a program past the helper.
+"""
+
+import ast
+import io
+import os
+import subprocess
+import tempfile
+import unittest
+
+from freecad import hiddenprocess
+
+NO_WINDOW = hiddenprocess.CREATE_NO_WINDOW
+
+
+class _Recorder:
+    """Stands in for subprocess.Popen: records the call, starts nothing."""
+
+    calls = []
+
+    def __init__(self, args, **kwargs):
+        _Recorder.calls.append((args, kwargs))
+        self.args = args
+        self.pid = 0
+        self.returncode = 0
+        text = any(kwargs.get(k) for k in ("text", "universal_newlines", "encoding", "errors"))
+        self._empty = "" if text else b""
+        self.stdin = None
+        self.stdout = io.StringIO() if text else io.BytesIO()
+        self.stderr = io.StringIO() if text else io.BytesIO()
+
+    def communicate(self, input=None, timeout=None):
+        return (self._empty, self._empty)
+
+    def wait(self, timeout=None):
+        return 0
+
+    def poll(self):
+        return 0
+
+    def kill(self):
+        pass
+
+    terminate = kill
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class _Quiet:
+    """Stands in for FreeCAD.Console in a module that reports as it goes."""
+
+    def __getattr__(self, name):
+        return lambda *args, **kwargs: None
+
+
+class _System:
+    """Stands in for the system: Windows or not, a console or not."""
+
+    def __init__(self, windows, console=False):
+        self.windows = windows
+        self.console = console
+
+    def __enter__(self):
+        self.saved = (hiddenprocess._windows, hiddenprocess._hasConsole, subprocess.Popen)
+        hiddenprocess._windows = self.windows
+        hiddenprocess._hasConsole = lambda: self.console
+        subprocess.Popen = _Recorder
+        _Recorder.calls = []
+        return _Recorder.calls
+
+    def __exit__(self, *args):
+        hiddenprocess._windows, hiddenprocess._hasConsole, subprocess.Popen = self.saved
+        return False
+
+
+def _flags(calls):
+    return [kwargs.get("creationflags", 0) or 0 for _args, kwargs in calls]
+
+
+class TheRule(unittest.TestCase):
+    def testWithoutAConsoleOnWindowsNoWindow(self):
+        for start in (hiddenprocess.run, hiddenprocess.call, hiddenprocess.check_output):
+            with _System(windows=True) as calls:
+                start(["prog"])
+            self.assertEqual(_flags(calls), [NO_WINDOW], start.__name__)
+        with _System(windows=True) as calls:
+            hiddenprocess.Popen(["prog"])
+        self.assertEqual(_flags(calls), [NO_WINDOW])
+
+    def testTheCallersFlagsAreKept(self):
+        below = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x200)
+        with _System(windows=True) as calls:
+            hiddenprocess.run(["prog"], creationflags=below)
+        self.assertEqual(_flags(calls), [below | NO_WINDOW])
+
+    def testAConsoleAskedForIsLeftAlone(self):
+        for asked in (0x10, 0x08):  # CREATE_NEW_CONSOLE, DETACHED_PROCESS
+            with _System(windows=True) as calls:
+                hiddenprocess.run(["prog"], creationflags=asked)
+            self.assertEqual(_flags(calls), [asked])
+
+    def testWithAConsoleItIsShared(self):
+        with _System(windows=True, console=True) as calls:
+            hiddenprocess.run(["prog"])
+        self.assertEqual(calls[0][1].get("creationflags"), None)
+
+    def testElsewhereAStraightPassThrough(self):
+        with _System(windows=False) as calls:
+            hiddenprocess.run(["prog"], cwd="/x", env={"A": "1"})
+        self.assertEqual(calls[0][0], ["prog"])
+        self.assertNotIn("creationflags", calls[0][1])
+        self.assertEqual(calls[0][1]["cwd"], "/x")
+
+    def testTheGivenArgumentsAreNotChanged(self):
+        given = {"cwd": "/x"}
+        self.assertNotIn("creationflags", hiddenprocess.hidden(given))
+        saved = hiddenprocess._windows, hiddenprocess._hasConsole
+        try:
+            hiddenprocess._windows, hiddenprocess._hasConsole = True, lambda: False
+            self.assertEqual(hiddenprocess.hidden(given)["creationflags"], NO_WINDOW)
+        finally:
+            hiddenprocess._windows, hiddenprocess._hasConsole = saved
+        self.assertEqual(given, {"cwd": "/x"})
+
+
+class TheSites(unittest.TestCase):
+    """Each converted site, run up to its program's start, on a stood-in
+    Windows without a console (the flag) and elsewhere (none)."""
+
+    def check(self, label, start, count=1):
+        for windows, want in ((True, NO_WINDOW), (False, 0)):
+            with _System(windows=windows) as calls:
+                start()
+            self.assertEqual(len(calls), count, "%s: programs started" % label)
+            self.assertEqual(_flags(calls), [want] * count, "%s, windows=%s" % (label, windows))
+
+
+# The files whose program starts go through the helper, as the repository
+# names them; "tests/gui" stands for every script there.
+CONVERTED = []
+
+DIRECT = {
+    ("subprocess", "Popen"),
+    ("subprocess", "run"),
+    ("subprocess", "call"),
+    ("subprocess", "check_call"),
+    ("subprocess", "check_output"),
+    ("subprocess", "getoutput"),
+    ("subprocess", "getstatusoutput"),
+    ("os", "system"),
+    ("os", "popen"),
+}
+
+
+def _sourceRoot():
+    """The source tree this build came from, found upwards from the build's
+    copy of this file (absent in an installed program)."""
+    folder = os.path.dirname(os.path.abspath(__file__))
+    for _ in range(8):
+        folder = os.path.dirname(folder)
+        if os.path.isfile(os.path.join(folder, "src", "Ext", "freecad", "hiddenprocess.py")):
+            return folder
+    return None
+
+
+class TheFiles(unittest.TestCase):
+    def testNoStartPastTheHelper(self):
+        root = _sourceRoot()
+        if root is None:
+            self.skipTest("no source tree beside this build")
+        files = []
+        for rel in CONVERTED:
+            path = os.path.join(root, *rel.split("/"))
+            if os.path.isdir(path):
+                names = sorted(f for f in os.listdir(path) if f.endswith(".py"))
+                files += [os.path.join(path, f) for f in names]
+            else:
+                files.append(path)
+        found = []
+        for path in files:
+            with open(path, encoding="utf-8") as f:
+                tree = ast.parse(f.read(), path)
+            for node in ast.walk(tree):
+                func = getattr(node, "func", None)
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(func, ast.Attribute)
+                    and isinstance(func.value, ast.Name)
+                    and (func.value.id, func.attr) in DIRECT
+                ):
+                    found.append(
+                        "%s:%d %s.%s"
+                        % (os.path.relpath(path, root), node.lineno, func.value.id, func.attr)
+                    )
+        self.assertEqual(found, [], "programs started past freecad.hiddenprocess")

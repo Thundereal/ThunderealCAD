@@ -1700,6 +1700,33 @@ class UndoRedoCases(unittest.TestCase):
 
             shutil.rmtree(folder, True)
 
+    def testAStepClosedWithNothingInItIsGone(self):
+        """A step opened and aborted, or committed, before anything was
+        changed is closed: the next change is not recorded under its name.
+        A task panel opens one as it opens and aborts it on Cancel; aborted
+        with nothing done, the step stayed the active one, and the next
+        command's changes went into it -- a step its Cancel cannot take back.
+        """
+        doc = self.Doc
+        doc.UndoMode = 1
+        for close in ("abortTransaction", "commitTransaction"):
+            name = "Nothing done, then " + close
+            doc.openTransaction(name)
+            self.assertEqual(FreeCAD.getActiveTransaction(doc)[0], name)
+            getattr(doc, close)()
+            self.assertIsNone(FreeCAD.getActiveTransaction(doc), close)
+            doc.getObject("Base").Integer += 1
+            doc.commitTransaction()
+            self.assertNotIn(name, doc.UndoNames, close)
+        # the control: a step with a change in it is aborted, the change gone
+        doc.openTransaction("Something done")
+        before = doc.getObject("Base").Integer
+        doc.getObject("Base").Integer += 1
+        doc.abortTransaction()
+        self.assertIsNone(FreeCAD.getActiveTransaction(doc))
+        self.assertEqual(doc.getObject("Base").Integer, before)
+        self.assertNotIn("Something done", doc.UndoNames)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("UndoTest")

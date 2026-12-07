@@ -4148,3 +4148,9 @@ fc_add_gui_test(GuiViewProxyNotOne_tests_run
 # replacing dialog left the observer on the dead panel.
 fc_add_gui_test(GuiAssemblyPanelsLetGo_tests_run assembly-panels-let-go.py
                 --timeout 600)
+
+# The Elements panel's Cancel -- and a closeDialog() or replacing dialog --
+# takes back its whole "Edit elements" step, even with nothing done: the
+# step no longer stays the active one for the next change to go into.
+fc_add_gui_test(GuiPartElementsCancelAborts_tests_run part-elements-cancel-aborts.py
+                --timeout 300)

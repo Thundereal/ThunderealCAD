@@ -2553,8 +2553,44 @@ void Document::openTransaction(const char* name) {
         return;
     }
 
-    GetApplication().setActiveTransaction(name?name:"<empty>");
+    d->openedStep = GetApplication().setActiveTransaction(name?name:"<empty>");
 }
+
+namespace {
+// What Application::_isStepOpen() says, from the public side
+bool stepHeldByADocument(int id)
+{
+    for (auto doc : GetApplication().getDocuments()) {
+        if (doc->hasPendingTransaction() && doc->getTransactionID(true) == id)
+            return true;
+    }
+    return false;
+}
+
+void closeOpenedStep(Document &doc, int &openedStep)
+{
+    // Opened by openTransaction() with nothing recorded in it yet, here or
+    // in any other document: no document has the step, so abortTransaction()
+    // and commitTransaction() found nothing to close, and the step stayed the
+    // active one under its name -- the next change anywhere went into it, and
+    // a Cancel that aborted with nothing done left a step no Cancel takes
+    // back. Closed as long as it is still the active one; one that another
+    // document has changes in is left to that document.
+    int opened = openedStep;
+    openedStep = 0;
+    if (!opened)
+        return;
+    int id = 0;
+    auto &app = GetApplication();
+    app.getActiveTransaction(&id, &doc);
+    if (id != opened || stepHeldByADocument(id))
+        return;
+    // Nothing to roll back either way, and an explicit abort of a step no
+    // document has open means undoing a closed one: closed as a commit of
+    // nothing
+    app.closeActiveTransaction(false, id);
+}
+} // namespace
 
 int Document::_openTransaction(const char* name, int id, bool implicit)
 {
@@ -2839,6 +2875,8 @@ void Document::commitTransaction() {
         _commitTransaction(false);
     else if (d->activeUndoTransaction)
         GetApplication().closeActiveTransaction(false,d->activeUndoTransaction->getID());
+    else
+        closeOpenedStep(*this, d->openedStep);
 }
 
 void Document::_commitTransaction(bool notify)
@@ -3091,6 +3129,8 @@ void Document::abortTransaction() {
     }
     if (d->activeUndoTransaction)
         GetApplication().closeActiveTransaction(true,d->activeUndoTransaction->getID());
+    else
+        closeOpenedStep(*this, d->openedStep);
 }
 
 void Document::_abortTransaction()

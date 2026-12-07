@@ -33,6 +33,7 @@ import os.path
 import subprocess
 
 import FreeCAD
+from freecad import hiddenprocess
 
 try:
     import hfcMystranNeuIn
@@ -115,7 +116,7 @@ class Solve(run.Solve):
 
         # run solver
         self.pushStatus("Executing solver...\n")
-        self._process = subprocess.Popen(
+        self._process = hiddenprocess.Popen(
             args=[binary, infile],  # pass empty param fails! [binary, "", infile]
             cwd=self.directory,
             stdout=subprocess.PIPE,

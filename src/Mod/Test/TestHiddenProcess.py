@@ -167,11 +167,38 @@ class TheSites(unittest.TestCase):
         finally:
             videoexport._ffmpeg, videoexport._ffmpegEncoders = saved
 
+    def testMystran(self):
+        try:
+            from femsolver.mystran import tasks
+        except ImportError as e:
+            self.skipTest("no FEM: %s" % e)
+
+        class Settings:
+            @staticmethod
+            def get_binary(name):
+                return "mystran"
+
+        saved = tasks.settings, getattr(tasks, "_inputFileName", None)
+        tasks.settings = Settings
+        tasks._inputFileName = "model"
+        try:
+
+            def solve():
+                task = tasks.Solve()
+                task.directory = tempfile.gettempdir()
+                task.pushStatus = lambda *args: None
+                task.run()
+
+            self.check("mystran", solve)
+        finally:
+            tasks.settings, tasks._inputFileName = saved
+
 
 # The files whose program starts go through the helper, as the repository
 # names them; "tests/gui" stands for every script there.
 CONVERTED = [
     "src/Ext/freecad/videoexport.py",
+    "src/Mod/Fem/femsolver/mystran/tasks.py",
 ]
 
 DIRECT = {

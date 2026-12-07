@@ -148,10 +148,31 @@ class TheSites(unittest.TestCase):
             self.assertEqual(len(calls), count, "%s: programs started" % label)
             self.assertEqual(_flags(calls), [want] * count, "%s, windows=%s" % (label, windows))
 
+    def testVideoExport(self):
+        from freecad import videoexport
+
+        saved = videoexport._ffmpeg, videoexport._ffmpegEncoders
+        videoexport._ffmpeg = lambda: "ffmpeg"
+        try:
+
+            def probe():
+                videoexport._ffmpegEncoders = None
+                videoexport._ffmpegHas("libx264")
+
+            self.check("videoexport, the encoder probe", probe)
+            self.check(
+                "videoexport, the encode",
+                lambda: videoexport._encodeFfmpeg("out.mp4", "f_%05d.png", 10, "libx264"),
+            )
+        finally:
+            videoexport._ffmpeg, videoexport._ffmpegEncoders = saved
+
 
 # The files whose program starts go through the helper, as the repository
 # names them; "tests/gui" stands for every script there.
-CONVERTED = []
+CONVERTED = [
+    "src/Ext/freecad/videoexport.py",
+]
 
 DIRECT = {
     ("subprocess", "Popen"),

@@ -26,6 +26,7 @@ import sys
 import tempfile
 
 import FreeCAD as App
+from freecad import hiddenprocess
 
 __all__ = [
     "Cancelled",
@@ -74,7 +75,7 @@ def _ffmpegHas(codec):
         exe = _ffmpeg()
         if exe:
             try:
-                _ffmpegEncoders = subprocess.run(
+                _ffmpegEncoders = hiddenprocess.run(
                     [exe, "-hide_banner", "-encoders"],
                     capture_output=True,
                     text=True,
@@ -172,7 +173,7 @@ def _encodeFfmpeg(path, pattern, fps, codec, gif=False):
         if codec == "libvpx-vp9":
             cmd += ["-b:v", "0", "-crf", "32"]
     cmd.append(path)
-    done = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    done = hiddenprocess.run(cmd, capture_output=True, text=True, check=False)
     if done.returncode != 0:
         raise RuntimeError("ffmpeg failed: " + (done.stderr.strip() or str(done.returncode)))
 

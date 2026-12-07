@@ -5988,3 +5988,45 @@ ppc64le, riscv64 and i686 not, with the sentence);
 `test_script_fetches_and_checks_the_installer` and
 `test_folder_is_the_workbench_own` pin the machine, so they hold when the
 suite runs on ARM. Before: 13 of 14 in TestDownload; after: 14 of 14.
+
+### 14.65 The download leaves nothing behind outside its folders (2026-12-07)
+
+Measured on the Jetson (sec 14.64), an install made as the download makes
+it is 1.41 GB in its folder and another 0.53 GB in micromamba's package
+cache -- the packages fetched, and the files it copies rather than links.
+The download set no place for that cache, so a micromamba it fetched kept
+it where micromamba keeps it by default, in the user's home, and nothing
+removed it; the dialog said "nothing outside that folder is changed.
+Deleting the folder removes it.", which was not so.
+
+Now a micromamba the download fetches gets `MAMBA_ROOT_PREFIX` in the
+workbench's tools folder (`<tools>/mamba`), its package folders there too
+(`CONDA_PKGS_DIRS`), and HOME there (`<tools>/home`): run with only the
+root prefix set, micromamba still wrote `~/.mamba/pkgs/urls.txt` and
+registered the install in `~/.conda/environments.txt`, a line naming a
+folder the user may delete (seen on the Jetson). After the install
+`micromamba clean -a -y` and the removal of `<tools>/mamba` and
+`<tools>/home` take its packages and its records away again -- the
+install's files are links to them or copies of them, and stay. What is
+left outside the OpenFOAM folder is the tools folder with micromamba in
+it. The script removes those two folders only when the tools folder is an
+absolute path inside the workbench's own data folder; for any other it
+is not written (a ValueError). A conda, mamba or micromamba already on the
+machine (found on PATH) keeps what it fetches in its own package cache,
+as it is set up to; the download does not touch that. The dialog says
+both. A micromamba of ours reads no ~/.condarc of the user's (its HOME is
+the tools folder's): proxies given by the environment still apply.
+
+Checked on the Jetson (2026-12-07): the script the workbench generates,
+for a scratch user-data folder and with the package xz in place of
+OpenFOAM, run as written but for its fetch of micromamba (the one already
+there, fetched and checked the same way, copied in): it ran to DONE; xz
+runs from the install; `~/micromamba`, `~/.local/share/mamba`,
+`~/.cache/mamba`, `~/.mamba` and `~/.conda` are not there afterwards;
+the tools folder holds micromamba alone.
+
+Tests: `TestDownload.test_fetched_micromamba_keeps_nothing_outside` (the
+three folders set before the install, the clean and the removal after it,
+the dialog's words, no script for a tools folder that is empty, relative
+or not the workbench's) and `test_script_with_a_tool_already_here` (none
+of it with the user's own tool). Before: 14 of 15; after: 15 of 15.

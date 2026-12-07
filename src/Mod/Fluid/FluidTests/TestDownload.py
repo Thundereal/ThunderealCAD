@@ -279,6 +279,47 @@ class TestDownload(unittest.TestCase):
             FluidOpenFoam.installScript("/data/of", "/opt/conda/bin/conda").splitlines(),
         )
         self.assertEqual(lines[-1], "echo DONE")
+        # a conda or mamba of the user's keeps its own cache, as it is set up
+        self.assertNotIn("MAMBA_ROOT_PREFIX", script)
+        self.assertNotIn(" clean ", script)
+
+    def test_fetched_micromamba_keeps_nothing_outside(self):
+        """A micromamba the download fetches keeps its packages in the
+        workbench's tools folder and removes them after the install: what is
+        left outside the OpenFOAM folder is the tools folder and micromamba
+        alone (sec 14.65)."""
+        with mock.patch.object(FluidOpenFoam.platform, "machine", return_value="x86_64"):
+            lines = FluidOpenFoam.installScript("/data/of", None).splitlines()
+        tools = FluidOpenFoam.toolsFolder()
+        cache = os.path.join(tools, "mamba")
+        tool = os.path.join(tools, "micromamba")
+        home = os.path.join(tools, "home")
+        root = lines.index("export MAMBA_ROOT_PREFIX='%s'" % cache)
+        # its package folders and its home too: micromamba otherwise writes
+        # ~/.mamba/pkgs and registers the install in ~/.conda/environments.txt
+        # (seen on the Jetson, 2026-12-07)
+        self.assertLess(
+            lines.index("export CONDA_PKGS_DIRS='%s'" % os.path.join(cache, "pkgs")), root + 3
+        )
+        self.assertLess(lines.index("export HOME='%s'" % home), root + 3)
+        install = [k for k, line in enumerate(lines) if " create -y -p " in line][0]
+        clean = lines.index("'%s' clean -a -y" % tool)
+        removed = lines.index("rm -rf '%s' '%s'" % (cache, home))
+        self.assertLess(root, install)
+        self.assertLess(install, clean)
+        self.assertLess(clean, removed)
+        self.assertEqual(lines[-1], "echo DONE")
+        with mock.patch.object(FluidOpenFoam.platform, "system", return_value="Linux"):
+            text = FluidOpenFoam.explanation()
+        self.assertIn("its own package cache", text)
+        self.assertIn("removed after the install", text)
+        self.assertNotIn("nothing outside that folder is changed", text)
+        # the folder removed is only ever the workbench's own: with a tools
+        # folder that is empty, relative or not the workbench's, no script
+        for bad in ("", "tools", os.path.join("relative", "Fluid", "tools"), os.sep, "/tmp"):
+            with mock.patch.object(FluidOpenFoam, "toolsFolder", return_value=bad):
+                with self.assertRaises(ValueError):
+                    FluidOpenFoam.installScript("/data/of", None)
 
     def test_linux_on_intel_amd_and_arm(self):
         """The download is our build for 64 bit Intel and AMD processors and

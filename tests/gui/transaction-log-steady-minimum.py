@@ -19,7 +19,12 @@ Claims:
   - at the panel's width as it starts, "Pick an object in the tree or the
     view" is shown in full, not cut short;
   - a long name of a pair does not change the panel's minimum width; each
-    pair's full name is its item's tooltip;
+    pair's full name is its item's tooltip, and the current one's is the
+    combo's own;
+  - the combo asks for some 14 characters and goes down to a few: given
+    less than it asks, the name is cut short, not the panel pushed wider
+    (619 px on the Mac mini, past GuiDocksFitTheScreen's 600, when the
+    combo held its 14 as its least width);
   - a window narrower than the status leaves the panel no wider than the
     room it is given (the status is cut short, not pushing).
 And where the log lives does not set the panel's width. The panel's own
@@ -40,9 +45,10 @@ any platform:
     display that is the run's own (GT_PRIVATE_DISPLAY, set by gui-test.sh for
     its Xvfb or headless compositor) -- elsewhere the clipboard is the
     user's and is not touched.
-Pictures of the row: row-before.png, row-picking.png, row-long.png. The combo is as wide
-as some 14 characters ('x's of the font), as the default pair's name needed
-before; a longer name is cut short, its tooltip in full.
+Pictures of the row: row-before.png, row-picking.png, row-long.png. The combo asks for
+some 14 characters ('X's of the font), as the default pair's name needed
+before, and goes down to 4; a name it cannot show is cut short with an
+ellipsis, its tooltip in full.
 """
 import os
 import time
@@ -182,6 +188,13 @@ def long_pair():
     m = minimum()
     check("a pair's name far wider than the panel: the panel's minimum width is as before",
           m == S["min"], (m, S["min"]))
+    if combo.currentIndex() == 0:
+        check("... and the combo's own tooltip is that name in full", combo.toolTip() == LONG,
+              combo.toolTip()[:40])
+    x = combo.fontMetrics().horizontalAdvance
+    least, asked = combo.minimumSizeHint().width(), combo.sizeHint().width()
+    check("the combo asks for some 14 characters and goes down to a few",
+          asked >= x("X" * 14) and asked - least >= x("X" * 8), (least, asked, x("X" * 14)))
     combo.setItemText(0, S["pair0"])
     settle(200)
     tips = [(combo.itemText(i), combo.itemData(i, QtCore.Qt.ToolTipRole))

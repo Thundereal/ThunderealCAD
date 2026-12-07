@@ -55,6 +55,8 @@
 # include <QSplitter>
 # include <QStackedWidget>
 # include <QStandardItemModel>
+# include <QStyleOptionComboBox>
+# include <QStylePainter>
 # include <QTabWidget>
 # include <QScrollBar>
 # include <QSlider>
@@ -409,6 +411,53 @@ protected:
 private:
     Qt::TextElideMode _mode = Qt::ElideRight;
 };
+
+/// A combo whose least width is a few characters: given less than it asks
+/// for, the current item's name is cut short with an ellipsis, and the name
+/// in full is its tooltip. It asks for some 14 characters when there is room.
+/// Its least width counted in characters, not in pixels, keeps the panel's
+/// least width away from what a font makes of 14 of them -- 200 px on the
+/// Mac mini, where that alone put the panel at 619, past the 600 a docked
+/// panel may push on its neighbours (GuiDocksFitTheScreen).
+class ShortCombo: public QComboBox
+{
+public:
+    explicit ShortCombo(QWidget* parent)
+        : QComboBox(parent)
+    {
+        setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+        setMinimumContentsLength(Least);
+        QObject::connect(this, &QComboBox::currentTextChanged, this, [this](const QString& text) {
+            setToolTip(text);
+        });
+    }
+
+    /// What it asks for with room to spare: some 14 characters
+    QSize sizeHint() const override
+    {
+        QSize size = QComboBox::sizeHint();
+        size.rwidth() += fontMetrics().horizontalAdvance(QString(Asked - Least, QLatin1Char('X')));
+        return size;
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QStylePainter painter(this);
+        painter.setPen(palette().color(QPalette::Text));
+        QStyleOptionComboBox opt;
+        initStyleOption(&opt);
+        painter.drawComplexControl(QStyle::CC_ComboBox, opt);
+        const QRect room =
+            style()->subControlRect(QStyle::CC_ComboBox, &opt, QStyle::SC_ComboBoxEditField, this);
+        opt.currentText = fontMetrics().elidedText(opt.currentText, Qt::ElideRight, room.width());
+        painter.drawControl(QStyle::CE_ComboBoxLabel, opt);
+    }
+
+private:
+    static constexpr int Least = 4;
+    static constexpr int Asked = 14;
+};
 }  // namespace
 
 class Gui::DockWnd::TransactionDiffBar: public QWidget, public Gui::SelectionObserver
@@ -470,17 +519,16 @@ public:
         layout->setContentsMargins(0, 0, 0, 0);
         rows->addLayout(layout);
         layout->addWidget(new QLabel(QObject::tr("In the 3D view:"), this));
-        _pair = new QComboBox(this);
+        _pair = new ShortCombo(this);
         _pair->setObjectName(QStringLiteral("diffPair"));
         _pair->addItems(pairs);
         _pair->addItem(QObject::tr("nothing"));
-        // As wide as some 14 characters whatever the pairs are named:
-        // setPairLabel() names them again, and a combo as wide as its
-        // longest item made the panel's minimum width -- every overlay's fit
-        // and a docked panel's push on its neighbours -- move with it. A
-        // name cut short is the item's tooltip in full.
-        _pair->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
-        _pair->setMinimumContentsLength(14);
+        // As wide as some 14 characters when there is room, a few when
+        // not, whatever the pairs are named: setPairLabel() names them
+        // again, and a combo as wide as its longest item made the panel's
+        // minimum width -- every overlay's fit and a docked panel's push on
+        // its neighbours -- move with it. A name cut short is the item's
+        // tooltip in full, and the combo's.
         for (int i = 0; i < _pair->count(); ++i)
             _pair->setItemData(i, _pair->itemText(i), Qt::ToolTipRole);
         layout->addWidget(_pair);

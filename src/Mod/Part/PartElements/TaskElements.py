@@ -128,8 +128,10 @@ class ElementsTaskPanel:
         self.container = container
         self.doc = container.Document
         self.transaction = transaction
+        self.own = None
         if transaction:
             self.doc.openTransaction(translate("PartElements", "Edit elements"))
+            self.own = App.getActiveTransaction(self.doc)
         self.form = self.makeForm()
         self.refresh()
         Gui.Selection.addObserver(self)
@@ -355,6 +357,7 @@ class ElementsTaskPanel:
         Gui.Selection.clearPreselection()
 
     def accept(self):
+        self.own = None
         self.close()
         if self.transaction:
             self.doc.commitTransaction()
@@ -363,11 +366,28 @@ class ElementsTaskPanel:
         return True
 
     def reject(self):
+        self.own = None
         self.close()
         if self.transaction:
             self.doc.abortTransaction()
         Gui.Control.closeDialog()
         return True
+
+
+    def closed(self):
+        """The dialog is gone without OK or Cancel -- Gui.Control.closeDialog(),
+        a dialog replacing it: what Cancel would have aborted is aborted, if
+        it is still the current step (docs/TaskPanelPerView.md sec 13.2)"""
+        own, self.own = self.own, None
+        self.letGo()
+        if own is None:
+            return
+        try:
+            current = App.getActiveTransaction(self.doc)
+        except Exception:  # pylint: disable=broad-except
+            return  # the document went with the dialog
+        if current == own:
+            self.doc.abortTransaction()
 
 
 def edit(container):

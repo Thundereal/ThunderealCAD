@@ -40,9 +40,19 @@ def repo_of_script():
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _run():
+    """subprocess.run -- inside FreeCAD, freecad.hiddenprocess's: the GUI
+    program has no console, so on Windows each git it started would get a
+    console window of its own, and the tests start some twenty"""
+    try:
+        from freecad import hiddenprocess
+    except ImportError:
+        return subprocess.run
+    return hiddenprocess.run
+
+
 def git(repo, *args):
-    return subprocess.run(["git", "-C", repo] + list(args), capture_output=True,
-                          check=True).stdout
+    return _run()(["git", "-C", repo] + list(args), capture_output=True, check=True).stdout
 
 
 def entries(repo, paths):

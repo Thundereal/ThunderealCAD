@@ -6,6 +6,7 @@ SET(Test_SRCS
     Document.py
     TempFolders.py
     TestAnimation.py
+    TestHiddenProcess.py
     TestWorkerPool.py
     WorkerGuiProbe.py
     WorkerViewProbe.py

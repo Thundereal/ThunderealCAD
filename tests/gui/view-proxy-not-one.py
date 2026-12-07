@@ -27,8 +27,8 @@ Claims, case by case in one process (CASES, environment: a subset):
                  and no ViewProviderJoint, linked by an AssemblyLink and
                  recomputed: no joint's view Proxy is an int, and each joint's
                  redrawJointPlacements (what its execute ends with) runs;
-  fixture     -- ArchDetail.FCStd and FEM's box_static.FCStd, saved by older
-                 builds with integer view proxies: none is an int once open.
+  fixture     -- FEM's box_static.FCStd, saved by an older build with integer
+                 view proxies: none is an int once open.
 """
 import os
 import sys
@@ -266,8 +266,9 @@ def case_fixture():
     import zipfile
 
     here = os.path.dirname(os.path.realpath(__file__))
+    # Not ArchDetail.FCStd: its five integer view proxies are on
+    # Drawing::FeatureViewPython objects this build does not load.
     files = [
-        os.path.join(FreeCAD.getResourceDir(), "examples", "ArchDetail.FCStd"),
         os.path.join(here, "..", "..", "src", "Mod", "Fem", "femtest", "data", "calculix",
                      "box_static.FCStd"),
     ]

@@ -283,6 +283,7 @@ CONVERTED = [
     "src/Mod/Drawing/DrawingPatterns.py",
     "scripts/sandbox-gui-gate.py",
     "scripts/transaction-log-guide-shots.py",
+    "scripts/wasm-viewer-source.py",
     "tests/gui",
 ]
 

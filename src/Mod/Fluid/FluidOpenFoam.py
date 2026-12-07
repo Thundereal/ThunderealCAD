@@ -318,8 +318,23 @@ def installScript(folder=None, tool=None):
     the parallel layer mended. Its last line says DONE."""
     folder = folder or downloadFolder()
     lines = ["set -e"]
-    if tool is None:
-        tools = toolsFolder()
+    fetched = tool is None
+    tools = toolsFolder()
+    # a micromamba of our own keeps what it fetches in the tools folder, and
+    # it is removed after the install (the install's files are links to it
+    # or copies of it); a conda or mamba of the user's keeps its own cache
+    cache = os.path.join(tools, "mamba")
+    home = os.path.join(tools, "home")
+    if fetched:
+        # the script removes this folder: only ever the workbench's own, an
+        # absolute path inside the user's data folder
+        own = os.path.join(App.getUserAppDataDir(), "Fluid")
+        if not (
+            tools
+            and os.path.isabs(tools)
+            and os.path.normpath(tools).startswith(os.path.normpath(own) + os.sep)
+        ):
+            raise ValueError("not the workbench's own tools folder: %r" % tools)
         url = MICROMAMBA.format(condaSubdir() or "linux-64")
         tool = os.path.join(tools, "micromamba")
         lines += [
@@ -331,6 +346,12 @@ def installScript(folder=None, tool=None):
             "echo \"$(cut -d' ' -f1 '%s.sha256')  %s.part\" | sha256sum -c -" % (tool, tool),
             "mv '%s.part' '%s'" % (tool, tool),
             "chmod +x '%s'" % tool,
+            "export MAMBA_ROOT_PREFIX='%s'" % cache,
+            # micromamba also keeps ~/.mamba/pkgs among its package folders and
+            # registers what it makes in ~/.conda/environments.txt (seen on a
+            # Jetson): both pointed inside the tools folder too
+            "export CONDA_PKGS_DIRS='%s'" % os.path.join(cache, "pkgs"),
+            "export HOME='%s'" % home,
         ]
     lines += [
         "echo 'Installing %s from %s into %s'" % (PACKAGE, " and ".join(CHANNELS), folder),
@@ -342,6 +363,14 @@ def installScript(folder=None, tool=None):
             priorityFlag(tool),
             PACKAGE,
         ),
+    ]
+    if fetched:
+        lines += [
+            "echo 'Removing the packages it fetched'",
+            "'%s' clean -a -y" % tool,
+            "rm -rf '%s' '%s'" % (cache, home),
+        ]
+    lines += [
         "echo DONE",
     ]
     return "\n".join(lines) + "\n"
@@ -406,8 +435,11 @@ def explanation():
         "program: it runs as programs of its own.\n\n"
         "The download takes OpenFOAM v2606, built by us from conda-forge's recipe "
         "with its viscous flow put right, {size}, into\n{folder}\n"
-        "and nothing outside that folder is changed. Deleting the folder removes it.\n\n"
-        "It is installed by a conda, mamba or micromamba found on this machine; when "
+        "Deleting the folder removes it.\n\n"
+        "It is installed by a conda, mamba or micromamba found on this machine, which "
+        "keeps what it fetches in its own package cache, as it is set up to. When "
         "there is none, micromamba is fetched first from its project's releases on "
-        "GitHub, checked against the sum published there, and kept in\n{tools}",
+        "GitHub, checked against the sum published there, and kept in\n{tools}\n"
+        "with the packages it fetches there, removed after the install. Nothing else "
+        "outside these folders is changed.",
     ).format(size=size, folder=downloadFolder(), tools=toolsFolder())

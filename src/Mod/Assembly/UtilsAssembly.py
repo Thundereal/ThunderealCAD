@@ -38,6 +38,86 @@ __author__ = "Ondsel"
 __url__ = "https://www.freecad.org"
 
 
+class TaskPanelLetGo:
+    """What an Assembly task panel holds while it is open -- a selection
+    observer and gate, view callbacks, a preview, the joints made unpickable
+    -- and its transaction, given back once however its dialog goes.
+
+    OK and Cancel gave them back, through the panel's deactivate(). A dialog
+    also goes without either: a macro's Gui.Control.closeDialog(), a command
+    replacing the open dialog, the task view's teardown. The closed panel then
+    stayed a selection observer, called at every pick on its deleted widgets.
+    The task view calls a Python panel's closed() as the dialog is removed,
+    however that came, before a replacing dialog is built
+    (docs/TaskPanelPerView.md sec 13.2): it gives back what is still held.
+
+    A panel calls holdTransaction() once it is set up, puts what it gives
+    back in release(), and has OK and Cancel call finish(), which leaves the
+    transaction to them: they commit or abort it themselves, and may still
+    have work to do in it after the dialog is closed. closed() aborts the
+    panel's transaction only if neither came, and only if it is still the
+    current one -- a replacing dialog's own is left alone -- then calls
+    afterAbort(), what the panel's Cancel does after its abort."""
+
+    def holdTransaction(self, doc):
+        """The transaction open now is the panel's own: the edit it opened,
+        or the one the command that made it opened -- what its Cancel aborts."""
+        self._heldDoc = doc
+        self._heldTransaction = App.getActiveTransaction(doc)
+        self._holding = True
+
+    def release(self):
+        """Give back what the open panel holds; the panel's own."""
+
+    def afterAbort(self):
+        """What the panel's Cancel does after aborting, closed() having aborted."""
+
+    def letGo(self):
+        if not getattr(self, "_holding", False):
+            return
+        self._holding = False
+        try:
+            self.release()
+        except Exception as err:
+            App.Console.PrintWarning(
+                "{}: what it held was not all given back: {}\n".format(type(self).__name__, err)
+            )
+
+    def finish(self):
+        """OK or Cancel: the transaction is theirs to commit or abort."""
+        self._heldTransaction = None
+        self.letGo()
+
+    def forget(self):
+        """Its document is going: nothing of it is touched again."""
+        self._heldTransaction = None
+        self._holding = False
+
+    def closed(self):
+        """Called by the task view as the dialog is removed, however that came."""
+        own = getattr(self, "_heldTransaction", None)
+        self._heldTransaction = None
+        self.letGo()
+        if own is None:
+            return
+        try:
+            doc = self._heldDoc
+            if App.getActiveTransaction(doc) != own:
+                return
+            doc.abortTransaction()
+        except Exception as err:
+            App.Console.PrintWarning(
+                "{}: its transaction was not closed: {}\n".format(type(self).__name__, err)
+            )
+            return
+        try:
+            self.afterAbort()
+        except Exception as err:
+            App.Console.PrintWarning(
+                "{}: after its transaction was aborted: {}\n".format(type(self).__name__, err)
+            )
+
+
 def activePartOrAssembly():
     doc = Gui.ActiveDocument
 

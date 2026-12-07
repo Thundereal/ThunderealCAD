@@ -260,7 +260,7 @@ class ContactSelGate:
 activeTask = None
 
 
-class TaskContact(QtCore.QObject):
+class TaskContact(QtCore.QObject, UtilsAssembly.TaskPanelLetGo):
     """The task panel of a contact set: its two groups, each picked in the 3D
     view (a pick adds a component, or takes away one already in the group),
     and its law. The changes are one transaction: Cancel undoes them, and
@@ -288,6 +288,7 @@ class TaskContact(QtCore.QObject):
         if self.assembly is not None:
             Gui.Selection.clearSelection()
             Gui.Selection.addObserver(self, Gui.Selection.ResolveMode.NoResolve)
+        self.holdTransaction(self.doc)
 
     def open(self):
         """Shown: the gate, on the selection the dialog's view has of its own
@@ -571,6 +572,10 @@ class TaskContact(QtCore.QObject):
     # ------------------------------------------------------------- closing
 
     def deactivate(self):
+        """OK or Cancel: given back, the transaction left to them."""
+        self.finish()
+
+    def release(self):
         global activeTask
         if activeTask is self:
             activeTask = None

@@ -27,7 +27,19 @@ function relay(from, to) {
   from.on('data', (chunk) => later(() => { if (!to.destroyed) to.write(chunk); }));
   from.on('end', () => later(() => { if (!to.destroyed) to.end(); }));
   from.on('error', () => {});
-  from.on('close', () => setTimeout(() => to.destroy(), half + 50));
+  // The other side is ended, not destroyed: what is still buffered for it
+  // goes out first. Destroying it half + 50 ms after this side closed cut a
+  // body its reader was slower to take than its sender to give -- a server
+  // that closes after a 9.6 MB pyodide.asm.wasm, a page still reading it:
+  // ERR_CONTENT_LENGTH_MISMATCH at RTT 2, 10 and 30 ms (2026-12-07). Only a
+  // side that never finishes writing is let go of, well after.
+  from.on('close', () => later(() => {
+    if (to.destroyed) return;
+    to.end();
+    const giveUp = setTimeout(() => to.destroy(), 120000);
+    giveUp.unref();
+    to.once('close', () => clearTimeout(giveUp));
+  }));
 }
 
 const server = net.createServer((client) => {

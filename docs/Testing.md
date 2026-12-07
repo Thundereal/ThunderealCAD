@@ -2262,7 +2262,7 @@ a script left out says why. They add about 16% to the GUI column on dell,
 | `pan-timing.py` | A diagnostic, not a pass/fail test (its header). |
 | `visibility-context-bench.py` | A measurement, run once per render mode (`BENCH_MODE`, its header). |
 | `visibility-resolve-bench.py` | A measurement of keeping per-view visibility resolved (`--timeout 1800`, its header). |
-| `sandbox-latency-browser.py` | A measurement, not a gate (C5, about seven minutes). |
+| `sandbox-latency-browser.py` | A measurement, not a gate (C5; two minutes on dell 2026-12-07, give it `--timeout 1800`). Its runs at RTT 2, 10 and 30 ms failed until 2026-12-07 ("the page reported: exit 2", `net::ERR_CONTENT_LENGTH_MISMATCH` on `pyodide.asm.wasm`): `scripts/delay-proxy.js` destroyed a connection's far side half the RTT + 50 ms after the near side closed, cutting a body its reader was still taking -- any reader slower than the server, at any RTT (`curl --limit-rate 5M` got 7 of 9.6 MB). It ends that side now and lets it flush; all ten runs report, 147 PASS. |
 | `wsclient.py` | A helper: the serving-tier tests' RFC 6455 client. |
 | `qt_settings_child.py` | A helper of `no-native-qt-settings.py` and `qt-settings-imported-once.py`. |
 | `serve_pd_multi_user.py` | A helper of the `serve-pd-multi-user-*` scripts. |

@@ -58,6 +58,7 @@ import os
 import runpy
 import shutil
 import subprocess
+from freecad import hiddenprocess
 import sys
 import threading
 import time
@@ -152,8 +153,8 @@ class Run(threading.Thread):
                 os.path.join(REPO, ".conda", "freecad", "lib")
                 + os.pathsep + env.get("LD_LIBRARY_PATH", ""))
             with open(self.log_path, "w") as log:
-                proc = subprocess.Popen([node, DRIVER, self.url, self.result_path],
-                                        stdout=log, stderr=subprocess.STDOUT, env=env)
+                proc = hiddenprocess.Popen([node, DRIVER, self.url, self.result_path],
+                                           stdout=log, stderr=subprocess.STDOUT, env=env)
                 proc.wait()
             if proc.returncode != 0:
                 self.error = "node exited %d" % proc.returncode

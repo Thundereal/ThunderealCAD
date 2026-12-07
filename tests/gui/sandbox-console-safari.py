@@ -31,6 +31,7 @@ import runpy
 import platform
 import socket
 import subprocess
+from freecad import hiddenprocess
 import threading
 import time
 import traceback
@@ -164,7 +165,7 @@ def build():
             % (port, TOKEN, DOC, DOC2, "http://127.0.0.1:%d/report" % back)
         )
         note("NOTE " + state["url"])
-        subprocess.run(["open", "-a", BROWSER, state["url"]], check=True)
+        hiddenprocess.run(["open", "-a", BROWSER, state["url"]], check=True)
         QtCore.QTimer.singleShot(500, poll)
     except Exception:
         note("FAIL build:\n" + traceback.format_exc())
@@ -216,8 +217,8 @@ def close_tab():
         'whose URL contains "console-panel-test")'
     )
     try:
-        subprocess.run(["osascript", "-e", script], timeout=20,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        hiddenprocess.run(["osascript", "-e", script], timeout=20,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception:
         pass
 

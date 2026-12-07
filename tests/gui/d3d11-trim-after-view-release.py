@@ -32,7 +32,7 @@ sidecar names the backend), no counter, an offscreen platform.
 """
 import json
 import os
-import subprocess
+from freecad import hiddenprocess
 import sys
 import traceback
 
@@ -93,8 +93,8 @@ def gpu_mib():
            "if ($s) { ($s | Measure-Object -Property CookedValue -Sum).Sum } else { -1 }"
            % os.getpid())
     try:
-        out = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True,
-                             timeout=60, creationflags=0x08000000).stdout.decode().strip()
+        out = hiddenprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True,
+                                timeout=60, creationflags=0x08000000).stdout.decode().strip()
         v = float(out.splitlines()[-1])
     except Exception:
         return None

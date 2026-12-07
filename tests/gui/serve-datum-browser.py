@@ -33,6 +33,7 @@ import json as jsonlib
 import os
 import runpy
 import subprocess
+from freecad import hiddenprocess
 import threading
 import time
 import traceback
@@ -117,7 +118,7 @@ class Run(threading.Thread):
                 env["DISPLAY"] = os.environ.get("ONVIEW_DISPLAY", ":0")
                 env.pop("WAYLAND_DISPLAY", None)
             with open(self.log_path, "w") as log:
-                proc = subprocess.Popen(
+                proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, OBJ, str(SETTLE_MS)],
                     stdout=log, stderr=subprocess.STDOUT, env=env)
                 proc.wait()

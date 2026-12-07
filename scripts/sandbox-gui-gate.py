@@ -52,7 +52,7 @@ import faulthandler
 import io
 import os
 import shutil
-import subprocess
+from freecad import hiddenprocess
 import sys
 import tempfile
 import traceback
@@ -174,7 +174,7 @@ def relaunch():
     sys.stderr.write("gate: in a fresh user home %s (FCX_PYODIDE %s)\n"
                      % (home, env.get("FCX_PYODIDE", "unset")))
     try:
-        code = subprocess.call([exe, os.path.abspath(__file__)], env=env)
+        code = hiddenprocess.call([exe, os.path.abspath(__file__)], env=env)
         sys.stderr.write("gate: the run in the fresh home exited %s; result in %s\n"
                          % (code, env["SANDBOX_GUI_GATE_RESULT"]))
     finally:

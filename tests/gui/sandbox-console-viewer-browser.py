@@ -41,6 +41,7 @@ import platform
 import shutil
 import socket
 import subprocess
+from freecad import hiddenprocess
 import threading
 import time
 import traceback
@@ -199,12 +200,12 @@ def build():
             threading.Thread(target=server.serve_forever, daemon=True).start()
             url += "&drive=console&guest=worker&report=http://127.0.0.1:%d/report" % back
             note("NOTE " + url)
-            subprocess.run(["open", "-a", BROWSER, url], check=True)
+            hiddenprocess.run(["open", "-a", BROWSER, url], check=True)
             QtCore.QTimer.singleShot(500, poll)
             return
         note("NOTE " + url)
         log = open(os.path.join(OUT, "drive.log"), "w")
-        state["proc"] = subprocess.Popen(
+        state["proc"] = hiddenprocess.Popen(
             [
                 node,
                 DRIVER,
@@ -337,7 +338,7 @@ def close_tab():
         'whose URL contains "token=%s")' % TOKEN
     )
     try:
-        subprocess.run(
+        hiddenprocess.run(
             ["osascript", "-e", script], timeout=20,
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )

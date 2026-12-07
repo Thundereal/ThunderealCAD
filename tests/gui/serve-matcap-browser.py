@@ -31,6 +31,7 @@ import json as jsonlib
 import os
 import runpy
 import subprocess
+from freecad import hiddenprocess
 import threading
 import time
 import traceback
@@ -113,7 +114,7 @@ class Run(threading.Thread):
             env["MATCAP_RESULT"] = self.result_path
             env.setdefault("MATCAP_SHOTS", OUT)
             with open(self.log_path, "w") as log:
-                proc = subprocess.Popen(
+                proc = hiddenprocess.Popen(
                     ["node", DRIVER, self.url, str(SETTLE_MS)],
                     stdout=log,
                     stderr=subprocess.STDOUT,

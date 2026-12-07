@@ -13,7 +13,7 @@ Claims:
 """
 import os
 import shutil
-import subprocess
+from freecad import hiddenprocess
 import sys
 import traceback
 
@@ -71,7 +71,7 @@ def other(path, code):
                 "    print('saved', flush=True)\n"
                 "finally:\n"
                 "    p.SetInt('TransactionLog', was)\n" % (path, code))
-    done = subprocess.run([exe, script], capture_output=True, timeout=300)
+    done = hiddenprocess.run([exe, script], capture_output=True, timeout=300)
     return b"saved" in done.stdout
 
 

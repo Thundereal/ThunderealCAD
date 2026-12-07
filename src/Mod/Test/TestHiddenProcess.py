@@ -281,6 +281,9 @@ CONVERTED = [
     "src/Mod/Draft/importDWG.py",
     "src/Mod/AddonManager/addonmanager_devmode.py",
     "src/Mod/Drawing/DrawingPatterns.py",
+    "scripts/sandbox-gui-gate.py",
+    "scripts/transaction-log-guide-shots.py",
+    "tests/gui",
 ]
 
 DIRECT = {

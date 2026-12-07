@@ -83,6 +83,7 @@ import os
 import re
 import shutil
 import subprocess
+from freecad import hiddenprocess
 import sys
 import time
 import traceback
@@ -312,8 +313,8 @@ def connections(pid):
     if sys.platform != "win32":
         return []
     try:
-        text = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True,
-                              text=True, timeout=20).stdout
+        text = hiddenprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True,
+                                 text=True, timeout=20).stdout
     except Exception:
         return []
     bad = []
@@ -348,8 +349,8 @@ def start(label, normal):
     env["QC_CHILD_REPORT"] = os.path.join(work, "report.json")
     before = tree(base)
     began = time.monotonic()
-    proc = subprocess.Popen([program(), script], env=env, cwd=work,
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    proc = hiddenprocess.Popen([program(), script], env=env, cwd=work,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     net = []
     end = time.monotonic() + 240
     while proc.poll() is None and time.monotonic() < end:
@@ -417,9 +418,9 @@ def control(label, normal, seconds):
     env.update(stand_in(base, normal))
     before = tree(base)
     try:
-        subprocess.run([py, "-I", "-c", "import time; time.sleep(%.1f)" % max(seconds, 5.0)],
-                       env=env, cwd=base, timeout=seconds + 120,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        hiddenprocess.run([py, "-I", "-c", "import time; time.sleep(%.1f)" % max(seconds, 5.0)],
+                          env=env, cwd=base, timeout=seconds + 120,
+                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except Exception as e:
         note("INFO %s control: did not run as asked (%s)" % (label, e))
     return sorted(tree(base) - before)

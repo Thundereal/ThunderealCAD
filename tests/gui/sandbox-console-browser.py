@@ -31,6 +31,7 @@ import runpy
 import shutil
 import socket
 import subprocess
+from freecad import hiddenprocess
 import threading
 import time
 import traceback
@@ -131,7 +132,7 @@ def build():
         url = "http://127.0.0.1:%d/web/console-test.html?token=%s" % (port, TOKEN)
         note("NOTE " + url)
         log = open(os.path.join(OUT, "drive.log"), "w")
-        state["proc"] = subprocess.Popen(
+        state["proc"] = hiddenprocess.Popen(
             [node, DRIVER, url, "fcxConsole", str((RUN_WAIT_S - 30) * 1000)],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

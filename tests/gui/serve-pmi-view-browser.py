@@ -27,6 +27,7 @@ import json as jsonlib
 import os
 import runpy
 import subprocess
+from freecad import hiddenprocess
 import threading
 import time
 import traceback
@@ -95,7 +96,7 @@ class Run(threading.Thread):
             env.setdefault("PMIVIEW_SHOTS", OUT)
             args = ["node", DRIVER, self.url, str(SETTLE_MS)] + ["%g" % v for v in self.aim]
             with open(self.log_path, "w") as log:
-                proc = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, env=env)
+                proc = hiddenprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, env=env)
                 proc.wait()
             if proc.returncode != 0:
                 self.error = "node exited %d:\n%s" % (proc.returncode, self.tail())

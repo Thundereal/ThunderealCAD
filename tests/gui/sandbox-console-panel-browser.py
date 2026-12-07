@@ -28,6 +28,7 @@ import runpy
 import shutil
 import socket
 import subprocess
+from freecad import hiddenprocess
 import threading
 import time
 import traceback
@@ -136,7 +137,7 @@ def build():
         )
         note("NOTE " + url)
         log = open(os.path.join(OUT, "drive.log"), "w")
-        state["proc"] = subprocess.Popen(
+        state["proc"] = hiddenprocess.Popen(
             [node, DRIVER, url, "fcxConsolePanel", str((RUN_WAIT_S - 30) * 1000)],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,

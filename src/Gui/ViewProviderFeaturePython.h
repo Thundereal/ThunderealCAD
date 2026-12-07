@@ -25,6 +25,7 @@
 
 #include <App/AutoTransaction.h>
 #include <App/PropertyPythonObject.h>
+#include <App/Document.h>
 #include <App/FeaturePython.h>
 #include <App/FeaturePythonHook.h>
 
@@ -537,6 +538,11 @@ protected:
         ViewProviderT::updateView();
     }
 
+    bool restoringDocument() const {
+        auto obj = ViewProviderT::pcObject;
+        return obj && obj->getDocument()
+            && obj->getDocument()->testStatus(App::Document::Restoring);
+    }
     bool proxyIsNone() const {
         Base::PyGILStateLocker lock;
         return Proxy.getValue().isNone();
@@ -550,7 +556,14 @@ protected:
     void onChanged(const App::Property* prop) override {
         if (prop == &Proxy) {
             imp->init(Proxy.getValue().ptr());
+            // A proxy attaches the view provider; so does Proxy set to None
+            // by a script (Document.addObject with no view class), as the
+            // view provider then has nothing else to wait for. Not a None
+            // read back by a restore: finishRestoring attaches that one.
             if (!Proxy.getValue().is(Py::_None()))
+                attachDeferred();
+            else if (!_attached && !this->testStatus(Gui::isRestoring)
+                     && !restoringDocument())
                 attachDeferred();
         }
 

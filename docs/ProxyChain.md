@@ -295,8 +295,10 @@ stayed, and code that reads a set Proxy as the proxy object called
 methods on it (Assembly's joints, asm3's assembly: "'int' object has
 no attribute ..."). The template now attaches directly, and a bare
 integer restored into Proxy -- a file saved with that 1, or with a
-script's `Proxy = 0` -- is read back as None
-(`tests/gui/view-proxy-not-one.py`).
+script's `Proxy = 0` -- is read back as None. `Document.addObject`
+with an App proxy and no view class wrote the same 1 (upstream too);
+it now sets the view Proxy to None, and the template attaches on a
+None set outside a restore (`tests/gui/view-proxy-not-one.py`).
 
 Recursion guards: the per-hook `FlagCalling` bit covers the whole
 chain (one entry per hook, as now); `__allow_recursive_<hook>` is read

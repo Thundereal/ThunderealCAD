@@ -4124,3 +4124,10 @@ fc_add_gui_test(GuiCustomFeatureClose_tests_run
 fc_add_gui_test(GuiViewProxyNotOne_tests_run
                 view-proxy-not-one.py
                 --timeout 300)
+
+# The Assembly task panels (contact set, flexible body, load, spring,
+# exploded view, joint) give back their selection observer, gate and
+# transaction however their dialog closes: a macro's closeDialog() or a
+# replacing dialog left the observer on the dead panel.
+fc_add_gui_test(GuiAssemblyPanelsLetGo_tests_run assembly-panels-let-go.py
+                --timeout 600)

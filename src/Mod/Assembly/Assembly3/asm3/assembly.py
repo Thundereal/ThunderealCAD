@@ -3962,7 +3962,9 @@ class Assembly(AsmGroup):
 
         self.buildShape()
         System.touch(obj)
-        if obj.ViewObject:  # bundled: None without the GUI
+        # bundled: no ViewObject without the GUI, and no view proxy for an
+        # assembly a script made without ViewProviderAssembly
+        if obj.ViewObject and obj.ViewObject.Proxy:
             obj.ViewObject.Proxy.onExecute()
 
         # collect the part objects of this assembly

@@ -245,6 +245,7 @@ CONVERTED = [
     "src/Ext/freecad/videoexport.py",
     "src/Mod/Fem/femsolver/mystran/tasks.py",
     "src/Mod/Draft/importDWG.py",
+    "src/Mod/AddonManager/addonmanager_devmode.py",
 ]
 
 DIRECT = {

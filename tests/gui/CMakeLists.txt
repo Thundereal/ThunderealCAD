@@ -4124,3 +4124,9 @@ fc_add_gui_test(GuiCustomFeatureClose_tests_run
 fc_add_gui_test(GuiViewProxyNotOne_tests_run
                 view-proxy-not-one.py
                 --timeout 300)
+
+# The Elements panel's Cancel -- and a closeDialog() or replacing dialog --
+# takes back its whole "Edit elements" step, even with nothing done: the
+# step no longer stays the active one for the next change to go into.
+fc_add_gui_test(GuiPartElementsCancelAborts_tests_run part-elements-cancel-aborts.py
+                --timeout 300)

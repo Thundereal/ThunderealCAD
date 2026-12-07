@@ -336,6 +336,9 @@ class TestCore(AssemblyTestBase):
         box2.Width = 10
         box2.Height = 10
         box2.Placement = App.Placement(App.Vector(40, 50, 60), App.Rotation(45, 55, 65))
+        # the shapes the references name: the joint's own recompute does not
+        # compute its sides' parts
+        self.doc.recompute()
 
         ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
         JointObject.GroundedJoint(ground, box2)
@@ -360,6 +363,9 @@ class TestCore(AssemblyTestBase):
         base = self.assembly.newObject("Part::Box", "Base")
         free = self.assembly.newObject("Part::Box", "Free")
         free.Placement.Base = App.Vector(50, 0, 0)
+        # the shapes the references name: the joint's own recompute does not
+        # compute its sides' parts
+        self.doc.recompute()
         ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
         JointObject.GroundedJoint(ground, base)
         joint = self.jointgroup.newObject("App::FeaturePython", "Joint")
@@ -459,6 +465,9 @@ class TestSolverBackend(AssemblyTestBase):
         box = self.assembly.newObject("Part::Box", "Box")
         box.Placement = App.Placement(App.Vector(10, 20, 30), App.Rotation(15, 25, 35))
         box2 = self.assembly.newObject("Part::Box", "Box")
+        # the shapes the references name: the joint's own recompute does not
+        # compute its sides' parts
+        self.doc.recompute()
         ground = self.jointgroup.newObject("App::FeaturePython", "GroundedJoint")
         JointObject.GroundedJoint(ground, box2)
         joint = self.jointgroup.newObject("App::FeaturePython", "testJoint")

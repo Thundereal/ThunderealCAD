@@ -82,6 +82,7 @@ class TestBackends(unittest.TestCase):
             # (OpenFoamBackend.cpp, search())
             self.assertIn("OpenFoamPath", foam["Reason"])
             if platform.system() == "Windows":
+                self.assertIn("Keysight\\OpenFOAM", foam["Reason"])
                 self.assertIn("Keysight-OpenCFD", foam["Reason"])
 
     @staticmethod

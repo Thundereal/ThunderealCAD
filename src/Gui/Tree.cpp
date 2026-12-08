@@ -3000,8 +3000,8 @@ void TreeWidget::onToolTipTimer()
         if (docItem) {
             QPoint pos = this->visualItemRect(docItem).topLeft();
             pos.setY(pos.y()+10);
-            QString tooltip = QString::fromUtf8(
-                    docItem->document()->getDocument()->FileName.getValue());
+            QString tooltip = wrapToolTip(QString::fromUtf8(
+                    docItem->document()->getDocument()->FileName.getValue()));
             if (!tooltip.isEmpty()) {
                 ToolTip::showText(this->viewport()->mapToGlobal(pos), tooltip, pixmap, this);
                 return;
@@ -3092,7 +3092,14 @@ void TreeWidget::onToolTipTimer()
         }
     }
 
-    QString label = QString::fromUtf8(Obj->Label.getValue());
+    // No line of a tree tip wider than some 70 characters (Widgets.h,
+    // wrapToolTip()): an object's error came as one line of some 250.
+    const QString shownLabel = QString::fromUtf8(Obj->Label.getValue());
+    QString label = wrapToolTip(shownLabel, true);
+    internalName = wrapToolTip(internalName, true);
+    typeName = wrapToolTip(typeName, true);
+    const QString given = info;
+    info = wrapToolTip(info);
     if (!Obj->isError()) {
         if (info.size())
             info = QStringLiteral("\n\n") + info;
@@ -3108,6 +3115,7 @@ void TreeWidget::onToolTipTimer()
         QString error = QApplication::translate(Obj->getTypeId().getName(), Obj->getStatusString());
         if (error.isEmpty())
             error = tr("Error!");
+        error = wrapToolTip(error, true);
 
         error = QStringLiteral("<span style='color:red'>%1</span>").arg(error.toHtmlEscaped());
         
@@ -3115,7 +3123,7 @@ void TreeWidget::onToolTipTimer()
         error = format.arg(error);
 
         if (info.size())
-            info = error + format.arg(info.toHtmlEscaped());
+            info = error + format.arg(wrapToolTip(given, true).toHtmlEscaped());
         else
             info = error;
     }
@@ -3132,7 +3140,7 @@ void TreeWidget::onToolTipTimer()
         if (ViewParams::getToolTipIconSize())
             iconSize = ViewParams::getToolTipIconSize();
         pixmap = item->object()->getIcon().pixmap(iconSize);
-    } else if (tooltip == item->text(0))
+    } else if (tooltip == item->text(0) || (shownLabel == item->text(0) && tooltip == label))
         return;
     ToolTip::showText(this->viewport()->mapToGlobal(pos), tooltip, pixmap, this);
     pimpl->tooltipItem = item;

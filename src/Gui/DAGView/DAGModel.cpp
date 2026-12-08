@@ -49,6 +49,7 @@
 #include <Gui/MenuManager.h>
 #include <Gui/Selection.h>
 #include <Gui/ViewProviderDocumentObject.h>
+#include <Gui/Widgets.h>
 
 #include "Widgets.h"
 #include <Gui/MiscParams.h>
@@ -879,7 +880,8 @@ void Model::updateStates()
         else
           (*theGraph)[currentVertex].stateIcon->setPixmap(pendingPixmap);
       }
-      (*theGraph)[currentVertex].stateIcon->setToolTip(QString::fromUtf8(record.DObject->getStatusString()));
+      (*theGraph)[currentVertex].stateIcon->setToolTip(
+          Gui::wrapToolTip(QString::fromUtf8(record.DObject->getStatusString()), true));
       (*theGraph)[currentVertex].lastFeatureState = currentFeatureState;
     }
   }

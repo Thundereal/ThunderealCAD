@@ -265,6 +265,41 @@ second recompute, a save and open, the step moved off the box and back (two
 formats inactive, said, and back), a model edit of an edge with a mapped
 name, and a file with the geometry stripped from it.
 
+**Stale and lost (2026-12-08).** The reporter's own file (686 objects, ten
+pages) opened with 8 of its 45 formats inactive before any recompute, and
+four views saying so. None had ever been drawn with: the file keeps each
+format by number only, and at the first making
+- SectionView's four (Edge48, 49, 59, 60) and SectionView002's one (Edge76)
+  pointed past the view's 38 and 76 edges;
+- ProjItem010's Edge45 and Edge50 were cosmetic edges (projected 0-43,
+  cosmetic 44-50), Edge51 past its 51 edges.
+The drawing applies a format to a projected edge only (`QGIViewPart`, the
+cosmetic edge and the centre line take their own), so in the program that
+wrote the file these styled nothing -- left over, most likely, from before
+the model lost edges. The view was not wrong, and saying it was is noise.
+So an inactive format is one of two kinds (`GeomFormat::m_stale`, not
+saved; Python `GeomFormat.Stale`):
+- **stale**: no geometry kept -- it was never recorded from an edge here --
+  and no projected edge at its number (or, without a name, none at its
+  first making). Never on an edge of this drawing.
+  One log line per view, the first making a session finds it ("N line
+  format(s) never had an edge in this drawing, and are applied to none:
+  Edge59 is past the view's 38 edges; Edge45 is a cosmetic edge"); no tool
+  tip, no warning. It stays inactive, so it lands on no edge that later
+  comes to have its number.
+- **lost**: an edge it was on went. Said on the view as before, now with
+  where its number is: "... not in the drawing now (Edge12 is another edge
+  now; Edge59 is past the view's 38 edges)".
+Each inactive format carries that reason (`GeomFormat.WhyInactive`).
+
+Test: `tests/gui/td-stale-formats-are-not-lost.py`
+(GuiTdStaleFormatsAreNotLost): an older-style file with one format past the
+section's edges and one on its cosmetic edge opens with both inactive and
+stale, with their reasons, and no warning, through a recompute; the step's
+top edge taken away by the model is lost and said with its reason, and only
+it; put back, it is on its edge and the stale two are still on none.
+Threaded and with MakeInline.
+
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 
 Section 4 found that some names of a view's elements are dealt by position

@@ -183,6 +183,17 @@ public:
     //! the number it had when its edge was last in the drawing, while it is
     //! inactive (m_geomIndex < 0): for what is said of it. -1 otherwise.
     int m_lostIndex {-1};
+    //! of an inactive format, which: stale -- one that has never been on an
+    //! edge of this drawing (no geometry kept, and no projected edge at its
+    //! number: past the view's edges, a cosmetic edge or a centre line
+    //! there), so nothing was ever drawn with it and the view is not wrong;
+    //! or lost -- one whose edge went. Not saved: each making says it again.
+    bool m_stale {false};
+    //! of an inactive format, why: "Edge59 is past the view's 38 edges".
+    //! Empty of an active one. Not saved.
+    std::string m_whyInactive;
+    //! that a stale format was said in the log (once a session)
+    bool m_staleSaid {false};
     //! whether it is on an edge of the drawing. An inactive one is applied
     //! to no edge; it keeps its name and signature, is searched for at each
     //! making and comes back when its edge does.

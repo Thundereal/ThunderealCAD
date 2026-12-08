@@ -22,6 +22,8 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
+
 #include <QCoreApplication>
 #include <QStringList>
 
@@ -487,7 +489,49 @@ void CosmeticExtension::syncGeomFormatNames()
             && dvp->signatureMatches(dvp->geometrySignature(subNameOf(index)), signature);
     };
 
+    // where an inactive format's number is now, for what is said of it. The
+    // view's edges are its projected ones, then its cosmetic edges, then its
+    // centre lines; at a making the last two are added after this, so where
+    // the list stops short they are counted from the view.
+    int projectedCount = 0;
+    for (auto& edge : edges) {
+        if (edge && edge->source() == SourceType::GEOM) {
+            projectedCount++;
+        }
+    }
+    const int cosmeticEnd = projectedCount + int(CosmeticEdges.getValues().size());
+    const int allEdges = cosmeticEnd + int(CenterLines.getValues().size());
+    auto whereIs = [&edges, &subNameOf, cosmeticEnd, allEdges](int index) {
+        const QString name = QString::fromStdString(subNameOf(index));
+        if (index < 0) {
+            return QCoreApplication::translate("TechDraw", "an edge");
+        }
+        int source = -1;
+        if (index < int(edges.size()) && edges.at(index)) {
+            source = edges.at(index)->source();
+        }
+        else if (index < cosmeticEnd) {
+            source = SourceType::COSEDGE;
+        }
+        else if (index < allEdges) {
+            source = SourceType::CENTERLINE;
+        }
+        if (source == SourceType::COSEDGE) {
+            return QCoreApplication::translate("TechDraw", "%1 is a cosmetic edge").arg(name);
+        }
+        if (source == SourceType::CENTERLINE) {
+            return QCoreApplication::translate("TechDraw", "%1 is a centre line").arg(name);
+        }
+        if (source < 0) {
+            return QCoreApplication::translate("TechDraw", "%1 is past the view's %2 edges")
+                .arg(name)
+                .arg(std::max(allEdges, int(edges.size())));
+        }
+        return QCoreApplication::translate("TechDraw", "%1 is another edge now").arg(name);
+    };
+
     QStringList lost;
+    QStringList stale;
     for (auto& gf : GeomFormats.getValues()) {
         if (!gf) {
             continue;
@@ -538,11 +582,30 @@ void CosmeticExtension::syncGeomFormatNames()
                 gf->m_lostIndex = current;
                 gf->m_geomIndex = -1;
             }
-            lost << QString::fromStdString(subNameOf(gf->m_lostIndex));
+            const QString why = whereIs(gf->m_lostIndex);
+            gf->m_whyInactive = why.toStdString();
+            // never on an edge of this drawing: nothing kept of an edge, and
+            // no projected edge where its number points (an older file's
+            // format past the view's edges, or on a cosmetic edge or centre
+            // line, which a format never styled). Nothing was drawn with it,
+            // so the view is not wrong: said once in the log, not on the view.
+            // Kept inactive all the same, so that it lands on no edge that
+            // comes to have its number.
+            gf->m_stale = gf->m_geomSignature.empty()
+                && (gf->m_geomName.empty() || !projected(gf->m_lostIndex));
+            if (!gf->m_stale) {
+                lost << why;
+            }
+            else if (!gf->m_staleSaid) {
+                gf->m_staleSaid = true;
+                stale << why;
+            }
             continue;
         }
         gf->m_geomIndex = taken;
         gf->m_lostIndex = -1;
+        gf->m_stale = false;
+        gf->m_whyInactive.clear();
         std::string name = dvp->getGeometryName(subNameOf(taken));
         if (!name.empty()) {
             gf->m_geomName = name;
@@ -556,9 +619,15 @@ void CosmeticExtension::syncGeomFormatNames()
     if (!lost.isEmpty()) {
         dvp->reportLateWarning(QCoreApplication::translate(
             "TechDraw", "%n line format(s) are not applied: the edge each was made on is "
-                        "not in the drawing now (it was %1). They are kept, and come back "
+                        "not in the drawing now (%1). They are kept, and come back "
                         "with their edges", nullptr, int(lost.size()))
-            .arg(lost.join(QStringLiteral(", "))).toStdString());
+            .arg(lost.join(QStringLiteral("; "))).toStdString());
+    }
+    if (!stale.isEmpty()) {
+        Base::Console().Log("%s: %d line format(s) never had an edge in this drawing, and "
+                            "are applied to none: %s\n",
+                            dvp->getNameInDocument(), int(stale.size()),
+                            stale.join(QStringLiteral("; ")).toStdString().c_str());
     }
 }
 

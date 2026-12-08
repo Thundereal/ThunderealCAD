@@ -78,6 +78,28 @@ def settle(doc, most=90):
     return False
 
 
+def loaded(doc, seconds=60):
+    """Until the open is over: openDocument returns with the view-provider
+    and visual drains still running, and a command that edits the document
+    -- Std_Refresh -- is refused until they end (Command::invoke), which a
+    short pump on a loaded box did not outlast"""
+    end = time.time() + seconds
+
+    def loading():
+        return doc.Restoring or doc.LiveImport or FreeCADGui.isBuildingVisuals()
+
+    while loading() and time.time() < end:
+        pump(0.05)
+    return not loading()
+
+
+def workers_off():
+    """This build runs no workers (App::WorkerPool::supported()): the only
+    case where the worker's way is not claimed"""
+    params = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Workers")
+    return params.GetInt("Workers", -1) == 0
+
+
 def ends(view):
     """Each projected edge's ends, by its number"""
     out = []
@@ -333,6 +355,8 @@ def open_and_recompute(path, made, how):
         FreeCADGui.setActiveDocument(doc.Name)
         pool = FreeCAD.workerPool(doc)
         before = pool.recomputeInfo()
+        if not loaded(doc):
+            note("INFO worker: the open still loading after 60 s")
         pump(0.2)
         note("INFO worker: active %s, must execute %s, Fuse touched %s" % (
             FreeCADGui.ActiveDocument.Document.Name if FreeCADGui.ActiveDocument else None,
@@ -344,7 +368,7 @@ def open_and_recompute(path, made, how):
             pump(0.05)
         info = pool.recomputeInfo()
         info = {k: info.get(k) - before.get(k, 0) if isinstance(info.get(k), int) else info.get(k)
-                for k in ("Started", "Applied", "Unfit", "Failed")}
+                for k in ("Started", "Applied", "Unfit", "Failed", "Reason")}
     else:
         if not doc.Page.KeepUpdated:
             doc.Page.KeepUpdated = True
@@ -381,11 +405,15 @@ def run():
             pref.SetBool("MakeInline", how == "inline")
             j, r, info = open_and_recompute(path, made, how)
             note("INFO opened, recomputed at once (%s): %s %s %s" % (how, counts(j), r, info))
-            if how == "worker" and not (info and info["Applied"] == 1):
-                note("INFO no worker took the recompute: the worker's way is not claimed")
+            claim = ("opened with the change pending, recomputed at once (%s): renumbered, "
+                     "the same end as in a session" % how)
+            if how == "worker" and not (info and info["Started"] == 1 and info["Applied"] == 1):
+                if workers_off():
+                    note("SKIP the worker's way: this build runs no workers")
+                else:
+                    check(claim, False, ("no worker took the recompute", info))
                 continue
-            check("opened with the change pending, recomputed at once (%s): renumbered, the "
-                  "same end as in a session" % how,
+            check(claim,
                   r["Edge"] and counts(j) == counts(session) and not j["silent"], (r, j))
             if how == "threaded":
                 check("... threaded, the open's making not finished: measured by what the "

@@ -87,6 +87,21 @@ def byWorker(doc):
     return handed, pool.recomputeInfo()
 
 
+def loaded(doc, seconds=60):
+    """Until the open is over: openDocument returns with the view-provider
+    and visual drains still running, and a command that edits the document
+    -- Std_Refresh -- is refused until they end (Command::invoke), which a
+    short pump on a loaded box did not outlast"""
+    end = time.time() + seconds
+
+    def loading():
+        return doc.Restoring or doc.LiveImport or FreeCADGui.isBuildingVisuals()
+
+    while loading() and time.time() < end:
+        pump(0.05)
+    return not loading()
+
+
 def reopened(doc):
     path = os.path.join(OUT, doc.Name + ".FCStd")
     doc.saveAs(path)
@@ -94,6 +109,8 @@ def reopened(doc):
     FreeCAD.closeDocument(name)
     pump(0.5)
     doc = FreeCAD.openDocument(path)
+    if not loaded(doc):
+        note("INFO %s still loading after 60 s" % name)
     pump(1.0)
     return doc
 

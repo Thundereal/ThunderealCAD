@@ -189,9 +189,17 @@ def first_making(path):
     return got
 
 
+def workers_off():
+    """This build runs no workers (App::WorkerPool::supported()): the only
+    case where the worker's way is not claimed"""
+    params = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Workers")
+    return params.GetInt("Workers", -1) == 0
+
+
 def by_worker():
     """Threaded here; the Recompute command hands the document to a worker,
-    which makes the views inline. None when no worker took it."""
+    which makes the views inline. None when no worker took it; and what
+    the pool said"""
     doc = build("FailedWorker")
     pool = FreeCAD.workerPool(doc)
     doc.Section.SectionOrigin = BEHIND
@@ -208,7 +216,10 @@ def by_worker():
         {k: info.get(k) for k in ("Started", "Applied", "Cancelled", "Failed", "Unfit",
                                   "Reason")}, got))
     FreeCAD.closeDocument(doc.Name)
-    return got if info["Applied"] == before["Applied"] + 1 else None
+    taken = (info["Started"] == before["Started"] + 1
+             and info["Applied"] == before["Applied"] + 1)
+    return (got if taken else None), {k: info.get(k) for k in (
+        "Started", "Applied", "Cancelled", "Failed", "Unfit", "Reason")}
 
 
 def run():
@@ -221,7 +232,7 @@ def run():
             "AutoSaveTimeout", 0)
         pref.SetBool("MakeInline", False)
         thread = scenario("thread")
-        worker = by_worker()
+        worker, workerInfo = by_worker()
         pref.SetBool("MakeInline", True)
         inline = scenario("inline")
         path = first_making_file()
@@ -276,8 +287,11 @@ def run():
             check("a first making, threaded and inline end the same: %s" % phase,
                   firstThread[phase] == firstInline[phase],
                   (firstThread[phase], firstInline[phase]))
-        if worker is None:
-            note("INFO no worker took the recompute: the worker's way is not claimed")
+        if worker is None and workers_off():
+            note("SKIP the worker's way: this build runs no workers")
+        elif worker is None:
+            check("made by a worker and put in, the same end", False,
+                  ("no worker took the recompute", workerInfo))
         else:
             check("made by a worker and put in, the same end", worker == inline["edit"],
                   (worker, inline["edit"]))

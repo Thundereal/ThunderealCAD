@@ -999,6 +999,14 @@ fc_add_gui_test(GuiTdEdgeFormatsFollowTheirEdges_tests_run
                 td-edge-formats-follow-their-edges.py
                 --timeout 400)
 
+# A reference kept by a positional name is never left on another element:
+# where a change renumbered the view (measured, also for a file opened and
+# recomputed at once), only the geometry or a name that follows its element
+# says which is its own (docs/TechDrawErrors.md 5).
+fc_add_gui_test(GuiTdPositionalNamesRenumbering_tests_run
+                td-positional-names-renumbering.py
+                --timeout 900)
+
 # A linked pair changed in one step undoes together however the step was
 # opened, and a step is listed in the document of the view its input went
 # to, not in the active one (docs/MultiViewEdit.md sec 12.2 rules 2, 4).

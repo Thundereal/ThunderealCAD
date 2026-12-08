@@ -27,6 +27,9 @@
 
 #include <QFuture>
 #include <chrono>
+#include <map>
+#include <set>
+#include <unordered_map>
 
 #include <QFutureWatcher>
 
@@ -263,6 +266,43 @@ public:
     //! the geometry says which element it is (docs/TechDrawErrors.md 4).
     static bool nameFollowsItsElement(const std::string& geometryName);
 
+    //! Whether the last making gave this view's elements of `kind` ("Edge",
+    //! "Vertex", "Face") other numbers than the making before it. Measured,
+    //! not guessed (docs/TechDrawErrors.md 5): an element found again by its
+    //! geometry at another number says so -- of the table the view had
+    //! before against the new one, and of every reference on the view kept
+    //! with its geometry (a dimension, a hatch, a centre line, a line
+    //! format). Nothing found again at another number: not renumbered.
+    //! Holds until the next making; false while the drawing is one put back
+    //! (an undo, a restore).
+    bool wasRenumbered(const std::string& kind) const;
+    //! what wasRenumbered() was measured against: "table" (the projection
+    //! drawn before), "references" (only what the references kept), "" (not
+    //! measured)
+    std::string renumberingMeasured() const { return m_measured; }
+    //! Whether a reference on `subName`, saved with the name `savedName`,
+    //! whose geometry is not what it was made on, is still taken to be on
+    //! its element -- the model changed that element. A name that follows
+    //! its element vouches where it names `subName`; a positional one, or
+    //! none, only where this making did not renumber the view.
+    bool nameVouches(const std::string& savedName, const std::string& subName) const;
+    //! An element's geometry as a key with no centring in it: the same
+    //! element, unchanged, has the same key whatever the view was centred
+    //! on. `canonical` is in the frame references are kept in (unscaled,
+    //! unrotated, centred on `centre`).
+    std::string geometryKey(const TopoDS_Shape& canonical, const Base::Vector3d& centre) const;
+    //! The key of a saved signature (geometrySignature()), with the centre it
+    //! was taken under
+    std::string geometryKey(const std::string& signature) const;
+    //! The one projected element of `kind` with that key, -1 for none or a
+    //! coincident pair
+    int findByKey(const std::string& kind, const std::string& key) const;
+    //! The key of an element of the drawing as it is, "" for none
+    std::string keyAt(const std::string& subName) const;
+    //! A reference on `subName` whose saved geometry has `key`: found again at
+    //! another number, it is evidence of a renumbering
+    void noteReference(const std::string& subName, const std::string& key);
+
     //! The recovery ladder for references kept by name and signature (hatches,
     //! centre lines). In place, for each of subNames:
     //!  - the element that carries its stored name now, if it has its stored
@@ -281,7 +321,8 @@ public:
                   const std::vector<std::string>& signatures,
                   std::vector<std::string>& subNames,
                   bool takeNameOnly,
-                  bool* moved = nullptr);
+                  bool* moved = nullptr,
+                  std::vector<ReferenceNameMatch>* lost = nullptr);
 
     //get existing geom for edge idx in projection
     TechDraw::BaseGeomPtr getGeomByIndex(int idx) const;
@@ -449,6 +490,36 @@ private:
     bool m_geometryFromStore = false;
     /// ProjectedGeometry written by a worker's result being put in
     bool m_resultPutIn = false;
+
+    //! the keys (geometryKey()) of one kind of element of a table, by number
+    //! ("" for a cosmetic one), and the number of each key that only one
+    //! element has
+    struct ElementKeys
+    {
+        std::vector<std::string> byIndex;
+        std::unordered_map<std::string, int> unique;
+    };
+    ElementKeys keysOf(TechDraw::GeometryObject& table, const std::string& kind,
+                       const Base::Vector3d& centre) const;
+    //! whether an element of `before` is found again in `after` at another number
+    static bool renumbered(const ElementKeys& before, const ElementKeys& after);
+    //! whether anything on this view refers to its elements by number
+    bool hasReferences() const;
+    //! a making installed its table in place of `before`: what it renumbered
+    void measureRenumbering(const TechDraw::GeometryObjectPtr& before,
+                            const Base::Vector3d& centreBefore);
+    //! what the references on this view say: of the faces, or of the rest
+    void measureReferences(bool faces);
+    //! the keys of the table installed, by kind, while it is measured
+    std::map<std::string, ElementKeys> m_keysNow;
+    //! the faces of the table before, until the new table's faces are found
+    ElementKeys m_facesBefore;
+    bool m_hasFacesBefore = false;
+    //! the kinds the last making renumbered (wasRenumbered())
+    std::set<std::string> m_renumbered;
+    //! the centre the installed table was made under
+    Base::Vector3d m_tableCentre;
+    std::string m_measured;
     /// When its last recompute began, and the time from then noted once it
     /// is complete
     std::chrono::steady_clock::time_point m_madeSince;

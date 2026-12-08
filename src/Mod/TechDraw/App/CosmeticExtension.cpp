@@ -577,8 +577,13 @@ void CosmeticExtension::addCenterLinesToGeom()
         // the user's edit of the centre line to settle
         std::string why = cl->whyNameMoved();
         if (!why.empty()) {
-            Base::Console().Warning("%s: centre line %s: %s\n", getOwner()->Label.getValue(),
-                                    cl->getTagAsString().c_str(), why.c_str());
+            // and in the view's tip: a centre line left so is not to be
+            // found in the report view alone (docs/TechDrawErrors.md 5)
+            getOwner()->reportLateWarning(
+                QCoreApplication::translate("TechDraw", "Centre line %1: %2")
+                    .arg(QString::fromStdString(cl->getTagAsString()),
+                         QString::fromStdString(why))
+                    .toStdString());
         }
 //        TechDraw::BaseGeomPtr scaledGeom = cl->scaledGeometry(getOwner());
         TechDraw::BaseGeomPtr scaledGeom = cl->scaledAndRotatedGeometry(getOwner());

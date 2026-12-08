@@ -36,6 +36,8 @@
 
 #include "PreCompiled.h"
 
+#include <BRepBuilderAPI_MakeVertex.hxx>
+
 #include <cctype>
 #include <cstring>
 
@@ -57,6 +59,7 @@
 #include <BRepTools.hxx>
 #include <BRep_Builder.hxx>
 #include <BRep_Tool.hxx>
+#include <BRepBuilderAPI_MakeVertex.hxx>
 #include <Bnd_Box.hxx>
 #include <HLRAlgo_Projector.hxx>
 #include <QCoreApplication>
@@ -522,13 +525,20 @@ void DrawViewPart::buildGeometryObject(const Part::TopoShape& shape, const gp_Ax
 //! continue processing after hlr thread completes
 void DrawViewPart::onHlrFinished(GeometryObjectPtr geometryObject)
 {
+    // the table drawn until now, and the centre it was made under: what
+    // this making is measured against (wasRenumbered())
+    const GeometryObjectPtr before = m_geometryObject;
+    const Base::Vector3d centreBefore = m_tableCentre;
     m_geometryObject = geometryObject;
+    m_tableCentre = m_saveCentroid;
 
     //the projection ran in a worker and could only record indices; turning
     //them into element names reads the map, so it happens here, on the main
     //thread (docs/TopoNamingEnhance.md sec 8.2)
     m_geometryObject->nameEdgeGeometry();
     m_geometryObject->nameVertexGeometry();
+
+    measureRenumbering(before, centreBefore);
 
     //the last hlr related task is to make a bbox of the results
     bbox = geometryObject->calcBoundingBox();
@@ -653,6 +663,13 @@ bool DrawViewPart::restoreStoredGeometry()
 
     m_geometryObject = go;
     m_saveCentroid = ProjectedGeometry.getCentroid();
+    m_tableCentre = m_saveCentroid;
+    // a drawing put back, with the references that belong to it: nothing
+    // in it was renumbered (wasRenumbered())
+    m_renumbered.clear();
+    m_keysNow.clear();
+    m_hasFacesBefore = false;
+    m_measured.clear();
     bbox = m_geometryObject->calcBoundingBox();
     Base::Console().Log("DVP - %s reused a stored projection: %d edges, %d vertices, %d faces\n",
                         getNameInDocument(), ProjectedGeometry.countEdges(),
@@ -733,7 +750,14 @@ App::DocumentObjectExecReturn* DrawViewPart::recompute()
     App::DocumentObjectExecReturn* ret = DrawView::recompute();
     if (m_resultPutIn) {
         m_resultPutIn = false;
-        if (!installStored()) {
+        // made elsewhere, but a making all the same: measured against what
+        // was drawn here (wasRenumbered())
+        const GeometryObjectPtr before = m_geometryObject;
+        const Base::Vector3d centreBefore = m_tableCentre;
+        if (installStored()) {
+            measureRenumbering(before, centreBefore);
+        }
+        else {
             Base::Console().Warning("%s: the projection a worker made did not read back\n",
                                     Label.getValue());
         }
@@ -787,6 +811,9 @@ void DrawViewPart::postHlrTasks()
         return;
 
     //    Base::Console().Message("DVP::postHlrTasks() - %s\n", getNameInDocument());
+    //what the references say of the numbering, before any of them moves
+    measureReferences(false);
+
     //an edge's number moves whenever the projection gains or loses one, so a
     //format override is carried by the edge's name and put back here, where
     //the projected edges first exist
@@ -1268,6 +1295,17 @@ void DrawViewPart::onFacesFinished(std::shared_ptr<std::vector<FacePtr>> faces)
         //finder was given
         m_geometryObject->nameFaceGeometry(m_geometryObject->getVisibleFaceEdges(
             SmoothVisible.getValue(), SeamVisible.getValue()));
+        // the faces are numbered by area: measured now they exist, before
+        // a hatch or a centre line moves
+        if (hasReferences()) {
+            m_keysNow["Face"] = keysOf(*m_geometryObject, "Face", m_tableCentre);
+            if (m_hasFacesBefore && renumbered(m_facesBefore, m_keysNow["Face"])) {
+                m_renumbered.insert("Face");
+            }
+            m_hasFacesBefore = false;
+            m_facesBefore = ElementKeys();
+            measureReferences(true);
+        }
     }
 
     // Now we can recompute Dimensions and do other tasks possibly depending on Face extraction
@@ -1760,13 +1798,410 @@ bool DrawViewPart::nameFollowsItsElement(const std::string& geometryName)
     return true;
 }
 
+namespace
+{
+//! The map from the drawing's frame (scaled, rotated) into the frame
+//! references are kept in (unscaled, unrotated): taken from what
+//! ReferenceEntry does to a shape, once, so the two cannot differ
+struct CanonicalFrame
+{
+    gp_Pnt origin;
+    gp_Vec xImage;
+    gp_Vec yImage;
+    double areaScale {1.0};
+    gp_Pnt apply(const gp_Pnt& p) const
+    {
+        return origin.Translated(xImage * p.X() + yImage * p.Y());
+    }
+};
+
+CanonicalFrame canonicalFrame(const DrawViewPart& view)
+{
+    const double scale = view.getScale();
+    auto image = [&](double x, double y) {
+        TopoDS_Shape vertex = BRepBuilderAPI_MakeVertex(gp_Pnt(x, y, 0.0)).Vertex();
+        vertex = ShapeUtils::scaleShape(vertex, 1.0 / scale);
+        vertex = ReferenceEntry::unrotateForView(Part::TopoShape(vertex), view).getShape();
+        return BRep_Tool::Pnt(TopoDS::Vertex(vertex));
+    };
+    CanonicalFrame frame;
+    frame.origin = image(0.0, 0.0);
+    frame.xImage = gp_Vec(frame.origin, image(1.0, 0.0));
+    frame.yImage = gp_Vec(frame.origin, image(0.0, 1.0));
+    frame.areaScale = 1.0 / (scale * scale);
+    return frame;
+}
+
+//! a number of a key: to a tenth of a micron of the model, so that the same
+//! element made twice has the same key
+long long keyNumber(double value)
+{
+    return std::llround(value * 1.0e4);
+}
+
+//! kind 'E': points are the two ends and the middle -- the ends in either
+//! order, an edge made again may run the other way; 'V': the point; 'F':
+//! the area, then the centre of mass. `shift` takes them out of the centring.
+std::string makeKey(char kind, double area, std::vector<gp_Pnt> points, const gp_Vec& shift)
+{
+    std::vector<std::pair<long long, long long>> xy;
+    for (auto& point : points) {
+        xy.emplace_back(keyNumber(point.X() + shift.X()), keyNumber(point.Y() + shift.Y()));
+    }
+    if (kind == 'E' && xy.size() == 3 && xy.at(1) < xy.at(0)) {
+        std::swap(xy.at(0), xy.at(1));
+    }
+    std::ostringstream out;
+    out << kind;
+    if (kind == 'F') {
+        out << ' ' << keyNumber(area);
+    }
+    for (auto& [x, y] : xy) {
+        out << ' ' << x << ' ' << y;
+    }
+    return out.str();
+}
+
+//! points and area of a shape, in the frame it is in
+bool shapePoints(const TopoDS_Shape& shape, char& kind, double& area, std::vector<gp_Pnt>& points)
+{
+    if (shape.IsNull()) {
+        return false;
+    }
+    try {
+        if (shape.ShapeType() == TopAbs_VERTEX) {
+            kind = 'V';
+            points.push_back(BRep_Tool::Pnt(TopoDS::Vertex(shape)));
+            return true;
+        }
+        if (shape.ShapeType() == TopAbs_EDGE) {
+            BRepAdaptor_Curve curve(TopoDS::Edge(shape));
+            const double first = curve.FirstParameter();
+            const double last = curve.LastParameter();
+            kind = 'E';
+            points.push_back(curve.Value(first));
+            points.push_back(curve.Value(last));
+            points.push_back(curve.Value((first + last) / 2.0));
+            return true;
+        }
+        if (shape.ShapeType() == TopAbs_FACE) {
+            GProp_GProps props;
+            BRepGProp::SurfaceProperties(shape, props);
+            kind = 'F';
+            area = props.Mass();
+            points.push_back(props.CentreOfMass());
+            return true;
+        }
+    }
+    catch (const Standard_Failure&) {
+    }
+    return false;
+}
+}  // namespace
+
+std::string DrawViewPart::geometryKey(const TopoDS_Shape& canonical,
+                                      const Base::Vector3d& centre) const
+{
+    char kind = 0;
+    double area = 0.0;
+    std::vector<gp_Pnt> points;
+    if (!shapePoints(canonical, kind, area, points)) {
+        return {};
+    }
+    // a point kept is projectPoint(p - c): projectPoint(c) put back makes it
+    // the same whatever the centre
+    Base::Vector3d shift = projectPoint(centre);
+    return makeKey(kind, area, points, gp_Vec(shift.x, shift.y, 0.0));
+}
+
+std::string DrawViewPart::geometryKey(const std::string& signature) const
+{
+    Base::Vector3d centre = getOriginalCentroid();
+    const std::string value = untagSignature(signature, &centre);
+    if (value.empty()) {
+        return {};
+    }
+    std::istringstream in(value.substr(1));
+    std::vector<double> numbers;
+    double number {};
+    while (in >> number) {
+        numbers.push_back(number);
+    }
+    const char kind = value[0];
+    const size_t first = kind == 'F' ? 1 : 0;
+    if (numbers.size() <= first || (numbers.size() - first) % 3 != 0) {
+        return {};
+    }
+    std::vector<gp_Pnt> points;
+    for (size_t i = first; i + 2 < numbers.size(); i += 3) {
+        points.emplace_back(numbers.at(i), numbers.at(i + 1), numbers.at(i + 2));
+    }
+    Base::Vector3d shift = projectPoint(centre);
+    return makeKey(kind, first ? numbers.at(0) : 0.0, points, gp_Vec(shift.x, shift.y, 0.0));
+}
+
+DrawViewPart::ElementKeys DrawViewPart::keysOf(TechDraw::GeometryObject& table,
+                                               const std::string& kind,
+                                               const Base::Vector3d& centre) const
+{
+    ElementKeys keys;
+    const CanonicalFrame frame = canonicalFrame(*this);
+    Base::Vector3d centred = projectPoint(centre);
+    const gp_Vec shift(centred.x, centred.y, 0.0);
+    // a shape of the drawing, into the kept frame, as a key
+    auto keyOf = [&](const TopoDS_Shape& shape) {
+        char type = 0;
+        double area = 0.0;
+        std::vector<gp_Pnt> points;
+        if (!shapePoints(shape, type, area, points)) {
+            return std::string();
+        }
+        for (auto& point : points) {
+            point = frame.apply(point);
+        }
+        return makeKey(type, area * frame.areaScale, points, shift);
+    };
+    try {
+        if (kind == "Edge") {
+            for (auto& edge : table.getEdgeGeometry()) {
+                // projected edges only: a cosmetic edge or a centre line
+                // keeps itself
+                keys.byIndex.push_back(edge && edge->source() == SourceType::GEOM
+                                           ? keyOf(edge->getOCCEdge())
+                                           : std::string());
+            }
+        }
+        else if (kind == "Vertex") {
+            for (auto& vertex : table.getVertexGeometry()) {
+                keys.byIndex.push_back(vertex && !vertex->getCosmetic()
+                                           ? keyOf(vertex->getOCCVertex())
+                                           : std::string());
+            }
+        }
+        else if (kind == "Face") {
+            for (auto& face : table.getFaceGeometry()) {
+                keys.byIndex.push_back(face ? keyOf(face->toOccFace()) : std::string());
+            }
+        }
+    }
+    catch (const Standard_Failure&) {
+        return {};
+    }
+    catch (const Base::Exception&) {
+        return {};
+    }
+    // a key two elements share tells neither: left out (a coincident pair)
+    std::unordered_map<std::string, int> count;
+    for (auto& key : keys.byIndex) {
+        if (!key.empty()) {
+            count[key]++;
+        }
+    }
+    for (size_t i = 0; i < keys.byIndex.size(); i++) {
+        const std::string& key = keys.byIndex.at(i);
+        if (!key.empty() && count[key] == 1) {
+            keys.unique[key] = int(i);
+        }
+    }
+    return keys;
+}
+
+bool DrawViewPart::renumbered(const ElementKeys& before, const ElementKeys& after)
+{
+    for (auto& [key, index] : before.unique) {
+        auto found = after.unique.find(key);
+        if (found != after.unique.end() && found->second != index) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool DrawViewPart::hasReferences() const
+{
+    return !getDimensions().empty() || !getHatches().empty() || !getGeomHatches().empty()
+        || !CenterLines.getValues().empty() || !GeomFormats.getValues().empty();
+}
+
+void DrawViewPart::measureRenumbering(const GeometryObjectPtr& before,
+                                      const Base::Vector3d& centreBefore)
+{
+    m_renumbered.clear();
+    m_keysNow.clear();
+    m_hasFacesBefore = false;
+    m_facesBefore = ElementKeys();
+    m_measured.clear();
+    // nothing refers to the elements by number: nothing to measure for
+    if (!m_geometryObject || !hasReferences()) {
+        return;
+    }
+    // with no table before -- the first making, or one that replaced a
+    // making aborted before it ended (an open's, by the recompute that
+    // follows it) -- the references are the only evidence
+    m_measured = before ? "table" : "references";
+    for (const char* kind : {"Edge", "Vertex"}) {
+        m_keysNow[kind] = keysOf(*m_geometryObject, kind, m_tableCentre);
+        if (before && renumbered(keysOf(*before, kind, centreBefore), m_keysNow[kind])) {
+            m_renumbered.insert(kind);
+        }
+    }
+    // the faces of this making are found after: kept to compare them with
+    if (before && !before->getFaceGeometry().empty()) {
+        m_facesBefore = keysOf(*before, "Face", centreBefore);
+        m_hasFacesBefore = true;
+    }
+    if (!m_renumbered.empty()) {
+        Base::Console().Log("DVP - %s: this making renumbered its %s\n", getNameInDocument(),
+                            m_renumbered.count("Edge") ? "edges" : "vertices");
+    }
+}
+
+void DrawViewPart::measureReferences(bool faces)
+{
+    if (m_keysNow.empty()) {
+        return;
+    }
+    for (auto& dimension : getDimensions()) {
+        dimension->noteReferences(this, faces);
+    }
+    auto noteAll = [this](const std::vector<std::string>& subNames,
+                          const std::vector<std::string>& signatures) {
+        if (subNames.size() != signatures.size()) {
+            return;
+        }
+        for (size_t i = 0; i < subNames.size(); i++) {
+            noteReference(subNames.at(i), geometryKey(signatures.at(i)));
+        }
+    };
+    if (faces) {
+        for (auto& hatch : getHatches()) {
+            if (hatch->Source.getValue() == this) {
+                noteAll(hatch->Source.getSubValues(), hatch->SavedGeometry.getValues());
+            }
+        }
+        for (auto& hatch : getGeomHatches()) {
+            if (hatch->Source.getValue() == this) {
+                noteAll(hatch->Source.getSubValues(), hatch->SavedGeometry.getValues());
+            }
+        }
+    }
+    for (auto& line : CenterLines.getValues()) {
+        if (!line) {
+            continue;
+        }
+        if (faces) {
+            noteAll(line->m_faces, line->m_faceGeometry);
+        }
+        else {
+            noteAll(line->m_edges, line->m_edgeGeometry);
+            noteAll(line->m_verts, line->m_vertGeometry);
+        }
+    }
+    if (!faces) {
+        for (auto& format : GeomFormats.getValues()) {
+            if (format && format->m_geomIndex >= 0 && !format->m_geomSignature.empty()) {
+                noteReference(DrawUtil::makeGeomName("Edge", format->m_geomIndex),
+                              geometryKey(format->m_geomSignature));
+            }
+        }
+    }
+}
+
+void DrawViewPart::noteReference(const std::string& subName, const std::string& key)
+{
+    if (key.empty()) {
+        return;
+    }
+    std::string kind;
+    int index = -1;
+    try {
+        kind = DrawUtil::getGeomTypeFromName(subName);
+        index = DrawUtil::getIndexFromName(subName);
+    }
+    catch (const Base::Exception&) {
+        return;
+    }
+    auto keys = m_keysNow.find(kind);
+    if (keys == m_keysNow.end()) {
+        return;
+    }
+    if (index >= 0 && index < int(keys->second.byIndex.size())
+        && keys->second.byIndex.at(index) == key) {
+        return;
+    }
+    auto found = keys->second.unique.find(key);
+    if (found != keys->second.unique.end() && found->second != index) {
+        if (m_renumbered.insert(kind).second) {
+            Base::Console().Log("DVP - %s: a reference on %s is found again at %s%d: "
+                                "renumbered\n",
+                                getNameInDocument(), subName.c_str(), kind.c_str(),
+                                found->second);
+        }
+    }
+}
+
+bool DrawViewPart::wasRenumbered(const std::string& kind) const
+{
+    return m_renumbered.count(kind) != 0;
+}
+
+int DrawViewPart::findByKey(const std::string& kind, const std::string& key) const
+{
+    auto keys = m_keysNow.find(kind);
+    if (key.empty() || keys == m_keysNow.end()) {
+        return -1;
+    }
+    auto found = keys->second.unique.find(key);
+    return found == keys->second.unique.end() ? -1 : found->second;
+}
+
+std::string DrawViewPart::keyAt(const std::string& subName) const
+{
+    try {
+        auto keys = m_keysNow.find(DrawUtil::getGeomTypeFromName(subName));
+        const int index = DrawUtil::getIndexFromName(subName);
+        if (keys != m_keysNow.end() && index >= 0
+            && index < int(keys->second.byIndex.size())) {
+            return keys->second.byIndex.at(index);
+        }
+    }
+    catch (const Base::Exception&) {
+    }
+    return {};
+}
+
+bool DrawViewPart::nameVouches(const std::string& savedName, const std::string& subName) const
+{
+    const std::string named =
+        savedName.empty() ? std::string() : getGeometryReference(savedName);
+    if (!named.empty() && named != subName) {
+        // its name is another element's now: not this one's to vouch for
+        return false;
+    }
+    std::string kind;
+    try {
+        kind = DrawUtil::getGeomTypeFromName(subName);
+    }
+    catch (const Base::Exception&) {
+        return false;
+    }
+    if (!wasRenumbered(kind)) {
+        // the numbers stayed: the element at its number is its element,
+        // changed by the model
+        return true;
+    }
+    // renumbered: only a name that follows its element says which it is
+    return !named.empty() && nameFollowsItsElement(savedName);
+}
+
 std::vector<ReferenceNameMatch>
 DrawViewPart::repointByName(const App::DocumentObject* obj,
                             const std::vector<std::string>& geometryNames,
                             const std::vector<std::string>& signatures,
                             std::vector<std::string>& subNames,
                             bool takeNameOnly,
-                            bool* moved)
+                            bool* moved,
+                            std::vector<ReferenceNameMatch>* lost)
 {
     std::vector<ReferenceNameMatch> nameOnly;
     if (moved) {
@@ -1829,9 +2264,14 @@ DrawViewPart::repointByName(const App::DocumentObject* obj,
                 continue;
             }
         }
-        else if (byName == current || signature.empty()
+        else if (signature.empty()
                  || dvp->signatureMatches(dvp->geometrySignature(current), signature)) {
-            // where its name is, or nothing to tell otherwise by
+            // nothing to tell otherwise by, or where it was
+            continue;
+        }
+        else if (byName == current && dvp->nameVouches(geometryNames.at(i), current)) {
+            // where its name is, a name that says so here (nameVouches():
+            // a positional one does not where the view was renumbered)
             continue;
         }
 
@@ -1853,6 +2293,12 @@ DrawViewPart::repointByName(const App::DocumentObject* obj,
             if (takeNameOnly) {
                 take(byName);
             }
+        }
+        else if (lost && !dvp->nameVouches(geometryNames.at(i), current)) {
+            // not where it was, found nowhere, and nothing says the element
+            // at its number is its own: the view was renumbered
+            // (docs/TechDrawErrors.md 5)
+            lost->push_back({int(i), current, std::string(), false});
         }
     }
 

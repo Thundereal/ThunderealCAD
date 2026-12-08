@@ -264,3 +264,72 @@ the top view, threaded and with MakeInline, through the Refine toggle, a
 second recompute, a save and open, the step moved off the box and back (two
 formats inactive, said, and back), a model edit of an edge with a mapped
 name, and a file with the geometry stripped from it.
+
+## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
+
+Section 4 found that some names of a view's elements are dealt by position
+(`DrawViewPart::nameFollowsItsElement`): a section's "SectionPlane;:G<n>"
+cut edges and an edge with no mapped source name, "Edge<n>;...". The
+reference ladders took such a name, still on the element at the
+reference's number, as "the same element, changed by the model", and a
+reference whose name was gone as "nothing to tell otherwise by" -- and left
+the reference where it was. Where the change also renumbered the view,
+that is another element: a dimension measured it, a hatch filled it, a
+centre line was drawn from it, and nothing was said.
+
+**The rule** (the reporter's ruling, D, 2026-12-08): a positional name, or
+none, at the reference's own number vouches for its element exactly when
+the making did NOT renumber the view; whether it did is measured.
+
+- **The measurement.** At each making the view compares the table of
+  elements it drew before with the new one (`DrawViewPart::onHlrFinished`;
+  faces when they are found). Each element has a key with no centring in it
+  (`geometryKey`: an edge's ends and middle, a point, a face's area and
+  centre, in the frame references are kept in, the centre put back). An
+  element found again at another number: renumbered. Every reference kept
+  with its geometry is asked too -- a dimension's saved geometry, a hatch's
+  and a centre line's signatures, a line format's -- before any of them
+  moves: one found again at another number is the same evidence. Keys two
+  elements share are left out. Nothing found again at another number: not
+  renumbered. Kept per view and kind until the next making; a drawing put
+  back (an undo, a restore) is not renumbered. `getRenumbering()` gives it
+  to Python, with what it was measured against.
+- **Where the table before comes from.** In a session, the last making.
+  Opened with the projection stored: the stored one, installed at the
+  restore. Opened without it, the page's own making at the restore, from
+  the shapes as saved -- inline, it ends inside the restore. Threaded, a
+  recompute started at once (a migration's, a script's) aborts it, and the
+  view has no table: then the references are the only evidence ("Measured":
+  "references"). So is a page that does not follow the model, followed
+  later.
+- **Renumbered**: a reference whose saved geometry is found is repointed,
+  as before. One not found, whose name does not follow its element, is in
+  error, and says so: "the reference on Edge1 is not the element it was
+  made on: this change gave the view's elements other numbers, and no
+  element has the geometry it was made on". A hatch says it the same way
+  and is in error; a centre line says it in the view's tip (where a centre
+  line left by name alone is now said too).
+- **Not renumbered**: as before, the reference stays on its element,
+  changed by the model -- and its saved geometry is recorded again from
+  it, so a making that renumbers later still finds it.
+- **Mapped names** follow their elements and vouch in both cases.
+
+Measured on the repro (every section edge dimensioned, 14): the Refine
+toggle 14 found by geometry; the box made taller, not renumbered, 14 on
+their changed edges, still so through a Refine toggle after; both at once,
+5 found and 9 in error; the step taken off, the edges it made in error (one
+named "Edge23;..." -- before this, measured silently on whatever edge had
+its number); a file saved without a stored projection with the Refine
+toggle and a step move pending, opened and recomputed at once: threaded
+(measured by the references), inline (by the table) and with a worker
+making the model, each 10 found and 4 in error, as in a session; none on
+another edge anywhere.
+
+The limit: with no table and no reference on an edge the change left as
+it was, there is no evidence, and a positional name vouches as before. On
+the repro (only the four edges the change moves dimensioned, opened and
+recomputed at once): 1 on its edge, 3 in error with the 11-26 text, none
+on another edge.
+
+Test: `tests/gui/td-positional-names-renumbering.py`
+(GuiTdPositionalNamesRenumbering).

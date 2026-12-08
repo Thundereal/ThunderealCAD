@@ -1050,6 +1050,19 @@ pages). A box has such a model or it does not, and both are a normal state.
   FAILS; a state with no record in the manifest yet says
   `SKIP no golden record of the state ...`. An addon whose line is not in
   the manifest is not part of either state.
+  **Copies, or a linked folder -- never linked addons.** `GT_ADDONS` may
+  itself be a link, and so may the Mod folder the drivers make of it; the
+  addon folders inside it must be the checkouts themselves. An addon whose
+  folder is a link resolves outside every Mod folder, and the module rule
+  (`Base::Type::moduleAllowed`) may refuse to import it: its objects keep no
+  class, a worker answers "has no Python class here", and the run is partly
+  or wholly the no-addons state under the addons state's name. Found
+  2026-12-08 on Linux: with both addons linked, Fasteners was refused in
+  every run and OpticsWorkbench in some -- and the scanner test still
+  matched its golden record, the screws keeping the shapes the file has. So
+  in the addons state the test checks that each addon of the manifest gave
+  at least one object its class (`private_models.addons_loaded`), and fails
+  naming the one that did not.
 - **scanner's two records, and what made them.** OpticsWorkbench is the
   owner's fork at the commit they run; Fasteners is upstream
   shaise/FreeCAD_FastenersWB at `5ff8137bb0` (0.5.51), whose 531 files
@@ -2376,11 +2389,12 @@ out:
 | `qt_settings_child.py` | A helper of `no-native-qt-settings.py` and `qt-settings-imported-once.py`. |
 | `serve_pd_multi_user.py` | A helper of the `serve-pd-multi-user-*` scripts. |
 
-**The two runners differ in one variable.** Both honour `GT_SEED_CFG` (a
+**The two runners read the same variables.** Both honour `GT_SEED_CFG` (a
 `user.cfg` the test's profile starts from; `scripts/gui-test.sh` since
-2026-11-30). Only `scripts/gui-test.cmd` (Windows) honours `GT_ADDONS` (a Mod
-folder linked in as the test's own); `scripts/gui-test.sh` does not read it,
-so on Linux `GuiAddonGuiByWorker`'s OpticsWorkbench part always skips.
+2026-11-30) and `GT_ADDONS` (a Mod folder linked in as the test's own;
+`scripts/gui-test.sh` since 2026-12-06 -- before that only
+`scripts/gui-test.cmd` read it, and on Linux `GuiAddonGuiByWorker`'s
+OpticsWorkbench part always skipped).
 
 ### On another OCCT than the fork (2026-10-15)
 

@@ -151,6 +151,13 @@ def run():
         check("the recompute and the drawings ended", settled, "still waiting: %d" % waiting(doc))
         check("nothing is left to migrate",
               not [o.Name for o in doc.Objects if "MigrationPending" in o.State])
+        if state == "addons":
+            loaded = private_models.addons_loaded(
+                doc, os.path.join(FreeCAD.getUserAppDataDir(), "Mod"))
+            note("INFO addons loaded: %s" % sorted(loaded.items()))
+            check("every addon of tests/private-addons.txt gives its objects their class",
+                  all(count for count, _example in loaded.values()),
+                  "not loaded: %s" % sorted(n for n, (c, _e) in loaded.items() if not c))
 
         got = private_models.fingerprint(doc)
         shapes = sum(1 for e in got.values() if "shape" in e)

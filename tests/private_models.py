@@ -136,6 +136,34 @@ def addons_state(mod):
     return "addons" if have else "none"
 
 
+def addons_loaded(doc, mod):
+    """In the "addons" state: for each addon of tests/private-addons.txt, the
+    number of `doc`'s objects whose Python object is a class of that addon's
+    folder under `mod`, and an example class -- {name: (count, "module.Class")}.
+    An addon the program did not load gives 0: its objects keep no class.
+    That is how an addon is refused without a word -- one LINKED into the Mod
+    folder lies outside it once resolved, and the module rule
+    (Base::Type::moduleAllowed) will not import it -- and the run would be
+    the no-addons state under the addons state's name"""
+    import sys
+
+    roots = {name: os.path.realpath(os.path.join(mod, name)) + os.sep
+             for name, _url, _commit in addons()}
+    out = {name: (0, "") for name in roots}
+    for obj in doc.Objects:
+        proxy = getattr(obj, "Proxy", None)
+        if proxy is None or isinstance(proxy, str):
+            continue
+        cls = type(proxy)
+        module = sys.modules.get(cls.__module__)
+        where = os.path.realpath(getattr(module, "__file__", None) or "")
+        for name, root in roots.items():
+            if where.startswith(root):
+                count, example = out[name]
+                out[name] = (count + 1, example or "%s.%s" % (cls.__module__, cls.__name__))
+    return out
+
+
 def golden_name(model, state="none"):
     """scanner.golden.json without addons, scanner.addons.golden.json with"""
     middle = ".golden.json" if state == "none" else ".%s.golden.json" % state

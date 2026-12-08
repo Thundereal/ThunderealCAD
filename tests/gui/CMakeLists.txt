@@ -3875,6 +3875,15 @@ fc_add_gui_test(GuiOverlayTextColours_tests_run
 
 fc_add_gui_test(GuiTreeTooltipOnlyOverItsItem_tests_run tree-tooltip-only-over-its-item.py
                 --timeout 180)
+# A tree item's tooltip has no line wider than some 70 characters of the
+# tooltip's font: an object's error came as one line of some 250, and was a
+# tip as wide (the user, 2026-12-08). Long lines are broken between words,
+# a path after a slash; the lines a text came with stay; nothing is cut.
+# The DAG view's state tip too: the run starts with it on (GT_SEED_CFG).
+fc_add_gui_test(GuiTreeErrorTooltipWraps_tests_run tree-error-tooltip-wraps.py
+                --timeout 180)
+set_property(TEST GuiTreeErrorTooltipWraps_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_SEED_CFG=${CMAKE_CURRENT_SOURCE_DIR}/tree-error-tooltip-wraps.user.cfg")
 # The custom title bar keeps its room: it needs the bar from the start, which
 # the main window takes when it is built -- so the run starts from a user.cfg
 # that has it on (GT_SEED_CFG, both launchers). Where the platform gives no

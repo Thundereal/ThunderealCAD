@@ -6118,3 +6118,67 @@ published: all 16 TestOpenFoam classes, no check failed.
 
 The tools (the harness, the table, the scripts that built and ran it)
 are outside the repository, as for sec 14.61.
+
+### 14.67 OpenFOAM split in two: what runs, and what compiling needs (2026-12-08)
+
+The user's word: publish the OpenFOAM v2606 package split in two, build
+101, and the download takes it. Up to 100 the one package held
+everything ESI's build installs, and most of it is for compiling against
+OpenFOAM, never for running it. Now there are two:
+
+- **openfoam**: the programs, the libraries and etc/ (the dictionaries
+  every case reads, the activation). All the workbench uses. 973 files,
+  527 MB installed on x86_64.
+- **openfoam-dev**: the headers, wmake and the tutorials; it requires the
+  openfoam of the same build exactly. 22508 files, 134 MB.
+
+Between them they hold build 100's 23481 files and no other, with one
+exception: Python byte code. conda-build compiles a package's few .py
+files with whatever Python the build's dependencies brought in, and on
+x86_64 that was 3.15, so x86_64 alone shipped
+`etc/caseDicts/insitu/catalyst/__pycache__/writeAll.cpython-315.pyc`.
+The recipe now compiles none (`skip_compile_pyc`), and the package's
+own test, which already refuses any file of another package or of
+openfoam-dev, refuses byte code too. Apart from the two programs under
+platforms/tools/linux64Gcc (linuxARM64Gcc on ARM), the two platforms'
+file lists are now the same.
+
+The feedstock's main is f85435a. The earlier CI runs of the split ran
+on throwaway branches and uploaded nothing: the packages of the last
+were the ones checked below, and were then thrown away. The run that
+published is a fresh build from that commit (CI run 47954065834, both
+platforms passing). The packages as
+published have the same file lists as the checked ones, less the x86_64
+byte code.
+
+- **x86_64.** All 16 TestOpenFoam classes on the published package's
+  environment, through the harness of sec 14.61, against the same
+  harness on build 100: `run 56 failures 0 errors 0`, 1061 s. 440 of
+  the 466 compared values are identical; the rest moved by under 0.3%,
+  except the time the cylinder's run stopped at rest (100.667 s ->
+  100.167 s, bound 40 .. 160) and the wall-clock seconds a cancel takes
+  (0.155 -> 0.178, bound < 20).
+- **ARM**, on the Jetson of sec 14.64: the 35 serial cases of its replay
+  run again on build 101. Each has the same verdict and the same largest
+  move as on build 100, and the postProcessing files of the 32 cases
+  that write any are the same byte for byte; the 3 others are the cases
+  the workbench refuses before they run. 1277 s against 1289 s.
+- **What the download takes.** The download's own command, run against
+  the channel: x86_64 resolves to `openfoam-2606-h7ecdde7_101` and the
+  same 77 packages as the environment the tests ran on, 209.5 MB
+  fetched (259.6 MB for build 100) and 0.95 GB installed (1.10 GB). On
+  ARM, 88 packages (90 for build 100: icu and libpsl are no longer
+  pulled in), 247.7 MB fetched (310 MB) and 1.21 GB installed (1.41
+  GB). The dialog says so:
+  "about 210 MB to fetch and 0.95 GB on disk", on ARM "about 250 MB to
+  fetch and 1.2 GB on disk". An install made before keeps build 100:
+  the backend still takes it, and nothing moves it.
+- **WM_DIR**, set by the activation, now names a folder only openfoam-dev
+  installs. The backend never reads it, and the programs need it only
+  to compile.
+
+Tests: `TestDownload.test_script_with_a_tool_already_here` (the install
+command names `openfoam=2606=*_101`, with mamba and with conda),
+`test_folder_is_the_workbench_own` and `test_linux_on_intel_amd_and_arm`
+(the two sizes, on x86_64 and on ARM). Before: 12 of 15 in TestDownload;
+after: 15 of 15.

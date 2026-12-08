@@ -23,8 +23,10 @@ import FreeCAD as App
 
 translate = App.Qt.translate
 
-# our build of it and no other: conda-forge's own is numbered below 100
-PACKAGE = "openfoam=2606=*_100"
+# our build of it and no other: conda-forge's own is numbered below 100.
+# 101 is the split: openfoam holds what runs, openfoam-dev the headers,
+# wmake and tutorials, which the workbench never uses (sec 14.67)
+PACKAGE = "openfoam=2606=*_101"
 CHANNELS = ("realthunder", "conda-forge")
 # ESI's Windows build, cross-compiled with MinGW: v2606 and no other. ESI's
 # link sends on to SourceForge's mirrors; the file is checked against this
@@ -428,11 +430,11 @@ def explanation():
             version=WINDOWS_VERSION,
         )
     # what it takes, as measured: the install itself, on x86_64 here and on
-    # ARM on a Jetson (sec 14.64)
+    # ARM on a Jetson (sec 14.64), of the split build 101 (sec 14.67)
     if condaSubdir() == "linux-aarch64":
-        size = translate("Fluid", "about 310 MB to fetch and 1.4 GB on disk")
+        size = translate("Fluid", "about 250 MB to fetch and 1.2 GB on disk")
     else:
-        size = translate("Fluid", "about 260 MB to fetch and 1.1 GB on disk")
+        size = translate("Fluid", "about 210 MB to fetch and 0.95 GB on disk")
     return translate(
         "Fluid",
         "OpenFOAM is the solver this study runs on. It is free software under the GNU "

@@ -29,10 +29,10 @@ class TestDownload(unittest.TestCase):
         ), mock.patch.object(FluidOpenFoam.platform, "machine", return_value="x86_64"):
             self.assertIn(folder, FluidOpenFoam.explanation())
             self.assertIn("General Public License", FluidOpenFoam.explanation())
-            # the version it installs, and what that takes (sec 14.62)
+            # the version it installs, and what that takes (sec 14.62, 14.67)
             text = FluidOpenFoam.explanation()
             self.assertIn("OpenFOAM v2606", text)
-            self.assertIn("about 260 MB to fetch and 1.1 GB on disk", text)
+            self.assertIn("about 210 MB to fetch and 0.95 GB on disk", text)
             self.assertIn("=2606=", FluidOpenFoam.PACKAGE)
 
     def test_windows_is_esi_installer(self):
@@ -270,13 +270,13 @@ class TestDownload(unittest.TestCase):
         self.assertNotIn("curl", script)
         self.assertIn(
             "/usr/bin/mamba create -y -p /data/of -c realthunder -c conda-forge "
-            "--override-channels --channel-priority flexible 'openfoam=2606=*_100'",
+            "--override-channels --channel-priority flexible 'openfoam=2606=*_101'",
             lines,
         )
         # conda has no such flag, and needs none
         self.assertIn(
             "/opt/conda/bin/conda create -y -p /data/of -c realthunder -c conda-forge "
-            "--override-channels 'openfoam=2606=*_100'",
+            "--override-channels 'openfoam=2606=*_101'",
             FluidOpenFoam.installScript("/data/of", "/opt/conda/bin/conda").splitlines(),
         )
         self.assertEqual(lines[-1], "echo DONE")
@@ -364,12 +364,12 @@ class TestDownload(unittest.TestCase):
                     self.assertTrue(
                         shlex.split(fetch[1])[-1].endswith("/micromamba-%s.sha256" % subdir)
                     )
-                    # what it takes, as measured for each (sec 14.62, 14.64)
+                    # what it takes, as measured for each (sec 14.62, 14.64, 14.67)
                     text = FluidOpenFoam.explanation()
                     if subdir == "linux-64":
-                        self.assertIn("about 260 MB to fetch and 1.1 GB on disk", text)
+                        self.assertIn("about 210 MB to fetch and 0.95 GB on disk", text)
                     else:
-                        self.assertIn("about 310 MB to fetch and 1.4 GB on disk", text)
+                        self.assertIn("about 250 MB to fetch and 1.2 GB on disk", text)
             for machine in ("ppc64le", "riscv64", "i686"):
                 with mock.patch.object(FluidOpenFoam.platform, "machine", return_value=machine):
                     can, why = FluidOpenFoam.supported()

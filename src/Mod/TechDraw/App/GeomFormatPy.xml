@@ -75,6 +75,17 @@ another edge now".  Empty of an active one.</UserDocu>
       </Documentation>
       <Parameter Name="WhyInactive" Type="String"/>
     </Attribute>
+    <Attribute Name="PlacedByNumber" ReadOnly="true">
+      <Documentation>
+        <UserDocu>Whether it was put on the edge at its number with nothing to check it
+by: an older file's format (no geometry kept) on a view that had nothing drawn
+when the file was opened, at its first making that drew.  Where the view was
+put back as it was it is on its own edge; elsewhere it may be on another, and
+the geometry it keeps is that edge's.  Saved; False again once the format is
+edited (formatGeometricEdge, the line decoration panel) or GeomIndex is set.</UserDocu>
+      </Documentation>
+      <Parameter Name="PlacedByNumber" Type="Boolean"/>
+    </Attribute>
     <Attribute Name="Tag" ReadOnly="true">
       <Documentation>
         <UserDocu>Gives the tag of the GeomFormat as string.</UserDocu>

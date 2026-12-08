@@ -126,6 +126,8 @@ TechDraw::LineFormat *TaskLineDecor::getFormatAccessPtr(const std::string &edgeN
         else {
             TechDraw::GeomFormat *gf = m_partFeat->getGeomFormatBySelection(edgeName);
             if (gf) {
+                // edited on this edge: the user has seen which edge it is on
+                gf->m_placedByNumber = false;
                 return &gf->m_format;
             }
             else {

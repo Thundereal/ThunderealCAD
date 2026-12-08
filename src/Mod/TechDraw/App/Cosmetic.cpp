@@ -431,6 +431,7 @@ GeomFormat::GeomFormat(const GeomFormat* gf)
     m_stale = gf->m_stale;
     m_whyInactive = gf->m_whyInactive;
     m_staleSaid = gf->m_staleSaid;
+    m_placedByNumber = gf->m_placedByNumber;
     m_format.m_style = gf->m_format.m_style;
     m_format.m_weight = gf->m_format.m_weight;
     m_format.m_color = gf->m_format.m_color;
@@ -517,6 +518,9 @@ void GeomFormat::Save(Base::Writer &writer) const
     if (m_lostIndex >= 0) {
         writer.Stream() << " was=\"" << m_lostIndex << "\"";
     }
+    if (m_placedByNumber) {
+        writer.Stream() << " byNumber=\"1\"";
+    }
     writer.Stream() << "/>" << endl;
     // style is deprecated in favour of line number, but we still save and restore it
     // to avoid problems with old documents.
@@ -540,6 +544,8 @@ void GeomFormat::Restore(Base::XMLReader &reader)
     m_geomSignature = reader.hasAttribute("geometry") ? reader.getAttribute("geometry")
                                                       : std::string();
     m_lostIndex = reader.hasAttribute("was") ? int(reader.getAttributeAsInteger("was")) : -1;
+    m_placedByNumber = reader.hasAttribute("byNumber")
+        && reader.getAttributeAsInteger("byNumber") != 0;
 
     // style is deprecated in favour of line number, but we still save and restore it
     // to avoid problems with old documents.
@@ -620,6 +626,7 @@ GeomFormat* GeomFormat::copy() const
     newFmt->m_stale = m_stale;
     newFmt->m_whyInactive = m_whyInactive;
     newFmt->m_staleSaid = m_staleSaid;
+    newFmt->m_placedByNumber = m_placedByNumber;
     newFmt->m_format.m_style = m_format.m_style;
     newFmt->m_format.m_weight = m_format.m_weight;
     newFmt->m_format.m_color = m_format.m_color;

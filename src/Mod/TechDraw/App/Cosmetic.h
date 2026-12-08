@@ -194,6 +194,12 @@ public:
     std::string m_whyInactive;
     //! that a stale format was said in the log (once a session)
     bool m_staleSaid {false};
+    //! put on the edge at its number with nothing to check it by: an
+    //! older file's format, on a view that had nothing drawn when the file
+    //! was opened, at its first making that drew (CosmeticExtension::
+    //! syncGeomFormatNames). Saved; cleared when the format is edited or
+    //! put on another edge
+    bool m_placedByNumber {false};
     //! whether it is on an edge of the drawing. An inactive one is applied
     //! to no edge; it keeps its name and signature, is searched for at each
     //! making and comes back when its edge does.

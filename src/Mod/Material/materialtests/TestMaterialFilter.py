@@ -57,7 +57,11 @@ class MaterialFilterTestCases(unittest.TestCase):
         self.useBuiltInDir = param.GetBool("UseBuiltInMaterials", True)
         self.useWorkbenchDir = param.GetBool("UseMaterialsFromWorkbenches", True)
         self.useUserDir = param.GetBool("UseMaterialsFromConfigDir", True)
-        self.useCustomDir = param.GetBool("UseMaterialsFromCustomDir", False)
+        # Left as found: no entry where there was none, the value where there
+        # was one (it was read with False and written back, the code's
+        # default being True, so a profile kept UseMaterialsFromCustomDir=0).
+        self.hadCustomDir = "UseMaterialsFromCustomDir" in param.GetBools()
+        self.useCustomDir = param.GetBool("UseMaterialsFromCustomDir", True)
 
         paramExternal = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Material/ExternalInterface")
         self.useExternal = paramExternal.GetBool("UseExternal", False)
@@ -82,7 +86,10 @@ class MaterialFilterTestCases(unittest.TestCase):
         param.SetBool("UseBuiltInMaterials", self.useBuiltInDir)
         param.SetBool("UseMaterialsFromWorkbenches", self.useWorkbenchDir)
         param.SetBool("UseMaterialsFromConfigDir", self.useUserDir)
-        param.SetBool("UseMaterialsFromCustomDir", self.useCustomDir)
+        if self.hadCustomDir:
+            param.SetBool("UseMaterialsFromCustomDir", self.useCustomDir)
+        else:
+            param.RemBool("UseMaterialsFromCustomDir")
 
         paramExternal = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Material/ExternalInterface")
         paramExternal.SetBool("UseExternal", self.useExternal)

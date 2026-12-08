@@ -59,6 +59,8 @@ public:
         bool ok = true;
         std::string error;  ///< the message, when not ok
         double seconds = 0;  ///< its execute()'s time where it ran
+        /// what it said of its result there (DocumentObject::resultNotes)
+        std::string notes;
     };
 
     explicit RecomputeHook(const Document& doc);

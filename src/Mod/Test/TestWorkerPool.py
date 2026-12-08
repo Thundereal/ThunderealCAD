@@ -3147,6 +3147,69 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(info["MadeHere"], 1, info)
         self.assertEqual(len(edges()), 9)
 
+    def testAViewsLateWarningsComeBackWithIt(self):
+        """What a view's making said of it beside its error -- its late
+        warnings: a section whose origin is outside its part -- comes back
+        with a worker's values, valid or in error: the same as made here, and
+        gone with it once the origin is in the part (docs/WorkerProcess.md
+        sec 101)"""
+        import TechDraw  # noqa: F401
+
+        box = self.doc.addObject("Part::Box", "Box")
+        page = self.doc.addObject("TechDraw::DrawPage", "Page")
+        template = self.doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+        template.Template = os.path.join(
+            App.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg")
+        page.Template = template
+        view = self.doc.addObject("TechDraw::DrawViewPart", "View")
+        page.addView(view)
+        view.Source = [box]
+        view.Direction = App.Vector(0, 0, 1)
+        section = self.doc.addObject("TechDraw::DrawViewSection", "Section")
+        page.addView(section)
+        section.BaseView = view
+        section.Source = [box]
+        section.SectionNormal = App.Vector(1, 0, 0)
+        section.Direction = App.Vector(1, 0, 0)
+        # its plane through the box, the point on it outside: cut, and said
+        section.SectionOrigin = App.Vector(5, 50, 5)
+        self.doc.recompute()
+        said = "The section origin is outside the part"
+        here = section.getLateWarnings()
+        self.assertIn(said, here)
+        self.assertNotIn("Invalid", section.State)
+        self.assertTrue(section.getVisibleEdges())
+
+        box.Height = 12
+        info = self.byWorker()
+        self.assertEqual(info["Applied"], 1, info)
+        self.assertEqual(info["MadeHere"], 0, info)
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertNotIn("Invalid", section.State)
+        self.assertEqual(section.getLateWarnings(), here)
+        # the same as this process makes of it
+        section.touch()
+        self.doc.recompute()
+        self.assertEqual(section.getLateWarnings(), here)
+
+        # its plane behind the box: in error, the warning beside it
+        section.SectionOrigin = App.Vector(-5, 5, 5)
+        info = self.byWorker()
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertIn("Invalid", section.State)
+        by_worker = (section.getStatusString(), section.getLateWarnings())
+        self.assertIn(said, by_worker[1])
+        section.touch()
+        self.doc.recompute()
+        self.assertEqual((section.getStatusString(), section.getLateWarnings()), by_worker)
+
+        # the origin in the part: nothing said, and nothing kept from before
+        section.SectionOrigin = App.Vector(5, 5, 5)
+        info = self.byWorker()
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertNotIn("Invalid", section.State)
+        self.assertEqual(section.getLateWarnings(), "")
+
     def testAViewsDimensionsComeBackWithIt(self):
         """A TechDraw view recomputes its dimensions in its execute(), and a
         dimension finds its references again there when the projection
@@ -4013,6 +4076,38 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual((slow.Result, tail.Result), (14, 28))
         self.assertEqual(self.touched(), [])
         self.assertNotIn(slow.MadeBy, pids + [os.getpid()])
+
+    def testAResultOfAnotherBuildIsRefused(self):
+        """A worker's result in the format before -- a worker of another
+        build, put there by the test's Workers/PutInFault "<older format>"
+        -- is refused with both formats said, never read as this build's:
+        Failed, nothing put in, the edited object left touched for the
+        client to recompute here (docs/WorkerProcess.md sec 101)"""
+        first = self.counted("First", Input=2)
+        second = self.counted("Second")
+        second.setExpression("Input", "First.Result")
+        self.doc.recompute()
+        self.assertEqual(second.Result, 8)
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetString("PutInFault", "<older format>")
+        self.addCleanup(group.RemString, "PutInFault")
+        before = self.pool.recomputeInfo()
+        first.Input = 3
+        info = self.byWorker()
+        self.assertEqual(info["Failed"], before["Failed"] + 1, info)
+        self.assertEqual(info["Applied"], before["Applied"], info)
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertEqual(
+            info["Reason"],
+            "a worker's recompute not put in: made by a worker of another build: its "
+            "result is FCWRCP03, this build reads FCWRCP04", info)
+        self.assertEqual((first.Result, second.Result), (4, 8))
+        self.assertIn("First", self.touched())
+        # the client recomputes here
+        group.RemString("PutInFault")
+        self.doc.recompute()
+        self.assertEqual((first.Result, second.Result), (6, 12))
+        self.assertEqual(self.touched(), [])
 
     def testAPutInThatThrowsIsAFailure(self):
         """A put-in that throws, not the user's abort: a std::exception out

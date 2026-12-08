@@ -275,12 +275,15 @@ bool notSaved(const Property& prop)
 /// the rows; 0 for none sent, docs/WorkerProcess.md sec 15), the dynamic
 /// properties it added (object, name, type, group, doc, attributes, read
 /// only, hidden), and each object it executed, in order: its name, whether it came out, its error,
-/// its seconds, the one whose execute() ran it (its place plus one, 0 for
+/// what it said of its result (DocumentObject::resultNotes, sec 101), its seconds, the one whose execute() ran it (its place plus one, 0 for
 /// none; sec 46), what its execute() wrote -- each value's object and
 /// property by name, its fragment and its attachments -- and the dynamic
 /// properties it removed (object, name); last, those removed once no object
 /// was executing (docs/WorkerProcess.md sec 84)
-const char RecomputeMagic[8] = {'F', 'C', 'W', 'R', 'C', 'P', '0', '3'};
+const char RecomputeMagic[8] = {'F', 'C', 'W', 'R', 'C', 'P', '0', '4'};
+/// Workers/PutInFault's value that reads a result as one of the format
+/// before, a test's (sec 101)
+const char OlderFormatFault[] = "<older format>";
 
 /** Made here, never from a worker's values: an object whose result is not
  * all in its properties (DocumentObject::resultInProperties), which values
@@ -408,6 +411,8 @@ public:
         DocumentObject* obj = nullptr;
         int res = 0;
         std::string error;
+        /// what it said of its result (DocumentObject::resultNotes)
+        std::string notes;
         double seconds = 0;
         std::vector<std::pair<DocumentObject*, Property*>> writes;
         std::map<DocumentObject*, bool> touched;  ///< the other owners, when it was over
@@ -601,6 +606,7 @@ public:
                 const char* msg = doc.getErrorDescription(&obj);
                 entry.error = msg && msg[0] ? msg : "Error";
             }
+            entry.notes = obj.resultNotes();
             running.pop_back();
             if (at) {
                 // Back in the one that recomputed it, or between objects
@@ -1021,6 +1027,7 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
             putBytes(s, entry.obj->getNameInDocument());
             putSize(s, entry.res ? 0 : 1);
             putBytes(s, entry.error);
+            putBytes(s, entry.notes);
             putDouble(s, entry.seconds);
             putSize(s, entry.outer);
             putSize(s, entry.writes.size());
@@ -1197,6 +1204,7 @@ public:
     {
         bool ok = true;
         std::string error;
+        std::string notes;
         double seconds = 0;
         std::vector<Value> values;
         /// What its execute() recomputed itself, in order: a TechDraw view
@@ -1239,6 +1247,22 @@ public:
         const std::uint64_t most = bytes;
         char magic[sizeof(RecomputeMagic)];
         in.read(magic, sizeof(magic));
+        if (in && fault == OlderFormatFault) {
+            // a test's: the result of a worker of the build before
+            magic[sizeof(magic) - 1] = RecomputeMagic[sizeof(magic) - 1] - 1;
+        }
+        // A worker is this build's own program; one of another build -- an
+        // older one left running, a mixed install -- writes its result in
+        // another format: refused with both said, never read as this one
+        // (docs/WorkerProcess.md sec 101)
+        const std::size_t family = sizeof(magic) - 2;
+        if (in && std::memcmp(magic, RecomputeMagic, family) == 0
+            && std::memcmp(magic, RecomputeMagic, sizeof(magic)) != 0) {
+            why = "made by a worker of another build: its result is "
+                + std::string(magic, sizeof(magic)) + ", this build reads "
+                + std::string(RecomputeMagic, sizeof(RecomputeMagic));
+            return false;
+        }
         std::string hash;
         std::uint64_t rowCount = 0;
         if (!in || std::memcmp(magic, RecomputeMagic, sizeof(magic)) != 0
@@ -1304,7 +1328,7 @@ public:
             std::uint64_t k = 0;
             std::uint64_t outer = 0;
             if (!getBytes(in, name, most) || !getSize(in, ok) || !getBytes(in, entry.error, most)
-                || !getDouble(in, entry.seconds) || !getSize(in, outer) || outer > i
+                || !getBytes(in, entry.notes, most) || !getDouble(in, entry.seconds) || !getSize(in, outer) || outer > i
                 || !getSize(in, k) || k > most) {
                 why = "its objects do not read";
                 return false;
@@ -1616,6 +1640,7 @@ public:
         }
         made.ok = entry.ok;
         made.error = entry.error;
+        made.notes = entry.notes;
         made.seconds = entry.seconds;
         ++supplied;
         // What its execute() recomputed there, recomputed here in turn as

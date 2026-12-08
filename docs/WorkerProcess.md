@@ -6366,3 +6366,47 @@ Tests: `MeshServiceTest` -- `testCallsOneAtATimeAfterAnIdleSpellStartNoHelper`,
 `testCallsSideBySideStillStartHelpers`, `testACallIsMetWhenTheFreeHelperDiedIdle`,
 `testCallsAsHelpersEndIdleAreAllMet`; and `testAHelperPastThoseKeptEndsOnceIdle`
 still holds (a helper past those kept ends once idle).
+
+## 101. A view's late warnings come back with a worker's values (2026-12-09)
+
+On the reporter's file, opened and answered Yes with workers on, the
+section in error (its plane outside the part) showed its error and nothing
+beside it; made in this process it also shows "The section origin is
+outside the part, so the section may cut nothing or not where it is meant
+to" in its tool tip. The worker said it -- the report has it, relayed and
+tagged with the view -- but a TechDraw view's late warnings
+(`DrawView::m_lateWarnings`) are a member, not a property, and the result
+carried only the values its execute() wrote and its error.
+
+`DocumentObject::resultNotes()` is what a recompute said of an object's
+result beside its properties and its error, empty by default;
+`putInResultNotes()` takes them back where its values are put in. The
+worker's recorder notes them when the object's recompute is over
+(`executed()`), the result sends them after the error (`FCWRCP04`), and
+`DocumentObject::recompute()` gives them to the object after `make()` put
+its values in, before the class's own work after the put-in. A TechDraw
+view answers its late warnings, and takes each line back through
+`DrawView::noteLateWarning`, which `reportLateWarning` goes through too:
+one line for a warning said twice -- the view's install here may say the
+same (the formats placed by number, sec 4 of docs/TechDrawErrors.md).
+They are not said again here: the report has the worker's. A dimension's are carried the same way, its view
+recomputing it in the worker (sec 46).
+
+The format is a worker's of the same build only. A result whose magic is
+of the family but another version -- a worker of another build, an older
+one left running or a mixed install -- is refused before anything of it is
+read, never misread as this one: the recompute counts it Failed with
+"a worker's recompute not put in: made by a worker of another build: its
+result is FCWRCP03, this build reads FCWRCP04", nothing is put in, the
+worker's copy is let go (sec 77), and what was edited stays touched for
+the client to recompute here, as after any result not put in. Anything
+else is "not a worker's recompute", as before.
+
+Tests: `testAViewsLateWarningsComeBackWithIt` -- a section whose plane cuts
+the box but whose origin is outside it: valid, warned, and the same
+warning after a worker made it as after this process does; the plane put
+behind the box, in error with the warning beside it, the same status and
+warning as made here; the origin put in the part, nothing said.
+`testAResultOfAnotherBuildIsRefused` -- a result read as the format before
+(Workers/PutInFault "<older format>", a test's): Failed with that line,
+nothing put in, the edited object touched, then made here.

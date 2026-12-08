@@ -138,6 +138,9 @@ public:
     //@{
     void reportLateError(const std::string& why);
     void reportLateWarning(const std::string& why);
+    /// A warning said already, kept in the tool tip for as long as what it
+    /// says holds: put with the late warnings, not said again
+    void noteLateWarning(const std::string& why);
     /// After an error of the making, late or held: what is made from this
     /// view and can tell by itself that it failed is asked once
     virtual void makingFailed() {}
@@ -146,6 +149,12 @@ public:
     App::DocumentObjectExecReturn* recompute() override;
     /// Whether work started by the last making is still running on a thread
     virtual bool waitingForResult() const { return false; }
+    /// The late warnings: made by a worker, they come back with its values
+    /// (docs/WorkerProcess.md sec 101)
+    std::string resultNotes() const override { return m_lateWarnings; }
+    /// The worker's late warnings, each line not already said here; said
+    /// there, and in the report from there, not again
+    void putInResultNotes(const std::string& notes) override;
     //@}
 
     /** Whether a view makes what it would make on worker threads -- its

@@ -270,17 +270,61 @@ void DrawView::applyLateError(const std::string& why)
     requestPaint();
 }
 
+namespace
+{
+//! whether `line` is one of the lines of `lines`
+bool hasLine(const std::string& lines, const std::string& line)
+{
+    std::size_t start = 0;
+    while (start <= lines.size()) {
+        std::size_t end = lines.find('\n', start);
+        if (end == std::string::npos) {
+            end = lines.size();
+        }
+        if (lines.compare(start, end - start, line) == 0) {
+            return true;
+        }
+        start = end + 1;
+    }
+    return false;
+}
+}  // namespace
+
 void DrawView::reportLateWarning(const std::string& why)
 {
     if (!isAttachedToDocument() || why.empty()) {
         return;
     }
     Base::Console().Warning("%s: %s\n", Label.getValue(), why.c_str());
+    noteLateWarning(why);
+}
+
+void DrawView::noteLateWarning(const std::string& why)
+{
+    // the same said again is one warning
+    if (!isAttachedToDocument() || why.empty() || hasLine(m_lateWarnings, why)) {
+        return;
+    }
     if (!m_lateWarnings.empty()) {
         m_lateWarnings += "\n";
     }
     m_lateWarnings += why;
     requestPaint();
+}
+
+void DrawView::putInResultNotes(const std::string& notes)
+{
+    // said there, and in the report from there; the view's install here may
+    // say one again (the formats placed by number): one warning
+    std::size_t start = 0;
+    while (start < notes.size()) {
+        std::size_t end = notes.find('\n', start);
+        if (end == std::string::npos) {
+            end = notes.size();
+        }
+        noteLateWarning(notes.substr(start, end - start));
+        start = end + 1;
+    }
 }
 
 void DrawView::checkScale()

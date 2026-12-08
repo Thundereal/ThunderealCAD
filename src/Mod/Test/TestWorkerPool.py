@@ -2051,6 +2051,94 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(self.doc.getObject("Plain").Result, 6)
         self.assertEqual(self.touched(), [])
 
+    _KEPT = (
+        "class Kept:\n"
+        "    def __init__(self, obj):\n"
+        "        obj.addProperty('App::PropertyInteger', 'Input')\n"
+        "        obj.Proxy = self\n"
+        "    def execute(self, obj):\n"
+        "        pass\n"
+        "    def dumps(self):\n"
+        "        return None\n"
+        "    def loads(self, state):\n"
+        "        return None\n"
+    )
+
+    def reopenedWith(self, text, tag):
+        """A document saved with a Python object whose module lies under a Mod
+        root (the user's, so the module rule lets its import be tried), opened
+        again with the module's text replaced by `text`. The module's name"""
+        root = os.path.join(App.getUserAppDataDir(), "Mod", "fc_worker_%s_%d" % (tag, os.getpid()))
+        os.makedirs(root, exist_ok=True)
+        self.addCleanup(shutil.rmtree, root, True)
+        module = "fc_import_%s_%d" % (tag, os.getpid())
+        source = os.path.join(root, module + ".py")
+        with open(source, "w", encoding="utf-8") as f:
+            f.write(self._KEPT)
+        sys.path.insert(0, root)
+        self.addCleanup(lambda: root in sys.path and sys.path.remove(root))
+        kept = __import__(module)
+        obj = self.doc.addObject("App::FeaturePython", "Imported")
+        kept.Kept(obj)
+        self.counted("Plain", Input=2)
+        self.doc.recompute()
+        folder = _temp.mkdtemp(prefix="fc-import-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        path = os.path.join(folder, "imported.FCStd")
+        self.doc.saveAs(path)
+        App.closeDocument(self.doc.Name)
+        sys.modules.pop(module, None)
+        with open(source, "w", encoding="utf-8") as f:
+            f.write(text)
+        shutil.rmtree(os.path.join(root, "__pycache__"), True)
+        importlib.invalidate_caches()
+        self.doc = App.openDocument(path)
+        self.pool = App.workerPool(self.doc)
+        self.assertIsNone(self.doc.getObject("Imported").Proxy)
+        return module
+
+    def handedOverAnyway(self):
+        """Not refused here: handed to a worker, which answers for itself --
+        put in, or unfit and made here -- and nothing fails"""
+        self.doc.getObject("Plain").Input = 3
+        before = self.pool.recomputeInfo()
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Started"], before["Started"] + 1, info)
+        self.assertEqual(info["Failed"], 0, info)
+        self.assertNotIn("cannot be made in this process", info["Reason"])
+        if self.touched():
+            self.doc.recompute()
+        self.assertEqual(self.doc.getObject("Plain").Result, 6)
+
+    def testAClassWhoseImportRaisesHereIsHandedOver(self):
+        """The class's module is there and its import raises -- an addon that
+        calls FreeCADGui at import, in a console with no GUI: not refused, as
+        a worker has what this process lacks (its FreeCADGui stand-in) and
+        answers for itself (docs/WorkerProcess.md sec 98)"""
+        self.reopenedWith("raise AttributeError('not in this process')\n", "raises")
+        self.handedOverAnyway()
+
+    def testAClassMissingOnlyWhatAWorkerStandsInForIsHandedOver(self):
+        """The class's module imports FreeCADGui, which this process has not
+        got (ModuleNotFoundError naming it): a worker stands in for it, so
+        it is handed over all the same (sec 98)"""
+        held = sys.modules.get("FreeCADGui", False)
+
+        def put_back():
+            if held is False:
+                sys.modules.pop("FreeCADGui", None)
+            else:
+                sys.modules["FreeCADGui"] = held
+
+        self.addCleanup(put_back)
+        # None in sys.modules: "import FreeCADGui" raises ModuleNotFoundError
+        sys.modules["FreeCADGui"] = None
+        self.reopenedWith("import FreeCADGui\n" + self._KEPT, "standin")
+        put_back()
+        self.handedOverAnyway()
+
     def testAClassMadeHereIsHandedOver(self):
         """The same document with its module where it is: handed over as
         any other, the refusal of sec 93 is for a class this process could

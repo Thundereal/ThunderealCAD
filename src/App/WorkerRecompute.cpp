@@ -3166,9 +3166,11 @@ double WorkerRecompute::expectedSeconds(const Document& doc,
 namespace
 {
 /** The first object of `doc` with a Python object this process could not
- * make because its import failed, said as a worker says it (sec 72); empty
- * for none. One the module rule refused is not counted: nothing was tried,
- * and a worker refuses or fails it by its own path (sec 93)
+ * make because a module it needs is not there, said as a worker says it
+ * (sec 72); empty for none. One the module rule refused is not counted:
+ * nothing was tried, and a worker refuses or fails it by its own path
+ * (sec 93); nor one whose import failed otherwise, or missed only what a
+ * worker stands in for: the worker answers for itself (sec 98)
  */
 std::string unmadeHere(const Document& doc)
 {

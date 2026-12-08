@@ -104,10 +104,12 @@ public:
     std::string unrestoredClass() const;
 
     /** What the import of the class raised where a restore could not make
-     * it -- its module not found, or the import failing -- or empty: made,
-     * or refused by the module rule without trying (Base::Type::moduleAllowed).
-     * A worker's copy of the document tries the same import and fails it
-     * the same way (docs/WorkerProcess.md sec 93).
+     * it because a module is not there at all (ModuleNotFoundError, the
+     * class's module or one it imports) -- or empty: made, refused by the
+     * module rule without trying (Base::Type::moduleAllowed), failed in
+     * another way, or missing only a module a worker stands in for
+     * (FreeCADGui). A worker's copy of the document tries the same import
+     * and fails it the same way (docs/WorkerProcess.md sec 93, 98).
      */
     std::string restoreError() const;
 
@@ -136,8 +138,8 @@ private:
         std::string value;  ///< the state as read: JSON, or the whole pickle
         bool object = false;   ///< the file's object="yes"
         bool vobject = false;  ///< the file's vobject="yes"
-        /// What the import raised; empty where the module rule refused it.
-        /// Not part of the value: what the file said is
+        /// What the import raised where a module was not there (sec 98);
+        /// empty otherwise. Not part of the value: what the file said is
         std::string error;
         bool operator==(const Unrestored& other) const
         {

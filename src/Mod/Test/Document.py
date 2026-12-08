@@ -10734,13 +10734,20 @@ class TransactionBranchCases(unittest.TestCase):
         # string `g;SKT` and the 5 is in the reference to it -- so what
         # changes when this file numbers the line otherwise is the
         # reference's number, and not a string.
+        # The parameter is left as it was found: no entry where there was
+        # none (it was written back as False once, the code's default being
+        # True, and the C++ tests run after it on the same profile failed).
         param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
-        was = param.GetBool("HashIndexedName", False)
+        had = "HashIndexedName" in param.GetBools()
+        was = param.GetBool("HashIndexedName", True)
         param.SetBool("HashIndexedName", True)
         try:
             self.testACopysGeometryComesUnderThisFilesIds()
         finally:
-            param.SetBool("HashIndexedName", was)
+            if had:
+                param.SetBool("HashIndexedName", was)
+            else:
+                param.RemBool("HashIndexedName")
 
     def testGeometryACopyTookComesBackUnderItsOwnId(self):
         # Sec 31.15: the round trip. A copy that took a line of this file's

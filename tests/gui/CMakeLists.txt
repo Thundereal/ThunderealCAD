@@ -4169,3 +4169,10 @@ fc_add_gui_test(GuiPartElementsCancelAborts_tests_run part-elements-cancel-abort
 # of the reported case is no longer reached).
 fc_add_gui_test(GuiShapeStringTableAfterGuiOpen_tests_run
                 shape-string-table-after-gui-open.py --timeout 300)
+
+# A private model (docs/Testing.md, "Private models"): a user's document the
+# repository does not hold, opened as File > Open does with the recompute in
+# this process, and its fingerprint against the golden record beside it.
+# SKIP on a box without the model (FC_PRIVATE_MODELS); the wrong file fails.
+fc_add_gui_test(GuiPrivateModelScanner_tests_run private-model-scanner.py
+                --timeout 900)

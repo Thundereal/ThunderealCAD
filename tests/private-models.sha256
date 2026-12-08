@@ -1,0 +1,5 @@
+# Private test models (docs/Testing.md, "Private models"): the files a box
+# fetches with scripts/fetch-private-models.sh, each with its sha256. The
+# files themselves are in no repository.
+e946dafb419c8ef07d7028c430e8bcb442b3aaeb373436117195734175c3368a  scanner.FCStd
+65fe84eb17620b00090e0f4a515a8641194207e5b783696a159a5d6d0cde92a5  scanner.golden.json

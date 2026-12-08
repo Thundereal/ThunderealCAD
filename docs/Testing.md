@@ -978,6 +978,48 @@ dwin. Before the guard, a tree with nothing staged still had a
 and dwin's unstaged run failed 69 cases with "ImageUnavailable: expression
 sandbox image is not available" instead of skipping.
 
+### Private models
+
+Some tests read a document that is a user's own and is in no repository: the
+first is `scanner.FCStd` (686 objects, saved before the element names'
+migration, with bodies, links, Python objects of addons and ten drawing
+pages). A box has such a model or it does not, and both are a normal state.
+
+- **Where a box keeps them**: one folder, named by the environment variable
+  `FC_PRIVATE_MODELS`. Nothing else -- not the repository, a build tree, a
+  log or a message -- ever holds a model or a part of one.
+- **What the repository holds**: `tests/private-models.sha256`, one line a
+  file with its sha256, for each model and for the golden record beside it
+  (`<model>.golden.json`). A test never reads a file that is not the one it
+  was written against.
+- **Fetching**: `scripts/fetch-private-models.sh` (`.cmd` on Windows, through
+  Git's bash) takes every file of the manifest from the place
+  `FC_PRIVATE_MODELS_SRC` names -- `account@host:folder` by scp, or a local
+  folder -- checks each sha256 before the file takes its name, and leaves
+  alone what is already right. `FC_PRIVATE_MODELS_SSH` passes further ssh
+  options. The repository names no host and no account.
+- **In a test**: `tests/private_models.py`. `find(name)` gives the path;
+  where the folder is not named or the file is not in it the test writes
+  `SKIP private model not fetched: <name>` and ends, which the GUI drivers
+  count as skipped (exit 77) and never as passed; a file with another sha256
+  than the manifest's is a FAIL, not a skip.
+- **The golden record** is the document's fingerprint
+  (`private_models.fingerprint`): per object its type, whether it is in
+  error, and of a shape the counts of solids, shells, faces, wires, edges and
+  vertices, the box, the length, the area and -- only where there are solids
+  -- the volume. Names, types and numbers; no geometry. Two numbers agree
+  within 1e-8 relative or 1e-9 absolute. It is made by the test itself with
+  `FC_PRIVATE_MODELS_WRITE_GOLDEN=1` (written into the test's own folder),
+  put beside the model where the models are kept, and its sha256 added to
+  the manifest: a changed golden record is a commit that says why.
+- **A result line carries names and numbers only**, and the first 40
+  differences; the count is always said.
+
+`GuiPrivateModelScanner_tests_run` (`tests/gui/private-model-scanner.py`):
+the model opened on a copy as File > Open does, workers off, the migration's
+question answered Yes, the recompute and the drawings waited for, then the
+fingerprint against `scanner.golden.json`.
+
 ## 2. Why ctest says 522 and the binaries add up to 1389
 
 Both numbers are right; they count different things.

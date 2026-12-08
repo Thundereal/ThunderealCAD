@@ -984,6 +984,13 @@ fc_add_gui_test(GuiTdRecomputeByWorker_tests_run
                 td-recompute-by-worker.py
                 --timeout 180)
 
+# A drawing made inline on the GUI thread lets its progress bar pump paints
+# and timers; what they read is the GUI thread's, not the making's worker
+# scope (ParameterWorkerScope::Paused, docs/WorkerProcess.md sec 102): no paint is
+# refused under the rig's FC_PARAM_WORKER_STRICT, the threaded route alike.
+fc_add_gui_test(GuiTdInlineMakingPumpsNoScope_tests_run
+                td-inline-making-pumps-no-scope.py
+                --timeout 600)
 # A view whose making fails on its thread ends as one whose recompute
 # failed: touched and in error, what is made from it due -- the same
 # threaded, inline, opened from a file and put in from a worker

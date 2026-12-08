@@ -6366,3 +6366,40 @@ Tests: `MeshServiceTest` -- `testCallsOneAtATimeAfterAnIdleSpellStartNoHelper`,
 `testCallsSideBySideStillStartHelpers`, `testACallIsMetWhenTheFreeHelperDiedIdle`,
 `testCallsAsHelpersEndIdleAreAllMet`; and `testAHelperPastThoseKeptEndsOnceIdle`
 still holds (a helper past those kept ends once idle).
+
+## 102. A making run inline pumps no worker scope (2026-12-09)
+
+What was there. `TechDraw::startMaking` (sec 39) runs a view's `work`
+under a `ParameterWorkerScope("TechDraw")`: a parameter read there is a
+read from a worker thread, said once per key and, where
+`FC_PARAM_WORKER_STRICT` names the scope (the GUI test rig names
+TechDraw), refused. With `MakeInline` the work runs on the GUI thread, and
+the scope is a thread-local -- so it stayed in force through whatever the
+work let the event loop run. The work does: its progress bar
+(`Gui::SequencerBar`) pumps events in `pumpEvents()` and in
+`checkAbort()`, and the paints and timers dispatched there read
+preferences (`/BaseApp/Preferences/MainWindow`, among others) as the GUI
+thread. Each read was charged to the making; under the rig each was
+refused -- "CAUGHT ... parameter read on a worker thread ... (TechDraw)" --
+and the paint it was in abandoned with its painter open, which Qt said
+after as "QBackingStore::endPaint() called with active painter". The
+threaded route never had it: there the scope is on a pool thread, and the
+loop runs elsewhere.
+
+Built. `ParameterWorkerScope::Paused` (`Base/Parameter.h`): no scope on
+this thread while it lives, the one before put back when it ends, by a
+throw as well. `SequencerBar` holds one around each of its two
+`processEvents()` calls. What the loop runs is not the scope's work; the
+work's own reads, before and after the pump, are charged and refused as
+before.
+
+Tests. `tests/src/Base/ParameterWorkerScope.cpp` (4, through
+`ParameterWorkerScope::seen()`): a read while paused is charged to no
+scope; a pause inside nested scopes gives back the inner one; a throw
+inside the pause gives back the scope; a pause with no scope leaves none.
+`td-inline-making-pumps-no-scope.py` (GUI, 5 claims): a plate with a
+hundred holes, a view and a section on a page shown, a timer asking every
+window to repaint every 20 ms; the drawing remade inline, then threaded.
+On main the inline remake left 28 such report lines and the threaded one
+after it 2 (the abandoned paints' endPaint, x19); with the change none in
+either, both views made, the same edges (330, 4) inline and threaded.

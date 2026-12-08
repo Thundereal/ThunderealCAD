@@ -11,11 +11,19 @@ FC_PARAM_WORKER_STRICT, refused -- "CAUGHT ... parameter read on a worker
 thread", the paint abandoned. The user's model showed 8 of them, then 18
 "QBackingStore::endPaint() called with active painter".
 
-A block with a hundred holes, drawn by a view and a section on a page shown
-in its own window; a timer asking the page and the 3D view to repaint every
-20 ms. Claims:
-  - inline, the drawing remade: no "parameter read on a worker thread" in
-    the report and no QBackingStore line; the view and the section made;
+A plate with four hundred holes, drawn by two views and a section on a page
+shown in its own window; a timer every 20 ms asking every window to
+repaint, and an event filter counting the paints that run while a view is
+in its recompute -- its inline making. The paints are what read the
+preferences (/BaseApp/Preferences/MainWindow and the like). The test reads
+none itself: a read refused in a Python slot would unwind a C++ exception
+through the interpreter (ParameterGrpPy does not convert it), which on main
+crashed the program instead of failing the claims. Claims:
+  - inline, the drawing remade: paints ran inside a view's making (the
+    precondition: the progress bar did pump; on a box fast enough that it
+    never does, this FAILS as "nothing proven" rather than the rest passing
+    on nothing); no "parameter read on a worker thread" in the report and
+    no QBackingStore line; the views and the section made;
   - threaded, the same remaking: none either, and the same edge counts --
     the threaded route is unchanged;
   - the making's own reads are still audited: the rig's strict variable
@@ -86,12 +94,12 @@ def said(before):
 def build():
     doc = FreeCAD.newDocument("InlinePump")
     block = doc.addObject("Part::Box", "Block")
-    block.Length = 100
-    block.Width = 100
+    block.Length = 200
+    block.Width = 200
     block.Height = 10
     holes = []
-    for i in range(10):
-        for j in range(10):
+    for i in range(20):
+        for j in range(20):
             c = doc.addObject("Part::Cylinder", "H%d_%d" % (i, j))
             c.Radius = 2
             c.Height = 30
@@ -111,6 +119,10 @@ def build():
     page.addView(view)
     view.Source = [cut]
     view.Direction = V(1, 1, 1)
+    other = doc.addObject("TechDraw::DrawViewPart", "Other")
+    page.addView(other)
+    other.Source = [cut]
+    other.Direction = V(-1, 1, 1)
     doc.recompute()
     settle(doc)
     section = doc.addObject("TechDraw::DrawViewSection", "Section")
@@ -119,7 +131,7 @@ def build():
     section.Source = [cut]
     section.SectionNormal = V(1, 0, 0)
     section.Direction = V(1, 0, 0)
-    section.SectionOrigin = V(51, 50, 5)
+    section.SectionOrigin = V(55, 100, 5)
     doc.recompute()
     settle(doc)
     page.ViewObject.doubleClicked()
@@ -129,12 +141,31 @@ def build():
 
 def remake(doc, inline):
     """the drawing remade, inline or threaded, with paints asked every 20 ms:
-    (the report's lines naming SAID, edge counts)"""
+    (the report's lines naming SAID, edge counts, the timer's runs and the
+    paints inside a view's recompute, the recompute's seconds)"""
     pref = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
     pref.SetBool("MakeInline", inline)
+    views = [doc.getObject(n) for n in ("View", "Other", "Section")]
+    seen = {"ticks": 0, "paints": 0}
+
+    def making():
+        # a view in its recompute is in its making: inline, the event loop
+        # runs there only because the making's progress bar pumped it
+        return any("Recompute" in v.State for v in views)
+
+    class Paints(QtCore.QObject):
+        def eventFilter(self, obj, event):
+            if event.type() == QtCore.QEvent.Paint and making():
+                seen["paints"] += 1
+            return False
+
+    paints = Paints()
+    QtWidgets.QApplication.instance().installEventFilter(paints)
     timer = QtCore.QTimer()
 
     def paint():
+        if making():
+            seen["ticks"] += 1
         for w in QtWidgets.QApplication.topLevelWidgets():
             w.update()
         for v in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView):
@@ -144,16 +175,19 @@ def remake(doc, inline):
     timer.start(20)
     before = len(report_text())
     try:
-        for name in ("View", "Section"):
+        for name in ("View", "Other", "Section"):
             doc.getObject(name).touch()
         doc.Plate.touch()
+        t0 = time.time()
         doc.recompute()
+        seconds = time.time() - t0
         settle(doc)
         pump(1.0)
     finally:
         timer.stop()
-    edges = (len(doc.View.getVisibleEdges()), len(doc.Section.getVisibleEdges()))
-    return said(before), edges
+        QtWidgets.QApplication.instance().removeEventFilter(paints)
+    edges = tuple(len(v.getVisibleEdges()) for v in views)
+    return said(before), edges, seen, seconds
 
 
 def run():
@@ -164,15 +198,20 @@ def run():
         check("the rig refuses a TechDraw worker read (strict names TechDraw)",
               strict == "1" or "TechDraw" in strict.split(","), strict)
         doc = build()
-        lines, inline = remake(doc, True)
-        note("INFO inline: %d lines, edges %s" % (len(lines), inline))
+        lines, inline, seen, seconds = remake(doc, True)
+        note("INFO inline: %d lines, edges %s, recompute %.2f s, inside a making %s"
+             % (len(lines), inline, seconds, seen))
         for l in lines[:10]:
             note("INFO   " + l[:250])
+        if not check("inline: paints ran inside a view's making (the progress bar pumped)",
+                     seen["paints"] > 0, seen):
+            note("FAIL inline: no event was pumped during the making: nothing proven")
         check("inline: no paint's preference read charged to the making, no abandoned paint",
               not lines, len(lines))
-        check("inline: the view and the section made", inline[0] > 0 and inline[1] > 0, inline)
-        lines, threaded = remake(doc, False)
-        note("INFO threaded: %d lines, edges %s" % (len(lines), threaded))
+        check("inline: the views and the section made", all(inline), inline)
+        lines, threaded, seen, seconds = remake(doc, False)
+        note("INFO threaded: %d lines, edges %s, recompute %.2f s, inside a making %s"
+             % (len(lines), threaded, seconds, seen))
         check("threaded: none either", not lines, lines[:3])
         check("threaded: the same edges as inline", threaded == inline, (inline, threaded))
     except Exception:

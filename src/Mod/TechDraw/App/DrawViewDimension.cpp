@@ -260,6 +260,14 @@ DrawViewDimension::DrawViewDimension()
     SavedGeometryCentres.setStatus(App::Property::Hidden, true);
     SavedGeometryCentres.setStatus(App::Property::Output, true);
     SavedGeometryCentres.setStatus(App::Property::NoModify, true);
+    ADD_PROPERTY_TYPE(KeptByNumber, (), "References", (App::PropertyType)(App::Prop_None),
+                      "References kept on their elements by their numbers alone: the view had "
+                      "nothing drawn when the file was opened, and no element has the geometry "
+                      "they were made on. Cleared when the references are set again");
+    KeptByNumber.setStatus(App::Property::Output, true);
+    KeptByNumber.setStatus(App::Property::ReadOnly, true);
+    // not written from Python either: the recompute's to say
+    KeptByNumber.setStatus(App::Property::Immutable, true);
     ADD_PROPERTY_TYPE(Source, (nullptr), "PMI", App::Prop_None,
                       "The PMI dimension of the 3D model shown: its tolerance, basic flag and "
                       "decimals are the 3D one's, edited here or there");
@@ -362,6 +370,11 @@ void DrawViewDimension::onChanged(const App::Property* prop)
         if (!undoing) {
             updateSavedGeometry();
             updateSavedNames();
+            // set again -- by the user, or found by the ladder: no longer on
+            // an element by its number alone
+            if (!KeptByNumber.getValues().empty()) {
+                KeptByNumber.setValues(std::vector<std::string>());
+            }
         }
     } else if (prop == &References3D) {
         // remove the old measurement object
@@ -747,6 +760,9 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
         if (!unverified.empty()) {
             references = getEffectiveReferences();
             return described(unverified);
+        }
+        if (!isRestoring()) {
+            noteKeptByNumber();
         }
 
         // record the names of the references we believe in.  that is what gives a
@@ -2132,6 +2148,25 @@ void DrawViewDimension::noteReferences(DrawViewPart* view, bool faces) const
     }
 }
 
+namespace
+{
+//! what a dimension says of references kept by their numbers alone
+std::string keptByNumberText(const QStringList& subs)
+{
+    return (subs.size() == 1
+                ? QCoreApplication::translate(
+                      "TechDraw", "kept on %1 by its number alone: the view had nothing drawn "
+                                  "when the file was opened and no edge matches the saved "
+                                  "geometry. Check it")
+                : QCoreApplication::translate(
+                      "TechDraw", "kept on %1 by their numbers alone: the view had nothing "
+                                  "drawn when the file was opened and no edge matches the saved "
+                                  "geometry. Check them"))
+        .arg(subs.join(QStringLiteral(", ")))
+        .toStdString();
+}
+}  // namespace
+
 std::string DrawViewDimension::whyNotVouched()
 {
     if (!References3D.getValues().empty()) {
@@ -2144,6 +2179,7 @@ std::string DrawViewDimension::whyNotVouched()
     }
     const std::vector<std::string> names = SavedNames.getValues();
     QStringList lost;
+    QStringList byNumber;
     bool vouched = false;
     for (size_t i = 0; i < references.size(); i++) {
         auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(references.at(i).getObject());
@@ -2154,6 +2190,9 @@ std::string DrawViewDimension::whyNotVouched()
         const std::string name = names.size() == references.size() ? names.at(i) : std::string();
         if (dvp->nameVouches(name, subName)) {
             vouched = true;
+            if (dvp->vouchesByNumberAlone(name, subName)) {
+                byNumber << QString::fromStdString(subName);
+            }
             continue;
         }
         lost << QString::fromStdString(subName);
@@ -2172,7 +2211,36 @@ std::string DrawViewDimension::whyNotVouched()
         // is found by from here on -- the next making may renumber the view
         updateSavedGeometry();
     }
+    if (!byNumber.isEmpty()) {
+        // nothing vouched but the number: the view was not seen to renumber
+        // only because nothing was drawn to see it by. Kept and measured --
+        // the common repair puts the view back as it was, and then it is
+        // right -- but said, and marked (docs/TechDrawErrors.md 4, "Kept by
+        // number")
+        std::vector<std::string> kept = KeptByNumber.getValues();
+        for (const QString& sub : byNumber) {
+            if (std::find(kept.begin(), kept.end(), sub.toStdString()) == kept.end()) {
+                kept.push_back(sub.toStdString());
+            }
+        }
+        KeptByNumber.setValues(kept);
+        reportLateWarning(keptByNumberText(byNumber));
+    }
     return {};
+}
+
+void DrawViewDimension::noteKeptByNumber()
+{
+    const std::vector<std::string> kept = KeptByNumber.getValues();
+    DrawViewPart* view = getViewPart();
+    if (kept.empty() || !view || !view->drawingUnchecked()) {
+        return;
+    }
+    QStringList subs;
+    for (const std::string& sub : kept) {
+        subs << QString::fromStdString(sub);
+    }
+    noteLateWarning(keptByNumberText(subs));
 }
 
 std::string DrawViewDimension::whyNameMoved() const

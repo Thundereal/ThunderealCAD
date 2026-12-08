@@ -6128,3 +6128,36 @@ document with a failing object opened four times with the question
 answered Yes (in process, by a worker, with an object recomputed alone
 under the job, with a kept value written under it), each ending as the
 first does, error box included.
+
+## 93. A class this process could not make is not handed to a worker (2026-12-08)
+
+The scanner copy opened without its addons, the migration answered Yes:
+47.9 s with workers off, 179.5 s with them on, of which the worker's part
+ended unfit -- "Lens001 (OpticalObject.LensWorker) cannot be restored in a
+worker: No module named 'OpticalObject'" (sec 72) -- and the recompute was
+then made here from the start. This process had failed the same import when
+it opened the document; the worker's copy, saved from this process, tries
+it again and cannot do otherwise.
+
+**The rule.** `WorkerRecompute::start()` looks, before a worker is started
+or a copy saved, for a Python object of the document whose class this
+process could not make because its import failed
+(`PropertyPythonObject::restoreError()`, the error kept with what the file
+said of it). With one, the recompute is refused -- so made here by whoever
+asked, as any refusal is -- with the reason said as a worker says it,
+"Unmade#Gone (module.Kept) cannot be made in this process, nor in a worker:
+No module named 'module'". The reason goes to the report view once per
+document and reason, not at each recompute; `recomputeInfo()["Reason"]`
+has it each time.
+
+**Not counted:** a class the module rule refused (`Base::Type::moduleAllowed`,
+a module outside every Mod root): nothing was tried here, and a worker,
+whose module search is its own, refuses or fails it by its own path; that
+stays the worker's to answer (sec 72). A class made here and failed only in
+a worker (an addon whose import needs the GUI) is the worker's to answer as
+before.
+
+Tests: `TestWorkerPool.TestWorkerRecompute.testAClassThisProcessCannotMakeIsNotHandedOver`
+(a document saved with a Python object, reopened with its module gone: no
+worker started, the reason names the class and the import's error, asked
+again the same, made here) and `testAClassMadeHereIsHandedOver`.

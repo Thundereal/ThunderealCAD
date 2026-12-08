@@ -121,6 +121,11 @@ std::string PropertyPythonObject::unrestoredClass() const
     return unrestored->module + "." + unrestored->cls;
 }
 
+std::string PropertyPythonObject::restoreError() const
+{
+    return unrestored ? unrestored->error : std::string();
+}
+
 std::string PropertyPythonObject::toString() const
 {
     // A Proxy whose class could not be made: what the file said, not None
@@ -563,6 +568,10 @@ void PropertyPythonObject::Restore(Base::XMLReader &reader)
             && strcmp(reader.getAttribute("object"), "yes") == 0;
         kept->vobject = reader.hasAttribute("vobject")
             && strcmp(reader.getAttribute("vobject"), "yes") == 0;
+        // Refused by the module rule, nothing was tried: no error
+        if (load_failed) {
+            kept->error = why;
+        }
     }
     else {
         restoreObject(reader);

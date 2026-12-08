@@ -288,6 +288,67 @@ def run():
         check("drawing worker: the objects in error are the inline ones",
               [e[0] for e in got["errors"]] == [e[0] for e in inline["errors"]],
               (got["errors"], inline["errors"]))
+
+        # The same drawing opened with no question asked, its dimension in
+        # error and not marked; then only the box changed. Its section fails
+        # again in the recompute and asks the dimension there; a worker's
+        # put-in asks it again as the view does, adding no mark (sec 99)
+        def source_changed(by_worker):
+            PARAM.SetBool("WarnRecomputeOnRestore", False)
+            try:
+                doc = FreeCAD.openDocument(drawing)
+            finally:
+                PARAM.SetBool("WarnRecomputeOnRestore", True)
+            end = time.time() + 120
+            while making(doc) and time.time() < end:
+                pump(10)
+            doc.recompute()
+            while making(doc) and time.time() < end:
+                pump(10)
+            before = state(doc)
+            doc.getObject("Box").Length = doc.getObject("Box").Length.Value + 1
+            pool = FreeCAD.workerPool(doc)
+            info = None
+            if by_worker:
+                handed = pool.recompute()
+                while pool.recomputing() and time.time() < end:
+                    pump(10)
+                info = pool.recomputeInfo()
+                if not handed:
+                    note("INFO source changed: not handed over: %s" % brief(info))
+            else:
+                doc.recompute()
+            pump(20)
+            while making(doc) and time.time() < end:
+                pump(10)
+            pump(50)
+            got = state(doc)
+            FreeCAD.closeDocument(doc.Name)
+            pump(20)
+            return before, info, got
+
+        td.SetBool("MakeInline", True)
+        WORKERS.SetBool("RecomputeCommand", False)
+        try:
+            before, _, inline = source_changed(False)
+        finally:
+            WORKERS.RemBool("RecomputeCommand")
+            td.RemBool("MakeInline")
+        note("INFO source changed, inline: before %s after %s" % (before, inline))
+        before, info, got = source_changed(True)
+        note("INFO source changed, by a worker: before %s; %s after %s"
+             % (before, info and brief(info), got))
+        check("source changed: the dimension is in error and not marked before",
+              "Dim" in [e[0] for e in before["errors"]] and "Dim" not in before["touched"],
+              before)
+        check("source changed: handed over and put in",
+              info is not None and info["Applied"] >= 1 and info["Failed"] == 0,
+              info and brief(info))
+        check("source changed: the worker route's touched set is the inline one",
+              got["touched"] == inline["touched"], (got["touched"], inline["touched"]))
+        check("source changed: the objects in error are the inline ones",
+              [e[0] for e in got["errors"]] == [e[0] for e in inline["errors"]],
+              (got["errors"], inline["errors"]))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

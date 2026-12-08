@@ -6257,3 +6257,9 @@ a dimension on it, the page in a group. Opened in process with the views
 made inline (TechDraw's MakeInline, the reference) and by a worker with
 the GUI's own making: the touched set and the objects in error are the
 same.
+And the same drawing opened with no question asked, its dimension in error
+and not marked, then only the box changed: the section fails again in the
+recompute and asks its dimension. Without the status held, the worker
+route ended with the dimension touched (Dim, Page, Section against the
+inline Page, Section), and so did the first case; with it, both are the
+inline ones.

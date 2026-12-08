@@ -132,6 +132,7 @@ using json = nlohmann::json;
 
 fastsignals::signal<void(const WorkerPool&)> WorkerPool::signalChanged;
 fastsignals::signal<void(const std::string&)> WorkerPool::signalUnavailable;
+const char* const WorkerPool::NotAnEdit = "the document changed under it, by no edit";
 
 namespace
 {
@@ -1185,6 +1186,10 @@ struct WorkerPool::Private
         std::string store;
         std::string copyDir;     ///< the copy it holds, once it said ready
         std::string nextCopyDir; ///< the copy it was told to open
+        /// The copies it was told to open and has not answered for, oldest
+        /// first: one told to move on while it still opens the first reads
+        /// that one until it says so
+        std::deque<std::string> opening;
         long leaseCount = 0;     ///< the last range of string ids it was leased
         /// The expression permissions it decides by, as last sent
         /// (docs/WorkerProcess.md sec 23)
@@ -1611,7 +1616,11 @@ bool WorkerPool::Private::takeCopy()
                 // worker moves along. An explicit transaction stays open,
                 // and the copy is then saved
                 doc.commitImplicitTransaction();
-                num = params()->GetBool("ReuseVersion", true) ? unchangedVersion(doc) : 0;
+                // Not one a write in no row came after: the log's rows say
+                // nothing of it, and the version would be without it
+                num = params()->GetBool("ReuseVersion", true) && !unrecorded
+                    ? unchangedVersion(doc)
+                    : 0;
                 if (num > 0) {
                     FC_LOG(doc.getName() << ": the workers copy version " << num
                                          << ", unchanged since");
@@ -1741,11 +1750,38 @@ bool WorkerPool::Private::takeCopy()
                                                          const Property& prop) {
             if (copying || copy.empty() || doc.testStatus(Document::Recomputing)
                 || (WriteScope::causes() & WriteCause::Animation)
-                || obj.isDerivedFrom<Animation>()
-                || !(doc.writeEffects(prop) & WriteEffect::Dirty)) {
+                || obj.isDerivedFrom<Animation>()) {
                 return;
             }
-            dropReached(&obj, "the design changed", &prop);
+            const unsigned fx = doc.writeEffects(prop);
+            if (!(fx & WriteEffect::Dirty)) {
+                return;
+            }
+            // What one object's own recompute derives, made outside a
+            // recompute of the document -- Document::recomputeFeature(), a
+            // drawing's projection ending on its thread (TechDraw's
+            // startMaking): no change of the design. The copy is behind by
+            // it; the jobs stand, and a recompute's result for that object
+            // is the later one, made from what the whole recompute made
+            // (docs/WorkerProcess.md sec 92)
+            if (obj.isRecomputing() || (WriteScope::causes() & WriteCause::Recompute)) {
+                stale = true;
+                armMove();
+                changedNotice();
+                return;
+            }
+            // An edit -- a command's, a script's, an undo -- or what the
+            // program fitted or kept by itself: a client that was asked for
+            // its job makes it again after the second, and leaves it to the
+            // edit's own recompute after the first
+            const bool edit = doc.isPerformingTransaction()
+                || ((fx & WriteEffect::Step)
+                    && !(WriteScope::causes() & (WriteCause::ViewFit | WriteCause::Bookkeeping)));
+            FC_LOG(doc.getName() << ": " << (obj.getNameInDocument() ? obj.getNameInDocument() : "?")
+                   << "." << (prop.getName() ? prop.getName() : "?") << " written, "
+                   << (edit ? "an edit" : "no edit") << " (effects " << fx << ", causes "
+                   << WriteScope::causes() << ")");
+            dropReached(&obj, edit ? "the design changed" : WorkerPool::NotAnEdit, &prop);
         });
         auto object = [this](const DocumentObject& obj) {
             if (copying || copy.empty() || obj.isDerivedFrom<Animation>()) {
@@ -1858,6 +1894,7 @@ json WorkerPool::Private::setupFor(Proc& proc)
     proc.versionSeq = store.empty() ? 0 : versionSeq;
     proc.store = store;
     proc.nextCopyDir = dir;
+    proc.opening.push_back(dir);
     proc.own = json();
     proc.setUpSince = true;
     awaited(proc);
@@ -1897,7 +1934,10 @@ void WorkerPool::Private::pruneCopies()
     for (auto it = oldCopies.begin(); it != oldCopies.end();) {
         bool used = false;
         for (auto& proc : procs) {
-            if (!proc->over && (proc->copyDir == *it || proc->nextCopyDir == *it)) {
+            if (!proc->over
+                && (proc->copyDir == *it || proc->nextCopyDir == *it
+                    || std::find(proc->opening.begin(), proc->opening.end(), *it)
+                        != proc->opening.end())) {
                 used = true;
             }
         }
@@ -2434,6 +2474,9 @@ void WorkerPool::Private::handle(Proc& proc, const json& header)
                                  << (moved->get<bool>() ? " moved along the log" : " reopened")
                                  << " to version " << proc.version << " in "
                                  << header.value("seconds", 0.0) << " s");
+        }
+        if (!proc.opening.empty()) {
+            proc.opening.pop_front();
         }
         proc.copyDir = proc.nextCopyDir;
         pruneCopies();

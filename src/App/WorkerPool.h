@@ -85,6 +85,12 @@ public:
     /// Why a message of these sizes cannot go, or nothing when it can
     static std::string tooBig(std::size_t header, std::size_t body);
 
+    /// Result::error of a job dropped by a change of what it reads that was
+    /// no edit: a value the program fitted or kept by itself. An edit's --
+    /// a command, a script, an undo -- says "the design changed"
+    /// (docs/WorkerProcess.md sec 92)
+    static const char* const NotAnEdit;
+
     /// What became of a job, handed to its client once
     struct Result
     {

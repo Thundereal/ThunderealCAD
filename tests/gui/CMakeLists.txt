@@ -1831,6 +1831,14 @@ fc_add_gui_test(GuiWorkerTableAfterOpen_tests_run
                 worker-table-after-open.py
                 --timeout 180)
 
+# The migration prompt's recompute made by a worker ends as the one made in
+# process: what one object's own recompute writes under the job does not
+# drop it, a drop that is no edit's is handed over again, and an object left
+# in error is said in the same box (docs/WorkerProcess.md sec 92).
+fc_add_gui_test(GuiMigrationRecomputeByWorkerEnds_tests_run
+                migration-recompute-by-worker-ends.py
+                --timeout 600)
+
 # A Part object keeps the tessellation it was saved with when a view's
 # renderer attaches or goes away: the instancing gate re-ran reload(),
 # which wrote the preferences over every object's Deviation and

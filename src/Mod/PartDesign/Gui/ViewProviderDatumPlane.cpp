@@ -30,6 +30,7 @@
 # include <Precision.hxx>
 #endif
 
+#include <App/WriteScope.h>
 #include <Base/Tools.h>
 #include <Gui/SoFCSelectionAction.h>
 #include <Mod/Part/Gui/SoBrepFaceSet.h>
@@ -129,6 +130,8 @@ void ViewProviderDatumPlane::setExtents (Base::BoundBox3d bbox) {
     // Add origin of the plane to the box if it's not
     bbox.Add ( Base::Vector3d (0, 0, 0) );
 
+    // Fitted to the model by its view: no edit of the design
+    App::WriteScope fitted(App::WriteCause::ViewFit);
     double length = bbox.LengthX();
     if (length < pcDatum->MinimumLength.getValue()) {
         length = pcDatum->MinimumLength.getValue();

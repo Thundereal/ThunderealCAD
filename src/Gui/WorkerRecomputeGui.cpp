@@ -25,6 +25,7 @@
 #include <map>
 #include <string>
 
+#include <QMessageBox>
 #include <QTimer>
 
 #include <App/Application.h>
@@ -56,6 +57,8 @@ struct Watch
     long cancelled = 0;
     /// Asked for forced (Std_Refresh): run here that way if it comes to it
     bool force = false;
+    /// Ending with an object in error is said in a box (the migration prompt)
+    bool warnErrors = false;
 };
 
 std::map<std::string, Watch>& watched()
@@ -80,6 +83,29 @@ void say(const QString& text, int ms = 0)
     if (auto mw = getMainWindow()) {
         mw->showMessage(text, ms);
     }
+}
+
+/// The box the migration prompt's recompute in process ends with when an
+/// object is left in error: shown from the event loop, not from inside the
+/// put-in that found it
+void warnOfErrors(const std::string& name)
+{
+    QTimer::singleShot(0, [name]() {
+        auto d = App::GetApplication().getDocument(name.c_str());
+        if (!d) {
+            return;
+        }
+        bool any = false;
+        for (auto obj : d->getObjects()) {
+            any = any || !obj->isValid();
+        }
+        if (any) {
+            QMessageBox::critical(getMainWindow(),
+                                  QObject::tr("Recompute error"),
+                                  QObject::tr("Failed to recompute some document(s).\n"
+                                              "Please check report view for more details."));
+        }
+    });
 }
 
 void onChanged(const App::Document& doc)
@@ -107,14 +133,29 @@ void onChanged(const App::Document& doc)
                         .arg(info.leftOut);
         }
         say(text, 8000);
+        if (was.warnErrors) {
+            warnOfErrors(doc.getName());
+        }
         return;
     }
-    if (info.cancelled > was.cancelled) {
-        // The design changed under it: what is touched stays touched, as an
-        // edit leaves it
-        say(QObject::tr("%1: the recompute by a worker was dropped: %2")
-                .arg(label, QString::fromUtf8(info.reason.c_str())),
-            8000);
+    if (info.cancelled > was.cancelled && info.failed == was.failed && info.unfit == was.unfit) {
+        // An edit changed the design under it: what is touched stays
+        // touched, as the edit leaves it, and the edit's own recompute --
+        // the next one, here or by a worker -- makes it with the rest. Said
+        // with how much that is. A drop that was no edit's never comes
+        // here: it is handed over again, and failed the second time, which
+        // is run here below (docs/WorkerProcess.md sec 92)
+        int left = 0;
+        for (auto obj : doc.getObjects()) {
+            if (obj->isTouched() || obj->mustExecute() == 1) {
+                ++left;
+            }
+        }
+        say(QObject::tr("%1: the recompute by a worker was dropped (%2); %3 objects are left "
+                        "for the next recompute")
+                .arg(label, QString::fromUtf8(info.reason.c_str()))
+                .arg(left),
+            15000);
         return;
     }
     // Failed or unfit: the recompute asked for is run here
@@ -124,7 +165,8 @@ void onChanged(const App::Document& doc)
         8000);
     const std::string name = doc.getName();
     const bool force = was.force;
-    QTimer::singleShot(0, [name, force]() {
+    const bool warnErrors = was.warnErrors;
+    QTimer::singleShot(0, [name, force, warnErrors]() {
         auto d = App::GetApplication().getDocument(name.c_str());
         if (!d || App::WorkerRecompute::running(*d)) {
             return;
@@ -134,6 +176,9 @@ void onChanged(const App::Document& doc)
         }
         catch (Base::Exception& e) {
             e.ReportException();
+        }
+        if (warnErrors) {
+            warnOfErrors(name);
         }
     });
 }
@@ -149,7 +194,7 @@ ParameterGrp::handle workerParams()
         "User parameter:BaseApp/Preferences/Workers");
 }
 
-bool handOver(App::Document& doc, bool force = false)
+bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
 {
     static fastsignals::scoped_connection conn =
         App::WorkerRecompute::signalChanged.connect(&onChanged);
@@ -164,6 +209,7 @@ bool handOver(App::Document& doc, bool force = false)
     }
     Watch watch = watchOf(App::WorkerRecompute::info(doc));
     watch.force = force;
+    watch.warnErrors = warnErrors;
     watched()[doc.getName()] = watch;
     say(QObject::tr("%1: recomputing in a worker process")
             .arg(QString::fromUtf8(doc.Label.getValue())));
@@ -172,13 +218,13 @@ bool handOver(App::Document& doc, bool force = false)
 
 }  // namespace
 
-bool Gui::recomputeByWorkers(App::Document& doc, bool force)
+bool Gui::recomputeByWorkers(App::Document& doc, bool force, bool warnErrors)
 {
     App::WorkerRecompute::trackTimes();
     if (!workerParams()->GetBool("RecomputeCommand", true)) {
         return false;
     }
-    return handOver(doc, force);
+    return handOver(doc, force, warnErrors);
 }
 
 bool Gui::editRecomputeIsLong(const App::Document& doc)

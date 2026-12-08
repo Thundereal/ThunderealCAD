@@ -6032,3 +6032,99 @@ again as it comes, as the first did; one under it reuses the room. The
 `MeshServiceTest.testALargeReplysRoomIsNotKept` claims it is under
 `HeldMost` after a reply of twice that. The helper's side has no door; it
 runs the same `take()`.
+
+## 92. A recompute the user asked for ends recomputed (2026-12-08)
+
+Hands-on, the scanner model (686 objects, 224 waiting for a migration
+recompute, one section view that cannot be made): the open question
+answered Yes handed the recompute to a worker, the job was dropped after
+20 s with "the design changed", and 224 objects stayed touched with one
+8 s status line as the only sign. With workers off the same answer
+recomputed everything in 42 s and showed "Recompute error". The next
+edit's recompute, made in this process, then carried the whole leftover
+set.
+
+**What wrote.** Not the user. A drawing view's projection ends on its
+thread and is taken in here: `DrawViewPart::onHlrFinished` ->
+`onFacesFinished`, which (a) recomputes the view's dimensions one by one
+with `Document::recomputeFeature` -- `SavedNames`, `SavedGeometryCentres`
+-- and (b) writes the view's own derived values directly
+(`ProjectedGeometry`, `CutShape`, `DetailShape`, ...), no recompute on the
+stack. Neither runs under the document's `Recomputing` status, which was
+the pool's only test. Later a PartDesign datum's view fitted its `Length`
+and `Width` to the model, with no cause said at all.
+
+**A recompute's own output is no change of the design.** The pool's drop
+check, and the check for a result not yet put in, now pass a write whose
+object is recomputing (`DocumentObject::isRecomputing()`, which covers
+`recomputeFeature`) or that is made under `WriteCause::Recompute`. Route
+(b) says so at its source: `TechDraw::startMaking()` runs what takes a
+finished making in under that cause. The copy is marked behind, the jobs
+stand. Chosen over a mark set by `recomputeFeature` alone, which route (b)
+never passes, and over reading the property's Output status, which a
+datum's size also carries and which is no claim about who writes; the
+write cause is the document's own word for "derived by a recompute" and
+no property is named.
+
+When the job's result comes back for such an object it is put in as for
+any other: made from the worker's values, which were derived from the
+whole recompute's inputs and so are the later result in substance, though
+the one made here is later by the clock (made on inputs not yet
+recomputed). A view takes its stored result in with the threads of the
+other state dropped (sec 39). The put-in is a recompute, so the object is
+not left touched.
+
+**A drop that is no edit is handed over again.** A write that does reach
+a job is an edit when it is made in an undo or redo, or makes an undo step
+and is neither fitted by a view (`ViewFit`) nor bookkeeping. An edit drops
+the job with "the design changed", as before: the edit's own recompute
+takes what is left, and the status line now says how many objects that is,
+for 15 s. Anything else drops it with `WorkerPool::NotAnEdit` ("the
+document changed under it, by no edit"), and the recompute is handed over
+again once, by itself, the client still seeing it running. Dropped so a
+second time it counts as Failed (reason "..., twice"), which the GUI's
+clients already answer by recomputing in this process. The datum view
+providers now say `ViewFit` for the size they fit, which is how the
+scanner's second drop is known for what it is.
+
+**The error box.** The open question's Yes showed "Recompute error" only
+on the path in this process. `Gui::recomputeByWorkers(doc, force,
+warnErrors)` shows the same box when the result is put in, or when the
+recompute falls back to this process, and an object is left in error.
+
+**Two faults of the pool this showed.**
+
+- A write in no row of the log (NoModify, a fitted size) made the copy
+  stale, but the next copy reused the last version when the log had no row
+  since (`unchangedVersion()`): the worker recomputed without the write. A
+  copy taken after such a write is now a new version.
+- A worker told to move on while it still opened its first copy had that
+  copy deleted under it (only the copy it holds and the last it was told
+  of were kept): it answered that it cannot open the document, and the
+  pool stopped for the document. A copy now stays until every worker told
+  to open it has answered.
+
+**The worker opening its copy again after each drop** is the move of an
+idle worker to the newer version (sec 57, 75), and the recompute lines it
+logs then are the drawing views made as the copy is restored, not a job:
+wanted work, and less of it with fewer drops. Not changed.
+
+Measured on dwin (IT-monitored: a lead only), the scanner copy, open and
+Yes: with workers off 47 s to the end, 4 objects in error (SectionView003,
+Dimension008, Dimension012, Dimension120), the box shown. By a worker,
+before: dropped, 224 touched, 1 in error, no box. After: dropped once by
+the datum's fitted size, handed over again, put in; the same 4 in error,
+the box shown, touched only those 4 and what depends on them (Page004,
+Page005, Group); 160 s from the answer -- setup of the worker's copy 25 s,
+waiting 24 s, the job 58 s, the put-in 44 s. The time is the worker
+path's on this model, not this section's subject.
+
+Tests: `TestWorkerPool.TestWorkerRecompute` --
+`testAnObjectsOwnRecomputeOutputDoesNotDropTheJob`,
+`testADropThatIsNoEditIsHandedOverAgain`, `testADropThatIsNoEditTwiceFails`,
+`testAnEditDropsItForTheEditsOwnRecompute`; and
+`tests/gui/migration-recompute-by-worker-ends.py`, a small migrating
+document with a failing object opened four times with the question
+answered Yes (in process, by a worker, with an object recomputed alone
+under the job, with a kept value written under it), each ending as the
+first does, error box included.

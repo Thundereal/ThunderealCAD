@@ -743,7 +743,9 @@ Application::Application(bool GUIenabled)
             auto dependent = App::Document::getDependentDocuments(docs,true);
             // One document: made by a worker while the window stays free,
             // where the user asked for it (docs/WorkerProcess.md sec 19)
-            if (dependent.size() == 1 && recomputeByWorkers(*dependent.front()))
+            // ... ending as the recompute below does: an object left in
+            // error is said in the same box (sec 92)
+            if (dependent.size() == 1 && recomputeByWorkers(*dependent.front(), false, true))
                 return;
             bool hasError = false;
             for(auto doc : dependent) {

@@ -416,7 +416,7 @@ public:
     void checkHatchFaces(App::DocumentObject* hatch, const std::vector<std::string>& subNames);
     bool waitingForFaces() const { return m_waitingForFaces; }
     bool waitingForHlr() const { return m_waitingForHlr; }
-    virtual bool waitingForResult() const;
+    bool waitingForResult() const override;
 
 protected:
     //! the error of a view whose sources give no shape: none linked, or none

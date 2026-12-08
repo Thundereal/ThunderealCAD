@@ -32,6 +32,7 @@
 #endif
 
 #include <QCoreApplication>
+#include <QTimer>
 
 #include <App/Application.h>
 #include <App/Document.h>
@@ -151,12 +152,27 @@ App::DocumentObjectExecReturn* DrawView::recompute()
         throw;
     }
     m_inRecompute = false;
+    m_dueAbove.clear();
     // an error reported from inside this recompute is its return: one
     // recorded in the document now would be wiped by the success that
     // follows (Document::_recomputeFeature resets it)
     if (ret == App::DocumentObject::StdReturn && !m_heldError.empty()) {
         makingFailed();
         return new App::DocumentObjectExecReturn(m_heldError, this);
+    }
+    // Returned with the making still on a thread, in the document's
+    // recompute: should it fail, that recompute is to end as if this one
+    // had. The document then leaves everything above the view unmade,
+    // touched as it is now; by the time a late failure is known it has made
+    // those and purged them (docs/TechDrawErrors.md 3.5). A view made on
+    // its own -- its page's restore, a refresh -- has no such queue above it
+    if (ret == App::DocumentObject::StdReturn && waitingForResult()
+        && getDocument()->testStatus(App::Document::Recomputing)) {
+        for (auto obj : getInListRecursive()) {
+            if (obj && obj->isTouched()) {
+                m_dueAbove.emplace_back(obj);
+            }
+        }
     }
     return ret;
 }
@@ -184,6 +200,36 @@ void DrawView::reportLateError(const std::string& why)
         }
         return;
     }
+    // A failure known while the document is recomputing -- another
+    // object's turn, which let the thread's end through -- is applied when
+    // it is done: touched now, the view and what is above it would be made
+    // again in that same recompute's second pass, or taken out of its
+    // queue, depending on whose turn the end came in. Applied afterwards it
+    // ends the same however the thread and the recompute ran
+    if (getDocument()->testStatus(App::Document::Recomputing)) {
+        applyWhenRecomputed(App::DocumentObjectT(this), why);
+        return;
+    }
+    applyLateError(why);
+}
+
+void DrawView::applyWhenRecomputed(const App::DocumentObjectT& view, const std::string& why)
+{
+    QTimer::singleShot(20, [view, why]() {
+        auto self = dynamic_cast<DrawView*>(view.getObject());
+        if (!self || !self->isAttachedToDocument()) {
+            return;
+        }
+        if (self->getDocument()->testStatus(App::Document::Recomputing)) {
+            applyWhenRecomputed(view, why);
+            return;
+        }
+        self->applyLateError(why);
+    });
+}
+
+void DrawView::applyLateError(const std::string& why)
+{
     // the document's recompute log, which execute()'s own return fills: the
     // object is in error with this text until its next recompute clears it
     // (Document::_recomputeFeature), and the views are told as after one
@@ -197,6 +243,17 @@ void DrawView::reportLateError(const std::string& why)
         touch();
     }
     makingFailed();
+    // ... and what was due above it when its recompute returned is due
+    // still, as the document leaves it when execute() fails: the
+    // dimensions, the page, the groups -- the same touched set as an inline
+    // making's failure (docs/TechDrawErrors.md 3.5)
+    for (auto& above : m_dueAbove) {
+        auto obj = above.getObject();
+        if (obj && obj->isAttachedToDocument() && !obj->isTouched()) {
+            obj->touch();
+        }
+    }
+    m_dueAbove.clear();
     getDocument()->signalRecomputedObject(*this);
     requestPaint();
 }

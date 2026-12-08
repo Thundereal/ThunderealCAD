@@ -28,6 +28,7 @@
 #include <QRectF>
 
 #include <App/DocumentObject.h>
+#include <App/DocumentObserver.h>
 #include <App/FeaturePython.h>
 #include <App/PropertyLinks.h>
 #include <App/PropertyUnits.h>
@@ -143,6 +144,8 @@ public:
     /// The warnings since the last recompute, one per line
     const std::string& getLateWarnings() const { return m_lateWarnings; }
     App::DocumentObjectExecReturn* recompute() override;
+    /// Whether work started by the last making is still running on a thread
+    virtual bool waitingForResult() const { return false; }
     //@}
 
     /** Whether a view makes what it would make on worker threads -- its
@@ -167,6 +170,11 @@ protected:
     int prefScaleType();
     double prefScale();
 
+    /// The making started by the last recompute ended without an error:
+    /// what was due above the view then is no longer this view's to answer
+    /// for (docs/TechDrawErrors.md 3.5)
+    void makingSucceeded() { m_dueAbove.clear(); }
+
 private:
     static const char* ScaleTypeEnums[];
     static App::PropertyFloatConstraint::Constraints scaleRange;
@@ -177,6 +185,15 @@ private:
     /// as its error when the recompute ends
     std::string m_heldError;
     bool m_inRecompute = false;
+    /// What depends on this view and was touched when its recompute
+    /// returned with the making still on a thread. A failed recompute
+    /// leaves exactly these touched: the document takes everything above a
+    /// failed object out of its queue, unmade (docs/TechDrawErrors.md 3.5)
+    std::vector<App::DocumentObjectT> m_dueAbove;
+    /// reportLateError() outside a recompute: the view in error, as a failed
+    /// recompute would have left it and what is above it
+    void applyLateError(const std::string& why);
+    static void applyWhenRecomputed(const App::DocumentObjectT& view, const std::string& why);
 };
 
 using DrawViewPython = App::FeaturePythonT<DrawView>;

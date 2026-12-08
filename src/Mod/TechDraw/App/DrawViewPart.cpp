@@ -694,6 +694,8 @@ bool DrawViewPart::canReuseStoredGeometry() const
 void DrawViewPart::abortMaking()
 {
     abortMakeGeometry();
+    // another making, or none: not this one's to answer for
+    makingSucceeded();
 }
 
 bool DrawViewPart::resultInProperties() const
@@ -835,6 +837,8 @@ void DrawViewPart::postHlrTasks()
     }
     // Dimensions need to be recomputed now if face finding is not going to take place.
     if (!handleFaces() || CoarseView.getValue()) {
+        // the making is done
+        makingSucceeded();
         std::vector<TechDraw::DrawViewDimension*> dims = getDimensions();
         for (auto& d : dims) {
             Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, d);
@@ -916,6 +920,9 @@ void DrawViewPart::checkHatchFaces(App::DocumentObject* hatch,
 // Run any tasks that need to be done after faces are available
 void DrawViewPart::postFaceExtractionTasks()
 {
+    // the making is done: its faces are found
+    makingSucceeded();
+
     // Some centerlines depend on faces so we could not add CL geometry before now
     addCenterLinesToGeom();
 

@@ -991,6 +991,12 @@ fc_add_gui_test(GuiTdRecomputeByWorker_tests_run
 fc_add_gui_test(GuiTdFailedViewEndsFailed_tests_run
                 td-failed-view-ends-failed.py
                 --timeout 300)
+# ... and what is above the view ends as an inline failure leaves it: the
+# same touched set, however the thread and the recompute ran
+# (docs/TechDrawErrors.md 3.5, "What is above the view").
+fc_add_gui_test(GuiTdLateFailureEndsAsInline_tests_run
+                td-late-failure-ends-as-inline.py
+                --timeout 600)
 
 # A line format on a projected edge follows the edge, found again by its
 # geometry; one whose edge is gone is inactive and said, never applied to

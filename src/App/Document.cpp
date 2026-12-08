@@ -19269,6 +19269,23 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
 
     FC_TIME_INIT(t);
 
+    // Said last, after the status locker and the held commit below are
+    // undone: the Recomputing bit off, the commit made (docs/WorkerProcess.md
+    // sec 103)
+    struct EndSaid
+    {
+        Document* doc;
+        ~EndSaid()
+        {
+            try {
+                doc->signalRecomputeEnded(*doc);
+            }
+            catch (...) {
+                // a slot's throw must not leave a destructor, least of all
+                // one run while a recompute's own throw unwinds
+            }
+        }
+    } endSaid {this};
     // A commit asked while it runs is made as it ends, once Recomputing is
     // off again: declared before the status locker, so undone after it
     struct CommitHeld

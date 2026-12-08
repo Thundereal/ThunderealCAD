@@ -79,6 +79,7 @@
 #include "ViewProvider.h"
 #include "ViewVisibility.h"
 #include "LiveViewInteraction.h"
+#include "RefreshState.h"
 #include "WaitCursor.h"
 #include "WidgetFactory.h"
 #include "Workbench.h"
@@ -1393,6 +1394,9 @@ static PyObject* sSetLiveImport(PyObject * /*self*/, PyObject *args)
         liveImportCursor.reset();
         appDoc->setStatus(App::Document::LiveImport, false);
     }
+    // The Refresh button grey while an import writes into the document
+    // (docs/WorkerProcess.md sec 103)
+    Gui::syncRefresh();
 
     Py_Return;
 }

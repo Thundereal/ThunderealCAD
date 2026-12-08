@@ -6456,3 +6456,81 @@ inside the making and left 95 and 128 such report lines, the threaded
 remake after it 4 and 5 (the abandoned paints' endPaint); with the change
 about 657 paints inside the making and no line in either route, the same
 edges (1279, 1301, 124) inline and threaded.
+
+## 103. The Refresh button is grey when it cannot recompute (2026-12-09)
+
+Std_Refresh was refused while its document was still loading -- by name,
+in `Command::invoke`, on the App active document's `LiveImport` -- yet its
+button stayed lit: `isActive()` asked only "an active document, something
+in it touched". A press right after an open, or one a script made 0.2 s
+after `openDocument` (GuiTdPositionalNamesRenumbering, 2 runs of 4), did
+nothing but say "still loading". And the button's state followed only the
+main window's 150 ms timer, which runs when something asks for it and
+skips its pass while a document restores: grey after the load ended until
+something unrelated asked, lit for a moment after a load began.
+
+Now one question decides both, `Gui::refreshBlock(doc)`
+(`Gui/RefreshState.{h,cpp}`), of the document the command recomputes --
+the Gui active one's, as `activated()` and `isActive()` always took; the
+name-list gate read the App active document, which can be another (below).
+`isActive()` is `refreshAble()`: nothing blocks and `mustExecute()`.
+`Command::invoke` asks the command's new `refusedNow()`, which for
+Std_Refresh is the same `refreshBlock()`, so the button is grey exactly
+when a press would be refused; the status bar line and the report view's
+"Std_Refresh was not run: ..." stay, the backstop for `runCommand()`.
+Std_Refresh is out of the name list; the other commands there are not
+changed. What blocks it:
+
+- no active document;
+- loading: `Restoring`, `LiveImport` for a load (`LiveLoad`), the
+  view-provider drain -- the claim of `Application::refreshLiveLoad`,
+  which covers the visual drain too;
+- importing: `LiveImport` set by `Gui.setLiveImport`;
+- recomputing: the `Recomputing` bit, a recompute here that pumps events
+  (a second is "Recursive calling of recompute" and does nothing);
+- an undo, a redo or a replay running (`isPerformingTransaction()`):
+  `Document::recompute()` returns at once;
+- a partial document (`PartialDoc`): recompute asks for a reload;
+- a pinned version (`FrozenVersion`): kept as it was saved.
+
+Not a block: nothing touched (grey, a press silent, as before), and a
+recompute running in a worker -- a press here waits for it and takes its
+result (sec 19), so it can recompute.
+
+The state follows the transitions, not the timer: `Gui::syncRefresh()`
+tests the action again at once, on the GUI thread, on each of them --
+`refreshLiveLoad()` (every start and end of a load, the drains' too, and
+`setBuildingVisuals()` through it); `Gui.setLiveImport` on and off;
+`signalBeforeRecomputeDocument`; the new `App::Document::
+signalRecomputeEnded`, said on every way out of `recompute()` after the
+`Recomputing` bit is off and a held commit made (`signalRecomputed` still
+finds the bit set); `signalUndo`, `signalRedo`, `signalAbortTransaction`,
+asked again from the event loop when still inside an applying transaction;
+a Gui active document set, by `setActiveDocument()` (a view activated,
+which says no `signalActiveDocument`) and by `signalActiveDocument`; a
+document deleted; an object changed or touched (lit when grey only for
+want of a touch and that object must be recomputed -- asked of the object,
+not of the document; grey when lit and a block is now seen, the first
+change of an undo; an object of another document too, where the active
+one links there by `PropertyXLink`, since its recompute reaches it) and
+untouched outside a recompute. Signals of another
+document than the active one are left. Menu, toolbar and shortcut are the
+one action, so all three follow it.
+
+A worker process emits `signalRecomputeEnded` as any recompute does and
+nothing there listens: `watchRefresh()` is connected only where the GUI
+is up (`Gui::Application`, `GUIenabled`).
+
+The App and Gui active documents are kept in step both ways: every App
+document has a Gui one (`slotNewDocument`), `App.setActiveDocument()`
+moves the Gui one (`slotActiveDocument`), and a view activated moves the
+App one (`setActiveDocument()` runs `App.setActiveDocument`). They differ
+only inside that function, between the two assignments, and where its
+`App.setActiveDocument` call fails (a warning, the App one left). No case
+a user reaches by clicking was found. Where they would differ, the gate
+judged Std_Refresh by the App one's load while the command recomputed the
+Gui one -- a ready document's press refused because another was loading,
+or a loading one's let through to be stopped by `UserEditGuard`; now both
+are of the Gui active document.
+
+Tests: GuiRefreshGreyWhenBlocked (`tests/gui/refresh-grey-when-blocked.py`).

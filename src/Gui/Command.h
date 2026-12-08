@@ -349,6 +349,14 @@ public:
     friend class CommandManager;
     /// Override this method if your Cmd is not always active
     virtual bool isActive();
+    /** Whether the command refuses to run now, and why: `said` for the
+     * status bar, `why` for the report view. Asked by invoke() before the
+     * command runs. A command whose isActive() asks the same question is
+     * grey exactly when it would refuse, and this is left as the backstop
+     * for a script's runCommand() (Std_Refresh, docs/WorkerProcess.md
+     * sec 103). None by default.
+     */
+    virtual bool refusedNow(QString& said, std::string& why);
     /// Get somtile called to check the state of the command
     void testActive();
     /// Enables or disables the command

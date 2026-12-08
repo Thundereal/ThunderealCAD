@@ -2731,6 +2731,10 @@ fc_add_gui_test(GuiHoldPerDocument_tests_run hold-per-document.py
 # a ray on a mirror too.
 fc_add_gui_test(GuiAddonGuiByWorker_tests_run addon-gui-by-worker.py
                 --timeout 300)
+# The Refresh button grey exactly when Std_Refresh cannot recompute, kept in
+# step with each change of that (docs/WorkerProcess.md sec 103)
+fc_add_gui_test(GuiRefreshGreyWhenBlocked_tests_run refresh-grey-when-blocked.py
+                --timeout 400)
 # Its OpticsWorkbench part runs where a box has the addon: FC_TEST_OPTICS_MOD
 # names a Mod folder holding it as a real folder (a symlink inside it is
 # refused by the Proxy rule, Base::Type::moduleAllowed), made as

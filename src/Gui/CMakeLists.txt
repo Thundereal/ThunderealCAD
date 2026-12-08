@@ -1535,6 +1535,7 @@ SET(FreeCADGui_CPP_SRCS
     Application.cpp
     ApplicationPy.cpp
     WorkerRecomputeGui.cpp
+    RefreshState.cpp
     WorkerExportGui.cpp
     AutoSaver.cpp
     BitmapFactory.cpp
@@ -1582,6 +1583,7 @@ SET(FreeCADGui_CPP_SRCS
 SET(FreeCADGui_SRCS
     Application.h
     WorkerRecomputeGui.h
+    RefreshState.h
     WorkerExportGui.h
     AutoSaver.h
     BitmapFactory.h

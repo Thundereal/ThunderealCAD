@@ -523,9 +523,11 @@ void Command::invoke(int i, TriggerSource trigger)
         // Saving is deliberately absent: Gui::Document::Save() flushes the
         // deferred restore first, so it is already safe once the objects are
         // in -- and while they are not, the Restoring test below catches it.
+        // Std_Refresh is not among them: it asks refusedNow() below, the
+        // question its button's state asks (docs/WorkerProcess.md sec 103)
         static const std::set<std::string> refusedWhileFilling = {
             "Std_Undo", "Std_Redo",
-            "Std_Refresh", "Std_Revert", "Std_Quit",
+            "Std_Revert", "Std_Quit",
             "Std_MergeProjects", "Std_Import", "Std_ProjectUtil",
         };
         const std::string name = sName ? sName : "";
@@ -562,6 +564,18 @@ void Command::invoke(int i, TriggerSource trigger)
         }
         // Anything else is allowed to run. If it changes this document, the
         // guard below throws and _invoke() reports it.
+    }
+    {
+        QString said;
+        std::string why;
+        if (refusedNow(said, why)) {
+            if (!said.isEmpty()) {
+                getMainWindow()->showMessage(said, 3000);
+            }
+            Base::Console().warning("%s was not run: %s.\n", sName ? sName : "The command",
+                                    why.c_str());
+            return;
+        }
     }
 
     _invoke(i, bCanLog && !_busy);
@@ -709,6 +723,11 @@ void Command::_invoke(int id, bool disablelog)
         Base::Console().Error("Gui::Command::activated(%d): Unknown C++ exception thrown\n", id);
     }
 #endif
+}
+
+bool Command::refusedNow(QString& /*said*/, std::string& /*why*/)
+{
+    return false;
 }
 
 void Command::testActive()

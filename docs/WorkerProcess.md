@@ -6441,9 +6441,18 @@ Tests. `tests/src/Base/ParameterWorkerScope.cpp` (4, through
 `ParameterWorkerScope::seen()`): a read while paused is charged to no
 scope; a pause inside nested scopes gives back the inner one; a throw
 inside the pause gives back the scope; a pause with no scope leaves none.
-`td-inline-making-pumps-no-scope.py` (GUI, 5 claims): a plate with a
-hundred holes, a view and a section on a page shown, a timer asking every
-window to repaint every 20 ms; the drawing remade inline, then threaded.
-On main the inline remake left 28 such report lines and the threaded one
-after it 2 (the abandoned paints' endPaint, x19); with the change none in
-either, both views made, the same edges (330, 4) inline and threaded.
+`td-inline-making-pumps-no-scope.py` (GUI, 6 claims): a plate with four
+hundred holes, two views and a section on a page shown, a timer asking
+every window to repaint every 20 ms; the drawing remade inline, then
+threaded. Its first claim is its precondition: paints ran while a view
+was in its recompute -- counted by an application event filter -- so the
+progress bar did pump; on a box where the making ends before the first
+pump (the macOS leg's first version of the test passed on main there)
+it fails as "nothing proven". The test reads no parameter itself: a read
+refused in a Python slot unwinds a C++ exception through the interpreter
+(`ParameterGrpPy` does not convert it) and crashed main instead of
+failing it. On main (dell) the inline remake ran 519 and 693 paints
+inside the making and left 95 and 128 such report lines, the threaded
+remake after it 4 and 5 (the abandoned paints' endPaint); with the change
+about 657 paints inside the making and no line in either route, the same
+edges (1279, 1301, 124) inline and threaded.

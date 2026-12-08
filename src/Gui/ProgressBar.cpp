@@ -61,8 +61,11 @@ void pumpEvents()
     QElapsedTimer timer;
     timer.start();
     // From inside a slice of work that takes turns with the event loop,
-    // this is the event loop's turn and not the slice's (TurnBudget.h)
+    // this is the event loop's turn and not the slice's (TurnBudget.h); and
+    // what the loop runs reads parameters as the GUI thread, not as the
+    // worker scope of an inline making around it (ParameterWorkerScope)
     Gui::TurnPace::Yielded yielded;
+    ParameterWorkerScope::Paused paused;
     qApp->processEvents();
     auto& stats = Gui::RenderTiming::loadPumps();
     stats.pumpSec += double(timer.nsecsElapsed()) / 1e9;
@@ -361,6 +364,7 @@ void SequencerBar::checkAbort()
             return;
         d->checkAbortTime.restart();
         Gui::TurnPace::Yielded yielded;
+        ParameterWorkerScope::Paused paused;
         qApp->processEvents();
         return;
     }

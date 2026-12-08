@@ -1729,6 +1729,17 @@ ParameterWorkerScope::~ParameterWorkerScope()
     workerScope = previous;
 }
 
+ParameterWorkerScope::Paused::Paused()
+    : previous(workerScope)
+{
+    workerScope = nullptr;
+}
+
+ParameterWorkerScope::Paused::~Paused()
+{
+    workerScope = previous;
+}
+
 std::vector<std::string> ParameterWorkerScope::seen()
 {
     std::lock_guard<std::mutex> lock(workerSeenMutex);

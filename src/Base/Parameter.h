@@ -550,6 +550,24 @@ public:
     /// Called by ParameterGrp on each access while everSet
     static void check(const ParameterGrp* group, const char* name, bool write);
 
+    /** No scope on this thread while it lives, the one before put back after
+     * -- a throw included. For where a scope's thread runs the event loop: a
+     * making run inline on the GUI thread whose progress bar pumps paints and
+     * timers (Gui::SequencerBar). What the loop runs is not the scope's work,
+     * and its parameter reads are not charged to it.
+     */
+    class BaseExport Paused
+    {
+    public:
+        Paused();
+        ~Paused();
+        Paused(const Paused&) = delete;
+        Paused& operator=(const Paused&) = delete;
+
+    private:
+        const char* previous;
+    };
+
 private:
     const char* previous;
 };

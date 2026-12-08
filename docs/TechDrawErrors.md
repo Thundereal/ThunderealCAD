@@ -224,6 +224,37 @@ the file opened (and with the dimension left untouched: in error, not
 touched), in session with an object of 0, 0.3 and 1 s between the section
 and the page, and with the plane in the box, where nothing ends touched.
 
+**The error box** (the reporter's model on the mini, 2026-12-08: the
+migration prompt's Yes put up "Recompute error" threaded on main, and not
+with the rule above). `Document::recompute` says it failed when its error
+log grew while it ran. On main a late failure that came while the
+recompute still ran -- a long recompute lets the thread's end through --
+grew it, and the document's second pass made the section again, which
+failed again (the report said the section's failure twice); one that came
+after the return grew nothing, and no box came. Held to the recompute's
+end by the rule above, it never came. The box now waits:
+- a view whose making the document's recompute leaves running registers it
+  with the document (`Document::addLateWork`), and ends it
+  (`endLateWork`, `signalLateWorkEnded`) when the late failure is applied,
+  when the making ends well or is aborted; a view removed from the
+  document ends its own;
+- the prompt's Yes, after its recompute, waits for exactly the makings
+  registered then -- the window free -- and puts up one box if the
+  recompute failed or an error was logged since it began
+  (`getRecomputeLogAdded`). A document closed is no longer waited for;
+  after 120 s the wait ends and says so in the report view.
+Std_Recompute puts up no box, inline or threaded, and still does not. A
+recompute handed to a worker (`recomputeByWorkers`) decides its own box
+when it is put in.
+
+Test: `tests/gui/td-late-failure-one-error-box.py`
+(GuiTdLateFailureOneErrorBox) -- the file opened, the prompt answered Yes:
+with an object of 0, 0.3 and 1 s between the section and the page, one box
+inline and threaded, three runs of three, the same objects in error when
+it came and at the end; the plane in the box, no box; with another object
+failing in the recompute, the section deleted while it is made, the box
+within 3 s.
+
 ### For the reporter
 
 a. How far: all of 3.1-3.3, or 3.1 and the dimensions first? Proposed:

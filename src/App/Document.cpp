@@ -19787,6 +19787,30 @@ void Document::setErrorDescription(App::DocumentObject *Obj, const char *msg)
         d->addRecomputeLog(msg, Obj);
 }
 
+void Document::addLateWork(App::DocumentObject* obj)
+{
+    if (obj && obj->getDocument() == this) {
+        d->lateWork.insert(obj);
+    }
+}
+
+void Document::endLateWork(App::DocumentObject* obj)
+{
+    if (obj && d->lateWork.erase(obj)) {
+        signalLateWorkEnded(*this, *obj);
+    }
+}
+
+std::vector<App::DocumentObject*> Document::getLateWork() const
+{
+    return {d->lateWork.begin(), d->lateWork.end()};
+}
+
+unsigned long Document::getRecomputeLogAdded() const
+{
+    return d->recomputeLogAdded;
+}
+
 void Document::setErrorDescription(App::Property *Prop, const char *msg)
 {
     if (msg && msg[0] && Prop) {
@@ -20469,6 +20493,7 @@ void Document::removeObject(const char* sName)
         pos->second->unsetupObject();
     }
 
+    endLateWork(pos->second);
     signalDeletedObject(*(pos->second));
 
     // do no transactions if we do a rollback!
@@ -20579,6 +20604,7 @@ void Document::_removeObject(DocumentObject* pcObject)
     if (!d->undoing && !d->rollback) {
         pcObject->unsetupObject();
     }
+    endLateWork(pcObject);
     signalDeletedObject(*pcObject);
     // TODO Check me if it's needed (2015-09-01, Fat-Zer)
 

@@ -23,6 +23,9 @@
 #include "PreCompiled.h"
 
 #ifndef _PreComp_
+# include <map>
+# include <memory>
+# include <set>
 # include <sstream>
 # include <boost/interprocess/sync/file_lock.hpp>
 # include <Inventor/errors/SoDebugError.h>
@@ -558,6 +561,140 @@ void sayOnceSettled(const QString& text, int tries = 0)
         }
     });
 }
+
+// The migration prompt's recompute says its failures in one box. A TechDraw
+// view whose making it left running on a thread fails after the recompute
+// returned (docs/TechDrawErrors.md 3.5), so the box is decided once those
+// makings are in -- ended by their failure, their success, an abort, or the
+// view or document going -- and from the recompute's own hasError or an
+// error logged since it began: inline and threaded, the same one box
+class RecomputeErrorBox
+{
+public:
+    static void after(const std::vector<App::Document*>& docs,
+                      const std::map<App::Document*, unsigned long>& logBefore,
+                      bool hasError)
+    {
+        auto wait = std::make_shared<RecomputeErrorBox>();
+        wait->hasError = hasError;
+        for (auto doc : docs) {
+            auto it = logBefore.find(doc);
+            wait->logBefore[doc] = it == logBefore.end() ? doc->getRecomputeLogAdded()
+                                                        : it->second;
+            for (auto obj : doc->getLateWork()) {
+                wait->pending[doc].insert(obj);
+            }
+            if (wait->pending[doc].empty()) {
+                wait->pending.erase(doc);
+            }
+        }
+        if (wait->pending.empty()) {
+            wait->decide(false);
+            return;
+        }
+        std::weak_ptr<RecomputeErrorBox> weak = wait;
+        for (auto& [doc, objs] : wait->pending) {
+            wait->conns.emplace_back(doc->signalLateWorkEnded.connect(
+                [weak](const App::Document& d, const App::DocumentObject& obj) {
+                    if (auto w = weak.lock()) {
+                        auto it = w->pending.find(const_cast<App::Document*>(&d));
+                        if (it != w->pending.end()) {
+                            it->second.erase(const_cast<App::DocumentObject*>(&obj));
+                            if (it->second.empty()) {
+                                w->pending.erase(it);
+                            }
+                        }
+                        w->decideSoon(false);
+                    }
+                }));
+        }
+        wait->conns.emplace_back(App::GetApplication().signalDeleteDocument.connect(
+            [weak](const App::Document& d) {
+                if (auto w = weak.lock()) {
+                    w->pending.erase(const_cast<App::Document*>(&d));
+                    w->logBefore.erase(const_cast<App::Document*>(&d));
+                    w->decideSoon(false);
+                }
+            }));
+        // a making that never says it ended does not keep the box forever
+        QTimer::singleShot(capSeconds * 1000, [weak]() {
+            if (auto w = weak.lock()) {
+                w->decide(true);
+            }
+        });
+        waiting().insert(wait);
+    }
+
+private:
+    static constexpr int capSeconds = 120;
+
+    static std::set<std::shared_ptr<RecomputeErrorBox>>& waiting()
+    {
+        static std::set<std::shared_ptr<RecomputeErrorBox>> set;
+        return set;
+    }
+
+    // out of the signal that ended the making: the box is modal
+    void decideSoon(bool capped)
+    {
+        if (!pending.empty() || done) {
+            return;
+        }
+        std::weak_ptr<RecomputeErrorBox> weak = selfIn();
+        QTimer::singleShot(0, [weak, capped]() {
+            if (auto w = weak.lock()) {
+                w->decide(capped);
+            }
+        });
+    }
+
+    std::shared_ptr<RecomputeErrorBox> selfIn() const
+    {
+        for (auto& w : waiting()) {
+            if (w.get() == this) {
+                return w;
+            }
+        }
+        return {};
+    }
+
+    void decide(bool capped)
+    {
+        if (done) {
+            return;
+        }
+        done = true;
+        if (capped && !pending.empty()) {
+            std::size_t count = 0;
+            for (auto& entry : pending) {
+                count += entry.second.size();
+            }
+            Base::Console().Warning(
+                "Recompute: %d making(s) it left running had not ended after %d s;"
+                " the error box says only what had failed by then\n",
+                static_cast<int>(count), capSeconds);
+        }
+        bool failed = hasError;
+        for (auto& [doc, before] : logBefore) {
+            failed = failed || doc->getRecomputeLogAdded() != before;
+        }
+        conns.clear();
+        pending.clear();
+        auto keep = selfIn();
+        waiting().erase(keep);
+        if (failed) {
+            QMessageBox::critical(getMainWindow(), QObject::tr("Recompute error"),
+                    QObject::tr("Failed to recompute some document(s).\n"
+                                "Please check report view for more details."));
+        }
+    }
+
+    bool hasError = false;
+    bool done = false;
+    std::map<App::Document*, unsigned long> logBefore;
+    std::map<App::Document*, std::set<App::DocumentObject*>> pending;
+    std::vector<fastsignals::scoped_connection> conns;
+};
 }  // namespace
 
 Application::Application(bool GUIenabled)
@@ -748,7 +885,9 @@ Application::Application(bool GUIenabled)
             if (dependent.size() == 1 && recomputeByWorkers(*dependent.front(), false, true))
                 return;
             bool hasError = false;
+            std::map<App::Document*, unsigned long> logBefore;
             for(auto doc : dependent) {
+                logBefore[doc] = doc->getRecomputeLogAdded();
                 try {
                     doc->recompute({},false,&hasError);
                 } catch (Base::Exception &e) {
@@ -756,10 +895,8 @@ Application::Application(bool GUIenabled)
                     hasError = true;
                 }
             }
-            if(hasError)
-                QMessageBox::critical(getMainWindow(), QObject::tr("Recompute error"),
-                        QObject::tr("Failed to recompute some document(s).\n"
-                                    "Please check report view for more details."));
+            // ... once the makings it left running are in
+            RecomputeErrorBox::after(dependent, logBefore, hasError);
         });
 
         // install the last active language

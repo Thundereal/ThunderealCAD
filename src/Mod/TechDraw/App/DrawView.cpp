@@ -173,8 +173,18 @@ App::DocumentObjectExecReturn* DrawView::recompute()
                 m_dueAbove.emplace_back(obj);
             }
         }
+        // ... and whoever reports that recompute's end waits for it
+        getDocument()->addLateWork(this);
     }
     return ret;
+}
+
+void DrawView::makingSucceeded()
+{
+    m_dueAbove.clear();
+    if (isAttachedToDocument()) {
+        getDocument()->endLateWork(this);
+    }
 }
 
 bool DrawView::makesInline()
@@ -255,6 +265,8 @@ void DrawView::applyLateError(const std::string& why)
     }
     m_dueAbove.clear();
     getDocument()->signalRecomputedObject(*this);
+    // the recompute that left the making running has its failure now
+    getDocument()->endLateWork(this);
     requestPaint();
 }
 

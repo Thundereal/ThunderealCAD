@@ -112,6 +112,9 @@ public:
     void redrawCommand();
 
     bool canUpdate() const;
+    /// In a worker process: what onDocumentRestored() would make, noted on
+    /// the views for the job that reads them (docs/WorkerProcess.md sec 97)
+    void deferRestoreMakings();
 
     bool hasObject(App::DocumentObject* obj);
 

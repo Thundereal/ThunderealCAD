@@ -413,6 +413,10 @@ public:
     static bool registerKind(const std::string& kind, Handler handler);
     /// The worker's loop (freecad.worker.serve()): returns its exit code
     static int serve();
+    /// Whether this process is a worker: serve() has been entered. What a
+    /// restore makes only for the user to see -- a drawing's views -- a
+    /// worker leaves to the job that needs it (docs/WorkerProcess.md sec 97)
+    static bool serving();
 
     /// FreeCAD.workerPool(doc): a handle on the pool of `doc`, new reference
     static ::_object* pyObject(Document& doc);

@@ -89,6 +89,11 @@ public:
             bool builtin = true;
         };
         std::vector<Faked> faked;
+        /// Of the last one returned: what the worker's restore left unmade
+        /// -- a drawing's views, made for nobody to see (sec 97) -- and of
+        /// them, what the job read and so made first
+        long unmade = 0;
+        long madeFirst = 0;
         bool byId = false;     ///< its strings taken in under their ids
         std::string byContentWhy;  ///< why not, when they were read by content
         double workerSeconds = 0;  ///< the worker's recompute
@@ -220,6 +225,16 @@ public:
 
     /// Started, made, put in, dropped
     static fastsignals::signal<void(const Document&)> signalChanged;
+    /// In a worker, a recompute job's document with what the job asked to be
+    /// recomputed marked, before its recompute of `objs` (empty: all that is
+    /// marked) and before the job's recording starts: what the restore left
+    /// unmade that the recompute reads is made here, as the restore would
+    /// have made it, no part of the job's result (sec 97)
+    static fastsignals::signal<void(Document&, const std::vector<DocumentObject*>& objs)>
+        signalBeforeJob;
+    /// Said by a slot of signalBeforeJob: `unmade` objects the restore left,
+    /// `made` of them made for this job (Info::unmade, Info::madeFirst)
+    static void noteUnmade(long unmade, long made);
 };
 
 }  // namespace App

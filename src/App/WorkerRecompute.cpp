@@ -636,6 +636,10 @@ std::function<std::string()>& viewState()
 /// How a job taken back for a fake says so, and that the code is the
 /// install's (docs/WorkerProcess.md sec 72, 73)
 constexpr const char* FakedPrefix = "a stand-in was used: ";
+
+/// noteUnmade() of the job in hand (sec 97)
+long beforeJobUnmade = 0;
+long beforeJobMade = 0;
 constexpr const char* BuiltInSuffix = " [built-in]";
 
 /// Whose code an object's recompute is: its Python class, and whether it is
@@ -754,6 +758,11 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
             }
         }
     }
+    // What the restore left unmade that the job reads (sec 97): made where
+    // the restore would have made it -- before the job's recording, so its
+    // executions are no part of the job's result
+    beforeJobUnmade = beforeJobMade = 0;
+    WorkerRecompute::signalBeforeJob(*doc, objs);
     RecomputeHook::Minting minting;
     const double began = now();
     Recorder recorder(*doc, request.at);
@@ -1068,6 +1077,8 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
                          {"byId", byId},
                          {"numbers", numbers},
                          {"faked", faked},
+                         {"unmade", beforeJobUnmade},
+                         {"madeFirst", beforeJobMade},
                          {"views", views}}
                        .dump();
     return reply;
@@ -1080,6 +1091,12 @@ const bool registered = WorkerPool::registerKind(RecomputeKind, makeRecompute);
 bool WorkerRecompute::sent(const std::string& obj, const std::string& prop)
 {
     return sentWrites().count({obj, prop}) > 0;
+}
+
+void WorkerRecompute::noteUnmade(long unmade, long made)
+{
+    beforeJobUnmade += unmade;
+    beforeJobMade += made;
 }
 
 void WorkerRecompute::noteFaked(const std::string& what)
@@ -2454,6 +2471,8 @@ void done(const std::string& name, WorkerPool::JobId id, WorkerPool::Result& r)
                 // got (sec 72): said once a session for each class of a
                 // document, where the user reads it
                 if (output.is_object()) {
+                    s->info.unmade = output.value("unmade", 0L);
+                    s->info.madeFirst = output.value("madeFirst", 0L);
                     static std::set<std::string> told;
                     for (auto& f : output.value("faked", json::array())) {
                         if (!f.is_object()) {
@@ -2753,6 +2772,8 @@ State& stateFor(Document& doc)
 }  // namespace
 
 fastsignals::signal<void(const Document&)> WorkerRecompute::signalChanged;
+fastsignals::signal<void(Document&, const std::vector<DocumentObject*>&)>
+    WorkerRecompute::signalBeforeJob;
 
 namespace
 {

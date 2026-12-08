@@ -4272,8 +4272,19 @@ std::string unfitFor(Document& doc, const json& proxies)
 
 }  // namespace
 
+namespace
+{
+bool servingNow = false;
+}
+
+bool WorkerPool::serving()
+{
+    return servingNow;
+}
+
 int WorkerPool::serve()
 {
+    servingNow = true;
     ensureCore();
     // A crash says where it was, what was on the stack, to the pool (sec 35)
     WorkerCrash::install();
@@ -5333,6 +5344,8 @@ public:
         dict.setItem("JoinedHere", Py::Long(i.joinedHere));
         dict.setItem("Unused", Py::Long(i.unused));
         dict.setItem("Inner", Py::Long(i.inner));
+        dict.setItem("Unmade", Py::Long(i.unmade));
+        dict.setItem("MadeFirst", Py::Long(i.madeFirst));
         Py::List here;
         for (auto& n : i.executedHereNames) {
             here.append(Py::String(n));

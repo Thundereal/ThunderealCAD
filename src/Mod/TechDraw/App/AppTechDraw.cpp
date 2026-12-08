@@ -23,6 +23,7 @@
 #include <Base/Console.h>
 #include <Base/Interpreter.h>
 #include <Base/PyObjectBase.h>
+#include <App/WorkerRecompute.h>
 
 #include "CenterLine.h"
 #include "CosmeticExtension.h"
@@ -156,6 +157,14 @@ PyMOD_INIT_FUNC(TechDraw)
     TechDraw::DrawTilePython      ::init();
     TechDraw::DrawTileWeldPython  ::init();
     TechDraw::DrawWeldSymbolPython::init();
+
+    // In a worker process the restore left its drawings unmade: a job makes
+    // first the ones it reads (docs/WorkerProcess.md sec 97)
+    static auto beforeJob = App::WorkerRecompute::signalBeforeJob.connect(
+        [](App::Document& doc, const std::vector<App::DocumentObject*>& objs) {
+            TechDraw::DrawView::makeDeferredForJob(doc, objs);
+        });
+    (void)beforeJob;
 
     PyMOD_Return(mod);
 }

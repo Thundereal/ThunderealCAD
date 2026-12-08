@@ -322,7 +322,12 @@ void DrawPage::Restore(Base::XMLReader& reader)
 
 void DrawPage::onDocumentRestored()
 {
-    if (canUpdate()) {
+    if (DrawView::defersRestoreMakings()) {
+        // A worker process: what is made here only to be seen is left to the
+        // job that reads it (docs/WorkerProcess.md sec 97)
+        deferRestoreMakings();
+    }
+    else if (canUpdate()) {
         // A view that brought its projection back from the document draws
         // what it drew when it was written, so there is nothing to rebuild;
         // only the views that stored nothing, or were written out of date,
@@ -367,6 +372,27 @@ void DrawPage::updateAllViews(bool reuseStored)
     }
     //second, do the rest of the views that may depend on a part view
     updateDerivedViews();
+}
+
+//! onDocumentRestored()'s makings, noted on the views instead of made: as
+//! updateAllViews(true) where the page can update, as updateDerivedViews()
+//! where it cannot but stored geometry came back
+void DrawPage::deferRestoreMakings()
+{
+    const bool update = canUpdate();
+    if (!update && !hasStoredGeometry()) {
+        return;
+    }
+    for (auto& v : getAllViews()) {
+        if (auto* part = dynamic_cast<TechDraw::DrawViewPart*>(v)) {
+            if (update && !part->canReuseStoredGeometry()) {
+                part->deferMaking(DrawView::Deferred::Recompute);
+            }
+        }
+        else if (auto* view = dynamic_cast<TechDraw::DrawView*>(v)) {
+            view->deferMaking(DrawView::Deferred::Derived);
+        }
+    }
 }
 
 //! the views that are derived from a part view rather than from the model:

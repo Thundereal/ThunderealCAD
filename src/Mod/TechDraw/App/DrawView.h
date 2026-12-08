@@ -155,6 +155,42 @@ public:
      */
     static bool makesInline();
 
+    /** @name A restore's makings in a worker process (docs/WorkerProcess.md
+     * sec 97). A restore makes the views whose projection did not come back
+     * with the document, and the views derived from them, for the user to
+     * see. In a worker (App::WorkerPool::serving()) nobody sees them: a view
+     * a job recomputes is made by that recompute, and one it does not is not
+     * sent back. So the restore notes what it would have made, and a
+     * recompute job makes it first only where the job reads it
+     * (makeDeferredForJob()).
+     */
+    //@{
+    enum class Deferred
+    {
+        None,
+        Execute,    ///< a projection group item's execute(), as its restore
+        Recompute,  ///< recomputeFeature(), as the page's restore
+        Derived,    ///< a view derived from a part view, as the page's restore
+    };
+    /// Whether a restore here defers its makings: in a worker process, or
+    /// where a test asked for it (TechDraw._deferRestoreMakings())
+    static bool defersRestoreMakings();
+    static void setDefersRestoreMakings(bool on);
+    /// Noted by a restore: what it would have made (the stronger is kept)
+    void deferMaking(Deferred how);
+    Deferred deferredMaking() const { return m_deferred; }
+    /// Makes what deferMaking() noted, as the restore would have; a view the
+    /// job asked to recompute stays marked to be recomputed
+    void makeDeferred();
+    /// Before a worker's recompute of `objs` (empty: all that is marked) in
+    /// `doc`: makes the deferred views that what it recomputes reads -- a
+    /// view it recomputes itself among them, whose making measures its
+    /// renumbering against the table made before -- in dependency order,
+    /// part views before the views derived from them. Returns how many
+    static int makeDeferredForJob(App::Document& doc,
+                                  const std::vector<App::DocumentObject*>& objs);
+    //@}
+
     void translateLabel(std::string context, std::string baseName, std::string uniqueName);
 
 protected:
@@ -177,6 +213,7 @@ private:
     /// as its error when the recompute ends
     std::string m_heldError;
     bool m_inRecompute = false;
+    Deferred m_deferred = Deferred::None;
 };
 
 using DrawViewPython = App::FeaturePythonT<DrawView>;

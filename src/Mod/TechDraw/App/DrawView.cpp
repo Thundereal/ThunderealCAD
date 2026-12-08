@@ -25,7 +25,9 @@
 #include "TechDrawParams.h"
 
 #ifndef _PreComp_
+# include <algorithm>
 # include <cmath>
+# include <set>
 # include <sstream>
 # include <Standard_Failure.hxx>
 # include <Precision.hxx>
@@ -35,6 +37,8 @@
 
 #include <App/Application.h>
 #include <App/Document.h>
+#include <App/WorkerPool.h>
+#include <App/WorkerRecompute.h>
 #include <Base/Reader.h>
 #include <Base/Tools.h>
 #include <Mod/TechDraw/App/DrawViewPy.h>  // generated from DrawViewPy.xml
@@ -159,6 +163,155 @@ App::DocumentObjectExecReturn* DrawView::recompute()
         return new App::DocumentObjectExecReturn(m_heldError, this);
     }
     return ret;
+}
+
+namespace
+{
+bool defersForTests = false;
+}
+
+bool DrawView::defersRestoreMakings()
+{
+    return defersForTests || App::WorkerPool::serving();
+}
+
+void DrawView::setDefersRestoreMakings(bool on)
+{
+    defersForTests = on;
+}
+
+void DrawView::deferMaking(Deferred how)
+{
+    if (static_cast<int>(how) > static_cast<int>(m_deferred)) {
+        m_deferred = how;
+    }
+}
+
+void DrawView::makeDeferred()
+{
+    const Deferred how = m_deferred;
+    m_deferred = Deferred::None;
+    const bool touched = isTouched();
+    const bool marked = mustRecompute();
+    switch (how) {
+        case Deferred::None:
+            return;
+        case Deferred::Execute: {
+            App::DocumentObjectExecReturn* rc = execute();
+            if (rc && rc != App::DocumentObject::StdReturn) {
+                delete rc;
+            }
+            break;
+        }
+        // Out of the restore, a recompute of an object nothing touched is
+        // skipped (DocumentParams OptimizeRecompute): asked for, as the
+        // restore's was by the document restoring
+        case Deferred::Derived:
+            overrideKeepUpdated(true);
+            enforceRecompute();
+            recomputeFeature();
+            break;
+        case Deferred::Recompute:
+            enforceRecompute();
+            recomputeFeature();
+            break;
+    }
+    // Left as the restore leaves it: marked only where it was
+    if (marked && !mustRecompute()) {
+        enforceRecompute();
+    }
+    else if (!marked && !touched) {
+        purgeTouched();
+    }
+}
+
+int DrawView::makeDeferredForJob(App::Document& doc,
+                                 const std::vector<App::DocumentObject*>& objs)
+{
+    std::vector<DrawView*> deferred;
+    for (auto obj : doc.getObjects()) {
+        auto view = dynamic_cast<DrawView*>(obj);
+        if (view && view->deferredMaking() != Deferred::None) {
+            deferred.push_back(view);
+        }
+    }
+    if (deferred.empty()) {
+        return 0;
+    }
+    struct Note
+    {
+        long unmade;
+        long made = 0;
+        ~Note()
+        {
+            App::WorkerRecompute::noteUnmade(unmade, made);
+        }
+    } note {static_cast<long>(deferred.size())};
+    // What the recompute executes: the objects asked for and what they
+    // depend on, or what is marked and what depends on it -- more rather
+    // than less, a view made here costing only what the restore would have
+    std::set<App::DocumentObject*> recomputed;
+    std::vector<App::DocumentObject*> todo;
+    if (!objs.empty()) {
+        todo = objs;
+        while (!todo.empty()) {
+            auto obj = todo.back();
+            todo.pop_back();
+            if (obj && recomputed.insert(obj).second) {
+                for (auto dep : obj->getOutList()) {
+                    todo.push_back(dep);
+                }
+            }
+        }
+    }
+    else {
+        for (auto obj : doc.getObjects()) {
+            if (obj->isTouched() || obj->mustRecompute()) {
+                todo.push_back(obj);
+            }
+        }
+        while (!todo.empty()) {
+            auto obj = todo.back();
+            todo.pop_back();
+            if (obj && recomputed.insert(obj).second) {
+                for (auto user : obj->getInList()) {
+                    todo.push_back(user);
+                }
+            }
+        }
+    }
+    // What it reads: those and everything they depend on
+    std::set<App::DocumentObject*> read;
+    todo.assign(recomputed.begin(), recomputed.end());
+    while (!todo.empty()) {
+        auto obj = todo.back();
+        todo.pop_back();
+        if (obj && read.insert(obj).second) {
+            for (auto dep : obj->getOutList()) {
+                todo.push_back(dep);
+            }
+        }
+    }
+    std::vector<DrawView*> parts;
+    std::vector<DrawView*> derived;
+    for (auto obj : doc.topologicalSort()) {
+        auto view = dynamic_cast<DrawView*>(obj);
+        if (!view || view->deferredMaking() == Deferred::None || !read.count(obj)) {
+            continue;
+        }
+        (view->deferredMaking() == Deferred::Derived ? derived : parts).push_back(view);
+    }
+    // topologicalSort() puts what depends on others first
+    std::reverse(parts.begin(), parts.end());
+    std::reverse(derived.begin(), derived.end());
+    for (auto view : parts) {
+        view->makeDeferred();
+    }
+    for (auto view : derived) {
+        view->makeDeferred();
+    }
+    note.made = static_cast<long>(parts.size() + derived.size());
+    return static_cast<int>(note.made);
 }
 
 bool DrawView::makesInline()

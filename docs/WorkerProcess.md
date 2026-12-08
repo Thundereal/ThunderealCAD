@@ -6161,3 +6161,55 @@ Tests: `TestWorkerPool.TestWorkerRecompute.testAClassThisProcessCannotMakeIsNotH
 (a document saved with a Python object, reopened with its module gone: no
 worker started, the reason names the class and the import's error, asked
 again the same, made here) and `testAClassMadeHereIsHandedOver`.
+
+## 97. A worker's open makes no drawing nobody reads (2026-12-08)
+
+The scanner copy with both addons, workers on: Setup -- the worker
+opening its copy -- was about 7.5 s on dell and 16 on dwin, a quarter to a
+third of it TechDraw making views at restore: `DrawPage::onDocumentRestored`
+(`updateAllViews(true)` where the page follows the model, else
+`updateDerivedViews()`) and `DrawProjGroupItem::onDocumentRestored`
+(`execute()`), for every view whose projection did not come back stored.
+They are made for the user to see. In a worker nobody sees them: a view
+the job recomputes is made by that recompute, and one it does not is not
+sent back.
+
+**The rule.** In a worker process (`App::WorkerPool::serving()`, set by
+`serve()`) the restore notes those makings on the views instead of making
+them (`DrawView::deferMaking`: a projection item's execute, a part view's
+`recomputeFeature()`, a derived view's). Before the job's recording starts
+-- where the restore would have made them -- the worker emits
+`WorkerRecompute::signalBeforeJob(doc, objs)`; TechDraw makes there the
+noted views that the recompute reads -- the objects it executes (`objs`
+and what they depend on, or what is marked and what depends on it) and
+everything those depend on -- in dependency order, part views before the
+views derived from them (`DrawView::makeDeferredForJob`). A view the job
+recomputes is among them on purpose: its making measures its renumbering
+against the table made before it (`getRenumbering()`, docs/TechDrawErrors.md sec 5), and
+that table is the one the restore would have made. A view the job asked
+to recompute stays marked after its early making, and one it did not is
+left unmarked, as the restore leaves it. What no job reads is never made
+in that worker.
+
+Two traps found on the way. Out of the restore, `recomputeFeature()` of an
+object nothing touched is skipped (`OptimizeRecompute`; a restore's is let
+through by the document restoring), so the early making asks for it
+(`enforceRecompute()`) -- without that the view made nothing and its
+recompute measured against no table ("references" where the inline route
+said "table"). And the makings must come before the job's `Recorder`: made
+under it, they were recorded as the job's own executions and the reply
+carried the dimensions as first made, before they followed the
+renumbering -- caught by the pool test below, not by the in-process one.
+
+The reply carries how many views the restore left (`Unmade` in
+`recomputeInfo()`) and how many of them the job made first (`MadeFirst`).
+
+Tests: `TestTechDrawApp` `WorkerRestoreTest` -- the restore made nothing,
+a job reading none of the views makes none (`testARestoreInAWorkerMakesNoView`),
+and the worker route ends as the inline one: the same renumbering verdict
+and `Measured`, the dimensions on the same edges with the same values
+(`testTheWorkerRouteEndsAsTheInlineOne`; `TechDraw._deferRestoreMakings`
+and `_makeDeferredForJob` run the worker's route in one process).
+`WorkerRestoreByWorkerTest` does it by the pool: a model change read by
+the view (Unmade 5, MadeFirst 5, the in-process end) and a change of
+something no view reads (Unmade 5, MadeFirst 0, the drawing as it was).

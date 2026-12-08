@@ -187,6 +187,11 @@ void DrawProjGroupItem::onDocumentRestored()
         // to make (docs/TechDrawStoredGeometry.md)
         return;
     }
+    if (defersRestoreMakings()) {
+        // made by the job that reads it, in a worker (sec 97)
+        deferMaking(Deferred::Execute);
+        return;
+    }
     App::DocumentObjectExecReturn* rc = DrawProjGroupItem::execute();
     if (rc) {
         delete rc;

@@ -39,6 +39,7 @@
 
 #include <App/DocumentObject.h>
 #include <App/DocumentObjectPy.h>
+#include <App/DocumentPy.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
@@ -63,6 +64,7 @@
 #include "DrawProjGroup.h"
 #include "DrawProjGroupItem.h"
 #include "DrawUtil.h"
+#include "DrawView.h"
 #include "DrawViewAnnotation.h"
 #include "DrawViewDimension.h"
 #include "DrawViewPart.h"
@@ -193,6 +195,18 @@ public:
         );
         add_varargs_method("makeCanonicalPoint", &Module::makeCanonicalPoint,
             "makeCanonicalPoint(DrawViewPart, Vector3d) - Returns the unscaled, unrotated version of the input point)"
+        );
+        add_varargs_method("_deferRestoreMakings", &Module::deferRestoreMakings,
+            "_deferRestoreMakings(bool) -- a restore here leaves its views unmade as a worker\n"
+            "process's does (docs/WorkerProcess.md sec 97): for tests"
+        );
+        add_varargs_method("_deferredMakings", &Module::deferredMakings,
+            "[names] = _deferredMakings(doc) -- the views a restore left unmade: for tests"
+        );
+        add_varargs_method("_makeDeferredForJob", &Module::makeDeferredForJob,
+            "int = _makeDeferredForJob(doc[, objs]) -- makes the views left unmade that a\n"
+            "recompute of objs (or of what is marked) reads, as a worker does before its job;\n"
+            "how many: for tests"
         );
         initialize("This is a module for making drawings"); // register with Python
     }
@@ -815,6 +829,55 @@ private:
         }
 
         return Py::None();
+    }
+
+    Py::Object deferRestoreMakings(const Py::Tuple& args)
+    {
+        PyObject* on = nullptr;
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &PyBool_Type, &on)) {
+            throw Py::Exception();
+        }
+        DrawView::setDefersRestoreMakings(on == Py_True);
+        return Py::None();
+    }
+
+    Py::Object deferredMakings(const Py::Tuple& args)
+    {
+        PyObject* pyDoc = nullptr;
+        if (!PyArg_ParseTuple(args.ptr(), "O!", &App::DocumentPy::Type, &pyDoc)) {
+            throw Py::Exception();
+        }
+        auto doc = static_cast<App::DocumentPy*>(pyDoc)->getDocumentPtr();
+        Py::List names;
+        for (auto obj : doc->getObjects()) {
+            auto view = dynamic_cast<DrawView*>(obj);
+            if (view && view->deferredMaking() != DrawView::Deferred::None) {
+                names.append(Py::String(obj->getNameInDocument()));
+            }
+        }
+        return names;
+    }
+
+    Py::Object makeDeferredForJob(const Py::Tuple& args)
+    {
+        PyObject* pyDoc = nullptr;
+        PyObject* pyObjs = nullptr;
+        if (!PyArg_ParseTuple(args.ptr(), "O!|O", &App::DocumentPy::Type, &pyDoc, &pyObjs)) {
+            throw Py::Exception();
+        }
+        auto doc = static_cast<App::DocumentPy*>(pyDoc)->getDocumentPtr();
+        std::vector<App::DocumentObject*> objs;
+        if (pyObjs && pyObjs != Py_None) {
+            Py::Sequence seq(pyObjs);
+            for (Py::Sequence::iterator it = seq.begin(); it != seq.end(); ++it) {
+                PyObject* item = (*it).ptr();
+                if (!PyObject_TypeCheck(item, &App::DocumentObjectPy::Type)) {
+                    throw Py::TypeError("expected document objects");
+                }
+                objs.push_back(static_cast<App::DocumentObjectPy*>(item)->getDocumentObjectPtr());
+            }
+        }
+        return Py::Long(DrawView::makeDeferredForJob(*doc, objs));
     }
 
     Py::Object findCentroid(const Py::Tuple& args)

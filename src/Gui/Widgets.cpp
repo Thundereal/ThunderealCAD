@@ -40,6 +40,7 @@
 # include <QTextBlock>
 # include <QTimer>
 # include <QToolTip>
+# include <QFontMetrics>
 # include <QToolBar>
 # include <QUrl>
 # include <QScreen>
@@ -1485,6 +1486,42 @@ void TipLabel::resizeEvent(QResizeEvent *e)
         setMask(frameMask.region);
 
     QLabel::resizeEvent(e);
+}
+
+// ----------------------------------------------------------------------
+
+QString Gui::wrapToolTip(const QString &text, bool plain)
+{
+    if (!plain && Qt::mightBeRichText(text))
+        return text;
+    // the widest line, in characters of the tooltip's font
+    constexpr int TipLineChars = 70;
+    const QFontMetrics fm(QToolTip::font());
+    const int limit = TipLineChars * fm.horizontalAdvance(QLatin1Char('x'));
+    QStringList out;
+    for (const QString &line : text.split(QLatin1Char('\n'))) {
+        QString rest = line;
+        while (fm.horizontalAdvance(rest) > limit) {
+            // the most of the line that fits
+            int fits = 1;
+            while (fits < rest.size() && fm.horizontalAdvance(rest.left(fits + 1)) <= limit)
+                ++fits;
+            int cut = rest.lastIndexOf(QLatin1Char(' '), fits);
+            if (cut > 0) {
+                out << rest.left(cut);
+                rest = rest.mid(cut + 1);
+                continue;
+            }
+            cut = std::max(rest.lastIndexOf(QLatin1Char('/'), fits - 1),
+                           rest.lastIndexOf(QLatin1Char('\\'), fits - 1));
+            if (cut <= 0)
+                cut = fits - 1;
+            out << rest.left(cut + 1);
+            rest = rest.mid(cut + 1);
+        }
+        out << rest;
+    }
+    return out.join(QLatin1Char('\n'));
 }
 
 // ----------------------------------------------------------------------

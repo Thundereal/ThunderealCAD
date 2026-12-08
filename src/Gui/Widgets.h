@@ -543,6 +543,22 @@ GuiExport bool setPopupTransientParent(QWidget *popup, QWidget *asking);
 // ----------------------------------------------------------------------
 
 /**
+ * A tooltip's text with no line wider than some 70 characters: the width of
+ * 70 'x' of the tooltip's font, whatever the screen. A longer line is broken
+ * between its words, a word wider than a line after its last '/' or '\\'
+ * that fits (a path), or else where the line is full. The lines the text
+ * came with stay lines; nothing is cut or left out -- only the spaces a line
+ * was broken at. A rich text is returned as it is (a tip lays it out with
+ * word wrap), unless \a plain says it is to be shown as plain text.
+ *
+ * ToolTip does not call it: whoever builds a tip that can be long does --
+ * the tree's tips and the DAG view's state tip, where an object's error came
+ * as one line of some 250 characters (the user, 2026-12-08: "make sure the
+ * line is not too long with wrapping").
+ */
+GuiExport QString wrapToolTip(const QString &text, bool plain = false);
+
+/**
  * Qt's tooltip does not work as expected with some classes, e.g. when showing
  * it in the 3d view it immediately receives a timer event to destroy itself.
  * This class is thought to circumvent this behaviour by filtering the internal

@@ -2344,6 +2344,18 @@ class DocumentGroupCases(unittest.TestCase):
         finally:
             FreeCAD.removeDocumentObserver(writes)
 
+        # Saved and opened again: the map is the file's, as the Visibility
+        # it mirrors -- hidden, then shown
+        path = os.path.join(_tempdir(), "GroupTests.FCStd")
+        for hidden, mirror in ((True, {"Child": ""}), (False, {})):
+            self.Doc.getObject("Child").Visibility = not hidden
+            self.Doc.saveAs(path)
+            FreeCAD.closeDocument(self.Doc.Name)
+            self.Doc = FreeCAD.openDocument(path)
+            self.assertEqual(self.Doc.Name, "GroupTests")
+            self.assertEqual(dict(self.Doc.getObject("Group").HiddenChildren), mirror)
+            self.assertEqual(self.Doc.getObject("Child").Visibility, not hidden)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("GroupTests")

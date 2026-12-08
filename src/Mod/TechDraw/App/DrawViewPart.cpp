@@ -748,6 +748,28 @@ void DrawViewPart::onDocumentRestored()
     DrawView::onDocumentRestored();
 }
 
+//! The making failed. With nothing drawn, a dimension on this view has
+//! nothing to measure and says so itself (DrawViewDimension::execute) --
+//! once it is asked: the document does not recompute what depends on a
+//! failed object, and where the making ended after the view's recompute its
+//! dimensions were done before, against a view still making, which is no
+//! error. So they are asked here, once, as postHlrTasks() asks them when a
+//! making succeeds. A view that keeps what it drew last leaves them as they
+//! are: they still measure that. No loop: a dimension's recompute makes
+//! nothing of its view (docs/TechDrawErrors.md 3.5).
+void DrawViewPart::makingFailed()
+{
+    if (hasGeometry()) {
+        return;
+    }
+    for (auto& d : getDimensions()) {
+        Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(
+            App::ObjectStatus::NoTouch, d);
+        d->enforceRecompute();
+        d->recomputeFeature();
+    }
+}
+
 //! run any tasks that need to been done after geometry is available
 void DrawViewPart::postHlrTasks()
 {

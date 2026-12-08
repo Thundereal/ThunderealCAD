@@ -77,6 +77,7 @@
 #include "NavigationStyle.h"
 #include "Placement.h"
 #include "Tools.h"
+#include "RefreshState.h"
 #include "Transform.h"
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
@@ -1730,7 +1731,29 @@ bool StdCmdDelete::isActive()
 //===========================================================================
 // Std_Refresh
 //===========================================================================
-DEF_STD_CMD_A(StdCmdRefresh)
+// Grey exactly when a press would be refused: isActive() and refusedNow()
+// ask the one Gui::refreshBlock() of the document the command recomputes
+// (docs/WorkerProcess.md sec 103)
+class StdCmdRefresh: public Gui::Command
+{
+public:
+    StdCmdRefresh();
+    const char* className() const override
+    {
+        return "StdCmdRefresh";
+    }
+
+protected:
+    void activated(int iMsg) override;
+    bool isActive() override;
+    bool refusedNow(QString& said, std::string& why) override;
+
+public:
+    StdCmdRefresh(const StdCmdRefresh&) = delete;
+    StdCmdRefresh(StdCmdRefresh&&) = delete;
+    StdCmdRefresh& operator=(const StdCmdRefresh&) = delete;
+    StdCmdRefresh& operator=(StdCmdRefresh&&) = delete;
+};
 
 StdCmdRefresh::StdCmdRefresh()
   : Command("Std_Refresh")
@@ -1785,7 +1808,19 @@ bool StdCmdRefresh::isActive()
         eType &= ~NoTransaction;
     else
         eType |= NoTransaction;
-    return this->getDocument() && this->getDocument()->mustExecute();
+    return Gui::refreshAble(this->getDocument());
+}
+
+bool StdCmdRefresh::refusedNow(QString& said, std::string& why)
+{
+    App::Document* doc = this->getDocument();
+    const Gui::RefreshBlock block = Gui::refreshBlock(doc);
+    if (block == Gui::RefreshBlock::None) {
+        return false;
+    }
+    said = Gui::refreshBlockText(block, doc);
+    why = Gui::refreshBlockReason(block, doc);
+    return true;
 }
 
 //===========================================================================

@@ -334,6 +334,12 @@ public:
     fastsignals::signal<void (const App::Document&, const std::string&)> signalFinishSave;
     fastsignals::signal<void (const App::Document&)> signalBeforeRecompute;
     fastsignals::signal<void (const App::Document&, const std::vector<App::DocumentObject*>&)> signalRecomputed;
+    /// A recompute over, on every way out of recompute() that set the
+    /// Recomputing bit, a throw included, and after the bit is off again
+    /// and a commit it held is made: signalRecomputed still finds the bit
+    /// set. What asks whether a recompute could run now -- the Refresh
+    /// button, docs/WorkerProcess.md sec 103 -- asks again here
+    fastsignals::signal<void (const App::Document&)> signalRecomputeEnded;
     fastsignals::signal<void (const App::DocumentObject&)> signalRecomputedObject;
     //signal a new opened transaction
     fastsignals::signal<void (const App::Document&, std::string)> signalOpenTransaction;

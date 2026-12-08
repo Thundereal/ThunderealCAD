@@ -103,6 +103,7 @@
 
 #include "Application.h"
 #include "WorkerRecomputeGui.h"
+#include "RefreshState.h"
 #include <App/WorkerRecompute.h>
 #include <App/WorkerPool.h>
 #include "WorkerExportGui.h"
@@ -1072,6 +1073,8 @@ Application::Application(bool GUIenabled)
 
     if (GUIenabled) {
         createStandardOperations();
+        // The Refresh button kept in step with what it can do (sec 103)
+        Gui::watchRefresh();
         MacroCommand::load();
     }
 }
@@ -1912,6 +1915,11 @@ void Application::setActiveDocument(Gui::Document* pcDocument)
             return;
     }
     d->activeDocument = pcDocument;
+    // A view of another document activated says no signalActiveDocument
+    // (the App one that follows finds it active already): the Refresh
+    // button is about the active document, set for the new one at once
+    // (docs/WorkerProcess.md sec 103)
+    syncRefresh();
     std::string nameApp, nameGui;
 
     // This adds just a line to the macro file but does not set the active document
@@ -2787,6 +2795,13 @@ void Application::refreshLiveLoad(const App::Document* starting)
     else if (!live.navigable) {
         live.navigable = std::make_unique<LiveViewInteraction>();
     }
+
+    // Every start and end of a load comes through here -- the restore's,
+    // the view-provider drain's, the visual drain's -- and the Refresh
+    // button is grey while one runs: set at once, not on the main window's
+    // timer, which also skips its pass while a document restores
+    // (docs/WorkerProcess.md sec 103)
+    syncRefresh();
 }
 
 bool Application::isLiveLoad(const App::Document* doc) const

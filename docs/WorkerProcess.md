@@ -6259,3 +6259,34 @@ Tests: `TestWorkerPool.TestWorkerRecompute.testAChildThatGivesNoShapeShownInAGro
 job: not dropped) and `testAChildWithAShapeHiddenInAGroupDropsTheJob` (a
 `Part::Box` there: dropped, as before -- as no edit, handed over again, the
 group's mirror being written quietly since sec 94).
+
+## 98. Only a module that is not there is refused before the hand-over (2026-12-08)
+
+Sec 93 refused a recompute for any Python object whose class this process
+could not make, on the ground that the worker's copy fails the same import.
+That holds for a module that is not there at all, and not for an import
+that fails for want of what the process is: a console program driving the
+worker route on the scanner copy, with the user's addons linked in, was
+refused with "scanner#Lens001 (OpticalObject.LensWorker) cannot be made in
+this process, nor in a worker: module 'FreeCADGui' has no attribute
+'addCommand'". OpticalObject calls FreeCADGui at import. A console has no
+GUI; a worker has `freecad.worker_gui`, the stand-in made for this addon
+(sec 72), and makes the class. The GUI was never hit (the import succeeds
+there), but a console or serving process with such an addon was made to
+recompute everything itself.
+
+**Now** the restore keeps the error only where the import raised
+`ModuleNotFoundError` -- the class's module, or one it imports, is not
+there, and a worker with the same modules fails it alike -- and not where
+the missing module is one a worker stands in for (`FreeCADGui` and below
+it). Every other failure is handed over, and the worker answers for itself
+(sec 72: put in, or unfit and made here). The console run above is handed
+over and put in.
+
+Tests: `TestWorkerPool.TestWorkerRecompute` --
+`testAClassThisProcessCannotMakeIsNotHandedOver` (a module not there:
+refused, as before), `testAClassWhoseImportRaisesHereIsHandedOver` (the
+module is there and its import raises), and
+`testAClassMissingOnlyWhatAWorkerStandsInForIsHandedOver` (the import
+misses FreeCADGui alone). The modules of the last two lie under the user's
+Mod folder, so that the module rule lets their import be tried.

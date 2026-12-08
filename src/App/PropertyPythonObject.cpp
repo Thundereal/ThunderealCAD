@@ -449,6 +449,8 @@ void PropertyPythonObject::Restore(Base::XMLReader &reader)
     bool load_json=false;
     bool load_pickle=false;
     bool load_failed=false;
+    // the failure was a module not there at all (sec 98)
+    bool missing=false;
     // a refused Proxy module: no import, and no payload either -- with
     // no object to take it, fromString would make the state itself the
     // value (a plain object's __dict__ as the Proxy)
@@ -541,6 +543,29 @@ void PropertyPythonObject::Restore(Base::XMLReader &reader)
     }
     catch (Py::Exception&) {
         Base::PyGILStateLocker lock;
+        // The class's module, or one it imports, is not there at all: a
+        // worker, with the same modules, fails it the same way -- unless it
+        // is one the worker stands in for (FreeCADGui, freecad.worker_gui).
+        // Any other failure -- the import raising here, as an addon's does
+        // in a console with no GUI -- is the worker's to meet for itself
+        // (docs/WorkerProcess.md sec 98)
+        if (PyErr_ExceptionMatches(PyExc_ModuleNotFoundError)) {
+            PyObject* type = nullptr;
+            PyObject* value = nullptr;
+            PyObject* trace = nullptr;
+            PyErr_Fetch(&type, &value, &trace);
+            PyErr_NormalizeException(&type, &value, &trace);
+            std::string name;
+            if (value) {
+                PyObject* n = PyObject_GetAttrString(value, "name");
+                if (n && PyUnicode_Check(n))
+                    name = PyUnicode_AsUTF8(n);
+                Py_XDECREF(n);
+                PyErr_Clear();
+            }
+            PyErr_Restore(type, value, trace);
+            missing = name != "FreeCADGui" && name.rfind("FreeCADGui.", 0) != 0;
+        }
         Base::PyException e; // extract the Python error text
         e.ReportException();
         this->object = Py::None();
@@ -568,8 +593,9 @@ void PropertyPythonObject::Restore(Base::XMLReader &reader)
             && strcmp(reader.getAttribute("object"), "yes") == 0;
         kept->vobject = reader.hasAttribute("vobject")
             && strcmp(reader.getAttribute("vobject"), "yes") == 0;
-        // Refused by the module rule, nothing was tried: no error
-        if (load_failed) {
+        // Refused by the module rule, nothing was tried: no error. Kept
+        // only where a worker is sure to fail it alike (sec 98)
+        if (load_failed && missing) {
             kept->error = why;
         }
     }

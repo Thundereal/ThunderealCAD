@@ -1012,6 +1012,25 @@ pages). A box has such a model or it does not, and both are a normal state.
   `FC_PRIVATE_MODELS_WRITE_GOLDEN=1` (written into the test's own folder),
   put beside the model where the models are kept, and its sha256 added to
   the manifest: a changed golden record is a commit that says why.
+- **What a golden record says, and what it does not.** It is the state this
+  program brought the document to at the commit that made the record, in a
+  test profile WITHOUT addons -- so with the objects whose class an addon
+  would give left as they were saved, and with the objects that end in
+  error recorded as in error (scanner: 4 of 686). It is an anchor against
+  change, not a statement that the state is right: a test that passes says
+  the program still does what it did, and a known fault of that state stays
+  a fault. For scanner the open one is that the migration's recompute comes
+  to another face partition than the file's on six bodies, not yet
+  explained; when that is settled the record changes with it.
+- **Making a golden record again.** By whoever has the model, on the commit
+  that changes the state: run the test with
+  `FC_PRIVATE_MODELS_WRITE_GOLDEN=1` (twice, and compare the two -- a record
+  that does not repeat is not one), then run it without, against the new
+  record. The record where the models are kept is replaced only on the word
+  of whoever coordinates the boxes, and the one it replaces stays beside it
+  under its sha256 (`<model>.golden.<first 12 of the sha256>.json`), so that
+  a checkout of an older commit can still be given its record. The
+  manifest's new sha256 and the reason go in the same commit.
 - **A result line carries names and numbers only**, and the first 40
   differences; the count is always said.
 

@@ -168,6 +168,8 @@ def run():
         check("worker: the prompt came and the recompute was handed over", asked and handed)
         check("worker: put in, not dropped",
               (info["Applied"], info["Cancelled"], info["Failed"]) == (1, 0, 0), brief(info))
+        check("worker: the touched set is the one in process",
+              got["touched"] == here["touched"], (got["touched"], here["touched"]))
         check("worker: ends as in process, the error box too", got == here, (got, here))
 
         def alone(doc):
@@ -179,6 +181,8 @@ def run():
         check("own output: the job is not dropped for it",
               (info["Started"], info["Applied"], info["Cancelled"], info["Failed"]) == (1, 1, 0, 0),
               brief(info))
+        check("own output: the touched set is the one in process",
+              got["touched"] == here["touched"], (got["touched"], here["touched"]))
         check("own output: ends as in process", got == here, (got, here))
 
         def kept(doc):
@@ -192,6 +196,8 @@ def run():
         check("no edit: dropped once and handed over again",
               (info["Started"], info["Applied"], info["Cancelled"], info["Failed"]) == (2, 1, 1, 0),
               brief(info))
+        check("no edit: the touched set is the one in process",
+              got["touched"] == here["touched"], (got["touched"], here["touched"]))
         check("no edit: ends as in process", got == here, (got, here))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

@@ -6161,3 +6161,42 @@ Tests: `TestWorkerPool.TestWorkerRecompute.testAClassThisProcessCannotMakeIsNotH
 (a document saved with a Python object, reopened with its module gone: no
 worker started, the reason names the class and the import's error, asked
 again the same, made here) and `testAClassMadeHereIsHandedOver`.
+
+## 95. A datum fitted by its view is no change of a worker's job (2026-12-08)
+
+The scanner copy with both addons, workers on, the migration answered Yes:
+the first job was dropped about 2 s after the hand-over -- "scanner:
+DatumPlane.Length written, no edit (effects 31, causes 1)", then
+`DatumPlane.Width` -- and handed over again, a whole Setup (about 7 s on
+dell, 16 on dwin) paid twice. `DatumPlane` is a `PartDesign::Plane` in
+Automatic resize mode: its view fits `Length` and `Width` to the model
+(`ViewProviderDatumPlane::setExtents`, under `WriteCause::ViewFit`).
+
+Those are outputs (`Prop_Output`) of the document object, not view state,
+so the effects table counts the write as an edit (`writeEffectsOf`, pinned
+by `WriteEffects.aViewFittedToTheModelIsNoEdit`: "what the fit writes on an
+object is an edit like any other") -- and that stays. What was wrong is
+what the write was taken to reach: `writeReaches()` gave the plane and
+every object depending on it, so a job recomputing anything attached to it
+was dropped. No shape depends on them: the plane's shape is an infinite
+face placed by `Placement` (`Plane::makeShape`), its execute the
+attacher's, and a sketch on it reads its placement.
+
+**The rule.** An output property written under `WriteCause::ViewFit`
+reaches only what reads it, as a change of what the view shows does
+(sec 17): an object with an expression naming it, a Python feature
+depending on the object (or the object itself, if it is one -- its code may
+read anything), and whatever depends on those. Nothing reads it: the job
+stands, the copy is behind and moves later. A property that is no output
+-- one the object's own execute may read -- reaches as before. The put-in
+writes only what the worker's recompute changed, so the fitted value is the
+one left.
+
+Tests: `TestWorkerPool.TestWorkerRecompute.testAViewFitOfAnOutputNothingReadsKeepsTheJob`
+(an output of an `App::FeatureTest` fitted under the job: not dropped, put
+in, the fitted value kept; fails without the rule, `Cancelled` 1),
+`testAViewFitOfAnOutputAnExpressionReadsDropsTheJob` (an expression names
+it: dropped as no edit, handed over again, the reader's value the fitted
+one) and `testAFitOfAPropertyThatIsNoOutputStillReaches`.
+`FreeCAD._writeFitted(obj, name, value)` writes as a fitting view does,
+for such tests.

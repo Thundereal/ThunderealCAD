@@ -3489,6 +3489,71 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(self.touched(), ["Failing"])
         self.assertIn("Testexception", failing.getStatusString())
 
+    def fittedPlane(self):
+        """Plane (App::FeatureTest) with an output, Fitted -- a datum's display
+        size its view fits to the model -- and OnPlane reading Plane by a
+        link: both to recompute"""
+        plane = self.doc.addObject("App::FeatureTest", "Plane")
+        plane.addProperty("App::PropertyFloat", "Fitted", "Base", "", 8)  # Prop_Output
+        plane.Fitted = 20.0
+        on = self.doc.addObject("App::FeatureTest", "OnPlane")
+        on.Link = plane
+        self.doc.recompute()
+        plane.Integer = 5
+        return plane, on
+
+    def testAViewFitOfAnOutputNothingReadsKeepsTheJob(self):
+        """A datum's view fits its Length to the model while a worker makes
+        the recompute (WriteCause::ViewFit, scanner's DatumPlane): no execute
+        reads an output of its own object, and nothing else reads this one.
+        The job is not dropped, is put in, and the fitted value is the one
+        left (docs/WorkerProcess.md sec 95)"""
+        plane, on = self.fittedPlane()
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        App._writeFitted(plane, "Fitted", 35.0)
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Cancelled"], 0, info)
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Started"], info["Applied"], info["Cancelled"], info["Failed"]),
+                         (1, 1, 0, 0), info)
+        self.assertEqual(plane.Fitted, 35.0)
+        self.assertEqual(self.touched(), [])
+        self.assertTrue(plane.isValid() and on.isValid())
+
+    def testAViewFitOfAnOutputAnExpressionReadsDropsTheJob(self):
+        """The same write, with an expression naming the output: what reads
+        it may change, so the job is dropped -- as no edit, handed over
+        again -- and the end is the fitted value read (sec 95)"""
+        plane, on = self.fittedPlane()
+        reader = self.doc.addObject("App::FeatureTest", "Reader")
+        reader.setExpression("Float", "Plane.Fitted")
+        self.doc.recompute()
+        plane.Integer = 6
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        App._writeFitted(plane, "Fitted", 35.0)
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Cancelled"], 1, info)
+        self.assertIn("by no edit", info["Reason"], info)
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Started"], info["Applied"], info["Failed"]), (2, 1, 0), info)
+        self.assertEqual(plane.Fitted, 35.0)
+        self.assertEqual(reader.Float, 35.0)
+        self.assertEqual(self.touched(), [])
+
+    def testAFitOfAPropertyThatIsNoOutputStillReaches(self):
+        """Under ViewFit, a property that is not an output -- one its own
+        execute may read -- reaches its object and what depends on it, as
+        before: the job is dropped (sec 95)"""
+        plane, on = self.fittedPlane()
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        App._writeFitted(plane, "Integer", 7)
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Cancelled"], 1, info)
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        self.assertEqual(self.touched(), [])
+
     def testAnEditDropsItForTheEditsOwnRecompute(self):
         """An edit under the job drops it, said as an edit's; it is not
         handed over again behind the user's back. The edit's own recompute

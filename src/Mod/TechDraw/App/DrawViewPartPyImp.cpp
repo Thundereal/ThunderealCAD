@@ -858,6 +858,8 @@ PyObject* DrawViewPartPy::formatGeometricEdge(PyObject *args)
         gf->m_format.m_color = color;
         gf->m_format.m_weight = weight;
         gf->m_format.m_visible = visible;
+        // edited: whoever edits it has seen which edge it is on
+        gf->m_placedByNumber = false;
     }
     else {
         TechDraw::LineFormat fmt(style, weight, color, visible);

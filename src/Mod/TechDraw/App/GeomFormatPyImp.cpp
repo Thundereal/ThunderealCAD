@@ -123,6 +123,8 @@ void GeomFormatPy::setGeomIndex(Py::Long arg)
         gf->m_stale = false;
         gf->m_whyInactive.clear();
     }
+    // put on an edge by hand: placed by whoever set it
+    gf->m_placedByNumber = false;
     gf->m_geomIndex = index;
 }
 
@@ -139,6 +141,11 @@ Py::Long GeomFormatPy::getLostIndex(void) const
 Py::Boolean GeomFormatPy::getStale(void) const
 {
     return Py::Boolean(!getGeomFormatPtr()->isActive() && getGeomFormatPtr()->m_stale);
+}
+
+Py::Boolean GeomFormatPy::getPlacedByNumber(void) const
+{
+    return Py::Boolean(getGeomFormatPtr()->m_placedByNumber);
 }
 
 Py::String GeomFormatPy::getWhyInactive(void) const

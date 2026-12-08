@@ -412,6 +412,23 @@ public:
 
     virtual void postHlrTasks();
     void makingFailed() override;
+    //! the view had nothing drawn when its file was opened, and has drawn
+    //! nothing since: what a format kept by number alone is put on at its
+    //! first drawing cannot be checked (CosmeticExtension::syncGeomFormatNames)
+    bool drewNothingSinceOpen() const { return m_emptyAtOpen && !m_drewSinceOpen; }
+    //! a making's end, with edges drawn or none
+    void noteDrawing(bool drew)
+    {
+        if (m_drewSinceOpen) {
+            return;
+        }
+        if (drew) {
+            m_drewSinceOpen = true;
+        }
+        else {
+            m_emptyAtOpen = true;
+        }
+    }
     virtual void postFaceExtractionTasks();
     void checkHatchFaces(App::DocumentObject* hatch, const std::vector<std::string>& subNames);
     bool waitingForFaces() const { return m_waitingForFaces; }
@@ -487,6 +504,11 @@ private:
     //! in onDocumentRestored, because the restore purges the touched flag
     //! before the page that has to make the decision is reached.
     bool m_restoredOutOfDate = false;
+    //! since the file was opened: whether a making drew edges, and whether
+    //! one ended with none before any did. A view made in this session has
+    //! drawn (noteDrawing)
+    bool m_drewSinceOpen = true;
+    bool m_emptyAtOpen = false;
     bool m_geometryFromStore = false;
     /// ProjectedGeometry written by a worker's result being put in
     bool m_resultPutIn = false;

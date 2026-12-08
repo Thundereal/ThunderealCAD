@@ -475,8 +475,16 @@ void CosmeticExtension::syncGeomFormatNames()
     const BaseGeomPtrVector edges = dvp->getEdgeGeometry();
     if (edges.empty()) {
         // nothing drawn: nothing to find anything on, and nothing lost
+        dvp->noteDrawing(false);
         return;
     }
+    // a view that had nothing drawn when its file was opened: its first
+    // drawing is not the one the formats were saved with, and a format kept
+    // by its number alone has nothing to tell its edge by. Placed at its
+    // number all the same -- where the view is put back as it was, they are
+    // right -- and said (docs/TechDrawErrors.md 4, "Placed by number")
+    const bool byNumberOnly = dvp->drewNothingSinceOpen();
+    int placed = 0;
     // an edge of the projection, not a cosmetic edge or a centre line (they
     // keep their format in themselves)
     auto projected = [&edges](int index) {
@@ -551,6 +559,10 @@ void CosmeticExtension::syncGeomFormatNames()
             // nothing says the drawing is not the one it was saved with
             if (projected(current) && (gf->m_geomName.empty() || byName == current)) {
                 taken = current;
+                if (byNumberOnly) {
+                    gf->m_placedByNumber = true;
+                    placed++;
+                }
             }
         }
         else if (has(byName, gf->m_geomSignature)) {
@@ -622,6 +634,14 @@ void CosmeticExtension::syncGeomFormatNames()
                         "not in the drawing now (%1). They are kept, and come back "
                         "with their edges", nullptr, int(lost.size()))
             .arg(lost.join(QStringLiteral("; "))).toStdString());
+    }
+    dvp->noteDrawing(true);
+    if (placed > 0) {
+        dvp->reportLateWarning(QCoreApplication::translate(
+            "TechDraw", "%n line format(s) of this view were placed by their numbers alone: "
+                        "the view had nothing drawn when the file was opened, so nothing "
+                        "could tell which edges they were made on. Check them",
+            nullptr, placed).toStdString());
     }
     if (!stale.isEmpty()) {
         Base::Console().Log("%s: %d line format(s) never had an edge in this drawing, and "

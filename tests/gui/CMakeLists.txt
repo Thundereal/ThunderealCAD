@@ -1005,6 +1005,12 @@ fc_add_gui_test(GuiTdEdgeFormatsFollowTheirEdges_tests_run
 fc_add_gui_test(GuiTdStaleFormatsAreNotLost_tests_run
                 td-stale-formats-are-not-lost.py
                 --timeout 300)
+# An older file's formats on a view that had nothing drawn when it was
+# opened are placed by their numbers at its first drawing, marked, and said
+# once (docs/TechDrawErrors.md 4, "Placed by number").
+fc_add_gui_test(GuiTdFormatsPlacedByNumber_tests_run
+                td-formats-placed-by-number.py
+                --timeout 400)
 
 # A reference kept by a positional name is never left on another element:
 # where a change renumbered the view (measured, also for a file opened and

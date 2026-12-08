@@ -300,6 +300,41 @@ top edge taken away by the model is lost and said with its reason, and only
 it; put back, it is on its edge and the stale two are still on none.
 Threaded and with MakeInline.
 
+**Placed by number (2026-12-08).** The reporter's SectionView003 is in
+error at the open on purpose -- its plane is outside the part -- with
+nothing drawn and four formats kept by number only. With nothing drawn the
+formats are left as saved (active, nothing to find them on). The reporter's
+step is to move the plane into the part, and at that first making that
+draws the four are taken at their numbers with nothing to check: measured
+on a holed box's section, the plane put back where they were made puts each
+on its own edge; put elsewhere, two of four landed on other edges, recorded
+that edge's geometry, and followed it from then on. Nothing said so.
+Refusing them would lose the common case (the plane put back), so they are
+placed, marked and said:
+- a view whose making ended with nothing drawn before any drew since the
+  file was opened (`DrawViewPart::drewNothingSinceOpen`) places a format
+  without geometry at its number at its first making that draws, as an
+  older file's first making does, and marks it (`GeomFormat::
+  m_placedByNumber`, saved as `byNumber`, Python `PlacedByNumber`);
+- the view says it once, as a warning in its tool tip: "N line format(s)
+  of this view were placed by their numbers alone: the view had nothing
+  drawn when the file was opened, so nothing could tell which edges they
+  were made on. Check them";
+- the mark goes when the format is edited (the line decoration panel,
+  `formatGeometricEdge`) or its `GeomIndex` is set: whoever did that has
+  seen its edge. A script lists the rest.
+A view that draws at the open is the saved drawing, and its formats are
+taken at their numbers unmarked, as before.
+
+Test: `tests/gui/td-formats-placed-by-number.py`
+(GuiTdFormatsPlacedByNumber), threaded and with MakeInline: opened with
+nothing drawn and recomputed, nothing placed or said; the plane put back,
+each on its own edge, marked and said once, still marked after a save and
+an open, the marks taken off by an edit and a set index; the plane put
+elsewhere, the ones with an edge placed and marked (some on other edges)
+and the one past the edges stale; a file whose view draws at the open,
+none marked.
+
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 
 Section 4 found that some names of a view's elements are dealt by position

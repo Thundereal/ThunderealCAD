@@ -772,6 +772,8 @@ void DrawViewPart::onDocumentRestored()
     // purges the touched flag as it goes -- in dependency order, so a view is
     // purged before the page that has to make that decision is reached.
     m_restoredOutOfDate = isTouched();
+    m_drewSinceOpen = false;
+    m_emptyAtOpen = false;
     m_geometryFromStore = restoreStoredGeometry();
     if (m_geometryFromStore) {
         // the drawing as it was saved: where a format written before its
@@ -796,6 +798,9 @@ void DrawViewPart::makingFailed()
     if (hasGeometry()) {
         return;
     }
+    // ended with nothing drawn: before any drawing since the open, the
+    // formats' first drawing will be one they were not saved with
+    noteDrawing(false);
     for (auto& d : getDimensions()) {
         Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(
             App::ObjectStatus::NoTouch, d);

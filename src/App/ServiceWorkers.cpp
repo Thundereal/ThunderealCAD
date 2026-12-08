@@ -786,20 +786,42 @@ private:
             std::shared_ptr<Call> c;
             {
                 std::unique_lock<std::mutex> lock(m);
-                auto wanted = [&] { return stopping || !queue.empty(); };
+                // A thread whose helper is not running takes a call only
+                // when no running helper is free: a free one takes it with
+                // no start. Every thread was woken for every call, and the
+                // first awake took it -- after an idle spell most were ones
+                // whose helper had ended, and a burst of calls one at a time
+                // started a helper each (a worker's put-in: 22 starts, 37 of
+                // its 40 s of meshing; docs/WorkerProcess.md sec 100). A
+                // helper that died idle still counts as running here: its
+                // thread takes the call and starts it again, as before
+                auto warmFree = [&] {
+                    for (auto& o : owners) {
+                        if (o.get() != &me && o->pid != 0 && !o->busy) {
+                            return true;
+                        }
+                    }
+                    return false;
+                };
+                auto wanted = [&] {
+                    return stopping || (!queue.empty() && (h.socket || !warmFree()));
+                };
                 if (h.socket && me.number >= helpersKept()) {
                     // One past those kept: its process ends once idle
                     // long enough, and is started again by the next call
                     // that finds the others busy
                     const double idle = idleSeconds();
                     if (!cv.wait_for(lock, std::chrono::duration<double>(idle), wanted)) {
+                        // Not running from here on, for the others' count,
+                        // and counted as ended idle at the same moment,
+                        // before its process is ended outside the lock
+                        me.pid = 0;
+                        me.held = 0;
+                        ++idleEnded;
                         lock.unlock();
                         end(h);
                         h = Helper();
                         lock.lock();
-                        me.pid = 0;
-                        me.held = 0;
-                        ++idleEnded;
                         continue;
                     }
                 }
@@ -812,8 +834,28 @@ private:
                 c = queue.front();
                 queue.pop_front();
                 me.busy = true;
+                // The others waited while this one was free: with calls
+                // left they look again, a thread with no helper starting
+                // one now that none is free
+                if (!queue.empty()) {
+                    cv.notify_all();
+                }
             }
             const double began = now();
+            // A helper that ended while idle -- killed, or crashed between
+            // calls -- is started again for this call, not sent it: its
+            // socket may still read as connected, and the call would be
+            // taken for one that killed it and left unmeshed. Free running
+            // helpers take calls first (sec 100), so one dead idle helper
+            // would otherwise meet every call one at a time
+            if (h.process
+                && (h.process->state() == QProcess::NotRunning
+                    || h.process->waitForFinished(0))) {
+                end(h);
+                h = Helper();
+                std::lock_guard<std::mutex> lock(m);
+                me.pid = 0;
+            }
             if (!h.socket || h.socket->state() != QLocalSocket::ConnectedState) {
                 std::string why;
                 bool tried = false;

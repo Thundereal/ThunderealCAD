@@ -177,6 +177,99 @@ class MeshServiceTest(unittest.TestCase):
         self.assertFalse(Part.meshDigest(shape).startswith("faces 0 "))
         self.assertGreater(Part.meshServiceInfo()["Spawned"], info["Spawned"])
 
+    def burst(self, n, deflection=0.002):
+        """n calls side by side, each from a thread of its own, on shapes of
+        their own; True where every one was meshed"""
+        import threading
+
+        done = []
+        work = [Part.makeSphere(3 + i) for i in range(n)]
+
+        def mesh(shape):
+            done.append(Part.meshShape(shape, deflection, 0.1, "worker"))
+
+        threads = [threading.Thread(target=mesh, args=(s,)) for s in work]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(120)
+        return len(done) == n and all(done)
+
+    def idleDownTo(self, kept, most=60):
+        """Wait until only the helpers kept are running"""
+        import time
+
+        end = time.time() + most
+        while Part.meshServiceInfo()["Helpers"] > kept and time.time() < end:
+            time.sleep(0.05)
+        return Part.meshServiceInfo()["Helpers"]
+
+    def testCallsOneAtATimeAfterAnIdleSpellStartNoHelper(self):
+        """After the helpers past those kept ended idle, calls one at a time
+        are taken by the one still running: none is started. Every helper
+        thread was woken for a call and the first awake took it, most of
+        them ones whose helper had ended: a worker's put-in started 22
+        helpers for 114 calls one at a time, 37 of its 40 s
+        (docs/WorkerProcess.md sec 100)"""
+        self.setting("Int", "ServiceWorkers", 4)
+        self.setting("Int", "ServiceWorkersKept", 1)
+        self.setting("Float", "ServiceIdleSeconds", 0.3)
+        self.assertTrue(self.burst(4))
+        self.assertEqual(self.idleDownTo(1), 1, Part.meshServiceInfo())
+        before = Part.meshServiceInfo()
+        for i in range(12):
+            self.assertTrue(Part.meshShape(Part.makeCylinder(2, 3 + i), 0.1, 0.5, "worker"))
+        info = Part.meshServiceInfo()
+        self.assertEqual(info["Worker"], before["Worker"] + 12, info)
+        self.assertEqual(info["Spawned"], before["Spawned"], (before, info))
+
+    def testCallsSideBySideStillStartHelpers(self):
+        """With the one running busy, a call side by side starts a helper at
+        once, as before: no call waits for a busy one (sec 100)"""
+        self.setting("Int", "ServiceWorkers", 4)
+        self.setting("Int", "ServiceWorkersKept", 1)
+        self.setting("Float", "ServiceIdleSeconds", 0.3)
+        self.assertTrue(self.burst(4))
+        self.assertEqual(self.idleDownTo(1), 1, Part.meshServiceInfo())
+        before = Part.meshServiceInfo()
+        self.assertTrue(self.burst(4))
+        info = Part.meshServiceInfo()
+        self.assertGreater(info["Spawned"], before["Spawned"], (before, info))
+
+    def testACallIsMetWhenTheFreeHelperDiedIdle(self):
+        """The helper that is running and free has died while idle: it still
+        counts as running, its thread takes the call and starts it again --
+        the call is met (sec 100)"""
+        import os
+        import signal
+        import time
+
+        self.setting("Int", "ServiceWorkers", 4)
+        self.setting("Int", "ServiceWorkersKept", 1)
+        self.setting("Float", "ServiceIdleSeconds", 0.3)
+        self.assertTrue(self.burst(4))
+        self.assertEqual(self.idleDownTo(1), 1, Part.meshServiceInfo())
+        pids = list(Part.meshServiceInfo()["Pids"])
+        self.assertEqual(len(pids), 1, pids)
+        os.kill(pids[0], signal.SIGTERM)
+        time.sleep(0.5)
+        shape = Part.makeCylinder(2, 5)
+        self.assertTrue(Part.meshShape(shape, 0.1, 0.5, "worker"))
+        self.assertFalse(Part.meshDigest(shape).startswith("faces 0 "))
+
+    def testCallsAsHelpersEndIdleAreAllMet(self):
+        """Calls spaced at the idle time, each meeting a helper as it ends
+        idle or just after: every one is met (sec 100)"""
+        import time
+
+        self.setting("Int", "ServiceWorkers", 3)
+        self.setting("Int", "ServiceWorkersKept", 0)
+        self.setting("Float", "ServiceIdleSeconds", 0.2)
+        self.assertTrue(Part.meshShape(Part.makeBox(1, 2, 3), 0.1, 0.5, "worker"))
+        for i in range(15):
+            time.sleep(0.15 + 0.01 * i)
+            self.assertTrue(Part.meshShape(Part.makeCylinder(1, 2 + i), 0.1, 0.5, "worker"))
+
     def testAMessageTooBigForAHelperIsMeshedHere(self):
         """A request, or a helper's reply, past what a message carries is
         not sent: the call ends saying why, the shape is meshed here, and

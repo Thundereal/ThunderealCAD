@@ -6324,3 +6324,45 @@ recompute and asks its dimension. Without the status held, the worker
 route ended with the dimension touched (Dim, Page, Section against the
 inline Page, Section), and so did the first case; with it, both are the
 inline ones.
+
+## 100. A free running helper takes a call before a stopped one starts (2026-12-08)
+
+The scanner copy with its addons, by a worker: the put-in took 40.4 s, all
+of it in the views' meshing, one shape at a time on the GUI thread. The
+mesh helpers' own counts (`Part.meshServiceInfo()`) said where: 114 calls,
+40.1 s, of which 37.3 s starting helpers and 2.5 s meshing. While the
+worker had the job, the GUI sat idle and 27 helpers past those kept
+(`ServiceWorkersKept`, 2) ended idle (`ServiceIdleSeconds`, 30); the put-in
+then started 22 new ones, about 1.7 s each on that box.
+
+Two helpers were still running and free through all of it. Every call was
+put on one queue and woke every helper thread, and the first awake took it
+-- most often one whose helper had ended, which started a new one. So any
+burst of calls one at a time after an idle spell longer than 30 s paid a
+start for most calls: a worker's put-in, or the user's first edit after a
+pause.
+
+**Now** a thread whose helper is not running takes a call only when no
+running helper is free. A free one takes it with no start; with all of
+them busy, a stopped one starts at once, as before, so a burst side by side
+starts helpers as it did. When a thread takes a call and calls are left,
+the others look again. A helper ending idle is counted out of the running
+ones -- and as ended idle -- before its process is ended, so no call waits
+for one that is going. And a helper that died while idle (killed, or
+crashed between calls) is started again for the call its thread takes,
+rather than sent it: its socket could still read as connected, and the
+call would have been taken for one that killed it and left unmeshed.
+
+`Part.meshShape` gives up Python's lock while it meshes or waits, so calls
+from threads of their own run side by side, as a load's do.
+
+Measured, the scanner by a worker, both addons, dwin: the put-in's Apply
+40.4 s -> 2.5 s, helpers started during it 22 -> 0, Yes to the end 133.9 s
+-> 98.3 s. The open's pre-mesh burst in process: 28 helpers started before
+and after, its calls 160 s against 150 s summed over parallel calls (the
+same within noise).
+
+Tests: `MeshServiceTest` -- `testCallsOneAtATimeAfterAnIdleSpellStartNoHelper`,
+`testCallsSideBySideStillStartHelpers`, `testACallIsMetWhenTheFreeHelperDiedIdle`,
+`testCallsAsHelpersEndIdleAreAllMet`; and `testAHelperPastThoseKeptEndsOnceIdle`
+still holds (a helper past those kept ends once idle).

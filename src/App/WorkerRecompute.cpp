@@ -1627,7 +1627,13 @@ public:
             auto inner = doc.getObject(name.c_str());
             if (inner && inner->isAttachedToDocument()) {
                 // as the view asks it: an object none of whose inputs is
-                // touched is otherwise skipped
+                // touched is otherwise skipped. And as the view holds it,
+                // with no touch of its own: a dimension asked by a view
+                // whose making failed is in error, not marked, on every
+                // route -- marked here, the scanner's Dimension005 ended
+                // touched by a worker and not in process (sec 99)
+                Base::ObjectStatusLocker<ObjectStatus, DocumentObject> asked(
+                    ObjectStatus::NoTouch, inner);
                 inner->enforceRecompute();
                 inner->recomputeFeature();
                 ++innerMade;

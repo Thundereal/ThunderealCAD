@@ -171,6 +171,36 @@ them when a making succeeds. It cannot loop: a dimension's recompute makes
 nothing of its view. Balloons have no such rule (their execute cannot
 fail) and are not asked.
 
+**What is above the view** (the reporter's model, 2026-12-08: the same
+in-process recompute ended with {the failed view} touched in one run and
+{view, page, group} in the next). Inline, a view's failure is its
+execute()'s, and `Document::recompute` takes everything above it out of the
+queue: the dimensions, the page, the groups -- and anything between, made
+or not -- end exactly as the recompute found them, touched where they were
+touched. Threaded, the recompute went on as if the view had succeeded: what
+was above it was made and purged unless a dimension failed in its own turn,
+and whether it did ("nothing drawn to measure") depended on whether the
+thread had ended by then. Measured with an object that takes its time
+between the section and the page: under 0.1 s the end was {section}, from
+0.3 s it was {section, dimension, page, group}, ten runs out of ten each.
+The rule, that the inline end is the end on every route:
+- a view whose recompute returns with its making still on a thread, in the
+  document's recompute, keeps what above it is touched at that moment
+  (`DrawView::m_dueAbove`) -- what that recompute would leave touched had
+  the view failed there. Made on its own (its page's restore, a refresh)
+  it keeps nothing: no queue is above it;
+- a late failure that comes while the document is recomputing -- the
+  thread's end let through by another object's turn -- is applied when
+  that recompute is done; touched in the middle of it, the view and what
+  is above it would be made again in its second pass or taken out of its
+  queue, depending on the turn;
+- applied: the view in error and touched, its dimensions asked once
+  (above), and what it kept touched again where the recompute purged it;
+- a making that ends well, or is given up for another, drops what it kept.
+A dimension untouched when the recompute began and asked after the failure
+ends in error and NOT touched, both ways (the reporter's Dimension005); one
+that was touched -- a migration touches everything -- ends touched.
+
 One difference is left, on the view itself: its `MustExecute` reads the
 property marks (`SectionOrigin.isTouched()`), which the thread's successful
 recompute purged and an inline failure did not. `State` and what the
@@ -187,6 +217,12 @@ document saved without stored projections and with the plane behind the
 box, opened threaded and inline -- the section touched and in error with
 nothing drawn, the dimension in error with "nothing drawn to measure",
 at the open, after a recompute and after a second.
+`tests/gui/td-late-failure-ends-as-inline.py`
+(GuiTdLateFailureEndsAsInline) -- a page in a group; everything touched and
+recomputed with the section failing, threaded three times against inline:
+the file opened (and with the dimension left untouched: in error, not
+touched), in session with an object of 0, 0.3 and 1 s between the section
+and the page, and with the plane in the box, where nothing ends touched.
 
 ### For the reporter
 

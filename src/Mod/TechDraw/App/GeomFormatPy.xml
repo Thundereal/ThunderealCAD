@@ -57,6 +57,24 @@ the drawing; -1 of an active one.</UserDocu>
       </Documentation>
       <Parameter Name="LostIndex" Type="Int"/>
     </Attribute>
+    <Attribute Name="Stale" ReadOnly="true">
+      <Documentation>
+        <UserDocu>Of an inactive format, whether it has never been on an edge of this
+drawing: no geometry kept of an edge, and no projected edge at its number (past
+the view's edges, or a cosmetic edge or a centre line there) -- an older file's
+format nothing was ever drawn with. It is said in the log, not on the view, and
+stays inactive.  False of an active format and of one whose edge went.</UserDocu>
+      </Documentation>
+      <Parameter Name="Stale" Type="Boolean"/>
+    </Attribute>
+    <Attribute Name="WhyInactive" ReadOnly="true">
+      <Documentation>
+        <UserDocu>Of an inactive format, where its number is at the view's last making:
+"Edge59 is past the view's 38 edges", "Edge45 is a cosmetic edge", "Edge12 is
+another edge now".  Empty of an active one.</UserDocu>
+      </Documentation>
+      <Parameter Name="WhyInactive" Type="String"/>
+    </Attribute>
     <Attribute Name="Tag" ReadOnly="true">
       <Documentation>
         <UserDocu>Gives the tag of the GeomFormat as string.</UserDocu>

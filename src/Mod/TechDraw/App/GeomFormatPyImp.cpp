@@ -120,6 +120,8 @@ void GeomFormatPy::setGeomIndex(Py::Long arg)
         gf->m_geomName.clear();
         gf->m_geomSignature.clear();
         gf->m_lostIndex = -1;
+        gf->m_stale = false;
+        gf->m_whyInactive.clear();
     }
     gf->m_geomIndex = index;
 }
@@ -132,6 +134,17 @@ Py::String GeomFormatPy::getGeomSignature(void) const
 Py::Long GeomFormatPy::getLostIndex(void) const
 {
     return Py::Long(getGeomFormatPtr()->m_lostIndex);
+}
+
+Py::Boolean GeomFormatPy::getStale(void) const
+{
+    return Py::Boolean(!getGeomFormatPtr()->isActive() && getGeomFormatPtr()->m_stale);
+}
+
+Py::String GeomFormatPy::getWhyInactive(void) const
+{
+    const TechDraw::GeomFormat* gf = getGeomFormatPtr();
+    return Py::String(gf->isActive() ? std::string() : gf->m_whyInactive);
 }
 
 Py::String GeomFormatPy::getGeomName(void) const

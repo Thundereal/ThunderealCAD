@@ -998,6 +998,13 @@ fc_add_gui_test(GuiTdFailedViewEndsFailed_tests_run
 fc_add_gui_test(GuiTdEdgeFormatsFollowTheirEdges_tests_run
                 td-edge-formats-follow-their-edges.py
                 --timeout 400)
+# An older file's format that never had an edge of the drawing (its number
+# past the view's edges, or a cosmetic edge's) is stale: inactive, in the
+# log, not on the view; one a model change takes the edge from still warns,
+# with its reason (docs/TechDrawErrors.md 4, "Stale and lost").
+fc_add_gui_test(GuiTdStaleFormatsAreNotLost_tests_run
+                td-stale-formats-are-not-lost.py
+                --timeout 300)
 
 # A linked pair changed in one step undoes together however the step was
 # opened, and a step is listed in the document of the view its input went

@@ -428,6 +428,9 @@ GeomFormat::GeomFormat(const GeomFormat* gf)
     m_geomName = gf->m_geomName;
     m_geomSignature = gf->m_geomSignature;
     m_lostIndex = gf->m_lostIndex;
+    m_stale = gf->m_stale;
+    m_whyInactive = gf->m_whyInactive;
+    m_staleSaid = gf->m_staleSaid;
     m_format.m_style = gf->m_format.m_style;
     m_format.m_weight = gf->m_format.m_weight;
     m_format.m_color = gf->m_format.m_color;
@@ -614,6 +617,9 @@ GeomFormat* GeomFormat::copy() const
     newFmt->m_geomName = m_geomName;
     newFmt->m_geomSignature = m_geomSignature;
     newFmt->m_lostIndex = m_lostIndex;
+    newFmt->m_stale = m_stale;
+    newFmt->m_whyInactive = m_whyInactive;
+    newFmt->m_staleSaid = m_staleSaid;
     newFmt->m_format.m_style = m_format.m_style;
     newFmt->m_format.m_weight = m_format.m_weight;
     newFmt->m_format.m_color = m_format.m_color;

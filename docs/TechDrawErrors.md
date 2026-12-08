@@ -198,3 +198,69 @@ b. A failure that leaves a view usable but partial -- one solid's cut
    a view with nothing to show is an error.
 c. The messages' wording is translatable text (QT_TRANSLATE_NOOP) -- yes?
    Proposed: yes, as the rest of TechDraw's user-facing strings.
+
+## 4. A line format follows its edge, found by geometry (2026-12-08)
+
+The reporter, hands-on after a migration recompute: Section004 "looks
+disconnected", outline edges missing. Measured on their file: the drawn
+edges were the same set before and after, renumbered (the solid's face
+partition had changed); of 16 per-edge line formats 3 followed their edges
+and 13 stayed on their old numbers -- outline edges 25, 22 and 17.5 long got
+the "invisible" the user had put on edges 0.8 to 3.0 long. Nothing said so.
+
+**Cause.** A `GeomFormat` was applied by its number alone
+(`getGeomFormatBySelection`). `CosmeticExtension::syncGeomFormatNames()`
+moved it only where the edge carrying its saved name was found at another
+number, and then recorded, as its name, the name of whatever edge its
+number pointed at. Where the name was gone, the format stayed on the
+stranger and took the stranger's name -- the last trace of its own edge
+recorded over in the same step, and from then on "correctly" bound to the
+wrong edge.
+
+**Names that are not identities.** A projected edge's name follows the edge
+only for some kinds of name (`DrawViewPart::nameFollowsItsElement`). Measured
+on a box with a hole and a step, fused with a second box, its Refine toggled
+(the drawn edges unchanged, the faces 13 -> 15):
+- a section's cut edge, "SectionPlane;:G<n>;CUT;...": <n> is an ordinal
+  dealt again. "SectionPlane;:G3;CUT" was the 3 long edge (-5,2)-(-5,5)
+  before and is the 3 long edge (5,-5)-(5,-2) after -- the other side of
+  the section;
+- an edge with no mapped source name, "Edge23;:H,E;HLR...": the source
+  element's number ("Edge23", then "Edge9", then "Edge10" after a height
+  edit);
+- a hashed mapped name follows: "#34b6b402;:H1b1,E;..." was Edge1 before
+  and is Edge4 after, the same 10 long edge.
+
+**The rule** (the reporter's ruling of 2026-11-26 for dimensions, here for
+formats). A format keeps the geometry signature of its edge
+(`DrawViewPart::geometrySignature()`, the hatches' and centre lines'), saved
+as an optional `geometry` attribute of `<GeomIndex>`; at each making:
+1. the edge that carries its name, if it has its geometry: taken;
+2. else the edge at its number, if it has its geometry: kept;
+3. else the one projected edge with its geometry: taken;
+4. else, where its name names the edge at its number and is a name that
+   follows its element: the model changed that edge; kept;
+5. else inactive: `GeomIndex` -1 (applied to no edge, also by an older
+   build), its name and geometry kept, its last number in `was`; the view
+   says so in its tool tip and the report view, and it is searched for
+   again at each making, coming back with its edge.
+The name and the geometry are recorded only from an edge a rung took the
+format to. A format made by hand records its edge's geometry when it is
+made.
+
+**Old files** hold no geometry for a format. The first making after a
+restore is the saved drawing in the saved order -- measured in eight paths:
+the stored projection on and off, threaded and inline, a file saved up to
+date and one saved with a change pending -- so there a format without
+geometry records the geometry of the edge at its number, where its saved
+name is that edge's (or it has none). Where the name names another edge the
+drawing is not the saved one, and the format is inactive rather than
+recorded from a stranger. A stored projection put back at a restore or an
+undo runs the same step.
+
+Test: `tests/gui/td-edge-formats-follow-their-edges.py`
+(GuiTdEdgeFormatsFollowTheirEdges): three formats on a section and three on
+the top view, threaded and with MakeInline, through the Refine toggle, a
+second recompute, a save and open, the step moved off the box and back (two
+formats inactive, said, and back), a model edit of an edge with a mapped
+name, and a file with the geometry stripped from it.

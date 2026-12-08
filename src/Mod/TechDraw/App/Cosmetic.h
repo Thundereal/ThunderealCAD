@@ -173,6 +173,20 @@ public:
     //! existed, and kept up to date by
     //! CosmeticExtension::syncGeomFormatNames.
     std::string m_geomName;
+    //! what that edge is apart from its number and its name
+    //! (DrawViewPart::geometrySignature()): what the format is found again
+    //! by. A name alone moves nothing, and the number alone keeps nothing
+    //! (CosmeticExtension::syncGeomFormatNames; docs/TechDrawErrors.md 4).
+    //! Empty in a document written before it was kept, until the view's
+    //! first making records it.
+    std::string m_geomSignature;
+    //! the number it had when its edge was last in the drawing, while it is
+    //! inactive (m_geomIndex < 0): for what is said of it. -1 otherwise.
+    int m_lostIndex {-1};
+    //! whether it is on an edge of the drawing. An inactive one is applied
+    //! to no edge; it keeps its name and signature, is searched for at each
+    //! making and comes back when its edge does.
+    bool isActive() const { return m_geomIndex >= 0; }
     LineFormat m_format;
 
     //Uniqueness

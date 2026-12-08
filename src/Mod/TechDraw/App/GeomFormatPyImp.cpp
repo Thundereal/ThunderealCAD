@@ -112,7 +112,26 @@ Py::Long GeomFormatPy::getGeomIndex(void) const
 
 void GeomFormatPy::setGeomIndex(Py::Long arg)
 {
-    getGeomFormatPtr()->m_geomIndex = static_cast<int>(arg);
+    // put on another edge by hand: what was kept of the one before is not
+    // this edge's, and the view's next making records this one
+    TechDraw::GeomFormat* gf = getGeomFormatPtr();
+    const int index = static_cast<int>(arg);
+    if (index != gf->m_geomIndex) {
+        gf->m_geomName.clear();
+        gf->m_geomSignature.clear();
+        gf->m_lostIndex = -1;
+    }
+    gf->m_geomIndex = index;
+}
+
+Py::String GeomFormatPy::getGeomSignature(void) const
+{
+    return Py::String(getGeomFormatPtr()->m_geomSignature);
+}
+
+Py::Long GeomFormatPy::getLostIndex(void) const
+{
+    return Py::Long(getGeomFormatPtr()->m_lostIndex);
 }
 
 Py::String GeomFormatPy::getGeomName(void) const

@@ -40,6 +40,23 @@ before names existed.</UserDocu>
       </Documentation>
       <Parameter Name="GeomName" Type="String"/>
     </Attribute>
+    <Attribute Name="GeomSignature" ReadOnly="true">
+      <Documentation>
+        <UserDocu>What that edge is apart from its number and its name: its ends and
+middle in the view's unscaled, unrotated frame.  The format is found again by
+it; a format whose edge is not in the drawing is inactive (GeomIndex -1), is
+applied to no edge, and comes back when its edge does.  Empty until the
+view's first making in a document written before it was kept.</UserDocu>
+      </Documentation>
+      <Parameter Name="GeomSignature" Type="String"/>
+    </Attribute>
+    <Attribute Name="LostIndex" ReadOnly="true">
+      <Documentation>
+        <UserDocu>Of an inactive format, the index its edge had when it was last in
+the drawing; -1 of an active one.</UserDocu>
+      </Documentation>
+      <Parameter Name="LostIndex" Type="Int"/>
+    </Attribute>
     <Attribute Name="Tag" ReadOnly="true">
       <Documentation>
         <UserDocu>Gives the tag of the GeomFormat as string.</UserDocu>

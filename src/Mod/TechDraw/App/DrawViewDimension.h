@@ -189,6 +189,12 @@ enum DimensionType {
     //! references moved.
     std::vector<NameMatch> repointByName();
 
+    //! What this dimension's 2D references on `view` say of its numbering:
+    //! each saved geometry found again at another number is evidence of a
+    //! renumbering (DrawViewPart::noteReference()). Of the faces, or of the
+    //! rest.
+    void noteReferences(DrawViewPart* view, bool faces) const;
+
 protected:
     void handleChangedPropertyType(Base::XMLReader &, const char * , App::Property * ) override;
     void Restore(Base::XMLReader& reader) override;
@@ -251,6 +257,11 @@ protected:
     //! what it was made on while its name is another element's -- the
     //! repoint that is the user's to make -- or empty
     std::string whyNameMoved() const;
+    //! after the ladder: why a reference is left on an element that does not
+    //! have its saved geometry, where nothing vouches for it being its own
+    //! (DrawViewPart::nameVouches()) -- or empty. Where every such reference
+    //! is vouched for, what is saved of them is their elements' now.
+    std::string whyNotVouched();
     //! whether the element `subName` of `dvp` has the geometry saved for
     //! 2D reference `iRef`; false when that can not be told
     bool hasSavedGeometry(int iRef, DrawViewPart* dvp, const std::string& subName) const;

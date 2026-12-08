@@ -166,6 +166,20 @@ PyObject* DrawViewPartPy::getFaceNames(PyObject *args)
     return Py::new_reference_to(result);
 }
 
+PyObject* DrawViewPartPy::getRenumbering(PyObject* args) const
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    const DrawViewPart* dvp = getDrawViewPartPtr();
+    Py::Dict result;
+    for (const char* kind : {"Edge", "Vertex", "Face"}) {
+        result.setItem(kind, Py::Boolean(dvp->wasRenumbered(kind)));
+    }
+    result.setItem("Measured", Py::String(dvp->renumberingMeasured()));
+    return Py::new_reference_to(result);
+}
+
 PyObject* DrawViewPartPy::getGeometryName(PyObject *args)
 {
     char* subName{nullptr};

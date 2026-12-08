@@ -135,8 +135,12 @@ bool DrawHatch::fixByName()
 {
     std::vector<std::string> subNames = Source.getSubValues();
     bool moved = false;
+    std::vector<ReferenceNameMatch> lost;
     m_nameOnly = DrawViewPart::repointByName(Source.getValue(), SavedNames.getValues(),
-                                             SavedGeometry.getValues(), subNames, false, &moved);
+                                             SavedGeometry.getValues(), subNames, false, &moved,
+                                             &lost);
+    // left too, and said; what was saved of them kept (whyNameMoved())
+    m_nameOnly.insert(m_nameOnly.end(), lost.begin(), lost.end());
     if (moved) {
         Base::StateLocker guard(m_fixing);
         Source.setValue(Source.getValue(), subNames);
@@ -168,9 +172,23 @@ std::vector<ReferenceNameMatch> DrawHatch::repointByName()
 std::string DrawHatch::whyNameMoved() const
 {
     QStringList said;
+    QStringList lost;
     for (auto& match : m_nameOnly) {
+        if (match.now.empty()) {
+            lost << QString::fromStdString(match.was);
+            continue;
+        }
         said << QCoreApplication::translate("TechDraw", "%1's name is %2's now")
                     .arg(QString::fromStdString(match.was), QString::fromStdString(match.now));
+    }
+    if (!lost.isEmpty()) {
+        // a positional name where the view was renumbered (docs/TechDrawErrors.md 5)
+        return QCoreApplication::translate(
+                   "TechDraw", "%1 is not the face it was made on: this change gave the view's "
+                               "faces other numbers, and no face has the geometry it was made on. "
+                               "Not moved: edit the hatch and pick its face, or reattach it")
+            .arg(lost.join(QStringLiteral(", ")))
+            .toStdString();
     }
     if (said.isEmpty()) {
         return {};

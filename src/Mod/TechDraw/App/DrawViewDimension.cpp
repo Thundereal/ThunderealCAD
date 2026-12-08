@@ -23,6 +23,8 @@
 
 #include "PreCompiled.h"
 
+#include <QStringList>
+
 #include "TechDrawParams.h"
 #ifndef _PreComp_
 # include <algorithm>
@@ -732,6 +734,15 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
         if (!moved.empty()) {
             references = getEffectiveReferences();
             return described(moved);
+        }
+
+        // a reference left on an element without its geometry, where the
+        // view was renumbered and no name says it is its own: not the user's
+        // to guess either, and never measured silently (docs/TechDrawErrors.md 5)
+        std::string unverified = isRestoring() ? std::string() : whyNotVouched();
+        if (!unverified.empty()) {
+            references = getEffectiveReferences();
+            return described(unverified);
         }
 
         // record the names of the references we believe in.  that is what gives a
@@ -2085,6 +2096,81 @@ std::vector<DrawViewDimension::NameMatch> DrawViewDimension::repointByName()
 //! which of the two it means is not for a recompute to guess. Said, and the
 //! dimension left in error until the user's edit takes the name's element or
 //! reattaches the reference (TaskDimension).
+void DrawViewDimension::noteReferences(DrawViewPart* view, bool faces) const
+{
+    if (!view || !References3D.getValues().empty()) {
+        return;
+    }
+    ReferenceVector references = getReferences2d();
+    const std::vector<TopoShape> saved = savedGeometryHere();
+    if (saved.size() != references.size()) {
+        return;
+    }
+    for (size_t i = 0; i < references.size(); i++) {
+        if (references.at(i).getObject() != view || saved.at(i).isNull()) {
+            continue;
+        }
+        const std::string subName = references.at(i).getSubName();
+        std::string kind;
+        try {
+            kind = DrawUtil::getGeomTypeFromName(subName);
+        }
+        catch (const Base::Exception&) {
+            continue;
+        }
+        if ((kind == "Face") != faces) {
+            continue;
+        }
+        // savedGeometryHere(): in the frame of now, centred on the view's
+        // centre of now
+        view->noteReference(subName,
+                            view->geometryKey(saved.at(i).getShape(), view->getOriginalCentroid()));
+    }
+}
+
+std::string DrawViewDimension::whyNotVouched()
+{
+    if (!References3D.getValues().empty()) {
+        return {};
+    }
+    ReferenceVector references = getReferences2d();
+    const std::vector<TopoShape> saved = savedGeometryHere();
+    if (saved.size() != references.size()) {
+        return {};
+    }
+    const std::vector<std::string> names = SavedNames.getValues();
+    QStringList lost;
+    bool vouched = false;
+    for (size_t i = 0; i < references.size(); i++) {
+        auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(references.at(i).getObject());
+        const std::string subName = references.at(i).getSubName();
+        if (!dvp || saved.at(i).isNull() || hasSavedGeometry(int(i), dvp, subName)) {
+            continue;
+        }
+        const std::string name = names.size() == references.size() ? names.at(i) : std::string();
+        if (dvp->nameVouches(name, subName)) {
+            vouched = true;
+            continue;
+        }
+        lost << QString::fromStdString(subName);
+    }
+    if (!lost.isEmpty()) {
+        return QCoreApplication::translate(
+                   "TechDraw", "the reference on %1 is not the element it was made on: this "
+                               "change gave the view's elements other numbers, and no element "
+                               "has the geometry it was made on. Not repointed: edit the "
+                               "dimension and pick the element it is to measure")
+            .arg(lost.join(QStringLiteral(", ")))
+            .toStdString();
+    }
+    if (vouched) {
+        // the model changed the element it is on: what it is now is what it
+        // is found by from here on -- the next making may renumber the view
+        updateSavedGeometry();
+    }
+    return {};
+}
+
 std::string DrawViewDimension::whyNameMoved() const
 {
     std::string why;

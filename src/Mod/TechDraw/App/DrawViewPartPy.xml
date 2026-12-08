@@ -61,6 +61,16 @@ elements its bounding wires were projected from.  The name does not depend on th
 area that gives the face its number.</UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="getRenumbering" Const="true">
+      <Documentation>
+        <UserDocu>getRenumbering() - what the last making found of this View's numbering:
+a dict of "Edge", "Vertex", "Face" (True where it gave those elements other numbers
+than the making before) and "Measured": "table" where it was measured against the
+projection drawn before it, "references" where only against what the references on
+the View kept, "" where nothing was measured (nothing refers to the View's elements,
+or the drawing is one put back).</UserDocu>
+      </Documentation>
+    </Methode>
     <Methode Name="getGeometryName">
       <Documentation>
         <UserDocu>getGeometryName(subName) - the name the projected element subName ("Edge3",

@@ -394,18 +394,27 @@ std::string CenterLine::toString() const
 namespace
 {
 //! the ladder over one of the three lists; its matches indexed from `offset`
+//! one not found anywhere where the view was renumbered is in `lost`, also indexed from `offset`
 std::vector<ReferenceNameMatch> repointList(const DrawViewPart* partFeat,
                                             const std::vector<std::string>& names,
                                             const std::vector<std::string>& geometry,
                                             std::vector<std::string>& subNames, bool takeNameOnly,
-                                            int offset, bool& moved)
+                                            int offset, bool& moved,
+                                            std::vector<ReferenceNameMatch>* lost = nullptr)
 {
     bool movedHere = false;
+    std::vector<ReferenceNameMatch> lostHere;
     auto found = DrawViewPart::repointByName(partFeat, names, geometry, subNames, takeNameOnly,
-                                             &movedHere);
+                                             &movedHere, lost ? &lostHere : nullptr);
     moved = moved || movedHere;
     for (auto& match : found) {
         match.index += offset;
+    }
+    if (lost) {
+        for (auto& match : lostHere) {
+            match.index += offset;
+            lost->push_back(match);
+        }
     }
     return found;
 }
@@ -431,12 +440,17 @@ bool CenterLine::fixByName(const TechDraw::DrawViewPart* partFeat)
     bool moved = false;
     const int faces = int(m_faces.size());
     const int edges = int(m_edges.size());
-    m_nameOnly = repointList(partFeat, m_faceNames, m_faceGeometry, m_faces, false, 0, moved);
-    auto more = repointList(partFeat, m_edgeNames, m_edgeGeometry, m_edges, false, faces, moved);
+    std::vector<ReferenceNameMatch> lost;
+    m_nameOnly = repointList(partFeat, m_faceNames, m_faceGeometry, m_faces, false, 0, moved,
+                             &lost);
+    auto more = repointList(partFeat, m_edgeNames, m_edgeGeometry, m_edges, false, faces, moved,
+                            &lost);
     m_nameOnly.insert(m_nameOnly.end(), more.begin(), more.end());
     more = repointList(partFeat, m_vertNames, m_vertGeometry, m_verts, false, faces + edges,
-                       moved);
+                       moved, &lost);
     m_nameOnly.insert(m_nameOnly.end(), more.begin(), more.end());
+    // left too, and said; what was saved of them kept (whyNameMoved())
+    m_nameOnly.insert(m_nameOnly.end(), lost.begin(), lost.end());
     return moved;
 }
 
@@ -476,9 +490,23 @@ std::vector<ReferenceNameMatch> CenterLine::repointByName(const TechDraw::DrawVi
 std::string CenterLine::whyNameMoved() const
 {
     QStringList said;
+    QStringList lost;
     for (auto& match : m_nameOnly) {
+        if (match.now.empty()) {
+            lost << QString::fromStdString(match.was);
+            continue;
+        }
         said << QCoreApplication::translate("TechDraw", "%1's name is %2's now")
                     .arg(QString::fromStdString(match.was), QString::fromStdString(match.now));
+    }
+    if (!lost.isEmpty()) {
+        // a positional name where the view was renumbered (docs/TechDrawErrors.md 5)
+        return QCoreApplication::translate(
+                   "TechDraw", "%1 is not the element it was made on: this change gave the "
+                               "view's elements other numbers, and no element has the geometry "
+                               "it was made on. Not moved: edit the centre line, or reattach it")
+            .arg(lost.join(QStringLiteral(", ")))
+            .toStdString();
     }
     if (said.isEmpty()) {
         return {};

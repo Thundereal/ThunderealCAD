@@ -155,6 +155,7 @@ App::DocumentObjectExecReturn* DrawView::recompute()
     // recorded in the document now would be wiped by the success that
     // follows (Document::_recomputeFeature resets it)
     if (ret == App::DocumentObject::StdReturn && !m_heldError.empty()) {
+        makingFailed();
         return new App::DocumentObjectExecReturn(m_heldError, this);
     }
     return ret;
@@ -195,6 +196,7 @@ void DrawView::reportLateError(const std::string& why)
     if (!isTouched()) {
         touch();
     }
+    makingFailed();
     getDocument()->signalRecomputedObject(*this);
     requestPaint();
 }

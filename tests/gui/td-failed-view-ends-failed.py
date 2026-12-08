@@ -15,6 +15,13 @@ Claims, the same for both ways:
   - failed again, saved and opened: the same state both ways, and the same
     after a recompute of the opened document;
   - threaded, the Recompute command with a worker pool: the same end.
+A failed making that leaves NOTHING drawn -- the document saved without its
+stored projections and with the plane already behind the box, so the
+section's first making after the open fails:
+  - opened, both ways: the section is touched and in error with nothing
+    drawn, and its dimension is in error, saying that the view has nothing
+    drawn to measure -- without a recompute asked for;
+  - the same after a recompute of the opened document, and after a second.
 """
 import os
 import time
@@ -150,6 +157,38 @@ def scenario(tag):
     return got
 
 
+def first_making_file():
+    """The document whose section fails its first making after an open: no
+    projection stored in it, the plane moved behind the box and not
+    recomputed, its dimension made while it was good"""
+    pref = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+    pref.SetBool("MakeInline", False)
+    pref.SetBool("StoreProjectedGeometry", False)
+    doc = build("FailedFirst")
+    doc.Section.SectionOrigin = BEHIND
+    path = os.path.join(OUT, "first.FCStd")
+    doc.saveAs(path)
+    FreeCAD.closeDocument(doc.Name)
+    return path
+
+
+def first_making(path):
+    """The states after the open, a recompute and a second"""
+    got = {}
+    doc = FreeCAD.openDocument(path)
+    settle(doc)
+    got["edges"] = len(doc.Section.getVisibleEdges())
+    got["opened"] = state(doc)
+    doc.recompute()
+    settle(doc)
+    got["recomputed"] = state(doc)
+    doc.recompute()
+    settle(doc)
+    got["again"] = state(doc)
+    FreeCAD.closeDocument(doc.Name)
+    return got
+
+
 def by_worker():
     """Threaded here; the Recompute command hands the document to a worker,
     which makes the views inline. None when no worker took it."""
@@ -185,6 +224,11 @@ def run():
         worker = by_worker()
         pref.SetBool("MakeInline", True)
         inline = scenario("inline")
+        path = first_making_file()
+        firstThread = first_making(path)
+        pref.SetBool("MakeInline", True)
+        firstInline = first_making(path)
+        pref.RemBool("StoreProjectedGeometry")
         for tag, got in (("thread", thread), ("inline", inline)):
             for phase in ("made", "edit", "again", "back", "opened", "opened, recomputed"):
                 note("INFO %s, %s: %s" % (tag, phase, got[phase]))
@@ -214,6 +258,24 @@ def run():
         for phase in ("edit", "again", "back", "opened", "opened, recomputed"):
             check("threaded and inline end the same: %s" % phase,
                   thread[phase] == inline[phase], (thread[phase], inline[phase]))
+        for tag, got in (("threaded", firstThread), ("inline", firstInline)):
+            for phase in ("opened", "recomputed", "again"):
+                note("INFO first making, %s, %s: %s" % (tag, phase, got[phase]))
+            opened = got["opened"]
+            check("%s: a first making that fails leaves the section touched and in "
+                  "error, nothing drawn" % tag,
+                  opened["Section"][0] and opened["Section"][1] and got["edges"] == 0
+                  and "The section cut failed" in opened["Section"][2],
+                  (opened["Section"], got["edges"]))
+            for phase in ("opened", "recomputed", "again"):
+                check("... its dimension in error, nothing drawn to measure: %s" % phase,
+                      got[phase]["Dim"][1]
+                      and "has nothing drawn to measure" in got[phase]["Dim"][2],
+                      got[phase]["Dim"])
+        for phase in ("opened", "recomputed", "again"):
+            check("a first making, threaded and inline end the same: %s" % phase,
+                  firstThread[phase] == firstInline[phase],
+                  (firstThread[phase], firstInline[phase]))
         if worker is None:
             note("INFO no worker took the recompute: the worker's way is not claimed")
         else:
@@ -223,6 +285,7 @@ def run():
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
         pref.RemBool("MakeInline")
+        pref.RemBool("StoreProjectedGeometry")
         for name in list(FreeCAD.listDocuments().keys()):
             FreeCAD.closeDocument(name)
         note("DONE")

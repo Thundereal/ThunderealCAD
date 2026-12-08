@@ -137,6 +137,9 @@ public:
     //@{
     void reportLateError(const std::string& why);
     void reportLateWarning(const std::string& why);
+    /// After an error of the making, late or held: what is made from this
+    /// view and can tell by itself that it failed is asked once
+    virtual void makingFailed() {}
     /// The warnings since the last recompute, one per line
     const std::string& getLateWarnings() const { return m_lateWarnings; }
     App::DocumentObjectExecReturn* recompute() override;

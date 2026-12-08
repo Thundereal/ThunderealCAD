@@ -354,6 +354,7 @@ public:
     virtual bool restoreStoredGeometry();
 
     virtual void postHlrTasks();
+    void makingFailed() override;
     virtual void postFaceExtractionTasks();
     void checkHatchFaces(App::DocumentObject* hatch, const std::vector<std::string>& subNames);
     bool waitingForFaces() const { return m_waitingForFaces; }

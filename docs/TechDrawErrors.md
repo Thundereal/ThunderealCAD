@@ -157,6 +157,20 @@ dimension still measures that, and it is what an inline failure leaves
 too. Marking it in error on the threaded path alone would make the two
 paths differ the other way round.
 
+**A making that fails with nothing drawn** is the reported case: the
+section's first making after the open failed, so there was no last drawing,
+and the dimension on it stood valid with the value it was saved with.
+Inline, the same file opened with the dimension in error, "The view ... has
+nothing drawn to measure" (3.3). The dimension says that itself, once it is
+asked -- and on the threaded path nothing asked it after the failure: it
+had been recomputed before, against a view still making, which is no error.
+`DrawViewPart::makingFailed()`, called where a making's error is reported
+(late, and held inside the view's recompute alike), asks the view's
+dimensions once when the view has nothing drawn, as `postHlrTasks()` asks
+them when a making succeeds. It cannot loop: a dimension's recompute makes
+nothing of its view. Balloons have no such rule (their execute cannot
+fail) and are not asked.
+
 One difference is left, on the view itself: its `MustExecute` reads the
 property marks (`SectionOrigin.isTouched()`), which the thread's successful
 recompute purged and an inline failure did not. `State` and what the
@@ -168,7 +182,11 @@ Test: `tests/gui/td-failed-view-ends-failed.py`
 threaded and with the MakeInline preference: after the edit, after a second
 recompute, with the plane put back, saved and opened, and made by a worker
 and put in; the same state, touched mark and error text of the view, the
-section, the dimension and the page each time.
+section, the dimension and the page each time. And the reported case: the
+document saved without stored projections and with the plane behind the
+box, opened threaded and inline -- the section touched and in error with
+nothing drawn, the dimension in error with "nothing drawn to measure",
+at the open, after a recompute and after a second.
 
 ### For the reporter
 

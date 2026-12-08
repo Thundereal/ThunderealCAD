@@ -109,6 +109,12 @@ AppExport unsigned writeEffectsOf(unsigned causes, const WriteTraits& traits);
  * shape is gathered from its shown children rather than kept in a
  * property. Empty when nothing does: showing or hiding a step of a chain
  * changes no result.
+ *
+ * An output property of `obj` written under WriteCause::ViewFit -- a datum's
+ * display size its view fits to the model -- is taken as what the view
+ * shows: no execute() of `obj` reads its own output, so only an expression
+ * naming it, a Python feature depending on `obj` (`obj` itself if it is
+ * one), and what depends on those.
  */
 AppExport std::set<DocumentObject*> writeReaches(const DocumentObject& obj, const Property& prop);
 

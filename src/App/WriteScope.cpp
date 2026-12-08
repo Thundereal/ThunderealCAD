@@ -88,8 +88,16 @@ std::set<DocumentObject*> writeReaches(const DocumentObject& obj, const Property
     const char* name = prop.getName();
     const bool relay = name && prop.getContainer() == &obj
         && (std::strcmp(name, "_GroupTouched") == 0 || std::strcmp(name, "HiddenChildren") == 0);
+    // An output fitted to the model by the object's view -- a datum's
+    // display size (ViewProviderDatumPlane::setExtents) -- is nothing the
+    // object's own execute() reads, an output being what it or its view
+    // writes: only what reads that property is reached, as of what the view
+    // shows (docs/WorkerProcess.md sec 95)
+    const bool fitted = (WriteScope::causes() & WriteCause::ViewFit)
+        && ((prop.getType() & Prop_Output) || prop.testStatus(Property::Output))
+        && prop.getContainer() == &obj;
     if (&prop != &obj.Visibility && &prop != &obj.TreeRank && &prop != &obj.ViewObject
-        && !relay) {
+        && !relay && !fitted) {
         std::set<DocumentObject*> reached = obj.getInListEx(true);
         reached.insert(self);
         return reached;
@@ -110,7 +118,8 @@ std::set<DocumentObject*> writeReaches(const DocumentObject& obj, const Property
         if (!o || readers.count(o)) {
             continue;
         }
-        if (&prop == &obj.Visibility && o->getPropertyByName("Proxy")) {
+        // A Python feature's code may read anything of what it depends on
+        if ((&prop == &obj.Visibility || fitted) && o->getPropertyByName("Proxy")) {
             readers.insert(o);
             continue;
         }

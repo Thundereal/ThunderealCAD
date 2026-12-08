@@ -48,6 +48,7 @@
 #include "DocumentPy.h"
 #include "DocumentObserverPython.h"
 #include "DocumentObjectPy.h"
+#include "WriteScope.h"
 #include "ParamRegistry.h"
 #include "Property.h"
 #include "TransactionLog.h"
@@ -98,6 +99,7 @@ static PyObject *sStopTransactionMeasure(PyObject *self, PyObject *args);
 namespace {
 PyObject* workerPoolPy(PyObject* self, PyObject* args);
 PyObject* serveWorkerPy(PyObject* self, PyObject* args);
+PyObject* writeFittedPy(PyObject* self, PyObject* args);
 PyObject* serveServicePy(PyObject* self, PyObject* args);
 PyObject* socketDirectoryPy(PyObject* self, PyObject* args);
 PyObject* workerFakedPy(PyObject* self, PyObject* args);
@@ -224,6 +226,9 @@ PyMethodDef Application::Methods[] = {
      "workerPool(doc) -> the worker processes of the document (docs/WorkerProcess.md)\n"
      "start(), submit(kind, inputs, module, tag), claim(id), state(id), result(id),\n"
      "cancel(tag), stop(reason), poll(ms), wait(seconds), info(). See freecad.worker."},
+    {"_writeFitted",   (PyCFunction) writeFittedPy, METH_VARARGS,
+     "_writeFitted(obj, name, value): obj.name = value as a view fitting it to the model writes\n"
+     "it (WriteCause::ViewFit): for tests of what such a write reaches"},
     {"_serveWorker",   (PyCFunction) serveWorkerPy, METH_VARARGS,
      "_serveWorker() -> exit code: a worker's loop, run by freecad.worker.serve()"},
     {"_serveService",  (PyCFunction) serveServicePy, METH_VARARGS,
@@ -814,6 +819,23 @@ PyObject* workerPoolPy(PyObject * /*self*/, PyObject *args)
         return nullptr;
     PY_TRY {
         return WorkerPool::pyObject(*static_cast<DocumentPy*>(pyDoc)->getDocumentPtr());
+    }PY_CATCH;
+}
+
+/// Writes `name` of `obj` under WriteCause::ViewFit, as a view provider
+/// fitting its object to the model does (ViewProviderDatumPlane::setExtents)
+PyObject* writeFittedPy(PyObject * /*self*/, PyObject *args)
+{
+    PyObject* obj = nullptr;
+    const char* name = nullptr;
+    PyObject* value = nullptr;
+    if (!PyArg_ParseTuple(args, "O!sO", &DocumentObjectPy::Type, &obj, &name, &value))
+        return nullptr;
+    PY_TRY {
+        WriteScope fitted(WriteCause::ViewFit);
+        if (PyObject_SetAttrString(obj, name, value) < 0)
+            return nullptr;
+        Py_Return;
     }PY_CATCH;
 }
 

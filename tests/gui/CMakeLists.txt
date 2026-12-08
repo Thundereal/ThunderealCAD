@@ -984,6 +984,14 @@ fc_add_gui_test(GuiTdRecomputeByWorker_tests_run
                 td-recompute-by-worker.py
                 --timeout 180)
 
+# A view whose making fails on its thread ends as one whose recompute
+# failed: touched and in error, what is made from it due -- the same
+# threaded, inline, opened from a file and put in from a worker
+# (docs/TechDrawErrors.md 3.5).
+fc_add_gui_test(GuiTdFailedViewEndsFailed_tests_run
+                td-failed-view-ends-failed.py
+                --timeout 300)
+
 # A linked pair changed in one step undoes together however the step was
 # opened, and a step is listed in the document of the view its input went
 # to, not in the active one (docs/MultiViewEdit.md sec 12.2 rules 2, 4).

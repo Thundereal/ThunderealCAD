@@ -130,6 +130,46 @@ testAnArchViewOfNoSectionPlaneSaysWhy,
 testAParametricTemplateWithNoScriptSaysWhich. The GUI gate: 32 run, 31
 pass, the miss the silhouette test as above; TestTechDrawApp 13 OK.
 
+**3.5, a late failure ends as a failed recompute does** (the reporter,
+2026-12-08: "Dimension005 is wrong but not marked as such"). 3.1 put the
+error on the view and stopped there. A threaded making ends after the
+view's recompute returned success, and that success had already purged the
+view's touched mark and gone on to its dimensions and its page. So in the
+GUI the failed view was in error but NOT touched: no recompute made it
+again, and what is made from it stood as up to date. In a console process
+or a worker, where the making is inline (`DrawView::makesInline`), the same
+document ended by the document's ordinary rule: the view touched and in
+error, what depends on it due.
+
+The rule, in the one place every late failure passes
+(`DrawView::reportLateError`, outside the view's own recompute): the view is
+left touched as well as in error. That is the whole of what a failed
+`execute()` leaves (`Document::recompute`: the failed object keeps its
+mark, and everything above it is taken out of that recompute's queue, not
+marked). With the view touched, its dimensions, balloons, page and groups
+answer that they are due, as after an inline failure, and the next
+recompute makes the view again.
+
+The dimensions are NOT put in error with "nothing drawn to measure". That
+message is for a view that drew nothing; a view whose making failed keeps
+what it drew last (the section in the test keeps its four edges), so the
+dimension still measures that, and it is what an inline failure leaves
+too. Marking it in error on the threaded path alone would make the two
+paths differ the other way round.
+
+One difference is left, on the view itself: its `MustExecute` reads the
+property marks (`SectionOrigin.isTouched()`), which the thread's successful
+recompute purged and an inline failure did not. `State` and what the
+document recomputes (`mustRecompute`, through the enforce mark `touch()`
+sets) are the same.
+
+Test: `tests/gui/td-failed-view-ends-failed.py`
+(GuiTdFailedViewEndsFailed) -- a section whose plane is put behind its box,
+threaded and with the MakeInline preference: after the edit, after a second
+recompute, with the plane put back, saved and opened, and made by a worker
+and put in; the same state, touched mark and error text of the view, the
+section, the dimension and the page each time.
+
 ### For the reporter
 
 a. How far: all of 3.1-3.3, or 3.1 and the dimensions first? Proposed:

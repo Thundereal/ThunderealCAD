@@ -187,6 +187,14 @@ void DrawView::reportLateError(const std::string& why)
     // object is in error with this text until its next recompute clears it
     // (Document::_recomputeFeature), and the views are told as after one
     getDocument()->setErrorDescription(this, why.c_str());
+    // ... and it ends as one whose execute() failed: still touched. Its
+    // recompute returned success before the making ended and the mark was
+    // purged then, so nothing would make the view again and what is made
+    // from it -- dimensions, balloons, the page -- stood as up to date
+    // (docs/TechDrawErrors.md 3.5)
+    if (!isTouched()) {
+        touch();
+    }
     getDocument()->signalRecomputedObject(*this);
     requestPaint();
 }

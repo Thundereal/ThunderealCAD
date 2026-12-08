@@ -116,6 +116,65 @@ def state(doc):
     }
 
 
+def making(doc):
+    """A drawing view still being made on its thread"""
+    for obj in doc.Objects:
+        ask = getattr(obj, "waitingForResult", None)
+        if ask is not None and ask():
+            return True
+    return False
+
+
+def make_drawing(path):
+    """A migrating document with a drawing whose section fails its first
+    making after the open (no projection stored, its plane put behind the
+    box after it was made), a dimension on that section made while it was
+    good, its page in a group (docs/WorkerProcess.md sec 99)"""
+    td = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+    td.SetBool("StoreProjectedGeometry", False)
+    PARAM.SetBool("ContentStringIds", False)
+    try:
+        doc = FreeCAD.newDocument("MigratingDrawing")
+    finally:
+        PARAM.RemBool("ContentStringIds")
+    box = doc.addObject("Part::Box", "Box")
+    group = doc.addObject("App::DocumentObjectGroup", "Group")
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    template.Template = os.path.join(
+        FreeCAD.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg")
+    page.Template = template
+    group.addObject(page)
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    page.addView(view)
+    view.Source = [box]
+    view.Direction = FreeCAD.Vector(0, 0, 1)
+    section = doc.addObject("TechDraw::DrawViewSection", "Section")
+    page.addView(section)
+    section.BaseView = view
+    section.Source = [box]
+    section.SectionNormal = FreeCAD.Vector(1, 0, 0)
+    section.Direction = FreeCAD.Vector(1, 0, 0)
+    section.SectionOrigin = FreeCAD.Vector(5, 5, 5)
+    doc.recompute()
+    end = time.time() + 60
+    while making(doc) and time.time() < end:
+        pump(10)
+    dim = doc.addObject("TechDraw::DrawViewDimension", "Dim")
+    dim.Type = "DistanceX"
+    dim.References2D = [(section, "Edge0")]
+    page.addView(dim)
+    doc.recompute()
+    while making(doc) and time.time() < end:
+        pump(10)
+    box.Shape = Part.makeBox(10, 10, 10)
+    section.SectionOrigin = FreeCAD.Vector(-5, 5, 5)
+    doc.saveAs(path)
+    FreeCAD.closeDocument(doc.Name)
+    td.RemBool("StoreProjectedGeometry")
+    pump(20)
+
+
 def opened(path, under=None, seconds=120):
     """Open, Yes; `under(doc)` right after the open returns, which is under
     the worker's job; wait for the recompute and the error box"""
@@ -129,7 +188,7 @@ def opened(path, under=None, seconds=120):
     quiet = 0
     while time.time() < end and quiet < 20:
         pump(10)
-        quiet = 0 if (pool.recomputing() or doc.Recomputing) else quiet + 1
+        quiet = 0 if (pool.recomputing() or doc.Recomputing or making(doc)) else quiet + 1
     pump(50)
     boxes.stop()
     info = pool.recomputeInfo()
@@ -199,6 +258,36 @@ def run():
         check("no edit: the touched set is the one in process",
               got["touched"] == here["touched"], (got["touched"], here["touched"]))
         check("no edit: ends as in process", got == here, (got, here))
+
+        # A drawing whose section fails its first making after the open: the
+        # reference is the recompute in process with the views made inline
+        # (a console's, a worker's); the worker route, its result put in
+        # here, ends with the same objects touched and in error (sec 99)
+        drawing = os.path.join(OUT, "migrating-drawing.FCStd")
+        make_drawing(drawing)
+        td = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+        WORKERS.SetBool("RecomputeCommand", False)
+        td.SetBool("MakeInline", True)
+        try:
+            asked, handed, info, inline = opened(drawing)
+        finally:
+            td.RemBool("MakeInline")
+            WORKERS.RemBool("RecomputeCommand")
+        note("INFO drawing, in process, made inline: %s" % (inline,))
+        check("drawing in process: the prompt came, nothing handed over",
+              asked and not handed, brief(info))
+        check("drawing in process: the section is in error",
+              "Section" in [e[0] for e in inline["errors"]], inline["errors"])
+
+        asked, handed, info, got = opened(drawing)
+        note("INFO drawing, by a worker: %s %s" % (brief(info), got))
+        check("drawing worker: handed over and put in",
+              asked and handed and info["Applied"] >= 1 and info["Failed"] == 0, brief(info))
+        check("drawing worker: the touched set is the inline one",
+              got["touched"] == inline["touched"], (got["touched"], inline["touched"]))
+        check("drawing worker: the objects in error are the inline ones",
+              [e[0] for e in got["errors"]] == [e[0] for e in inline["errors"]],
+              (got["errors"], inline["errors"]))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

@@ -6229,3 +6229,31 @@ Tests: `TestWorkerPool.TestWorkerRecompute.testAChildThatGivesNoShapeShownInAGro
 (an `App::FeatureTest` in a plain group read by a link, hidden under the
 job: not dropped) and `testAChildWithAShapeHiddenInAGroupDropsTheJob` (a
 `Part::Box` there: dropped, as before).
+
+## 99. A put-in asks a view's dimensions as the view does (2026-12-08)
+
+The scanner copy with its addons, the migration recompute: in process,
+made inline, it ends with SectionView003, Page004 and Group touched, and
+SectionView003 and Dimension005 in error. By a worker, put in here, it
+ended with Dimension005 touched as well. The section fails its making;
+its dimension, asked by the view after the failure, is in error and not
+marked -- the view asks its dimensions under the NoTouch status on every
+path (`makingFailed`, `postHlrTasks`). In the worker it was asked so. The
+put-in, re-making what a supplied object's execute() recomputed there
+(sec 46), asked it "as the view asks it" with `enforceRecompute()` and
+`recomputeFeature()`, but without that status: the dimension, clean
+before, was marked, its recompute failed, and the mark stayed. A trace of
+every touch named it: "Dimension005 touch, no NoTouch, in SectionView003's
+turn of the put-in".
+
+**Now** the put-in holds NoTouch on each such object around the two calls,
+as the view does. An object touched before keeps its mark; none is added.
+The scanner's worker route ends as the inline one: touched SectionView003,
+Page004, Group; in error SectionView003, Dimension005.
+
+Test: `tests/gui/migration-recompute-by-worker-ends.py` gains a drawing:
+a migrating document whose section fails its first making after the open,
+a dimension on it, the page in a group. Opened in process with the views
+made inline (TechDraw's MakeInline, the reference) and by a worker with
+the GUI's own making: the touched set and the objects in error are the
+same.

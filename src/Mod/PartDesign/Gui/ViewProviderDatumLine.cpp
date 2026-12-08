@@ -29,6 +29,7 @@
 # include <Precision.hxx>
 #endif
 
+#include <App/WriteScope.h>
 #include <Base/Tools.h>
 #include <Mod/Part/Gui/SoBrepEdgeSet.h>
 #include <Mod/PartDesign/App/DatumLine.h>
@@ -119,6 +120,8 @@ void ViewProviderDatumLine::setExtents (Base::BoundBox3d bbox) {
         bbox.MaxZ = center + length/2.0; 
         bbox.MinZ = center - length/2.0; 
     }
+    // Fitted to the model by its view: no edit of the design
+    App::WriteScope fitted(App::WriteCause::ViewFit);
     if (length != pcDatum->Length.getValue()) {
         Base::ObjectStatusLocker<App::Property::Status, App::Property> guard(App::Property::User3, &pcDatum->Length);
         pcDatum->Length.setValue(length);

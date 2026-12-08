@@ -27,6 +27,7 @@
 #include <QFutureWatcher>
 #include <QtConcurrentRun>
 
+#include <App/WriteScope.h>
 #include <Base/Parameter.h>
 
 #include "DrawView.h"
@@ -51,14 +52,23 @@ void startMaking(std::unique_ptr<QFutureWatcher<void>>& watcher, Work work, Fini
         ParameterWorkerScope scope("TechDraw");
         work();
     };
+    // What `finished` writes -- the projection, a section's cut, the saved
+    // geometry of the dimensions it has recomputed -- is the view's recompute
+    // ending, late when a thread made it and the event loop delivers it: a
+    // recompute's output, said so to who asks what a write is. A worker
+    // recompute under way is not dropped for it (docs/WorkerProcess.md sec 92)
+    auto derived = [finished]() {
+        App::WriteScope scope(App::WriteCause::Recompute);
+        finished();
+    };
     if (DrawView::makesInline()) {
         watcher.reset();
         guarded();
-        finished();
+        derived();
         return;
     }
     watcher.reset(new QFutureWatcher<void>());
-    QObject::connect(watcher.get(), &QFutureWatcherBase::finished, watcher.get(), finished);
+    QObject::connect(watcher.get(), &QFutureWatcherBase::finished, watcher.get(), derived);
     watcher->setFuture(QtConcurrent::run(guarded));
 }
 

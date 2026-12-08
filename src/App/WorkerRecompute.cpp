@@ -1731,6 +1731,14 @@ struct State
     /// left objects it was made for touched: handed over again once the
     /// document is free (sec 75)
     bool again = false;
+    /// A part was dropped by a change that was no edit (WorkerPool::NotAnEdit):
+    /// once nothing of it is with the workers or waiting to be put in, it is
+    /// handed over again -- once; dropped so again, its client is told it
+    /// failed and makes it in process (docs/WorkerProcess.md sec 92)
+    bool redo = false;
+    bool retried = false;
+    /// start() called by startAgain(), not by a client
+    bool startingAgain = false;
     /// Taken by a recompute run here: the hook for as long as it runs
     std::unique_ptr<Supplier> borrowed;
     /// Objects whose execute() crashed a worker on what they read now, each
@@ -1865,6 +1873,31 @@ void dropFile(State& s)
     if (any) {
         spoil(s);
     }
+}
+
+void schedule(State& s);
+
+/// A drop that was no edit's, once nothing is with the workers or waiting:
+/// handed over again the first time, failed the second -- before changed(),
+/// so that a client watching sees it still running, or failed
+void settleDrop(State& s)
+{
+    if (!s.redo || s.applying || making(s) || hasResult(s)) {
+        return;
+    }
+    s.redo = false;
+    if (!s.retried) {
+        s.retried = true;
+        s.again = true;
+        s.info.reason = std::string(WorkerPool::NotAnEdit) + ": handed over again";
+        FC_LOG(s.doc.getName() << ": a worker's recompute dropped by no edit, handed over again");
+        schedule(s);
+        return;
+    }
+    s.retried = false;
+    ++s.info.failed;
+    s.info.reason = std::string(WorkerPool::NotAnEdit) + ", twice";
+    FC_LOG(s.doc.getName() << ": a worker's recompute dropped by no edit twice: not handed over");
 }
 
 /** The numbers a worker's objects gave things, taken as this process's:
@@ -2258,6 +2291,10 @@ void apply(State& s)
     s.info.leftOut = static_cast<long>(left.size());
     s.info.reason = left.empty() ? std::string() : "part of it was dropped: " + dropped;
     supplier.reset();
+    if (!s.redo) {
+        s.retried = false;
+    }
+    settleDrop(s);
     changed(s);
 }
 
@@ -2274,7 +2311,10 @@ void startAgain(State& s)
     }
     s.again = false;
     std::string why;
-    if (!WorkerRecompute::start(s.doc, {}, &why, s.forced)) {
+    s.startingAgain = true;
+    const bool started = WorkerRecompute::start(s.doc, {}, &why, s.forced);
+    s.startingAgain = false;
+    if (!started) {
         if (why != "nothing to recompute") {
             // Its client recomputes here, as for one a worker could not make
             ++s.info.failed;
@@ -2478,11 +2518,15 @@ void done(const std::string& name, WorkerPool::JobId id, WorkerPool::Result& r)
             ++s->info.cancelled;
             s->info.reason = r.error;
             part->dropped = r.error.empty() ? std::string("dropped") : r.error;
+            if (r.error == WorkerPool::NotAnEdit) {
+                s->redo = true;
+            }
             break;
     }
     if (!making(*s) && hasResult(*s)) {
         schedule(*s);
     }
+    settleDrop(*s);
     changed(*s);
 }
 
@@ -2624,7 +2668,8 @@ State& stateFor(Document& doc)
     s.conns.emplace_back(doc.signalChangedObject.connect(
         [&s](const DocumentObject& obj, const Property& prop) {
             if (s.crashed.empty() || s.applying || s.doc.testStatus(Document::Recomputing)
-                || (WriteScope::causes() & WriteCause::Animation)
+                || obj.isRecomputing()
+                || (WriteScope::causes() & (WriteCause::Animation | WriteCause::Recompute))
                 || !(s.doc.writeEffects(prop) & WriteEffect::Dirty)) {
                 return;
             }
@@ -2653,15 +2698,30 @@ State& stateFor(Document& doc)
         }));
     s.conns.emplace_back(doc.signalChangedObject.connect(
         [&s, reaches](const DocumentObject& obj, const Property& prop) {
+            // One object's own recompute output, made outside a recompute
+            // of the document, is no change of the design: as the pool
+            // takes it (sec 92)
             if (!hasResult(s) || s.applying || s.doc.testStatus(Document::Recomputing)
-                || (WriteScope::causes() & WriteCause::Animation)
-                || !(s.doc.writeEffects(prop) & WriteEffect::Dirty)) {
+                || obj.isRecomputing()
+                || (WriteScope::causes() & (WriteCause::Animation | WriteCause::Recompute))) {
+                return;
+            }
+            const unsigned fx = s.doc.writeEffects(prop);
+            if (!(fx & WriteEffect::Dirty)) {
                 return;
             }
             if (reaches(writeReaches(obj, prop))) {
+                const bool edit = s.doc.isPerformingTransaction()
+                    || ((fx & WriteEffect::Step)
+                        && !(WriteScope::causes()
+                             & (WriteCause::ViewFit | WriteCause::Bookkeeping)));
                 dropFile(s);
                 ++s.info.cancelled;
-                s.info.reason = "the design changed";
+                s.info.reason = edit ? "the design changed" : WorkerPool::NotAnEdit;
+                if (!edit) {
+                    s.redo = true;
+                    settleDrop(s);
+                }
                 changed(s);
             }
         }));
@@ -3131,6 +3191,10 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
         return refuse("the document skips recomputes");
     }
     s.forced = force;
+    if (!s.startingAgain) {
+        s.retried = false;
+        s.redo = false;
+    }
     // What a recompute would reach: what is touched, or asked for, and
     // everything depending on it
     const std::set<DocumentObject*> all = reachOf(doc, objs);
@@ -3361,6 +3425,8 @@ void WorkerRecompute::cancel(Document& doc, const std::string& why)
     State* s = stateOf(doc);
     if (s) {
         s->again = false;
+        s->redo = false;
+        s->retried = false;
     }
     if (!s || (!making(*s) && !hasResult(*s))) {
         return;

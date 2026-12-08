@@ -43,8 +43,12 @@ namespace Gui
  * and the caller recomputes here. A recompute the workers then fail or
  * cannot make is run here. `force` as Document::recompute()'s: Std_Refresh
  * recomputes a document that skips recomputes, and so does this for it.
+ * `warnErrors`: when it ends with an object in error -- put in, or run here
+ * -- the "Recompute error" box is shown, as the migration prompt's
+ * recompute in process shows it (docs/WorkerProcess.md sec 92).
  */
-GuiExport bool recomputeByWorkers(App::Document& doc, bool force = false);
+GuiExport bool recomputeByWorkers(App::Document& doc, bool force = false,
+                                  bool warnErrors = false);
 
 /** Whether the recompute an edit calls for -- the property editor's, as
  * it commits an edit -- is for the workers (docs/WorkerProcess.md sec 28):

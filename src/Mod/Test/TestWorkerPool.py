@@ -3337,6 +3337,102 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(after.ExecCount, afterCount)
         self.assertEqual((feature.State, after.State), states)
 
+    def failingAndChains(self):
+        """Failing (in error), After reading it, and three counted objects
+        that depend on neither: all to recompute"""
+        failing = self.doc.addObject("App::FeatureTest", "Failing")
+        after = self.doc.addObject("App::FeatureTest", "After")
+        after.Link = failing
+        counted = [self.counted("Chain%d" % k, Input=1) for k in range(3)]
+        self.doc.recompute()
+        failing.ExceptionType = 2
+        for obj in counted:
+            obj.Input = 4
+        return failing, after, counted
+
+    def testAnObjectsOwnRecomputeOutputDoesNotDropTheJob(self):
+        """One object recomputed alone in this process while a worker makes
+        the document's recompute -- a drawing's dimensions made as its
+        projection ends -- writes its own output: no edit of the design.
+        The job stands, its result is put in, nothing is left touched, and
+        the failed object is in its error (docs/WorkerProcess.md sec 92)"""
+        failing, after, counted = self.failingAndChains()
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        counted[0].recompute()
+        self.assertEqual(counted[0].MadeBy, os.getpid())
+        self.assertTrue(self.pool.recomputing(), self.pool.recomputeInfo())
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Applied"], info["Cancelled"], info["Failed"]), (1, 0, 0), info)
+        self.assertEqual([obj.Result for obj in counted], [8, 8, 8])
+        self.assertNotEqual(counted[1].MadeBy, os.getpid())
+        self.assertEqual(self.touched(), ["Failing"])
+        self.assertIn("Invalid", failing.State)
+        self.assertIn("Testexception", failing.getStatusString())
+
+    def testADropThatIsNoEditIsHandedOverAgain(self):
+        """A value the program keeps by itself (no undo step: NoModify)
+        changes under the job: dropped, and handed over again without the
+        client asking; the request ends recomputed, the failed object in
+        its error (sec 92)"""
+        failing, after, counted = self.failingAndChains()
+        counted[0].setPropertyStatus("Input", "NoModify")
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        started = self.pool.recomputeInfo()["Started"]
+        counted[0].Input = 5
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Cancelled"], 1, info)
+        self.assertIn("by no edit", info["Reason"], info)
+        self.assertTrue(self.pool.recomputing(), info)
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Started"], info["Applied"], info["Failed"]),
+                         (started + 1, 1, 0), info)
+        self.assertEqual([obj.Result for obj in counted], [10, 8, 8])
+        self.assertEqual(self.touched(), ["Failing"])
+        self.assertIn("Invalid", failing.State)
+        self.assertIn("Testexception", failing.getStatusString())
+
+    def testADropThatIsNoEditTwiceFails(self):
+        """Dropped so again after it was handed over again: failed, which
+        its client -- the GUI's command -- makes in process (sec 92)"""
+        failing, after, counted = self.failingAndChains()
+        counted[0].setPropertyStatus("Input", "NoModify")
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        counted[0].Input = 5
+        self.assertFalse(self.pool.waitRecompute(0))  # handed over again
+        self.assertEqual(self.pool.recomputeInfo()["Started"], 2, self.pool.recomputeInfo())
+        counted[0].Input = 6
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Started"], info["Applied"], info["Cancelled"], info["Failed"]),
+                         (2, 0, 2, 1), info)
+        self.assertIn("twice", info["Reason"], info)
+        # The client's part: in process, to the same end
+        self.doc.recompute()
+        self.assertEqual([obj.Result for obj in counted], [12, 8, 8])
+        self.assertEqual(self.touched(), ["Failing"])
+        self.assertIn("Testexception", failing.getStatusString())
+
+    def testAnEditDropsItForTheEditsOwnRecompute(self):
+        """An edit under the job drops it, said as an edit's; it is not
+        handed over again behind the user's back. The edit's own recompute
+        makes what was left with the rest, to the same end (sec 92)"""
+        failing, after, counted = self.failingAndChains()
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        counted[0].Input = 5
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Started"], info["Applied"], info["Cancelled"], info["Failed"]),
+                         (1, 0, 1, 0), info)
+        self.assertEqual(info["Reason"], "the design changed")
+        self.assertEqual(self.touched(), ["Chain0", "Chain1", "Chain2", "Failing"])
+        info = self.byWorker()
+        self.assertEqual(info["Applied"], 1, info)
+        self.assertEqual([obj.Result for obj in counted], [10, 8, 8])
+        self.assertEqual(self.touched(), ["Failing"])
+        self.assertIn("Testexception", failing.getStatusString())
+
     def testAWorkerKeepsWhatItMadeAsItMovesAcrossIt(self):
         """The next move of a worker crosses the rows its own result was put
         in as: what it sent it keeps as it holds it, not read back as this

@@ -342,6 +342,8 @@ public:
     // signal an aborted transaction
     fastsignals::signal<void (const App::Document&)> signalAbortTransaction;
     fastsignals::signal<void (const App::Document&, const std::vector<App::DocumentObject*>&)> signalSkipRecompute;
+    /// an object's late work ended (endLateWork), or the object went
+    fastsignals::signal<void (const App::Document&, const App::DocumentObject&)> signalLateWorkEnded;
     fastsignals::signal<void (const App::DocumentObject&)> signalFinishRestoreObject;
     fastsignals::signal<void (const App::Document&,const App::Property&)> signalChangePropertyEditor;
     //@}
@@ -1833,6 +1835,21 @@ public:
     void setErrorDescription(App::DocumentObject *, const char *);
     /// set the text of the error of a specified object
     void setErrorDescription(App::Property *, const char *);
+    /** @name Work a recompute left running
+     * An object whose recompute returned with work still running -- a
+     * TechDraw view's making on a thread -- whose failure, known later, is
+     * that recompute's (docs/TechDrawErrors.md 3.5). Whoever started the
+     * recompute and reports its end waits for these: the migration
+     * prompt's error box. An object removed from the document ends its own.
+     */
+    //@{
+    void addLateWork(App::DocumentObject *);
+    void endLateWork(App::DocumentObject *);
+    std::vector<App::DocumentObject*> getLateWork() const;
+    /// Errors ever logged (setErrorDescription, a failed execute()): grown
+    /// since a recompute began, something in it failed
+    unsigned long getRecomputeLogAdded() const;
+    //@}
     /// return the status bits
     bool testStatus(Status pos) const;
     /// set the status bits

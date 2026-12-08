@@ -173,7 +173,7 @@ protected:
     /// The making started by the last recompute ended without an error:
     /// what was due above the view then is no longer this view's to answer
     /// for (docs/TechDrawErrors.md 3.5)
-    void makingSucceeded() { m_dueAbove.clear(); }
+    void makingSucceeded();
 
 private:
     static const char* ScaleTypeEnums[];

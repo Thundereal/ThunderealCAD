@@ -301,6 +301,8 @@ struct DocumentP
         std::unique_ptr<App::DocumentObjectExecReturn> > _RecomputeLog;
     /// Entries ever added to _RecomputeLog: a recompute failed if it added any
     unsigned long recomputeLogAdded = 0;
+    /// Document::addLateWork: objects whose recompute left work running
+    std::set<DocumentObject*> lateWork;
 
     StringHasherRef Hasher;
 

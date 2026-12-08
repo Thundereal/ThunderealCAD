@@ -997,6 +997,11 @@ fc_add_gui_test(GuiTdFailedViewEndsFailed_tests_run
 fc_add_gui_test(GuiTdLateFailureEndsAsInline_tests_run
                 td-late-failure-ends-as-inline.py
                 --timeout 600)
+# ... and the migration prompt's recompute says it in one error box, as
+# inline, once the makings it left running are in ("The error box").
+fc_add_gui_test(GuiTdLateFailureOneErrorBox_tests_run
+                td-late-failure-one-error-box.py
+                --timeout 600)
 
 # A line format on a projected edge follows the edge, found again by its
 # geometry; one whose edge is gone is inactive and said, never applied to

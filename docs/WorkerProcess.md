@@ -6257,4 +6257,5 @@ sec 94's, in `GroupExtension`.
 Tests: `TestWorkerPool.TestWorkerRecompute.testAChildThatGivesNoShapeShownInAGroupKeepsTheJob`
 (an `App::FeatureTest` in a plain group read by a link, hidden under the
 job: not dropped) and `testAChildWithAShapeHiddenInAGroupDropsTheJob` (a
-`Part::Box` there: dropped, as before).
+`Part::Box` there: dropped, as before -- as no edit, handed over again, the
+group's mirror being written quietly since sec 94).

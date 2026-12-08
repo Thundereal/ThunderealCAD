@@ -3586,18 +3586,18 @@ class TestWorkerRecompute(unittest.TestCase):
     def testAChildWithAShapeHiddenInAGroupDropsTheJob(self):
         """The same with a child a shape gather takes, a Part::Box: the group's
         shape changes, so what reads the group is reached and the job dropped,
-        as before -- for the edit's own recompute, which leaves the group and
-        its reader to make (sec 96)"""
+        as before -- as no edit, the group's mirror of the hide being written
+        quietly (sec 94), and handed over again to the end the hide asks
+        (sec 96)"""
         group, child, reader = self.groupRead("Part::Box")
         self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
         child.Visibility = False
         info = self.pool.recomputeInfo()
         self.assertEqual(info["Cancelled"], 1, info)
-        self.assertEqual(info["Reason"], "the design changed", info)
+        self.assertIn("by no edit", info["Reason"], info)
         self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
-        self.assertEqual(self.pool.recomputeInfo()["Applied"], 0)
-        self.assertEqual(self.touched(), ["Group", "Reader"])
-        self.doc.recompute()
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Started"], info["Applied"], info["Cancelled"]), (2, 1, 1), info)
         self.assertEqual(self.touched(), [])
 
     def testAnEditDropsItForTheEditsOwnRecompute(self):

@@ -10,8 +10,18 @@ Opened as File > Open does, on a copy, with the recompute kept in this
 process (no worker): the migration's question answered Yes, the recompute and
 the drawings waited for. Then the document's fingerprint -- per object its
 type, whether it is in error, its shape's counts, box, length, area and
-volume (tests/private_models.py) -- against scanner.golden.json, kept beside
-the model.
+volume (tests/private_models.py) -- against the golden record kept beside the
+model.
+
+Two states, each with a record of its own, and the result says which ran:
+  none    no addon in the run's Mod folder; the 37 Python objects stay as
+          the file has them (scanner.golden.json)
+  addons  the addons of tests/private-addons.txt at their commits, as the
+          model's owner runs it (scanner.addons.golden.json): the drivers'
+          GT_ADDONS names the folder scripts/fetch-private-models.sh filled
+          (FC_PRIVATE_ADDONS; ctest takes it from the cache entry of that
+          name)
+Some of the addons, or one at another commit, is neither and fails.
 
 FC_PRIVATE_MODELS_WRITE_GOLDEN=1 writes the golden record into GT_OUT in
 place of comparing: how the record is made, by whoever has the model.
@@ -109,14 +119,17 @@ def run():
     try:
         try:
             source = private_models.find(MODEL)
-            golden = None if WRITE else private_models.load_golden(MODEL)
+            state = private_models.addons_state(
+                os.path.join(FreeCAD.getUserAppDataDir(), "Mod"))
+            golden = None if WRITE else private_models.load_golden(MODEL, state)
         except private_models.NotFetched as e:
             note(str(e))
             return
         except private_models.WrongModel as e:
-            check("the model is the one the manifest names", False, e)
+            check("the model, its record and the addons are the manifests'", False, e)
             return
-        check("the model is the one the manifest names", True)
+        check("the model, its record and the addons are the manifests'", True)
+        note("INFO state: %s (%s)" % (state, private_models.golden_name(MODEL, state)))
 
         path = os.path.join(OUT, MODEL)
         shutil.copyfile(source, path)
@@ -145,7 +158,7 @@ def run():
         note("INFO fingerprint: %d objects, %d with a shape, %d in error"
              % (len(got), shapes, errors))
         if WRITE:
-            target = os.path.join(OUT, private_models.golden_name(MODEL))
+            target = os.path.join(OUT, private_models.golden_name(MODEL, state))
             with open(target, "w", encoding="utf-8", newline="\n") as f:
                 json.dump(got, f, indent=0, sort_keys=True)
                 f.write("\n")

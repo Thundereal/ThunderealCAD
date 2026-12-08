@@ -15,6 +15,13 @@ A test asks `find(name)`:
     which the test reports as a failure, never as a skip;
   - else the path.
 
+A model's Python objects are an addon's: tests/private-addons.txt names the
+addons at the commits the model's owner runs, the fetch script clones them
+into the folder FC_PRIVATE_ADDONS names, and a run that has that folder as
+its Mod folder (the GUI drivers' GT_ADDONS) is the model as its owner uses
+it. `addons_state` says which of the two states a run is in; each has a
+golden record of its own.
+
 The fingerprint (`fingerprint`, `compare`) is what a golden record holds of a
 document: per object its type, whether it is in error, and of a shape the
 counts, the box, the lengths, areas and volumes. Names, types and numbers --
@@ -26,6 +33,7 @@ import os
 
 ENV = "FC_PRIVATE_MODELS"
 MANIFEST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "private-models.sha256")
+ADDONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "private-addons.txt")
 
 # A value differs when it is off by more than both; a box's coordinate near
 # zero is held by the absolute one
@@ -88,12 +96,62 @@ def find(name, verify=True):
     return path
 
 
-def golden_name(model):
-    return os.path.splitext(model)[0] + ".golden.json"
+def addons():
+    """[(folder, url, commit)] of tests/private-addons.txt: the addons a
+    private model's objects come from, each at the commit the model's owner
+    runs"""
+    out = []
+    with open(ADDONS, "r", encoding="ascii") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#"):
+                name, url, commit = line.split()
+                out.append((name, url, commit.lower()))
+    return out
 
 
-def load_golden(model):
-    with open(find(golden_name(model)), "r", encoding="utf-8") as f:
+def addons_state(mod):
+    """What the program runs with, from its own Mod folder `mod`
+    (FreeCAD.getUserAppDataDir()/Mod): "none" with no addon of the manifest
+    there, "addons" with every one at its commit. WrongModel for anything
+    between -- some of them, or one at another commit -- which is neither
+    state a golden record is of"""
+    have, absent, wrong = [], [], []
+    for name, _url, commit in addons():
+        where = os.path.join(mod, name)
+        if not os.path.isdir(where):
+            absent.append(name)
+            continue
+        try:
+            with open(os.path.join(where, ".git", "HEAD"), "r", encoding="ascii") as f:
+                at = f.read().strip().lower()
+        except OSError:
+            at = "no checkout"
+        (have if at == commit else wrong).append(name if at == commit else "%s at %s" % (name, at))
+    if wrong:
+        raise WrongModel("addons not at the manifest's commit: %s" % ", ".join(wrong))
+    if have and absent:
+        raise WrongModel("some addons of the manifest only: have %s, not %s"
+                         % (", ".join(have), ", ".join(absent)))
+    return "addons" if have else "none"
+
+
+def golden_name(model, state="none"):
+    """scanner.golden.json without addons, scanner.addons.golden.json with"""
+    middle = ".golden.json" if state == "none" else ".%s.golden.json" % state
+    return os.path.splitext(model)[0] + middle
+
+
+def load_golden(model, state="none"):
+    """The golden record of the model in a state; NotFetched (a SKIP) where
+    no record of that state has been made yet -- the manifest has no line
+    for it"""
+    name = golden_name(model, state)
+    if name not in manifest():
+        skip = NotFetched(name)
+        skip.args = ("SKIP no golden record of the state %s yet: %s" % (state, name),)
+        raise skip
+    with open(find(name), "r", encoding="utf-8") as f:
         return json.load(f)
 
 

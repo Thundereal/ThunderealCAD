@@ -1031,13 +1031,40 @@ pages). A box has such a model or it does not, and both are a normal state.
   under its sha256 (`<model>.golden.<first 12 of the sha256>.json`), so that
   a checkout of an older commit can still be given its record. The
   manifest's new sha256 and the reason go in the same commit.
+- **The addons a model needs.** scanner's 37 Python objects are two addons'
+  (22 screws of Fasteners, 15 objects of OpticsWorkbench). Without them the
+  program opens the model and leaves those objects as the file has them --
+  one state; with them it is the model as its owner runs it -- another, with
+  other shapes. `tests/private-addons.txt` names each addon's folder, its
+  repository (the owner's own fork) and the commit the owner runs;
+  `scripts/fetch-private-models.sh` clones them at those commits into the
+  folder `FC_PRIVATE_ADDONS` names, a checkout per addon, outside the source
+  tree and every build tree. A run has them when that folder is its Mod
+  folder: the drivers' `GT_ADDONS`, which ctest sets from the cache entry
+  `FC_PRIVATE_ADDONS` (`cmake -DFC_PRIVATE_ADDONS=<folder>`), or by hand,
+  `GT_ADDONS=<folder> scripts/gui-test.sh ...`. The test reads its own Mod
+  folder and says the state in its result: `none`, compared with
+  `<model>.golden.json`, or `addons`, every addon of the manifest at its
+  commit, compared with `<model>.addons.golden.json`. Some of them, one at
+  another commit, or a folder that is no checkout is neither state and
+  FAILS; a state with no record in the manifest yet says
+  `SKIP no golden record of the state ...`. An addon whose line is not in
+  the manifest is not part of either state: until Fasteners has a line
+  there is no `addons` record.
+- **Where two programs part.** `tests/private_model_roots.py` is a tool, not
+  a test: run in the console by a program of any age
+  (`FC_PRIVATE_MODELS=<folder> FreeCADCmd tests/private_model_roots.py`), it
+  recomputes the model and lists the roots -- the objects whose own shape is
+  another one afterwards while nothing they depend on changed -- with
+  counts, measures and the faces that went and came. The same lines from an
+  old build and a new one say which roots are the newer program's.
 - **A result line carries names and numbers only**, and the first 40
   differences; the count is always said.
 
 `GuiPrivateModelScanner_tests_run` (`tests/gui/private-model-scanner.py`):
 the model opened on a copy as File > Open does, workers off, the migration's
 question answered Yes, the recompute and the drawings waited for, then the
-fingerprint against `scanner.golden.json`.
+fingerprint against the golden record of the state the run is in.
 
 ## 2. Why ctest says 522 and the binaries add up to 1389
 

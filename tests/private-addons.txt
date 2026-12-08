@@ -1,0 +1,5 @@
+# The addons a private model's objects come from (docs/Testing.md, "Private
+# models"), each at the commit the model's owner runs: the folder under Mod,
+# the repository, the commit. scripts/fetch-private-models.sh clones them
+# into the folder FC_PRIVATE_ADDONS names.
+OpticsWorkbench https://github.com/realthunder/OpticsWorkbench.git f26ca22585f28fbbdcefd35e262195e7c08ba8a9

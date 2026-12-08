@@ -4176,3 +4176,14 @@ fc_add_gui_test(GuiShapeStringTableAfterGuiOpen_tests_run
 # SKIP on a box without the model (FC_PRIVATE_MODELS); the wrong file fails.
 fc_add_gui_test(GuiPrivateModelScanner_tests_run private-model-scanner.py
                 --timeout 900)
+# With the addons its Python objects come from, the model as its owner runs
+# it: FC_PRIVATE_ADDONS names the folder scripts/fetch-private-models.sh
+# filled (a checkout per addon of tests/private-addons.txt, outside the
+# tree), linked as the run's Mod folder. Empty, the run has no addon and
+# compares the record of that state; the result says which state ran.
+set(FC_PRIVATE_ADDONS "" CACHE PATH
+    "The folder of addon checkouts (tests/private-addons.txt) for the private model tests")
+if(FC_PRIVATE_ADDONS)
+    set_property(TEST GuiPrivateModelScanner_tests_run APPEND PROPERTY ENVIRONMENT
+                 "GT_ADDONS=${FC_PRIVATE_ADDONS}")
+endif()

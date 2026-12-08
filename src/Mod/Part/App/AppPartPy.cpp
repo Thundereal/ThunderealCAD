@@ -1124,8 +1124,16 @@ private:
         MeshWhere at = w == "here" ? MeshWhere::Here
             : w == "worker" ? MeshWhere::Worker : MeshWhere::Setting;
         auto theShape = static_cast<Part::TopoShapePy*>(shape)->getTopoShapePtr()->getShape();
-        return Py::Boolean(Part::meshShape(theShape, params, "a shape from Python", nullptr, at,
-                                           PyObject_IsTrue(crash) != 0));
+        const bool crashes = PyObject_IsTrue(crash) != 0;
+        bool meshed = false;
+        {
+            // Not Python's while it meshes, or waits for a helper: calls from
+            // threads of their own run side by side, as a load's do
+            // (docs/WorkerProcess.md sec 100)
+            Base::PyGILStateRelease release;
+            meshed = Part::meshShape(theShape, params, "a shape from Python", nullptr, at, crashes);
+        }
+        return Py::Boolean(meshed);
     }
     Py::Object meshDigest(const Py::Tuple& args)
     {

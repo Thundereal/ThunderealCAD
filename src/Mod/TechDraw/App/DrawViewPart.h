@@ -286,6 +286,11 @@ public:
     //! its element vouches where it names `subName`; a positional one, or
     //! none, only where this making did not renumber the view.
     bool nameVouches(const std::string& savedName, const std::string& subName) const;
+    //! Where nameVouches() holds: whether it holds by the number alone on a
+    //! drawing nothing could check (drawingUnchecked()) -- the view not seen
+    //! to renumber only because there was nothing to see it by, and no name
+    //! that follows its element naming `subName`
+    bool vouchesByNumberAlone(const std::string& savedName, const std::string& subName) const;
     //! An element's geometry as a key with no centring in it: the same
     //! element, unchanged, has the same key whatever the view was centred
     //! on. `canonical` is in the frame references are kept in (unscaled,
@@ -420,15 +425,24 @@ public:
     void noteDrawing(bool drew)
     {
         if (m_drewSinceOpen) {
+            if (drew) {
+                // a later drawing: measured against the one before it
+                m_drawingUnchecked = false;
+            }
             return;
         }
         if (drew) {
             m_drewSinceOpen = true;
+            m_drawingUnchecked = m_emptyAtOpen;
         }
         else {
             m_emptyAtOpen = true;
         }
     }
+    //! the drawing the view has is its first since it had nothing drawn when
+    //! its file was opened: no table before it, and nothing drawn that its
+    //! numbers could be checked against
+    bool drawingUnchecked() const { return m_drawingUnchecked; }
     virtual void postFaceExtractionTasks();
     void checkHatchFaces(App::DocumentObject* hatch, const std::vector<std::string>& subNames);
     bool waitingForFaces() const { return m_waitingForFaces; }
@@ -509,6 +523,8 @@ private:
     //! drawn (noteDrawing)
     bool m_drewSinceOpen = true;
     bool m_emptyAtOpen = false;
+    //! drawingUnchecked()
+    bool m_drawingUnchecked = false;
     bool m_geometryFromStore = false;
     /// ProjectedGeometry written by a worker's result being put in
     bool m_resultPutIn = false;

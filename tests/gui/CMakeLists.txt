@@ -1011,6 +1011,12 @@ fc_add_gui_test(GuiTdStaleFormatsAreNotLost_tests_run
 fc_add_gui_test(GuiTdFormatsPlacedByNumber_tests_run
                 td-formats-placed-by-number.py
                 --timeout 400)
+# A dimension kept on its edge by the number alone on such a view, its
+# saved geometry on no edge, is marked (KeptByNumber) and said once
+# (docs/TechDrawErrors.md 4, "Kept by number").
+fc_add_gui_test(GuiTdDimensionKeptByNumber_tests_run
+                td-dimension-kept-by-number.py
+                --timeout 400)
 
 # A reference kept by a positional name is never left on another element:
 # where a change renumbered the view (measured, also for a file opened and

@@ -137,6 +137,9 @@ public:
     //@{
     void reportLateError(const std::string& why);
     void reportLateWarning(const std::string& why);
+    /// A warning said already, kept in the tool tip for as long as what it
+    /// says holds: put with the late warnings, not said again
+    void noteLateWarning(const std::string& why);
     /// After an error of the making, late or held: what is made from this
     /// view and can tell by itself that it failed is asked once
     virtual void makingFailed() {}

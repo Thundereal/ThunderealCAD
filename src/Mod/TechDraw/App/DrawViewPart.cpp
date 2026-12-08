@@ -774,6 +774,7 @@ void DrawViewPart::onDocumentRestored()
     m_restoredOutOfDate = isTouched();
     m_drewSinceOpen = false;
     m_emptyAtOpen = false;
+    m_drawingUnchecked = false;
     m_geometryFromStore = restoreStoredGeometry();
     if (m_geometryFromStore) {
         // the drawing as it was saved: where a format written before its
@@ -2197,6 +2198,17 @@ bool DrawViewPart::nameVouches(const std::string& savedName, const std::string& 
     }
     // renumbered: only a name that follows its element says which it is
     return !named.empty() && nameFollowsItsElement(savedName);
+}
+
+bool DrawViewPart::vouchesByNumberAlone(const std::string& savedName,
+                                        const std::string& subName) const
+{
+    if (!m_drawingUnchecked) {
+        return false;
+    }
+    const std::string named =
+        savedName.empty() ? std::string() : getGeometryReference(savedName);
+    return named != subName || !nameFollowsItsElement(savedName);
 }
 
 std::vector<ReferenceNameMatch>

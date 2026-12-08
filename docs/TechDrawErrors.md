@@ -335,6 +335,57 @@ elsewhere, the ones with an edge placed and marked (some on other edges)
 and the one past the edges stale; a file whose view draws at the open,
 none marked.
 
+**Kept by number (2026-12-09).** The same step in the reporter's file
+brought SectionView003's Dimension005 back silently: valid, on Edge13 of a
+section cut at another plane, its saved geometry matching no edge ("no
+exact match for changed 2d reference"). The reporter: "Section003 broken,
+moved the section line, then one Dimension got problem, that's it" -- in
+their own program that dimension does not come back silently. What kept it
+was rule D (sec 5): a positional name vouches where the view did not
+renumber, and `DrawViewPart::nameVouches` read "not seen to renumber" as
+"the numbers stayed". On the view's first drawing since an open that drew
+nothing there was no table before it, and no reference's saved geometry
+was on any edge, so nothing was measured: no evidence, read as evidence.
+`whyNotVouched()` then recorded Edge13's geometry as the dimension's own.
+Refusing it would lose the common case (the plane put back, where it finds
+its edge by its geometry anyway, and a dimension in error would hold up
+its page), so it is kept, marked and said:
+- `DrawViewPart::drawingUnchecked()`: the view's drawing is its first since
+  it had nothing drawn when the file was opened (`noteDrawing`); the next
+  drawing is measured against it and clears it;
+- `DrawViewPart::vouchesByNumberAlone()`: where `nameVouches()` holds, it
+  holds on such a drawing by the number alone -- no saved name that follows
+  its element names that element;
+- a reference vouched for that way is kept and measured as before (its
+  element's geometry recorded), listed in the dimension's `KeptByNumber`
+  (an output property, saved, not written from Python: changing it touches
+  nothing), and said as the dimension's late warning: "kept on Edge13 by
+  its number alone: the view had nothing drawn when the file was opened
+  and no edge matches the saved geometry. Check it". Said once in the
+  report; in the tool tip for as long as the drawing it was kept on stands
+  (`noteKeptByNumber`): inline, the view recomputes its dimensions in its
+  making and the document recomputes the dimension again after, which
+  finds it by the geometry just recorded and would otherwise clear it. The
+  view's next drawing ends it; the mark stays;
+- the mark goes when `References2D` is set again -- the user re-picking the
+  element, or the ladder finding it by its geometry -- and not on an undo
+  or a worker's put-in (the mark comes with the references there).
+A reference whose saved geometry is on an edge follows that edge, silently,
+as before; a view that drew at the open is measured against its table, and
+nothing is marked. Made by a worker, the mark comes back with the put-in;
+the warning is the worker's (its late warnings are not carried yet).
+
+Test: `tests/gui/td-dimension-kept-by-number.py`
+(GuiTdDimensionKeptByNumber), threaded and with MakeInline, the file's
+saved names taken out: opened with nothing drawn, both dimensions in error,
+neither marked; the plane put back, both found by their geometry, neither
+marked; the plane moved along the hole, the outer edge's dimension follows
+its edge silently and the hole edge's is kept on its number, valid, marked
+and said, still said at its own next recompute and not after the view's
+next drawing, still marked after a save and an open, the mark not written
+from Python and gone once its references are set again; a file whose view
+draws at the open, the same move, nothing marked.
+
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 
 Section 4 found that some names of a view's elements are dealt by position

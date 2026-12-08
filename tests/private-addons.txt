@@ -3,3 +3,4 @@
 # the repository, the commit. scripts/fetch-private-models.sh clones them
 # into the folder FC_PRIVATE_ADDONS names.
 OpticsWorkbench https://github.com/realthunder/OpticsWorkbench.git f26ca22585f28fbbdcefd35e262195e7c08ba8a9
+fasteners https://github.com/shaise/FreeCAD_FastenersWB.git 5ff8137bb03b4bd8ea3141e12a4268033d2d399c

@@ -1049,8 +1049,22 @@ pages). A box has such a model or it does not, and both are a normal state.
   another commit, or a folder that is no checkout is neither state and
   FAILS; a state with no record in the manifest yet says
   `SKIP no golden record of the state ...`. An addon whose line is not in
-  the manifest is not part of either state: until Fasteners has a line
-  there is no `addons` record.
+  the manifest is not part of either state.
+- **scanner's two records, and what made them.** OpticsWorkbench is the
+  owner's fork at the commit they run; Fasteners is upstream
+  shaise/FreeCAD_FastenersWB at `5ff8137bb0` (0.5.51), whose 531 files
+  are the owner's copy byte for byte (the owner: "use upstream").
+  `scanner.golden.json` (none) was made on 2026-12-08 by a build of
+  `c05606acbe`, the tree main `84bc5887fc` landed: before landings 50
+  and 52, so Dimension005 is not in error in it -- 4 objects in error.
+  `scanner.addons.golden.json` (addons) was made the same day by a build
+  of main `4947f53582` (landings 50 and 52 in; the build also carried
+  the worker commit of `worker-unfit-known-here`, not used with workers
+  off): 686 objects, 280 with a shape, 5 in error, made twice and the
+  two byte-identical. Against the none record it differs on 6 objects:
+  5 OpticsWorkbench beams recomputed by their own code, and Dimension005.
+  On main from landing 50 on, a run in the none state therefore differs
+  on Dimension005 until that record is made again.
 - **Where two programs part.** `tests/private_model_roots.py` is a tool, not
   a test: run in the console by a program of any age
   (`FC_PRIVATE_MODELS=<folder> FreeCADCmd tests/private_model_roots.py`), it

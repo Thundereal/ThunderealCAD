@@ -6162,6 +6162,35 @@ Tests: `TestWorkerPool.TestWorkerRecompute.testAClassThisProcessCannotMakeIsNotH
 worker started, the reason names the class and the import's error, asked
 again the same, made here) and `testAClassMadeHereIsHandedOver`.
 
+## 94. A group's mirror of its children's visibility is not an edit (2026-12-08)
+
+The scanner copy opened with its addons, workers on: the first hand-over of
+the migration recompute was dropped, and the pool's log named a writer it
+took for an edit -- "Group.HiddenChildren written, an edit (effects 31,
+causes 0)". `HiddenChildren` is the group's own record of which children
+are hidden (`GroupExtension`, a dynamic property under
+Group/KeepHiddenChildren). The group rebuilds it whenever a child's
+`Visibility` is written, and wrote it every time, changed or not. It came
+straight after "Page009.Visibility written, no edit (effects 22, causes
+0)": the GUI showing a page as it opened. A `Visibility` write opens no
+undo step; the map written from it did, as any plain property, and that
+made it an edit.
+
+**Now** the map is written only where it differs, and that one write is
+made with the property's `NoModify` status held: no undo step, no modified
+document, as quiet as the `Visibility` it mirrors. On the scanner the line
+reads "Group.HiddenChildren written, no edit (effects 22, causes 0)".
+
+**Not changed here:** that a `Visibility` write which is no edit still
+reaches the jobs (the pool hands a job dropped so over again, sec 92), and
+the datum plane's fitted size, which dropped the first hand-over before
+this write came ("DatumPlane.Length written, no edit (effects 31, causes
+1)"): both are what a no-edit write may reach, worked on separately.
+
+Test: `Document.DocumentGroupCases.testHiddenChildrenFollowsVisibilityQuietly`
+-- a child set to the visibility it has writes nothing; hidden and shown
+again, the map follows, written once each time, in no undo step.
+
 ## 95. A datum fitted by its view is no change of a worker's job (2026-12-08)
 
 The scanner copy with both addons, workers on, the migration answered Yes:

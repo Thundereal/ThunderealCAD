@@ -680,12 +680,21 @@ void GroupExtension::slotChildChanged(const Property &prop) {
                 for(auto obj : Group.getValues()) {
                     if(!obj || !obj->isAttachedToDocument())
                         continue;
-                    if(!obj->Visibility.getValue()) 
+                    if(!obj->Visibility.getValue())
                         hc.emplace(obj->getNameInDocument(),"");
                     else
                         hc.erase(obj->getNameInDocument());
                 }
-                hiddenChildren->setValues(std::move(hc));
+                // Written only where it changes, and as quietly as the
+                // Visibility it mirrors: no undo step, no modified document.
+                // The GUI showing a page at an open wrote this map as an
+                // edit, and a worker's job was dropped for it as for one
+                // (docs/WorkerProcess.md sec 94)
+                if (hc != hiddenChildren->getValues()) {
+                    Base::ObjectStatusLocker<Property::Status, Property> quiet(
+                        Property::NoModify, hiddenChildren);
+                    hiddenChildren->setValues(std::move(hc));
+                }
             }
         }
     }

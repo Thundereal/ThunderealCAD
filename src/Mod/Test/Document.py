@@ -2295,6 +2295,55 @@ class DocumentGroupCases(unittest.TestCase):
         self.prt.removeObject(self.fus1)
         self.assertTrue(len(self.prt.Group) == 0)
 
+    def testHiddenChildrenFollowsVisibilityQuietly(self):
+        """A group mirrors its children's Visibility in HiddenChildren: written
+        only where the map changes, and as quietly as the Visibility itself --
+        no undo step of its own. The GUI showing a page at an open wrote the
+        same map as an edit, and a worker's job was dropped for it as for one
+        (docs/WorkerProcess.md sec 94)"""
+        group = self.Doc.addObject("App::DocumentObjectGroup", "Group")
+        if "HiddenChildren" not in group.PropertiesList:
+            self.skipTest("no HiddenChildren: Group/KeepHiddenChildren is off")
+        child = self.Doc.addObject("App::FeatureTest", "Child")
+        group.addObject(child)
+        self.Doc.recompute()
+        self.Doc.UndoMode = 1
+        self.Doc.openTransaction("Made")
+        self.Doc.commitTransaction()
+        self.assertFalse(self.Doc.HasPendingTransaction)
+        undos = self.Doc.UndoCount
+
+        class Writes:
+            def __init__(self):
+                self.seen = []
+
+            def slotChangedObject(self, obj, prop):
+                if prop == "HiddenChildren":
+                    self.seen.append(dict(obj.HiddenChildren))
+
+        writes = Writes()
+        FreeCAD.addDocumentObserver(writes)
+        try:
+            # Shown, and set shown: nothing to mirror
+            child.Visibility = True
+            self.assertEqual(writes.seen, [])
+            # Hidden: mirrored once, in no step of its own
+            child.Visibility = False
+            self.assertEqual(writes.seen, [{"Child": ""}])
+            self.assertEqual(dict(group.HiddenChildren), {"Child": ""})
+            self.assertFalse(self.Doc.HasPendingTransaction)
+            self.assertEqual(self.Doc.UndoCount, undos)
+            # Hidden again: nothing
+            child.Visibility = False
+            self.assertEqual(len(writes.seen), 1)
+            # Shown: mirrored, as quietly
+            child.Visibility = True
+            self.assertEqual(writes.seen[-1], {})
+            self.assertFalse(self.Doc.HasPendingTransaction)
+            self.assertEqual(self.Doc.UndoCount, undos)
+        finally:
+            FreeCAD.removeDocumentObserver(writes)
+
     def tearDown(self):
         # closing doc
         FreeCAD.closeDocument("GroupTests")

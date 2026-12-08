@@ -3,11 +3,14 @@
 #include "PreCompiled.h"
 
 #include <cstring>
+#include <set>
 #include <vector>
 
 #include "DocumentObject.h"
 #include "Expression.h"
 #include "GeoFeature.h"
+#include "GroupExtension.h"
+#include "Link.h"
 #include "PropertyExpressionEngine.h"
 #include "WriteScope.h"
 
@@ -82,6 +85,37 @@ unsigned writeEffectsOf(unsigned causes, const WriteTraits& t)
     return fx;
 }
 
+namespace
+{
+/// Whether the shape gather of a group (Part::Feature::getTopoShape) can
+/// take a shape from `child`: one with a geometry of its own, a group of such,
+/// a link or a Python feature (either may give one). A drawing page, a
+/// spreadsheet, a plain object give none, so their showing or hiding
+/// changes no group's shape (docs/WorkerProcess.md sec 96)
+bool mayGiveShape(const DocumentObject* child, std::set<const DocumentObject*>& seen)
+{
+    if (!child || !seen.insert(child).second) {
+        return false;
+    }
+    auto geo = freecad_cast<const GeoFeature*>(child);
+    if (geo && geo->getPropertyOfGeometry()) {
+        return true;
+    }
+    if (child->hasExtension(LinkBaseExtension::getExtensionClassTypeId())
+        || child->getPropertyByName("Proxy")) {
+        return true;
+    }
+    if (auto group = child->getExtensionByType<GroupExtension>(true)) {
+        for (auto c : group->Group.getValues()) {
+            if (mayGiveShape(c, seen)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+}  // namespace
+
 std::set<DocumentObject*> writeReaches(const DocumentObject& obj, const Property& prop)
 {
     auto self = const_cast<DocumentObject*>(&obj);
@@ -105,10 +139,23 @@ std::set<DocumentObject*> writeReaches(const DocumentObject& obj, const Property
     std::set<DocumentObject*> readers;
     if (relay) {
         // The shape gather (Part::Feature's) walks a group's children and
-        // skips the hidden ones, unless the group keeps a shape of its own
+        // skips the hidden ones, unless the group keeps a shape of its own --
+        // and takes nothing from a child that can give no shape: a group of
+        // drawing pages reads none of their showing (sec 96)
         auto geo = freecad_cast<const GeoFeature*>(&obj);
         if (!geo || !geo->getPropertyOfGeometry()) {
-            readers.insert(self);
+            std::set<const DocumentObject*> seen {&obj};
+            auto group = obj.getExtensionByType<GroupExtension>(true);
+            bool shapes = !group;
+            for (auto c : group ? group->Group.getValues() : std::vector<DocumentObject*>()) {
+                if (mayGiveShape(c, seen)) {
+                    shapes = true;
+                    break;
+                }
+            }
+            if (shapes) {
+                readers.insert(self);
+            }
         }
     }
     std::vector<DocumentObject*> candidates = obj.getInList();

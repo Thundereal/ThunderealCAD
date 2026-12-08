@@ -3554,6 +3554,52 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
         self.assertEqual(self.touched(), [])
 
+    def groupRead(self, childType):
+        """Group (a plain group) holding Child, read by Reader through a link;
+        Reader to recompute"""
+        group = self.doc.addObject("App::DocumentObjectGroup", "Group")
+        child = self.doc.addObject(childType, "Child")
+        group.addObject(child)
+        reader = self.doc.addObject("App::FeatureTest", "Reader")
+        reader.Link = group
+        self.doc.recompute()
+        reader.Integer = 5
+        return group, child, reader
+
+    def testAChildThatGivesNoShapeShownInAGroupKeepsTheJob(self):
+        """A drawing page shown in a plain group of pages while a worker makes
+        the recompute (scanner's Page009 in Group): the group's relay of it
+        reaches what reads the group only where a shape gather could take a
+        shape from the child -- this one gives none. Not dropped
+        (docs/WorkerProcess.md sec 96)"""
+        group, child, reader = self.groupRead("App::FeatureTest")
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        child.Visibility = False
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Cancelled"], 0, info)
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        info = self.pool.recomputeInfo()
+        self.assertEqual((info["Started"], info["Applied"], info["Cancelled"]), (1, 1, 0), info)
+        self.assertFalse(child.Visibility)
+        self.assertEqual(self.touched(), [])
+
+    def testAChildWithAShapeHiddenInAGroupDropsTheJob(self):
+        """The same with a child a shape gather takes, a Part::Box: the group's
+        shape changes, so what reads the group is reached and the job dropped,
+        as before -- for the edit's own recompute, which leaves the group and
+        its reader to make (sec 96)"""
+        group, child, reader = self.groupRead("Part::Box")
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        child.Visibility = False
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Cancelled"], 1, info)
+        self.assertEqual(info["Reason"], "the design changed", info)
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
+        self.assertEqual(self.pool.recomputeInfo()["Applied"], 0)
+        self.assertEqual(self.touched(), ["Group", "Reader"])
+        self.doc.recompute()
+        self.assertEqual(self.touched(), [])
+
     def testAnEditDropsItForTheEditsOwnRecompute(self):
         """An edit under the job drops it, said as an edit's; it is not
         handed over again behind the user's back. The edit's own recompute

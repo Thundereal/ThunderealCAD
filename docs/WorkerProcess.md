@@ -6200,3 +6200,32 @@ it: dropped as no edit, handed over again, the reader's value the fitted
 one) and `testAFitOfAPropertyThatIsNoOutputStillReaches`.
 `FreeCAD._writeFitted(obj, name, value)` writes as a fitting view does,
 for such tests.
+
+## 96. A page shown in a group of pages is no change of a worker's job (2026-12-08)
+
+The same open on dwin, after the datum's two writes (sec 95): `Page009.Visibility` and
+`Group.HiddenChildren` written while the job ran. The page's own write
+reaches nothing -- a C++ `DrawPage` in a plain group, no reader (sec 17).
+The group's is the relay: a group keeping no shape of its own was taken to
+read every child's showing, since the shape gather
+(`Part::Feature::getTopoShape`) leaves its hidden children out, and from
+the group everything depending on it was reached -- the job among them.
+
+But the gather takes nothing from a child that gives no shape. **The
+rule:** the relay makes the group a reader only where a child could give
+the gather a shape -- one with a geometry of its own
+(`GeoFeature::getPropertyOfGeometry`), a link or a Python feature (either
+may give one), or a group holding such, nested groups walked. A group of
+drawing pages, spreadsheets or plain objects reads none of their showing;
+a group holding a shape reads as before. It is decided on what the group
+holds, not on the child whose showing changed, which the relay does not
+name: a group holding pages and a part still reads a page's showing --
+wider than needed, never narrower.
+
+`HiddenChildren` being written at all when its map does not change is
+sec 94's, in `GroupExtension`.
+
+Tests: `TestWorkerPool.TestWorkerRecompute.testAChildThatGivesNoShapeShownInAGroupKeepsTheJob`
+(an `App::FeatureTest` in a plain group read by a link, hidden under the
+job: not dropped) and `testAChildWithAShapeHiddenInAGroupDropsTheJob` (a
+`Part::Box` there: dropped, as before).

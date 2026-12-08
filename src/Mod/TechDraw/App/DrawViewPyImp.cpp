@@ -87,6 +87,14 @@ PyObject* DrawViewPy::getScale(PyObject* args) const
     return PyFloat_FromDouble(getDrawViewPtr()->getScale());
 }
 
+PyObject* DrawViewPy::getLateWarnings(PyObject* args) const
+{
+    if (!PyArg_ParseTuple(args, "")) {
+        return nullptr;
+    }
+    return Py::new_reference_to(Py::String(getDrawViewPtr()->getLateWarnings()));
+}
+
 PyObject *DrawViewPy::getCustomAttributes(const char* /*attr*/) const
 {
     return nullptr;

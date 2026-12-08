@@ -992,6 +992,13 @@ fc_add_gui_test(GuiTdFailedViewEndsFailed_tests_run
                 td-failed-view-ends-failed.py
                 --timeout 300)
 
+# A line format on a projected edge follows the edge, found again by its
+# geometry; one whose edge is gone is inactive and said, never applied to
+# the edge that has its number now (docs/TechDrawErrors.md 4).
+fc_add_gui_test(GuiTdEdgeFormatsFollowTheirEdges_tests_run
+                td-edge-formats-follow-their-edges.py
+                --timeout 400)
+
 # A linked pair changed in one step undoes together however the step was
 # opened, and a step is listed in the document of the view its input went
 # to, not in the active one (docs/MultiViewEdit.md sec 12.2 rules 2, 4).

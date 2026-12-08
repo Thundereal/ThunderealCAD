@@ -426,6 +426,8 @@ GeomFormat::GeomFormat(const GeomFormat* gf)
 {
     m_geomIndex  = gf->m_geomIndex;
     m_geomName = gf->m_geomName;
+    m_geomSignature = gf->m_geomSignature;
+    m_lostIndex = gf->m_lostIndex;
     m_format.m_style = gf->m_format.m_style;
     m_format.m_weight = gf->m_format.m_weight;
     m_format.m_color = gf->m_format.m_color;
@@ -502,8 +504,17 @@ void GeomFormat::Save(Base::Writer &writer) const
     const char v = m_format.m_visible?'1':'0';
     // the name rides along as an attribute of the index it stands for, so a
     // document written before names existed reads back unchanged
+    // ... and so do the edge's geometry and, of an inactive format, the
+    // number it had: attributes a build that does not know them leaves unread
     writer.Stream() << writer.ind() << "<GeomIndex value=\"" <<  m_geomIndex
-                    << "\" name=\"" << m_geomName << "\"/>" << endl;
+                    << "\" name=\"" << m_geomName << "\"";
+    if (!m_geomSignature.empty()) {
+        writer.Stream() << " geometry=\"" << m_geomSignature << "\"";
+    }
+    if (m_lostIndex >= 0) {
+        writer.Stream() << " was=\"" << m_lostIndex << "\"";
+    }
+    writer.Stream() << "/>" << endl;
     // style is deprecated in favour of line number, but we still save and restore it
     // to avoid problems with old documents.
     writer.Stream() << writer.ind() << "<Style value=\"" <<  m_format.m_style << "\"/>" << endl;
@@ -523,6 +534,9 @@ void GeomFormat::Restore(Base::XMLReader &reader)
     // get the value of my Attribute
     m_geomIndex = reader.getAttributeAsInteger("value");
     m_geomName = reader.hasAttribute("name") ? reader.getAttribute("name") : std::string();
+    m_geomSignature = reader.hasAttribute("geometry") ? reader.getAttribute("geometry")
+                                                      : std::string();
+    m_lostIndex = reader.hasAttribute("was") ? int(reader.getAttributeAsInteger("was")) : -1;
 
     // style is deprecated in favour of line number, but we still save and restore it
     // to avoid problems with old documents.
@@ -598,6 +612,8 @@ GeomFormat* GeomFormat::copy() const
     GeomFormat* newFmt = new GeomFormat();
     newFmt->m_geomIndex = m_geomIndex;
     newFmt->m_geomName = m_geomName;
+    newFmt->m_geomSignature = m_geomSignature;
+    newFmt->m_lostIndex = m_lostIndex;
     newFmt->m_format.m_style = m_format.m_style;
     newFmt->m_format.m_weight = m_format.m_weight;
     newFmt->m_format.m_color = m_format.m_color;

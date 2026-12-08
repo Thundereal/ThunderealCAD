@@ -22,6 +22,9 @@
 
 #include "PreCompiled.h"
 
+#include <QCoreApplication>
+#include <QStringList>
+
 #include <Base/Console.h>
 
 #include "CenterLine.h"
@@ -441,33 +444,121 @@ void CosmeticExtension::refreshCLGeoms()
     addCenterLinesToGeom();
 }
 
-//! keep each format override on the edge it was applied to
+//! Keep each format override on the edge it was applied to -- found again
+//! by the edge's GEOMETRY (docs/TechDrawErrors.md 4; the reporter's ruling of
+//! 2026-11-26 for dimensions, here for formats). Per format:
+//!  1. the edge that carries its name, if it has its geometry: taken;
+//!  2. else the edge at its number, if it has its geometry: kept;
+//!  3. else the one projected edge that has its geometry: taken;
+//!  4. else, if its name still names the edge at its number and is a name
+//!     that follows its element (DrawViewPart::nameFollowsItsElement): the
+//!     model changed that edge; kept;
+//!  5. else it is INACTIVE: on no edge, its name and geometry kept as they
+//!     were, and said. It is searched again at each making.
+//! The name and the geometry are recorded only from an edge a rung took the
+//! format to -- never from whatever edge has its number now, which is how a
+//! format came to hide an edge it was not made on, and to carry that edge's
+//! name from then on.
+//! A format with no geometry kept (a document written before, or one put on
+//! an edge by hand) records it from the edge at its number, once: at the
+//! first making after a restore the drawing is the saved one, in the saved
+//! order. Where the name it kept is not that edge's, the order is not the
+//! saved one, and it is inactive rather than recorded from a stranger.
 void CosmeticExtension::syncGeomFormatNames()
 {
     auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(getExtendedObject());
     if (!dvp) {
         return;
     }
+    const BaseGeomPtrVector edges = dvp->getEdgeGeometry();
+    if (edges.empty()) {
+        // nothing drawn: nothing to find anything on, and nothing lost
+        return;
+    }
+    // an edge of the projection, not a cosmetic edge or a centre line (they
+    // keep their format in themselves)
+    auto projected = [&edges](int index) {
+        return index >= 0 && index < int(edges.size()) && edges.at(index)
+            && edges.at(index)->source() == SourceType::GEOM;
+    };
+    auto subNameOf = [](int index) { return DrawUtil::makeGeomName("Edge", index); };
+    auto has = [dvp, &projected, &subNameOf](int index, const std::string& signature) {
+        return projected(index) && !signature.empty()
+            && dvp->signatureMatches(dvp->geometrySignature(subNameOf(index)), signature);
+    };
 
+    QStringList lost;
     for (auto& gf : GeomFormats.getValues()) {
         if (!gf) {
             continue;
         }
-        std::string subName = DrawUtil::makeGeomName("Edge", gf->m_geomIndex);
+        const int current = gf->m_geomIndex;
+        int byName = -1;
         if (!gf->m_geomName.empty()) {
             std::string found = dvp->getGeometryReference(gf->m_geomName);
-            if (!found.empty() && found != subName) {
-                //the edge carrying that name is numbered differently now
-                gf->m_geomIndex = DrawUtil::getIndexFromName(found);
-                subName = found;
+            if (!found.empty()) {
+                byName = DrawUtil::getIndexFromName(found);
             }
         }
-        //and record the name of whatever it points at, which is what gives a
-        //document written before names existed something to follow
-        std::string name = dvp->getGeometryName(subName);
+
+        int taken = -1;
+        if (gf->m_geomSignature.empty()) {
+            // nothing kept to find it by: the edge at its number, where
+            // nothing says the drawing is not the one it was saved with
+            if (projected(current) && (gf->m_geomName.empty() || byName == current)) {
+                taken = current;
+            }
+        }
+        else if (has(byName, gf->m_geomSignature)) {
+            taken = byName;
+        }
+        else if (has(current, gf->m_geomSignature)) {
+            taken = current;
+        }
+        else {
+            int only = -1;
+            int count = 0;
+            for (int i = 0; i < int(edges.size()); i++) {
+                if (has(i, gf->m_geomSignature)) {
+                    only = i;
+                    count++;
+                }
+            }
+            if (count == 1) {
+                taken = only;
+            }
+            else if (projected(current) && byName == current
+                     && TechDraw::DrawViewPart::nameFollowsItsElement(gf->m_geomName)) {
+                taken = current;
+            }
+        }
+
+        if (taken < 0) {
+            if (current >= 0) {
+                gf->m_lostIndex = current;
+                gf->m_geomIndex = -1;
+            }
+            lost << QString::fromStdString(subNameOf(gf->m_lostIndex));
+            continue;
+        }
+        gf->m_geomIndex = taken;
+        gf->m_lostIndex = -1;
+        std::string name = dvp->getGeometryName(subNameOf(taken));
         if (!name.empty()) {
             gf->m_geomName = name;
         }
+        std::string signature = dvp->geometrySignature(subNameOf(taken));
+        if (!signature.empty()) {
+            gf->m_geomSignature = signature;
+        }
+    }
+
+    if (!lost.isEmpty()) {
+        dvp->reportLateWarning(QCoreApplication::translate(
+            "TechDraw", "%n line format(s) are not applied: the edge each was made on is "
+                        "not in the drawing now (it was %1). They are kept, and come back "
+                        "with their edges", nullptr, int(lost.size()))
+            .arg(lost.join(QStringLiteral(", "))).toStdString());
     }
 }
 
@@ -618,6 +709,14 @@ std::string CosmeticExtension::addGeomFormat(TechDraw::GeomFormat* gf)
     // A copy with a tag of its own; the list keeps a clone of it (clone()
     // keeps the tag), so the copy is not kept -- it leaked one per format
     TechDraw::GeomFormat newGF(gf);
+    // made on an edge of the drawing as it is now: what that edge is, kept
+    // from the start
+    auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(getExtendedObject());
+    if (dvp && newGF.m_geomIndex >= 0 && newGF.m_geomSignature.empty()) {
+        const std::string subName = DrawUtil::makeGeomName("Edge", newGF.m_geomIndex);
+        newGF.m_geomName = dvp->getGeometryName(subName);
+        newGF.m_geomSignature = dvp->geometrySignature(subName);
+    }
     formats.push_back(&newGF);
     GeomFormats.setValues(formats);
     return newGF.getTagAsString();

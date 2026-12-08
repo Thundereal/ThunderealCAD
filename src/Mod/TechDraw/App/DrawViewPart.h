@@ -247,6 +247,22 @@ public:
                                                const std::vector<std::string>& saved,
                                                const std::vector<ReferenceNameMatch>& keep);
 
+    //! Whether an element's name stays with the element when the model
+    //! changes, so that "this name still names it" can be read as "it is the
+    //! same element, changed". Two classes of name do not: they are dealt by
+    //! position, and a change of the solid's faces deals them again --
+    //!  - "SectionPlane;:G<n>;CUT;..." of a section's cut edge, <n> the
+    //!    ordinal of what the plane generated. Measured (2026-12-08, a fuse's
+    //!    Refine toggled, the drawn edges unchanged): "SectionPlane;:G3;CUT"
+    //!    was the 3 long edge (-5,2)-(-5,5) before and is the 3 long edge
+    //!    (5,-5)-(5,-2) after -- the other side of the section;
+    //!  - "Edge23;:H,E;HLR..." of an edge with no mapped source name: the
+    //!    source element's number ("Edge23", then "Edge9", then "Edge10").
+    //! A hashed mapped name does: "#34b6b402;:H1b1,E;..." was Edge1 before
+    //! and is Edge4 after, the same 10 long edge. For a positional name only
+    //! the geometry says which element it is (docs/TechDrawErrors.md 4).
+    static bool nameFollowsItsElement(const std::string& geometryName);
+
     //! The recovery ladder for references kept by name and signature (hatches,
     //! centre lines). In place, for each of subNames:
     //!  - the element that carries its stored name now, if it has its stored

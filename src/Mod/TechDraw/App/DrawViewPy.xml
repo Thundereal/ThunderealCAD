@@ -27,6 +27,13 @@
         </UserDocu>
       </Documentation>
     </Methode>
+    <Methode Name="getLateWarnings" Const="true">
+      <Documentation>
+        <UserDocu>getLateWarnings() -> str. What the view's making had to say since its last
+         recompute that leaves the view valid, one per line: the tool tip's warnings.
+        </UserDocu>
+      </Documentation>
+    </Methode>
    <CustomAttributes />
   </PythonExport>
 </GenerateModel>

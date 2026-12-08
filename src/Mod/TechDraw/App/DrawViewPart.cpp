@@ -36,6 +36,9 @@
 
 #include "PreCompiled.h"
 
+#include <cctype>
+#include <cstring>
+
 #include "TechDrawParams.h"
 
 #ifndef _PreComp_
@@ -706,6 +709,8 @@ bool DrawViewPart::installStored()
     if (!restoreStoredGeometry()) {
         return false;
     }
+    // the formats on the edges of the drawing put back
+    syncGeomFormatNames();
     requestPaint();
     // what is drawn on the view reads its geometry when drawn
     for (auto dim : getDimensions()) {
@@ -744,6 +749,11 @@ void DrawViewPart::onDocumentRestored()
     // purged before the page that has to make that decision is reached.
     m_restoredOutOfDate = isTouched();
     m_geometryFromStore = restoreStoredGeometry();
+    if (m_geometryFromStore) {
+        // the drawing as it was saved: where a format written before its
+        // edge's geometry was kept records it (docs/TechDrawErrors.md 4)
+        syncGeomFormatNames();
+    }
 
     DrawView::onDocumentRestored();
 }
@@ -1723,6 +1733,31 @@ std::vector<std::string> DrawViewPart::mergeSaved(const std::vector<std::string>
         }
     }
     return merged;
+}
+
+bool DrawViewPart::nameFollowsItsElement(const std::string& geometryName)
+{
+    if (geometryName.empty()) {
+        return false;
+    }
+    if (geometryName.find("SectionPlane;") != std::string::npos) {
+        return false;
+    }
+    // a bare element number where a mapped name would be: "Edge23;...",
+    // "Vertex4;...", "Face2;..."
+    for (const char* kind : {"Edge", "Vertex", "Face"}) {
+        const size_t length = strlen(kind);
+        if (geometryName.compare(0, length, kind) == 0) {
+            size_t i = length;
+            while (i < geometryName.size() && std::isdigit(static_cast<unsigned char>(geometryName[i]))) {
+                i++;
+            }
+            if (i > length && (i == geometryName.size() || geometryName[i] == ';')) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 std::vector<ReferenceNameMatch>

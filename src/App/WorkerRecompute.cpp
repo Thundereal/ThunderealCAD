@@ -1739,6 +1739,9 @@ struct State
     bool retried = false;
     /// start() called by startAgain(), not by a client
     bool startingAgain = false;
+    /// The last reason a recompute was not handed over for a class this
+    /// process could not make: said once, not at each recompute (sec 93)
+    std::string toldUnmade;
     /// Taken by a recompute run here: the hook for as long as it runs
     std::unique_ptr<Supplier> borrowed;
     /// Objects whose execute() crashed a worker on what they read now, each
@@ -3160,6 +3163,35 @@ double WorkerRecompute::expectedSeconds(const Document& doc,
     return total;
 }
 
+namespace
+{
+/** The first object of `doc` with a Python object this process could not
+ * make because its import failed, said as a worker says it (sec 72); empty
+ * for none. One the module rule refused is not counted: nothing was tried,
+ * and a worker refuses or fails it by its own path (sec 93)
+ */
+std::string unmadeHere(const Document& doc)
+{
+    std::vector<Property*> props;
+    for (auto obj : doc.getObjects()) {
+        props.clear();
+        obj->getPropertyList(props);
+        for (auto prop : props) {
+            auto py = freecad_cast<PropertyPythonObject*>(prop);
+            if (!py) {
+                continue;
+            }
+            const std::string error = py->restoreError();
+            if (!error.empty()) {
+                return std::string(obj->getFullName()) + " (" + py->unrestoredClass()
+                    + ") cannot be made in this process, nor in a worker: " + error;
+            }
+        }
+    }
+    return {};
+}
+}  // namespace
+
 bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& objs,
                             std::string* why, bool force)
 {
@@ -3200,6 +3232,20 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
     const std::set<DocumentObject*> all = reachOf(doc, objs);
     if (all.empty()) {
         return refuse("nothing to recompute");
+    }
+    // A Python object whose class this process could not make: the
+    // worker's copy tries the same import, fails it the same way and is
+    // answered unfit -- after the copy was saved, a worker started and the
+    // copy opened (scanner without its addons: 160 s against 47 s here).
+    // Known now, so no worker is started for it, and said once (sec 93)
+    const std::string unmade = unmadeHere(doc);
+    if (!unmade.empty()) {
+        if (s.toldUnmade != unmade) {
+            s.toldUnmade = unmade;
+            Base::Console().message("%s: recomputed in this process, not by a worker: %s\n",
+                                    doc.Label.getValue(), unmade.c_str());
+        }
+        return refuse(unmade);
     }
     WorkerPool* pool = WorkerPool::of(doc);
     // The document as it is now, if the pool's copy is not

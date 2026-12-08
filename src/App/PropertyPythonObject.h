@@ -103,6 +103,14 @@ public:
      */
     std::string unrestoredClass() const;
 
+    /** What the import of the class raised where a restore could not make
+     * it -- its module not found, or the import failing -- or empty: made,
+     * or refused by the module rule without trying (Base::Type::moduleAllowed).
+     * A worker's copy of the document tries the same import and fails it
+     * the same way (docs/WorkerProcess.md sec 93).
+     */
+    std::string restoreError() const;
+
     /** Bump the proxy-chain generation, then notify as usual
      *
      * A ProxyExp element's methods may be attributes of this kind -- a Proxy
@@ -128,6 +136,9 @@ private:
         std::string value;  ///< the state as read: JSON, or the whole pickle
         bool object = false;   ///< the file's object="yes"
         bool vobject = false;  ///< the file's vobject="yes"
+        /// What the import raised; empty where the module rule refused it.
+        /// Not part of the value: what the file said is
+        std::string error;
         bool operator==(const Unrestored& other) const
         {
             return module == other.module && cls == other.cls && value == other.value

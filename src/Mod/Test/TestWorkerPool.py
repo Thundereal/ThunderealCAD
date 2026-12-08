@@ -8,7 +8,9 @@ The kinds below are registered when this module is imported, which a
 worker does before its first job of one (module="TestWorkerPool").
 """
 
+import importlib
 import os
+import shutil
 import sys
 import tempfile
 import threading
@@ -1986,6 +1988,79 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual((info["Unfit"], info["Cancelled"], info["Applied"]), (1, 0, 0), info)
         self.assertIn("TestWorkerPool._OnlyHere", info["Reason"])
         self.assertIn("cannot be restored in a worker", info["Reason"])
+
+    def testAClassThisProcessCannotMakeIsNotHandedOver(self):
+        """A document opened here without the module of one of its Python
+        objects (an addon not installed): the worker's copy fails the same
+        import and is answered unfit, after the copy was saved, a worker
+        started and the copy opened. Known here, so no worker is started:
+        the recompute is refused with the class and the import's error, and
+        made in process (docs/WorkerProcess.md sec 93)"""
+        folder = _temp.mkdtemp(prefix="fc-unmade-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        module = "fc_unmade_%d" % os.getpid()
+        source = os.path.join(folder, module + ".py")
+        with open(source, "w", encoding="utf-8") as f:
+            f.write(
+                "class Kept:\n"
+                "    def __init__(self, obj):\n"
+                "        obj.addProperty('App::PropertyInteger', 'Input')\n"
+                "        obj.Proxy = self\n"
+                "    def execute(self, obj):\n"
+                "        pass\n"
+                "    def dumps(self):\n"
+                "        return None\n"
+                "    def loads(self, state):\n"
+                "        return None\n"
+            )
+        sys.path.insert(0, folder)
+        try:
+            kept = __import__(module)
+            gone = self.doc.addObject("App::FeaturePython", "Gone")
+            kept.Kept(gone)
+            self.counted("Plain", Input=2)
+            self.doc.recompute()
+            path = os.path.join(folder, "unmade.FCStd")
+            self.doc.saveAs(path)
+            App.closeDocument(self.doc.Name)
+        finally:
+            sys.path.remove(folder)
+            sys.modules.pop(module, None)
+        # The module gone, as an addon that is not installed
+        os.remove(source)
+        shutil.rmtree(os.path.join(folder, "__pycache__"), True)
+        importlib.invalidate_caches()
+        self.doc = App.openDocument(path)
+        self.pool = App.workerPool(self.doc)
+        self.assertIsNone(self.doc.getObject("Gone").Proxy)
+
+        self.doc.getObject("Plain").Input = 3
+        before = self.pool.recomputeInfo()
+        self.assertFalse(self.pool.recompute())
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Started"], before["Started"], info)
+        self.assertEqual(self.pool.info()["Workers"], 0, self.pool.info())
+        self.assertIn("Gone (%s.Kept)" % module, info["Reason"])
+        self.assertIn("cannot be made in this process, nor in a worker", info["Reason"])
+        self.assertIn("No module named", info["Reason"])
+        # Asked again: refused again, with the same reason
+        self.assertFalse(self.pool.recompute())
+        self.assertEqual(self.pool.recomputeInfo()["Reason"], info["Reason"])
+        # Made here
+        self.doc.recompute()
+        self.assertEqual(self.doc.getObject("Plain").Result, 6)
+        self.assertEqual(self.touched(), [])
+
+    def testAClassMadeHereIsHandedOver(self):
+        """The same document with its module where it is: handed over as
+        any other, the refusal of sec 93 is for a class this process could
+        not make, not for a Python object as such"""
+        self.counted("Plain", Input=2)
+        self.doc.recompute()
+        self.doc.getObject("Plain").Input = 3
+        info = self.byWorker()
+        self.assertEqual((info["Applied"], info["Unfit"]), (1, 0), info)
+        self.assertEqual(self.doc.getObject("Plain").Result, 6)
 
     def testTheGuestsBootIsNotTheObjectsUseOfGuiUp(self):
         """A worker boots its sandbox guest on a thread of its own while it

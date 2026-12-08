@@ -248,6 +248,10 @@ DrawViewDimension::DrawViewDimension()
 
     ADD_PROPERTY_TYPE(SavedGeometry, ()  ,"References",(App::PropertyType)(App::Prop_None),"Reference Geometry");
     SavedGeometry.setOrderRelevant(true);
+    // what a recompute records of the elements its references are on -- also
+    // of one the model changed (whyNotVouched()): a result, like the centres
+    // below. Put back by an undo, it leaves nothing to recompute.
+    SavedGeometry.setStatus(App::Property::Output, true);
     ADD_PROPERTY_TYPE(SavedNames, () ,"References",(App::PropertyType)(App::Prop_None),
                       "Names of the projected elements the 2D references point at");
     SavedNames.setStatus(App::Property::Hidden, true);

@@ -543,24 +543,41 @@ std::vector<std::vector<Pt>> faceContours(const TechDraw::FacePtr& face,
 {
     std::vector<std::vector<Pt>> contours;
     std::vector<Pt> pts;
+    auto d2 = [](const Pt& a, const Pt& b) {
+        float dx = a.x - b.x, dy = a.y - b.y;
+        return dx * dx + dy * dy;
+    };
     for (TechDraw::Wire* wire : face->wires) {
         std::vector<Pt> contour;
+        bool oriented = false;
         for (const TechDraw::BaseGeomPtr& geom : wire->geoms) {
             discretize(geom, deflection, pts);
             if (pts.size() < 2)
                 continue;
-            if (!contour.empty()) {
-                const Pt& end = contour.back();
-                auto d2 = [&end](const Pt& p) {
-                    float dx = p.x - end.x, dy = p.y - end.y;
-                    return dx * dx + dy * dy;
-                };
-                if (d2(pts.front()) > d2(pts.back()))
-                    std::reverse(pts.begin(), pts.end());
-                contour.insert(contour.end(), pts.begin() + 1, pts.end());
-            }
-            else
+            if (contour.empty()) {
                 contour = pts;
+                continue;
+            }
+            // The first edge has no edge before it to say which way it
+            // runs: it is turned here, at the second, when the second
+            // meets it at its start. Left as it came, the contour jumped
+            // from its far end across the face, and the even-odd fill
+            // left a wedge of the face out, bounded by that chord -- the
+            // backdrop showing through where the face hangs past the
+            // sheet (docs/TechDrawPortAndSection.md sec 38)
+            if (!oriented) {
+                oriented = true;
+                const float atEnd = std::min(d2(contour.back(), pts.front()),
+                                             d2(contour.back(), pts.back()));
+                const float atStart = std::min(d2(contour.front(), pts.front()),
+                                               d2(contour.front(), pts.back()));
+                if (atStart < atEnd)
+                    std::reverse(contour.begin(), contour.end());
+            }
+            const Pt& end = contour.back();
+            if (d2(end, pts.front()) > d2(end, pts.back()))
+                std::reverse(pts.begin(), pts.end());
+            contour.insert(contour.end(), pts.begin() + 1, pts.end());
         }
         if (contour.size() >= 3)
             contours.push_back(std::move(contour));

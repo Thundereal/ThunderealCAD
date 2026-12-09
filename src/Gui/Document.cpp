@@ -4913,13 +4913,14 @@ void Document::runDeferredRestoreSlice()
             dp->_deferBurialPosted = true;
             buryWhenFree(doc, dp->_pcDocument);
         }
-        // Not while a snapshot of it is still on the stack -- the close came
-        // through the drain's pump inside the snapshot's GUI save (report
-        // 293): looked at again shortly
+        // Not while anything of it is still on the stack -- a snapshot whose
+        // GUI save's drain pumped the close in, or a recompute, an undo or a
+        // commit whose own sequencer pumps (report 293): looked at again
+        // shortly
         static void buryWhenFree(Document* guiDoc, App::Document* appDoc) {
-            QTimer::singleShot(appDoc->isSnapshotting() ? 50 : 0,
+            QTimer::singleShot(appDoc->isInUse() ? 50 : 0,
                                QCoreApplication::instance(), [guiDoc, appDoc]() {
-                if (appDoc->isSnapshotting()) {
+                if (appDoc->isInUse()) {
                     buryWhenFree(guiDoc, appDoc);
                     return;
                 }

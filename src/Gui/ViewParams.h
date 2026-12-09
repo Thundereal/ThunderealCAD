@@ -3490,6 +3490,21 @@ public:
     static const char *docHeadlightRotationW();
     //@}
 
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter TestDrainHoldMS
+    ///
+    /// Test only: the view providers parked by a load are handed to the
+    /// event loop this much later, so the document stays loading for that
+    /// long on any box (tests/gui/revert-asks-migration.py). 0 or less,
+    /// none; at most 30000.
+    static long getTestDrainHoldMS();
+    static const long & defaultTestDrainHoldMS();
+    static void removeTestDrainHoldMS();
+    static void setTestDrainHoldMS(const long &v);
+    static const char *docTestDrainHoldMS();
+    //@}
+
     // Auto generated code (Gui/ViewParams.py:declare_begin)
     static const std::vector<QString> AnimationCurveTypes;
 

@@ -3046,10 +3046,13 @@ fc_add_gui_test(GuiGeneralSettings_tests_run
 # The preferences opened and cancelled with nothing touched write no
 # setting and ask nothing: a page that sets a widget after its restore
 # stores the key when preferences are applied at once, and the dialog took
-# the dock windows' own layout being saved for a change to revert.
+# the dock windows' own layout being saved for a change to revert. With
+# every workbench loaded, every page visited asks nothing either -- Cancel
+# asks about a change the user made, not about a default a page stored --
+# and a change of each kind of widget still asks.
 fc_add_gui_test(GuiPreferencesCancelAsksNothing_tests_run
                 preferences-cancel-asks-nothing.py
-                --timeout 180)
+                --timeout 420)
 
 # The main window's and the theme's settings are behind MainWindowParams
 # and ThemeParams: listed by the omni search, the accent colours with one

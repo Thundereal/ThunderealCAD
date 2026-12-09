@@ -1014,12 +1014,14 @@ void PropertyPartShape::serveFromBlob()
         auto elementMap = _Shape.resetElementMap();
         auto hasher = _Shape.Hasher;
         std::string ver = _Ver;
+        std::string checked = _VerChecked;
 
         TopoShape shape(locatedForRestore(geometry));
         shape.Hasher = hasher;
         shape.resetElementMap(elementMap);
         setValue(shape);
         _Ver = ver;
+        _VerChecked = checked;
     }
     _blob = blob;
     _blobPlan = plan;
@@ -1114,12 +1116,14 @@ void PropertyPartShape::serveFromStore()
         auto elementMap = _Shape.resetElementMap();
         auto hasher = _Shape.Hasher;
         std::string ver = _Ver;
+        std::string checked = _VerChecked;
 
         TopoShape shape(locatedForRestore(store->readShape(pos)));
         shape.Hasher = hasher;
         shape.resetElementMap(elementMap);
         setValue(shape);
         _Ver = ver;
+        _VerChecked = checked;
     }
     if (!wasTouched)
         owner->purgeTouched();
@@ -1237,6 +1241,7 @@ void PropertyPartShape::setValue(const TopoShape& sh)
     }
     hasSetValue();
     _Ver.clear();
+    _VerChecked.clear();
 }
 
 void PropertyPartShape::setValue(const TopoDS_Shape& sh, bool resetElementMap)
@@ -1257,6 +1262,7 @@ void PropertyPartShape::setValue(const TopoDS_Shape& sh, bool resetElementMap)
     validateShape(obj);
     hasSetValue();
     _Ver.clear();
+    _VerChecked.clear();
 }
 
 namespace {
@@ -1580,6 +1586,7 @@ App::Property *PropertyPartShape::Copy() const
     } else
         prop->_Shape = this->_Shape;
     prop->_Ver = this->_Ver;
+    prop->_VerChecked = this->_VerChecked;
     // The file the value was last written to goes with it: a copy that
     // knows its content's hash can answer for it (contentBlob(), and the
     // BlobRef mode in Save()) instead of exporting the geometry again. It
@@ -1629,6 +1636,7 @@ void PropertyPartShape::Paste(const App::Property &from)
     if(prop) {
         setValue(prop->_Shape);
         _Ver = prop->_Ver;
+        _VerChecked = prop->_VerChecked;
     }
 }
 
@@ -1750,6 +1758,14 @@ void PropertyPartShape::Save (Base::Writer &writer) const
     }else
         version = _Ver.size()?_Ver:_Shape.getElementMapVersion();
     writer.Stream() << " ElementMap=\"" << version << '"';
+    // The version a migration recompute found this shape's names good for,
+    // when it kept the shape and with it the version the names were made
+    // with (checkedByMigration()). Beside it, not in place of it: an older
+    // build ignores the attribute and asks as before. Not in an export, which
+    // writes no version either; the transaction log's capture writes it, so
+    // a value put back from the log says what the save would have.
+    if (!_VerChecked.empty() && !version.empty() && version != _VerChecked)
+        writer.Stream() << " ElementMapChecked=\"" << _VerChecked << '"';
 
     // The top level location, taken off the geometry below and written here
     // instead (docs/SharedShapeStorage.md sec 11.4). Absent means the geometry
@@ -1826,6 +1842,34 @@ std::string PropertyPartShape::getElementMapVersion(bool restored) const {
     return PropertyComplexGeoData::getElementMapVersion(false);
 }
 
+void PropertyPartShape::checkedByMigration()
+{
+    // A migration recompute ran over the owner and succeeded, and the value
+    // is still the one read with an older version: a plain Part::Feature, a
+    // Python feature whose execute leaves its shape alone. Its names read as
+    // they were written, and nothing here would make them otherwise; saved
+    // with that version alone, every open after asked again. The version
+    // stays what the names were made with (keepMigratedNames() takes this
+    // build's where only the naming and the kernel differ, and leaves this
+    // nothing to do); what is kept beside it is that this build checked it.
+    // Not "?", which Save() settles itself, and not a retained generation,
+    // which checkElementMapVersion() never finds out of date.
+    auto owner = Base::freecad_dynamic_cast<App::DocumentObject>(getContainer());
+    if (!owner || !owner->isAttachedToDocument() || _Ver.empty() || _Ver == "?"
+            || owner->getDocument()->testStatus(App::Document::PartialDoc)
+            || !owner->checkElementMapVersion(this, _Ver.c_str()))
+        return;
+    const std::string current = owner->getElementMapVersion(this);
+    if (_VerChecked == current)
+        return;
+    // As a change of the value, without the change announced: the step a
+    // transaction has open takes the value before, so undoing the migration
+    // asks again; and the shape, which is the same, is not drawn again.
+    aboutToSetValue();
+    _VerChecked = current;
+    FC_LOG(getFullName() << ": " << _Ver << " checked as " << current);
+}
+
 void PropertyPartShape::Restore(Base::XMLReader &reader)
 {
     reader.readElement("Part");
@@ -1836,6 +1880,8 @@ void PropertyPartShape::Restore(Base::XMLReader &reader)
     bool has_ver = reader.hasAttribute("ElementMap");
     if(has_ver)
         _Ver = reader.getAttribute("ElementMap");
+    _VerChecked = reader.hasAttribute("ElementMapChecked")
+        ? reader.getAttribute("ElementMapChecked") : "";
 
     int hasher_idx = reader.getAttributeAsInteger("HasherIndex","-1");
     int save_hasher = reader.getAttributeAsInteger("SaveHasher","");
@@ -1966,6 +2012,12 @@ void PropertyPartShape::Restore(Base::XMLReader &reader)
                     //
                     // Or its names are still to come: see afterRestore().
                     _VerRead = _Ver;
+                } else if (_VerChecked == ver) {
+                    // A migration recompute of this build's naming ran over
+                    // it and kept it (checkedByMigration()): asked once, not
+                    // at every open. The version stays the one the names
+                    // were made with.
+                    FC_LOG(getFullName() << ": " << _Ver << " checked as " << ver);
                 } else {
                     // version mismatch, signal for regenerating.
                     // Once for each document: by the document and its name,
@@ -2061,6 +2113,7 @@ void PropertyPartShape::afterRestore()
         if (!_Shape.isRestoreFailed() && _Shape.getElementMapSize() != 0
                 && TopoShape::isOlderNamingVersion(read.c_str())
                 && owner && owner->getNameInDocument() && owner->getDocument()
+                && _VerChecked != owner->getElementMapVersion(this)
                 && !owner->getDocument()->testStatus(App::Document::PartialDoc)) {
             // once for each document, as above
             static const App::Document *warnedDoc = nullptr;
@@ -2276,11 +2329,13 @@ void PropertyPartShape::RestoreDocFile(Base::Reader &reader)
     FC_DURATION_PLUS(dImport, tRestore);
 
     std::string ver = _Ver;
+    std::string checked = _VerChecked;
     // restore the element map
     shape.Hasher = hasher;
     shape.resetElementMap(elementMap);
     setValue(shape);
     _Ver = ver;
+    _VerChecked = checked;
     FC_DURATION_PLUS(dSet, tRestore);
     if ((++nCalls % 2000) == 0)
         FC_LOG("shape restore split after " << nCalls << ": import "

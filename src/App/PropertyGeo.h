@@ -652,6 +652,15 @@ public:
     /// Return true to signal element map version change
     virtual bool checkElementMapVersion(const char * ver) const;
 
+    /** Told where a recompute of the owner ran and succeeded while the owner
+     * was marked ObjectStatus::MigrationPending (Document::_recomputeFeature,
+     * which a worker's result put in goes through as well). A value the
+     * recompute kept, still of an older version, remembers that this build
+     * found it good, so that the open after does not ask again. Nothing by
+     * default.
+     */
+    virtual void checkedByMigration() {}
+
     bool isSame(const Property &other) const override;
     Property *copyBeforeChange() const override {return Copy();}
 

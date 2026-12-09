@@ -2089,6 +2089,14 @@ void StdCmdResetEdit::activated(int iMsg)
     Gui::Document* doc = editingDocumentOfCurrentView();
     if (!doc)
         return;
+    // Not under a held mouse button: the edit's dragger may still hold it
+    // (the Coin bug ViewProvider's Escape handler keeps away from), so the
+    // edit stays and says why, as the plain Escape that ended edits did.
+    auto view = static_cast<Gui::View3DInventor*>(Gui::getMainWindow()->activeWindow());
+    if (view->getViewer()->isMouseButtonDown()) {
+        FC_WARN("Please release all mouse buttons before exiting editing");
+        return;
+    }
     doCommand(Command::Gui, "Gui.getDocument('%s').resetEdit()",
               doc->getDocument()->getName());
     Selection().clearSelection();

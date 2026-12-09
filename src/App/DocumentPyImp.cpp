@@ -246,6 +246,13 @@ PyObject*  DocumentPy::load(PyObject * args)
         PyErr_Format(PyExc_ValueError, "Path is empty");
         return nullptr;
     }
+    // Not while it is being read, still loading, or snapshotted (report 293)
+    const std::string busy = getDocumentPtr()->whyNoRestoreNow();
+    if (!busy.empty()) {
+        PyErr_Format(PyExc_RuntimeError, "Cannot read the document again now: %s, try again",
+                     busy.c_str());
+        return nullptr;
+    }
 
     getDocumentPtr()->FileName.setValue(filename);
     Base::FileInfo fi(filename);
@@ -269,6 +276,14 @@ PyObject*  DocumentPy::restore(PyObject * args)
     const char* filename = getDocumentPtr()->FileName.getValue();
     if (!filename || *filename == '\0') {
         PyErr_Format(PyExc_ValueError, "Object attribute 'FileName' is not set");
+        return nullptr;
+    }
+    // Not while it is being read, still loading, or snapshotted: a read in
+    // place deletes every object under whatever walks them (report 293)
+    const std::string busy = getDocumentPtr()->whyNoRestoreNow();
+    if (!busy.empty()) {
+        PyErr_Format(PyExc_RuntimeError, "Cannot read the document again now: %s, try again",
+                     busy.c_str());
         return nullptr;
     }
     Base::FileInfo fi(filename);

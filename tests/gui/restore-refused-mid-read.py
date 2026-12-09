@@ -1,0 +1,147 @@
+"""A document is not read again in place while it is being read, still
+loading, or snapshotted (report 293, restore-inside-snapshot-crash).
+
+Found by a script (dwin, 2026-12-09, the 287 repro): an idle commit took a
+log snapshot; the snapshot's GUI save flushed the view providers the load
+had not restored yet; that drain's progress bar let events through, and a
+queued call ran Document.restore() of the same document inside it -- every
+object deleted under the drain, which crashed on the next one
+(App::DocumentObject::getNameInDocument in Gui::Document::handleChildren3D).
+
+A file of 2500 boxes, made here (the drain long enough that its progress
+bar lets events through: it does every 200 ms), the transaction log on. Claims:
+  - right after the open, the view providers not restored yet,
+    Document.restore() is refused with a RuntimeError that says it is still
+    loading, and the document keeps its objects;
+  - once loaded, Document.restore() reads it again;
+  - a restore queued (QTimer 0 ms) before a snapshot taken while the drain
+    is still pending runs INSIDE the snapshot -- the scenario is reached --
+    and is refused, saying a snapshot is being taken; the snapshot is
+    taken; the document keeps its objects; the program goes on.
+The last is last: on the build before the guard the program crashes there,
+and what was claimed before it stays in the result. GT_VARIANT=snapshot
+runs it alone (the fail-first run).
+"""
+import os
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+from PySide import QtCore, QtWidgets
+
+OUT = os.environ["GT_OUT"]
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+PARAM = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+COUNT = 2500
+
+
+def note(msg):
+    with open(RESULT, "a", encoding="utf-8") as f:
+        f.write(str(msg) + "\n")
+        f.flush()
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def pump(seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def make(path):
+    doc = FreeCAD.newDocument("MidRead")
+    for i in range(COUNT):
+        box = doc.addObject("Part::Box", "Box%03d" % i)
+        box.Placement.Base = FreeCAD.Vector(12 * (i % 50), 12 * (i // 50), 0)
+    doc.recompute()
+    doc.saveAs(path)
+    FreeCAD.closeDocument(doc.Name)
+    pump(0.5)
+
+
+def tryRestore(doc):
+    try:
+        doc.restore()
+        return None
+    except RuntimeError as e:
+        return str(e)
+    except Exception as e:
+        return "other: %r" % (e,)
+
+
+def loadingAndLoaded(path):
+    # Right after the open: the drain has not run (it is the event loop's
+    # next turn)
+    doc = FreeCAD.openDocument(path)
+    said = tryRestore(doc)
+    check("right after the open, a restore is refused, saying it is still loading",
+          said is not None and "loading" in said, said)
+    check("... and the document keeps its objects", len(doc.Objects) == COUNT,
+          len(doc.Objects))
+    pump(5)
+    FreeCAD.closeDocument(doc.Name)
+    pump(1)
+
+    # Once loaded: read again
+    doc = FreeCAD.openDocument(path)
+    pump(5)
+    said = tryRestore(doc)
+    check("once loaded, a restore reads it again", said is None and len(doc.Objects) == COUNT,
+          (said, len(doc.Objects)))
+    FreeCAD.closeDocument(doc.Name)
+    pump(1)
+
+
+def inSnapshot(path):
+    # A restore queued before a snapshot whose GUI save flushes the pending
+    # drain
+    doc = FreeCAD.openDocument(path)
+    state = {"inside": False, "ranInside": None, "said": "not run"}
+
+    def queued():
+        state["ranInside"] = state["inside"]
+        state["said"] = tryRestore(doc)
+
+    QtCore.QTimer.singleShot(0, queued)
+    note("INFO the snapshot with a restore queued: a crash here is the defect")
+    state["inside"] = True
+    num = doc.snapshotTransactionLog()
+    state["inside"] = False
+    pump(2)
+    check("the queued restore ran inside the snapshot (the scenario reached)",
+          state["ranInside"] is True, state)
+    check("... and was refused, saying a snapshot is being taken",
+          state["said"] is not None and "snapshot" in state["said"], state["said"])
+    check("the snapshot was taken and the document keeps its objects",
+          num > 0 and len(doc.Objects) == COUNT, (num, len(doc.Objects)))
+
+
+def run():
+    log = PARAM.GetInt("TransactionLog", -1)
+    try:
+        PARAM.SetInt("TransactionLog", 2)
+        path = os.path.join(OUT, "midread.FCStd")
+        make(path)
+        if os.environ.get("GT_VARIANT", "") != "snapshot":
+            loadingAndLoaded(path)
+        inSnapshot(path)
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        if log < 0:
+            PARAM.RemInt("TransactionLog")
+        else:
+            PARAM.SetInt("TransactionLog", log)
+        for n in list(FreeCAD.listDocuments().keys()):
+            FreeCAD.closeDocument(n)
+        note("DONE")
+        QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
+
+
+QtCore.QTimer.singleShot(3000, run)

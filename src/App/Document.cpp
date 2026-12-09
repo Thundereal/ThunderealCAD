@@ -8557,6 +8557,20 @@ bool Document::adoptEmbeddedHistory()
     return false;
 }
 
+std::string Document::whyNoRestoreNow() const
+{
+    if (d->snapshotting) {
+        return std::string("a snapshot of '") + getName() + "' is being taken";
+    }
+    if (testStatus(Restoring)) {
+        return std::string("'") + getName() + "' is still being read";
+    }
+    if (testStatus(LiveLoad)) {
+        return std::string("'") + getName() + "' is still loading";
+    }
+    return {};
+}
+
 int64_t Document::snapshotToLog()
 {
     checkNotFrozen("take a snapshot");

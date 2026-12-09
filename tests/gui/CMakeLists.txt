@@ -1912,6 +1912,13 @@ fc_add_gui_test(GuiMigrationRecomputeByWorkerEnds_tests_run
                 migration-recompute-by-worker-ends.py
                 --timeout 600)
 
+# A document is not read again in place while it is being read, still
+# loading, or snapshotted: a restore a snapshot's view-provider drain let a
+# queued call run crashed in the drain's next object (report 293).
+fc_add_gui_test(GuiRestoreRefusedMidRead_tests_run
+                restore-refused-mid-read.py
+                --timeout 300)
+
 # A Part object keeps the tessellation it was saved with when a view's
 # renderer attaches or goes away: the instancing gate re-ran reload(),
 # which wrote the preferences over every object's Deviation and

@@ -803,6 +803,10 @@ protected:
     bool doDragStep(double x, double y);
     void commitDragMove(double x, double y);
     void cancelDragMove();
+    // a constraint label drag, registered with Gui::DragAbort
+    // (docs/DragAbort.md): Esc or another button puts the labels back
+    void beginConstraintDrag();
+    void abortConstraintDrag();
 
     // handle preselection and selection of points
     void setPreselectPoint(int PreselectPoint);

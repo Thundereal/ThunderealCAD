@@ -914,7 +914,10 @@ private:
     Standby()
     {
         // What a worker reads as it starts, changed -- any key of the two
-        // groups, those of no table included: this one read otherwise
+        // groups, those of no table included: this one read otherwise. On
+        // the user parameter's signal, which comes before the generated
+        // classes are current (docs/ParamThreads.md sec 5): safe here, as
+        // this only marks the worker stale and reads no generated getter
         changed = GetApplication().GetUserParameter().signalParamChanged.connect(
             [this](ParameterGrp* grp, ParameterGrp::ParamType, const char*, const char*) {
                 if (!process || !grp) {

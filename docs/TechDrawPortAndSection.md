@@ -2513,9 +2513,50 @@ premultiplied layer the compositor blits, so the host's own sheet and
 backdrop stay (it used to paint the whole viewport white). The page asks
 for device pixels and tags the image with the pixel ratio. Cost, 668 x 630
 on Direct3D 11: about 3 ms a paint on top of Qt's (1.8 -> 4.7 ms for one
-view; 3.0-7.3 -> 5.6-10.1 ms over four pages of a real document). It still
-creates and destroys its target on every call; a retained target is the
-obvious next saving and has not been needed yet.
+view; 3.0-7.3 -> 5.6-10.1 ms over four pages of a real document). It
+created and destroyed its target on every call, until 2026-12-10 (below).
+
+**The read-back target is kept (2026-12-10).** Made and destroyed on every
+paint, the target grew a Direct3D 11 session's committed memory by about one
+target per paint: the driver defers and pools the frees. Working set hardly
+moved, but private bytes did. The page is the made page of the measurement:
+a projection group of four, a section, a detail, six dimensions, an image and
+a clip group on A3. Growth with the layer on, against the layer off at the
+same size, two runs each:
+
+| viewport | first frames | +10 paints | +100 | +300 | layer off again |
+|---|---|---|---|---|---|
+| 424 x 558, before | +26 | +40 | +178 | +278 / +248 | +214 / +217 stays |
+| 424 x 558, after | +20 | +20 | +21 | +21 | +25 |
+| 2552 x 1412, before | +159 / +157 | +347 / +345 | +417 / +376 | +437 / +395 | |
+| 2552 x 1412, after | +95 / +91 | +95 / +91 | +64 / +59 | +58 / +59 | |
+
+(MB, private. The full-screen "layer off again" before is lost in what the
+window change itself frees.) Paint time, the median of 60 forced paints:
+3.3 / 3.3 -> 3.2 / 3.0 ms windowed, 26.7 / 26.0 -> 19.0 / 19.5 ms at full screen.
+
+Owner and lifetime. The target is the page's (`Page2D::Private`, `rb*`, the
+same as the compositor's `rt*`): colour BGRA8, depth D24S8, a frame buffer
+and a read-back staging texture, made again only on a size change. It goes
+with `clear()`, and so with the page: the layer switched off resets
+`m_vgPage`, and a closed page view destroys it. It goes when the device does:
+a Vg2D generation other than the page's means its handles died with the
+device, so they are forgotten, not destroyed. That covers a run-time switch
+of the renderer type. `Page2D::releaseTargets()` gives both targets back and
+keeps everything else. `QGVPage::hideEvent` calls it and drops the pixels the
+view keeps (`m_vgPixels`, read into straight, with no second buffer). A page
+not shown holds nothing: at 2552 x 1412 the page gives back 33-48 MB when the
+page window is hidden, and take the same back when it is shown. Retained at
+that size: 3 x 14.4 MB on the device, plus 14.4 MB of pixels. One target
+per page view: two pages shown at once each keep their own and cannot thrash
+one shared target. That is by construction; the probe could not show two
+pages of one document at once here.
+
+Other platforms. Linux and an OpenGL session composite (`renderToTexture`,
+unchanged). They reach this path only with `PageRendererVgComposite` off,
+which is how the backend GUI tests read the layer, or on a Vulkan device. A
+macOS session is Metal, so it is on this path every paint, and so is the
+Metal read-back (`readTexture` of a staging texture).
 
 **Switching in a running session.** `QGVPage::Private` observes
 `PageRendererVg` and `PageRendererVgComposite` (the decision is taken in the

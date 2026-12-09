@@ -32,6 +32,7 @@
 #include <QBitmap>
 #include <QContextMenuEvent>
 #include <QLabel>
+#include <QHideEvent>
 #include <QMouseEvent>
 #include <QPaintEvent>
 #include <QPainter>
@@ -561,6 +562,7 @@ void QGVPage::leaveVgPreview()
     m_vgPageStructure = 0;
     m_vgTemplateStamp = 0;
     m_vgPage.reset();
+    std::vector<uint8_t>().swap(m_vgPixels);
     m_vgWarmupTried = false;
     m_vgCompositeLogged = false;
     // every item is Qt's to paint again, the way Qt does it by itself
@@ -1058,13 +1060,12 @@ void QGVPage::drawVgPreview(QPainter* painter)
     m_vgPage->setView(view);
     const int width = (int)std::lround(viewport()->width() * dpr);
     const int height = (int)std::lround(viewport()->height() * dpr);
-    std::vector<uint8_t> rgba;
-    if (!m_vgPage->renderOffscreen((uint16_t)width, (uint16_t)height, rgba,
-                                   true)) {
+    if (!m_vgPage->renderOffscreen((uint16_t)width, (uint16_t)height,
+                                   m_vgPixels, true)) {
         return;
     }
 
-    QImage image(rgba.data(), width, height, width * 4,
+    QImage image(m_vgPixels.data(), width, height, width * 4,
                  QImage::Format_RGBA8888_Premultiplied);
     image.setDevicePixelRatio(dpr);
     painter->save();
@@ -1072,6 +1073,17 @@ void QGVPage::drawVgPreview(QPainter* painter)
     painter->drawImage(0, 0, image);
     painter->restore();
     m_vgDrawn = true;
+}
+
+void QGVPage::hideEvent(QHideEvent* event)
+{
+    // A page not shown -- another tab in front, the window minimised --
+    // keeps no full-viewport GPU targets and no pixels for them: some
+    // 60 MB at full screen. The next paint makes them again.
+    if (m_vgPage)
+        m_vgPage->releaseTargets();
+    std::vector<uint8_t>().swap(m_vgPixels);
+    QGraphicsView::hideEvent(event);
 }
 
 void QGVPage::setRenderer(RendererType type)

@@ -30,6 +30,7 @@
 #include <set>
 #include <string>
 #include <unordered_set>
+#include <vector>
 
 #include <QGraphicsView>
 #include <QPointer>
@@ -174,6 +175,7 @@ protected:
     void enterEvent(QEnterEvent* event) override;
 #endif
     void leaveEvent(QEvent* event) override;
+    void hideEvent(QHideEvent* event) override;
     void mousePressEvent(QMouseEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
     void mouseReleaseEvent(QMouseEvent* event) override;
@@ -281,6 +283,10 @@ private:
     /// and give the page back to Qt as the constructor set it up.
     void leaveVgPreview();
     std::unique_ptr<Render::Page2D> m_vgPage;
+    // The read-back's pixels, kept from paint to paint at the viewport's
+    // size; given back, with the page's GPU targets, when the view is
+    // hidden.
+    std::vector<uint8_t> m_vgPixels;
     std::map<std::string, VgViewTrack> m_vgViews;
     std::set<std::string> m_vgDirty;
     // views to feed their state again, nothing else

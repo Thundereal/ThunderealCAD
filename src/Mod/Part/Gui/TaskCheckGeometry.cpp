@@ -611,8 +611,6 @@ bool TaskCheckGeometryResults::checkInWorkers(const Part::GeometryCheck::Options
     // docs/WorkerProcess.md sec 25: the window free while a worker checks,
     // CheckCommand of Preferences/Workers ("Check geometry in a worker
     // process" in the Document preferences), on unless set off
-    auto group = App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/Workers");
     if (items.empty() || checkHere || !App::WorkerParams::getCheckCommand()
         || !App::WorkerPool::supported()) {
         return false;

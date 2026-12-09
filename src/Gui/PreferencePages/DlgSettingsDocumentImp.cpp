@@ -76,13 +76,13 @@ DlgSettingsDocumentImp::DlgSettingsDocumentImp( QWidget* parent )
     // status bar's worker button while the page is open
     connect(ui->prefWorkersEnabled, &QCheckBox::toggled,
             this, &DlgSettingsDocumentImp::showWorkersEnabled);
-    workersSwitch = App::GetApplication().GetUserParameter().signalParamChanged.connect(
-        [this](ParameterGrp* grp, ParameterGrp::ParamType, const char* name, const char*) {
-            if (grp && name && std::strcmp(name, "Enabled") == 0
-                && grp->GetPath().find("BaseApp/Preferences/Workers") != std::string::npos) {
-                ui->prefWorkersEnabled->setChecked(grp->GetBool("Enabled", App::WorkerParams::defaultEnabled()));
-            }
-        });
+    // (through the class's signal, after its value is current --
+    // docs/ParamThreads.md sec 5)
+    workersSwitch = App::WorkerParams::signalParamChanged().connect([this](const char* name) {
+        if (name && std::strcmp(name, "Enabled") == 0) {
+            ui->prefWorkersEnabled->setChecked(App::WorkerParams::getEnabled());
+        }
+    });
 
     // Library paths (docs/LibraryPaths.md 3.9), above the closing spacer.
     libraryPaths = new LibraryPathsEditor(this);

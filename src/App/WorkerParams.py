@@ -39,6 +39,10 @@ NameSpace = 'App'
 ClassName = 'WorkerParams'
 ParamPath = 'User parameter:BaseApp/Preferences/Workers'
 ClassDoc = 'Convenient class to obtain the settings of the worker processes'
+# A signal of the class's own, after its values are current: code that
+# follows a change of these settings listens to it, not to the user
+# parameter's signal, which comes first (docs/ParamThreads.md sec 5)
+Signal = True
 
 # Defaults are the ones every reader used before this table, one for each
 # entry (docs/ParamThreads.md). Entries whose doc starts "Test only:" are set

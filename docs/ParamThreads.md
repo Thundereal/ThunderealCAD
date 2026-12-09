@@ -89,27 +89,26 @@ generator or of a table, regenerates with the generator it lands on, and
 never resolves generated text by hand** -- a conflict in generated text is
 settled by taking either side and running the loop above.
 
-## 5. Reading a setting while it changes
+## 5. Reading a setting while it changes -- a known hazard
 
 A setter of `ParameterGrp` emits the manager's `signalParamChanged` **first**
 and notifies the group's observers after it -- the generated class among
-them, whose cache is updated there. And the group's observers are called in
-no fixed order (`Base::Subject` keeps them in a `std::set`). So code that
-runs because a setting changed must not ask the class for it: a
-`signalParamChanged` listener gets the old value from `getX()`, and an
-observer of the group may too.
+them, whose cache is updated there -- and the group's observers are called
+in no fixed order (`Base::Subject` keeps them in a `std::set`). So a
+`signalParamChanged` listener that asks a generated getter for the key it
+was called for gets the value from before the change, and so may an
+observer of the group: the code follows the setting one change late. The
+order in `Base` is left as it is -- changing it would move every listener of
+the program.
 
-Such code reads the group and takes the default from the class, so the
-default still has one definition:
-
-```
-grp->GetBool("Enabled", App::WorkerParams::defaultEnabled())
-```
-
-`App::WorkerParams` reads Enabled, Workers, Command, MeshInWorker,
-MeshTimeout and the three ServiceWorkers* entries that way everywhere --
-each is read on some path a change of the group starts -- and every other
-entry through its getter.
+The rule: **a `signalParamChanged` listener never reads a generated getter
+for the key it was called for.** Code that follows a change of a class's
+settings listens to the class's own signal instead -- `Signal = True` in the
+table gives the class `signalParamChanged()`, emitted after its values are
+current -- and reads the getters there. `App::WorkerParams` does so: the
+worker pool's off switch, the standby worker, the helpers, the status bar's
+worker button and the Document preferences page all listen to it, and no
+reader of the group names an entry.
 
 ## 6. Classes generated at build time
 

@@ -146,12 +146,6 @@ namespace
 constexpr const char* ServerVariable = "THUNDEREAL_WORKER_SERVER";
 constexpr const char* TokenVariable = "THUNDEREAL_WORKER_TOKEN";
 
-ParameterGrp::handle params()
-{
-    return GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/Workers");
-}
-
 double now()
 {
     using namespace std::chrono;
@@ -286,7 +280,6 @@ bool keepOpenAllowed(std::string* why = nullptr)
     if (!WorkerPool::supported(why)) {
         return false;
     }
-    auto group = params();
     if (!App::WorkerParams::getKeepOpen()) {
         if (why) {
             *why = "KeepOpen is off";
@@ -327,7 +320,7 @@ bool keepOpenAllowed(std::string* why = nullptr)
 /// Preferences/Workers names
 std::string workerProgram()
 {
-    std::string set = params()->GetASCII("Command", App::WorkerParams::defaultCommand().c_str());
+    std::string set = App::WorkerParams::getCommand();
     if (!set.empty()) {
         return set;
     }
@@ -363,7 +356,7 @@ double idleSeconds()
 
 int workerLimit()
 {
-    long setting = params()->GetInt("Workers", App::WorkerParams::defaultWorkers());
+    long setting = App::WorkerParams::getWorkers();
     if (setting < 0) {
         return std::clamp(static_cast<int>(std::thread::hardware_concurrency()) - 1, 1, 8);
     }
@@ -906,7 +899,8 @@ private:
 
     Standby()
     {
-        // What a worker reads as it starts, changed: this one read otherwise
+        // What a worker reads as it starts, changed -- any key of the two
+        // groups, those of no table included: this one read otherwise
         changed = GetApplication().GetUserParameter().signalParamChanged.connect(
             [this](ParameterGrp* grp, ParameterGrp::ParamType, const char*, const char*) {
                 if (!process || !grp) {
@@ -917,12 +911,15 @@ private:
                     || path.find("BaseApp/Preferences/Expression") != std::string::npos) {
                     stale = true;
                 }
-                // Workers switched off: the one standing goes now, not at
-                // the next want()
-                if (!WorkerPool::supported()) {
-                    retire();
-                }
             });
+        // Workers switched off: the one standing goes now, not at the next
+        // want(). Through the class's signal, which comes after its values
+        // are current -- supported() reads them (docs/ParamThreads.md sec 5)
+        offWatch = WorkerParams::signalParamChanged().connect([this](const char*) {
+            if (process && !WorkerPool::supported()) {
+                retire();
+            }
+        });
         if (auto app = QCoreApplication::instance()) {
             QObject::connect(app, &QCoreApplication::aboutToQuit, &context, [this] { stop(); });
         }
@@ -1123,6 +1120,7 @@ private:
     int serial = 0;
     bool stale = false;
     fastsignals::scoped_connection changed;
+    fastsignals::scoped_connection offWatch;
 };
 
 /** The parameters of `to` made those of `from`: values changed, added and
@@ -3310,7 +3308,6 @@ void WorkerPool::Private::awaited(Proc& proc)
 
 void WorkerPool::Private::checkStalled()
 {
-    auto group = params();
     const double ready = App::WorkerParams::getReadySeconds();
     const double quit = App::WorkerParams::getQuitSeconds();
     const double t = now();
@@ -3501,15 +3498,14 @@ WorkerPool::WorkerPool(Document& doc)
         Private::Depth guard(*d, true);
         d->moveWhenIdle();
     });
-    d->switchWatch = GetApplication().GetUserParameter().signalParamChanged.connect(
-        [this](ParameterGrp* grp, ParameterGrp::ParamType, const char* name, const char*) {
-            if (grp && name && std::strcmp(name, "Enabled") == 0
-                && grp->GetPath().find("BaseApp/Preferences/Workers") != std::string::npos
-                && !supported()) {
-                Private::Depth guard(*d, true);
-                d->switchedOff();
-            }
-        });
+    // The class's signal, after its values are current (docs/ParamThreads.md
+    // sec 5): supported() reads them
+    d->switchWatch = WorkerParams::signalParamChanged().connect([this](const char* name) {
+        if (name && std::strcmp(name, "Enabled") == 0 && !supported()) {
+            Private::Depth guard(*d, true);
+            d->switchedOff();
+        }
+    });
 }
 
 WorkerPool::~WorkerPool()
@@ -3578,13 +3574,13 @@ bool WorkerPool::supported(std::string* why)
     // The master switch (Preferences/Workers: Enabled, the status bar's
     // worker button): off, no work goes to a worker process, whatever each
     // command's own switch says (docs/WorkerProcess.md sec 106)
-    if (!params()->GetBool("Enabled", App::WorkerParams::defaultEnabled())) {
+    if (!App::WorkerParams::getEnabled()) {
         if (why) {
             *why = "workers are switched off (Enabled of Preferences/Workers)";
         }
         return false;
     }
-    if (params()->GetInt("Workers", App::WorkerParams::defaultWorkers()) == 0) {
+    if (App::WorkerParams::getWorkers() == 0) {
         if (why) {
             *why = "workers are off (Workers of Preferences/Workers)";
         }

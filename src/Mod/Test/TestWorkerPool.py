@@ -288,7 +288,7 @@ class _Counted:
 
 class _KeptShape:
     """A Part::FeaturePython whose execute() leaves its Shape alone, after
-    sleeping Sleep seconds (docs/WorkerProcess.md sec 104)"""
+    sleeping Sleep seconds (docs/WorkerProcess.md sec 107)"""
 
     def __init__(self, obj):
         obj.addProperty("App::PropertyFloat", "Sleep")
@@ -2411,7 +2411,7 @@ class TestWorkerRecompute(unittest.TestCase):
         """The migration recompute made by a worker: the shapes it kept, of
         another version than this build's, are checked as an inline one
         leaves them, and the open after asks nothing (docs/WorkerProcess.md
-        sec 104)"""
+        sec 107)"""
         older = self.olderCountedFile()
         doc = App.openDocument(older)
         self.addCleanup(lambda name=doc.Name: name in App.listDocuments()
@@ -2432,7 +2432,7 @@ class TestWorkerRecompute(unittest.TestCase):
     def testACancelledMigrationChecksNothing(self):
         """The migration recompute handed to a worker and cancelled before
         it is put in: nothing ran here, nothing is checked, and the open
-        after asks again (docs/WorkerProcess.md sec 104)"""
+        after asks again (docs/WorkerProcess.md sec 107)"""
         older = self.olderCountedFile(sleep=3.0)
         doc = App.openDocument(older)
         self.addCleanup(lambda name=doc.Name: name in App.listDocuments()

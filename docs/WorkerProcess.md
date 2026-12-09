@@ -6800,7 +6800,7 @@ and no copy; on -> a worker again; Python sets it, the button follows;
 off during a job -> put in, then empty; off read back by a second program
 from the same user.cfg).
 
-## 104. A shape the migration recompute kept is checked once (2026-12-09)
+## 107. A shape the migration recompute kept is checked once (2026-12-09)
 
 Sec 60 left a plain feature asking for its migration recompute at every
 open unless its version differed from this build's in the naming and the

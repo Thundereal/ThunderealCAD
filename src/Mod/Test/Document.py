@@ -3900,7 +3900,7 @@ class SaveBackupPolicyCases(unittest.TestCase):
 
 class _ShapeKept:
     """A Part::FeaturePython whose execute() leaves its Shape alone, or
-    fails when Fail is set (docs/WorkerProcess.md sec 104)"""
+    fails when Fail is set (docs/WorkerProcess.md sec 107)"""
 
     def __init__(self, obj):
         obj.addProperty("App::PropertyBool", "Fail")
@@ -7546,7 +7546,7 @@ class TransactionBranchCases(unittest.TestCase):
         open asks for the migration recompute, whose Yes spells the table
         by content first (docs/StringTableContentIds.md sec 12): the two
         that keep their shape are of another version from then on, which
-        keepMigratedNames() does not take (docs/WorkerProcess.md sec 104)"""
+        keepMigratedNames() does not take (docs/WorkerProcess.md sec 107)"""
         import re
         import zipfile
 
@@ -7606,7 +7606,7 @@ class TransactionBranchCases(unittest.TestCase):
         return len(re.findall(rb'<Part [^>]*ElementMapChecked="', xml))
 
     def testAShapeTheMigrationKeptIsCheckedOnce(self):
-        # docs/WorkerProcess.md sec 104: a shape the migration recompute
+        # docs/WorkerProcess.md sec 107: a shape the migration recompute
         # keeps, of another version than this build's, was saved with the
         # version it was read with, and every open after asked again. Now
         # the recompute leaves it checked, and the open after asks nothing.

@@ -140,6 +140,7 @@ For each drag:
 | 7 | TechDraw section line, dragged along its normal (`QGISectionLine`) | the line's place; nothing is written before the release | `GuiTechDrawDragAbortDecorations` | this branch |
 | 8 | TechDraw section line change point mark, turning the line (`QGISectionLine`) | the change points and the drawn line and marks as at the press | `GuiTechDrawDragAbortDecorations` | this branch |
 | 10 | TechDraw detail highlight, moving the anchor (`QGIHighlight`) | the circle's place; nothing is written before the release | `GuiTechDrawDragAbortDecorations` | this branch |
+| Sketcher label | Sketcher constraint label or icon (`ViewProviderSketch`, `STATUS_SKETCH_DragConstraint`) | every dragged constraint's label: the "Drag Constraint" step its moves wrote is aborted, the labels put back from a press snapshot when that took nothing back (undo off), the recompute mark purged if the drag made it, the sketch redrawn | `GuiSketchLabelDragAbort` | sketch-label-drag-abort |
 
 The section line's symbols and the highlight's reference letter write their
 offsets on every move; they are not aborted yet (later TechDraw rows).

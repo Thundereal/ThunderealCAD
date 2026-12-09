@@ -152,8 +152,12 @@ def screen():
 
 
 def differing(a, b):
+    """Pixels that differ by more than a little; every pixel when the view
+    changed size (a panel or a notice took room from it)"""
     import numpy
 
+    if a.shape != b.shape:
+        return a.shape[0] * a.shape[1] // 4
     d = numpy.abs(a.astype(int) - b.astype(int)).reshape(a.shape[0], -1, 4)[:, :, :3]
     return int((d.max(axis=2) > 24).sum())
 

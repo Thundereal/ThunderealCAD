@@ -41,7 +41,9 @@ called it.
   its own `Py::BaseException`, and since 2026-12-09 anything else in the
   hook below. A PyCXX method may still catch what it throws (`PY_TRY` /
   `PY_CATCH` in the body, or a wrapper at registration, as `ParameterGrpPy`
-  does); one that does not no longer unwinds through the interpreter.
+  does); one that does not no longer unwinds through the interpreter. What
+  the hook raises for a `Base::Exception` is what a generated binding
+  raises; what a body's own `PY_CATCH` raises is `PY_CATCH`'s dict.
 
 ## ParameterGrpPy (2026-12-09)
 
@@ -128,7 +130,11 @@ The handler:
    (`cMake/FreeCAD_Helpers/SetGlobalCompilerAndLinkerSettings.cmake`) --
    rethrows an exception of no known type, which may be an access
    violation;
-4. calls `Base::setPyExceptionFromCurrent()`.
+4. raises a `Base::Exception` as a generated binding does:
+   `e.setPyException()`, its own Python type with `what()` as a string, so
+   `str(e)` is the message (since 2026-12-10; before, the dict below, and
+   `str(e)` its repr);
+5. calls `Base::setPyExceptionFromCurrent()` for anything else.
 
 `Base::setPyExceptionFromCurrent()` is `_PY_CATCH`'s body, moved into one
 function; `_PY_CATCH(R)` is now `catch (...) { setPyExceptionFromCurrent();
@@ -145,10 +151,25 @@ or Release, the builds we test and ship: there the hook converts.
 
 ### A known inconsistency
 
-A `Base::Exception` from a generated binding raises its Python type with
-`what()` as a string; from `PY_CATCH` and the hook, with `getPyObject()`, a
-dict. Making them one would change the value of every generated method's
-exception, and is not done here.
+A `Base::Exception` from a generated binding or from the hook raises its
+Python type with `what()` as a string; from `PY_CATCH`, with
+`getPyObject()`, a dict (`sclassname`, `sErrMsg`, `sfile`, `iline`,
+`sfunction`, `swhat`, `btranslatable`, `breported`), so `str(e)` there is
+the dict's repr. Making them one would change the value of every
+`PY_CATCH` site's exception (877 in `src`, `ParameterGrpPy`'s wrapper
+among them), and is not done here.
+
+What the string gives up: when Python does not catch the error and it
+comes back into C++, `Base::PyException` rebuilds what it can from the
+error (`Exception::setPyObject`). From the dict it takes the throw site
+and the reported flag; from a string, neither. A `Base::Exception` that
+was reported where it was caught and then thrown on, through a generated
+binding or the hook, so arrives unreported, and a caller that reports
+the `Base::PyException` reports it a second time, as a Python traceback
+after the first report. The generated bindings have always done this; the
+hook does it since 2026-12-10. The type is kept either way, and
+`Base::PyException` itself (a Python error carried through C++) raises
+its own Python type with its traceback text, as from a generated binding.
 
 ### Tests
 
@@ -160,6 +181,12 @@ a crash class is rethrown by the hook, and that a generated binding (the
 test-only `ThrowTestPy.xml`) and `PY_CATCH` map a `Base::Exception`, a
 `std::exception`, a `Py::Exception`, `std::bad_alloc` and an unknown
 exception exactly as before, messages included.
+`aBaseExceptionFromPyCxxShowsItsMessage`: for `Base::ValueError`,
+`Base::TypeError`, `Base::FileException`, `Base::RuntimeError` and a
+`Base::PyException`, each PyCXX family raises the type and `str(e)` the
+generated binding raises; a slot the same. `whatComesBackIntoCxx`: the
+throw site and the reported flag come back from `PY_CATCH`, not from a
+generated binding or the hook.
 
 ### Local changes to `src/CXX`
 

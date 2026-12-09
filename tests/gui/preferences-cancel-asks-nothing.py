@@ -13,21 +13,37 @@ applied at once, so a page must not set a widget's value after its restore
 without blocking the widget's signals -- and a page that does shows up
 here, whichever it is.
 
+Writing is not the question, though: Cancel asks about a change the USER
+made. It compares the parameters with the copy the dialog took when it
+opened -- a registered or widget-bound entry that differs or is gone, one
+added that is not its default; an entry nothing describes only where
+Apply's save wrote it -- so a page storing the default it shows, and the
+program's own state, ask nothing.
+
 Claims, on a fresh profile, after the start has settled:
 
   - with the preferences open for three seconds and nothing touched, no
     key below Preferences is written (the keys are named when one is);
   - Cancel closes the dialog and asks nothing.
 
+Then with every workbench loaded, so that every page is there:
+
+  - every page visited, nothing touched: Cancel asks nothing (what the
+    pages wrote meanwhile is named, as INFO);
+  - a check box, a list, a number, a colour and a path each changed, alone:
+    Cancel asks, once, and Yes puts the entry back;
+  - a check box changed and changed back: Cancel asks nothing.
+
 Scored against the tree before the change: see the commit message.
 """
+
 import os
 import time
 import traceback
 
 import FreeCAD
 import FreeCADGui
-from PySide import QtCore, QtWidgets
+from PySide import QtCore, QtGui, QtWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -105,8 +121,12 @@ def open_and_cancel(watch):
         if not state["cancelled"]:
             state["open"] = list(watch.seen)
         if state["cancelled"] % 10 == 0:
-            click(widget, lambda dialog: dialog.findChild(QtWidgets.QDialogButtonBox).button(
-                QtWidgets.QDialogButtonBox.Cancel))
+            click(
+                widget,
+                lambda dialog: dialog.findChild(QtWidgets.QDialogButtonBox).button(
+                    QtWidgets.QDialogButtonBox.Cancel
+                ),
+            )
         state["cancelled"] += 1
 
     timer.timeout.connect(act)
@@ -115,6 +135,292 @@ def open_and_cancel(watch):
     timer.stop()
     settle(0.5)
     return state["open"], state["boxes"]
+
+
+def snapshot():
+    """Every entry below Preferences: {path/name: (type, value)}."""
+    out = {}
+
+    def walk(group, prefix):
+        for item in group.GetContents() or []:
+            out["%s/%s" % (prefix, item[1])] = (item[0], str(item[2]))
+        for sub in group.GetGroups():
+            walk(group.GetGroup(sub), prefix + "/" + sub)
+
+    walk(FreeCAD.ParamGet("User parameter:BaseApp/Preferences"), "Preferences")
+    return out
+
+
+def changed_keys(before, after):
+    return sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+
+
+def drive(steps, answer=QtWidgets.QMessageBox.No):
+    """Opens the preferences and runs `steps` on the dialog, one per tick.
+
+    A step takes the dialog and returns True when it is done; the last one
+    presses a button. Boxes raised meanwhile are recorded and answered with
+    `answer`. Clicks go from timers of their own and widgets are looked up
+    when those fire (see open_and_cancel).
+    """
+    state = {"step": 0, "boxes": [], "ticks": 0}
+    timer = QtCore.QTimer()
+
+    def act():
+        state["ticks"] += 1
+        widget = QtWidgets.QApplication.activeModalWidget()
+        if widget is None:
+            return
+        if isinstance(widget, QtWidgets.QMessageBox):
+            state["boxes"].append(widget.text())
+            QtCore.QTimer.singleShot(0, lambda: widget.button(answer).click())
+            return
+        if state["ticks"] < 3:
+            return
+        if state["step"] < len(steps):
+            try:
+                if steps[state["step"]](widget):
+                    state["step"] += 1
+            except Exception:
+                note("INFO a step failed | " + traceback.format_exc().replace("\n", " | "))
+                state["step"] = len(steps) + 1
+                press_cancel(widget)
+        elif state["ticks"] % 10 == 0:
+            press_cancel(widget)
+
+    timer.timeout.connect(act)
+    timer.start(300)
+    FreeCADGui.showPreferences()
+    timer.stop()
+    settle(0.5)
+    return state["boxes"], state["step"] == len(steps)
+
+
+def press_cancel(dialog):
+    QtCore.QTimer.singleShot(
+        0,
+        lambda: dialog.findChild(QtWidgets.QDialogButtonBox)
+        .button(QtWidgets.QDialogButtonBox.Cancel)
+        .click(),
+    )
+    return True
+
+
+def pages_of(dialog):
+    tree = dialog.findChild(QtWidgets.QTreeView, "groupsTreeView")
+    model = tree.model()
+    pages = []
+    for r in range(model.rowCount()):
+        group = model.index(r, 0)
+        if model.rowCount(group) == 0:
+            pages.append(group)
+        for c in range(model.rowCount(group)):
+            pages.append(model.index(c, 0, group))
+    return tree, pages
+
+
+def visit_every_page(record):
+    """A step per tick: clicks the next page and notes what was written since."""
+    progress = {"i": 0, "last": None, "name": None}
+
+    def step(dialog):
+        tree, pages = pages_of(dialog)
+        now = snapshot()
+        if progress["name"] is not None:
+            written = changed_keys(progress["last"], now)
+            if written:
+                record.append((progress["name"], written))
+        if progress["i"] >= len(pages):
+            record.append(("pages", len(pages)))
+            return True
+        index = pages[progress["i"]]
+        progress["name"] = "%s / %s" % (index.parent().data() or "", index.data())
+        progress["last"] = now
+        tree.clicked.emit(index)
+        progress["i"] += 1
+        return False
+
+    return step
+
+
+def show_page_of(found):
+    """A step: clicks the pages until the widget `found` names is shown."""
+    progress = {"i": 0}
+
+    def step(dialog):
+        if refind(dialog, found).isVisible():
+            return True
+        tree, pages = pages_of(dialog)
+        if progress["i"] >= len(pages):
+            raise RuntimeError("no page shows " + found["key"])
+        tree.clicked.emit(pages[progress["i"]])
+        progress["i"] += 1
+        return False
+
+    return step
+
+
+def entry_of(widget):
+    path = bytes(widget.property("prefPath") or b"").decode().strip("/")
+    entry = bytes(widget.property("prefEntry") or b"").decode()
+    return "Preferences/%s/%s" % (path, entry)
+
+
+def first(dialog, class_name, usable=lambda w: True):
+    for w in dialog.findChildren(QtWidgets.QWidget):
+        if (
+            w.metaObject().className() == class_name
+            and w.property("prefEntry")
+            and w.isEnabled()
+            and usable(w)
+        ):
+            return w
+    return None
+
+
+def refind(dialog, found):
+    """The widget `found` names, looked up afresh: a wrapper kept from an
+    earlier tick can be a dead object to PySide."""
+    for w in dialog.findChildren(QtWidgets.QWidget):
+        if w.metaObject().className() == found["class"] and entry_of(w) == found["key"]:
+            return w
+    raise RuntimeError("lost " + found["key"])
+
+
+def toggle(w):
+    w.setChecked(not w.isChecked())
+
+
+def next_item(w):
+    w.setCurrentIndex((w.currentIndex() + 1) % w.count())
+
+
+def step_number(w):
+    up = w.value() + w.singleStep()
+    w.setValue(up if up <= w.maximum() else w.value() - w.singleStep())
+
+
+def other_colour(w):
+    # through the meta object: PySide knows the button as a QPushButton
+    colour = w.property("color")
+    w.setProperty(
+        "color", QtGui.QColor(255 - colour.red(), 255 - colour.green(), 255 - colour.blue())
+    )
+    QtCore.QMetaObject.invokeMethod(w, "changed")
+
+
+def other_path(w):
+    path = os.path.join(OUT, "chosen-path")
+    w.setFileName(path)
+    w.fileNameSelected.emit(path)
+
+
+# class, how to change it, what makes one usable for the claim
+CHANGES = (
+    ("Gui::PrefCheckBox", toggle, lambda w: True),
+    ("Gui::PrefComboBox", next_item, lambda w: w.count() > 1),
+    ("Gui::PrefSpinBox", step_number, lambda w: w.maximum() > w.minimum()),
+    ("Gui::PrefColorButton", other_colour, lambda w: True),
+    ("Gui::PrefFileChooser", other_path, lambda w: True),
+)
+
+
+def change_and_cancel(class_name, change, usable, back=False):
+    """Changes the first usable widget of the class, Cancel, Yes to revert."""
+    found = {}
+
+    def find(dialog):
+        w = first(dialog, class_name, usable)
+        if w is None:
+            raise RuntimeError("no usable " + class_name)
+        found["class"] = class_name
+        found["key"] = entry_of(w)
+        found["before"] = snapshot().get(found["key"])
+        return True
+
+    def act(dialog):
+        change(refind(dialog, found))
+        return True
+
+    def wait(dialog):
+        # the auto-save stores a change 100 ms after it
+        return True
+
+    def undo(dialog):
+        if back:
+            change(refind(dialog, found))
+        return True
+
+    steps = [find, show_page_of(found), act, wait, wait]
+    if back:
+        steps += [undo, wait, wait]
+    steps.append(press_cancel)
+    boxes, done = drive(steps, answer=QtWidgets.QMessageBox.Yes)
+    found["after"] = snapshot().get(found.get("key"))
+    return found, boxes, done
+
+
+def load_every_workbench():
+    """Every workbench activated once, as a user who has used them has: a
+    module's pages are in the dialog only once it is loaded. A welcome box
+    one of them shows is closed."""
+    start = FreeCADGui.activeWorkbench().name()
+    guard = QtCore.QTimer()
+
+    def shut():
+        modal = QtWidgets.QApplication.activeModalWidget()
+        if modal is not None:
+            note("INFO closed at a workbench's first start: %s" % modal.windowTitle())
+            modal.reject() if hasattr(modal, "reject") else modal.close()
+
+    guard.timeout.connect(shut)
+    guard.start(1000)
+    for name in sorted(FreeCADGui.listWorkbenches()):
+        try:
+            FreeCADGui.activateWorkbench(name)
+        except Exception as e:
+            note("INFO workbench %s not loaded: %s" % (name, e))
+        settle(0.2)
+    FreeCADGui.activateWorkbench(start)
+    guard.stop()
+    settle(2.0)
+
+
+def every_page_and_changes():
+    load_every_workbench()
+    record = []
+    before = snapshot()
+    boxes, done = drive([visit_every_page(record), press_cancel])
+    pages = dict(r for r in record if r[0] == "pages").get("pages", 0)
+    check("every page was visited", done and pages >= 70, pages)
+    for name, written in record:
+        if name != "pages":
+            note("INFO page %s wrote %s" % (name, written))
+    note("INFO written in all: %s" % changed_keys(before, snapshot())[:40])
+    check("every page visited, nothing touched: Cancel asks nothing", not boxes, boxes)
+
+    for class_name, change, usable in CHANGES:
+        found, boxes, done = change_and_cancel(class_name, change, usable)
+        key = found.get("key")
+        check(
+            "%s changed: Cancel asks once" % class_name,
+            done and len(boxes) == 1,
+            (key, found.get("before"), boxes),
+        )
+        check(
+            "%s changed: Yes puts it back" % class_name,
+            found.get("after") == found.get("before"),
+            (key, found.get("before"), found.get("after")),
+        )
+
+    found, boxes, done = change_and_cancel("Gui::PrefCheckBox", toggle, lambda w: True, back=True)
+    # the entry may stay stored, at the value it had: what reads it reads
+    # what it read before
+    check(
+        "a check box changed and changed back: Cancel asks nothing",
+        done and not boxes,
+        (found.get("key"), found.get("before"), found.get("after"), boxes),
+    )
 
 
 def run():
@@ -140,14 +446,18 @@ def run():
         settings = [w for w in written if w.startswith("BaseApp/Preferences/")]
         check("the preferences open and untouched write no setting", not settings, settings[:8])
         if len(written) != len(settings):
-            note("INFO written outside Preferences meanwhile: %s"
-                 % [w for w in written if w not in settings][:8])
+            note(
+                "INFO written outside Preferences meanwhile: %s"
+                % [w for w in written if w not in settings][:8]
+            )
         check("Cancel asks nothing", not boxes, boxes)
 
         del watch.seen[:]
         written, boxes = open_and_cancel(watch)
         settings = [w for w in written if w.startswith("BaseApp/Preferences/")]
         check("nor does a second time", not settings and not boxes, (settings[:8], boxes))
+
+        every_page_and_changes()
     except Exception:
         note("FAIL the test ran | " + traceback.format_exc().replace("\n", " | "))
     finally:

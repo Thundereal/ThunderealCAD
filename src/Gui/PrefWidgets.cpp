@@ -38,6 +38,7 @@
 
 #include <QWidgetAction>
 
+#include <cmath>
 #include <cstring>
 #include <array>
 #include <boost/algorithm/string/predicate.hpp>
@@ -370,6 +371,39 @@ void PrefWidget::setupSubEntries(QObject *base, EntryFlags flags)
     setSubEntries(base, entries);
 }
 
+QVariant PrefWidget::storedDefault() const
+{
+  return m_Default;
+}
+
+bool PrefWidget::storesDefault(ParameterGrp* grp, ParameterGrp::ParamType type,
+                               const char* name) const
+{
+  if (!grp || !name || !m_Restored)
+    return false;
+  QVariant def = storedDefault();
+  if (!def.isValid())
+    return false;
+  switch (type) {
+  case ParameterGrp::ParamType::FCBool:
+    return grp->GetBool(name) == def.toBool();
+  case ParameterGrp::ParamType::FCInt:
+    return grp->GetInt(name) == def.toLongLong();
+  case ParameterGrp::ParamType::FCUInt:
+    return grp->GetUnsigned(name) == def.toULongLong();
+  case ParameterGrp::ParamType::FCFloat: {
+    // a spin box stores what it shows, rounded to its decimals, and so
+    // does its default: equal within the last digits
+    double value = grp->GetFloat(name);
+    double expected = def.toDouble();
+    return std::fabs(value - expected) <= 1e-9 * std::max(1.0, std::fabs(expected));
+  }
+  case ParameterGrp::ParamType::FCText:
+    return grp->GetASCII(name) == def.toString().toStdString();
+  default:
+    return false;
+  }
+}
 
 void PrefWidget::buildContextMenu(QMenu *menu)
 {
@@ -1021,6 +1055,27 @@ void PrefComboBox::restorePreferences()
     setCurrentIndex(index);
 }
 
+QVariant PrefComboBox::storedDefault() const
+{
+  // as savePreferences() stores and restorePreferences() reads it back
+  switch(getParamType()) {
+  case QMetaType::QString:
+    if (m_DefaultText.isEmpty() && m_Default.canConvert<QString>())
+      return m_Default.toString();
+    return m_DefaultText;
+  case QMetaType::Int:
+  case QMetaType::LongLong:
+  case QMetaType::UInt:
+  case QMetaType::ULongLong:
+  case QMetaType::Bool:
+  case QMetaType::Double:
+  case QMetaType::QByteArray:
+    return m_Default;
+  default:
+    return m_DefaultIndex >= 0 ? m_DefaultIndex : m_Default.toInt();
+  }
+}
+
 void PrefComboBox::savePreferences()
 {
   if (getWindowParameter().isNull())
@@ -1325,6 +1380,15 @@ void PrefColorButton::restorePreferences()
   if (!this->allowTransparency())
     value.setAlpha(0xff);
   setColor(value);
+}
+
+QVariant PrefColorButton::storedDefault() const
+{
+  if (!m_Default.isValid())
+    return {};
+  if (m_Default.canConvert<unsigned int>())
+    return m_Default.toUInt();
+  return App::Color::asPackedRGBA<QColor>(qvariant_cast<QColor>(m_Default));
 }
 
 void PrefColorButton::savePreferences()
@@ -1638,6 +1702,15 @@ void PrefFontBox::restorePreferences()
 
   currFont.setFamily(QString::fromStdString(prefName));
   setCurrentFont(currFont);                               //set selector widget to name from cfg file
+}
+
+QVariant PrefFontBox::storedDefault() const
+{
+  if (!m_Default.isValid())
+    return {};
+  if (m_Default.canConvert<QString>())
+    return QFont(m_Default.toString()).family();
+  return qvariant_cast<QFont>(m_Default).family();
 }
 
 void PrefFontBox::savePreferences()

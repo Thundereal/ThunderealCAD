@@ -47,7 +47,11 @@
 # include <QWindow>
 #endif
 
+#include <functional>
+#include <map>
+
 #include <App/Application.h>
+#include <App/ParamRegistry.h>
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/Tools.h>
@@ -141,7 +145,10 @@ DlgPreferencesImp::DlgPreferencesImp(QWidget* parent, Qt::WindowFlags fl)
     hBackup = manager.get();
     App::GetApplication().GetUserParameter().copyTo(hBackup);
     connParam = App::GetApplication().GetUserParameter().signalParamChanged.connect(
-        [this](ParameterGrp* param, ParameterGrp::ParamType, const char*, const char*) {
+        [this](ParameterGrp* param, ParameterGrp::ParamType, const char* name, const char*) {
+            if (applying && param && name) {
+                writtenByApply.insert(param->GetPath() + '/' + name);
+            }
             // Only a SETTING written is a change Cancel offers to revert.
             // The program keeps its own state in the same parameters -- the
             // dock windows store their layout when the main window first
@@ -493,9 +500,138 @@ void DlgPreferencesImp::closeEvent(QCloseEvent *e)
     e->accept();
 }
 
+/**
+ * What Cancel asks about: a change the USER made while the dialog was open.
+ * Whether something was written does not tell it -- a page stores the value
+ * it shows when it loads, and the program keeps its own state (a tree's
+ * expanded folders, a recent list, this dialog's geometry) below
+ * Preferences too -- so the parameters are compared with the copy taken
+ * when the dialog opened, entry by entry:
+ *
+ *  - an entry that is registered (App::ParamRegistry) or bound to a
+ *    preference widget of a page counts when its value differs from the
+ *    copy or it was removed; when it was ADDED, only where its value is not
+ *    its default -- the registered default, else the page default of the
+ *    widget bound to it. A default stored is no change: whatever reads it
+ *    read that value before.
+ *  - an entry nothing describes is not known to be a setting: when added it
+ *    never counts (there is no default to compare with), and when changed
+ *    or removed only where Apply or OK had the pages store it -- the one
+ *    place a page without preference widgets stores its settings.
+ *
+ * A change made and taken back is no change.
+ */
+std::string DlgPreferencesImp::userChange() const
+{
+    std::map<std::string, PrefWidget*> bound;
+    for (auto widget : ui->groupWidgetStack->findChildren<QWidget*>()) {
+        auto prefWidget = dynamic_cast<PrefWidget*>(widget);
+        if (!prefWidget || prefWidget->entryName().isEmpty()) {
+            continue;
+        }
+        auto group = prefWidget->getWindowParameter();
+        if (group.isValid()) {
+            bound.emplace(group->GetPath() + '/' + prefWidget->entryName().constData(),
+                          prefWidget);
+        }
+    }
+
+    const auto& registry = App::ParamRegistry::instance();
+    using Type = ParameterGrp::ParamType;
+    const Type types[] = {Type::FCText, Type::FCBool, Type::FCInt, Type::FCUInt, Type::FCFloat};
+
+    auto counts = [&](ParameterGrp* live, Type type, const std::string& path,
+                      const std::string& name, bool added) {
+        const std::string key = path + '/' + name;
+        auto info = registry.find(("User parameter:" + path).c_str(), name.c_str());
+        auto it = bound.find(key);
+        PrefWidget* widget = it == bound.end() ? nullptr : it->second;
+        if (!added) {
+            return info || widget || writtenByApply.count(key) > 0;
+        }
+        if (info) {
+            return registry.getValue(*info) != info->defaultValue;
+        }
+        if (widget) {
+            return !widget->storesDefault(live, type, name.c_str());
+        }
+        return false;
+    };
+
+    std::function<std::string(ParameterGrp*, ParameterGrp*, const std::string&)> walk;
+    walk = [&](ParameterGrp* live, ParameterGrp* backup, const std::string& path) -> std::string {
+        for (auto type : types) {
+            std::map<std::string, std::string> now;
+            std::map<std::string, std::string> before;
+            if (live) {
+                for (auto& entry : live->GetAttributeMap(type)) {
+                    now.insert(std::move(entry));
+                }
+            }
+            if (backup) {
+                for (auto& entry : backup->GetAttributeMap(type)) {
+                    before.insert(std::move(entry));
+                }
+            }
+            for (const auto& [name, value] : now) {
+                auto old = before.find(name);
+                if (old != before.end() && old->second == value) {
+                    continue;
+                }
+                if (counts(live, type, path, name, old == before.end())) {
+                    return path + '/' + name;
+                }
+            }
+            for (const auto& [name, value] : before) {
+                if (!now.count(name) && counts(live, type, path, name, false)) {
+                    return path + '/' + name;
+                }
+            }
+        }
+        std::set<std::string> names;
+        for (auto group : {live, backup}) {
+            if (group) {
+                for (const auto& sub : group->GetGroups()) {
+                    names.insert(sub->GetGroupName());
+                }
+            }
+        }
+        for (const auto& name : names) {
+            ParameterGrp::handle liveSub;
+            ParameterGrp::handle backupSub;
+            if (live && live->HasGroup(name.c_str())) {
+                liveSub = live->GetGroup(name.c_str());
+            }
+            if (backup && backup->HasGroup(name.c_str())) {
+                backupSub = backup->GetGroup(name.c_str());
+            }
+            auto found = walk(liveSub, backupSub, path + '/' + name);
+            if (!found.empty()) {
+                return found;
+            }
+        }
+        return {};
+    };
+
+    ParameterGrp::handle backup;
+    if (hBackup->HasGroup("BaseApp")) {
+        auto base = hBackup->GetGroup("BaseApp");
+        if (base->HasGroup("Preferences")) {
+            backup = base->GetGroup("Preferences");
+        }
+    }
+    auto live = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences");
+    return walk(live, backup, "BaseApp/Preferences");
+}
+
 void DlgPreferencesImp::reject()
 {
+    std::string change;
     if (hBackup && paramTouched) {
+        change = userChange();
+    }
+    if (!change.empty()) {
+        Base::Console().Log("Preferences: Cancel asks, for %s\n", change.c_str());
         int res = QMessageBox::question(this, tr("Revert changes"),
                 tr("Do you want to revert back to previous settings before exit?"),
                 QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel);
@@ -753,6 +889,7 @@ void DlgPreferencesImp::applyChanges()
 
     // If everything is ok (i.e., no validation problem), call method
     // saveSettings() in every subpage (DlgSetting*) object.
+    Base::StateLocker guard(applying);
     for (int i = 0; i < ui->groupWidgetStack->count(); i++) {
         auto pageStackWidget = qobject_cast<QStackedWidget*>(ui->groupWidgetStack->widget(i));
 

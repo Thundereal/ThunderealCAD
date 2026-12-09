@@ -1043,11 +1043,18 @@ fc_add_gui_test(GuiTdFormatsPlacedByNumber_tests_run
                 td-formats-placed-by-number.py
                 --timeout 400)
 # A dimension kept on its edge by the number alone on such a view, its
-# saved geometry on no edge, is marked (KeptByNumber) and said once
+# saved geometry on no edge, is in error and marked (KeptByNumber)
 # (docs/TechDrawErrors.md 4, "Kept by number").
 fc_add_gui_test(GuiTdDimensionKeptByNumber_tests_run
                 td-dimension-kept-by-number.py
                 --timeout 400)
+# Where the edge at that number is not the one it was made on, the dimension
+# is in error and not measured, drawn without a number, until the plane is
+# put back or the edge re-picked; a save does not cure it, and it holds up
+# nothing else (docs/TechDrawErrors.md 4, "Kept by number").
+fc_add_gui_test(GuiTdDimensionKeptByNumberMismatch_tests_run
+                td-dimension-kept-by-number-mismatch.py
+                --timeout 600)
 
 # A reference kept by a positional name is never left on another element:
 # where a change renumbered the view (measured, also for a file opened and

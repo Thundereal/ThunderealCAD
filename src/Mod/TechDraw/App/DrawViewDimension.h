@@ -102,11 +102,14 @@ enum DimensionType {
     //! Missing or not matching: the entry is compared as it stands, in the
     //! frame of now. Bookkeeping: changing it alone touches nothing.
     App::PropertyStringList         SavedGeometryCentres;
-    //! the 2D references a recompute kept on their elements by their numbers
-    //! alone: on a view whose first drawing since the open, after it had
-    //! nothing drawn, no element has the geometry saved of them
-    //! (whyNotVouched()). Kept and measured, said once, and marked here until
-    //! the references are set again. Read only; changing it touches nothing.
+    //! the 2D references left on their elements by their numbers alone: on
+    //! a view whose first drawing since the open, after it had nothing drawn,
+    //! no element has the geometry saved of them (whyNotVouched()). The
+    //! dimension is in error and measures nothing while one is, and its saved
+    //! geometry is kept as it was made: marked here so that neither the
+    //! view's next drawing nor a save and an open reads the number as
+    //! checked. Gone when the references are set again or one finds its
+    //! geometry again. Read only; changing it touches nothing.
     App::PropertyStringList         KeptByNumber;
 
     //! The PMI::Dimension of the 3D model it shows (docs/GDandT.md sec 9 item
@@ -265,14 +268,10 @@ protected:
     std::string whyNameMoved() const;
     //! after the ladder: why a reference is left on an element that does not
     //! have its saved geometry, where nothing vouches for it being its own
-    //! (DrawViewPart::nameVouches()) -- or empty. Where every such reference
-    //! is vouched for, what is saved of them is their elements' now.
+    //! (DrawViewPart::nameVouches()), or where only its number does
+    //! (KeptByNumber) -- or empty. Where every such reference is vouched for,
+    //! what is saved of them is their elements' now.
     std::string whyNotVouched();
-    //! KeptByNumber's warning kept in the tool tip while the view's drawing
-    //! they were kept on stands: a recompute after the one that kept them
-    //! -- the view's own recompute of its dimensions, then the document's
-    //! -- finds them by the geometry recorded then, and says nothing new
-    void noteKeptByNumber();
     //! whether the element `subName` of `dvp` has the geometry saved for
     //! 2D reference `iRef`; false when that can not be told
     bool hasSavedGeometry(int iRef, DrawViewPart* dvp, const std::string& subName) const;

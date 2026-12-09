@@ -1,6 +1,7 @@
 """A dimension kept on its edge by the edge's number alone, on a view that
-had nothing drawn when the file was opened, is said and marked
-(docs/TechDrawErrors.md 4, "Kept by number").
+had nothing drawn when the file was opened, where no edge has its saved
+geometry, is in error and marked (docs/TechDrawErrors.md 4, "Kept by
+number"; until 288 it was kept valid, measured and said).
 
 A box with a hole; a section of it across the hole, with two Distance
 dimensions: one on an outer edge (the same at any plane through the box)
@@ -15,11 +16,10 @@ with MakeInline:
     valid, neither marked, nothing said;
   - the plane put elsewhere along the hole: the outer one follows its edge
     by its geometry, silently; the hole's, whose saved geometry no edge
-    has, stays on its edge by its number, valid, marked (KeptByNumber) and
-    said while the drawing it was kept on stands (its own recompute says it
-    again); the view's next drawing says nothing and the mark stays; saved
-    and opened, still marked; the mark read only; its references set
-    again, the mark goes;
+    has, stays on its edge by its number, in error, marked (KeptByNumber),
+    said in its status; still in error and marked at its own next
+    recompute, at the view's next drawing, saved and opened; the mark read
+    only; its references set again, valid and the mark gone;
   - an older file whose view draws at the open, the plane then moved the
     same way: neither marked, nothing of this said.
 """
@@ -40,6 +40,7 @@ OUTSIDE = V(-5, 5, 5)
 MADE = V(5, 5, 5)
 ELSEWHERE = V(4, 5, 5)
 SAID = "by its number alone"
+REMEDY = "re-pick the element, or put the section plane back"
 
 
 def note(msg):
@@ -113,7 +114,9 @@ def picks(drawn):
 
 
 def state(dim):
-    return ("Invalid" in dim.State, list(dim.KeptByNumber), SAID in dim.getLateWarnings())
+    """(in error, marked, said in its status); nothing of it is a warning"""
+    return ("Invalid" in dim.State, list(dim.KeptByNumber),
+            SAID in dim.getStatusString() and not dim.getLateWarnings())
 
 
 def build(path, plane):
@@ -223,34 +226,33 @@ def scenario(tag):
           "marked, nothing said" % tag,
           on(doc, "Outer")[1] == made["Outer"] and state(doc.Outer) == (False, [], False),
           (on(doc, "Outer"), state(doc.Outer)))
-    check("... the hole's, its saved geometry on no edge, kept on its edge by its number: "
-          "valid, marked and said",
+    check("... the hole's, its saved geometry on no edge, left on its edge by its number: "
+          "in error, marked and said",
           inner[0] == subs["Inner"] and inner[1] != made["Inner"]
-          and state(doc.Inner) == (False, [subs["Inner"]], True),
-          (inner, state(doc.Inner), doc.Inner.getLateWarnings()))
-    said = doc.Inner.getLateWarnings()
+          and state(doc.Inner) == (True, [subs["Inner"]], True),
+          (inner, state(doc.Inner), doc.Inner.getStatusString(), doc.Inner.getLateWarnings()))
+    said = doc.Inner.getStatusString()
     check("... in the words ruled",
-          ("kept on %s by its number alone: the view had nothing drawn when the file was "
-           "opened and no edge matches the saved geometry. Check it" % subs["Inner"]) in said,
+          ("kept on %s by its number alone, and that is not the element it was made on"
+           % subs["Inner"]) in said and REMEDY in said,
           said)
     doc.Inner.touch()
     doc.recompute()
     settle(doc)
-    check("%s: its own next recompute, the drawing it was kept on standing: still said, "
-          "marked, valid" % tag,
-          state(doc.Inner) == (False, [subs["Inner"]], True), state(doc.Inner))
+    check("%s: its own next recompute: still in error, marked, said" % tag,
+          state(doc.Inner) == (True, [subs["Inner"]], True), state(doc.Inner))
     doc.Section.touch()
     doc.recompute()
     settle(doc)
-    check("%s: the view's next drawing: nothing said, the mark stays, valid" % tag,
-          state(doc.Inner) == (False, [subs["Inner"]], False), state(doc.Inner))
+    check("%s: the view's next drawing: still in error, marked, said" % tag,
+          state(doc.Inner) == (True, [subs["Inner"]], True), state(doc.Inner))
     again = os.path.join(OUT, tag + "-kept.FCStd")
     doc.saveAs(again)
     FreeCAD.closeDocument(doc.Name)
     doc = FreeCAD.openDocument(again)
     settle(doc)
-    check("%s: saved and opened, still on its edge and marked, nothing said" % tag,
-          on(doc, "Inner") == inner and state(doc.Inner) == (False, [subs["Inner"]], False),
+    check("%s: saved and opened, still on its edge, in error, marked, said" % tag,
+          on(doc, "Inner") == inner and state(doc.Inner) == (True, [subs["Inner"]], True),
           (on(doc, "Inner"), state(doc.Inner)))
     try:
         doc.Inner.KeptByNumber = []

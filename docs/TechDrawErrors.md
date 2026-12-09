@@ -453,6 +453,75 @@ next drawing, still marked after a save and an open, the mark not written
 from Python and gone once its references are set again; a file whose view
 draws at the open, the same move, nothing marked.
 
+**In error, not kept (2026-12-09, 288).** Kept and measured, the reporter's
+Dimension005 read "0.00" on a horizontal edge -- a DistanceY on what its
+number now names -- valid, with a warning only the report and the tool tip
+carried; and `whyNotVouched()` recorded that edge's geometry as its own, so
+the view's next drawing, or a save and an open, took the wrong edge for its
+own for good: putting the plane back no longer found the right one. The
+reporter: in error. So a reference that only its number vouches for
+(`vouchesByNumberAlone()`), on an element without its saved geometry:
+- makes the dimension fail, with what and why and what to do: "kept on
+  Edge5 by its number alone, and that is not the element it was made on:
+  no element has its saved geometry, and the view had nothing drawn when
+  the file was opened to check the number by. Not measured: re-pick the
+  element, or put the section plane back" ("put the view back as it was"
+  on a view that is no section). The tree shows the error;
+- is not measured, and what is saved of it stays as it was made;
+- is marked in `KeptByNumber`, and the mark is what holds it in error from
+  then on: the view's next drawing is measured against the one it was left
+  on, which renumbered nothing, and a file saved and opened is drawn with
+  no table before it -- either would read the number as checked. The mark
+  is the references on their numbers alone NOW: one that finds its saved
+  geometry again (the plane put back) is no longer marked and the
+  dimension is valid at that recompute; set again (re-picked), the mark
+  goes as before. Nothing is said as a late warning any more
+  (`noteKeptByNumber` is gone);
+- holds up nothing else: the document's recompute goes on, a worker's
+  result is put in, the page's other views and dimensions are drawn.
+A reference whose saved geometry is on an edge follows it as before; one
+whose number a measured drawing vouches for (rule D, sec 5) is kept and its
+geometry recorded as before.
+
+The page draws a dimension in error with the reference error flag at its
+label, no number and no lines (`QGIViewDimension`): any number read there
+would be a measurement of what it is on, not of what it is to measure.
+This holds for every dimension in error, not this one alone -- one whose
+reference is "not the element it was made on" was drawn with the lazy
+measurement of the wrong element before. Its error is a status, set after
+its `execute()` has painted, so `ViewProviderDimension` draws it again on
+the document's recompute signals where it is in error or its error changed.
+
+Said once. With MakeInline the dimension was executed twice in one
+Recompute -- by the section at its making's end, inside the section's own
+`execute()`, and by the document right after, as it depends on the view --
+and its error was in the report twice. A making that ends inside its view's
+`execute()` now leaves a dimension still in that recompute's queue
+(`PendingRecompute`) to the document (`DrawViewPart::leftToTheRecompute`).
+Threaded, the making ends after the view's recompute and the dimension is
+asked once; by workers, the worker's recompute is put in and the dimension
+is not executed here. The Recompute command shows no box for an error --
+the report and the tree say it; the one "Recompute error" box is the
+migration prompt's (sec 3.5).
+
+Test: `tests/gui/td-dimension-kept-by-number-mismatch.py`
+(GuiTdDimensionKeptByNumberMismatch), a fixture from scratch: a block of
+three steps, a section through all three with a DistanceY on the top step's
+4 mm riser, a DistanceX on the 40 mm side and one in the top view; the
+plane moved out of the block, saved, opened, and put in again past the top
+step by the Recompute command -- here threaded, with MakeInline, and by
+workers. The riser's dimension is in error, marked, its status says why
+and what to do, the page draws it with the flag and no number; the others
+valid and drawn with their numbers, the views valid, the worker's result
+put in, the error once in the report and no box; still in error at its own
+next recompute, at the view's next drawing, and saved and opened with its
+saved geometry the 4 mm riser's; the plane put back, valid at 4 mm and not
+marked; opened again and the edge re-picked, valid at 6 mm and not marked.
+On main before it: valid at 6.00, its saved geometry the 6 mm edge's after
+the view's next drawing, and with the plane put back still 6.00.
+`GuiTdDimensionKeptByNumber` is restated: the hole edge's dimension in
+error, marked and said in its status, through the same steps.
+
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 
 Section 4 found that some names of a view's elements are dealt by position

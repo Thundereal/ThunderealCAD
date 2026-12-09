@@ -179,6 +179,10 @@ public:
 
     void drawBorder() override;
     void updateView(bool update = false) override;
+    /** Whether it was last drawn as in error: the reference error flag, no
+     * number, no lines (docs/TechDrawErrors.md 4, "Kept by number")
+     */
+    bool drawnInError() const { return m_drawnInError; }
     QColor prefNormalColor();
     QString getLabelText();
     void setPrettyPre();
@@ -320,6 +324,7 @@ private:
     double m_lineWidth;
 
     QGCustomSvg* m_refFlag;
+    bool m_drawnInError = false;
 
 };
 

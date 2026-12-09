@@ -4,8 +4,8 @@ for every edit, the sketch's and the assembly's included.
 
 Through the real Preferences dialog. Claims:
   - the page has the checkbox, unticked by default, its tooltip naming
-    Shift+Esc (End edit); the Sketcher page's "Esc key can leave edit mode"
-    is the same parameter (where a sketcher user looks for it) and follows;
+    Shift+Esc (End edit); it is the only one: no other page (Sketcher's
+    had one) holds a checkbox for the parameter;
   - ticked and OK: the parameter is on, and a plain Escape in a sketch edit
     ends it, with no notice;
   - unticked and OK: off again, and Escape keeps the edit and shows the
@@ -181,7 +181,7 @@ def run():
             close(dlg)
             return
         others = [k for k in boxes(dlg) if k != "Gui::Dialog::DlgSettingsNavigation"]
-        note("INFO other pages with it: %s" % others)
+        check("no other page holds one (the Sketcher page's is gone)", not others, others)
         check("its text", b.text() == "Escape ends the edit", b.text())
         check("unticked by default", not b.isChecked())
         check("its tooltip names Shift+Esc (End edit)",
@@ -227,9 +227,6 @@ def run():
         p.SetBool("EscapeEndsEdit", True)
         settle(0.3)
         check("(both ways)", b.isChecked())
-        check("a copy on another page is the same parameter and follows too",
-              all(w.isChecked() for w in boxes(dlg).values()),
-              [(k, w.isChecked()) for k, w in boxes(dlg).items()])
         close(dlg)
         check("closed without applying, it stays on", param())
 

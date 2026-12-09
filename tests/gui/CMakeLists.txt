@@ -4327,3 +4327,11 @@ fc_add_gui_test(GuiEscapeEndsEditCheckbox_tests_run
 # under an unregistered type and crashed it); the helper's markers and
 # triangle drawn; Add triangle in one step; Esc and Finish in none.
 fc_add_gui_test(GuiMeshAddFacet_tests_run mesh-add-facet.py --timeout 300)
+
+# Escape in an edit with a mouse button held warns ("Please release all
+# mouse buttons") only where it would end the edit: with the default
+# settings a plain Escape ends nothing, so no warning and no Report view
+# resizing the 3D view mid-drag; with View/EscapeEndsEdit on, and for
+# Shift+Esc (End edit), the warning comes and the edit stays.
+fc_add_gui_test(GuiEscHeldButtonNoWarning_tests_run
+                esc-held-button-no-warning.py --timeout 300)

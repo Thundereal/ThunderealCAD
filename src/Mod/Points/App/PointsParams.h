@@ -76,7 +76,7 @@ public:
     ///
     /// Reads the colour of each point when an E57 file that has colours
     /// is imported. Takes effect at the next import.
-    static const bool & getUseColor();
+    static bool getUseColor();
     static const bool & defaultUseColor();
     static void removeUseColor();
     static void setUseColor(const bool &v);
@@ -89,7 +89,7 @@ public:
     ///
     /// Takes the invalid-point flag of an E57 file into account when the
     /// file is imported. Takes effect at the next import.
-    static const bool & getCheckInvalidState();
+    static bool getCheckInvalidState();
     static const bool & defaultCheckInvalidState();
     static void removeCheckInvalidState();
     static void setCheckInvalidState(const bool &v);
@@ -103,7 +103,7 @@ public:
     /// Leaves out a point of an E57 file that lies closer than this
     /// distance to the point read before it; a negative value keeps every
     /// point. Takes effect at the next import.
-    static const double & getMinDistance();
+    static double getMinDistance();
     static const double & defaultMinDistance();
     static void removeMinDistance();
     static void setMinDistance(const double &v);

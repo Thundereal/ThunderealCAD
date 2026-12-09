@@ -77,7 +77,7 @@ public:
     /// Make a full geometric copy whenever a shape property is copied,
     /// instead of sharing the shape. Uses much more memory on complex
     /// models.
-    static const bool & getShapePropertyCopy();
+    static bool getShapePropertyCopy();
     static const bool & defaultShapePropertyCopy();
     static void removeShapePropertyCopy();
     static void setShapePropertyCopy(const bool &v);
@@ -91,7 +91,7 @@ public:
     /// Do not keep the shapes computed for an object and its sub-objects
     /// for reuse. They are rebuilt on every request, which is slower;
     /// meant for troubleshooting.
-    static const bool & getDisableShapeCache();
+    static bool getDisableShapeCache();
     static const bool & defaultDisableShapeCache();
     static void removeDisableShapeCache();
     static void setDisableShapeCache(const bool &v);
@@ -105,7 +105,7 @@ public:
     /// Run the PartDesign equivalent when a Part command is used with a
     /// PartDesign body active or one of its features selected. 0 never,
     /// 1 always, 2 ask each time.
-    static const long & getCommandOverride();
+    static long getCommandOverride();
     static const long & defaultCommandOverride();
     static void removeCommandOverride();
     static void setCommandOverride(const long &v);
@@ -119,7 +119,7 @@ public:
     /// Bring a non-PartDesign object that references features of the
     /// active body into that body through a wrap feature. 0 never,
     /// 1 always, 2 ask each time.
-    static const long & getEnableWrapFeature();
+    static long getEnableWrapFeature();
     static const long & defaultEnableWrapFeature();
     static void removeEnableWrapFeature();
     static void setEnableWrapFeature(const long &v);
@@ -133,7 +133,7 @@ public:
     /// Copy the geometry when a placed sub-shape of an object is handed
     /// to Python, instead of only moving it. Slower, but avoids kernel
     /// errors on some transformed shapes.
-    static const bool & getCopySubShape();
+    static bool getCopySubShape();
     static const bool & defaultCopySubShape();
     static void removeCopySubShape();
     static void setCopySubShape(const bool &v);
@@ -147,7 +147,7 @@ public:
     /// Find the outer wire of a face in Python (Face.OuterWire) with the
     /// kernel's BRepTools. When off its ShapeAnalysis is used; the two
     /// can differ on unusual faces.
-    static const bool & getUseBrepToolsOuterWire();
+    static bool getUseBrepToolsOuterWire();
     static const bool & defaultUseBrepToolsOuterWire();
     static void removeUseBrepToolsOuterWire();
     static void setUseBrepToolsOuterWire(const bool &v);
@@ -160,7 +160,7 @@ public:
     ///
     /// Label a new body after the object selected as its base feature.
     /// The question asked when the body is created has the same checkbox.
-    static const bool & getUseBaseObjectName();
+    static bool getUseBaseObjectName();
     static const bool & defaultUseBaseObjectName();
     static void removeUseBaseObjectName();
     static void setUseBaseObjectName(const bool &v);
@@ -173,7 +173,7 @@ public:
     ///
     /// Turn on Auto Group Solids in new bodies, which groups the features
     /// of each solid under its latest feature.
-    static const bool & getAutoGroupSolids();
+    static bool getAutoGroupSolids();
     static const bool & defaultAutoGroupSolids();
     static void removeAutoGroupSolids();
     static void setAutoGroupSolids(const bool &v);
@@ -187,7 +187,7 @@ public:
     /// Give new bodies made in the GUI (PartDesign_Body, PartDesign_Clone)
     /// the Sketches, Datums and Misc groups, and a Surfaces group once
     /// they hold a surface. A body made by script has none.
-    static const bool & getAutoAuxGroup();
+    static bool getAutoAuxGroup();
     static const bool & defaultAutoAuxGroup();
     static void removeAutoAuxGroup();
     static void setAutoAuxGroup(const bool &v);
@@ -200,7 +200,7 @@ public:
     ///
     /// Turn on Single Solid in new bodies, so that every feature must
     /// result in one solid.
-    static const bool & getSingleSolid();
+    static bool getSingleSolid();
     static const bool & defaultSingleSolid();
     static void removeSingleSolid();
     static void setSingleSolid(const bool &v);
@@ -213,7 +213,7 @@ public:
     ///
     /// Build the draft angle of new pads, pockets and Part extrusions
     /// with a sweep instead of a loft. Each object keeps its own switch.
-    static const bool & getUsePipeForExtrusionDraft();
+    static bool getUsePipeForExtrusionDraft();
     static const bool & defaultUsePipeForExtrusionDraft();
     static void removeUsePipeForExtrusionDraft();
     static void setUsePipeForExtrusionDraft(const bool &v);
@@ -227,7 +227,7 @@ public:
     /// Turn flat spline faces into planes and straight spline edges into
     /// lines in new lofts, sweeps and drafted extrusions, in Part and
     /// PartDesign. Each object keeps its own switch.
-    static const bool & getLinearizeExtrusionDraft();
+    static bool getLinearizeExtrusionDraft();
     static const bool & defaultLinearizeExtrusionDraft();
     static void removeLinearizeExtrusionDraft();
     static void setLinearizeExtrusionDraft(const bool &v);
@@ -240,7 +240,7 @@ public:
     ///
     /// While a PartDesign feature is edited, replace a reference it is
     /// given by a sub-shape binder imported into the body automatically.
-    static const bool & getAutoCorrectLink();
+    static bool getAutoCorrectLink();
     static const bool & defaultAutoCorrectLink();
     static void removeAutoCorrectLink();
     static void setAutoCorrectLink(const bool &v);
@@ -254,7 +254,7 @@ public:
     /// Turn on Refine in new sub-shape binders, which merges faces lying
     /// on the same surface. Part booleans and PartDesign features have
     /// their own settings.
-    static const bool & getRefineModel();
+    static bool getRefineModel();
     static const bool & defaultRefineModel();
     static void removeRefineModel();
     static void setRefineModel(const bool &v);
@@ -268,7 +268,7 @@ public:
     /// Give the Sketches, Datums and Misc groups of each body a unique
     /// label such as Datums001. When off they can all carry the same
     /// label.
-    static const bool & getAuxGroupUniqueLabel();
+    static bool getAuxGroupUniqueLabel();
     static const bool & defaultAuxGroupUniqueLabel();
     static void removeAuxGroupUniqueLabel();
     static void setAuxGroupUniqueLabel(const bool &v);
@@ -281,7 +281,7 @@ public:
     ///
     /// Turn on Split in new ellipsoids, which cuts the surface in the
     /// middle to avoid errors in later boolean operations.
-    static const bool & getSplitEllipsoid();
+    static bool getSplitEllipsoid();
     static const bool & defaultSplitEllipsoid();
     static void removeSplitEllipsoid();
     static void setSplitEllipsoid(const bool &v);
@@ -294,7 +294,7 @@ public:
     ///
     /// Run boolean operations on several processor threads. Any value
     /// above 0 turns this on, 0 or less turns it off.
-    static const long & getParallelRunThreshold();
+    static long getParallelRunThreshold();
     static const long & defaultParallelRunThreshold();
     static void removeParallelRunThreshold();
     static void setParallelRunThreshold(const long &v);
@@ -308,7 +308,7 @@ public:
     /// Turn on Validate Shape in new PartDesign features. An invalid
     /// result then gets a warning icon in the tree. Can slow down complex
     /// models.
-    static const bool & getAutoValidateShape();
+    static bool getAutoValidateShape();
     static const bool & defaultAutoValidateShape();
     static void removeAutoValidateShape();
     static void setAutoValidateShape(const bool &v);
@@ -322,7 +322,7 @@ public:
     /// Set Fix Shape to Enabled in new Part objects, so that a result
     /// found invalid is repaired. When off new objects are left as they
     /// are computed.
-    static const bool & getFixShape();
+    static bool getFixShape();
     static const bool & defaultFixShape();
     static void removeFixShape();
     static void setFixShape(const bool &v);
@@ -337,7 +337,7 @@ public:
     /// of writing its geometry again (docs/SharedShapeStorage.md sec 12.4).
     /// Turning this off writes every file whole, which is what the format did
     /// before external references; the files stay readable either way.
-    static const bool & getShareStoredSubShapes();
+    static bool getShareStoredSubShapes();
     static const bool & defaultShareStoredSubShapes();
     static void removeShareStoredSubShapes();
     static void setShareStoredSubShapes(const bool &v);
@@ -351,7 +351,7 @@ public:
     /// Which sub-shapes a shape file may borrow from another below the level
     /// of a shell, as a sum: 1 a face in a shell, 2 an edge in a face or
     /// wire, 4 a vertex in an edge. 0, the default, none.
-    static const long & getBorrowBelowFace();
+    static long getBorrowBelowFace();
     static const long & defaultBorrowBelowFace();
     static void removeBorrowBelowFace();
     static void setBorrowBelowFace(const long &v);
@@ -364,7 +364,7 @@ public:
     ///
     /// Maximum surface degree given to new PartDesign lofts. Kept between
     /// 2 and the highest degree the kernel supports.
-    static const unsigned long & getLoftMaxDegree();
+    static unsigned long getLoftMaxDegree();
     static const unsigned long & defaultLoftMaxDegree();
     static void removeLoftMaxDegree();
     static void setLoftMaxDegree(const unsigned long &v);
@@ -381,7 +381,7 @@ public:
     /// (docs/TransactionLogJournal.md sec 23.6, 23.12). Unless set, on exactly when
     /// the OCCT loaded at run time is the fork at extension version 2 or
     /// later, which is where the flag is honoured.
-    static const bool & getImmutableShapeValues();
+    static bool getImmutableShapeValues();
     static const bool & defaultImmutableShapeValues();
     static void removeImmutableShapeValues();
     static void setImmutableShapeValues(const bool &v);
@@ -396,7 +396,7 @@ public:
     /// to the fillets, as a fraction of the smallest radius at the corner. A
     /// patch missing by more is built again on positions alone and kept if it
     /// fits better. 0 keeps every tangent patch. Needs the OCCT fork.
-    static const double & getFilletPlateG0FallbackRatio();
+    static double getFilletPlateG0FallbackRatio();
     static const double & defaultFilletPlateG0FallbackRatio();
     static void removeFilletPlateG0FallbackRatio();
     static void setFilletPlateG0FallbackRatio(const double &v);
@@ -413,7 +413,7 @@ public:
     /// the opening closed by one patch, at growing setbacks up to this multiple.
     /// Only fillets that fail without it change. 0 turns it off. Needs the OCCT
     /// fork.
-    static const double & getFilletCornerSetbackFallback();
+    static double getFilletCornerSetbackFallback();
     static const double & defaultFilletCornerSetbackFallback();
     static void removeFilletCornerSetbackFallback();
     static void setFilletCornerSetbackFallback(const double &v);
@@ -430,7 +430,7 @@ public:
     /// tolerance the element had and that of the element found. Tried only
     /// after the exact search fails, and taken only when one element matches.
     /// 0 turns it off.
-    static const double & getReferenceSearchTolerance();
+    static double getReferenceSearchTolerance();
     static const double & defaultReferenceSearchTolerance();
     static void removeReferenceSearchTolerance();
     static void setReferenceSearchTolerance(const double &v);
@@ -444,7 +444,7 @@ public:
     /// Report shape operations whose inputs carry no element names, so the
     /// result cannot be named either. For workbench developers. 0 off, 1 once
     /// per operation and recompute, 2 every occurrence.
-    static const long & getWarnUnnamedInput();
+    static long getWarnUnnamedInput();
     static const long & defaultWarnUnnamedInput();
     static void removeWarnUnnamedInput();
     static void setWarnUnnamedInput(const long &v);
@@ -457,7 +457,7 @@ public:
     ///
     /// Let new shapes take their face colours from the shapes they were
     /// made from. Turn off to give all faces of an object one colour.
-    static const bool & getMapFaceColor();
+    static bool getMapFaceColor();
     static const bool & defaultMapFaceColor();
     static void removeMapFaceColor();
     static void setMapFaceColor(const bool &v);
@@ -470,7 +470,7 @@ public:
     ///
     /// Let new shapes take their edge colours from the shapes they were
     /// made from. Turn off to give all edges of an object one colour.
-    static const bool & getMapLineColor();
+    static bool getMapLineColor();
     static const bool & defaultMapLineColor();
     static void removeMapLineColor();
     static void setMapLineColor(const bool &v);
@@ -483,7 +483,7 @@ public:
     ///
     /// Let new shapes take their vertex colours from the shapes they were
     /// made from. Turn off to give all vertices of an object one colour.
-    static const bool & getMapPointColor();
+    static bool getMapPointColor();
     static const bool & defaultMapPointColor();
     static void removeMapPointColor();
     static void setMapPointColor(const bool &v);
@@ -497,7 +497,7 @@ public:
     /// Let new shapes take the transparency of their faces from the
     /// shapes they were made from. Turn off for one transparency per
     /// object.
-    static const bool & getMapTransparency();
+    static bool getMapTransparency();
     static const bool & defaultMapTransparency();
     static void removeMapTransparency();
     static void setMapTransparency(const bool &v);
@@ -511,7 +511,7 @@ public:
     /// Lower limit of the tessellation deviation of shapes, in percent of
     /// the object size. Objects asking for a finer mesh are drawn with
     /// this value instead.
-    static const double & getMinimumDeviation();
+    static double getMinimumDeviation();
     static const double & defaultMinimumDeviation();
     static void removeMinimumDeviation();
     static void setMinimumDeviation(const double &v);
@@ -526,7 +526,7 @@ public:
     /// deviation in percent of the object size. Lower is finer and
     /// slower. Sets the Deviation of new objects; a change is applied to
     /// all open objects.
-    static const double & getMeshDeviation();
+    static double getMeshDeviation();
     static const double & defaultMeshDeviation();
     static void removeMeshDeviation();
     static void setMeshDeviation(const double &v);
@@ -541,7 +541,7 @@ public:
     /// shapes are drawn with, in degrees. Lower is smoother and slower.
     /// Sets the Angular Deflection of new objects; a change is applied to
     /// all open objects.
-    static const double & getMeshAngularDeflection();
+    static double getMeshAngularDeflection();
     static const double & defaultMeshAngularDeflection();
     static void removeMeshAngularDeflection();
     static void setMeshAngularDeflection(const double &v);
@@ -555,7 +555,7 @@ public:
     /// Lower limit of the angular deflection used to mesh shapes, in
     /// degrees. Objects asking for a smaller angle are drawn with this
     /// value instead.
-    static const double & getMinimumAngularDeflection();
+    static double getMinimumAngularDeflection();
     static const double & defaultMinimumAngularDeflection();
     static void removeMinimumAngularDeflection();
     static void setMinimumAngularDeflection(const double &v);
@@ -569,7 +569,7 @@ public:
     /// New Part Boolean features get Refine switched on: faces that lie
     /// on the same surface are merged after the operation. Read when a
     /// feature is created.
-    static const bool & getBooleanRefineModel();
+    static bool getBooleanRefineModel();
     static const bool & defaultBooleanRefineModel();
     static void removeBooleanRefineModel();
     static void setBooleanRefineModel(const bool &v);
@@ -582,7 +582,7 @@ public:
     ///
     /// Check the result of every Part Boolean operation for validity,
     /// and fail the feature when it is not valid.
-    static const bool & getBooleanCheckModel();
+    static bool getBooleanCheckModel();
     static const bool & defaultBooleanCheckModel();
     static void removeBooleanCheckModel();
     static void setBooleanCheckModel(const bool &v);
@@ -596,7 +596,7 @@ public:
     /// Factor of the tolerance a Boolean operation is given when it is
     /// told to choose one itself: this times the size of the shapes times
     /// the kernel's precision.
-    static const double & getBooleanFuzzy();
+    static double getBooleanFuzzy();
     static const double & defaultBooleanFuzzy();
     static void removeBooleanFuzzy();
     static void setBooleanFuzzy(const double &v);
@@ -610,7 +610,7 @@ public:
     /// Give a shape that arrives without element names -- read from a
     /// file, set by a script -- names of its own. Read once, at the first
     /// such shape of a session.
-    static const bool & getAutoElementMap();
+    static bool getAutoElementMap();
     static const bool & defaultAutoElementMap();
     static void removeAutoElementMap();
     static void setAutoElementMap(const bool &v);
@@ -625,7 +625,7 @@ public:
     /// a 2D and a 3D one: 0 both, 3 the 3D curve and the 2D one is
     /// rebuilt from it; for IGES also 2 prefer the 2D curve, -2 always
     /// the 2D, -3 always the 3D. Read when Part is loaded.
-    static const long & getReadSurfaceCurveMode();
+    static long getReadSurfaceCurveMode();
     static const long & defaultReadSurfaceCurveMode();
     static void removeReadSurfaceCurveMode();
     static void setReadSurfaceCurveMode(const long &v);
@@ -639,7 +639,7 @@ public:
     /// Write the curves in the parameter space of surfaces (pcurves) into
     /// STEP files: 0 off, which makes smaller files, 1 on. Stored by the
     /// STEP export options.
-    static const long & getWriteSurfaceCurveMode();
+    static long getWriteSurfaceCurveMode();
     static const long & defaultWriteSurfaceCurveMode();
     static void removeWriteSurfaceCurveMode();
     static void setWriteSurfaceCurveMode(const long &v);
@@ -652,7 +652,7 @@ public:
     ///
     /// Write solids and shells into IGES files as BRep entities (type
     /// 186) instead of trimmed surfaces (type 144).
-    static const bool & getIgesBrepMode();
+    static bool getIgesBrepMode();
     static const bool & defaultIgesBrepMode();
     static void removeIgesBrepMode();
     static void setIgesBrepMode(const bool &v);
@@ -664,7 +664,7 @@ public:
     /// Accessor for parameter IgesUnit
     ///
     /// Unit of exported IGES files: 0 millimetre, 1 metre, 2 inch.
-    static const long & getIgesUnit();
+    static long getIgesUnit();
     static const long & defaultIgesUnit();
     static void removeIgesUnit();
     static void setIgesUnit(const long &v);
@@ -676,7 +676,7 @@ public:
     /// Accessor for parameter IgesCompany
     ///
     /// Company named in the header of exported IGES files.
-    static const std::string & getIgesCompany();
+    static std::string getIgesCompany();
     static const std::string & defaultIgesCompany();
     static void removeIgesCompany();
     static void setIgesCompany(const std::string &v);
@@ -688,7 +688,7 @@ public:
     /// Accessor for parameter IgesAuthor
     ///
     /// Author named in the header of exported IGES files.
-    static const std::string & getIgesAuthor();
+    static std::string getIgesAuthor();
     static const std::string & defaultIgesAuthor();
     static void removeIgesAuthor();
     static void setIgesAuthor(const std::string &v);
@@ -701,7 +701,7 @@ public:
     ///
     /// Product named in the header of exported IGES files. Empty uses the
     /// kernel's own. Read when Part is loaded.
-    static const std::string & getIgesProduct();
+    static std::string getIgesProduct();
     static const std::string & defaultIgesProduct();
     static void removeIgesProduct();
     static void setIgesProduct(const std::string &v);
@@ -714,7 +714,7 @@ public:
     ///
     /// Leave out the blank (hidden) entities of an IGES file that is
     /// imported.
-    static const bool & getSkipBlankEntities();
+    static bool getSkipBlankEntities();
     static const bool & defaultSkipBlankEntities();
     static void removeSkipBlankEntities();
     static void setSkipBlankEntities(const bool &v);
@@ -726,7 +726,7 @@ public:
     /// Accessor for parameter StepUnit
     ///
     /// Unit of exported STEP files: 0 millimetre, 1 metre, 2 inch.
-    static const long & getStepUnit();
+    static long getStepUnit();
     static const long & defaultStepUnit();
     static void removeStepUnit();
     static void setStepUnit(const long &v);
@@ -739,7 +739,7 @@ public:
     ///
     /// Application protocol of exported STEP files: AP203, AP214CD,
     /// AP214DIS, AP214IS or AP242DIS. Empty uses the kernel's own.
-    static const std::string & getStepScheme();
+    static std::string getStepScheme();
     static const std::string & defaultStepScheme();
     static void removeStepScheme();
     static void setStepScheme(const std::string &v);
@@ -752,7 +752,7 @@ public:
     ///
     /// Product name written into exported STEP files. Empty uses the
     /// kernel's own. Read when Part is loaded.
-    static const std::string & getStepProduct();
+    static std::string getStepProduct();
     static const std::string & defaultStepProduct();
     static void removeStepProduct();
     static void setStepProduct(const std::string &v);
@@ -764,7 +764,7 @@ public:
     /// Accessor for parameter StepCompany
     ///
     /// Organisation named in the header of exported STEP files.
-    static const std::string & getStepCompany();
+    static std::string getStepCompany();
     static const std::string & defaultStepCompany();
     static void removeStepCompany();
     static void setStepCompany(const std::string &v);
@@ -776,7 +776,7 @@ public:
     /// Accessor for parameter StepAuthor
     ///
     /// Author named in the header of exported STEP files.
-    static const std::string & getStepAuthor();
+    static std::string getStepAuthor();
     static const std::string & defaultStepAuthor();
     static void removeStepAuthor();
     static void setStepAuthor(const std::string &v);
@@ -788,7 +788,7 @@ public:
     /// Accessor for parameter VisibleExportDialog
     ///
     /// Show the options dialog each time a STEP file is exported.
-    static const bool & getVisibleExportDialog();
+    static bool getVisibleExportDialog();
     static const bool & defaultVisibleExportDialog();
     static void removeVisibleExportDialog();
     static void setVisibleExportDialog(const bool &v);
@@ -802,7 +802,7 @@ public:
     /// Write objects that are hidden as well, marked invisible. Switch
     /// off for programs that do not understand invisibility in a STEP
     /// file.
-    static const bool & getExportHiddenObject();
+    static bool getExportHiddenObject();
     static const bool & defaultExportHiddenObject();
     static void removeExportHiddenObject();
     static void setExportHiddenObject(const bool &v);
@@ -814,7 +814,7 @@ public:
     /// Accessor for parameter ImportHiddenObject
     ///
     /// Read the objects a file marks invisible as well.
-    static const bool & getImportHiddenObject();
+    static bool getImportHiddenObject();
     static const bool & defaultImportHiddenObject();
     static void removeImportHiddenObject();
     static void setImportHiddenObject(const bool &v);
@@ -828,7 +828,7 @@ public:
     /// Keep the placement when a single object is exported. Read back,
     /// the placement is part of the shape's geometry and not a Placement
     /// property.
-    static const bool & getExportKeepPlacement();
+    static bool getExportKeepPlacement();
     static const bool & defaultExportKeepPlacement();
     static void removeExportKeepPlacement();
     static void setExportKeepPlacement(const bool &v);
@@ -841,7 +841,7 @@ public:
     ///
     /// Import the groups of an assembly as App::Part containers; off uses
     /// App::LinkGroup.
-    static const bool & getUseAppPart();
+    static bool getUseAppPart();
     static const bool & defaultUseAppPart();
     static void removeUseAppPart();
     static void setUseAppPart(const bool &v);
@@ -855,7 +855,7 @@ public:
     /// Name imported objects after what they are an instance of, not
     /// after the instance. Useful for old STEP files whose instance names
     /// are generated and mean nothing.
-    static const bool & getUseBaseName();
+    static bool getUseBaseName();
     static const bool & defaultUseBaseName();
     static void removeUseBaseName();
     static void setUseBaseName(const bool &v);
@@ -868,7 +868,7 @@ public:
     ///
     /// Import repeated instances as Link arrays, which makes fewer
     /// objects.
-    static const bool & getReduceObjects();
+    static bool getReduceObjects();
     static const bool & defaultReduceObjects();
     static void removeReduceObjects();
     static void setReduceObjects(const bool &v);
@@ -880,7 +880,7 @@ public:
     /// Accessor for parameter ShowProgress
     ///
     /// Show a progress bar while a file is imported.
-    static const bool & getShowProgress();
+    static bool getShowProgress();
     static const bool & defaultShowProgress();
     static void removeShowProgress();
     static void setShowProgress(const bool &v);
@@ -893,7 +893,7 @@ public:
     ///
     /// Create the imported objects step by step, so the model shows while
     /// the import still runs. Single document mode only.
-    static const bool & getProgressiveImport();
+    static bool getProgressiveImport();
     static const bool & defaultProgressiveImport();
     static void removeProgressiveImport();
     static void setProgressiveImport(const bool &v);
@@ -906,7 +906,7 @@ public:
     ///
     /// Number of units -- roots, or the components of a single root --
     /// the first batch of a progressive import transfers. At least 1.
-    static const long & getStreamBatchStart();
+    static long getStreamBatchStart();
     static const long & defaultStreamBatchStart();
     static void removeStreamBatchStart();
     static void setStreamBatchStart(const long &v);
@@ -920,7 +920,7 @@ public:
     /// Factor by which each batch of a progressive import is larger than
     /// the one before; 1 keeps the size. Each batch repeats passes over
     /// the whole file, hence the steep growth.
-    static const long & getStreamBatchFactor();
+    static long getStreamBatchFactor();
     static const long & defaultStreamBatchFactor();
     static void removeStreamBatchFactor();
     static void setStreamBatchFactor(const long &v);
@@ -934,7 +934,7 @@ public:
     /// How an assembly file becomes documents: 0 a single document, 1 a
     /// group per document, 2 a group per directory, 3 an object per
     /// document, 4 an object per directory.
-    static const long & getImportMode();
+    static long getImportMode();
     static const long & defaultImportMode();
     static void removeImportMode();
     static void setImportMode(const long &v);
@@ -948,7 +948,7 @@ public:
     /// Whether the meshes of a glTF file are rebuilt as BRep faces: 0
     /// never, each mesh arrives as it was read with its triangles, UVs
     /// and normals; 1 only where nothing would be lost; 2 always.
-    static const long & getGltfRebuildBRep();
+    static long getGltfRebuildBRep();
     static const long & defaultGltfRebuildBRep();
     static void removeGltfRebuildBRep();
     static void setGltfRebuildBRep(const long &v);
@@ -962,7 +962,7 @@ public:
     /// The option 'Enable STEP Compound merge' of the STEP import: the
     /// parts of a file are merged into one compound instead of imported
     /// as objects of their own.
-    static const bool & getReadShapeCompoundMode();
+    static bool getReadShapeCompoundMode();
     static const bool & defaultReadShapeCompoundMode();
     static void removeReadShapeCompoundMode();
     static void setReadShapeCompoundMode(const bool &v);
@@ -976,7 +976,7 @@ public:
     /// The most occurrences a pattern or a link array may be given.
     /// App's pattern code reads it once, when the first pattern is
     /// made, so a change counts from the next start. On no page.
-    static const long & getMaximumPatternOccurrences();
+    static long getMaximumPatternOccurrences();
     static const long & defaultMaximumPatternOccurrences();
     static void removeMaximumPatternOccurrences();
     static void setMaximumPatternOccurrences(const long &v);
@@ -991,7 +991,7 @@ public:
     /// style is dashed: 16 bits, one for each pixel of a stretch of line.
     /// The Sketcher has a setting of its own for its grid. On no page.
     /// Takes effect when a grid is next built.
-    static const long & getGridLinePattern();
+    static long getGridLinePattern();
     static const long & defaultGridLinePattern();
     static void removeGridLinePattern();
     static void setGridLinePattern(const long &v);
@@ -1004,7 +1004,7 @@ public:
     ///
     /// For development: the name of the object whose wire joining is
     /// traced. Empty, none is.
-    static const std::string & getWireJoinerObjectName();
+    static std::string getWireJoinerObjectName();
     static const std::string & defaultWireJoinerObjectName();
     static void removeWireJoinerObjectName();
     static void setWireJoinerObjectName(const std::string &v);
@@ -1017,7 +1017,7 @@ public:
     ///
     /// For development: the iteration from which the wire joiner shows
     /// its intermediate shapes for the traced object; 0 for never.
-    static const long & getWireJoinerIteration();
+    static long getWireJoinerIteration();
     static const long & defaultWireJoinerIteration();
     static void removeWireJoinerIteration();
     static void setWireJoinerIteration(const long &v);

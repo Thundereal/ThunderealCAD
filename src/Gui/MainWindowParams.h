@@ -78,7 +78,7 @@ public:
     /// Palette the interface is drawn with: Light, Dark, or empty to
     /// follow the desktop. Not set at all means Light. Ignored while the
     /// theme follows the desktop. Takes effect at once.
-    static const std::string & getColorScheme();
+    static std::string getColorScheme();
     static const std::string & defaultColorScheme();
     static void removeColorScheme();
     static void setColorScheme(const std::string &v);
@@ -91,7 +91,7 @@ public:
     ///
     /// Style sheet of the interface: a file of the 'qss' search path, or
     /// a full path. Empty means none. Applied shortly after a change.
-    static const std::string & getStyleSheet();
+    static std::string getStyleSheet();
     static const std::string & defaultStyleSheet();
     static void removeStyleSheet();
     static void setStyleSheet(const std::string &v);
@@ -105,7 +105,7 @@ public:
     /// Style sheet of the overlay dock panels: a file of the 'overlay'
     /// search path, or a path. Empty picks the light or the dark outline
     /// sheet to match the interface. Takes effect at once.
-    static const std::string & getOverlayActiveStyleSheet();
+    static std::string getOverlayActiveStyleSheet();
     static const std::string & defaultOverlayActiveStyleSheet();
     static void removeOverlayActiveStyleSheet();
     static void setOverlayActiveStyleSheet(const std::string &v);
@@ -119,7 +119,7 @@ public:
     /// Style sheet of the menus that pop up over the 3D view: a file of
     /// the 'qssm' search path, or a path. Empty gives ordinary menus.
     /// Read each time such a menu is set up.
-    static const std::string & getMenuStyleSheet();
+    static std::string getMenuStyleSheet();
     static const std::string & defaultMenuStyleSheet();
     static void removeMenuStyleSheet();
     static void setMenuStyleSheet(const std::string &v);
@@ -133,7 +133,7 @@ public:
     /// Icon set that replaces built-in icons: a file of the 'iconset'
     /// search path or a path, or several separated by ';'. Empty means
     /// none. Applied with the style sheet shortly after a change.
-    static const std::string & getIconSet();
+    static std::string getIconSet();
     static const std::string & defaultIconSet();
     static void removeIconSet();
     static void setIconSet(const std::string &v);
@@ -147,7 +147,7 @@ public:
     /// What applying a theme does to the icon set: Reset takes the
     /// theme's (none if it names none), Merge puts the theme's over the
     /// user's, Keep leaves it alone.
-    static const std::string & getThemeIconSetPolicy();
+    static std::string getThemeIconSetPolicy();
     static const std::string & defaultThemeIconSetPolicy();
     static void removeThemeIconSetPolicy();
     static void setThemeIconSetPolicy(const std::string &v);
@@ -160,7 +160,7 @@ public:
     ///
     /// Fill the empty area of the main window with a tiled image instead
     /// of plain grey. Drawn only while no style sheet is chosen.
-    static const bool & getTiledBackground();
+    static bool getTiledBackground();
     static const bool & defaultTiledBackground();
     static void removeTiledBackground();
     static void setTiledBackground(const bool &v);
@@ -174,7 +174,7 @@ public:
     /// Qt widget style the interface is drawn with: FreeCAD for the
     /// built-in one, System for the platform's, or any style name Qt
     /// knows. Empty leaves the style as it is. Themes set it.
-    static const std::string & getQtStyle();
+    static std::string getQtStyle();
     static const std::string & defaultQtStyle();
     static void removeQtStyle();
     static void setQtStyle(const std::string &v);
@@ -188,7 +188,7 @@ public:
     /// Follow the desktop's light or dark mode: the Light or the Dark
     /// theme is applied at start and when the desktop changes. Set by
     /// Match Desktop on the Start page; cleared when a theme is applied.
-    static const bool & getThemeAuto();
+    static bool getThemeAuto();
     static const bool & defaultThemeAuto();
     static void removeThemeAuto();
     static void setThemeAuto(const bool &v);
@@ -202,7 +202,7 @@ public:
     /// Path of a YAML file of style parameters used instead of the
     /// current theme's own. Empty uses the theme's. Read at start and
     /// each time the style sheet is applied.
-    static const std::string & getThemeStyleParametersFile();
+    static std::string getThemeStyleParametersFile();
     static const std::string & defaultThemeStyleParametersFile();
     static void removeThemeStyleParametersFile();
     static void setThemeStyleParametersFile(const std::string &v);
@@ -216,7 +216,7 @@ public:
     /// Draw the title bar inside the application instead of the
     /// platform's, so that the menu and tool bars can share its row.
     /// Themes set it. Takes effect at once.
-    static const bool & getCustomTitleBar();
+    static bool getCustomTitleBar();
     static const bool & defaultCustomTitleBar();
     static void removeCustomTitleBar();
     static void setCustomTitleBar(const bool &v);
@@ -230,7 +230,7 @@ public:
     /// With the custom title bar, put the workbench tool bar into the
     /// title bar instead of under the menu bar. No effect with the
     /// platform's title bar. Takes effect at once.
-    static const bool & getTitleBarToolBars();
+    static bool getTitleBarToolBars();
     static const bool & defaultTitleBarToolBars();
     static void removeTitleBarToolBars();
     static void setTitleBarToolBars(const bool &v);
@@ -244,7 +244,7 @@ public:
     /// With the custom title bar, hide the menu bar behind the logo
     /// button and open it on hover, leaving the row to tool bars. No
     /// effect with the platform's title bar or on macOS.
-    static const bool & getFoldTitleBarMenu();
+    static bool getFoldTitleBarMenu();
     static const bool & defaultFoldTitleBarMenu();
     static void removeFoldTitleBarMenu();
     static void setFoldTitleBarMenu(const bool &v);
@@ -258,7 +258,7 @@ public:
     /// How long, in milliseconds, a click on the title bar's logo is
     /// ignored after hovering has opened the folded menu, so that a
     /// habitual click does not close it again. 0 turns the guard off.
-    static const long & getTitleBarMenuClickGuard();
+    static long getTitleBarMenuClickGuard();
     static const long & defaultTitleBarMenuClickGuard();
     static void removeTitleBarMenuClickGuard();
     static void setTitleBarMenuClickGuard(const long &v);
@@ -272,7 +272,7 @@ public:
     /// Side of the main window where workbench tool bars are docked by
     /// default: Top, Left, Right or Bottom. Anything else means Top. The
     /// tool bars are moved shortly after a change.
-    static const std::string & getDefaultToolBarArea();
+    static std::string getDefaultToolBarArea();
     static const std::string & defaultDefaultToolBarArea();
     static void removeDefaultToolBarArea();
     static void setDefaultToolBarArea(const std::string &v);
@@ -286,7 +286,7 @@ public:
     /// Side of the main window where the global tool bars (File,
     /// Structure, Macro, View and those made global) are docked by
     /// default: Top, Left, Right or Bottom. Anything else means Top.
-    static const std::string & getGlobalToolBarArea();
+    static std::string getGlobalToolBarArea();
     static const std::string & defaultGlobalToolBarArea();
     static void removeGlobalToolBarArea();
     static void setGlobalToolBarArea(const std::string &v);
@@ -299,7 +299,7 @@ public:
     ///
     /// Where the workbench selector goes. WSToolbar puts it into a tool
     /// bar of its own. Read each time a workbench sets its tool bars up.
-    static const std::string & getWSPosition();
+    static std::string getWSPosition();
     static const std::string & defaultWSPosition();
     static void removeWSPosition();
     static void setWSPosition(const std::string &v);
@@ -313,7 +313,7 @@ public:
     /// Key sequence the entries of the dockable window menu get as a
     /// shortcut, each followed by its number. Empty turns these shortcuts
     /// off. Read each time the menu opens.
-    static const std::string & getDockableWindowShortcut();
+    static std::string getDockableWindowShortcut();
     static const std::string & defaultDockableWindowShortcut();
     static void removeDockableWindowShortcut();
     static void setDockableWindowShortcut(const std::string &v);
@@ -327,7 +327,7 @@ public:
     /// Empties the menu bar each time a workbench sets its menus up: a
     /// way round a fault of the global menu of some Linux desktops.
     /// It can break access to the menu bar from Python. On no page.
-    static const bool & getClearMenuBar();
+    static bool getClearMenuBar();
     static const bool & defaultClearMenuBar();
     static void removeClearMenuBar();
     static void setClearMenuBar(const bool &v);
@@ -340,7 +340,7 @@ public:
     ///
     /// Where the main window last was and how large, as 'x y width
     /// height'. Stored by the program when the window closes.
-    static const std::string & getGeometry();
+    static std::string getGeometry();
     static const std::string & defaultGeometry();
     static void removeGeometry();
     static void setGeometry(const std::string &v);
@@ -353,7 +353,7 @@ public:
     ///
     /// The main window was last maximized. Stored by the program when
     /// the window closes.
-    static const bool & getMaximized();
+    static bool getMaximized();
     static const bool & defaultMaximized();
     static void removeMaximized();
     static void setMaximized(const bool &v);
@@ -368,7 +368,7 @@ public:
     /// it. Stored by the program when the window closes; a preference
     /// pack that holds a layout stores it too, and the layout follows a
     /// change. Not for editing by hand.
-    static const std::string & getMainWindowState();
+    static std::string getMainWindowState();
     static const std::string & defaultMainWindowState();
     static void removeMainWindowState();
     static void setMainWindowState(const std::string &v);
@@ -381,7 +381,7 @@ public:
     ///
     /// The status bar was last shown. Stored by the program when the
     /// window closes.
-    static const bool & getStatusBar();
+    static bool getStatusBar();
     static const bool & defaultStatusBar();
     static void removeStatusBar();
     static void setStatusBar(const bool &v);
@@ -395,7 +395,7 @@ public:
     /// Flipped by the program each time it has put the layout of the
     /// main window back, so that code watching the group hears of it.
     /// Its value means nothing.
-    static const bool & getWindowStateRestored();
+    static bool getWindowStateRestored();
     static const bool & defaultWindowStateRestored();
     static void removeWindowStateRestored();
     static void setWindowStateRestored(const bool &v);
@@ -409,7 +409,7 @@ public:
     /// Name of the theme last applied, kept by the theme manager so that
     /// it knows what the interface carries. Choose a theme on the Theme
     /// page, not here.
-    static const std::string & getTheme();
+    static std::string getTheme();
     static const std::string & defaultTheme();
     static void removeTheme();
     static void setTheme(const std::string &v);
@@ -422,7 +422,7 @@ public:
     ///
     /// Dark or Light, as following the desktop last came out; empty
     /// while a theme is chosen by hand. Kept by the theme manager.
-    static const std::string & getThemeAutoApplied();
+    static std::string getThemeAutoApplied();
     static const std::string & defaultThemeAutoApplied();
     static void removeThemeAutoApplied();
     static void setThemeAutoApplied(const std::string &v);

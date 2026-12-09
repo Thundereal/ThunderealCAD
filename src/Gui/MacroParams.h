@@ -79,7 +79,7 @@ public:
     /// Empty or not set means the Macro directory of the user's
     /// application data. Read each time macros are listed, recorded or
     /// run.
-    static const std::string & getMacroPath();
+    static std::string getMacroPath();
     static const std::string & defaultMacroPath();
     static void removeMacroPath();
     static void setMacroPath(const std::string &v);
@@ -93,7 +93,7 @@ public:
     /// Run a macro in an environment of its own, so that the variables
     /// it defines do not stay in the Python interpreter afterwards.
     /// Applies to the next macro run.
-    static const bool & getLocalEnvironment();
+    static bool getLocalEnvironment();
     static const bool & defaultLocalEnvironment();
     static void removeLocalEnvironment();
     static void setLocalEnvironment(const bool &v);
@@ -106,7 +106,7 @@ public:
     ///
     /// Write commands that only affect the user interface -- selection,
     /// view changes -- to a macro being recorded as well.
-    static const bool & getRecordGui();
+    static bool getRecordGui();
     static const bool & defaultRecordGui();
     static void removeRecordGui();
     static void setRecordGui(const bool &v);
@@ -119,7 +119,7 @@ public:
     ///
     /// Write the recorded user interface commands as comment lines, so
     /// that the macro shows them and does not run them.
-    static const bool & getGuiAsComment();
+    static bool getGuiAsComment();
     static const bool & defaultGuiAsComment();
     static void removeGuiAsComment();
     static void setGuiAsComment(const bool &v);
@@ -132,7 +132,7 @@ public:
     ///
     /// Show every command the program issues for a menu or tool bar
     /// action in the Python console, as it is carried out.
-    static const bool & getScriptToPyConsole();
+    static bool getScriptToPyConsole();
     static const bool & defaultScriptToPyConsole();
     static void removeScriptToPyConsole();
     static void setScriptToPyConsole(const bool &v);
@@ -145,7 +145,7 @@ public:
     ///
     /// Replace spaces by underscores in a macro file name entered in the
     /// Macro dialog: on create, rename and duplicate.
-    static const bool & getReplaceSpaces();
+    static bool getReplaceSpaces();
     static const bool & defaultReplaceSpaces();
     static void removeReplaceSpaces();
     static void setReplaceSpaces(const bool &v);
@@ -159,7 +159,7 @@ public:
     /// When a macro whose name ends in @ and three digits is duplicated,
     /// look for a free name starting at @001 instead of continuing from
     /// that macro's own number.
-    static const bool & getDuplicateFrom001();
+    static bool getDuplicateFrom001();
     static const bool & defaultDuplicateFrom001();
     static void removeDuplicateFrom001();
     static void setDuplicateFrom001(const bool &v);
@@ -172,7 +172,7 @@ public:
     ///
     /// When a macro is duplicated, leave out of the suggested name
     /// whatever stands between the number and the file extension.
-    static const bool & getDuplicateIgnoreExtraNote();
+    static bool getDuplicateIgnoreExtraNote();
     static const bool & defaultDuplicateIgnoreExtraNote();
     static void removeDuplicateIgnoreExtraNote();
     static void setDuplicateIgnoreExtraNote(const bool &v);
@@ -186,7 +186,7 @@ public:
     /// The hint of the Macros dialog about its Walkthrough is still to be
     /// shown. The program switches it off when the hint is dismissed
     /// for good.
-    static const bool & getShowWalkthroughMessage();
+    static bool getShowWalkthroughMessage();
     static const bool & defaultShowWalkthroughMessage();
     static void removeShowWalkthroughMessage();
     static void setShowWalkthroughMessage(const bool &v);

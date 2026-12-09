@@ -73,7 +73,7 @@ public:
     /// Accessor for parameter CompleterCaseSensitive
     ///
     /// Expression completer with case sensitive
-    static const bool & getCompleterCaseSensitive();
+    static bool getCompleterCaseSensitive();
     static const bool & defaultCompleterCaseSensitive();
     static void removeCompleterCaseSensitive();
     static void setCompleterCaseSensitive(const bool &v);
@@ -85,7 +85,7 @@ public:
     /// Accessor for parameter CompleterMatchExact
     ///
     /// Expression completer match exact
-    static const bool & getCompleterMatchExact();
+    static bool getCompleterMatchExact();
     static const bool & defaultCompleterMatchExact();
     static void removeCompleterMatchExact();
     static void setCompleterMatchExact(const bool &v);
@@ -97,7 +97,7 @@ public:
     /// Accessor for parameter CompleterUnfiltered
     ///
     /// Expression completer unfiltered completion mode
-    static const bool & getCompleterUnfiltered();
+    static bool getCompleterUnfiltered();
     static const bool & defaultCompleterUnfiltered();
     static void removeCompleterUnfiltered();
     static void setCompleterUnfiltered(const bool &v);
@@ -109,7 +109,7 @@ public:
     /// Accessor for parameter NoSystemBackground
     ///
     /// Enable in place expression editing
-    static const bool & getNoSystemBackground();
+    static bool getNoSystemBackground();
     static const bool & defaultNoSystemBackground();
     static void removeNoSystemBackground();
     static void setNoSystemBackground(const bool &v);
@@ -121,7 +121,7 @@ public:
     /// Accessor for parameter EditorTrigger
     ///
     /// Expression editor trigger character
-    static const std::string & getEditorTrigger();
+    static std::string getEditorTrigger();
     static const std::string & defaultEditorTrigger();
     static void removeEditorTrigger();
     static void setEditorTrigger(const std::string &v);
@@ -133,7 +133,7 @@ public:
     /// Accessor for parameter AutoHideEditorIcon
     ///
     /// Only show editor icon on mouse over
-    static const bool & getAutoHideEditorIcon();
+    static bool getAutoHideEditorIcon();
     static const bool & defaultAutoHideEditorIcon();
     static void removeAutoHideEditorIcon();
     static void setAutoHideEditorIcon(const bool &v);
@@ -145,7 +145,7 @@ public:
     /// Accessor for parameter AllowReturn
     ///
     /// Allow return key in expression edit box
-    static const bool & getAllowReturn();
+    static bool getAllowReturn();
     static const bool & defaultAllowReturn();
     static void removeAllowReturn();
     static void setAllowReturn(const bool &v);
@@ -157,7 +157,7 @@ public:
     /// Accessor for parameter EvalFuncOnEdit
     ///
     /// Auto evaluate function call when editing expression
-    static const bool & getEvalFuncOnEdit();
+    static bool getEvalFuncOnEdit();
     static const bool & defaultEvalFuncOnEdit();
     static void removeEvalFuncOnEdit();
     static void setEvalFuncOnEdit(const bool &v);
@@ -170,7 +170,7 @@ public:
     ///
     /// Width in pixels the expression editor dialog had when it was last
     /// closed. The dialog opens at least this wide. 0 uses the default.
-    static const long & getEditDialogWidth();
+    static long getEditDialogWidth();
     static const long & defaultEditDialogWidth();
     static void removeEditDialogWidth();
     static void setEditDialogWidth(const long &v);
@@ -183,7 +183,7 @@ public:
     ///
     /// Height in pixels the expression editor dialog had when it was last
     /// closed. The dialog opens at least this tall. 0 uses the default.
-    static const long & getEditDialogHeight();
+    static long getEditDialogHeight();
     static const long & defaultEditDialogHeight();
     static void removeEditDialogHeight();
     static void setEditDialogHeight(const long &v);
@@ -197,7 +197,7 @@ public:
     /// Height in pixels the text box of the expression editor dialog had
     /// when it was last closed. The box opens at least this tall. 0 sizes
     /// it to the text, between four and eight lines.
-    static const long & getEditDialogTextHeight();
+    static long getEditDialogTextHeight();
     static const long & defaultEditDialogTextHeight();
     static void removeEditDialogTextHeight();
     static void setEditDialogTextHeight(const long &v);
@@ -209,7 +209,7 @@ public:
     /// Accessor for parameter EditDialogBGAlpha
     ///
     /// Expression editor background opacity value when using in place editing
-    static const long & getEditDialogBGAlpha();
+    static long getEditDialogBGAlpha();
     static const long & defaultEditDialogBGAlpha();
     static void removeEditDialogBGAlpha();
     static void setEditDialogBGAlpha(const long &v);

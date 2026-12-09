@@ -28,6 +28,9 @@ PythonConsoleParams.define()
 ]]]*/
 
 // Auto generated code (Tools/params_utils.py:198)
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -35,13 +38,13 @@ PythonConsoleParams.define()
 #include "PythonConsoleParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:210)
+// Auto generated code (Tools/params_utils.py:213)
 namespace {
 class PythonConsoleParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(PythonConsoleParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    // Auto generated code (Tools/params_utils.py:228)
+    // Auto generated code (Tools/params_utils.py:231)
     fastsignals::signal<void (const char*)> signalParamChanged;
     void signalAll()
     {
@@ -51,15 +54,16 @@ public:
         signalParamChanged("ProfilerInterval");
         signalParamChanged("ExternalPythonExecutable");
 
-    // Auto generated code (Tools/params_utils.py:241)
+    // Auto generated code (Tools/params_utils.py:244)
     }
-    bool PythonWordWrap;
-    bool PythonBlockCursor;
-    bool SavePythonHistory;
-    long ProfilerInterval;
+    std::atomic<bool> PythonWordWrap;
+    std::atomic<bool> PythonBlockCursor;
+    std::atomic<bool> SavePythonHistory;
+    std::atomic<long> ProfilerInterval;
     std::string ExternalPythonExecutable;
+    mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:254)
+    // Auto generated code (Tools/params_utils.py:264)
     PythonConsoleParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/PythonConsole");
         handle->Attach(this);
@@ -76,10 +80,10 @@ public:
         funcs["ExternalPythonExecutable"] = &PythonConsoleParamsP::updateExternalPythonExecutable;
     }
 
-    // Auto generated code (Tools/params_utils.py:284)
+    // Auto generated code (Tools/params_utils.py:294)
     ~PythonConsoleParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:297)
+    // Auto generated code (Tools/params_utils.py:307)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -91,29 +95,31 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePythonWordWrap(PythonConsoleParamsP *self) {
         self->PythonWordWrap = self->handle->GetBool("PythonWordWrap", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePythonBlockCursor(PythonConsoleParamsP *self) {
         self->PythonBlockCursor = self->handle->GetBool("PythonBlockCursor", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateSavePythonHistory(PythonConsoleParamsP *self) {
         self->SavePythonHistory = self->handle->GetBool("SavePythonHistory", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateProfilerInterval(PythonConsoleParamsP *self) {
         self->ProfilerInterval = self->handle->GetInt("ProfilerInterval", 200);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateExternalPythonExecutable(PythonConsoleParamsP *self) {
-        self->ExternalPythonExecutable = self->handle->GetASCII("ExternalPythonExecutable", "");
+        auto v = self->handle->GetASCII("ExternalPythonExecutable", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->ExternalPythonExecutable = std::move(v);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:336)
+// Auto generated code (Tools/params_utils.py:371)
 PythonConsoleParamsP *instance() {
     static PythonConsoleParamsP *inst = new PythonConsoleParamsP;
     return inst;
@@ -121,7 +127,7 @@ PythonConsoleParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:352)
+// Auto generated code (Tools/params_utils.py:387)
 static const App::ParamRegistry::Registrar _PythonConsoleParamsRegistrar({
     App::ParamInfo("Gui", "PythonConsoleParams", "User parameter:BaseApp/Preferences/PythonConsole", "PythonWordWrap", "PythonWordWrap", App::ParamInfo::Bool, true)
         .setTitle("Word wrap")
@@ -147,83 +153,83 @@ static const App::ParamRegistry::Registrar _PythonConsoleParamsRegistrar({
 "installing packages with pip or debugging with debugpy. Empty lets\n"
 "the program look for one when it is needed, and store what it\n"
 "found."),
-});
+}, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:368)
+// Auto generated code (Tools/params_utils.py:409)
 ParameterGrp::handle PythonConsoleParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:378)
+// Auto generated code (Tools/params_utils.py:419)
 fastsignals::signal<void (const char*)> &
 PythonConsoleParams::signalParamChanged() {
     return instance()->signalParamChanged;
 }
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:428)
 void PythonConsoleParams::signalAll() {
     instance()->signalAll();
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *PythonConsoleParams::docPythonWordWrap() {
     return QT_TRANSLATE_NOOP("PythonConsoleParams",
 "Wrap lines of the Python console that are longer than the window\n"
 "is wide. Also in the console's context menu. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & PythonConsoleParams::getPythonWordWrap() {
-    return instance()->PythonWordWrap;
+// Auto generated code (Tools/params_utils.py:446)
+bool PythonConsoleParams::getPythonWordWrap() {
+    return instance()->PythonWordWrap.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & PythonConsoleParams::defaultPythonWordWrap() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void PythonConsoleParams::setPythonWordWrap(const bool &v) {
     instance()->handle->SetBool("PythonWordWrap",v);
     instance()->PythonWordWrap = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void PythonConsoleParams::removePythonWordWrap() {
     instance()->handle->RemoveBool("PythonWordWrap");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *PythonConsoleParams::docPythonBlockCursor() {
     return QT_TRANSLATE_NOOP("PythonConsoleParams",
 "Draw the Python console's text cursor as a block one character\n"
 "wide instead of a line. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & PythonConsoleParams::getPythonBlockCursor() {
-    return instance()->PythonBlockCursor;
+// Auto generated code (Tools/params_utils.py:446)
+bool PythonConsoleParams::getPythonBlockCursor() {
+    return instance()->PythonBlockCursor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & PythonConsoleParams::defaultPythonBlockCursor() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void PythonConsoleParams::setPythonBlockCursor(const bool &v) {
     instance()->handle->SetBool("PythonBlockCursor",v);
     instance()->PythonBlockCursor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void PythonConsoleParams::removePythonBlockCursor() {
     instance()->handle->RemoveBool("PythonBlockCursor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *PythonConsoleParams::docSavePythonHistory() {
     return QT_TRANSLATE_NOOP("PythonConsoleParams",
 "Keep the Python console's command history between sessions: the\n"
@@ -231,29 +237,29 @@ const char *PythonConsoleParams::docSavePythonHistory() {
 "next start. Also in the console's context menu.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & PythonConsoleParams::getSavePythonHistory() {
-    return instance()->SavePythonHistory;
+// Auto generated code (Tools/params_utils.py:446)
+bool PythonConsoleParams::getSavePythonHistory() {
+    return instance()->SavePythonHistory.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & PythonConsoleParams::defaultSavePythonHistory() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void PythonConsoleParams::setSavePythonHistory(const bool &v) {
     instance()->handle->SetBool("SavePythonHistory",v);
     instance()->SavePythonHistory = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void PythonConsoleParams::removeSavePythonHistory() {
     instance()->handle->RemoveBool("SavePythonHistory");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *PythonConsoleParams::docProfilerInterval() {
     return QT_TRANSLATE_NOOP("PythonConsoleParams",
 "Interval in milliseconds at which running Python code lets the\n"
@@ -261,29 +267,29 @@ const char *PythonConsoleParams::docProfilerInterval() {
 "turns that off. Read when a script or command starts.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & PythonConsoleParams::getProfilerInterval() {
-    return instance()->ProfilerInterval;
+// Auto generated code (Tools/params_utils.py:446)
+long PythonConsoleParams::getProfilerInterval() {
+    return instance()->ProfilerInterval.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & PythonConsoleParams::defaultProfilerInterval() {
     const static long def = 200;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void PythonConsoleParams::setProfilerInterval(const long &v) {
     instance()->handle->SetInt("ProfilerInterval",v);
     instance()->ProfilerInterval = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void PythonConsoleParams::removeProfilerInterval() {
     instance()->handle->RemoveInt("ProfilerInterval");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *PythonConsoleParams::docExternalPythonExecutable() {
     return QT_TRANSLATE_NOOP("PythonConsoleParams",
 "Python executable used for work done outside the program, such as\n"
@@ -292,24 +298,28 @@ const char *PythonConsoleParams::docExternalPythonExecutable() {
 "found.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & PythonConsoleParams::getExternalPythonExecutable() {
-    return instance()->ExternalPythonExecutable;
+// Auto generated code (Tools/params_utils.py:446)
+std::string PythonConsoleParams::getExternalPythonExecutable() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->ExternalPythonExecutable;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & PythonConsoleParams::defaultExternalPythonExecutable() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void PythonConsoleParams::setExternalPythonExecutable(const std::string &v) {
     instance()->handle->SetASCII("ExternalPythonExecutable",v);
-    instance()->ExternalPythonExecutable = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->ExternalPythonExecutable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void PythonConsoleParams::removeExternalPythonExecutable() {
     instance()->handle->RemoveASCII("ExternalPythonExecutable");
 }

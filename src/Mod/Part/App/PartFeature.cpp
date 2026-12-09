@@ -2509,7 +2509,7 @@ import PartParams
 PartParams.define_properties()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:1432)
+// Auto generated code (Tools/params_utils.py:1499)
 App::PropertyLinkList *Part::Feature::getShapeContentsProperty(bool force)
 {
     auto obj = this;
@@ -2527,7 +2527,7 @@ App::PropertyLinkList *Part::Feature::getShapeContentsProperty(bool force)
     App::Prop_None));
 }
 
-// Auto generated code (Tools/params_utils.py:1432)
+// Auto generated code (Tools/params_utils.py:1499)
 App::PropertyBool *Part::Feature::getShapeContentSuppressedProperty(bool force)
 {
     auto obj = this;
@@ -2545,7 +2545,7 @@ App::PropertyBool *Part::Feature::getShapeContentSuppressedProperty(bool force)
     App::Prop_None));
 }
 
-// Auto generated code (Tools/params_utils.py:1432)
+// Auto generated code (Tools/params_utils.py:1499)
 App::PropertyLinkHidden *Part::Feature::getShapeContentReplacementProperty(bool force)
 {
     auto obj = this;
@@ -2563,7 +2563,7 @@ App::PropertyLinkHidden *Part::Feature::getShapeContentReplacementProperty(bool 
     App::Prop_None));
 }
 
-// Auto generated code (Tools/params_utils.py:1432)
+// Auto generated code (Tools/params_utils.py:1499)
 App::PropertyBool *Part::Feature::getShapeContentReplacementSuppressedProperty(bool force)
 {
     auto obj = this;
@@ -2581,7 +2581,7 @@ App::PropertyBool *Part::Feature::getShapeContentReplacementSuppressedProperty(b
     App::Prop_None));
 }
 
-// Auto generated code (Tools/params_utils.py:1432)
+// Auto generated code (Tools/params_utils.py:1499)
 App::PropertyBool *Part::Feature::getShapeContentDetachedProperty(bool force)
 {
     auto obj = this;
@@ -2599,7 +2599,7 @@ App::PropertyBool *Part::Feature::getShapeContentDetachedProperty(bool force)
     App::Prop_None));
 }
 
-// Auto generated code (Tools/params_utils.py:1432)
+// Auto generated code (Tools/params_utils.py:1499)
 App::PropertyLinkHidden *Part::Feature::get_ShapeContentOwnerProperty(bool force)
 {
     auto obj = this;

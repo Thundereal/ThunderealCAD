@@ -77,7 +77,7 @@ public:
     /// Take the shading normals of a shape from its exact surface instead
     /// of from the display triangles. Gives smoother shading of curved
     /// faces.
-    static const bool & getNormalsFromUVNodes();
+    static bool getNormalsFromUVNodes();
     static const bool & defaultNormalsFromUVNodes();
     static void removeNormalsFromUVNodes();
     static void setNormalsFromUVNodes(const bool &v);
@@ -90,7 +90,7 @@ public:
     ///
     /// Light new shapes from both sides, so the back of a face looks like
     /// the front. When off the back shows the backlight colour or black.
-    static const bool & getTwoSideRendering();
+    static bool getTwoSideRendering();
     static const bool & defaultTwoSideRendering();
     static void removeTwoSideRendering();
     static void setTwoSideRendering(const bool &v);
@@ -104,7 +104,7 @@ public:
     /// Lower limit of the tessellation deviation of shapes, in percent of
     /// the object size. Objects asking for a finer mesh are drawn with
     /// this value instead.
-    static const double & getMinimumDeviation();
+    static double getMinimumDeviation();
     static const double & defaultMinimumDeviation();
     static void removeMinimumDeviation();
     static void setMinimumDeviation(const double &v);
@@ -120,7 +120,7 @@ public:
     /// deviation in percent of the object size. Lower is finer and
     /// slower. Sets the Deviation of new objects; a change is applied to
     /// all open objects.
-    static const double & getMeshDeviation();
+    static double getMeshDeviation();
     static const double & defaultMeshDeviation();
     static void removeMeshDeviation();
     static void setMeshDeviation(const double &v);
@@ -136,7 +136,7 @@ public:
     /// shapes are drawn with, in degrees. Lower is smoother and slower.
     /// Sets the Angular Deflection of new objects; a change is applied to
     /// all open objects.
-    static const double & getMeshAngularDeflection();
+    static double getMeshAngularDeflection();
     static const double & defaultMeshAngularDeflection();
     static void removeMeshAngularDeflection();
     static void setMeshAngularDeflection(const double &v);
@@ -151,7 +151,7 @@ public:
     /// Lower limit of the angular deflection used to mesh shapes, in
     /// degrees. Objects asking for a smaller angle are drawn with this
     /// value instead.
-    static const double & getMinimumAngularDeflection();
+    static double getMinimumAngularDeflection();
     static const double & defaultMinimumAngularDeflection();
     static void removeMinimumAngularDeflection();
     static void setMinimumAngularDeflection(const double &v);
@@ -166,7 +166,7 @@ public:
     /// Draw every shape with the deviation and angular deflection set
     /// here, ignoring the values stored in each object. When off a change
     /// of those two settings is written into the open objects instead.
-    static const bool & getOverrideTessellation();
+    static bool getOverrideTessellation();
     static const bool & defaultOverrideTessellation();
     static void removeOverrideTessellation();
     static void setOverrideTessellation(const bool &v);
@@ -180,7 +180,7 @@ public:
     ///
     /// Let new shapes take their face colours from the shapes they were
     /// made from. Turn off to give all faces of an object one colour.
-    static const bool & getMapFaceColor();
+    static bool getMapFaceColor();
     static const bool & defaultMapFaceColor();
     static void removeMapFaceColor();
     static void setMapFaceColor(const bool &v);
@@ -193,7 +193,7 @@ public:
     ///
     /// Let new shapes take their edge colours from the shapes they were
     /// made from. Turn off to give all edges of an object one colour.
-    static const bool & getMapLineColor();
+    static bool getMapLineColor();
     static const bool & defaultMapLineColor();
     static void removeMapLineColor();
     static void setMapLineColor(const bool &v);
@@ -206,7 +206,7 @@ public:
     ///
     /// Let new shapes take their vertex colours from the shapes they were
     /// made from. Turn off to give all vertices of an object one colour.
-    static const bool & getMapPointColor();
+    static bool getMapPointColor();
     static const bool & defaultMapPointColor();
     static void removeMapPointColor();
     static void setMapPointColor(const bool &v);
@@ -220,7 +220,7 @@ public:
     /// Let new shapes take the transparency of their faces from the
     /// shapes they were made from. Turn off for one transparency per
     /// object.
-    static const bool & getMapTransparency();
+    static bool getMapTransparency();
     static const bool & defaultMapTransparency();
     static void removeMapTransparency();
     static void setMapTransparency(const bool &v);
@@ -233,7 +233,7 @@ public:
     ///
     /// Double or halve the grid size of a sketch being edited as the view
     /// is zoomed, so that the grid keeps a similar spacing on screen.
-    static const bool & getAutoGridScale();
+    static bool getAutoGridScale();
     static const bool & defaultAutoGridScale();
     static void removeAutoGridScale();
     static void setAutoGridScale(const bool &v);
@@ -246,7 +246,7 @@ public:
     ///
     /// Colour of the preview of a feature that adds material. Its alpha
     /// part sets how transparent the preview is.
-    static const unsigned long & getPreviewAddColor();
+    static unsigned long getPreviewAddColor();
     static const unsigned long & defaultPreviewAddColor();
     static void removePreviewAddColor();
     static void setPreviewAddColor(const unsigned long &v);
@@ -259,7 +259,7 @@ public:
     ///
     /// Colour of the preview of a feature that removes material. Its
     /// alpha part sets how transparent the preview is.
-    static const unsigned long & getPreviewSubColor();
+    static unsigned long getPreviewSubColor();
     static const unsigned long & defaultPreviewSubColor();
     static void removePreviewSubColor();
     static void setPreviewSubColor(const unsigned long &v);
@@ -272,7 +272,7 @@ public:
     ///
     /// Colour of the preview of a dress-up feature such as a fillet or a
     /// chamfer. Its alpha part sets how transparent the preview is.
-    static const unsigned long & getPreviewDressColor();
+    static unsigned long getPreviewDressColor();
     static const unsigned long & defaultPreviewDressColor();
     static void removePreviewDressColor();
     static void setPreviewDressColor(const unsigned long &v);
@@ -286,7 +286,7 @@ public:
     /// Colour of the preview of a feature that keeps what it has in
     /// common with the body. Its alpha part sets how transparent the
     /// preview is.
-    static const unsigned long & getPreviewIntersectColor();
+    static unsigned long getPreviewIntersectColor();
     static const unsigned long & defaultPreviewIntersectColor();
     static void removePreviewIntersectColor();
     static void setPreviewIntersectColor(const unsigned long &v);
@@ -300,7 +300,7 @@ public:
     /// Show a preview of the result while a PartDesign feature is edited,
     /// and hold back the recompute of the feature until the preview is
     /// turned off or the edit ends.
-    static const bool & getPreviewOnEdit();
+    static bool getPreviewOnEdit();
     static const bool & defaultPreviewOnEdit();
     static void removePreviewOnEdit();
     static void setPreviewOnEdit(const bool &v);
@@ -313,7 +313,7 @@ public:
     ///
     /// Draw the preview of an edited PartDesign feature transparent. When
     /// off it is drawn opaque.
-    static const bool & getPreviewWithTransparency();
+    static bool getPreviewWithTransparency();
     static const bool & defaultPreviewWithTransparency();
     static void removePreviewWithTransparency();
     static void setPreviewWithTransparency(const bool &v);
@@ -326,7 +326,7 @@ public:
     ///
     /// Draw the PartDesign feature being edited on top of everything else
     /// in the 3D view.
-    static const bool & getEditOnTop();
+    static bool getEditOnTop();
     static const bool & defaultEditOnTop();
     static void removeEditOnTop();
     static void setEditOnTop(const bool &v);
@@ -340,7 +340,7 @@ public:
     /// Delay between a change in a PartDesign task panel and the update
     /// of the feature, in milliseconds. A third of it is used while the
     /// preview is shown.
-    static const long & getEditRecomputeWait();
+    static long getEditRecomputeWait();
     static const long & defaultEditRecomputeWait();
     static void removeEditRecomputeWait();
     static void setEditRecomputeWait(const long &v);
@@ -354,7 +354,7 @@ public:
     /// Move the camera to bring a newly created feature into view. Used
     /// by Part offset and thickness, by PartDesign features made from a
     /// selected profile, and by new bodies.
-    static const bool & getAdjustCameraForNewFeature();
+    static bool getAdjustCameraForNewFeature();
     static const bool & defaultAdjustCameraForNewFeature();
     static void removeAdjustCameraForNewFeature();
     static void setAdjustCameraForNewFeature(const bool &v);
@@ -369,7 +369,7 @@ public:
     /// shape binders, of sub-shape binders shown in binder style, and of
     /// PartDesign extrusions: golden yellow, mostly see-through, unless
     /// set.
-    static const unsigned long & getDefaultDatumColor();
+    static unsigned long getDefaultDatumColor();
     static const unsigned long & defaultDefaultDatumColor();
     static void removeDefaultDatumColor();
     static void setDefaultDatumColor(const unsigned long &v);
@@ -382,7 +382,7 @@ public:
     ///
     /// Line and point color of a shape binder, darker than DefaultDatumColor
     /// so that its outline shows against the model (upstream 5dbb4d7c7e)
-    static const unsigned long & getDefaultDatumLineColor();
+    static unsigned long getDefaultDatumLineColor();
     static const unsigned long & defaultDefaultDatumLineColor();
     static void removeDefaultDatumLineColor();
     static void setDefaultDatumLineColor(const unsigned long &v);
@@ -395,7 +395,7 @@ public:
     ///
     /// Scale the line width and point size of shapes by the pixel ratio
     /// of the display. May look wrong with monitors of different scaling.
-    static const bool & getRespectSystemDPI();
+    static bool getRespectSystemDPI();
     static const bool & defaultRespectSystemDPI();
     static void removeRespectSystemDPI();
     static void setRespectSystemDPI(const bool &v);
@@ -411,7 +411,7 @@ public:
     /// inside a compound and render them as GPU instances. Only takes
     /// effect when the renderer supports instanced draws; otherwise the
     /// geometry is flattened as before.
-    static const bool & getShapeInstancing();
+    static bool getShapeInstancing();
     static const bool & defaultShapeInstancing();
     static void removeShapeInstancing();
     static void setShapeInstancing(const bool &v);
@@ -426,7 +426,7 @@ public:
     /// Size of a shape above which picking first narrows the search with
     /// bounding boxes, counted in face, edge or point indices. Smaller
     /// shapes are tested whole. 0 or less always tests everything.
-    static const long & getSelectionPickThreshold();
+    static long getSelectionPickThreshold();
     static const long & defaultSelectionPickThreshold();
     static void removeSelectionPickThreshold();
     static void setSelectionPickThreshold(const long &v);
@@ -440,7 +440,7 @@ public:
     /// Size above which a single face or edge gets a search structure of
     /// its own for picking: the triangles of a face, the points of an
     /// edge. 0 or less turns it off for faces.
-    static const long & getSelectionPickThreshold2();
+    static long getSelectionPickThreshold2();
     static const long & defaultSelectionPickThreshold2();
     static void removeSelectionPickThreshold2();
     static void setSelectionPickThreshold2(const long &v);
@@ -455,7 +455,7 @@ public:
     /// every triangle. Much faster on dense parts; the index is built on the
     /// first pick that reaches a part. Parts smaller than
     /// SelectionPickThreshold2 are picked directly.
-    static const bool & getSelectionPickRTree();
+    static bool getSelectionPickRTree();
     static const bool & defaultSelectionPickRTree();
     static void removeSelectionPickRTree();
     static void setSelectionPickRTree(const bool &v);
@@ -468,7 +468,7 @@ public:
     ///
     /// Colour of the direct distance of a Part measurement in the 3D view.
     /// The measurements shown follow a change.
-    static const unsigned long & getDimensions3dColor();
+    static unsigned long getDimensions3dColor();
     static const unsigned long & defaultDimensions3dColor();
     static void removeDimensions3dColor();
     static void setDimensions3dColor(const unsigned long &v);
@@ -482,7 +482,7 @@ public:
     ///
     /// Colour of the X, Y and Z components of a Part distance measurement
     /// in the 3D view. The measurements shown follow a change.
-    static const unsigned long & getDimensionsDeltaColor();
+    static unsigned long getDimensionsDeltaColor();
     static const unsigned long & defaultDimensionsDeltaColor();
     static void removeDimensionsDeltaColor();
     static void setDimensionsDeltaColor(const unsigned long &v);
@@ -496,7 +496,7 @@ public:
     ///
     /// Colour of a Part angle measurement in the 3D view. The
     /// measurements shown follow a change.
-    static const unsigned long & getDimensionsAngularColor();
+    static unsigned long getDimensionsAngularColor();
     static const unsigned long & defaultDimensionsAngularColor();
     static void removeDimensionsAngularColor();
     static void setDimensionsAngularColor(const unsigned long &v);
@@ -510,7 +510,7 @@ public:
     ///
     /// Size of the text of Part measurements in the 3D view. The
     /// measurements shown follow a change.
-    static const long & getDimensionsFontSize();
+    static long getDimensionsFontSize();
     static const long & defaultDimensionsFontSize();
     static void removeDimensionsFontSize();
     static void setDimensionsFontSize(const long &v);
@@ -524,7 +524,7 @@ public:
     ///
     /// Font of the text of Part measurements in the 3D view; defaultFont
     /// is the 3D view's own. The measurements shown follow a change.
-    static const std::string & getDimensionsFontName();
+    static std::string getDimensionsFontName();
     static const std::string & defaultDimensionsFontName();
     static void removeDimensionsFontName();
     static void setDimensionsFontName(const std::string &v);
@@ -537,7 +537,7 @@ public:
     /// Accessor for parameter DimensionsFontStyleBold
     ///
     /// Draw the text of Part measurements in the 3D view in bold.
-    static const bool & getDimensionsFontStyleBold();
+    static bool getDimensionsFontStyleBold();
     static const bool & defaultDimensionsFontStyleBold();
     static void removeDimensionsFontStyleBold();
     static void setDimensionsFontStyleBold(const bool &v);
@@ -550,7 +550,7 @@ public:
     /// Accessor for parameter DimensionsFontStyleItalic
     ///
     /// Draw the text of Part measurements in the 3D view in italic.
-    static const bool & getDimensionsFontStyleItalic();
+    static bool getDimensionsFontStyleItalic();
     static const bool & defaultDimensionsFontStyleItalic();
     static void removeDimensionsFontStyleItalic();
     static void setDimensionsFontStyleItalic(const bool &v);
@@ -564,7 +564,7 @@ public:
     ///
     /// Run the geometry check as soon as its panel opens, without the Run
     /// Check button.
-    static const bool & getCheckGeometryAutoRun();
+    static bool getCheckGeometryAutoRun();
     static const bool & defaultCheckGeometryAutoRun();
     static void removeCheckGeometryAutoRun();
     static void setCheckGeometryAutoRun(const bool &v);
@@ -577,7 +577,7 @@ public:
     ///
     /// Run the Boolean operation check on shapes the basic check finds
     /// valid. It finds more, and can be very slow.
-    static const bool & getCheckGeometryRunBOPCheck();
+    static bool getCheckGeometryRunBOPCheck();
     static const bool & defaultCheckGeometryRunBOPCheck();
     static void removeCheckGeometryRunBOPCheck();
     static void setCheckGeometryRunBOPCheck(const bool &v);
@@ -590,7 +590,7 @@ public:
     ///
     /// Run the Boolean operation check of the geometry check in a single
     /// thread: slower, and more stable.
-    static const bool & getCheckGeometryRunSingleThreaded();
+    static bool getCheckGeometryRunSingleThreaded();
     static const bool & defaultCheckGeometryRunSingleThreaded();
     static void removeCheckGeometryRunSingleThreaded();
     static void setCheckGeometryRunSingleThreaded(const bool &v);
@@ -602,7 +602,7 @@ public:
     /// Accessor for parameter CheckGeometryLogErrors
     ///
     /// Write the errors the geometry check finds to the report view.
-    static const bool & getCheckGeometryLogErrors();
+    static bool getCheckGeometryLogErrors();
     static const bool & defaultCheckGeometryLogErrors();
     static void removeCheckGeometryLogErrors();
     static void setCheckGeometryLogErrors(const bool &v);
@@ -615,7 +615,7 @@ public:
     ///
     /// Open the shape content of the geometry check's result when it is
     /// shown.
-    static const bool & getCheckGeometryExpandShapeContent();
+    static bool getCheckGeometryExpandShapeContent();
     static const bool & defaultCheckGeometryExpandShapeContent();
     static void removeCheckGeometryExpandShapeContent();
     static void setCheckGeometryExpandShapeContent(const bool &v);
@@ -627,7 +627,7 @@ public:
     /// Accessor for parameter CheckGeometryAdvancedShapeContent
     ///
     /// Show more about the shape in the geometry check's shape content.
-    static const bool & getCheckGeometryAdvancedShapeContent();
+    static bool getCheckGeometryAdvancedShapeContent();
     static const bool & defaultCheckGeometryAdvancedShapeContent();
     static void removeCheckGeometryAdvancedShapeContent();
     static void setCheckGeometryAdvancedShapeContent(const bool &v);
@@ -640,7 +640,7 @@ public:
     ///
     /// Boolean operation check: look for shapes of a kind the operation
     /// cannot take.
-    static const bool & getCheckGeometryArgumentTypeMode();
+    static bool getCheckGeometryArgumentTypeMode();
     static const bool & defaultCheckGeometryArgumentTypeMode();
     static void removeCheckGeometryArgumentTypeMode();
     static void setCheckGeometryArgumentTypeMode(const bool &v);
@@ -652,7 +652,7 @@ public:
     /// Accessor for parameter CheckGeometrySelfInterMode
     ///
     /// Boolean operation check: look for shapes that intersect themselves.
-    static const bool & getCheckGeometrySelfInterMode();
+    static bool getCheckGeometrySelfInterMode();
     static const bool & defaultCheckGeometrySelfInterMode();
     static void removeCheckGeometrySelfInterMode();
     static void setCheckGeometrySelfInterMode(const bool &v);
@@ -664,7 +664,7 @@ public:
     /// Accessor for parameter CheckGeometrySmallEdgeMode
     ///
     /// Boolean operation check: look for edges that are too small.
-    static const bool & getCheckGeometrySmallEdgeMode();
+    static bool getCheckGeometrySmallEdgeMode();
     static const bool & defaultCheckGeometrySmallEdgeMode();
     static void removeCheckGeometrySmallEdgeMode();
     static void setCheckGeometrySmallEdgeMode(const bool &v);
@@ -676,7 +676,7 @@ public:
     /// Accessor for parameter CheckGeometryRebuildFaceMode
     ///
     /// Boolean operation check: look for faces that cannot be rebuilt.
-    static const bool & getCheckGeometryRebuildFaceMode();
+    static bool getCheckGeometryRebuildFaceMode();
     static const bool & defaultCheckGeometryRebuildFaceMode();
     static void removeCheckGeometryRebuildFaceMode();
     static void setCheckGeometryRebuildFaceMode(const bool &v);
@@ -688,7 +688,7 @@ public:
     /// Accessor for parameter CheckGeometryContinuityMode
     ///
     /// Boolean operation check: look for edges that are not continuous.
-    static const bool & getCheckGeometryContinuityMode();
+    static bool getCheckGeometryContinuityMode();
     static const bool & defaultCheckGeometryContinuityMode();
     static void removeCheckGeometryContinuityMode();
     static void setCheckGeometryContinuityMode(const bool &v);
@@ -700,7 +700,7 @@ public:
     /// Accessor for parameter CheckGeometryTangentMode
     ///
     /// Boolean operation check: look for shapes that only touch.
-    static const bool & getCheckGeometryTangentMode();
+    static bool getCheckGeometryTangentMode();
     static const bool & defaultCheckGeometryTangentMode();
     static void removeCheckGeometryTangentMode();
     static void setCheckGeometryTangentMode(const bool &v);
@@ -712,7 +712,7 @@ public:
     /// Accessor for parameter CheckGeometryMergeVertexMode
     ///
     /// Boolean operation check: look for vertices that should be one.
-    static const bool & getCheckGeometryMergeVertexMode();
+    static bool getCheckGeometryMergeVertexMode();
     static const bool & defaultCheckGeometryMergeVertexMode();
     static void removeCheckGeometryMergeVertexMode();
     static void setCheckGeometryMergeVertexMode(const bool &v);
@@ -724,7 +724,7 @@ public:
     /// Accessor for parameter CheckGeometryMergeEdgeMode
     ///
     /// Boolean operation check: look for edges that should be one.
-    static const bool & getCheckGeometryMergeEdgeMode();
+    static bool getCheckGeometryMergeEdgeMode();
     static const bool & defaultCheckGeometryMergeEdgeMode();
     static void removeCheckGeometryMergeEdgeMode();
     static void setCheckGeometryMergeEdgeMode(const bool &v);
@@ -737,7 +737,7 @@ public:
     ///
     /// Boolean operation check: look for edges whose curve on a face does
     /// not follow the edge.
-    static const bool & getCheckGeometryCurveOnSurfaceMode();
+    static bool getCheckGeometryCurveOnSurfaceMode();
     static const bool & defaultCheckGeometryCurveOnSurfaceMode();
     static void removeCheckGeometryCurveOnSurfaceMode();
     static void setCheckGeometryCurveOnSurfaceMode(const bool &v);
@@ -750,7 +750,7 @@ public:
     ///
     /// Refine Shape makes a parametric Refine feature that follows its
     /// source. When off it makes a plain copy of the refined shape.
-    static const bool & getParametricRefine();
+    static bool getParametricRefine();
     static const bool & defaultParametricRefine();
     static void removeParametricRefine();
     static void setParametricRefine(const bool &v);
@@ -763,7 +763,7 @@ public:
     ///
     /// Extrude and Scale label their result with the name of the object
     /// it was made from.
-    static const bool & getAddBaseObjectName();
+    static bool getAddBaseObjectName();
     static const bool & defaultAddBaseObjectName();
     static void removeAddBaseObjectName();
     static void setAddBaseObjectName(const bool &v);

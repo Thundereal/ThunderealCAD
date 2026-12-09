@@ -40,6 +40,9 @@ RenderParams.define()
 ]]]*/
 
 // Auto generated code (Tools/params_utils.py:198)
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -47,180 +50,181 @@ RenderParams.define()
 #include "RenderParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:210)
+// Auto generated code (Tools/params_utils.py:213)
 namespace {
 class RenderParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(RenderParamsP*),App::CStringHasher,App::CStringHasher> funcs;
     std::string Type;
-    long OutputTransform;
-    double Exposure;
-    long MaxViewIds;
-    long ReadbackFrameMode;
-    long BackgroundReleaseDelay;
-    long CoarseTessellation;
-    long CoarseDeferFaces;
-    bool CoarseDeferAtLeisure;
-    bool PreMeshOnLoad;
-    bool MeshSkipRedundant;
-    bool MeshSkipFinerResident;
-    bool MeshSkipInvariant;
-    bool ProgressiveLoad;
-    long ProgressiveLoadBudgetMS;
-    long LevelThreads;
-    long LevelMemoryFloorMB;
-    bool LevelDebug;
-    long LevelCeilingSimulateMB;
-    long GpuMemoryBudgetMB;
-    double LevelTolerance;
-    double LevelPressureRelease;
-    bool ClimbHardLimit;
-    long ClimbAdmitBatch;
-    long LevelLandBudgetMS;
-    bool MeshSkipLanded;
-    bool VisualFillOnPool;
-    long VisualFillMinFaces;
-    long WorkerVertexCache;
-    long CaptureBudgetMS;
-    long LevelSlowBuildMS;
-    long DescentOrderBatch;
-    bool DowngradeLedger;
-    long LevelCount;
-    double LevelScale;
-    double LevelBudgetDeadband;
-    double PerViewShownEvictWatermark;
-    double LevelScaleBoxError;
-    bool SimplifyExhausted;
-    bool SimplifyMergeParts;
-    double SimplifyMinReduction;
-    bool ShapeVertices;
-    bool PressureDropEdges;
-    long ElementGateStagger;
-    long TinyElementCutoff;
-    bool LoadDropElements;
-    long ElementTakeInSets;
-    long ElementTakeInKB;
-    double EffectResolution;
-    bool TemporalAccum;
-    long TemporalAccumSamples;
-    bool Occlusion;
-    long OcclusionVisibleTtl;
-    long OcclusionBudget;
-    long OcclusionMinSubtree;
-    long OcclusionMaxHidden;
-    long OcclusionDepthPad;
-    long OcclusionConfirm;
-    bool OcclusionSoftware;
-    long OcclusionOccluderTris;
-    long OcclusionMinOccluder;
-    long OcclusionThreads;
-    bool OcclusionSimd;
-    long OcclusionResolution;
-    bool OcclusionPerInstance;
-    long OcclusionDemoteStreak;
-    bool OcclusionCoarse;
-    long OcclusionCoarseLevel;
-    long OcclusionCoarseMinTris;
-    long OcclusionCoarseBuilds;
-    long OcclusionCoarseBias;
-    long OcclusionCoarseMemory;
-    bool OcclusionBenefitProbe;
-    bool AO;
-    bool Shadow;
-    long AOMethod;
-    long AOSlices;
-    long AOSteps;
-    double AORadius;
-    double AOIntensity;
-    double AOResolution;
-    bool Cavity;
-    double CavityRadius;
-    double CavityValley;
-    double CavityRidge;
-    bool Matcap;
-    long MatcapPreset;
-    bool MatcapFixed;
-    long MatcapCurvature;
-    double MatcapCurvatureRange;
-    double MatcapDraftAngle;
-    long MatcapStripes;
-    double MatcapTint;
-    bool PBR;
-    double PBRMetallic;
-    double PBRRoughness;
-    bool PBRFromSpecular;
-    long ShininessMapping;
-    long PBREnvPreset;
-    double PBREnvIntensity;
+    std::atomic<long> OutputTransform;
+    std::atomic<double> Exposure;
+    std::atomic<long> MaxViewIds;
+    std::atomic<long> ReadbackFrameMode;
+    std::atomic<long> BackgroundReleaseDelay;
+    std::atomic<long> CoarseTessellation;
+    std::atomic<long> CoarseDeferFaces;
+    std::atomic<bool> CoarseDeferAtLeisure;
+    std::atomic<bool> PreMeshOnLoad;
+    std::atomic<bool> MeshSkipRedundant;
+    std::atomic<bool> MeshSkipFinerResident;
+    std::atomic<bool> MeshSkipInvariant;
+    std::atomic<bool> ProgressiveLoad;
+    std::atomic<long> ProgressiveLoadBudgetMS;
+    std::atomic<long> LevelThreads;
+    std::atomic<long> LevelMemoryFloorMB;
+    std::atomic<bool> LevelDebug;
+    std::atomic<long> LevelCeilingSimulateMB;
+    std::atomic<long> GpuMemoryBudgetMB;
+    std::atomic<double> LevelTolerance;
+    std::atomic<double> LevelPressureRelease;
+    std::atomic<bool> ClimbHardLimit;
+    std::atomic<long> ClimbAdmitBatch;
+    std::atomic<long> LevelLandBudgetMS;
+    std::atomic<bool> MeshSkipLanded;
+    std::atomic<bool> VisualFillOnPool;
+    std::atomic<long> VisualFillMinFaces;
+    std::atomic<long> WorkerVertexCache;
+    std::atomic<long> CaptureBudgetMS;
+    std::atomic<long> LevelSlowBuildMS;
+    std::atomic<long> DescentOrderBatch;
+    std::atomic<bool> DowngradeLedger;
+    std::atomic<long> LevelCount;
+    std::atomic<double> LevelScale;
+    std::atomic<double> LevelBudgetDeadband;
+    std::atomic<double> PerViewShownEvictWatermark;
+    std::atomic<double> LevelScaleBoxError;
+    std::atomic<bool> SimplifyExhausted;
+    std::atomic<bool> SimplifyMergeParts;
+    std::atomic<double> SimplifyMinReduction;
+    std::atomic<bool> ShapeVertices;
+    std::atomic<bool> PressureDropEdges;
+    std::atomic<long> ElementGateStagger;
+    std::atomic<long> TinyElementCutoff;
+    std::atomic<bool> LoadDropElements;
+    std::atomic<long> ElementTakeInSets;
+    std::atomic<long> ElementTakeInKB;
+    std::atomic<double> EffectResolution;
+    std::atomic<bool> TemporalAccum;
+    std::atomic<long> TemporalAccumSamples;
+    std::atomic<bool> Occlusion;
+    std::atomic<long> OcclusionVisibleTtl;
+    std::atomic<long> OcclusionBudget;
+    std::atomic<long> OcclusionMinSubtree;
+    std::atomic<long> OcclusionMaxHidden;
+    std::atomic<long> OcclusionDepthPad;
+    std::atomic<long> OcclusionConfirm;
+    std::atomic<bool> OcclusionSoftware;
+    std::atomic<long> OcclusionOccluderTris;
+    std::atomic<long> OcclusionMinOccluder;
+    std::atomic<long> OcclusionThreads;
+    std::atomic<bool> OcclusionSimd;
+    std::atomic<long> OcclusionResolution;
+    std::atomic<bool> OcclusionPerInstance;
+    std::atomic<long> OcclusionDemoteStreak;
+    std::atomic<bool> OcclusionCoarse;
+    std::atomic<long> OcclusionCoarseLevel;
+    std::atomic<long> OcclusionCoarseMinTris;
+    std::atomic<long> OcclusionCoarseBuilds;
+    std::atomic<long> OcclusionCoarseBias;
+    std::atomic<long> OcclusionCoarseMemory;
+    std::atomic<bool> OcclusionBenefitProbe;
+    std::atomic<bool> AO;
+    std::atomic<bool> Shadow;
+    std::atomic<long> AOMethod;
+    std::atomic<long> AOSlices;
+    std::atomic<long> AOSteps;
+    std::atomic<double> AORadius;
+    std::atomic<double> AOIntensity;
+    std::atomic<double> AOResolution;
+    std::atomic<bool> Cavity;
+    std::atomic<double> CavityRadius;
+    std::atomic<double> CavityValley;
+    std::atomic<double> CavityRidge;
+    std::atomic<bool> Matcap;
+    std::atomic<long> MatcapPreset;
+    std::atomic<bool> MatcapFixed;
+    std::atomic<long> MatcapCurvature;
+    std::atomic<double> MatcapCurvatureRange;
+    std::atomic<double> MatcapDraftAngle;
+    std::atomic<long> MatcapStripes;
+    std::atomic<double> MatcapTint;
+    std::atomic<bool> PBR;
+    std::atomic<double> PBRMetallic;
+    std::atomic<double> PBRRoughness;
+    std::atomic<bool> PBRFromSpecular;
+    std::atomic<long> ShininessMapping;
+    std::atomic<long> PBREnvPreset;
+    std::atomic<double> PBREnvIntensity;
     std::string PBREnvImage;
-    bool PBREnvEmbed;
-    bool PBREnvBackground;
-    double PBREnvBlur;
-    double BumpScale;
-    bool Parallax;
-    bool Volumetric;
-    double VolumetricIntensity;
-    double VolumetricDensity;
-    bool Caustics;
-    double CausticsIntensity;
-    double CausticsScale;
-    double CausticsSpeed;
-    bool WaterSurface;
-    double WaterWaveStrength;
-    double WaterWaveScale;
-    double WaterWaveSpeed;
-    double WaterAbsorption;
-    double WaterInscatter;
-    bool WaterRefraction;
-    bool WaterReflection;
-    bool WaterPlanarReflection;
-    bool WaterShadow;
-    long WaterRippleType;
-    double WaterRippleDensity;
-    double WaterImpactStrength;
-    double WaterImpactLife;
-    double WaterShadowWobble;
-    bool Bloom;
-    double BloomThreshold;
-    double BloomIntensity;
-    double BloomRadius;
-    bool Light;
-    double LightIntensity;
-    double LightDirectionX;
-    double LightDirectionY;
-    double LightDirectionZ;
-    unsigned long LightColor;
-    bool LightSpot;
-    double LightPositionX;
-    double LightPositionY;
-    double LightPositionZ;
-    double LightCutOffAngle;
-    double LightDropOffRate;
-    bool SunDisc;
-    double SunDiscSize;
-    bool GroundReflection;
-    double GroundReflectionIntensity;
+    std::atomic<bool> PBREnvEmbed;
+    std::atomic<bool> PBREnvBackground;
+    std::atomic<double> PBREnvBlur;
+    std::atomic<double> BumpScale;
+    std::atomic<bool> Parallax;
+    std::atomic<bool> Volumetric;
+    std::atomic<double> VolumetricIntensity;
+    std::atomic<double> VolumetricDensity;
+    std::atomic<bool> Caustics;
+    std::atomic<double> CausticsIntensity;
+    std::atomic<double> CausticsScale;
+    std::atomic<double> CausticsSpeed;
+    std::atomic<bool> WaterSurface;
+    std::atomic<double> WaterWaveStrength;
+    std::atomic<double> WaterWaveScale;
+    std::atomic<double> WaterWaveSpeed;
+    std::atomic<double> WaterAbsorption;
+    std::atomic<double> WaterInscatter;
+    std::atomic<bool> WaterRefraction;
+    std::atomic<bool> WaterReflection;
+    std::atomic<bool> WaterPlanarReflection;
+    std::atomic<bool> WaterShadow;
+    std::atomic<long> WaterRippleType;
+    std::atomic<double> WaterRippleDensity;
+    std::atomic<double> WaterImpactStrength;
+    std::atomic<double> WaterImpactLife;
+    std::atomic<double> WaterShadowWobble;
+    std::atomic<bool> Bloom;
+    std::atomic<double> BloomThreshold;
+    std::atomic<double> BloomIntensity;
+    std::atomic<double> BloomRadius;
+    std::atomic<bool> Light;
+    std::atomic<double> LightIntensity;
+    std::atomic<double> LightDirectionX;
+    std::atomic<double> LightDirectionY;
+    std::atomic<double> LightDirectionZ;
+    std::atomic<unsigned long> LightColor;
+    std::atomic<bool> LightSpot;
+    std::atomic<double> LightPositionX;
+    std::atomic<double> LightPositionY;
+    std::atomic<double> LightPositionZ;
+    std::atomic<double> LightCutOffAngle;
+    std::atomic<double> LightDropOffRate;
+    std::atomic<bool> SunDisc;
+    std::atomic<double> SunDiscSize;
+    std::atomic<bool> GroundReflection;
+    std::atomic<double> GroundReflectionIntensity;
     std::string CyclesDevice;
-    long CyclesSamples;
-    double CyclesTimeLimit;
-    bool CyclesDenoise;
-    long CyclesPixelSize;
-    long CyclesMaxStreams;
-    long DebugViewMode;
-    bool DebugFreezeFrame;
-    bool DebugLabel;
-    bool DebugTiming;
-    bool DebugDelta;
-    bool DebugCoverage;
-    bool DebugProxyCut;
-    bool DebugOcclusion;
-    bool DebugProxyGen;
-    bool DebugCullAudit;
-    bool DebugCullBounds;
-    long Sync;
+    std::atomic<long> CyclesSamples;
+    std::atomic<double> CyclesTimeLimit;
+    std::atomic<bool> CyclesDenoise;
+    std::atomic<long> CyclesPixelSize;
+    std::atomic<long> CyclesMaxStreams;
+    std::atomic<long> DebugViewMode;
+    std::atomic<bool> DebugFreezeFrame;
+    std::atomic<bool> DebugLabel;
+    std::atomic<bool> DebugTiming;
+    std::atomic<bool> DebugDelta;
+    std::atomic<bool> DebugCoverage;
+    std::atomic<bool> DebugProxyCut;
+    std::atomic<bool> DebugOcclusion;
+    std::atomic<bool> DebugProxyGen;
+    std::atomic<bool> DebugCullAudit;
+    std::atomic<bool> DebugCullBounds;
+    std::atomic<long> Sync;
+    mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:254)
+    // Auto generated code (Tools/params_utils.py:264)
     RenderParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/View/Render");
         handle->Attach(this);
@@ -559,10 +563,10 @@ public:
         funcs["Sync"] = &RenderParamsP::updateSync;
     }
 
-    // Auto generated code (Tools/params_utils.py:284)
+    // Auto generated code (Tools/params_utils.py:294)
     ~RenderParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:297)
+    // Auto generated code (Tools/params_utils.py:307)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -574,673 +578,679 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateType(RenderParamsP *self) {
-        self->Type = self->handle->GetASCII("Type", "Default");
+        auto v = self->handle->GetASCII("Type", "Default");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->Type = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOutputTransform(RenderParamsP *self) {
         self->OutputTransform = self->handle->GetInt("OutputTransform", 1);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateExposure(RenderParamsP *self) {
         self->Exposure = self->handle->GetFloat("Exposure", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMaxViewIds(RenderParamsP *self) {
         self->MaxViewIds = self->handle->GetInt("MaxViewIds", 1024);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateReadbackFrameMode(RenderParamsP *self) {
         self->ReadbackFrameMode = self->handle->GetInt("ReadbackFrameMode", 1);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateBackgroundReleaseDelay(RenderParamsP *self) {
         self->BackgroundReleaseDelay = self->handle->GetInt("BackgroundReleaseDelay", 1000);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCoarseTessellation(RenderParamsP *self) {
         self->CoarseTessellation = self->handle->GetInt("CoarseTessellation", 2);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCoarseDeferFaces(RenderParamsP *self) {
         self->CoarseDeferFaces = self->handle->GetInt("CoarseDeferFaces", 1000);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCoarseDeferAtLeisure(RenderParamsP *self) {
         self->CoarseDeferAtLeisure = self->handle->GetBool("CoarseDeferAtLeisure", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePreMeshOnLoad(RenderParamsP *self) {
         self->PreMeshOnLoad = self->handle->GetBool("PreMeshOnLoad", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMeshSkipRedundant(RenderParamsP *self) {
         self->MeshSkipRedundant = self->handle->GetBool("MeshSkipRedundant", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMeshSkipFinerResident(RenderParamsP *self) {
         self->MeshSkipFinerResident = self->handle->GetBool("MeshSkipFinerResident", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMeshSkipInvariant(RenderParamsP *self) {
         self->MeshSkipInvariant = self->handle->GetBool("MeshSkipInvariant", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateProgressiveLoad(RenderParamsP *self) {
         self->ProgressiveLoad = self->handle->GetBool("ProgressiveLoad", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateProgressiveLoadBudgetMS(RenderParamsP *self) {
         self->ProgressiveLoadBudgetMS = self->handle->GetInt("ProgressiveLoadBudgetMS", 100);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelThreads(RenderParamsP *self) {
         self->LevelThreads = self->handle->GetInt("LevelThreads", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelMemoryFloorMB(RenderParamsP *self) {
         self->LevelMemoryFloorMB = self->handle->GetInt("LevelMemoryFloorMB", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelDebug(RenderParamsP *self) {
         self->LevelDebug = self->handle->GetBool("LevelDebug", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelCeilingSimulateMB(RenderParamsP *self) {
         self->LevelCeilingSimulateMB = self->handle->GetInt("LevelCeilingSimulateMB", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateGpuMemoryBudgetMB(RenderParamsP *self) {
         self->GpuMemoryBudgetMB = self->handle->GetInt("GpuMemoryBudgetMB", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelTolerance(RenderParamsP *self) {
         self->LevelTolerance = self->handle->GetFloat("LevelTolerance", 2.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelPressureRelease(RenderParamsP *self) {
         self->LevelPressureRelease = self->handle->GetFloat("LevelPressureRelease", 0.5);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateClimbHardLimit(RenderParamsP *self) {
         self->ClimbHardLimit = self->handle->GetBool("ClimbHardLimit", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateClimbAdmitBatch(RenderParamsP *self) {
         self->ClimbAdmitBatch = self->handle->GetInt("ClimbAdmitBatch", 64);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelLandBudgetMS(RenderParamsP *self) {
         self->LevelLandBudgetMS = self->handle->GetInt("LevelLandBudgetMS", 50);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMeshSkipLanded(RenderParamsP *self) {
         self->MeshSkipLanded = self->handle->GetBool("MeshSkipLanded", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateVisualFillOnPool(RenderParamsP *self) {
         self->VisualFillOnPool = self->handle->GetBool("VisualFillOnPool", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateVisualFillMinFaces(RenderParamsP *self) {
         self->VisualFillMinFaces = self->handle->GetInt("VisualFillMinFaces", 2000);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWorkerVertexCache(RenderParamsP *self) {
         self->WorkerVertexCache = self->handle->GetInt("WorkerVertexCache", 1);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCaptureBudgetMS(RenderParamsP *self) {
         self->CaptureBudgetMS = self->handle->GetInt("CaptureBudgetMS", 50);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelSlowBuildMS(RenderParamsP *self) {
         self->LevelSlowBuildMS = self->handle->GetInt("LevelSlowBuildMS", 200);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDescentOrderBatch(RenderParamsP *self) {
         self->DescentOrderBatch = self->handle->GetInt("DescentOrderBatch", 64);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDowngradeLedger(RenderParamsP *self) {
         self->DowngradeLedger = self->handle->GetBool("DowngradeLedger", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelCount(RenderParamsP *self) {
         self->LevelCount = self->handle->GetInt("LevelCount", 8);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelScale(RenderParamsP *self) {
         self->LevelScale = self->handle->GetFloat("LevelScale", 2.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelBudgetDeadband(RenderParamsP *self) {
         self->LevelBudgetDeadband = self->handle->GetFloat("LevelBudgetDeadband", 0.03);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePerViewShownEvictWatermark(RenderParamsP *self) {
         self->PerViewShownEvictWatermark = self->handle->GetFloat("PerViewShownEvictWatermark", 0.9);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLevelScaleBoxError(RenderParamsP *self) {
         self->LevelScaleBoxError = self->handle->GetFloat("LevelScaleBoxError", 0.25);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateSimplifyExhausted(RenderParamsP *self) {
         self->SimplifyExhausted = self->handle->GetBool("SimplifyExhausted", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateSimplifyMergeParts(RenderParamsP *self) {
         self->SimplifyMergeParts = self->handle->GetBool("SimplifyMergeParts", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateSimplifyMinReduction(RenderParamsP *self) {
         self->SimplifyMinReduction = self->handle->GetFloat("SimplifyMinReduction", 20.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateShapeVertices(RenderParamsP *self) {
         self->ShapeVertices = self->handle->GetBool("ShapeVertices", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePressureDropEdges(RenderParamsP *self) {
         self->PressureDropEdges = self->handle->GetBool("PressureDropEdges", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateElementGateStagger(RenderParamsP *self) {
         self->ElementGateStagger = self->handle->GetInt("ElementGateStagger", 15);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateTinyElementCutoff(RenderParamsP *self) {
         self->TinyElementCutoff = self->handle->GetInt("TinyElementCutoff", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLoadDropElements(RenderParamsP *self) {
         self->LoadDropElements = self->handle->GetBool("LoadDropElements", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateElementTakeInSets(RenderParamsP *self) {
         self->ElementTakeInSets = self->handle->GetInt("ElementTakeInSets", 1000);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateElementTakeInKB(RenderParamsP *self) {
         self->ElementTakeInKB = self->handle->GetInt("ElementTakeInKB", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateEffectResolution(RenderParamsP *self) {
         self->EffectResolution = self->handle->GetFloat("EffectResolution", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateTemporalAccum(RenderParamsP *self) {
         self->TemporalAccum = self->handle->GetBool("TemporalAccum", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateTemporalAccumSamples(RenderParamsP *self) {
         self->TemporalAccumSamples = self->handle->GetInt("TemporalAccumSamples", 32);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusion(RenderParamsP *self) {
         self->Occlusion = self->handle->GetBool("Occlusion", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionVisibleTtl(RenderParamsP *self) {
         self->OcclusionVisibleTtl = self->handle->GetInt("OcclusionVisibleTtl", 6);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionBudget(RenderParamsP *self) {
         self->OcclusionBudget = self->handle->GetInt("OcclusionBudget", 128);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionMinSubtree(RenderParamsP *self) {
         self->OcclusionMinSubtree = self->handle->GetInt("OcclusionMinSubtree", 8);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionMaxHidden(RenderParamsP *self) {
         self->OcclusionMaxHidden = self->handle->GetInt("OcclusionMaxHidden", 120);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionDepthPad(RenderParamsP *self) {
         self->OcclusionDepthPad = self->handle->GetInt("OcclusionDepthPad", 16);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionConfirm(RenderParamsP *self) {
         self->OcclusionConfirm = self->handle->GetInt("OcclusionConfirm", 2);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionSoftware(RenderParamsP *self) {
         self->OcclusionSoftware = self->handle->GetBool("OcclusionSoftware", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionOccluderTris(RenderParamsP *self) {
         self->OcclusionOccluderTris = self->handle->GetInt("OcclusionOccluderTris", 250000);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionMinOccluder(RenderParamsP *self) {
         self->OcclusionMinOccluder = self->handle->GetInt("OcclusionMinOccluder", 24);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionThreads(RenderParamsP *self) {
         self->OcclusionThreads = self->handle->GetInt("OcclusionThreads", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionSimd(RenderParamsP *self) {
         self->OcclusionSimd = self->handle->GetBool("OcclusionSimd", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionResolution(RenderParamsP *self) {
         self->OcclusionResolution = self->handle->GetInt("OcclusionResolution", 1);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionPerInstance(RenderParamsP *self) {
         self->OcclusionPerInstance = self->handle->GetBool("OcclusionPerInstance", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionDemoteStreak(RenderParamsP *self) {
         self->OcclusionDemoteStreak = self->handle->GetInt("OcclusionDemoteStreak", 8);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionCoarse(RenderParamsP *self) {
         self->OcclusionCoarse = self->handle->GetBool("OcclusionCoarse", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionCoarseLevel(RenderParamsP *self) {
         self->OcclusionCoarseLevel = self->handle->GetInt("OcclusionCoarseLevel", 2);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionCoarseMinTris(RenderParamsP *self) {
         self->OcclusionCoarseMinTris = self->handle->GetInt("OcclusionCoarseMinTris", 512);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionCoarseBuilds(RenderParamsP *self) {
         self->OcclusionCoarseBuilds = self->handle->GetInt("OcclusionCoarseBuilds", 8);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionCoarseBias(RenderParamsP *self) {
         self->OcclusionCoarseBias = self->handle->GetInt("OcclusionCoarseBias", 100);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionCoarseMemory(RenderParamsP *self) {
         self->OcclusionCoarseMemory = self->handle->GetInt("OcclusionCoarseMemory", 64);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOcclusionBenefitProbe(RenderParamsP *self) {
         self->OcclusionBenefitProbe = self->handle->GetBool("OcclusionBenefitProbe", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAO(RenderParamsP *self) {
         self->AO = self->handle->GetBool("AO", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateShadow(RenderParamsP *self) {
         self->Shadow = self->handle->GetBool("Shadow", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAOMethod(RenderParamsP *self) {
         self->AOMethod = self->handle->GetInt("AOMethod", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAOSlices(RenderParamsP *self) {
         self->AOSlices = self->handle->GetInt("AOSlices", 9);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAOSteps(RenderParamsP *self) {
         self->AOSteps = self->handle->GetInt("AOSteps", 3);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAORadius(RenderParamsP *self) {
         self->AORadius = self->handle->GetFloat("AORadius", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAOIntensity(RenderParamsP *self) {
         self->AOIntensity = self->handle->GetFloat("AOIntensity", 0.6);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAOResolution(RenderParamsP *self) {
         self->AOResolution = self->handle->GetFloat("AOResolution", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCavity(RenderParamsP *self) {
         self->Cavity = self->handle->GetBool("Cavity", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCavityRadius(RenderParamsP *self) {
         self->CavityRadius = self->handle->GetFloat("CavityRadius", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCavityValley(RenderParamsP *self) {
         self->CavityValley = self->handle->GetFloat("CavityValley", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCavityRidge(RenderParamsP *self) {
         self->CavityRidge = self->handle->GetFloat("CavityRidge", 0.5);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMatcap(RenderParamsP *self) {
         self->Matcap = self->handle->GetBool("Matcap", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMatcapPreset(RenderParamsP *self) {
         self->MatcapPreset = self->handle->GetInt("MatcapPreset", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMatcapFixed(RenderParamsP *self) {
         self->MatcapFixed = self->handle->GetBool("MatcapFixed", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMatcapCurvature(RenderParamsP *self) {
         self->MatcapCurvature = self->handle->GetInt("MatcapCurvature", 1);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMatcapCurvatureRange(RenderParamsP *self) {
         self->MatcapCurvatureRange = self->handle->GetFloat("MatcapCurvatureRange", 0.1);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMatcapDraftAngle(RenderParamsP *self) {
         self->MatcapDraftAngle = self->handle->GetFloat("MatcapDraftAngle", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMatcapStripes(RenderParamsP *self) {
         self->MatcapStripes = self->handle->GetInt("MatcapStripes", 6);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMatcapTint(RenderParamsP *self) {
         self->MatcapTint = self->handle->GetFloat("MatcapTint", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePBR(RenderParamsP *self) {
         self->PBR = self->handle->GetBool("PBR", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePBRMetallic(RenderParamsP *self) {
         self->PBRMetallic = self->handle->GetFloat("PBRMetallic", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePBRRoughness(RenderParamsP *self) {
         self->PBRRoughness = self->handle->GetFloat("PBRRoughness", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePBRFromSpecular(RenderParamsP *self) {
         self->PBRFromSpecular = self->handle->GetBool("PBRFromSpecular", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateShininessMapping(RenderParamsP *self) {
         self->ShininessMapping = self->handle->GetInt("ShininessMapping", 1);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePBREnvPreset(RenderParamsP *self) {
         self->PBREnvPreset = self->handle->GetInt("PBREnvPreset", 1);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePBREnvIntensity(RenderParamsP *self) {
         self->PBREnvIntensity = self->handle->GetFloat("PBREnvIntensity", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updatePBREnvImage(RenderParamsP *self) {
-        self->PBREnvImage = self->handle->GetASCII("PBREnvImage", "");
+        auto v = self->handle->GetASCII("PBREnvImage", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->PBREnvImage = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePBREnvEmbed(RenderParamsP *self) {
         self->PBREnvEmbed = self->handle->GetBool("PBREnvEmbed", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePBREnvBackground(RenderParamsP *self) {
         self->PBREnvBackground = self->handle->GetBool("PBREnvBackground", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePBREnvBlur(RenderParamsP *self) {
         self->PBREnvBlur = self->handle->GetFloat("PBREnvBlur", 0.25);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateBumpScale(RenderParamsP *self) {
         self->BumpScale = self->handle->GetFloat("BumpScale", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateParallax(RenderParamsP *self) {
         self->Parallax = self->handle->GetBool("Parallax", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateVolumetric(RenderParamsP *self) {
         self->Volumetric = self->handle->GetBool("Volumetric", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateVolumetricIntensity(RenderParamsP *self) {
         self->VolumetricIntensity = self->handle->GetFloat("VolumetricIntensity", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateVolumetricDensity(RenderParamsP *self) {
         self->VolumetricDensity = self->handle->GetFloat("VolumetricDensity", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCaustics(RenderParamsP *self) {
         self->Caustics = self->handle->GetBool("Caustics", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCausticsIntensity(RenderParamsP *self) {
         self->CausticsIntensity = self->handle->GetFloat("CausticsIntensity", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCausticsScale(RenderParamsP *self) {
         self->CausticsScale = self->handle->GetFloat("CausticsScale", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCausticsSpeed(RenderParamsP *self) {
         self->CausticsSpeed = self->handle->GetFloat("CausticsSpeed", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterSurface(RenderParamsP *self) {
         self->WaterSurface = self->handle->GetBool("WaterSurface", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterWaveStrength(RenderParamsP *self) {
         self->WaterWaveStrength = self->handle->GetFloat("WaterWaveStrength", 0.3);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterWaveScale(RenderParamsP *self) {
         self->WaterWaveScale = self->handle->GetFloat("WaterWaveScale", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterWaveSpeed(RenderParamsP *self) {
         self->WaterWaveSpeed = self->handle->GetFloat("WaterWaveSpeed", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterAbsorption(RenderParamsP *self) {
         self->WaterAbsorption = self->handle->GetFloat("WaterAbsorption", 0.2);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterInscatter(RenderParamsP *self) {
         self->WaterInscatter = self->handle->GetFloat("WaterInscatter", 0.5);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterRefraction(RenderParamsP *self) {
         self->WaterRefraction = self->handle->GetBool("WaterRefraction", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterReflection(RenderParamsP *self) {
         self->WaterReflection = self->handle->GetBool("WaterReflection", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterPlanarReflection(RenderParamsP *self) {
         self->WaterPlanarReflection = self->handle->GetBool("WaterPlanarReflection", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterShadow(RenderParamsP *self) {
         self->WaterShadow = self->handle->GetBool("WaterShadow", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterRippleType(RenderParamsP *self) {
         self->WaterRippleType = self->handle->GetInt("WaterRippleType", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterRippleDensity(RenderParamsP *self) {
         self->WaterRippleDensity = self->handle->GetFloat("WaterRippleDensity", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterImpactStrength(RenderParamsP *self) {
         self->WaterImpactStrength = self->handle->GetFloat("WaterImpactStrength", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterImpactLife(RenderParamsP *self) {
         self->WaterImpactLife = self->handle->GetFloat("WaterImpactLife", 1.1);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWaterShadowWobble(RenderParamsP *self) {
         self->WaterShadowWobble = self->handle->GetFloat("WaterShadowWobble", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateBloom(RenderParamsP *self) {
         self->Bloom = self->handle->GetBool("Bloom", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateBloomThreshold(RenderParamsP *self) {
         self->BloomThreshold = self->handle->GetFloat("BloomThreshold", 0.9);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateBloomIntensity(RenderParamsP *self) {
         self->BloomIntensity = self->handle->GetFloat("BloomIntensity", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateBloomRadius(RenderParamsP *self) {
         self->BloomRadius = self->handle->GetFloat("BloomRadius", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLight(RenderParamsP *self) {
         self->Light = self->handle->GetBool("Light", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightIntensity(RenderParamsP *self) {
         self->LightIntensity = self->handle->GetFloat("LightIntensity", 0.8);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightDirectionX(RenderParamsP *self) {
         self->LightDirectionX = self->handle->GetFloat("LightDirectionX", -1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightDirectionY(RenderParamsP *self) {
         self->LightDirectionY = self->handle->GetFloat("LightDirectionY", -1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightDirectionZ(RenderParamsP *self) {
         self->LightDirectionZ = self->handle->GetFloat("LightDirectionZ", -1.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightColor(RenderParamsP *self) {
         self->LightColor = self->handle->GetUnsigned("LightColor", 0xF0FDFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightSpot(RenderParamsP *self) {
         self->LightSpot = self->handle->GetBool("LightSpot", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightPositionX(RenderParamsP *self) {
         self->LightPositionX = self->handle->GetFloat("LightPositionX", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightPositionY(RenderParamsP *self) {
         self->LightPositionY = self->handle->GetFloat("LightPositionY", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightPositionZ(RenderParamsP *self) {
         self->LightPositionZ = self->handle->GetFloat("LightPositionZ", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightCutOffAngle(RenderParamsP *self) {
         self->LightCutOffAngle = self->handle->GetFloat("LightCutOffAngle", 45.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLightDropOffRate(RenderParamsP *self) {
         self->LightDropOffRate = self->handle->GetFloat("LightDropOffRate", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateSunDisc(RenderParamsP *self) {
         self->SunDisc = self->handle->GetBool("SunDisc", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateSunDiscSize(RenderParamsP *self) {
         self->SunDiscSize = self->handle->GetFloat("SunDiscSize", 1.5);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateGroundReflection(RenderParamsP *self) {
         self->GroundReflection = self->handle->GetBool("GroundReflection", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateGroundReflectionIntensity(RenderParamsP *self) {
         self->GroundReflectionIntensity = self->handle->GetFloat("GroundReflectionIntensity", 0.4);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateCyclesDevice(RenderParamsP *self) {
-        self->CyclesDevice = self->handle->GetASCII("CyclesDevice", "CPU");
+        auto v = self->handle->GetASCII("CyclesDevice", "CPU");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->CyclesDevice = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCyclesSamples(RenderParamsP *self) {
         self->CyclesSamples = self->handle->GetInt("CyclesSamples", 256);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCyclesTimeLimit(RenderParamsP *self) {
         self->CyclesTimeLimit = self->handle->GetFloat("CyclesTimeLimit", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCyclesDenoise(RenderParamsP *self) {
         self->CyclesDenoise = self->handle->GetBool("CyclesDenoise", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCyclesPixelSize(RenderParamsP *self) {
         self->CyclesPixelSize = self->handle->GetInt("CyclesPixelSize", 1);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCyclesMaxStreams(RenderParamsP *self) {
         self->CyclesMaxStreams = self->handle->GetInt("CyclesMaxStreams", 4);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugViewMode(RenderParamsP *self) {
         self->DebugViewMode = self->handle->GetInt("DebugViewMode", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugFreezeFrame(RenderParamsP *self) {
         self->DebugFreezeFrame = self->handle->GetBool("DebugFreezeFrame", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugLabel(RenderParamsP *self) {
         self->DebugLabel = self->handle->GetBool("DebugLabel", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugTiming(RenderParamsP *self) {
         self->DebugTiming = self->handle->GetBool("DebugTiming", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugDelta(RenderParamsP *self) {
         self->DebugDelta = self->handle->GetBool("DebugDelta", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugCoverage(RenderParamsP *self) {
         self->DebugCoverage = self->handle->GetBool("DebugCoverage", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugProxyCut(RenderParamsP *self) {
         self->DebugProxyCut = self->handle->GetBool("DebugProxyCut", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugOcclusion(RenderParamsP *self) {
         self->DebugOcclusion = self->handle->GetBool("DebugOcclusion", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugProxyGen(RenderParamsP *self) {
         self->DebugProxyGen = self->handle->GetBool("DebugProxyGen", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugCullAudit(RenderParamsP *self) {
         self->DebugCullAudit = self->handle->GetBool("DebugCullAudit", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDebugCullBounds(RenderParamsP *self) {
         self->DebugCullBounds = self->handle->GetBool("DebugCullBounds", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateSync(RenderParamsP *self) {
         self->Sync = self->handle->GetInt("Sync", 2);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:336)
+// Auto generated code (Tools/params_utils.py:371)
 RenderParamsP *instance() {
     static RenderParamsP *inst = new RenderParamsP;
     return inst;
@@ -1248,7 +1258,7 @@ RenderParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:352)
+// Auto generated code (Tools/params_utils.py:387)
 static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "Type", "Type", App::ParamInfo::String, "Default")
         .setTitle("Renderer type")
@@ -2206,14 +2216,14 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "A new document always starts from these settings.")
         .setProxy("ComboBox")
         .setItems({{"None", "No change to opened document", nullptr}, {"Apply to active view", "Auto apply changed setting to the current active view", nullptr}, {"Apply to active document", "Auto apply changed setting to all views of the current active document", nullptr}, {"Apply to all open documents", "Auto apply changed setting to all opened documents", nullptr}}, false, true),
-});
+}, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:368)
+// Auto generated code (Tools/params_utils.py:409)
 ParameterGrp::handle RenderParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docType() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "What draws a 3D view. 'Default': the render engine, on this\n"
@@ -2223,29 +2233,33 @@ const char *RenderParams::docType() {
 "says; under 'Legacy' that setting is what counts.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & RenderParams::getType() {
-    return instance()->Type;
+// Auto generated code (Tools/params_utils.py:446)
+std::string RenderParams::getType() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->Type;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & RenderParams::defaultType() {
     const static std::string def = "Default";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setType(const std::string &v) {
     instance()->handle->SetASCII("Type",v);
-    instance()->Type = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->Type = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeType() {
     instance()->handle->RemoveASCII("Type");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOutputTransform() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Colour management of the engine. 'sRGB' decodes authored colours to\n"
@@ -2255,29 +2269,29 @@ const char *RenderParams::docOutputTransform() {
 "written before this setting existed use it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOutputTransform() {
-    return instance()->OutputTransform;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOutputTransform() {
+    return instance()->OutputTransform.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOutputTransform() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOutputTransform(const long &v) {
     instance()->handle->SetInt("OutputTransform",v);
     instance()->OutputTransform = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOutputTransform() {
     instance()->handle->RemoveInt("OutputTransform");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docExposure() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Brightness multiplier applied to the finished image before it is\n"
@@ -2286,29 +2300,29 @@ const char *RenderParams::docExposure() {
 "transform is on.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getExposure() {
-    return instance()->Exposure;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getExposure() {
+    return instance()->Exposure.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultExposure() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setExposure(const double &v) {
     instance()->handle->SetFloat("Exposure",v);
     instance()->Exposure = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeExposure() {
     instance()->handle->RemoveFloat("Exposure");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMaxViewIds() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many view ids the render backend may hand out, which limits how\n"
@@ -2317,29 +2331,29 @@ const char *RenderParams::docMaxViewIds() {
 "maximum. Read when the backend starts: a change needs a restart.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getMaxViewIds() {
-    return instance()->MaxViewIds;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getMaxViewIds() {
+    return instance()->MaxViewIds.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultMaxViewIds() {
     const static long def = 1024;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMaxViewIds(const long &v) {
     instance()->handle->SetInt("MaxViewIds",v);
     instance()->MaxViewIds = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMaxViewIds() {
     instance()->handle->RemoveInt("MaxViewIds");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docReadbackFrameMode() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How a frame reaches the screen on Direct3D, Vulkan and Metal. 'Wait'\n"
@@ -2348,29 +2362,29 @@ const char *RenderParams::docReadbackFrameMode() {
 "while the view redraws by itself. Not used with OpenGL.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getReadbackFrameMode() {
-    return instance()->ReadbackFrameMode;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getReadbackFrameMode() {
+    return instance()->ReadbackFrameMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultReadbackFrameMode() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setReadbackFrameMode(const long &v) {
     instance()->handle->SetInt("ReadbackFrameMode",v);
     instance()->ReadbackFrameMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeReadbackFrameMode() {
     instance()->handle->RemoveInt("ReadbackFrameMode");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docBackgroundReleaseDelay() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Milliseconds a 3D view may stay in the background before it gives its\n"
@@ -2378,29 +2392,29 @@ const char *RenderParams::docBackgroundReleaseDelay() {
 "one frame to rebuild them, with the same picture. 0 never releases.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getBackgroundReleaseDelay() {
-    return instance()->BackgroundReleaseDelay;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getBackgroundReleaseDelay() {
+    return instance()->BackgroundReleaseDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultBackgroundReleaseDelay() {
     const static long def = 1000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setBackgroundReleaseDelay(const long &v) {
     instance()->handle->SetInt("BackgroundReleaseDelay",v);
     instance()->BackgroundReleaseDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeBackgroundReleaseDelay() {
     instance()->handle->RemoveInt("BackgroundReleaseDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCoarseTessellation() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Ladder level a shape is first tessellated at: 0 is the coarsest, each\n"
@@ -2410,29 +2424,29 @@ const char *RenderParams::docCoarseTessellation() {
 "a shape is tessellated again.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getCoarseTessellation() {
-    return instance()->CoarseTessellation;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getCoarseTessellation() {
+    return instance()->CoarseTessellation.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultCoarseTessellation() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCoarseTessellation(const long &v) {
     instance()->handle->SetInt("CoarseTessellation",v);
     instance()->CoarseTessellation = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCoarseTessellation() {
     instance()->handle->RemoveInt("CoarseTessellation");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCoarseDeferFaces() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "During a progressive import on the bgfx renderer, a shape with\n"
@@ -2443,29 +2457,29 @@ const char *RenderParams::docCoarseDeferFaces() {
 "disables the stand-in so every shape tessellates inline.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getCoarseDeferFaces() {
-    return instance()->CoarseDeferFaces;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getCoarseDeferFaces() {
+    return instance()->CoarseDeferFaces.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultCoarseDeferFaces() {
     const static long def = 1000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCoarseDeferFaces(const long &v) {
     instance()->handle->SetInt("CoarseDeferFaces",v);
     instance()->CoarseDeferFaces = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCoarseDeferFaces() {
     instance()->handle->RemoveInt("CoarseDeferFaces");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCoarseDeferAtLeisure() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "A shape drawn as a bounding box (CoarseDeferFaces) gets its mesh in the\n"
@@ -2474,29 +2488,29 @@ const char *RenderParams::docCoarseDeferAtLeisure() {
 "to it. Takes effect when a shape is tessellated again.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getCoarseDeferAtLeisure() {
-    return instance()->CoarseDeferAtLeisure;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getCoarseDeferAtLeisure() {
+    return instance()->CoarseDeferAtLeisure.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultCoarseDeferAtLeisure() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCoarseDeferAtLeisure(const bool &v) {
     instance()->handle->SetBool("CoarseDeferAtLeisure",v);
     instance()->CoarseDeferAtLeisure = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCoarseDeferAtLeisure() {
     instance()->handle->RemoveBool("CoarseDeferAtLeisure");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPreMeshOnLoad() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Tessellate the shapes of a document being opened on worker threads,\n"
@@ -2506,29 +2520,29 @@ const char *RenderParams::docPreMeshOnLoad() {
 "left to the normal path.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getPreMeshOnLoad() {
-    return instance()->PreMeshOnLoad;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getPreMeshOnLoad() {
+    return instance()->PreMeshOnLoad.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultPreMeshOnLoad() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPreMeshOnLoad(const bool &v) {
     instance()->handle->SetBool("PreMeshOnLoad",v);
     instance()->PreMeshOnLoad = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePreMeshOnLoad() {
     instance()->handle->RemoveBool("PreMeshOnLoad");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMeshSkipRedundant() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Check whether a shape is already tessellated the way a rebuild wants\n"
@@ -2537,29 +2551,29 @@ const char *RenderParams::docMeshSkipRedundant() {
 "Off makes the call every time.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getMeshSkipRedundant() {
-    return instance()->MeshSkipRedundant;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getMeshSkipRedundant() {
+    return instance()->MeshSkipRedundant.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultMeshSkipRedundant() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMeshSkipRedundant(const bool &v) {
     instance()->handle->SetBool("MeshSkipRedundant",v);
     instance()->MeshSkipRedundant = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMeshSkipRedundant() {
     instance()->handle->RemoveBool("MeshSkipRedundant");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMeshSkipFinerResident() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "With redundant tessellation skipped, also count a mesh finer than the\n"
@@ -2568,29 +2582,29 @@ const char *RenderParams::docMeshSkipFinerResident() {
 "have back, which is why it is off by default.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getMeshSkipFinerResident() {
-    return instance()->MeshSkipFinerResident;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getMeshSkipFinerResident() {
+    return instance()->MeshSkipFinerResident.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultMeshSkipFinerResident() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMeshSkipFinerResident(const bool &v) {
     instance()->handle->SetBool("MeshSkipFinerResident",v);
     instance()->MeshSkipFinerResident = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMeshSkipFinerResident() {
     instance()->handle->RemoveBool("MeshSkipFinerResident");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMeshSkipInvariant() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Skip a tessellation call on a shape whose mesh cannot depend on the\n"
@@ -2599,29 +2613,29 @@ const char *RenderParams::docMeshSkipInvariant() {
 "would only rebuild what is there.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getMeshSkipInvariant() {
-    return instance()->MeshSkipInvariant;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getMeshSkipInvariant() {
+    return instance()->MeshSkipInvariant.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultMeshSkipInvariant() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMeshSkipInvariant(const bool &v) {
     instance()->handle->SetBool("MeshSkipInvariant",v);
     instance()->MeshSkipInvariant = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMeshSkipInvariant() {
     instance()->handle->RemoveBool("MeshSkipInvariant");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docProgressiveLoad() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Build the display of a document after it has opened instead of during\n"
@@ -2629,29 +2643,29 @@ const char *RenderParams::docProgressiveLoad() {
 "with the view painting in between.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getProgressiveLoad() {
-    return instance()->ProgressiveLoad;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getProgressiveLoad() {
+    return instance()->ProgressiveLoad.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultProgressiveLoad() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setProgressiveLoad(const bool &v) {
     instance()->handle->SetBool("ProgressiveLoad",v);
     instance()->ProgressiveLoad = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeProgressiveLoad() {
     instance()->handle->RemoveBool("ProgressiveLoad");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docProgressiveLoadBudgetMS() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "With ProgressiveLoad: milliseconds one slice of building the display\n"
@@ -2659,29 +2673,29 @@ const char *RenderParams::docProgressiveLoadBudgetMS() {
 "keeps the window more responsive.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getProgressiveLoadBudgetMS() {
-    return instance()->ProgressiveLoadBudgetMS;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getProgressiveLoadBudgetMS() {
+    return instance()->ProgressiveLoadBudgetMS.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultProgressiveLoadBudgetMS() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setProgressiveLoadBudgetMS(const long &v) {
     instance()->handle->SetInt("ProgressiveLoadBudgetMS",v);
     instance()->ProgressiveLoadBudgetMS = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeProgressiveLoadBudgetMS() {
     instance()->handle->RemoveInt("ProgressiveLoadBudgetMS");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelThreads() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many mesh level builds (the scene server's on-demand\n"
@@ -2692,29 +2706,29 @@ const char *RenderParams::docLevelThreads() {
 "Read when the server spawns its first level worker.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getLevelThreads() {
-    return instance()->LevelThreads;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getLevelThreads() {
+    return instance()->LevelThreads.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultLevelThreads() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelThreads(const long &v) {
     instance()->handle->SetInt("LevelThreads",v);
     instance()->LevelThreads = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelThreads() {
     instance()->handle->RemoveInt("LevelThreads");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelMemoryFloorMB() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Free system memory, in megabytes, below which no exact\n"
@@ -2723,29 +2737,29 @@ const char *RenderParams::docLevelMemoryFloorMB() {
 "sixteenth of physical memory if that is more).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getLevelMemoryFloorMB() {
-    return instance()->LevelMemoryFloorMB;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getLevelMemoryFloorMB() {
+    return instance()->LevelMemoryFloorMB.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultLevelMemoryFloorMB() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelMemoryFloorMB(const long &v) {
     instance()->handle->SetInt("LevelMemoryFloorMB",v);
     instance()->LevelMemoryFloorMB = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelMemoryFloorMB() {
     instance()->handle->RemoveInt("LevelMemoryFloorMB");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelDebug() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic. Logs what each mesh level plan decides: the GPU budget and\n"
@@ -2754,29 +2768,29 @@ const char *RenderParams::docLevelDebug() {
 "variable turns it on too. Read at the first plan.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getLevelDebug() {
-    return instance()->LevelDebug;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getLevelDebug() {
+    return instance()->LevelDebug.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultLevelDebug() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelDebug(const bool &v) {
     instance()->handle->SetBool("LevelDebug",v);
     instance()->LevelDebug = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelDebug() {
     instance()->handle->RemoveBool("LevelDebug");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelCeilingSimulateMB() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Testing aid. Pretend the system has less free memory than this many\n"
@@ -2784,29 +2798,29 @@ const char *RenderParams::docLevelCeilingSimulateMB() {
 "on a machine with memory to spare. 0 turns it off.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getLevelCeilingSimulateMB() {
-    return instance()->LevelCeilingSimulateMB;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getLevelCeilingSimulateMB() {
+    return instance()->LevelCeilingSimulateMB.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultLevelCeilingSimulateMB() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelCeilingSimulateMB(const long &v) {
     instance()->handle->SetInt("LevelCeilingSimulateMB",v);
     instance()->LevelCeilingSimulateMB = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelCeilingSimulateMB() {
     instance()->handle->RemoveInt("LevelCeilingSimulateMB");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docGpuMemoryBudgetMB() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "GPU memory, in megabytes, the displayed geometry may use. Over it,\n"
@@ -2816,29 +2830,29 @@ const char *RenderParams::docGpuMemoryBudgetMB() {
 "then no budget applies).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getGpuMemoryBudgetMB() {
-    return instance()->GpuMemoryBudgetMB;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getGpuMemoryBudgetMB() {
+    return instance()->GpuMemoryBudgetMB.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultGpuMemoryBudgetMB() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setGpuMemoryBudgetMB(const long &v) {
     instance()->handle->SetInt("GpuMemoryBudgetMB",v);
     instance()->GpuMemoryBudgetMB = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeGpuMemoryBudgetMB() {
     instance()->handle->RemoveInt("GpuMemoryBudgetMB");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelTolerance() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Error in pixels on screen a coarse mesh may show before the exact one\n"
@@ -2847,29 +2861,29 @@ const char *RenderParams::docLevelTolerance() {
 "the scene coarse.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLevelTolerance() {
-    return instance()->LevelTolerance;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLevelTolerance() {
+    return instance()->LevelTolerance.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLevelTolerance() {
     const static double def = 2.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelTolerance(const double &v) {
     instance()->handle->SetFloat("LevelTolerance",v);
     instance()->LevelTolerance = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelTolerance() {
     instance()->handle->RemoveFloat("LevelTolerance");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelPressureRelease() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "After the scene has been coarsened to fit the GPU budget: the fraction\n"
@@ -2878,29 +2892,29 @@ const char *RenderParams::docLevelPressureRelease() {
 "Smaller returns quality faster. 0 or less returns it in one step.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLevelPressureRelease() {
-    return instance()->LevelPressureRelease;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLevelPressureRelease() {
+    return instance()->LevelPressureRelease.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLevelPressureRelease() {
     const static double def = 0.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelPressureRelease(const double &v) {
     instance()->handle->SetFloat("LevelPressureRelease",v);
     instance()->LevelPressureRelease = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelPressureRelease() {
     instance()->handle->RemoveFloat("LevelPressureRelease");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docClimbHardLimit() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Treat the GPU memory budget as a hard ceiling for refinement: at or\n"
@@ -2909,29 +2923,29 @@ const char *RenderParams::docClimbHardLimit() {
 "(ClimbAdmitBatch). Off refines without this check.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getClimbHardLimit() {
-    return instance()->ClimbHardLimit;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getClimbHardLimit() {
+    return instance()->ClimbHardLimit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultClimbHardLimit() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setClimbHardLimit(const bool &v) {
     instance()->handle->SetBool("ClimbHardLimit",v);
     instance()->ClimbHardLimit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeClimbHardLimit() {
     instance()->handle->RemoveBool("ClimbHardLimit");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docClimbAdmitBatch() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many refines one plan may admit while the hard climb\n"
@@ -2943,29 +2957,29 @@ const char *RenderParams::docClimbAdmitBatch() {
 "starves across plans.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getClimbAdmitBatch() {
-    return instance()->ClimbAdmitBatch;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getClimbAdmitBatch() {
+    return instance()->ClimbAdmitBatch.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultClimbAdmitBatch() {
     const static long def = 64;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setClimbAdmitBatch(const long &v) {
     instance()->handle->SetInt("ClimbAdmitBatch",v);
     instance()->ClimbAdmitBatch = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeClimbAdmitBatch() {
     instance()->handle->RemoveInt("ClimbAdmitBatch");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelLandBudgetMS() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Milliseconds one turn of the event loop may spend installing finished\n"
@@ -2973,29 +2987,29 @@ const char *RenderParams::docLevelLandBudgetMS() {
 "keeps the window more responsive, larger finishes sooner.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getLevelLandBudgetMS() {
-    return instance()->LevelLandBudgetMS;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getLevelLandBudgetMS() {
+    return instance()->LevelLandBudgetMS.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultLevelLandBudgetMS() {
     const static long def = 50;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelLandBudgetMS(const long &v) {
     instance()->handle->SetInt("LevelLandBudgetMS",v);
     instance()->LevelLandBudgetMS = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelLandBudgetMS() {
     instance()->handle->RemoveInt("LevelLandBudgetMS");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMeshSkipLanded() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Skip the tessellation call in the rebuild that follows a mesh level\n"
@@ -3003,29 +3017,29 @@ const char *RenderParams::docMeshSkipLanded() {
 "call could only confirm it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getMeshSkipLanded() {
-    return instance()->MeshSkipLanded;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getMeshSkipLanded() {
+    return instance()->MeshSkipLanded.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultMeshSkipLanded() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMeshSkipLanded(const bool &v) {
     instance()->handle->SetBool("MeshSkipLanded",v);
     instance()->MeshSkipLanded = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMeshSkipLanded() {
     instance()->handle->RemoveBool("MeshSkipLanded");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docVisualFillOnPool() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Fill the display arrays of a large object on a worker thread instead\n"
@@ -3034,29 +3048,29 @@ const char *RenderParams::docVisualFillOnPool() {
 "least VisualFillMinFaces faces.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getVisualFillOnPool() {
-    return instance()->VisualFillOnPool;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getVisualFillOnPool() {
+    return instance()->VisualFillOnPool.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultVisualFillOnPool() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setVisualFillOnPool(const bool &v) {
     instance()->handle->SetBool("VisualFillOnPool",v);
     instance()->VisualFillOnPool = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeVisualFillOnPool() {
     instance()->handle->RemoveBool("VisualFillOnPool");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docVisualFillMinFaces() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many faces a landing rebuild must have before its\n"
@@ -3068,29 +3082,29 @@ const char *RenderParams::docVisualFillMinFaces() {
 "queue hop and a second landing each.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getVisualFillMinFaces() {
-    return instance()->VisualFillMinFaces;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getVisualFillMinFaces() {
+    return instance()->VisualFillMinFaces.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultVisualFillMinFaces() {
     const static long def = 2000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setVisualFillMinFaces(const long &v) {
     instance()->handle->SetInt("VisualFillMinFaces",v);
     instance()->VisualFillMinFaces = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeVisualFillMinFaces() {
     instance()->handle->RemoveInt("VisualFillMinFaces");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWorkerVertexCache() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Use the vertex arrays a worker thread already computed for a rebuilt\n"
@@ -3099,29 +3113,29 @@ const char *RenderParams::docWorkerVertexCache() {
 "one colour only.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getWorkerVertexCache() {
-    return instance()->WorkerVertexCache;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getWorkerVertexCache() {
+    return instance()->WorkerVertexCache.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultWorkerVertexCache() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWorkerVertexCache(const long &v) {
     instance()->handle->SetInt("WorkerVertexCache",v);
     instance()->WorkerVertexCache = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWorkerVertexCache() {
     instance()->handle->RemoveInt("WorkerVertexCache");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCaptureBudgetMS() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Milliseconds one scene update may spend capturing changed shapes\n"
@@ -3130,29 +3144,29 @@ const char *RenderParams::docCaptureBudgetMS() {
 "a frame or two. 0 captures everything in one frame.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getCaptureBudgetMS() {
-    return instance()->CaptureBudgetMS;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getCaptureBudgetMS() {
+    return instance()->CaptureBudgetMS.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultCaptureBudgetMS() {
     const static long def = 50;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCaptureBudgetMS(const long &v) {
     instance()->handle->SetInt("CaptureBudgetMS",v);
     instance()->CaptureBudgetMS = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCaptureBudgetMS() {
     instance()->handle->RemoveInt("CaptureBudgetMS");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelSlowBuildMS() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic, with LevelDebug: a display rebuild, or a single event,\n"
@@ -3160,29 +3174,29 @@ const char *RenderParams::docLevelSlowBuildMS() {
 "time went. 0 turns it off.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getLevelSlowBuildMS() {
-    return instance()->LevelSlowBuildMS;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getLevelSlowBuildMS() {
+    return instance()->LevelSlowBuildMS.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultLevelSlowBuildMS() {
     const static long def = 200;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelSlowBuildMS(const long &v) {
     instance()->handle->SetInt("LevelSlowBuildMS",v);
     instance()->LevelSlowBuildMS = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelSlowBuildMS() {
     instance()->handle->RemoveInt("LevelSlowBuildMS");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDescentOrderBatch() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many downgrades one plan may order at a time. The rest are found\n"
@@ -3190,29 +3204,29 @@ const char *RenderParams::docDescentOrderBatch() {
 "limit.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getDescentOrderBatch() {
-    return instance()->DescentOrderBatch;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getDescentOrderBatch() {
+    return instance()->DescentOrderBatch.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultDescentOrderBatch() {
     const static long def = 64;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDescentOrderBatch(const long &v) {
     instance()->handle->SetInt("DescentOrderBatch",v);
     instance()->DescentOrderBatch = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDescentOrderBatch() {
     instance()->handle->RemoveInt("DescentOrderBatch");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDowngradeLedger() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Count the GPU memory that downgrades already ordered will free as\n"
@@ -3221,58 +3235,58 @@ const char *RenderParams::docDowngradeLedger() {
 "Off is the older behaviour, kept for comparison.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDowngradeLedger() {
-    return instance()->DowngradeLedger;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDowngradeLedger() {
+    return instance()->DowngradeLedger.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDowngradeLedger() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDowngradeLedger(const bool &v) {
     instance()->handle->SetBool("DowngradeLedger",v);
     instance()->DowngradeLedger = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDowngradeLedger() {
     instance()->handle->RemoveBool("DowngradeLedger");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelCount() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Number of levels of the mesh ladder. Level 0 is the coarsest and each\n"
 "further level halves the error, so raising this adds finer levels.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getLevelCount() {
-    return instance()->LevelCount;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getLevelCount() {
+    return instance()->LevelCount.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultLevelCount() {
     const static long def = 8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelCount(const long &v) {
     instance()->handle->SetInt("LevelCount",v);
     instance()->LevelCount = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelCount() {
     instance()->handle->RemoveInt("LevelCount");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelScale() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Factor by which an object is tessellated coarser again when GPU\n"
@@ -3281,29 +3295,29 @@ const char *RenderParams::docLevelScale() {
 "turns this off.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLevelScale() {
-    return instance()->LevelScale;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLevelScale() {
+    return instance()->LevelScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLevelScale() {
     const static double def = 2.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelScale(const double &v) {
     instance()->handle->SetFloat("LevelScale",v);
     instance()->LevelScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelScale() {
     instance()->handle->RemoveFloat("LevelScale");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelBudgetDeadband() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Band above the GPU memory budget, as a fraction of it, inside which no\n"
@@ -3311,29 +3325,29 @@ const char *RenderParams::docLevelBudgetDeadband() {
 "going back and forth across it. 0 removes the band.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLevelBudgetDeadband() {
-    return instance()->LevelBudgetDeadband;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLevelBudgetDeadband() {
+    return instance()->LevelBudgetDeadband.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLevelBudgetDeadband() {
     const static double def = 0.03;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelBudgetDeadband(const double &v) {
     instance()->handle->SetFloat("LevelBudgetDeadband",v);
     instance()->LevelBudgetDeadband = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelBudgetDeadband() {
     instance()->handle->RemoveFloat("LevelBudgetDeadband");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPerViewShownEvictWatermark() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "GPU memory use, as a fraction of the budget, above which objects that\n"
@@ -3342,29 +3356,29 @@ const char *RenderParams::docPerViewShownEvictWatermark() {
 "waits for the budget itself.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getPerViewShownEvictWatermark() {
-    return instance()->PerViewShownEvictWatermark;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getPerViewShownEvictWatermark() {
+    return instance()->PerViewShownEvictWatermark.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultPerViewShownEvictWatermark() {
     const static double def = 0.9;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPerViewShownEvictWatermark(const double &v) {
     instance()->handle->SetFloat("PerViewShownEvictWatermark",v);
     instance()->PerViewShownEvictWatermark = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePerViewShownEvictWatermark() {
     instance()->handle->RemoveFloat("PerViewShownEvictWatermark");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLevelScaleBoxError() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Error, relative to its diagonal, at which an object is no longer\n"
@@ -3372,29 +3386,29 @@ const char *RenderParams::docLevelScaleBoxError() {
 "box.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLevelScaleBoxError() {
-    return instance()->LevelScaleBoxError;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLevelScaleBoxError() {
+    return instance()->LevelScaleBoxError.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLevelScaleBoxError() {
     const static double def = 0.25;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLevelScaleBoxError(const double &v) {
     instance()->handle->SetFloat("LevelScaleBoxError",v);
     instance()->LevelScaleBoxError = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLevelScaleBoxError() {
     instance()->handle->RemoveFloat("LevelScaleBoxError");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docSimplifyExhausted() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "When tessellating an object coarser no longer removes triangles,\n"
@@ -3403,29 +3417,29 @@ const char *RenderParams::docSimplifyExhausted() {
 "caps through a decimated object can be rough.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getSimplifyExhausted() {
-    return instance()->SimplifyExhausted;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getSimplifyExhausted() {
+    return instance()->SimplifyExhausted.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultSimplifyExhausted() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setSimplifyExhausted(const bool &v) {
     instance()->handle->SetBool("SimplifyExhausted",v);
     instance()->SimplifyExhausted = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeSimplifyExhausted() {
     instance()->handle->RemoveBool("SimplifyExhausted");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docSimplifyMergeParts() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Let decimation merge vertices across face boundaries. Removes far\n"
@@ -3433,29 +3447,29 @@ const char *RenderParams::docSimplifyMergeParts() {
 "Per-face colour and selection keep working either way.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getSimplifyMergeParts() {
-    return instance()->SimplifyMergeParts;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getSimplifyMergeParts() {
+    return instance()->SimplifyMergeParts.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultSimplifyMergeParts() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setSimplifyMergeParts(const bool &v) {
     instance()->handle->SetBool("SimplifyMergeParts",v);
     instance()->SimplifyMergeParts = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeSimplifyMergeParts() {
     instance()->handle->RemoveBool("SimplifyMergeParts");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docSimplifyMinReduction() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Percentage of an object's triangles a decimation has to remove for the\n"
@@ -3463,29 +3477,29 @@ const char *RenderParams::docSimplifyMinReduction() {
 "goes on to its bounding box.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getSimplifyMinReduction() {
-    return instance()->SimplifyMinReduction;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getSimplifyMinReduction() {
+    return instance()->SimplifyMinReduction.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultSimplifyMinReduction() {
     const static double def = 20.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setSimplifyMinReduction(const double &v) {
     instance()->handle->SetFloat("SimplifyMinReduction",v);
     instance()->SimplifyMinReduction = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeSimplifyMinReduction() {
     instance()->handle->RemoveFloat("SimplifyMinReduction");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docShapeVertices() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Draw the vertex points at the ends of a shape's edges. They are the\n"
@@ -3495,29 +3509,29 @@ const char *RenderParams::docShapeVertices() {
 "unaffected.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getShapeVertices() {
-    return instance()->ShapeVertices;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getShapeVertices() {
+    return instance()->ShapeVertices.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultShapeVertices() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setShapeVertices(const bool &v) {
     instance()->handle->SetBool("ShapeVertices",v);
     instance()->ShapeVertices = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeShapeVertices() {
     instance()->handle->RemoveBool("ShapeVertices");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPressureDropEdges() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Allow the edges that bound faces to stop being drawn when GPU memory\n"
@@ -3527,58 +3541,58 @@ const char *RenderParams::docPressureDropEdges() {
 "unaffected.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getPressureDropEdges() {
-    return instance()->PressureDropEdges;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getPressureDropEdges() {
+    return instance()->PressureDropEdges.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultPressureDropEdges() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPressureDropEdges(const bool &v) {
     instance()->handle->SetBool("PressureDropEdges",v);
     instance()->PressureDropEdges = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePressureDropEdges() {
     instance()->handle->RemoveBool("PressureDropEdges");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docElementGateStagger() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Frames to wait between the steps that drop vertices and then edges\n"
 "when GPU memory is short, and between the steps that bring them back.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getElementGateStagger() {
-    return instance()->ElementGateStagger;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getElementGateStagger() {
+    return instance()->ElementGateStagger.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultElementGateStagger() {
     const static long def = 15;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setElementGateStagger(const long &v) {
     instance()->handle->SetInt("ElementGateStagger",v);
     instance()->ElementGateStagger = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeElementGateStagger() {
     instance()->handle->RemoveInt("ElementGateStagger");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docTinyElementCutoff() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Measuring tool, 0 = off. Stops drawing every line and point set of\n"
@@ -3586,29 +3600,29 @@ const char *RenderParams::docTinyElementCutoff() {
 "costs. Real edges disappear while it is on; not a display setting.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getTinyElementCutoff() {
-    return instance()->TinyElementCutoff;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getTinyElementCutoff() {
+    return instance()->TinyElementCutoff.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultTinyElementCutoff() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setTinyElementCutoff(const long &v) {
     instance()->handle->SetInt("TinyElementCutoff",v);
     instance()->TinyElementCutoff = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeTinyElementCutoff() {
     instance()->handle->RemoveInt("TinyElementCutoff");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLoadDropElements() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Stop drawing face edges and edge vertices while a document is still\n"
@@ -3617,29 +3631,29 @@ const char *RenderParams::docLoadDropElements() {
 "coarse-first tessellation (CoarseTessellation 0 or above).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getLoadDropElements() {
-    return instance()->LoadDropElements;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getLoadDropElements() {
+    return instance()->LoadDropElements.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultLoadDropElements() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLoadDropElements(const bool &v) {
     instance()->handle->SetBool("LoadDropElements",v);
     instance()->LoadDropElements = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLoadDropElements() {
     instance()->handle->RemoveBool("LoadDropElements");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docElementTakeInSets() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many edge and point sets not on the GPU yet one frame may take in;\n"
@@ -3649,29 +3663,29 @@ const char *RenderParams::docElementTakeInSets() {
 "or a highlight.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getElementTakeInSets() {
-    return instance()->ElementTakeInSets;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getElementTakeInSets() {
+    return instance()->ElementTakeInSets.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultElementTakeInSets() {
     const static long def = 1000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setElementTakeInSets(const long &v) {
     instance()->handle->SetInt("ElementTakeInSets",v);
     instance()->ElementTakeInSets = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeElementTakeInSets() {
     instance()->handle->RemoveInt("ElementTakeInSets");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docElementTakeInKB() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "The same bound in kilobytes of GPU buffers (ElementTakeInSets):\n"
@@ -3682,29 +3696,29 @@ const char *RenderParams::docElementTakeInKB() {
 "model of few and very large edge sets, which was not measured.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getElementTakeInKB() {
-    return instance()->ElementTakeInKB;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getElementTakeInKB() {
+    return instance()->ElementTakeInKB.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultElementTakeInKB() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setElementTakeInKB(const long &v) {
     instance()->handle->SetInt("ElementTakeInKB",v);
     instance()->ElementTakeInKB = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeElementTakeInKB() {
     instance()->handle->RemoveInt("ElementTakeInKB");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docEffectResolution() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Resolution of the costly screen-space passes (ground reflection,\n"
@@ -3713,29 +3727,29 @@ const char *RenderParams::docEffectResolution() {
 "resolution.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getEffectResolution() {
-    return instance()->EffectResolution;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getEffectResolution() {
+    return instance()->EffectResolution.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultEffectResolution() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setEffectResolution(const double &v) {
     instance()->handle->SetFloat("EffectResolution",v);
     instance()->EffectResolution = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeEffectResolution() {
     instance()->handle->RemoveFloat("EffectResolution");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docTemporalAccum() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Keep refining the image while the camera holds still: each further\n"
@@ -3745,29 +3759,29 @@ const char *RenderParams::docTemporalAccum() {
 "while idle, until TemporalAccumSamples frames have been added.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getTemporalAccum() {
-    return instance()->TemporalAccum;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getTemporalAccum() {
+    return instance()->TemporalAccum.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultTemporalAccum() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setTemporalAccum(const bool &v) {
     instance()->handle->SetBool("TemporalAccum",v);
     instance()->TemporalAccum = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeTemporalAccum() {
     instance()->handle->RemoveBool("TemporalAccum");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docTemporalAccumSamples() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many frames idle accumulation adds up before the view goes quiet,\n"
@@ -3775,29 +3789,29 @@ const char *RenderParams::docTemporalAccumSamples() {
 "cleaner still image and takes longer.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getTemporalAccumSamples() {
-    return instance()->TemporalAccumSamples;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getTemporalAccumSamples() {
+    return instance()->TemporalAccumSamples.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultTemporalAccumSamples() {
     const static long def = 32;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setTemporalAccumSamples(const long &v) {
     instance()->handle->SetInt("TemporalAccumSamples",v);
     instance()->TemporalAccumSamples = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeTemporalAccumSamples() {
     instance()->handle->RemoveInt("TemporalAccumSamples");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusion() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Skip drawing objects that are completely hidden behind others. The\n"
@@ -3806,29 +3820,29 @@ const char *RenderParams::docOcclusion() {
 "is mostly outline. Shadows and reflections of hidden objects are kept.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getOcclusion() {
-    return instance()->Occlusion;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getOcclusion() {
+    return instance()->Occlusion.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultOcclusion() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusion(const bool &v) {
     instance()->handle->SetBool("Occlusion",v);
     instance()->Occlusion = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusion() {
     instance()->handle->RemoveBool("Occlusion");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionVisibleTtl() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many frames a node found visible is believed before it is\n"
@@ -3839,29 +3853,29 @@ const char *RenderParams::docOcclusionVisibleTtl() {
 "little, so it cannot affect the image.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionVisibleTtl() {
-    return instance()->OcclusionVisibleTtl;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionVisibleTtl() {
+    return instance()->OcclusionVisibleTtl.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionVisibleTtl() {
     const static long def = 6;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionVisibleTtl(const long &v) {
     instance()->handle->SetInt("OcclusionVisibleTtl",v);
     instance()->OcclusionVisibleTtl = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionVisibleTtl() {
     instance()->handle->RemoveInt("OcclusionVisibleTtl");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionBudget() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many occlusion tests one frame may issue. The GPU offers\n"
@@ -3873,29 +3887,29 @@ const char *RenderParams::docOcclusionBudget() {
 "rest are offered again next frame.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionBudget() {
-    return instance()->OcclusionBudget;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionBudget() {
+    return instance()->OcclusionBudget.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionBudget() {
     const static long def = 128;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionBudget(const long &v) {
     instance()->handle->SetInt("OcclusionBudget",v);
     instance()->OcclusionBudget = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionBudget() {
     instance()->handle->RemoveInt("OcclusionBudget");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionMinSubtree() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Do not test an index node standing for fewer drawn instances\n"
@@ -3903,29 +3917,29 @@ const char *RenderParams::docOcclusionMinSubtree() {
 "save one draw loses whether it answers hidden or visible.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionMinSubtree() {
-    return instance()->OcclusionMinSubtree;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionMinSubtree() {
+    return instance()->OcclusionMinSubtree.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionMinSubtree() {
     const static long def = 8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionMinSubtree(const long &v) {
     instance()->handle->SetInt("OcclusionMinSubtree",v);
     instance()->OcclusionMinSubtree = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionMinSubtree() {
     instance()->handle->RemoveInt("OcclusionMinSubtree");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionMaxHidden() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "With GPU occlusion queries: frames a hidden object may go without a\n"
@@ -3933,29 +3947,29 @@ const char *RenderParams::docOcclusionMaxHidden() {
 "stop arriving.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionMaxHidden() {
-    return instance()->OcclusionMaxHidden;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionMaxHidden() {
+    return instance()->OcclusionMaxHidden.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionMaxHidden() {
     const static long def = 120;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionMaxHidden(const long &v) {
     instance()->handle->SetInt("OcclusionMaxHidden",v);
     instance()->OcclusionMaxHidden = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionMaxHidden() {
     instance()->handle->RemoveInt("OcclusionMaxHidden");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionDepthPad() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "With GPU occlusion queries: how far a test box is moved towards the\n"
@@ -3964,29 +3978,29 @@ const char *RenderParams::docOcclusionDepthPad() {
 "hides less; err high.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionDepthPad() {
-    return instance()->OcclusionDepthPad;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionDepthPad() {
+    return instance()->OcclusionDepthPad.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionDepthPad() {
     const static long def = 16;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionDepthPad(const long &v) {
     instance()->handle->SetInt("OcclusionDepthPad",v);
     instance()->OcclusionDepthPad = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionDepthPad() {
     instance()->handle->RemoveInt("OcclusionDepthPad");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionConfirm() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "With GPU occlusion queries: how many answers of 'hidden' in a row an\n"
@@ -3994,29 +4008,29 @@ const char *RenderParams::docOcclusionConfirm() {
 "remove it. Not used when occlusion runs on the CPU, the default.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionConfirm() {
-    return instance()->OcclusionConfirm;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionConfirm() {
+    return instance()->OcclusionConfirm.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionConfirm() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionConfirm(const long &v) {
     instance()->handle->SetInt("OcclusionConfirm",v);
     instance()->OcclusionConfirm = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionConfirm() {
     instance()->handle->RemoveInt("OcclusionConfirm");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionSoftware() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Decide what is hidden with a depth buffer drawn on the CPU instead of\n"
@@ -4025,29 +4039,29 @@ const char *RenderParams::docOcclusionSoftware() {
 "flicker. Costs some CPU time per frame.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getOcclusionSoftware() {
-    return instance()->OcclusionSoftware;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getOcclusionSoftware() {
+    return instance()->OcclusionSoftware.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultOcclusionSoftware() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionSoftware(const bool &v) {
     instance()->handle->SetBool("OcclusionSoftware",v);
     instance()->OcclusionSoftware = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionSoftware() {
     instance()->handle->RemoveBool("OcclusionSoftware");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionOccluderTris() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many triangles the CPU occlusion buffer may rasterize in one\n"
@@ -4059,29 +4073,29 @@ const char *RenderParams::docOcclusionOccluderTris() {
 "simply hides nothing.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionOccluderTris() {
-    return instance()->OcclusionOccluderTris;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionOccluderTris() {
+    return instance()->OcclusionOccluderTris.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionOccluderTris() {
     const static long def = 250000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionOccluderTris(const long &v) {
     instance()->handle->SetInt("OcclusionOccluderTris",v);
     instance()->OcclusionOccluderTris = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionOccluderTris() {
     instance()->handle->RemoveInt("OcclusionOccluderTris");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionMinOccluder() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How large a draw must appear on screen, in pixels across its\n"
@@ -4090,58 +4104,58 @@ const char *RenderParams::docOcclusionMinOccluder() {
 "spend budget that a larger one could use.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionMinOccluder() {
-    return instance()->OcclusionMinOccluder;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionMinOccluder() {
+    return instance()->OcclusionMinOccluder.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionMinOccluder() {
     const static long def = 24;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionMinOccluder(const long &v) {
     instance()->handle->SetInt("OcclusionMinOccluder",v);
     instance()->OcclusionMinOccluder = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionMinOccluder() {
     instance()->handle->RemoveInt("OcclusionMinOccluder");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionThreads() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Worker threads the CPU occlusion buffer may draw its occluders on.\n"
 "0 chooses automatically.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionThreads() {
-    return instance()->OcclusionThreads;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionThreads() {
+    return instance()->OcclusionThreads.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionThreads() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionThreads(const long &v) {
     instance()->handle->SetInt("OcclusionThreads",v);
     instance()->OcclusionThreads = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionThreads() {
     instance()->handle->RemoveInt("OcclusionThreads");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionSimd() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "With CPU occlusion, discard triangles too small to cover a pixel four\n"
@@ -4149,29 +4163,29 @@ const char *RenderParams::docOcclusionSimd() {
 "hide anything visible. Turn off only to measure what it saves.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getOcclusionSimd() {
-    return instance()->OcclusionSimd;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getOcclusionSimd() {
+    return instance()->OcclusionSimd.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultOcclusionSimd() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionSimd(const bool &v) {
     instance()->handle->SetBool("OcclusionSimd",v);
     instance()->OcclusionSimd = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionSimd() {
     instance()->handle->RemoveBool("OcclusionSimd");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionResolution() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Resolution of the CPU occlusion buffer, as a divisor of the view size.\n"
@@ -4179,29 +4193,29 @@ const char *RenderParams::docOcclusionResolution() {
 "only to measure.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionResolution() {
-    return instance()->OcclusionResolution;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionResolution() {
+    return instance()->OcclusionResolution.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionResolution() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionResolution(const long &v) {
     instance()->handle->SetInt("OcclusionResolution",v);
     instance()->OcclusionResolution = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionResolution() {
     instance()->handle->RemoveInt("OcclusionResolution");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionPerInstance() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "With CPU occlusion, test each object on its own and not only the group\n"
@@ -4209,29 +4223,29 @@ const char *RenderParams::docOcclusionPerInstance() {
 "neighbours drawn. Hides more for little cost; on by default.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getOcclusionPerInstance() {
-    return instance()->OcclusionPerInstance;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getOcclusionPerInstance() {
+    return instance()->OcclusionPerInstance.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultOcclusionPerInstance() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionPerInstance(const bool &v) {
     instance()->handle->SetBool("OcclusionPerInstance",v);
     instance()->OcclusionPerInstance = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionPerInstance() {
     instance()->handle->RemoveBool("OcclusionPerInstance");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionDemoteStreak() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "With CPU occlusion: how many frames in a row an object must have been\n"
@@ -4240,29 +4254,29 @@ const char *RenderParams::docOcclusionDemoteStreak() {
 "0 never does this.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionDemoteStreak() {
-    return instance()->OcclusionDemoteStreak;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionDemoteStreak() {
+    return instance()->OcclusionDemoteStreak.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionDemoteStreak() {
     const static long def = 8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionDemoteStreak(const long &v) {
     instance()->handle->SetInt("OcclusionDemoteStreak",v);
     instance()->OcclusionDemoteStreak = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionDemoteStreak() {
     instance()->handle->RemoveInt("OcclusionDemoteStreak");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionCoarse() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "With CPU occlusion, draw the occluders from simplified hulls instead\n"
@@ -4271,29 +4285,29 @@ const char *RenderParams::docOcclusionCoarse() {
 "hide what is visible.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getOcclusionCoarse() {
-    return instance()->OcclusionCoarse;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getOcclusionCoarse() {
+    return instance()->OcclusionCoarse.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultOcclusionCoarse() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionCoarse(const bool &v) {
     instance()->handle->SetBool("OcclusionCoarse",v);
     instance()->OcclusionCoarse = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionCoarse() {
     instance()->handle->RemoveBool("OcclusionCoarse");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionCoarseLevel() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Which rung of the decimation ladder an occluder hull is built\n"
@@ -4303,29 +4317,29 @@ const char *RenderParams::docOcclusionCoarseLevel() {
 "from the surface; higher approaches the mesh itself.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionCoarseLevel() {
-    return instance()->OcclusionCoarseLevel;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionCoarseLevel() {
+    return instance()->OcclusionCoarseLevel.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionCoarseLevel() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionCoarseLevel(const long &v) {
     instance()->handle->SetInt("OcclusionCoarseLevel",v);
     instance()->OcclusionCoarseLevel = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionCoarseLevel() {
     instance()->handle->RemoveInt("OcclusionCoarseLevel");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionCoarseMinTris() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many triangles a draw must carry before it is worth a\n"
@@ -4334,29 +4348,29 @@ const char *RenderParams::docOcclusionCoarseMinTris() {
 "budget.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionCoarseMinTris() {
-    return instance()->OcclusionCoarseMinTris;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionCoarseMinTris() {
+    return instance()->OcclusionCoarseMinTris.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionCoarseMinTris() {
     const static long def = 512;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionCoarseMinTris(const long &v) {
     instance()->handle->SetInt("OcclusionCoarseMinTris",v);
     instance()->OcclusionCoarseMinTris = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionCoarseMinTris() {
     instance()->handle->RemoveInt("OcclusionCoarseMinTris");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionCoarseBuilds() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many occluder hulls may be built in one frame. Building is\n"
@@ -4365,29 +4379,29 @@ const char *RenderParams::docOcclusionCoarseBuilds() {
 "0 freezes the cache at what it already holds.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionCoarseBuilds() {
-    return instance()->OcclusionCoarseBuilds;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionCoarseBuilds() {
+    return instance()->OcclusionCoarseBuilds.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionCoarseBuilds() {
     const static long def = 8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionCoarseBuilds(const long &v) {
     instance()->handle->SetInt("OcclusionCoarseBuilds",v);
     instance()->OcclusionCoarseBuilds = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionCoarseBuilds() {
     instance()->handle->RemoveInt("OcclusionCoarseBuilds");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionCoarseBias() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "With coarse occluders: how far a hull is moved away from the camera,\n"
@@ -4395,29 +4409,29 @@ const char *RenderParams::docOcclusionCoarseBias() {
 "visible; less hides more and may hide visible parts.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionCoarseBias() {
-    return instance()->OcclusionCoarseBias;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionCoarseBias() {
+    return instance()->OcclusionCoarseBias.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionCoarseBias() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionCoarseBias(const long &v) {
     instance()->handle->SetInt("OcclusionCoarseBias",v);
     instance()->OcclusionCoarseBias = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionCoarseBias() {
     instance()->handle->RemoveInt("OcclusionCoarseBias");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionCoarseMemory() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "What the occluder hull cache may hold, in megabytes, before\n"
@@ -4426,29 +4440,29 @@ const char *RenderParams::docOcclusionCoarseMemory() {
 "correctness.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getOcclusionCoarseMemory() {
-    return instance()->OcclusionCoarseMemory;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getOcclusionCoarseMemory() {
+    return instance()->OcclusionCoarseMemory.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultOcclusionCoarseMemory() {
     const static long def = 64;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionCoarseMemory(const long &v) {
     instance()->handle->SetInt("OcclusionCoarseMemory",v);
     instance()->OcclusionCoarseMemory = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionCoarseMemory() {
     instance()->handle->RemoveInt("OcclusionCoarseMemory");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docOcclusionBenefitProbe() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic. Measures whether occlusion culling pays for itself on this\n"
@@ -4457,58 +4471,58 @@ const char *RenderParams::docOcclusionBenefitProbe() {
 "normal use.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getOcclusionBenefitProbe() {
-    return instance()->OcclusionBenefitProbe;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getOcclusionBenefitProbe() {
+    return instance()->OcclusionBenefitProbe.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultOcclusionBenefitProbe() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setOcclusionBenefitProbe(const bool &v) {
     instance()->handle->SetBool("OcclusionBenefitProbe",v);
     instance()->OcclusionBenefitProbe = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeOcclusionBenefitProbe() {
     instance()->handle->RemoveBool("OcclusionBenefitProbe");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docAO() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Enable screen space ambient occlusion of the experimental render\n"
 "engine (render cache mode 3 with a selected renderer type).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getAO() {
-    return instance()->AO;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getAO() {
+    return instance()->AO.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultAO() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setAO(const bool &v) {
     instance()->handle->SetBool("AO",v);
     instance()->AO = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeAO() {
     instance()->handle->RemoveBool("AO");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docShadow() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Render the shadow map cast by the Shadow display style's scene\n"
@@ -4519,29 +4533,29 @@ const char *RenderParams::docShadow() {
 "the Shadow display style provides a scene light.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getShadow() {
-    return instance()->Shadow;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getShadow() {
+    return instance()->Shadow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultShadow() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setShadow(const bool &v) {
     instance()->handle->SetBool("Shadow",v);
     instance()->Shadow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeShadow() {
     instance()->handle->RemoveBool("Shadow");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docAOMethod() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Ambient occlusion algorithm. 0 = classic hemisphere-kernel\n"
@@ -4552,29 +4566,29 @@ const char *RenderParams::docAOMethod() {
 "classic SSAO at large radii.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getAOMethod() {
-    return instance()->AOMethod;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getAOMethod() {
+    return instance()->AOMethod.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultAOMethod() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setAOMethod(const long &v) {
     instance()->handle->SetInt("AOMethod",v);
     instance()->AOMethod = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeAOMethod() {
     instance()->handle->RemoveInt("AOMethod");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docAOSlices() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "GTAO only: number of screen-space slice directions per pixel\n"
@@ -4583,29 +4597,29 @@ const char *RenderParams::docAOSlices() {
 "fully flatten. Cost scales linearly.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getAOSlices() {
-    return instance()->AOSlices;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getAOSlices() {
+    return instance()->AOSlices.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultAOSlices() {
     const static long def = 9;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setAOSlices(const long &v) {
     instance()->handle->SetInt("AOSlices",v);
     instance()->AOSlices = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeAOSlices() {
     instance()->handle->RemoveInt("AOSlices");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docAOSteps() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "GTAO only: horizon-march samples per slice side. More steps\n"
@@ -4613,115 +4627,115 @@ const char *RenderParams::docAOSteps() {
 "on grazing surfaces), at linear cost.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getAOSteps() {
-    return instance()->AOSteps;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getAOSteps() {
+    return instance()->AOSteps.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultAOSteps() {
     const static long def = 3;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setAOSteps(const long &v) {
     instance()->handle->SetInt("AOSteps",v);
     instance()->AOSteps = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeAOSteps() {
     instance()->handle->RemoveInt("AOSteps");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docAORadius() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Ambient occlusion sample radius in world units.\n"
 "Zero means automatic (a fraction of the scene size).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getAORadius() {
-    return instance()->AORadius;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getAORadius() {
+    return instance()->AORadius.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultAORadius() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setAORadius(const double &v) {
     instance()->handle->SetFloat("AORadius",v);
     instance()->AORadius = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeAORadius() {
     instance()->handle->RemoveFloat("AORadius");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docAOIntensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Ambient occlusion darkening strength.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getAOIntensity() {
-    return instance()->AOIntensity;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getAOIntensity() {
+    return instance()->AOIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultAOIntensity() {
     const static double def = 0.6;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setAOIntensity(const double &v) {
     instance()->handle->SetFloat("AOIntensity",v);
     instance()->AOIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeAOIntensity() {
     instance()->handle->RemoveFloat("AOIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docAOResolution() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Resolution of ambient occlusion relative to the view, 0.25 to 1,\n"
 "independent of EffectResolution. Lower is faster and less sharp.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getAOResolution() {
-    return instance()->AOResolution;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getAOResolution() {
+    return instance()->AOResolution.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultAOResolution() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setAOResolution(const double &v) {
     instance()->handle->SetFloat("AOResolution",v);
     instance()->AOResolution = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeAOResolution() {
     instance()->handle->RemoveFloat("AOResolution");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCavity() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Darken creases and ridges of the geometry in screen space, so the\n"
@@ -4730,29 +4744,29 @@ const char *RenderParams::docCavity() {
 "occlusion. Needs render cache mode 3 with a renderer selected.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getCavity() {
-    return instance()->Cavity;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getCavity() {
+    return instance()->Cavity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultCavity() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCavity(const bool &v) {
     instance()->handle->SetBool("Cavity",v);
     instance()->Cavity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCavity() {
     instance()->handle->RemoveBool("Cavity");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCavityRadius() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Distance in pixels over which cavity shading measures curvature. 1\n"
@@ -4760,58 +4774,58 @@ const char *RenderParams::docCavityRadius() {
 "broad curvature and widen the creases to a band of that width.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getCavityRadius() {
-    return instance()->CavityRadius;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getCavityRadius() {
+    return instance()->CavityRadius.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultCavityRadius() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCavityRadius(const double &v) {
     instance()->handle->SetFloat("CavityRadius",v);
     instance()->CavityRadius = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCavityRadius() {
     instance()->handle->RemoveFloat("CavityRadius");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCavityValley() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Cavity darkening strength in concave creases (inside corners,\n"
 "fillets, pockets). Zero disables the valley term.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getCavityValley() {
-    return instance()->CavityValley;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getCavityValley() {
+    return instance()->CavityValley.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultCavityValley() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCavityValley(const double &v) {
     instance()->handle->SetFloat("CavityValley",v);
     instance()->CavityValley = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCavityValley() {
     instance()->handle->RemoveFloat("CavityValley");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCavityRidge() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Cavity darkening strength on convex ridges (outside corners,\n"
@@ -4823,29 +4837,29 @@ const char *RenderParams::docCavityRidge() {
 "some workbench renderers use is not available here.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getCavityRidge() {
-    return instance()->CavityRidge;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getCavityRidge() {
+    return instance()->CavityRidge.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultCavityRidge() {
     const static double def = 0.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCavityRidge(const double &v) {
     instance()->handle->SetFloat("CavityRidge",v);
     instance()->CavityRidge = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCavityRidge() {
     instance()->handle->RemoveFloat("CavityRidge");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMatcap() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Shade surfaces by the direction they face the viewer, with a fixed\n"
@@ -4854,29 +4868,29 @@ const char *RenderParams::docMatcap() {
 "Needs render cache mode 3 with a renderer selected.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getMatcap() {
-    return instance()->Matcap;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getMatcap() {
+    return instance()->Matcap.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultMatcap() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMatcap(const bool &v) {
     instance()->handle->SetBool("Matcap",v);
     instance()->Matcap = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMatcap() {
     instance()->handle->RemoveBool("Matcap");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMatcapPreset() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Which matcap to shade with. Studio: a soft key light. Clay: matte,\n"
@@ -4887,29 +4901,29 @@ const char *RenderParams::docMatcapPreset() {
 "Curvature: blue negative, green flat, red positive.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getMatcapPreset() {
-    return instance()->MatcapPreset;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getMatcapPreset() {
+    return instance()->MatcapPreset.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultMatcapPreset() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMatcapPreset(const long &v) {
     instance()->handle->SetInt("MatcapPreset",v);
     instance()->MatcapPreset = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMatcapPreset() {
     instance()->handle->RemoveInt("MatcapPreset");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMatcapFixed() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Zebra matcap only: the room of stripes looked at along the view's\n"
@@ -4918,29 +4932,29 @@ const char *RenderParams::docMatcapFixed() {
 "turning the model.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getMatcapFixed() {
-    return instance()->MatcapFixed;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getMatcapFixed() {
+    return instance()->MatcapFixed.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultMatcapFixed() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMatcapFixed(const bool &v) {
     instance()->handle->SetBool("MatcapFixed",v);
     instance()->MatcapFixed = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMatcapFixed() {
     instance()->handle->RemoveBool("MatcapFixed");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMatcapCurvature() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Curvature matcap only: which curvature it colours. Gaussian: the\n"
@@ -4948,58 +4962,58 @@ const char *RenderParams::docMatcapCurvature() {
 "average. Least and Greatest: each of them.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getMatcapCurvature() {
-    return instance()->MatcapCurvature;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getMatcapCurvature() {
+    return instance()->MatcapCurvature.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultMatcapCurvature() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMatcapCurvature(const long &v) {
     instance()->handle->SetInt("MatcapCurvature",v);
     instance()->MatcapCurvature = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMatcapCurvature() {
     instance()->handle->RemoveInt("MatcapCurvature");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMatcapCurvatureRange() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Curvature matcap only: the curvature, in 1/mm, the colours saturate\n"
 "at -- red at it, blue at its negative. 0.1 is a radius of 10 mm.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getMatcapCurvatureRange() {
-    return instance()->MatcapCurvatureRange;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getMatcapCurvatureRange() {
+    return instance()->MatcapCurvatureRange.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultMatcapCurvatureRange() {
     const static double def = 0.1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMatcapCurvatureRange(const double &v) {
     instance()->handle->SetFloat("MatcapCurvatureRange",v);
     instance()->MatcapCurvatureRange = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMatcapCurvatureRange() {
     instance()->handle->RemoveFloat("MatcapCurvatureRange");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMatcapDraftAngle() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Draft matcap only: the least draft, in degrees. A face drafted more\n"
@@ -5007,29 +5021,29 @@ const char *RenderParams::docMatcapDraftAngle() {
 "is an undercut (red), and between the two it is too steep (yellow).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getMatcapDraftAngle() {
-    return instance()->MatcapDraftAngle;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getMatcapDraftAngle() {
+    return instance()->MatcapDraftAngle.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultMatcapDraftAngle() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMatcapDraftAngle(const double &v) {
     instance()->handle->SetFloat("MatcapDraftAngle",v);
     instance()->MatcapDraftAngle = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMatcapDraftAngle() {
     instance()->handle->RemoveFloat("MatcapDraftAngle");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMatcapStripes() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Zebra matcap only: how many dark/light stripe pairs the\n"
@@ -5040,29 +5054,29 @@ const char *RenderParams::docMatcapStripes() {
 "Deviation before reading a fine pattern.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getMatcapStripes() {
-    return instance()->MatcapStripes;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getMatcapStripes() {
+    return instance()->MatcapStripes.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultMatcapStripes() {
     const static long def = 6;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMatcapStripes(const long &v) {
     instance()->handle->SetInt("MatcapStripes",v);
     instance()->MatcapStripes = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMatcapStripes() {
     instance()->handle->RemoveInt("MatcapStripes");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docMatcapTint() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How much each object's own color tints the matcap, 0 to 1.\n"
@@ -5073,29 +5087,29 @@ const char *RenderParams::docMatcapTint() {
 "comparable across parts.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getMatcapTint() {
-    return instance()->MatcapTint;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getMatcapTint() {
+    return instance()->MatcapTint.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultMatcapTint() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setMatcapTint(const double &v) {
     instance()->handle->SetFloat("MatcapTint",v);
     instance()->MatcapTint = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeMatcapTint() {
     instance()->handle->RemoveFloat("MatcapTint");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPBR() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Enable physically based shading with image based lighting of\n"
@@ -5105,86 +5119,86 @@ const char *RenderParams::docPBR() {
 "built-in studio environment.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getPBR() {
-    return instance()->PBR;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getPBR() {
+    return instance()->PBR.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultPBR() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPBR(const bool &v) {
     instance()->handle->SetBool("PBR",v);
     instance()->PBR = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePBR() {
     instance()->handle->RemoveBool("PBR");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPBRMetallic() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Metalness of physically based shaded surfaces, 0 to 1.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getPBRMetallic() {
-    return instance()->PBRMetallic;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getPBRMetallic() {
+    return instance()->PBRMetallic.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultPBRMetallic() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPBRMetallic(const double &v) {
     instance()->handle->SetFloat("PBRMetallic",v);
     instance()->PBRMetallic = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePBRMetallic() {
     instance()->handle->RemoveFloat("PBRMetallic");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPBRRoughness() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Roughness of physically based shaded surfaces, 0 to 1.\n"
 "Zero means automatic (derived from each material's shininess).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getPBRRoughness() {
-    return instance()->PBRRoughness;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getPBRRoughness() {
+    return instance()->PBRRoughness.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultPBRRoughness() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPBRRoughness(const double &v) {
     instance()->handle->SetFloat("PBRRoughness",v);
     instance()->PBRRoughness = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePBRRoughness() {
     instance()->handle->RemoveFloat("PBRRoughness");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPBRFromSpecular() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Read the specular colour of a classic appearance as metalness when\n"
@@ -5193,29 +5207,29 @@ const char *RenderParams::docPBRFromSpecular() {
 "never changed.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getPBRFromSpecular() {
-    return instance()->PBRFromSpecular;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getPBRFromSpecular() {
+    return instance()->PBRFromSpecular.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultPBRFromSpecular() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPBRFromSpecular(const bool &v) {
     instance()->handle->SetBool("PBRFromSpecular",v);
     instance()->PBRFromSpecular = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePBRFromSpecular() {
     instance()->handle->RemoveBool("PBRFromSpecular");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docShininessMapping() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How the shininess of a classic appearance becomes a roughness when the\n"
@@ -5224,29 +5238,29 @@ const char *RenderParams::docShininessMapping() {
 "0 to 100%, matte to mirror. A stated roughness is never changed.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getShininessMapping() {
-    return instance()->ShininessMapping;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getShininessMapping() {
+    return instance()->ShininessMapping.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultShininessMapping() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setShininessMapping(const long &v) {
     instance()->handle->SetInt("ShininessMapping",v);
     instance()->ShininessMapping = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeShininessMapping() {
     instance()->handle->RemoveInt("ShininessMapping");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPBREnvPreset() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Built-in environment that lights the scene when no environment image\n"
@@ -5255,57 +5269,57 @@ const char *RenderParams::docPBREnvPreset() {
 "not in brightness, so one exposure suits them all.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getPBREnvPreset() {
-    return instance()->PBREnvPreset;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getPBREnvPreset() {
+    return instance()->PBREnvPreset.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultPBREnvPreset() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPBREnvPreset(const long &v) {
     instance()->handle->SetInt("PBREnvPreset",v);
     instance()->PBREnvPreset = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePBREnvPreset() {
     instance()->handle->RemoveInt("PBREnvPreset");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPBREnvIntensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Brightness of the image based lighting environment.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getPBREnvIntensity() {
-    return instance()->PBREnvIntensity;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getPBREnvIntensity() {
+    return instance()->PBREnvIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultPBREnvIntensity() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPBREnvIntensity(const double &v) {
     instance()->handle->SetFloat("PBREnvIntensity",v);
     instance()->PBREnvIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePBREnvIntensity() {
     instance()->handle->RemoveFloat("PBREnvIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPBREnvImage() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Image file used as the lighting environment instead of the built-in\n"
@@ -5315,29 +5329,33 @@ const char *RenderParams::docPBREnvImage() {
 "uses the Texture mapping dialog's image, then the built-in environment.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & RenderParams::getPBREnvImage() {
-    return instance()->PBREnvImage;
+// Auto generated code (Tools/params_utils.py:446)
+std::string RenderParams::getPBREnvImage() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->PBREnvImage;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & RenderParams::defaultPBREnvImage() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPBREnvImage(const std::string &v) {
     instance()->handle->SetASCII("PBREnvImage",v);
-    instance()->PBREnvImage = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->PBREnvImage = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePBREnvImage() {
     instance()->handle->RemoveASCII("PBREnvImage");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPBREnvEmbed() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Store a copy of the environment image in the document, so the lighting\n"
@@ -5345,29 +5363,29 @@ const char *RenderParams::docPBREnvEmbed() {
 "The copy takes precedence over the path.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getPBREnvEmbed() {
-    return instance()->PBREnvEmbed;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getPBREnvEmbed() {
+    return instance()->PBREnvEmbed.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultPBREnvEmbed() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPBREnvEmbed(const bool &v) {
     instance()->handle->SetBool("PBREnvEmbed",v);
     instance()->PBREnvEmbed = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePBREnvEmbed() {
     instance()->handle->RemoveBool("PBREnvEmbed");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPBREnvBackground() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Show the lighting environment as the view background while physically\n"
@@ -5375,29 +5393,29 @@ const char *RenderParams::docPBREnvBackground() {
 "shading models keep the background gradient.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getPBREnvBackground() {
-    return instance()->PBREnvBackground;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getPBREnvBackground() {
+    return instance()->PBREnvBackground.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultPBREnvBackground() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPBREnvBackground(const bool &v) {
     instance()->handle->SetBool("PBREnvBackground",v);
     instance()->PBREnvBackground = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePBREnvBackground() {
     instance()->handle->RemoveBool("PBREnvBackground");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docPBREnvBlur() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How far out of focus the environment is drawn as the background, 0 to\n"
@@ -5405,29 +5423,29 @@ const char *RenderParams::docPBREnvBlur() {
 "lighting and reflections always read the sharp environment.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getPBREnvBlur() {
-    return instance()->PBREnvBlur;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getPBREnvBlur() {
+    return instance()->PBREnvBlur.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultPBREnvBlur() {
     const static double def = 0.25;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setPBREnvBlur(const double &v) {
     instance()->handle->SetFloat("PBREnvBlur",v);
     instance()->PBREnvBlur = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removePBREnvBlur() {
     instance()->handle->RemoveFloat("PBREnvBlur");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docBumpScale() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Strength of bump/normal mapped surfaces (SoBumpMap) of the\n"
@@ -5435,29 +5453,29 @@ const char *RenderParams::docBumpScale() {
 "the height amplitude of grayscale bump maps.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getBumpScale() {
-    return instance()->BumpScale;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getBumpScale() {
+    return instance()->BumpScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultBumpScale() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setBumpScale(const double &v) {
     instance()->handle->SetFloat("BumpScale",v);
     instance()->BumpScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeBumpScale() {
     instance()->handle->RemoveFloat("BumpScale");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docParallax() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Parallax-occlusion map grayscale bump maps (SoBumpMap) of the\n"
@@ -5465,29 +5483,29 @@ const char *RenderParams::docParallax() {
 "angle for a strong relief impression.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getParallax() {
-    return instance()->Parallax;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getParallax() {
+    return instance()->Parallax.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultParallax() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setParallax(const bool &v) {
     instance()->handle->SetBool("Parallax",v);
     instance()->Parallax = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeParallax() {
     instance()->handle->RemoveBool("Parallax");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docVolumetric() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Enable volumetric lighting (light shafts) of the experimental\n"
@@ -5496,86 +5514,86 @@ const char *RenderParams::docVolumetric() {
 "the Shadow display style provides a scene light.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getVolumetric() {
-    return instance()->Volumetric;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getVolumetric() {
+    return instance()->Volumetric.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultVolumetric() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setVolumetric(const bool &v) {
     instance()->handle->SetBool("Volumetric",v);
     instance()->Volumetric = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeVolumetric() {
     instance()->handle->RemoveBool("Volumetric");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docVolumetricIntensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Brightness of the inscattered (light shaft) light.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getVolumetricIntensity() {
-    return instance()->VolumetricIntensity;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getVolumetricIntensity() {
+    return instance()->VolumetricIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultVolumetricIntensity() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setVolumetricIntensity(const double &v) {
     instance()->handle->SetFloat("VolumetricIntensity",v);
     instance()->VolumetricIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeVolumetricIntensity() {
     instance()->handle->RemoveFloat("VolumetricIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docVolumetricDensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Scattering medium density in inverse world units.\n"
 "Zero means automatic (a fraction of the scene size).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getVolumetricDensity() {
-    return instance()->VolumetricDensity;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getVolumetricDensity() {
+    return instance()->VolumetricDensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultVolumetricDensity() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setVolumetricDensity(const double &v) {
     instance()->handle->SetFloat("VolumetricDensity",v);
     instance()->VolumetricDensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeVolumetricDensity() {
     instance()->handle->RemoveFloat("VolumetricDensity");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCaustics() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Project an animated caustic light pattern onto surfaces\n"
@@ -5584,114 +5602,114 @@ const char *RenderParams::docCaustics() {
 "lighting and the Shadow display style are active.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getCaustics() {
-    return instance()->Caustics;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getCaustics() {
+    return instance()->Caustics.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultCaustics() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCaustics(const bool &v) {
     instance()->handle->SetBool("Caustics",v);
     instance()->Caustics = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCaustics() {
     instance()->handle->RemoveBool("Caustics");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCausticsIntensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Brightness of the projected caustic pattern.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getCausticsIntensity() {
-    return instance()->CausticsIntensity;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getCausticsIntensity() {
+    return instance()->CausticsIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultCausticsIntensity() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCausticsIntensity(const double &v) {
     instance()->handle->SetFloat("CausticsIntensity",v);
     instance()->CausticsIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCausticsIntensity() {
     instance()->handle->RemoveFloat("CausticsIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCausticsScale() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Caustic pattern cell frequency in inverse world units.\n"
 "Zero means automatic (a fraction of the water body size).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getCausticsScale() {
-    return instance()->CausticsScale;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getCausticsScale() {
+    return instance()->CausticsScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultCausticsScale() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCausticsScale(const double &v) {
     instance()->handle->SetFloat("CausticsScale",v);
     instance()->CausticsScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCausticsScale() {
     instance()->handle->RemoveFloat("CausticsScale");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCausticsSpeed() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Animation speed of the caustic pattern; zero freezes it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getCausticsSpeed() {
-    return instance()->CausticsSpeed;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getCausticsSpeed() {
+    return instance()->CausticsSpeed.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultCausticsSpeed() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCausticsSpeed(const double &v) {
     instance()->handle->SetFloat("CausticsSpeed",v);
     instance()->CausticsSpeed = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCausticsSpeed() {
     instance()->handle->RemoveFloat("CausticsSpeed");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterSurface() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Shade water bodies (objects with the Render_Water property)\n"
@@ -5700,116 +5718,116 @@ const char *RenderParams::docWaterSurface() {
 "sun glint from the Shadow display style light.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getWaterSurface() {
-    return instance()->WaterSurface;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getWaterSurface() {
+    return instance()->WaterSurface.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultWaterSurface() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterSurface(const bool &v) {
     instance()->handle->SetBool("WaterSurface",v);
     instance()->WaterSurface = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterSurface() {
     instance()->handle->RemoveBool("WaterSurface");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterWaveStrength() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Amplitude of the animated wave perturbation of the water\n"
 "surface normal; zero gives a flat mirror-like surface.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getWaterWaveStrength() {
-    return instance()->WaterWaveStrength;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getWaterWaveStrength() {
+    return instance()->WaterWaveStrength.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultWaterWaveStrength() {
     const static double def = 0.3;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterWaveStrength(const double &v) {
     instance()->handle->SetFloat("WaterWaveStrength",v);
     instance()->WaterWaveStrength = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterWaveStrength() {
     instance()->handle->RemoveFloat("WaterWaveStrength");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterWaveScale() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Wave frequency in inverse world units.\n"
 "Zero means automatic (a fraction of the water body size).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getWaterWaveScale() {
-    return instance()->WaterWaveScale;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getWaterWaveScale() {
+    return instance()->WaterWaveScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultWaterWaveScale() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterWaveScale(const double &v) {
     instance()->handle->SetFloat("WaterWaveScale",v);
     instance()->WaterWaveScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterWaveScale() {
     instance()->handle->RemoveFloat("WaterWaveScale");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterWaveSpeed() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Animation speed of the water surface waves; zero freezes\n"
 "them.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getWaterWaveSpeed() {
-    return instance()->WaterWaveSpeed;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getWaterWaveSpeed() {
+    return instance()->WaterWaveSpeed.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultWaterWaveSpeed() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterWaveSpeed(const double &v) {
     instance()->handle->SetFloat("WaterWaveSpeed",v);
     instance()->WaterWaveSpeed = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterWaveSpeed() {
     instance()->handle->RemoveFloat("WaterWaveSpeed");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterAbsorption() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Beer-Lambert absorption strength of the water surface\n"
@@ -5819,29 +5837,29 @@ const char *RenderParams::docWaterAbsorption() {
 "recedes with depth. Zero = crystal clear.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getWaterAbsorption() {
-    return instance()->WaterAbsorption;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getWaterAbsorption() {
+    return instance()->WaterAbsorption.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultWaterAbsorption() {
     const static double def = 0.2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterAbsorption(const double &v) {
     instance()->handle->SetFloat("WaterAbsorption",v);
     instance()->WaterAbsorption = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterAbsorption() {
     instance()->handle->RemoveFloat("WaterAbsorption");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterInscatter() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How much the water's own color is added back into the\n"
@@ -5849,29 +5867,29 @@ const char *RenderParams::docWaterInscatter() {
 "regions dark, one fills them with the water color.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getWaterInscatter() {
-    return instance()->WaterInscatter;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getWaterInscatter() {
+    return instance()->WaterInscatter.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultWaterInscatter() {
     const static double def = 0.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterInscatter(const double &v) {
     instance()->handle->SetFloat("WaterInscatter",v);
     instance()->WaterInscatter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterInscatter() {
     instance()->handle->RemoveFloat("WaterInscatter");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterRefraction() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Screen-space refraction of the scene behind the water\n"
@@ -5879,29 +5897,29 @@ const char *RenderParams::docWaterRefraction() {
 "of the see-through refracted scene.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getWaterRefraction() {
-    return instance()->WaterRefraction;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getWaterRefraction() {
+    return instance()->WaterRefraction.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultWaterRefraction() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterRefraction(const bool &v) {
     instance()->handle->SetBool("WaterRefraction",v);
     instance()->WaterRefraction = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterRefraction() {
     instance()->handle->RemoveBool("WaterRefraction");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterReflection() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Reflection on the water surface (Fresnel-blended). When off\n"
@@ -5909,29 +5927,29 @@ const char *RenderParams::docWaterReflection() {
 "reflection method.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getWaterReflection() {
-    return instance()->WaterReflection;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getWaterReflection() {
+    return instance()->WaterReflection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultWaterReflection() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterReflection(const bool &v) {
     instance()->handle->SetBool("WaterReflection",v);
     instance()->WaterReflection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterReflection() {
     instance()->handle->RemoveBool("WaterReflection");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterPlanarReflection() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Reflection method when WaterReflection is on: planar (a\n"
@@ -5942,29 +5960,29 @@ const char *RenderParams::docWaterPlanarReflection() {
 "fallback for both.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getWaterPlanarReflection() {
-    return instance()->WaterPlanarReflection;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getWaterPlanarReflection() {
+    return instance()->WaterPlanarReflection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultWaterPlanarReflection() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterPlanarReflection(const bool &v) {
     instance()->handle->SetBool("WaterPlanarReflection",v);
     instance()->WaterPlanarReflection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterPlanarReflection() {
     instance()->handle->RemoveBool("WaterPlanarReflection");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterShadow() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Receive the scene light's shadow on the water surface: a\n"
@@ -5975,29 +5993,29 @@ const char *RenderParams::docWaterShadow() {
 "regardless.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getWaterShadow() {
-    return instance()->WaterShadow;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getWaterShadow() {
+    return instance()->WaterShadow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultWaterShadow() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterShadow(const bool &v) {
     instance()->handle->SetBool("WaterShadow",v);
     instance()->WaterShadow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterShadow() {
     instance()->handle->RemoveBool("WaterShadow");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterRippleType() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Ripples the water surface has by itself: 0 wind waves, 1 rain rings,\n"
@@ -6005,29 +6023,29 @@ const char *RenderParams::docWaterRippleType() {
 "show in every case.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getWaterRippleType() {
-    return instance()->WaterRippleType;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getWaterRippleType() {
+    return instance()->WaterRippleType.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultWaterRippleType() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterRippleType(const long &v) {
     instance()->handle->SetInt("WaterRippleType",v);
     instance()->WaterRippleType = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterRippleType() {
     instance()->handle->RemoveInt("WaterRippleType");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterRippleDensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Drop density of the rain ripple type: how many drop cells\n"
@@ -6036,29 +6054,29 @@ const char *RenderParams::docWaterRippleDensity() {
 "ignores it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getWaterRippleDensity() {
-    return instance()->WaterRippleDensity;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getWaterRippleDensity() {
+    return instance()->WaterRippleDensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultWaterRippleDensity() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterRippleDensity(const double &v) {
     instance()->handle->SetFloat("WaterRippleDensity",v);
     instance()->WaterRippleDensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterRippleDensity() {
     instance()->handle->RemoveFloat("WaterRippleDensity");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterImpactStrength() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Height of the rings raised where particles actually strike\n"
@@ -6069,29 +6087,29 @@ const char *RenderParams::docWaterImpactStrength() {
 "whose step program reports its impacts.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getWaterImpactStrength() {
-    return instance()->WaterImpactStrength;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getWaterImpactStrength() {
+    return instance()->WaterImpactStrength.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultWaterImpactStrength() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterImpactStrength(const double &v) {
     instance()->handle->SetFloat("WaterImpactStrength",v);
     instance()->WaterImpactStrength = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterImpactStrength() {
     instance()->handle->RemoveFloat("WaterImpactStrength");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterImpactLife() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How long an impact ring lives, in seconds - which is also\n"
@@ -6100,29 +6118,29 @@ const char *RenderParams::docWaterImpactLife() {
 "wider-travelling rings out of the same hits.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getWaterImpactLife() {
-    return instance()->WaterImpactLife;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getWaterImpactLife() {
+    return instance()->WaterImpactLife.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultWaterImpactLife() {
     const static double def = 1.1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterImpactLife(const double &v) {
     instance()->handle->SetFloat("WaterImpactLife",v);
     instance()->WaterImpactLife = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterImpactLife() {
     instance()->handle->RemoveFloat("WaterImpactLife");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docWaterShadowWobble() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How much the shadow band on the water surface wobbles with\n"
@@ -6132,29 +6150,29 @@ const char *RenderParams::docWaterShadowWobble() {
 "physical wave height, larger values exaggerate the ripple.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getWaterShadowWobble() {
-    return instance()->WaterShadowWobble;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getWaterShadowWobble() {
+    return instance()->WaterShadowWobble.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultWaterShadowWobble() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setWaterShadowWobble(const double &v) {
     instance()->handle->SetFloat("WaterShadowWobble",v);
     instance()->WaterShadowWobble = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeWaterShadowWobble() {
     instance()->handle->RemoveFloat("WaterShadowWobble");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docBloom() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Bleed a blurred glow halo from bright pixels and from\n"
@@ -6162,29 +6180,29 @@ const char *RenderParams::docBloom() {
 "over their surroundings.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getBloom() {
-    return instance()->Bloom;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getBloom() {
+    return instance()->Bloom.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultBloom() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setBloom(const bool &v) {
     instance()->handle->SetBool("Bloom",v);
     instance()->Bloom = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeBloom() {
     instance()->handle->RemoveBool("Bloom");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docBloomThreshold() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Scene brightness above which a pixel feeds the glow halo\n"
@@ -6192,86 +6210,86 @@ const char *RenderParams::docBloomThreshold() {
 "it regardless, scaled by their intensity.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getBloomThreshold() {
-    return instance()->BloomThreshold;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getBloomThreshold() {
+    return instance()->BloomThreshold.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultBloomThreshold() {
     const static double def = 0.9;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setBloomThreshold(const double &v) {
     instance()->handle->SetFloat("BloomThreshold",v);
     instance()->BloomThreshold = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeBloomThreshold() {
     instance()->handle->RemoveFloat("BloomThreshold");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docBloomIntensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Brightness multiplier of the composited glow halo.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getBloomIntensity() {
-    return instance()->BloomIntensity;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getBloomIntensity() {
+    return instance()->BloomIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultBloomIntensity() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setBloomIntensity(const double &v) {
     instance()->handle->SetFloat("BloomIntensity",v);
     instance()->BloomIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeBloomIntensity() {
     instance()->handle->RemoveFloat("BloomIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docBloomRadius() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Radius scale of the glow halo. One is the default gaussian\n"
 "footprint; larger blooms wider.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getBloomRadius() {
-    return instance()->BloomRadius;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getBloomRadius() {
+    return instance()->BloomRadius.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultBloomRadius() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setBloomRadius(const double &v) {
     instance()->handle->SetFloat("BloomRadius",v);
     instance()->BloomRadius = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeBloomRadius() {
     instance()->handle->RemoveFloat("BloomRadius");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLight() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Let the render engine use a scene light of its own, described by the\n"
@@ -6280,57 +6298,57 @@ const char *RenderParams::docLight() {
 "adds. A light found in the scene still takes precedence.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getLight() {
-    return instance()->Light;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getLight() {
+    return instance()->Light.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultLight() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLight(const bool &v) {
     instance()->handle->SetBool("Light",v);
     instance()->Light = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLight() {
     instance()->handle->RemoveBool("Light");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightIntensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Brightness of the renderer's own scene light.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLightIntensity() {
-    return instance()->LightIntensity;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLightIntensity() {
+    return instance()->LightIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLightIntensity() {
     const static double def = 0.8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightIntensity(const double &v) {
     instance()->handle->SetFloat("LightIntensity",v);
     instance()->LightIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightIntensity() {
     instance()->handle->RemoveFloat("LightIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightDirectionX() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "X component of the direction the render engine's own scene light\n"
@@ -6338,29 +6356,29 @@ const char *RenderParams::docLightDirectionX() {
 "falls back to (-1, -1, -1).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLightDirectionX() {
-    return instance()->LightDirectionX;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLightDirectionX() {
+    return instance()->LightDirectionX.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLightDirectionX() {
     const static double def = -1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightDirectionX(const double &v) {
     instance()->handle->SetFloat("LightDirectionX",v);
     instance()->LightDirectionX = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightDirectionX() {
     instance()->handle->RemoveFloat("LightDirectionX");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightDirectionY() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Y component of the direction the render engine's own scene light\n"
@@ -6368,29 +6386,29 @@ const char *RenderParams::docLightDirectionY() {
 "falls back to (-1, -1, -1).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLightDirectionY() {
-    return instance()->LightDirectionY;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLightDirectionY() {
+    return instance()->LightDirectionY.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLightDirectionY() {
     const static double def = -1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightDirectionY(const double &v) {
     instance()->handle->SetFloat("LightDirectionY",v);
     instance()->LightDirectionY = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightDirectionY() {
     instance()->handle->RemoveFloat("LightDirectionY");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightDirectionZ() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Z component of the direction the render engine's own scene light\n"
@@ -6398,57 +6416,57 @@ const char *RenderParams::docLightDirectionZ() {
 "falls back to (-1, -1, -1).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLightDirectionZ() {
-    return instance()->LightDirectionZ;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLightDirectionZ() {
+    return instance()->LightDirectionZ.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLightDirectionZ() {
     const static double def = -1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightDirectionZ(const double &v) {
     instance()->handle->SetFloat("LightDirectionZ",v);
     instance()->LightDirectionZ = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightDirectionZ() {
     instance()->handle->RemoveFloat("LightDirectionZ");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightColor() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Colour of the renderer's own scene light.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const unsigned long & RenderParams::getLightColor() {
-    return instance()->LightColor;
+// Auto generated code (Tools/params_utils.py:446)
+unsigned long RenderParams::getLightColor() {
+    return instance()->LightColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const unsigned long & RenderParams::defaultLightColor() {
     const static unsigned long def = 0xF0FDFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("LightColor",v);
     instance()->LightColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightColor() {
     instance()->handle->RemoveUnsigned("LightColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightSpot() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Make the renderer's own light a spot rather than a directional\n"
@@ -6456,173 +6474,173 @@ const char *RenderParams::docLightSpot() {
 "only a direction.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getLightSpot() {
-    return instance()->LightSpot;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getLightSpot() {
+    return instance()->LightSpot.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultLightSpot() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightSpot(const bool &v) {
     instance()->handle->SetBool("LightSpot",v);
     instance()->LightSpot = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightSpot() {
     instance()->handle->RemoveBool("LightSpot");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightPositionX() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "X coordinate of the render engine's own scene light when it is a\n"
 "spot light, in world coordinates. A directional light ignores it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLightPositionX() {
-    return instance()->LightPositionX;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLightPositionX() {
+    return instance()->LightPositionX.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLightPositionX() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightPositionX(const double &v) {
     instance()->handle->SetFloat("LightPositionX",v);
     instance()->LightPositionX = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightPositionX() {
     instance()->handle->RemoveFloat("LightPositionX");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightPositionY() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Y coordinate of the render engine's own scene light when it is a\n"
 "spot light, in world coordinates. A directional light ignores it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLightPositionY() {
-    return instance()->LightPositionY;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLightPositionY() {
+    return instance()->LightPositionY.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLightPositionY() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightPositionY(const double &v) {
     instance()->handle->SetFloat("LightPositionY",v);
     instance()->LightPositionY = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightPositionY() {
     instance()->handle->RemoveFloat("LightPositionY");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightPositionZ() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Z coordinate of the render engine's own scene light when it is a\n"
 "spot light, in world coordinates. A directional light ignores it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLightPositionZ() {
-    return instance()->LightPositionZ;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLightPositionZ() {
+    return instance()->LightPositionZ.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLightPositionZ() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightPositionZ(const double &v) {
     instance()->handle->SetFloat("LightPositionZ",v);
     instance()->LightPositionZ = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightPositionZ() {
     instance()->handle->RemoveFloat("LightPositionZ");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightCutOffAngle() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Half angle of the spot cone, in degrees.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLightCutOffAngle() {
-    return instance()->LightCutOffAngle;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLightCutOffAngle() {
+    return instance()->LightCutOffAngle.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLightCutOffAngle() {
     const static double def = 45.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightCutOffAngle(const double &v) {
     instance()->handle->SetFloat("LightCutOffAngle",v);
     instance()->LightCutOffAngle = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightCutOffAngle() {
     instance()->handle->RemoveFloat("LightCutOffAngle");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docLightDropOffRate() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How sharply a spot falls off from the cone axis. Zero is even\n"
 "across the cone.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getLightDropOffRate() {
-    return instance()->LightDropOffRate;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getLightDropOffRate() {
+    return instance()->LightDropOffRate.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultLightDropOffRate() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setLightDropOffRate(const double &v) {
     instance()->handle->SetFloat("LightDropOffRate",v);
     instance()->LightDropOffRate = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeLightDropOffRate() {
     instance()->handle->RemoveFloat("LightDropOffRate");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docSunDisc() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Draw a visible sun -- a bright disc with a limb glow -- in\n"
@@ -6631,58 +6649,58 @@ const char *RenderParams::docSunDisc() {
 "cameras only; spot lights have no sky direction.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getSunDisc() {
-    return instance()->SunDisc;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getSunDisc() {
+    return instance()->SunDisc.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultSunDisc() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setSunDisc(const bool &v) {
     instance()->handle->SetBool("SunDisc",v);
     instance()->SunDisc = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeSunDisc() {
     instance()->handle->RemoveBool("SunDisc");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docSunDiscSize() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Angular radius of the sun disc in degrees (the real sun is\n"
 "about 0.27; larger reads better in a CAD scene).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getSunDiscSize() {
-    return instance()->SunDiscSize;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getSunDiscSize() {
+    return instance()->SunDiscSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultSunDiscSize() {
     const static double def = 1.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setSunDiscSize(const double &v) {
     instance()->handle->SetFloat("SunDiscSize",v);
     instance()->SunDiscSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeSunDiscSize() {
     instance()->handle->RemoveFloat("SunDiscSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docGroundReflection() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Mirror the model in the ground plane of the experimental\n"
@@ -6693,57 +6711,57 @@ const char *RenderParams::docGroundReflection() {
 "settings (color, size, texture) from the shadow group.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getGroundReflection() {
-    return instance()->GroundReflection;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getGroundReflection() {
+    return instance()->GroundReflection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultGroundReflection() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setGroundReflection(const bool &v) {
     instance()->handle->SetBool("GroundReflection",v);
     instance()->GroundReflection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeGroundReflection() {
     instance()->handle->RemoveBool("GroundReflection");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docGroundReflectionIntensity() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Blend factor of the mirrored model on the ground plane.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getGroundReflectionIntensity() {
-    return instance()->GroundReflectionIntensity;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getGroundReflectionIntensity() {
+    return instance()->GroundReflectionIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultGroundReflectionIntensity() {
     const static double def = 0.4;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setGroundReflectionIntensity(const double &v) {
     instance()->handle->SetFloat("GroundReflectionIntensity",v);
     instance()->GroundReflectionIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeGroundReflectionIntensity() {
     instance()->handle->RemoveFloat("GroundReflectionIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCyclesDevice() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Device the path tracer runs on: 'CPU' always works; 'CUDA', 'OPTIX' or\n"
@@ -6751,29 +6769,33 @@ const char *RenderParams::docCyclesDevice() {
 "device this machine lacks uses the first one available.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & RenderParams::getCyclesDevice() {
-    return instance()->CyclesDevice;
+// Auto generated code (Tools/params_utils.py:446)
+std::string RenderParams::getCyclesDevice() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->CyclesDevice;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & RenderParams::defaultCyclesDevice() {
     const static std::string def = "CPU";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCyclesDevice(const std::string &v) {
     instance()->handle->SetASCII("CyclesDevice",v);
-    instance()->CyclesDevice = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->CyclesDevice = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCyclesDevice() {
     instance()->handle->RemoveASCII("CyclesDevice");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCyclesSamples() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Samples per pixel the External shading model refines to\n"
@@ -6782,29 +6804,29 @@ const char *RenderParams::docCyclesSamples() {
 "every camera move.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getCyclesSamples() {
-    return instance()->CyclesSamples;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getCyclesSamples() {
+    return instance()->CyclesSamples.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultCyclesSamples() {
     const static long def = 256;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCyclesSamples(const long &v) {
     instance()->handle->SetInt("CyclesSamples",v);
     instance()->CyclesSamples = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCyclesSamples() {
     instance()->handle->RemoveInt("CyclesSamples");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCyclesTimeLimit() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Seconds the External shading model may refine after each\n"
@@ -6812,29 +6834,29 @@ const char *RenderParams::docCyclesTimeLimit() {
 "0 means no limit: the sample count alone decides.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & RenderParams::getCyclesTimeLimit() {
-    return instance()->CyclesTimeLimit;
+// Auto generated code (Tools/params_utils.py:446)
+double RenderParams::getCyclesTimeLimit() {
+    return instance()->CyclesTimeLimit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & RenderParams::defaultCyclesTimeLimit() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCyclesTimeLimit(const double &v) {
     instance()->handle->SetFloat("CyclesTimeLimit",v);
     instance()->CyclesTimeLimit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCyclesTimeLimit() {
     instance()->handle->RemoveFloat("CyclesTimeLimit");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCyclesDenoise() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Run OpenImageDenoise over the refining External shading\n"
@@ -6842,29 +6864,29 @@ const char *RenderParams::docCyclesDenoise() {
 "image that sharpens as samples arrive.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getCyclesDenoise() {
-    return instance()->CyclesDenoise;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getCyclesDenoise() {
+    return instance()->CyclesDenoise.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultCyclesDenoise() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCyclesDenoise(const bool &v) {
     instance()->handle->SetBool("CyclesDenoise",v);
     instance()->CyclesDenoise = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCyclesDenoise() {
     instance()->handle->RemoveBool("CyclesDenoise");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCyclesPixelSize() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Render the External shading model at 1/n resolution and\n"
@@ -6872,29 +6894,29 @@ const char *RenderParams::docCyclesPixelSize() {
 "view fluid on a weak device at the cost of a blockier preview.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getCyclesPixelSize() {
-    return instance()->CyclesPixelSize;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getCyclesPixelSize() {
+    return instance()->CyclesPixelSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultCyclesPixelSize() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCyclesPixelSize(const long &v) {
     instance()->handle->SetInt("CyclesPixelSize",v);
     instance()->CyclesPixelSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCyclesPixelSize() {
     instance()->handle->RemoveInt("CyclesPixelSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docCyclesMaxStreams() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "How many path-traced views this process serves to browser viewers at\n"
@@ -6902,29 +6924,29 @@ const char *RenderParams::docCyclesMaxStreams() {
 "raster view. 0 or less means no limit. Desktop views are not counted.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getCyclesMaxStreams() {
-    return instance()->CyclesMaxStreams;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getCyclesMaxStreams() {
+    return instance()->CyclesMaxStreams.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultCyclesMaxStreams() {
     const static long def = 4;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setCyclesMaxStreams(const long &v) {
     instance()->handle->SetInt("CyclesMaxStreams",v);
     instance()->CyclesMaxStreams = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeCyclesMaxStreams() {
     instance()->handle->RemoveInt("CyclesMaxStreams");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugViewMode() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic. Shows an intermediate buffer instead of the shaded scene:\n"
@@ -6933,29 +6955,29 @@ const char *RenderParams::docDebugViewMode() {
 "9 reflection target, 10 particle impact map. 0 renders normally.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getDebugViewMode() {
-    return instance()->DebugViewMode;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getDebugViewMode() {
+    return instance()->DebugViewMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultDebugViewMode() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugViewMode(const long &v) {
     instance()->handle->SetInt("DebugViewMode",v);
     instance()->DebugViewMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugViewMode() {
     instance()->handle->RemoveInt("DebugViewMode");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugFreezeFrame() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Freeze every intentionally time- or history-dependent render\n"
@@ -6966,29 +6988,29 @@ const char *RenderParams::docDebugFreezeFrame() {
 "(docs/RenderDebug.md).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDebugFreezeFrame() {
-    return instance()->DebugFreezeFrame;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDebugFreezeFrame() {
+    return instance()->DebugFreezeFrame.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDebugFreezeFrame() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugFreezeFrame(const bool &v) {
     instance()->handle->SetBool("DebugFreezeFrame",v);
     instance()->DebugFreezeFrame = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugFreezeFrame() {
     instance()->handle->RemoveBool("DebugFreezeFrame");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugLabel() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Burn a self-describing label into a corner of the rendered\n"
@@ -6998,29 +7020,29 @@ const char *RenderParams::docDebugLabel() {
 "sidecar (docs/RenderDebug.md).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDebugLabel() {
-    return instance()->DebugLabel;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDebugLabel() {
+    return instance()->DebugLabel.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDebugLabel() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugLabel(const bool &v) {
     instance()->handle->SetBool("DebugLabel",v);
     instance()->DebugLabel = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugLabel() {
     instance()->handle->RemoveBool("DebugLabel");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugTiming() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic. Logs once a second where the time of a rendered frame\n"
@@ -7028,29 +7050,29 @@ const char *RenderParams::docDebugTiming() {
 "the GPU.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDebugTiming() {
-    return instance()->DebugTiming;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDebugTiming() {
+    return instance()->DebugTiming.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDebugTiming() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugTiming(const bool &v) {
     instance()->handle->SetBool("DebugTiming",v);
     instance()->DebugTiming = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugTiming() {
     instance()->handle->RemoveBool("DebugTiming");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugDelta() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Log what each published frame actually changed: how many of\n"
@@ -7062,29 +7084,29 @@ const char *RenderParams::docDebugDelta() {
 "(docs/IncrementalPublish.md §5).");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDebugDelta() {
-    return instance()->DebugDelta;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDebugDelta() {
+    return instance()->DebugDelta.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDebugDelta() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugDelta(const bool &v) {
     instance()->handle->SetBool("DebugDelta",v);
     instance()->DebugDelta = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugDelta() {
     instance()->handle->RemoveBool("DebugDelta");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugCoverage() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic. Logs how much of the screen each drawn object covers,\n"
@@ -7092,29 +7114,29 @@ const char *RenderParams::docDebugCoverage() {
 "drawn only a few pixels large.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDebugCoverage() {
-    return instance()->DebugCoverage;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDebugCoverage() {
+    return instance()->DebugCoverage.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDebugCoverage() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugCoverage(const bool &v) {
     instance()->handle->SetBool("DebugCoverage",v);
     instance()->DebugCoverage = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugCoverage() {
     instance()->handle->RemoveBool("DebugCoverage");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugProxyCut() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic. Logs how many draw calls replacing distant parts by\n"
@@ -7122,29 +7144,29 @@ const char *RenderParams::docDebugProxyCut() {
 "any.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDebugProxyCut() {
-    return instance()->DebugProxyCut;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDebugProxyCut() {
+    return instance()->DebugProxyCut.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDebugProxyCut() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugProxyCut(const bool &v) {
     instance()->handle->SetBool("DebugProxyCut",v);
     instance()->DebugProxyCut = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugProxyCut() {
     instance()->handle->RemoveBool("DebugProxyCut");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugOcclusion() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic. Measures how much of what a frame draws is hidden behind\n"
@@ -7152,29 +7174,29 @@ const char *RenderParams::docDebugOcclusion() {
 "several frames per report.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDebugOcclusion() {
-    return instance()->DebugOcclusion;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDebugOcclusion() {
+    return instance()->DebugOcclusion.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDebugOcclusion() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugOcclusion(const bool &v) {
     instance()->handle->SetBool("DebugOcclusion",v);
     instance()->DebugOcclusion = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugOcclusion() {
     instance()->handle->RemoveBool("DebugOcclusion");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugProxyGen() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic. Builds real far-field proxies for a sample of nodes and\n"
@@ -7182,29 +7204,29 @@ const char *RenderParams::docDebugProxyGen() {
 "it builds meshes.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDebugProxyGen() {
-    return instance()->DebugProxyGen;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDebugProxyGen() {
+    return instance()->DebugProxyGen.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDebugProxyGen() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugProxyGen(const bool &v) {
     instance()->handle->SetBool("DebugProxyGen",v);
     instance()->DebugProxyGen = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugProxyGen() {
     instance()->handle->RemoveBool("DebugProxyGen");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugCullAudit() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic. Checks what occlusion culling skipped against what really\n"
@@ -7213,29 +7235,29 @@ const char *RenderParams::docDebugCullAudit() {
 "the image back once a second. Not available on WebGL2.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDebugCullAudit() {
-    return instance()->DebugCullAudit;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDebugCullAudit() {
+    return instance()->DebugCullAudit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDebugCullAudit() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugCullAudit(const bool &v) {
     instance()->handle->SetBool("DebugCullAudit",v);
     instance()->DebugCullAudit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugCullAudit() {
     instance()->handle->RemoveBool("DebugCullAudit");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docDebugCullBounds() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Diagnostic. Measures whether tighter bounds around objects would let\n"
@@ -7244,53 +7266,53 @@ const char *RenderParams::docDebugCullBounds() {
 "the cull audit and CPU occlusion, and is far too slow to leave on.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & RenderParams::getDebugCullBounds() {
-    return instance()->DebugCullBounds;
+// Auto generated code (Tools/params_utils.py:446)
+bool RenderParams::getDebugCullBounds() {
+    return instance()->DebugCullBounds.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & RenderParams::defaultDebugCullBounds() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setDebugCullBounds(const bool &v) {
     instance()->handle->SetBool("DebugCullBounds",v);
     instance()->DebugCullBounds = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeDebugCullBounds() {
     instance()->handle->RemoveBool("DebugCullBounds");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *RenderParams::docSync() {
     return QT_TRANSLATE_NOOP("RenderParams",
 "Specifies how a change on this page is applied to the views already open.\n"
 "A new document always starts from these settings.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & RenderParams::getSync() {
-    return instance()->Sync;
+// Auto generated code (Tools/params_utils.py:446)
+long RenderParams::getSync() {
+    return instance()->Sync.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & RenderParams::defaultSync() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void RenderParams::setSync(const long &v) {
     instance()->handle->SetInt("Sync",v);
     instance()->Sync = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void RenderParams::removeSync() {
     instance()->handle->RemoveInt("Sync");
 }

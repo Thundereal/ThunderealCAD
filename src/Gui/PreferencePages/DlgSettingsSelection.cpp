@@ -27,7 +27,7 @@ import DlgSettingsSelection
 DlgSettingsSelection.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:630)
+// Auto generated code (Tools/params_utils.py:669)
 #ifndef _PreComp_
 #   include <QApplication>
 #   include <QLabel>
@@ -38,12 +38,12 @@ DlgSettingsSelection.define()
 #endif
 #include <Gui/TreeParams.h>
 #include <Gui/ViewParams.h>
-// Auto generated code (Tools/params_utils.py:652)
+// Auto generated code (Tools/params_utils.py:691)
 #include "Gui/PreferencePages/DlgSettingsSelection.h"
 using namespace Gui::Dialog;
 /* TRANSLATOR Gui::Dialog::DlgSettingsSelection */
 
-// Auto generated code (Tools/params_utils.py:661)
+// Auto generated code (Tools/params_utils.py:700)
 DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     : PreferencePage( parent )
 {
@@ -52,7 +52,7 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     auto layout = new QVBoxLayout(this);
 
 
-    // Auto generated code (Tools/params_utils.py:473)
+    // Auto generated code (Tools/params_utils.py:512)
     groupTreeViewSelection = new QGroupBox(this);
     layout->addWidget(groupTreeViewSelection);
     auto layoutHorizTreeViewSelection = new QHBoxLayout(groupTreeViewSelection);
@@ -60,10 +60,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     layoutHorizTreeViewSelection->addLayout(layoutTreeViewSelection);
     layoutHorizTreeViewSelection->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutTreeViewSelection->addLayout(layoutRow);
     SyncView = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(SyncView);
@@ -71,10 +71,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     SyncView->setEntryName("SyncView");
     SyncView->setParamGrpPath("TreeView");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutTreeViewSelection->addLayout(layoutRow);
     SyncSelection = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(SyncSelection);
@@ -82,10 +82,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     SyncSelection->setEntryName("SyncSelection");
     SyncSelection->setParamGrpPath("TreeView");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutTreeViewSelection->addLayout(layoutRow);
     CheckBoxesSelection = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(CheckBoxesSelection);
@@ -93,10 +93,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     CheckBoxesSelection->setEntryName("CheckBoxesSelection");
     CheckBoxesSelection->setParamGrpPath("TreeView");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutTreeViewSelection->addLayout(layoutRow);
     RecordSelection = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(RecordSelection);
@@ -104,10 +104,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     RecordSelection->setEntryName("RecordSelection");
     RecordSelection->setParamGrpPath("TreeView");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutTreeViewSelection->addLayout(layoutRow);
     PreSelection = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(PreSelection);
@@ -116,7 +116,7 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     PreSelection->setParamGrpPath("TreeView");
 
 
-    // Auto generated code (Tools/params_utils.py:473)
+    // Auto generated code (Tools/params_utils.py:512)
     groupDViewSelection = new QGroupBox(this);
     layout->addWidget(groupDViewSelection);
     auto layoutHorizDViewSelection = new QHBoxLayout(groupDViewSelection);
@@ -124,10 +124,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     layoutHorizDViewSelection->addLayout(layoutDViewSelection);
     layoutHorizDViewSelection->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutDViewSelection->addLayout(layoutRow);
     EnablePreselection = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(EnablePreselection);
@@ -135,10 +135,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     EnablePreselection->setEntryName("EnablePreselection");
     EnablePreselection->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutDViewSelection->addLayout(layoutRow);
     EnableSelection = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(EnableSelection);
@@ -146,10 +146,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     EnableSelection->setEntryName("EnableSelection");
     EnableSelection->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutDViewSelection->addLayout(layoutRow);
     labelPickRadius = new QLabel(this);
     layoutRow->addWidget(labelPickRadius);
@@ -158,17 +158,17 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     PickRadius->setValue(Gui::ViewParams::defaultPickRadius());
     PickRadius->setEntryName("PickRadius");
     PickRadius->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1360)
+    // Auto generated code (Tools/params_utils.py:1427)
     PickRadius->setMinimum(0.5);
     PickRadius->setMaximum(200.0);
     PickRadius->setSingleStep(1.0);
     PickRadius->setDecimals(1);
     PickRadius->setValue(Gui::ViewParams::defaultPickRadius());
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutDViewSelection->addLayout(layoutRow);
     ShowSelectionOnTop = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ShowSelectionOnTop);
@@ -176,10 +176,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     ShowSelectionOnTop->setEntryName("ShowSelectionOnTop");
     ShowSelectionOnTop->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutDViewSelection->addLayout(layoutRow);
     ShowPreSelectedFaceOnTop = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ShowPreSelectedFaceOnTop);
@@ -187,10 +187,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     ShowPreSelectedFaceOnTop->setEntryName("ShowPreSelectedFaceOnTop");
     ShowPreSelectedFaceOnTop->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutDViewSelection->addLayout(layoutRow);
     ShowSelectionBoundingBox = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ShowSelectionBoundingBox);
@@ -198,10 +198,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     ShowSelectionBoundingBox->setEntryName("ShowSelectionBoundingBox");
     ShowSelectionBoundingBox->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutDViewSelection->addLayout(layoutRow);
     labelShowSelectionBoundingBoxThreshold = new QLabel(this);
     layoutRow->addWidget(labelShowSelectionBoundingBoxThreshold);
@@ -212,10 +212,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     ShowSelectionBoundingBoxThreshold->setEntryName("ShowSelectionBoundingBoxThreshold");
     ShowSelectionBoundingBoxThreshold->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutDViewSelection->addLayout(layoutRow);
     HiddenLineSelectionOnTop = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HiddenLineSelectionOnTop);
@@ -223,10 +223,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     HiddenLineSelectionOnTop->setEntryName("HiddenLineSelectionOnTop");
     HiddenLineSelectionOnTop->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutDViewSelection->addLayout(layoutRow);
     SelectElementOnTop = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(SelectElementOnTop);
@@ -234,10 +234,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     SelectElementOnTop->setEntryName("SelectElementOnTop");
     SelectElementOnTop->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutDViewSelection->addLayout(layoutRow);
     labelSelectionColorDifference = new QLabel(this);
     layoutRow->addWidget(labelSelectionColorDifference);
@@ -246,7 +246,7 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     SelectionColorDifference->setValue(Gui::ViewParams::defaultSelectionColorDifference());
     SelectionColorDifference->setEntryName("SelectionColorDifference");
     SelectionColorDifference->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1360)
+    // Auto generated code (Tools/params_utils.py:1427)
     SelectionColorDifference->setMinimum(0);
     SelectionColorDifference->setMaximum(100);
     SelectionColorDifference->setSingleStep(1);
@@ -254,7 +254,7 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     SelectionColorDifference->setValue(Gui::ViewParams::defaultSelectionColorDifference());
 
 
-    // Auto generated code (Tools/params_utils.py:473)
+    // Auto generated code (Tools/params_utils.py:512)
     groupPreselectionToolTip = new QGroupBox(this);
     layout->addWidget(groupPreselectionToolTip);
     auto layoutHorizPreselectionToolTip = new QHBoxLayout(groupPreselectionToolTip);
@@ -262,10 +262,10 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     layoutHorizPreselectionToolTip->addLayout(layoutPreselectionToolTip);
     layoutHorizPreselectionToolTip->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutPreselectionToolTip->addLayout(layoutRow);
     labelPreselectionToolTipCorner = new QLabel(this);
     layoutRow->addWidget(labelPreselectionToolTipCorner);
@@ -273,14 +273,14 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     layoutRow->addWidget(PreselectionToolTipCorner);
     PreselectionToolTipCorner->setEntryName("PreselectionToolTipCorner");
     PreselectionToolTipCorner->setParamGrpPath("View");
-    for (int i=0; i<4; ++i) // Auto generated code (Tools/params_utils.py:1245)
+    for (int i=0; i<4; ++i) // Auto generated code (Tools/params_utils.py:1312)
         PreselectionToolTipCorner->addItem(QString());
     PreselectionToolTipCorner->setCurrentIndex(Gui::ViewParams::defaultPreselectionToolTipCorner());
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutPreselectionToolTip->addLayout(layoutRow);
     labelPreselectionToolTipOffsetX = new QLabel(this);
     layoutRow->addWidget(labelPreselectionToolTipOffsetX);
@@ -289,13 +289,13 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     PreselectionToolTipOffsetX->setValue(Gui::ViewParams::defaultPreselectionToolTipOffsetX());
     PreselectionToolTipOffsetX->setEntryName("PreselectionToolTipOffsetX");
     PreselectionToolTipOffsetX->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1360)
+    // Auto generated code (Tools/params_utils.py:1427)
     PreselectionToolTipOffsetX->setMinimum(0);
     PreselectionToolTipOffsetX->setMaximum(4000);
     PreselectionToolTipOffsetX->setSingleStep(1);
     PreselectionToolTipOffsetX->setValue(Gui::ViewParams::defaultPreselectionToolTipOffsetX());
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutPreselectionToolTip->addLayout(layoutRow);
     labelPreselectionToolTipOffsetY = new QLabel(this);
     layoutRow->addWidget(labelPreselectionToolTipOffsetY);
@@ -304,16 +304,16 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     PreselectionToolTipOffsetY->setValue(Gui::ViewParams::defaultPreselectionToolTipOffsetY());
     PreselectionToolTipOffsetY->setEntryName("PreselectionToolTipOffsetY");
     PreselectionToolTipOffsetY->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1360)
+    // Auto generated code (Tools/params_utils.py:1427)
     PreselectionToolTipOffsetY->setMinimum(0);
     PreselectionToolTipOffsetY->setMaximum(4000);
     PreselectionToolTipOffsetY->setSingleStep(1);
     PreselectionToolTipOffsetY->setValue(Gui::ViewParams::defaultPreselectionToolTipOffsetY());
 
-    // Auto generated code (Tools/params_utils.py:486)
+    // Auto generated code (Tools/params_utils.py:525)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:492)
+    // Auto generated code (Tools/params_utils.py:531)
     layoutPreselectionToolTip->addLayout(layoutRow);
     labelPreselectionToolTipFontSize = new QLabel(this);
     layoutRow->addWidget(labelPreselectionToolTipFontSize);
@@ -322,27 +322,27 @@ DlgSettingsSelection::DlgSettingsSelection(QWidget* parent)
     PreselectionToolTipFontSize->setValue(Gui::ViewParams::defaultPreselectionToolTipFontSize());
     PreselectionToolTipFontSize->setEntryName("PreselectionToolTipFontSize");
     PreselectionToolTipFontSize->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1360)
+    // Auto generated code (Tools/params_utils.py:1427)
     PreselectionToolTipFontSize->setMinimum(0);
     PreselectionToolTipFontSize->setMaximum(100);
     PreselectionToolTipFontSize->setSingleStep(1);
     PreselectionToolTipFontSize->setValue(Gui::ViewParams::defaultPreselectionToolTipFontSize());
     layout->addItem(new QSpacerItem(40, 20, QSizePolicy::Fixed, QSizePolicy::Expanding));
     retranslateUi();
-    // Auto generated code (Tools/params_utils.py:670)
+    // Auto generated code (Tools/params_utils.py:709)
     
 }
 
-// Auto generated code (Tools/params_utils.py:677)
+// Auto generated code (Tools/params_utils.py:716)
 DlgSettingsSelection::~DlgSettingsSelection()
 {
     
 }
 
-// Auto generated code (Tools/params_utils.py:686)
+// Auto generated code (Tools/params_utils.py:725)
 void DlgSettingsSelection::saveSettings()
 {
-    // Auto generated code (Tools/params_utils.py:522)
+    // Auto generated code (Tools/params_utils.py:561)
     SyncView->onSave();
     SyncSelection->onSave();
     CheckBoxesSelection->onSave();
@@ -364,10 +364,10 @@ void DlgSettingsSelection::saveSettings()
     PreselectionToolTipFontSize->onSave();
 }
 
-// Auto generated code (Tools/params_utils.py:695)
+// Auto generated code (Tools/params_utils.py:734)
 void DlgSettingsSelection::loadSettings()
 {
-    // Auto generated code (Tools/params_utils.py:509)
+    // Auto generated code (Tools/params_utils.py:548)
     SyncView->onRestore();
     SyncSelection->onRestore();
     CheckBoxesSelection->onRestore();
@@ -389,7 +389,7 @@ void DlgSettingsSelection::loadSettings()
     PreselectionToolTipFontSize->onRestore();
 }
 
-// Auto generated code (Tools/params_utils.py:704)
+// Auto generated code (Tools/params_utils.py:743)
 void DlgSettingsSelection::retranslateUi()
 {
     setWindowTitle(QObject::tr("Selection"));
@@ -432,7 +432,7 @@ void DlgSettingsSelection::retranslateUi()
     PreselectionToolTipCorner->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docPreselectionToolTipCorner()));
     labelPreselectionToolTipCorner->setText(QObject::tr("Corner"));
     labelPreselectionToolTipCorner->setToolTip(PreselectionToolTipCorner->toolTip());
-    // Auto generated code (Tools/params_utils.py:1270)
+    // Auto generated code (Tools/params_utils.py:1337)
     PreselectionToolTipCorner->setItemText(0, QObject::tr("Top Left"));
     PreselectionToolTipCorner->setItemText(1, QObject::tr("Top Right"));
     PreselectionToolTipCorner->setItemText(2, QObject::tr("Bottom Left"));
@@ -448,7 +448,7 @@ void DlgSettingsSelection::retranslateUi()
     labelPreselectionToolTipFontSize->setToolTip(PreselectionToolTipFontSize->toolTip());
 }
 
-// Auto generated code (Tools/params_utils.py:722)
+// Auto generated code (Tools/params_utils.py:761)
 void DlgSettingsSelection::changeEvent(QEvent *e)
 {
     if (e->type() == QEvent::LanguageChange) {
@@ -457,6 +457,6 @@ void DlgSettingsSelection::changeEvent(QEvent *e)
     QWidget::changeEvent(e);
 }
 
-// Auto generated code (Tools/params_utils.py:735)
+// Auto generated code (Tools/params_utils.py:774)
 #include "moc_DlgSettingsSelection.cpp"
 //[[[end]]]

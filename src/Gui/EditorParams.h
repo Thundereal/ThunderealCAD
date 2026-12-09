@@ -78,7 +78,7 @@ public:
     /// Font family of the macro and Python editors, the Python console
     /// and the report view: Courier unless set. An empty value means the
     /// system's fixed-pitch font. Applied at once.
-    static const std::string & getFont();
+    static std::string getFont();
     static const std::string & defaultFont();
     static void removeFont();
     static void setFont(const std::string &v);
@@ -91,7 +91,7 @@ public:
     ///
     /// Font size in points of the macro and Python editors, the Python
     /// console and the report view. Applied at once.
-    static const long & getFontSize();
+    static long getFontSize();
     static const long & defaultFontSize();
     static void removeFontSize();
     static void setFontSize(const long &v);
@@ -104,7 +104,7 @@ public:
     ///
     /// Width of a tab stop in the macro and Python editors, in
     /// characters of the editor font. Applied at once.
-    static const long & getTabSize();
+    static long getTabSize();
     static const long & defaultTabSize();
     static void removeTabSize();
     static void setTabSize(const long &v);
@@ -117,7 +117,7 @@ public:
     ///
     /// Number of spaces one step of indentation is in the macro and
     /// Python editors, when indentation is done with spaces.
-    static const long & getIndentSize();
+    static long getIndentSize();
     static const long & defaultIndentSize();
     static void removeIndentSize();
     static void setIndentSize(const long &v);
@@ -131,7 +131,7 @@ public:
     /// Indent with spaces in the macro and Python editors: the Tab key
     /// and the automatic indentation after Enter insert IndentSize
     /// spaces. When off they insert a tab character.
-    static const bool & getSpaces();
+    static bool getSpaces();
     static const bool & defaultSpaces();
     static void removeSpaces();
     static void setSpaces(const bool &v);
@@ -144,7 +144,7 @@ public:
     ///
     /// Show line numbers in the left margin of the macro and Python
     /// editors. Applied at once.
-    static const bool & getEnableLineNumber();
+    static bool getEnableLineNumber();
     static const bool & defaultEnableLineNumber();
     static void removeEnableLineNumber();
     static void setEnableLineNumber(const bool &v);
@@ -157,7 +157,7 @@ public:
     ///
     /// Draw the text cursor of the macro and Python editors as a block
     /// one character wide instead of a line. Applied at once.
-    static const bool & getEnableBlockCursor();
+    static bool getEnableBlockCursor();
     static const bool & defaultEnableBlockCursor();
     static void removeEnableBlockCursor();
     static void setEnableBlockCursor(const bool &v);
@@ -170,7 +170,7 @@ public:
     ///
     /// When code run in the Python console raises SystemExit, ask before
     /// the program is closed. When off it closes at once.
-    static const bool & getCheckSystemExit();
+    static bool getCheckSystemExit();
     static const bool & defaultCheckSystemExit();
     static void removeCheckSystemExit();
     static void setCheckSystemExit(const bool &v);
@@ -183,7 +183,7 @@ public:
     ///
     /// Colour of plain text in the editors and the Python console. Not
     /// set means the window's text colour, which follows the theme.
-    static const unsigned long & getText();
+    static unsigned long getText();
     static const unsigned long & defaultText();
     static void removeText();
     static void setText(const unsigned long &v);
@@ -195,7 +195,7 @@ public:
     /// Accessor for parameter Keyword
     ///
     /// Colour of Python keywords in the editors and the Python console.
-    static const unsigned long & getKeyword();
+    static unsigned long getKeyword();
     static const unsigned long & defaultKeyword();
     static void removeKeyword();
     static void setKeyword(const unsigned long &v);
@@ -207,7 +207,7 @@ public:
     /// Accessor for parameter Comment
     ///
     /// Colour of comments in the editors and the Python console.
-    static const unsigned long & getComment();
+    static unsigned long getComment();
     static const unsigned long & defaultComment();
     static void removeComment();
     static void setComment(const unsigned long &v);
@@ -220,7 +220,7 @@ public:
     ///
     /// Colour of triple-quoted text in the editors and the Python
     /// console.
-    static const unsigned long & getBlockComment();
+    static unsigned long getBlockComment();
     static const unsigned long & defaultBlockComment();
     static void removeBlockComment();
     static void setBlockComment(const unsigned long &v);
@@ -232,7 +232,7 @@ public:
     /// Accessor for parameter Number
     ///
     /// Colour of numbers in the editors and the Python console.
-    static const unsigned long & getNumber();
+    static unsigned long getNumber();
     static const unsigned long & defaultNumber();
     static void removeNumber();
     static void setNumber(const unsigned long &v);
@@ -244,7 +244,7 @@ public:
     /// Accessor for parameter String
     ///
     /// Colour of quoted text in the editors and the Python console.
-    static const unsigned long & getString();
+    static unsigned long getString();
     static const unsigned long & defaultString();
     static void removeString();
     static void setString(const unsigned long &v);
@@ -257,7 +257,7 @@ public:
     ///
     /// Colour of the name after 'class' in the editors and the Python
     /// console.
-    static const unsigned long & getClassName();
+    static unsigned long getClassName();
     static const unsigned long & defaultClassName();
     static void removeClassName();
     static void setClassName(const unsigned long &v);
@@ -270,7 +270,7 @@ public:
     ///
     /// Colour of the name after 'def' in the editors and the Python
     /// console.
-    static const unsigned long & getDefineName();
+    static unsigned long getDefineName();
     static const unsigned long & defaultDefineName();
     static void removeDefineName();
     static void setDefineName(const unsigned long &v);
@@ -283,7 +283,7 @@ public:
     ///
     /// Colour of operators and brackets in the editors and the Python
     /// console.
-    static const unsigned long & getOperator();
+    static unsigned long getOperator();
     static const unsigned long & defaultOperator();
     static void removeOperator();
     static void setOperator(const unsigned long &v);
@@ -295,7 +295,7 @@ public:
     /// Accessor for parameter PythonOutput
     ///
     /// Colour of what Python prints in the Python console.
-    static const unsigned long & getPythonOutput();
+    static unsigned long getPythonOutput();
     static const unsigned long & defaultPythonOutput();
     static void removePythonOutput();
     static void setPythonOutput(const unsigned long &v);
@@ -307,7 +307,7 @@ public:
     /// Accessor for parameter PythonError
     ///
     /// Colour of Python's error messages in the Python console.
-    static const unsigned long & getPythonError();
+    static unsigned long getPythonError();
     static const unsigned long & defaultPythonError();
     static void removePythonError();
     static void setPythonError(const unsigned long &v);
@@ -320,7 +320,7 @@ public:
     ///
     /// Background colour of the line the cursor is on in the macro and
     /// Python editors.
-    static const unsigned long & getCurrentLineHighlight();
+    static unsigned long getCurrentLineHighlight();
     static const unsigned long & defaultCurrentLineHighlight();
     static void removeCurrentLineHighlight();
     static void setCurrentLineHighlight(const unsigned long &v);
@@ -333,7 +333,7 @@ public:
     ///
     /// Background colour of the Python console. 0, or not set, leaves
     /// the background to the theme.
-    static const unsigned long & getBackground();
+    static unsigned long getBackground();
     static const unsigned long & defaultBackground();
     static void removeBackground();
     static void setBackground(const unsigned long &v);

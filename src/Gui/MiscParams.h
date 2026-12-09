@@ -73,7 +73,7 @@ public:
     /// Accessor for parameter RecentMacros
     ///
     /// Number of macros the recent macros menu lists.
-    static const long & getRecentMacros();
+    static long getRecentMacros();
     static const long & defaultRecentMacros();
     static void removeRecentMacros();
     static void setRecentMacros(const long &v);
@@ -86,7 +86,7 @@ public:
     ///
     /// Number of entries of the recent macros menu that get a keyboard
     /// shortcut, the modifiers below and a digit. At most 9.
-    static const long & getShortcutCount();
+    static long getShortcutCount();
     static const long & defaultShortcutCount();
     static void removeShortcutCount();
     static void setShortcutCount(const long &v);
@@ -99,7 +99,7 @@ public:
     ///
     /// Modifier keys of the shortcuts of the recent macros menu, written
     /// as in a shortcut and ending in +, such as Ctrl+Shift+.
-    static const std::string & getShortcutModifiers();
+    static std::string getShortcutModifiers();
     static const std::string & defaultShortcutModifiers();
     static void removeShortcutModifiers();
     static void setShortcutModifiers(const std::string &v);
@@ -112,7 +112,7 @@ public:
     ///
     /// How many times larger the step of a linear gizmo is while the
     /// key for coarse steps is held.
-    static const long & getCoarseLinearSnapMultiplier();
+    static long getCoarseLinearSnapMultiplier();
     static const long & defaultCoarseLinearSnapMultiplier();
     static void removeCoarseLinearSnapMultiplier();
     static void setCoarseLinearSnapMultiplier(const long &v);
@@ -125,7 +125,7 @@ public:
     ///
     /// How many times larger the step of a rotation gizmo is while the
     /// key for coarse steps is held.
-    static const long & getCoarseRotationSnapMultiplier();
+    static long getCoarseRotationSnapMultiplier();
     static const long & defaultCoarseRotationSnapMultiplier();
     static void removeCoarseRotationSnapMultiplier();
     static void setCoarseRotationSnapMultiplier(const long &v);
@@ -138,7 +138,7 @@ public:
     ///
     /// Size in megabytes the cache directory may grow to before the
     /// program offers to clean it.
-    static const unsigned long & getCacheLimit();
+    static unsigned long getCacheLimit();
     static const unsigned long & defaultCacheLimit();
     static void removeCacheLimit();
     static void setCacheLimit(const unsigned long &v);
@@ -151,7 +151,7 @@ public:
     ///
     /// How often the size of the cache directory is checked: 0 always,
     /// 1 daily, 2 weekly, 3 monthly, 4 yearly, 5 never.
-    static const long & getCachePeriod();
+    static long getCachePeriod();
     static const long & defaultCachePeriod();
     static void removeCachePeriod();
     static void setCachePeriod(const long &v);
@@ -164,7 +164,7 @@ public:
     ///
     /// Milliseconds the program waits for the next key of a shortcut
     /// made of several keys before it acts on what was typed.
-    static const long & getShortcutTimeout();
+    static long getShortcutTimeout();
     static const long & defaultShortcutTimeout();
     static void removeShortcutTimeout();
     static void setShortcutTimeout(const long &v);
@@ -177,7 +177,7 @@ public:
     ///
     /// Show the workbenches as a bar of tabs instead of a drop-down
     /// list.
-    static const bool & getShowTabBar();
+    static bool getShowTabBar();
     static const bool & defaultShowTabBar();
     static void removeShowTabBar();
     static void setShowTabBar(const bool &v);
@@ -189,7 +189,7 @@ public:
     /// Accessor for parameter TabBarShowText
     ///
     /// Show the name of each workbench on its tab, beside its icon.
-    static const bool & getTabBarShowText();
+    static bool getTabBarShowText();
     static const bool & defaultTabBarShowText();
     static void removeTabBarShowText();
     static void setTabBarShowText(const bool &v);
@@ -202,7 +202,7 @@ public:
     ///
     /// Room in pixels the workbench tab bar may take along the way its
     /// tabs run. 0 takes what its tabs need.
-    static const long & getTabBarMaxLength();
+    static long getTabBarMaxLength();
     static const long & defaultTabBarMaxLength();
     static void removeTabBarMaxLength();
     static void setTabBarMaxLength(const long &v);
@@ -215,7 +215,7 @@ public:
     ///
     /// Switch Qt's scaling for high resolution screens off. Read at
     /// startup.
-    static const bool & getDisableDpiScaling();
+    static bool getDisableDpiScaling();
     static const bool & defaultDisableDpiScaling();
     static void removeDisableDpiScaling();
     static void setDisableDpiScaling(const bool &v);
@@ -228,7 +228,7 @@ public:
     ///
     /// Draw with a software implementation of OpenGL instead of the
     /// graphics driver. Read at startup.
-    static const bool & getUseSoftwareOpenGL();
+    static bool getUseSoftwareOpenGL();
     static const bool & defaultUseSoftwareOpenGL();
     static void removeUseSoftwareOpenGL();
     static void setUseSoftwareOpenGL(const bool &v);
@@ -241,7 +241,7 @@ public:
     ///
     /// Run the dependency graph through Graphviz's unflatten, which
     /// makes wide graphs narrower.
-    static const bool & getUnflatten();
+    static bool getUnflatten();
     static const bool & defaultUnflatten();
     static void removeUnflatten();
     static void setUnflatten(const bool &v);
@@ -255,7 +255,7 @@ public:
     /// Draws the objects of each coordinate system -- a Part, a Body --
     /// inside a box of its own in the dependency graph. On no page.
     /// Takes effect when the graph is next drawn.
-    static const bool & getGeoFeatureSubgraphs();
+    static bool getGeoFeatureSubgraphs();
     static const bool & defaultGeoFeatureSubgraphs();
     static void removeGeoFeatureSubgraphs();
     static void setGeoFeatureSubgraphs(const bool &v);
@@ -269,7 +269,7 @@ public:
     /// Enables on-screen handles (draggers) in the 3D view for
     /// interactively modifying dimensions and parameters of the feature
     /// being edited by dragging.
-    static const bool & getEnableGizmos();
+    static bool getEnableGizmos();
     static const bool & defaultEnableGizmos();
     static void removeEnableGizmos();
     static void setEnableGizmos(const bool &v);
@@ -283,7 +283,7 @@ public:
     /// Prevents the model from recalculating while manipulating
     /// draggers. The shape updates only after release of the mouse
     /// button.
-    static const bool & getDelayedGizmoUpdate();
+    static bool getDelayedGizmoUpdate();
     static const bool & defaultDelayedGizmoUpdate();
     static void removeDelayedGizmoUpdate();
     static void setDelayedGizmoUpdate(const bool &v);
@@ -295,7 +295,7 @@ public:
     /// Accessor for parameter EnableCoarseSnap
     ///
     /// Enables larger snapping increments while manipulating draggers.
-    static const bool & getEnableCoarseSnap();
+    static bool getEnableCoarseSnap();
     static const bool & defaultEnableCoarseSnap();
     static void removeEnableCoarseSnap();
     static void setEnableCoarseSnap(const bool &v);
@@ -309,7 +309,7 @@ public:
     /// Defines the modifier key used for fine snapping while dragging,
     /// as Qt numbers it: 33554432 is Shift, 67108864 is Ctrl. Anything
     /// else is taken for Shift.
-    static const long & getFineSnapModifier();
+    static long getFineSnapModifier();
     static const long & defaultFineSnapModifier();
     static void removeFineSnapModifier();
     static void setFineSnapModifier(const long &v);
@@ -322,7 +322,7 @@ public:
     ///
     /// Determines whether the drag is coarse or fine without holding
     /// the modifier key.
-    static const long & getDefaultCoarseDragBehavior();
+    static long getDefaultCoarseDragBehavior();
     static const long & defaultDefaultCoarseDragBehavior();
     static void removeDefaultCoarseDragBehavior();
     static void setDefaultCoarseDragBehavior(const long &v);
@@ -336,7 +336,7 @@ public:
     /// An edit in the View tab of the property view opens an undo step of
     /// its own and recomputes the document when it ends, as one in the
     /// Data tab does. On no page.
-    static const bool & getPropertyViewAutoTransactionView();
+    static bool getPropertyViewAutoTransactionView();
     static const bool & defaultPropertyViewAutoTransactionView();
     static void removePropertyViewAutoTransactionView();
     static void setPropertyViewAutoTransactionView(const bool &v);
@@ -349,7 +349,7 @@ public:
     ///
     /// An edit in the Data tab of the property view opens an undo step of
     /// its own and recomputes the document when it ends. On no page.
-    static const bool & getPropertyViewAutoTransactionData();
+    static bool getPropertyViewAutoTransactionData();
     static const bool & defaultPropertyViewAutoTransactionData();
     static void removePropertyViewAutoTransactionData();
     static void setPropertyViewAutoTransactionData(const bool &v);
@@ -364,7 +364,7 @@ public:
     /// everything unfolded: the groups, and the parts of a property that
     /// has some. 'Auto expand' of the view's context menu switches it
     /// for the session. On no page.
-    static const bool & getPropertyViewAutoExpandView();
+    static bool getPropertyViewAutoExpandView();
     static const bool & defaultPropertyViewAutoExpandView();
     static void removePropertyViewAutoExpandView();
     static void setPropertyViewAutoExpandView(const bool &v);
@@ -379,7 +379,7 @@ public:
     /// everything unfolded: the groups, and the parts of a property that
     /// has some. 'Auto expand' of the view's context menu switches it
     /// for the session. On no page.
-    static const bool & getPropertyViewAutoExpandData();
+    static bool getPropertyViewAutoExpandData();
     static const bool & defaultPropertyViewAutoExpandData();
     static void removePropertyViewAutoExpandData();
     static void setPropertyViewAutoExpandData(const bool &v);
@@ -392,7 +392,7 @@ public:
     ///
     /// Hides the header row, Property and Value, of the property view.
     /// Set by 'Hide header' of the view's context menu.
-    static const bool & getPropertyViewHideHeader();
+    static bool getPropertyViewHideHeader();
     static const bool & defaultPropertyViewHideHeader();
     static void removePropertyViewHideHeader();
     static void setPropertyViewHideHeader(const bool &v);
@@ -405,7 +405,7 @@ public:
     ///
     /// Width in pixels of the Property column of the View tab. Stored
     /// by the property view when the column is resized.
-    static const long & getPropertyViewViewSectionSize();
+    static long getPropertyViewViewSectionSize();
     static const long & defaultPropertyViewViewSectionSize();
     static void removePropertyViewViewSectionSize();
     static void setPropertyViewViewSectionSize(const long &v);
@@ -418,7 +418,7 @@ public:
     ///
     /// Width in pixels of the Property column of the Data tab. Stored
     /// by the property view when the column is resized.
-    static const long & getPropertyViewDataSectionSize();
+    static long getPropertyViewDataSectionSize();
     static const long & defaultPropertyViewDataSectionSize();
     static void removePropertyViewDataSectionSize();
     static void setPropertyViewDataSectionSize(const long &v);
@@ -431,7 +431,7 @@ public:
     ///
     /// The tab the property view was last on: 0 View, 1 Data. Stored
     /// when the tab changes, read when the view is made.
-    static const long & getPropertyViewLastTabIndex();
+    static long getPropertyViewLastTabIndex();
     static const long & defaultPropertyViewLastTabIndex();
     static void removePropertyViewLastTabIndex();
     static void setPropertyViewLastTabIndex(const long &v);
@@ -444,7 +444,7 @@ public:
     ///
     /// The property type the Add Property dialog was last used with,
     /// which it opens on. Stored when the dialog is accepted.
-    static const std::string & getNewPropertyType();
+    static std::string getNewPropertyType();
     static const std::string & defaultNewPropertyType();
     static void removeNewPropertyType();
     static void setNewPropertyType(const std::string &v);
@@ -457,7 +457,7 @@ public:
     ///
     /// The group the Add Property dialog last put a property in, which
     /// it opens with. Stored when the dialog is accepted.
-    static const std::string & getNewPropertyGroup();
+    static std::string getNewPropertyGroup();
     static const std::string & defaultNewPropertyGroup();
     static void removeNewPropertyGroup();
     static void setNewPropertyGroup(const std::string &v);
@@ -471,7 +471,7 @@ public:
     /// The Add Property dialog opens with its box checked that puts the
     /// group's name in front of the property's. Stored when the dialog
     /// is accepted.
-    static const bool & getNewPropertyAppend();
+    static bool getNewPropertyAppend();
     static const bool & defaultNewPropertyAppend();
     static void removeNewPropertyAppend();
     static void setNewPropertyAppend(const bool &v);
@@ -485,7 +485,7 @@ public:
     /// Which task dialogs a served session mirrors to its viewers: all,
     /// none, or the class names of the dialogs separated by commas. On
     /// no page. Takes effect at the next dialog.
-    static const std::string & getPanelMirror();
+    static std::string getPanelMirror();
     static const std::string & defaultPanelMirror();
     static void removePanelMirror();
     static void setPanelMirror(const std::string &v);
@@ -500,7 +500,7 @@ public:
     /// mirrored task dialog for changes its widgets did not announce; 0
     /// switches the polling off. On no page. Takes effect at the next
     /// dialog.
-    static const long & getPanelPollMs();
+    static long getPanelPollMs();
     static const long & defaultPanelPollMs();
     static void removePanelPollMs();
     static void setPanelPollMs(const long &v);
@@ -514,7 +514,7 @@ public:
     /// Brings the selection view up when something is selected and
     /// puts it away when the selection is empty. On no page. Takes
     /// effect at the next change of the selection.
-    static const bool & getAutoShowSelectionView();
+    static bool getAutoShowSelectionView();
     static const bool & defaultAutoShowSelectionView();
     static void removeAutoShowSelectionView();
     static void setAutoShowSelectionView(const bool &v);
@@ -528,7 +528,7 @@ public:
     /// In PartDesign's dialog that asks for a feature to work on, a
     /// click on a feature picks it and goes on; off, the choice has to
     /// be confirmed. On no page.
-    static const bool & getSingleClickFeatureSelect();
+    static bool getSingleClickFeatureSelect();
     static const bool & defaultSingleClickFeatureSelect();
     static void removeSingleClickFeatureSelect();
     static void setSingleClickFeatureSelect(const bool &v);
@@ -542,7 +542,7 @@ public:
     /// Whether a click in the DAG view selects one object in place of
     /// the selection or adds to it. On no page. Read when the view is
     /// made.
-    static const long & getDAGViewSelectionMode();
+    static long getDAGViewSelectionMode();
     static const long & defaultDAGViewSelectionMode();
     static void removeDAGViewSelectionMode();
     static void setDAGViewSelectionMode(const long &v);
@@ -555,7 +555,7 @@ public:
     ///
     /// Font size of the DAG view in points; 0 is the application's. On
     /// no page. Read when the view is made.
-    static const long & getDAGViewFontPointSize();
+    static long getDAGViewFontPointSize();
     static const long & defaultDAGViewFontPointSize();
     static void removeDAGViewFontPointSize();
     static void setDAGViewFontPointSize(const long &v);
@@ -569,7 +569,7 @@ public:
     /// The direction the DAG view lists the objects in: 1, or -1 for the
     /// other way up. Anything else is taken for 1. On no page. Read when
     /// the view is made.
-    static const double & getDAGViewDirection();
+    static double getDAGViewDirection();
     static const double & defaultDAGViewDirection();
     static void removeDAGViewDirection();
     static void setDAGViewDirection(const double &v);
@@ -583,7 +583,7 @@ public:
     /// First component of the quaternion a new document's view is turned
     /// to when its camera orientation is 'Custom'. Set by the dialog of
     /// the Navigation page.
-    static const double & getCustomViewQ0();
+    static double getCustomViewQ0();
     static const double & defaultCustomViewQ0();
     static void removeCustomViewQ0();
     static void setCustomViewQ0(const double &v);
@@ -596,7 +596,7 @@ public:
     ///
     /// Second component of the quaternion of the 'Custom' camera
     /// orientation of a new document.
-    static const double & getCustomViewQ1();
+    static double getCustomViewQ1();
     static const double & defaultCustomViewQ1();
     static void removeCustomViewQ1();
     static void setCustomViewQ1(const double &v);
@@ -609,7 +609,7 @@ public:
     ///
     /// Third component of the quaternion of the 'Custom' camera
     /// orientation of a new document.
-    static const double & getCustomViewQ2();
+    static double getCustomViewQ2();
     static const double & defaultCustomViewQ2();
     static void removeCustomViewQ2();
     static void setCustomViewQ2(const double &v);
@@ -622,7 +622,7 @@ public:
     ///
     /// Fourth component of the quaternion of the 'Custom' camera
     /// orientation of a new document.
-    static const double & getCustomViewQ3();
+    static double getCustomViewQ3();
     static const double & defaultCustomViewQ3();
     static void removeCustomViewQ3();
     static void setCustomViewQ3(const double &v);
@@ -636,7 +636,7 @@ public:
     /// How many files the recent files menu shows. The General page
     /// has it. The list itself is kept beside it, a key per file, and is
     /// not listed.
-    static const long & getRecentFiles();
+    static long getRecentFiles();
     static const long & defaultRecentFiles();
     static void removeRecentFiles();
     static void setRecentFiles(const long &v);
@@ -649,7 +649,7 @@ public:
     ///
     /// The address Help > Donate opens. The command stores what it read,
     /// so the key is there after its first use.
-    static const std::string & getDonatePage();
+    static std::string getDonatePage();
     static const std::string & defaultDonatePage();
     static void removeDonatePage();
     static void setDonatePage(const std::string &v);
@@ -664,7 +664,7 @@ public:
     /// with. Not set, /usr/bin is tried on Linux and the search path
     /// elsewhere; when that fails the program asks for the folder and
     /// stores the answer here.
-    static const std::string & getGraphviz();
+    static std::string getGraphviz();
     static const std::string & defaultGraphviz();
     static void removeGraphviz();
     static void setGraphviz(const std::string &v);
@@ -677,7 +677,7 @@ public:
     ///
     /// Name of the icon theme Qt is told to use. Empty, the program's own
     /// icons are used. On no page. Read at start.
-    static const std::string & getIconThemeName();
+    static std::string getIconThemeName();
     static const std::string & defaultIconThemeName();
     static void removeIconThemeName();
     static void setIconThemeName(const std::string &v);
@@ -690,7 +690,7 @@ public:
     ///
     /// A folder put in front of the places Qt looks for icon themes in.
     /// On no page. Read at start.
-    static const std::string & getIconThemeSearchPath();
+    static std::string getIconThemeSearchPath();
     static const std::string & defaultIconThemeSearchPath();
     static void removeIconThemeSearchPath();
     static void setIconThemeSearchPath(const std::string &v);
@@ -705,7 +705,7 @@ public:
     /// in place, where the program otherwise uses its own icons alone.
     /// It rarely works, the common themes lack most of the icons. On no
     /// page. Read at start.
-    static const bool & getIconThemeSearchPaths();
+    static bool getIconThemeSearchPaths();
     static const bool & defaultIconThemeSearchPaths();
     static void removeIconThemeSearchPaths();
     static void setIconThemeSearchPaths(const bool &v);
@@ -720,7 +720,7 @@ public:
     /// view in another. 'Tree view mode' of the General page stores it
     /// with the two below. Read when the main window sets its dock
     /// windows up.
-    static const bool & getTreeViewEnabled();
+    static bool getTreeViewEnabled();
     static const bool & defaultTreeViewEnabled();
     static void removeTreeViewEnabled();
     static void setTreeViewEnabled(const bool &v);
@@ -734,7 +734,7 @@ public:
     /// The property view has a dock window of its own. It always has
     /// one while the tree view does. Read when the main window sets its
     /// dock windows up.
-    static const bool & getPropertyViewEnabled();
+    static bool getPropertyViewEnabled();
     static const bool & defaultPropertyViewEnabled();
     static void removePropertyViewEnabled();
     static void setPropertyViewEnabled(const bool &v);
@@ -747,7 +747,7 @@ public:
     ///
     /// The combo view -- model tree and property view in one dock window
     /// -- is there. Read when the main window sets its dock windows up.
-    static const bool & getComboViewEnabled();
+    static bool getComboViewEnabled();
     static const bool & defaultComboViewEnabled();
     static void removeComboViewEnabled();
     static void setComboViewEnabled(const bool &v);
@@ -761,7 +761,7 @@ public:
     /// The list of tasks of the active workbench has a dock window of its
     /// own, apart from the task view. The General page has it. Read
     /// when the main window sets its dock windows up.
-    static const bool & getTaskWatcherEnabled();
+    static bool getTaskWatcherEnabled();
     static const bool & defaultTaskWatcherEnabled();
     static void removeTaskWatcherEnabled();
     static void setTaskWatcherEnabled(const bool &v);
@@ -775,7 +775,7 @@ public:
     /// The DAG view, a dock window that shows the objects of the document
     /// as a dependency graph, is there. On no page. Read when the main
     /// window sets its dock windows up.
-    static const bool & getDAGViewEnabled();
+    static bool getDAGViewEnabled();
     static const bool & defaultDAGViewEnabled();
     static void removeDAGViewEnabled();
     static void setDAGViewEnabled(const bool &v);
@@ -788,7 +788,7 @@ public:
     ///
     /// Height in pixels the model tree last had in the combo view; 0
     /// leaves it to the layout. Stored by the program.
-    static const long & getComboViewTreeViewSize();
+    static long getComboViewTreeViewSize();
     static const long & defaultComboViewTreeViewSize();
     static void removeComboViewTreeViewSize();
     static void setComboViewTreeViewSize(const long &v);
@@ -801,7 +801,7 @@ public:
     ///
     /// Height in pixels the property view last had in the combo view; 0
     /// leaves it to the layout. Stored by the program.
-    static const long & getComboViewPropertyViewSize();
+    static long getComboViewPropertyViewSize();
     static const long & defaultComboViewPropertyViewSize();
     static void removeComboViewPropertyViewSize();
     static void setComboViewPropertyViewSize(const long &v);
@@ -814,7 +814,7 @@ public:
     ///
     /// The way of giving a rotation the Placement dialog was last on, as
     /// the number of its entry. Stored by the dialog.
-    static const long & getPlacementRotationMethod();
+    static long getPlacementRotationMethod();
     static const long & defaultPlacementRotationMethod();
     static void removePlacementRotationMethod();
     static void setPlacementRotationMethod(const long &v);
@@ -826,7 +826,7 @@ public:
     /// Accessor for parameter SharePort
     ///
     /// The port the scene server listens on when a document is shared.
-    static const long & getSharePort();
+    static long getSharePort();
     static const long & defaultSharePort();
     static void removeSharePort();
     static void setSharePort(const long &v);
@@ -840,7 +840,7 @@ public:
     /// Name of the front door last chosen in the Share dialog: one of
     /// the doors kept beside this setting, each a way viewers reach
     /// this machine.
-    static const std::string & getShareDoor();
+    static std::string getShareDoor();
     static const std::string & defaultShareDoor();
     static void removeShareDoor();
     static void setShareDoor(const std::string &v);
@@ -853,7 +853,7 @@ public:
     ///
     /// The address viewers reach this machine at, as the share links
     /// carry it. Empty, the address the program finds itself is used.
-    static const std::string & getShareExternalHost();
+    static std::string getShareExternalHost();
     static const std::string & defaultShareExternalHost();
     static void removeShareExternalHost();
     static void setShareExternalHost(const std::string &v);
@@ -866,7 +866,7 @@ public:
     ///
     /// Address of the viewer page the share links point at. Empty, the
     /// page the program serves itself is used.
-    static const std::string & getShareViewerPage();
+    static std::string getShareViewerPage();
     static const std::string & defaultShareViewerPage();
     static void removeShareViewerPage();
     static void setShareViewerPage(const std::string &v);
@@ -880,7 +880,7 @@ public:
     /// Takes the address of a viewer from the X-Forwarded-For header a
     /// proxy in front of this machine adds, instead of the address the
     /// connection comes from. Only for a door on the local network.
-    static const bool & getShareTrustProxy();
+    static bool getShareTrustProxy();
     static const bool & defaultShareTrustProxy();
     static void removeShareTrustProxy();
     static void setShareTrustProxy(const bool &v);
@@ -893,7 +893,7 @@ public:
     ///
     /// The program has made the first front doors of the Share dialog.
     /// Stored by the program so that it does it once.
-    static const bool & getShareDoorsSeeded();
+    static bool getShareDoorsSeeded();
     static const bool & defaultShareDoorsSeeded();
     static void removeShareDoorsSeeded();
     static void setShareDoorsSeeded(const bool &v);
@@ -907,7 +907,7 @@ public:
     /// The program has turned what an older version kept -- one token
     /// and a list of clients -- into grants. Stored by the program so
     /// that it does it once.
-    static const bool & getShareGrantsMigrated();
+    static bool getShareGrantsMigrated();
     static const bool & defaultShareGrantsMigrated();
     static void removeShareGrantsMigrated();
     static void setShareGrantsMigrated(const bool &v);
@@ -920,7 +920,7 @@ public:
     ///
     /// The translation increment the Transform task panel was last left
     /// with. Stored when the panel is accepted.
-    static const double & getDraggerLastTranslationIncrement();
+    static double getDraggerLastTranslationIncrement();
     static const double & defaultDraggerLastTranslationIncrement();
     static void removeDraggerLastTranslationIncrement();
     static void setDraggerLastTranslationIncrement(const double &v);
@@ -933,7 +933,7 @@ public:
     ///
     /// The rotation increment, in degrees, the Transform task panel was
     /// last left with. Stored when the panel is accepted.
-    static const double & getDraggerLastRotationIncrement();
+    static double getDraggerLastRotationIncrement();
     static const double & defaultDraggerLastRotationIncrement();
     static void removeDraggerLastRotationIncrement();
     static void setDraggerLastRotationIncrement(const double &v);
@@ -947,7 +947,7 @@ public:
     /// Sets the overlay management of the dock windows up: with it a
     /// dock window can be laid over the 3D view. On no page. Read at
     /// start.
-    static const bool & getActivateOverlay();
+    static bool getActivateOverlay();
     static const bool & defaultActivateOverlay();
     static void removeActivateOverlay();
     static void setActivateOverlay(const bool &v);
@@ -961,7 +961,7 @@ public:
     /// Distance in pixels from the edge of a dock window within which
     /// the mouse counts as on the edge, for resizing an overlaid one.
     /// On no page. Takes effect at once.
-    static const long & getDockCursorMargin();
+    static long getDockCursorMargin();
     static const long & defaultDockCursorMargin();
     static void removeDockCursorMargin();
     static void setDockCursorMargin(const long &v);
@@ -975,7 +975,7 @@ public:
     /// The tree view dock was last shown. Kept by the program; it also
     /// decides whether the tree view has a dock of its own while that
     /// setting is not stored.
-    static const bool & getDockStdTreeView();
+    static bool getDockStdTreeView();
     static const bool & defaultDockStdTreeView();
     static void removeDockStdTreeView();
     static void setDockStdTreeView(const bool &v);
@@ -989,7 +989,7 @@ public:
     /// The property view dock was last shown. Kept by the program; it
     /// also decides whether the property view has a dock of its own
     /// while that setting is not stored.
-    static const bool & getDockStdPropertyView();
+    static bool getDockStdPropertyView();
     static const bool & defaultDockStdPropertyView();
     static void removeDockStdPropertyView();
     static void setDockStdPropertyView(const bool &v);
@@ -1002,7 +1002,7 @@ public:
     ///
     /// The names of the dock windows laid over the left side of the 3D view,
     /// separated by commas, in the order of their tabs.
-    static const std::string & getOverlayLeftWidgets();
+    static std::string getOverlayLeftWidgets();
     static const std::string & defaultOverlayLeftWidgets();
     static void removeOverlayLeftWidgets();
     static void setOverlayLeftWidgets(const std::string &v);
@@ -1015,7 +1015,7 @@ public:
     ///
     /// Width in pixels of the overlay panel of the left side; 0 while it has
     /// never been sized.
-    static const long & getOverlayLeftWidth();
+    static long getOverlayLeftWidth();
     static const long & defaultOverlayLeftWidth();
     static void removeOverlayLeftWidth();
     static void setOverlayLeftWidth(const long &v);
@@ -1028,7 +1028,7 @@ public:
     ///
     /// Height in pixels of the overlay panel of the left side; 0 while it has
     /// never been sized.
-    static const long & getOverlayLeftHeight();
+    static long getOverlayLeftHeight();
     static const long & defaultOverlayLeftHeight();
     static void removeOverlayLeftHeight();
     static void setOverlayLeftHeight(const long &v);
@@ -1041,7 +1041,7 @@ public:
     ///
     /// First of the two offsets, in pixels, the overlay panel of the left side
     /// is placed with.
-    static const long & getOverlayLeftOffset1();
+    static long getOverlayLeftOffset1();
     static const long & defaultOverlayLeftOffset1();
     static void removeOverlayLeftOffset1();
     static void setOverlayLeftOffset1(const long &v);
@@ -1054,7 +1054,7 @@ public:
     ///
     /// Second of the two offsets, in pixels, the overlay panel of the left side
     /// is placed with.
-    static const long & getOverlayLeftOffset3();
+    static long getOverlayLeftOffset3();
     static const long & defaultOverlayLeftOffset3();
     static void removeOverlayLeftOffset3();
     static void setOverlayLeftOffset3(const long &v);
@@ -1066,7 +1066,7 @@ public:
     /// Accessor for parameter OverlayLeftOffset2
     ///
     /// Pixels the size of the overlay panel of the left side is changed by.
-    static const long & getOverlayLeftOffset2();
+    static long getOverlayLeftOffset2();
     static const long & defaultOverlayLeftOffset2();
     static void removeOverlayLeftOffset2();
     static void setOverlayLeftOffset2(const long &v);
@@ -1079,7 +1079,7 @@ public:
     ///
     /// The sizes in pixels of the dock windows in the overlay panel of this
     /// side, separated by commas, in the order of their tabs.
-    static const std::string & getOverlayLeftSizes();
+    static std::string getOverlayLeftSizes();
     static const std::string & defaultOverlayLeftSizes();
     static void removeOverlayLeftSizes();
     static void setOverlayLeftSizes(const std::string &v);
@@ -1093,7 +1093,7 @@ public:
     /// The overlay panel of the left side hides while the mouse is away from
     /// it. Of the four modes -- this one, EditHide, EditShow, TaskShow --
     /// the first that is on counts.
-    static const bool & getOverlayLeftAutoHide();
+    static bool getOverlayLeftAutoHide();
     static const bool & defaultOverlayLeftAutoHide();
     static void removeOverlayLeftAutoHide();
     static void setOverlayLeftAutoHide(const bool &v);
@@ -1105,7 +1105,7 @@ public:
     /// Accessor for parameter OverlayLeftEditHide
     ///
     /// The overlay panel of the left side hides while an object is edited.
-    static const bool & getOverlayLeftEditHide();
+    static bool getOverlayLeftEditHide();
     static const bool & defaultOverlayLeftEditHide();
     static void removeOverlayLeftEditHide();
     static void setOverlayLeftEditHide(const bool &v);
@@ -1118,7 +1118,7 @@ public:
     ///
     /// The overlay panel of the left side shows only while an object is
     /// edited.
-    static const bool & getOverlayLeftEditShow();
+    static bool getOverlayLeftEditShow();
     static const bool & defaultOverlayLeftEditShow();
     static void removeOverlayLeftEditShow();
     static void setOverlayLeftEditShow(const bool &v);
@@ -1131,7 +1131,7 @@ public:
     ///
     /// The overlay panel of the left side shows only while a task dialog is
     /// open.
-    static const bool & getOverlayLeftTaskShow();
+    static bool getOverlayLeftTaskShow();
     static const bool & defaultOverlayLeftTaskShow();
     static void removeOverlayLeftTaskShow();
     static void setOverlayLeftTaskShow(const bool &v);
@@ -1144,7 +1144,7 @@ public:
     ///
     /// The overlay panel of the left side was last hidden by the user. Counts
     /// only while none of its automatic modes is on.
-    static const bool & getOverlayLeftClosed();
+    static bool getOverlayLeftClosed();
     static const bool & defaultOverlayLeftClosed();
     static void removeOverlayLeftClosed();
     static void setOverlayLeftClosed(const bool &v);
@@ -1156,7 +1156,7 @@ public:
     /// Accessor for parameter OverlayLeftTransparent
     ///
     /// The overlay panel of the left side lets the 3D view show through.
-    static const bool & getOverlayLeftTransparent();
+    static bool getOverlayLeftTransparent();
     static const bool & defaultOverlayLeftTransparent();
     static void removeOverlayLeftTransparent();
     static void setOverlayLeftTransparent(const bool &v);
@@ -1169,7 +1169,7 @@ public:
     ///
     /// The names of the dock windows laid over the right side of the 3D view,
     /// separated by commas, in the order of their tabs.
-    static const std::string & getOverlayRightWidgets();
+    static std::string getOverlayRightWidgets();
     static const std::string & defaultOverlayRightWidgets();
     static void removeOverlayRightWidgets();
     static void setOverlayRightWidgets(const std::string &v);
@@ -1182,7 +1182,7 @@ public:
     ///
     /// Width in pixels of the overlay panel of the right side; 0 while it has
     /// never been sized.
-    static const long & getOverlayRightWidth();
+    static long getOverlayRightWidth();
     static const long & defaultOverlayRightWidth();
     static void removeOverlayRightWidth();
     static void setOverlayRightWidth(const long &v);
@@ -1195,7 +1195,7 @@ public:
     ///
     /// Height in pixels of the overlay panel of the right side; 0 while it has
     /// never been sized.
-    static const long & getOverlayRightHeight();
+    static long getOverlayRightHeight();
     static const long & defaultOverlayRightHeight();
     static void removeOverlayRightHeight();
     static void setOverlayRightHeight(const long &v);
@@ -1208,7 +1208,7 @@ public:
     ///
     /// First of the two offsets, in pixels, the overlay panel of the right side
     /// is placed with.
-    static const long & getOverlayRightOffset1();
+    static long getOverlayRightOffset1();
     static const long & defaultOverlayRightOffset1();
     static void removeOverlayRightOffset1();
     static void setOverlayRightOffset1(const long &v);
@@ -1221,7 +1221,7 @@ public:
     ///
     /// Second of the two offsets, in pixels, the overlay panel of the right side
     /// is placed with.
-    static const long & getOverlayRightOffset3();
+    static long getOverlayRightOffset3();
     static const long & defaultOverlayRightOffset3();
     static void removeOverlayRightOffset3();
     static void setOverlayRightOffset3(const long &v);
@@ -1233,7 +1233,7 @@ public:
     /// Accessor for parameter OverlayRightOffset2
     ///
     /// Pixels the size of the overlay panel of the right side is changed by.
-    static const long & getOverlayRightOffset2();
+    static long getOverlayRightOffset2();
     static const long & defaultOverlayRightOffset2();
     static void removeOverlayRightOffset2();
     static void setOverlayRightOffset2(const long &v);
@@ -1246,7 +1246,7 @@ public:
     ///
     /// The sizes in pixels of the dock windows in the overlay panel of this
     /// side, separated by commas, in the order of their tabs.
-    static const std::string & getOverlayRightSizes();
+    static std::string getOverlayRightSizes();
     static const std::string & defaultOverlayRightSizes();
     static void removeOverlayRightSizes();
     static void setOverlayRightSizes(const std::string &v);
@@ -1260,7 +1260,7 @@ public:
     /// The overlay panel of the right side hides while the mouse is away from
     /// it. Of the four modes -- this one, EditHide, EditShow, TaskShow --
     /// the first that is on counts.
-    static const bool & getOverlayRightAutoHide();
+    static bool getOverlayRightAutoHide();
     static const bool & defaultOverlayRightAutoHide();
     static void removeOverlayRightAutoHide();
     static void setOverlayRightAutoHide(const bool &v);
@@ -1272,7 +1272,7 @@ public:
     /// Accessor for parameter OverlayRightEditHide
     ///
     /// The overlay panel of the right side hides while an object is edited.
-    static const bool & getOverlayRightEditHide();
+    static bool getOverlayRightEditHide();
     static const bool & defaultOverlayRightEditHide();
     static void removeOverlayRightEditHide();
     static void setOverlayRightEditHide(const bool &v);
@@ -1285,7 +1285,7 @@ public:
     ///
     /// The overlay panel of the right side shows only while an object is
     /// edited.
-    static const bool & getOverlayRightEditShow();
+    static bool getOverlayRightEditShow();
     static const bool & defaultOverlayRightEditShow();
     static void removeOverlayRightEditShow();
     static void setOverlayRightEditShow(const bool &v);
@@ -1298,7 +1298,7 @@ public:
     ///
     /// The overlay panel of the right side shows only while a task dialog is
     /// open.
-    static const bool & getOverlayRightTaskShow();
+    static bool getOverlayRightTaskShow();
     static const bool & defaultOverlayRightTaskShow();
     static void removeOverlayRightTaskShow();
     static void setOverlayRightTaskShow(const bool &v);
@@ -1311,7 +1311,7 @@ public:
     ///
     /// The overlay panel of the right side was last hidden by the user. Counts
     /// only while none of its automatic modes is on.
-    static const bool & getOverlayRightClosed();
+    static bool getOverlayRightClosed();
     static const bool & defaultOverlayRightClosed();
     static void removeOverlayRightClosed();
     static void setOverlayRightClosed(const bool &v);
@@ -1323,7 +1323,7 @@ public:
     /// Accessor for parameter OverlayRightTransparent
     ///
     /// The overlay panel of the right side lets the 3D view show through.
-    static const bool & getOverlayRightTransparent();
+    static bool getOverlayRightTransparent();
     static const bool & defaultOverlayRightTransparent();
     static void removeOverlayRightTransparent();
     static void setOverlayRightTransparent(const bool &v);
@@ -1336,7 +1336,7 @@ public:
     ///
     /// The names of the dock windows laid over the top side of the 3D view,
     /// separated by commas, in the order of their tabs.
-    static const std::string & getOverlayTopWidgets();
+    static std::string getOverlayTopWidgets();
     static const std::string & defaultOverlayTopWidgets();
     static void removeOverlayTopWidgets();
     static void setOverlayTopWidgets(const std::string &v);
@@ -1349,7 +1349,7 @@ public:
     ///
     /// Width in pixels of the overlay panel of the top side; 0 while it has
     /// never been sized.
-    static const long & getOverlayTopWidth();
+    static long getOverlayTopWidth();
     static const long & defaultOverlayTopWidth();
     static void removeOverlayTopWidth();
     static void setOverlayTopWidth(const long &v);
@@ -1362,7 +1362,7 @@ public:
     ///
     /// Height in pixels of the overlay panel of the top side; 0 while it has
     /// never been sized.
-    static const long & getOverlayTopHeight();
+    static long getOverlayTopHeight();
     static const long & defaultOverlayTopHeight();
     static void removeOverlayTopHeight();
     static void setOverlayTopHeight(const long &v);
@@ -1375,7 +1375,7 @@ public:
     ///
     /// First of the two offsets, in pixels, the overlay panel of the top side
     /// is placed with.
-    static const long & getOverlayTopOffset1();
+    static long getOverlayTopOffset1();
     static const long & defaultOverlayTopOffset1();
     static void removeOverlayTopOffset1();
     static void setOverlayTopOffset1(const long &v);
@@ -1388,7 +1388,7 @@ public:
     ///
     /// Second of the two offsets, in pixels, the overlay panel of the top side
     /// is placed with.
-    static const long & getOverlayTopOffset3();
+    static long getOverlayTopOffset3();
     static const long & defaultOverlayTopOffset3();
     static void removeOverlayTopOffset3();
     static void setOverlayTopOffset3(const long &v);
@@ -1400,7 +1400,7 @@ public:
     /// Accessor for parameter OverlayTopOffset2
     ///
     /// Pixels the size of the overlay panel of the top side is changed by.
-    static const long & getOverlayTopOffset2();
+    static long getOverlayTopOffset2();
     static const long & defaultOverlayTopOffset2();
     static void removeOverlayTopOffset2();
     static void setOverlayTopOffset2(const long &v);
@@ -1413,7 +1413,7 @@ public:
     ///
     /// The sizes in pixels of the dock windows in the overlay panel of this
     /// side, separated by commas, in the order of their tabs.
-    static const std::string & getOverlayTopSizes();
+    static std::string getOverlayTopSizes();
     static const std::string & defaultOverlayTopSizes();
     static void removeOverlayTopSizes();
     static void setOverlayTopSizes(const std::string &v);
@@ -1427,7 +1427,7 @@ public:
     /// The overlay panel of the top side hides while the mouse is away from
     /// it. Of the four modes -- this one, EditHide, EditShow, TaskShow --
     /// the first that is on counts.
-    static const bool & getOverlayTopAutoHide();
+    static bool getOverlayTopAutoHide();
     static const bool & defaultOverlayTopAutoHide();
     static void removeOverlayTopAutoHide();
     static void setOverlayTopAutoHide(const bool &v);
@@ -1439,7 +1439,7 @@ public:
     /// Accessor for parameter OverlayTopEditHide
     ///
     /// The overlay panel of the top side hides while an object is edited.
-    static const bool & getOverlayTopEditHide();
+    static bool getOverlayTopEditHide();
     static const bool & defaultOverlayTopEditHide();
     static void removeOverlayTopEditHide();
     static void setOverlayTopEditHide(const bool &v);
@@ -1452,7 +1452,7 @@ public:
     ///
     /// The overlay panel of the top side shows only while an object is
     /// edited.
-    static const bool & getOverlayTopEditShow();
+    static bool getOverlayTopEditShow();
     static const bool & defaultOverlayTopEditShow();
     static void removeOverlayTopEditShow();
     static void setOverlayTopEditShow(const bool &v);
@@ -1465,7 +1465,7 @@ public:
     ///
     /// The overlay panel of the top side shows only while a task dialog is
     /// open.
-    static const bool & getOverlayTopTaskShow();
+    static bool getOverlayTopTaskShow();
     static const bool & defaultOverlayTopTaskShow();
     static void removeOverlayTopTaskShow();
     static void setOverlayTopTaskShow(const bool &v);
@@ -1478,7 +1478,7 @@ public:
     ///
     /// The overlay panel of the top side was last hidden by the user. Counts
     /// only while none of its automatic modes is on.
-    static const bool & getOverlayTopClosed();
+    static bool getOverlayTopClosed();
     static const bool & defaultOverlayTopClosed();
     static void removeOverlayTopClosed();
     static void setOverlayTopClosed(const bool &v);
@@ -1490,7 +1490,7 @@ public:
     /// Accessor for parameter OverlayTopTransparent
     ///
     /// The overlay panel of the top side lets the 3D view show through.
-    static const bool & getOverlayTopTransparent();
+    static bool getOverlayTopTransparent();
     static const bool & defaultOverlayTopTransparent();
     static void removeOverlayTopTransparent();
     static void setOverlayTopTransparent(const bool &v);
@@ -1503,7 +1503,7 @@ public:
     ///
     /// The names of the dock windows laid over the bottom side of the 3D view,
     /// separated by commas, in the order of their tabs.
-    static const std::string & getOverlayBottomWidgets();
+    static std::string getOverlayBottomWidgets();
     static const std::string & defaultOverlayBottomWidgets();
     static void removeOverlayBottomWidgets();
     static void setOverlayBottomWidgets(const std::string &v);
@@ -1516,7 +1516,7 @@ public:
     ///
     /// Width in pixels of the overlay panel of the bottom side; 0 while it has
     /// never been sized.
-    static const long & getOverlayBottomWidth();
+    static long getOverlayBottomWidth();
     static const long & defaultOverlayBottomWidth();
     static void removeOverlayBottomWidth();
     static void setOverlayBottomWidth(const long &v);
@@ -1529,7 +1529,7 @@ public:
     ///
     /// Height in pixels of the overlay panel of the bottom side; 0 while it has
     /// never been sized.
-    static const long & getOverlayBottomHeight();
+    static long getOverlayBottomHeight();
     static const long & defaultOverlayBottomHeight();
     static void removeOverlayBottomHeight();
     static void setOverlayBottomHeight(const long &v);
@@ -1542,7 +1542,7 @@ public:
     ///
     /// First of the two offsets, in pixels, the overlay panel of the bottom side
     /// is placed with.
-    static const long & getOverlayBottomOffset1();
+    static long getOverlayBottomOffset1();
     static const long & defaultOverlayBottomOffset1();
     static void removeOverlayBottomOffset1();
     static void setOverlayBottomOffset1(const long &v);
@@ -1555,7 +1555,7 @@ public:
     ///
     /// Second of the two offsets, in pixels, the overlay panel of the bottom side
     /// is placed with.
-    static const long & getOverlayBottomOffset3();
+    static long getOverlayBottomOffset3();
     static const long & defaultOverlayBottomOffset3();
     static void removeOverlayBottomOffset3();
     static void setOverlayBottomOffset3(const long &v);
@@ -1567,7 +1567,7 @@ public:
     /// Accessor for parameter OverlayBottomOffset2
     ///
     /// Pixels the size of the overlay panel of the bottom side is changed by.
-    static const long & getOverlayBottomOffset2();
+    static long getOverlayBottomOffset2();
     static const long & defaultOverlayBottomOffset2();
     static void removeOverlayBottomOffset2();
     static void setOverlayBottomOffset2(const long &v);
@@ -1580,7 +1580,7 @@ public:
     ///
     /// The sizes in pixels of the dock windows in the overlay panel of this
     /// side, separated by commas, in the order of their tabs.
-    static const std::string & getOverlayBottomSizes();
+    static std::string getOverlayBottomSizes();
     static const std::string & defaultOverlayBottomSizes();
     static void removeOverlayBottomSizes();
     static void setOverlayBottomSizes(const std::string &v);
@@ -1594,7 +1594,7 @@ public:
     /// The overlay panel of the bottom side hides while the mouse is away from
     /// it. Of the four modes -- this one, EditHide, EditShow, TaskShow --
     /// the first that is on counts.
-    static const bool & getOverlayBottomAutoHide();
+    static bool getOverlayBottomAutoHide();
     static const bool & defaultOverlayBottomAutoHide();
     static void removeOverlayBottomAutoHide();
     static void setOverlayBottomAutoHide(const bool &v);
@@ -1606,7 +1606,7 @@ public:
     /// Accessor for parameter OverlayBottomEditHide
     ///
     /// The overlay panel of the bottom side hides while an object is edited.
-    static const bool & getOverlayBottomEditHide();
+    static bool getOverlayBottomEditHide();
     static const bool & defaultOverlayBottomEditHide();
     static void removeOverlayBottomEditHide();
     static void setOverlayBottomEditHide(const bool &v);
@@ -1619,7 +1619,7 @@ public:
     ///
     /// The overlay panel of the bottom side shows only while an object is
     /// edited.
-    static const bool & getOverlayBottomEditShow();
+    static bool getOverlayBottomEditShow();
     static const bool & defaultOverlayBottomEditShow();
     static void removeOverlayBottomEditShow();
     static void setOverlayBottomEditShow(const bool &v);
@@ -1632,7 +1632,7 @@ public:
     ///
     /// The overlay panel of the bottom side shows only while a task dialog is
     /// open.
-    static const bool & getOverlayBottomTaskShow();
+    static bool getOverlayBottomTaskShow();
     static const bool & defaultOverlayBottomTaskShow();
     static void removeOverlayBottomTaskShow();
     static void setOverlayBottomTaskShow(const bool &v);
@@ -1645,7 +1645,7 @@ public:
     ///
     /// The overlay panel of the bottom side was last hidden by the user. Counts
     /// only while none of its automatic modes is on.
-    static const bool & getOverlayBottomClosed();
+    static bool getOverlayBottomClosed();
     static const bool & defaultOverlayBottomClosed();
     static void removeOverlayBottomClosed();
     static void setOverlayBottomClosed(const bool &v);
@@ -1657,7 +1657,7 @@ public:
     /// Accessor for parameter OverlayBottomTransparent
     ///
     /// The overlay panel of the bottom side lets the 3D view show through.
-    static const bool & getOverlayBottomTransparent();
+    static bool getOverlayBottomTransparent();
     static const bool & defaultOverlayBottomTransparent();
     static void removeOverlayBottomTransparent();
     static void setOverlayBottomTransparent(const bool &v);

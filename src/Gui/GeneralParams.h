@@ -78,7 +78,7 @@ public:
     /// User interface language, as its English name (English, German,
     /// ...). Empty or not set uses the system's language. A change
     /// retranslates the interface at once.
-    static const std::string & getLanguage();
+    static std::string getLanguage();
     static const std::string & defaultLanguage();
     static void removeLanguage();
     static void setLanguage(const std::string &v);
@@ -92,7 +92,7 @@ public:
     /// Decimal and group separators of numbers: 0 the operating system's,
     /// 1 those of the interface language, 2 C/POSIX. Takes effect shortly
     /// after a change.
-    static const long & getUseLocaleFormatting();
+    static long getUseLocaleFormatting();
     static const long & defaultUseLocaleFormatting();
     static void removeUseLocaleFormatting();
     static void setUseLocaleFormatting(const long &v);
@@ -105,7 +105,7 @@ public:
     ///
     /// Type the locale's decimal separator with the decimal key of the
     /// numeric keypad, whatever the keyboard layout sends for it.
-    static const bool & getSubstituteDecimalSeparator();
+    static bool getSubstituteDecimalSeparator();
     static const bool & defaultSubstituteDecimalSeparator();
     static void removeSubstituteDecimalSeparator();
     static void setSubstituteDecimalSeparator(const bool &v);
@@ -118,7 +118,7 @@ public:
     ///
     /// Blink the text cursor in text and number input fields. When off it
     /// stays steady. Takes effect at once.
-    static const bool & getEnableCursorBlinking();
+    static bool getEnableCursorBlinking();
     static const bool & defaultEnableCursorBlinking();
     static void removeEnableCursorBlinking();
     static void setEnableCursorBlinking(const bool &v);
@@ -131,7 +131,7 @@ public:
     ///
     /// Show the splash screen while the program starts. Takes effect at
     /// the next start.
-    static const bool & getShowSplasher();
+    static bool getShowSplasher();
     static const bool & defaultShowSplasher();
     static void removeShowSplasher();
     static void setShowSplasher(const bool &v);
@@ -144,7 +144,7 @@ public:
     ///
     /// Show the loading messages on the splash screen. When off it shows
     /// its image only. Takes effect at the next start.
-    static const bool & getShowSplasherMessages();
+    static bool getShowSplasherMessages();
     static const bool & defaultShowSplasherMessages();
     static void removeShowSplasherMessages();
     static void setShowSplasherMessages(const bool &v);
@@ -157,7 +157,7 @@ public:
     ///
     /// Show the version number after the application name in the main
     /// window's title. Takes effect at the next start.
-    static const bool & getShowVersionInTitle();
+    static bool getShowVersionInTitle();
     static const bool & defaultShowVersionInTitle();
     static void removeShowVersionInTitle();
     static void setShowVersionInTitle(const bool &v);
@@ -171,7 +171,7 @@ public:
     /// Apply each change made in the Preferences dialog as it is made,
     /// without Apply or OK. When off a change is stored when Apply or OK
     /// is pressed.
-    static const bool & getAutoApplyPreference();
+    static bool getAutoApplyPreference();
     static const bool & defaultAutoApplyPreference();
     static void removeAutoApplyPreference();
     static void setAutoApplyPreference(const bool &v);
@@ -185,7 +185,7 @@ public:
     /// Write the settings file when the Preferences dialog is accepted and
     /// when the list of recent files or of recent macros changes. When
     /// off those do not write it.
-    static const bool & getSaveUserParameter();
+    static bool getSaveUserParameter();
     static const bool & defaultSaveUserParameter();
     static void removeSaveUserParameter();
     static void setSaveUserParameter(const bool &v);
@@ -199,7 +199,7 @@ public:
     /// Size of tool bar icons in pixels, at least 5. The icons of the menu
     /// bar, the status bar and the workbench selector follow it unless
     /// given a size of their own. Takes effect shortly after a change.
-    static const long & getToolbarIconSize();
+    static long getToolbarIconSize();
     static const long & defaultToolbarIconSize();
     static void removeToolbarIconSize();
     static void setToolbarIconSize(const long &v);
@@ -212,7 +212,7 @@ public:
     ///
     /// Icon size in pixels of the workbench tab bar. 0 uses the tool bar
     /// icon size.
-    static const long & getWorkbenchTabIconSize();
+    static long getWorkbenchTabIconSize();
     static const long & defaultWorkbenchTabIconSize();
     static void removeWorkbenchTabIconSize();
     static void setWorkbenchTabIconSize(const long &v);
@@ -225,7 +225,7 @@ public:
     ///
     /// Icon size in pixels of the workbench selector's combo box. 0 uses
     /// 0.8 times the tool bar icon size.
-    static const long & getWorkbenchComboIconSize();
+    static long getWorkbenchComboIconSize();
     static const long & defaultWorkbenchComboIconSize();
     static void removeWorkbenchComboIconSize();
     static void setWorkbenchComboIconSize(const long &v);
@@ -238,7 +238,7 @@ public:
     ///
     /// Icon size in pixels of tool bars placed in the status bar. 0 uses
     /// 0.6 times the tool bar icon size.
-    static const long & getStatusBarIconSize();
+    static long getStatusBarIconSize();
     static const long & defaultStatusBarIconSize();
     static void removeStatusBarIconSize();
     static void setStatusBarIconSize(const long &v);
@@ -252,7 +252,7 @@ public:
     /// Icon size in pixels of tool bars placed beside the menu bar. 0 uses
     /// 0.8 times the tool bar icon size, or all of it with the custom
     /// title bar.
-    static const long & getMenuBarIconSize();
+    static long getMenuBarIconSize();
     static const long & defaultMenuBarIconSize();
     static void removeMenuBarIconSize();
     static void setMenuBarIconSize(const long &v);
@@ -265,7 +265,7 @@ public:
     ///
     /// Keep the tool bars docked in the menu bar and in the status bar
     /// from being dragged out. Set from the tool bar lock menu.
-    static const bool & getLockTitleToolBars();
+    static bool getLockTitleToolBars();
     static const bool & defaultLockTitleToolBars();
     static void removeLockTitleToolBars();
     static void setLockTitleToolBars(const bool &v);
@@ -279,7 +279,7 @@ public:
     /// Ignore the mouse wheel over combo boxes and over spin boxes that
     /// do not have the keyboard focus, so that scrolling a panel does not
     /// change values. Takes effect at the next start.
-    static const bool & getComboBoxWheelEventFilter();
+    static bool getComboBoxWheelEventFilter();
     static const bool & defaultComboBoxWheelEventFilter();
     static void removeComboBoxWheelEventFilter();
     static void setComboBoxWheelEventFilter(const bool &v);
@@ -294,7 +294,7 @@ public:
     /// $LastModule for the one that was active last. Empty or not set
     /// uses the configured start workbench. Takes effect at the next
     /// start.
-    static const std::string & getAutoloadModule();
+    static std::string getAutoloadModule();
     static const std::string & defaultAutoloadModule();
     static void removeAutoloadModule();
     static void setAutoloadModule(const std::string &v);
@@ -307,7 +307,7 @@ public:
     ///
     /// Comma separated names of the workbenches loaded in the background
     /// at start, without being shown. Takes effect at the next start.
-    static const std::string & getBackgroundAutoloadModules();
+    static std::string getBackgroundAutoloadModules();
     static const std::string & defaultBackgroundAutoloadModules();
     static void removeBackgroundAutoloadModules();
     static void setBackgroundAutoloadModules(const std::string &v);
@@ -322,7 +322,7 @@ public:
     /// selected. %F is the document, %Lx the object labels joined by x,
     /// %Px the parent and object labels joined by x, %U the UTC time, %D
     /// the local time.
-    static const std::string & getExportDefaultFilenameSingle();
+    static std::string getExportDefaultFilenameSingle();
     static const std::string & defaultExportDefaultFilenameSingle();
     static void removeExportDefaultFilenameSingle();
     static void setExportDefaultFilenameSingle(const std::string &v);
@@ -336,7 +336,7 @@ public:
     /// Pattern of the file name Export offers when the selection is not
     /// exactly one object. The codes are those of the pattern for one
     /// object: %F, %Lx, %Px, %U, %D.
-    static const std::string & getExportDefaultFilenameMultiple();
+    static std::string getExportDefaultFilenameMultiple();
     static const std::string & defaultExportDefaultFilenameMultiple();
     static void removeExportDefaultFilenameMultiple();
     static void setExportDefaultFilenameMultiple(const std::string &v);
@@ -348,7 +348,7 @@ public:
     /// Accessor for parameter RecentIncludesImported
     ///
     /// Add files opened with Import to the list of recent files.
-    static const bool & getRecentIncludesImported();
+    static bool getRecentIncludesImported();
     static const bool & defaultRecentIncludesImported();
     static void removeRecentIncludesImported();
     static void setRecentIncludesImported(const bool &v);
@@ -361,7 +361,7 @@ public:
     ///
     /// Add exported files to the list of recent files, where some module
     /// can open that type of file.
-    static const bool & getRecentIncludesExported();
+    static bool getRecentIncludesExported();
     static const bool & defaultRecentIncludesExported();
     static void removeRecentIncludesExported();
     static void setRecentIncludesExported(const bool &v);
@@ -374,7 +374,7 @@ public:
     ///
     /// Directory downloaded files are saved in. Empty uses a folder named
     /// after the program inside the user's Documents folder.
-    static const std::string & getDownloadPath();
+    static std::string getDownloadPath();
     static const std::string & defaultDownloadPath();
     static void removeDownloadPath();
     static void setDownloadPath(const std::string &v);
@@ -387,7 +387,7 @@ public:
     ///
     /// Index of the tab the combined report view shows first. Read when
     /// the view is made.
-    static const long & getAutoloadTab();
+    static long getAutoloadTab();
     static const long & defaultAutoloadTab();
     static void removeAutoloadTab();
     static void setAutoloadTab(const long &v);
@@ -400,7 +400,7 @@ public:
     ///
     /// How many nested levels of progress per thread the progress
     /// detail popup shows. Less than 1 counts as 1.
-    static const long & getProgressDetailLevels();
+    static long getProgressDetailLevels();
     static const long & defaultProgressDetailLevels();
     static void removeProgressDetailLevels();
     static void setProgressDetailLevels(const long &v);
@@ -414,7 +414,7 @@ public:
     /// Under WSL with both Wayland and X11 at hand, and QT_QPA_PLATFORM
     /// not set, start on X11 (xcb) instead of Wayland. Takes effect at
     /// the next start.
-    static const bool & getPreferXcbOnWsl();
+    static bool getPreferXcbOnWsl();
     static const bool & defaultPreferXcbOnWsl();
     static void removePreferXcbOnWsl();
     static void setPreferXcbOnWsl(const bool &v);
@@ -428,7 +428,7 @@ public:
     /// Interface languages added to the built-in table, as pairs
     /// "Language Name"="code"; one after the other. Takes effect at
     /// the next start.
-    static const std::string & getAdditionalLanguageDomainEntries();
+    static std::string getAdditionalLanguageDomainEntries();
     static const std::string & defaultAdditionalLanguageDomainEntries();
     static void removeAdditionalLanguageDomainEntries();
     static void setAdditionalLanguageDomainEntries(const std::string &v);
@@ -441,7 +441,7 @@ public:
     ///
     /// Directory searched for translation files ahead of the user's and
     /// the installation's own. Takes effect at the next start.
-    static const std::string & getAdditionalTranslationsDirectory();
+    static std::string getAdditionalTranslationsDirectory();
     static const std::string & defaultAdditionalTranslationsDirectory();
     static void removeAdditionalTranslationsDirectory();
     static void setAdditionalTranslationsDirectory(const std::string &v);
@@ -454,7 +454,7 @@ public:
     ///
     /// Directory used for temporary files instead of the system's, when
     /// it exists. Takes effect at the next start.
-    static const std::string & getTempPath();
+    static std::string getTempPath();
     static const std::string & defaultTempPath();
     static void removeTempPath();
     static void setTempPath(const std::string &v);
@@ -469,7 +469,7 @@ public:
     /// which the next session starts in while the start-up workbench
     /// is set to the last one used. Stored by the program; empty until
     /// then, when the start workbench is used.
-    static const std::string & getLastModule();
+    static std::string getLastModule();
     static const std::string & defaultLastModule();
     static void removeLastModule();
     static void setLastModule(const std::string &v);
@@ -483,7 +483,7 @@ public:
     /// The folder the file dialogs were last in, which they open on.
     /// Stored by the program; empty until then, when the home folder
     /// is used.
-    static const std::string & getFileOpenSavePath();
+    static std::string getFileOpenSavePath();
     static const std::string & defaultFileOpenSavePath();
     static void removeFileOpenSavePath();
     static void setFileOpenSavePath(const std::string &v);
@@ -496,7 +496,7 @@ public:
     ///
     /// The file type last chosen in the Import dialog, which it opens
     /// with. Stored by the program.
-    static const std::string & getFileImportFilter();
+    static std::string getFileImportFilter();
     static const std::string & defaultFileImportFilter();
     static void removeFileImportFilter();
     static void setFileImportFilter(const std::string &v);
@@ -509,7 +509,7 @@ public:
     ///
     /// The file type last chosen in the Export dialog, which it opens
     /// with. Stored by the program.
-    static const std::string & getFileExportFilter();
+    static std::string getFileExportFilter();
     static const std::string & defaultFileExportFilter();
     static void removeFileExportFilter();
     static void setFileExportFilter(const std::string &v);
@@ -522,7 +522,7 @@ public:
     ///
     /// The file format last chosen in the Save picture dialog. Stored
     /// by the program.
-    static const std::string & getOffscreenImageFormat();
+    static std::string getOffscreenImageFormat();
     static const std::string & defaultOffscreenImageFormat();
     static void removeOffscreenImageFormat();
     static void setOffscreenImageFormat(const std::string &v);
@@ -535,7 +535,7 @@ public:
     ///
     /// The background last chosen in the options of the Save picture
     /// dialog, as the number of its entry. Stored by the program.
-    static const long & getOffscreenImageBackground();
+    static long getOffscreenImageBackground();
     static const long & defaultOffscreenImageBackground();
     static void removeOffscreenImageBackground();
     static void setOffscreenImageBackground(const long &v);
@@ -549,7 +549,7 @@ public:
     /// The state the box 'Apply answer to all' was last left in, in the
     /// question about unsaved documents at closing. Stored by the
     /// program.
-    static const bool & getConfirmAll();
+    static bool getConfirmAll();
     static const bool & defaultConfirmAll();
     static void removeConfirmAll();
     static void setConfirmAll(const bool &v);
@@ -563,7 +563,7 @@ public:
     /// The state the box that selects the dependencies of an object with
     /// it was last left in, in the object selection dialog. Stored by
     /// the program.
-    static const bool & getObjectSelectionAutoDeps();
+    static bool getObjectSelectionAutoDeps();
     static const bool & defaultObjectSelectionAutoDeps();
     static void removeObjectSelectionAutoDeps();
     static void setObjectSelectionAutoDeps(const bool &v);
@@ -576,7 +576,7 @@ public:
     ///
     /// Whether the object selection dialog last showed its dependency
     /// lists. Stored by the program.
-    static const bool & getObjectSelectionShowDeps();
+    static bool getObjectSelectionShowDeps();
     static const bool & defaultObjectSelectionShowDeps();
     static void removeObjectSelectionShowDeps();
     static void setObjectSelectionShowDeps(const bool &v);
@@ -591,7 +591,7 @@ public:
     /// of the entry of Edit > Edit mode: 0 the object's default, 1
     /// transform, 2 cutting, 3 colour. Stored when the menu is used and
     /// read at start.
-    static const long & getUserEditMode();
+    static long getUserEditMode();
     static const long & defaultUserEditMode();
     static void removeUserEditMode();
     static void setUserEditMode(const long &v);

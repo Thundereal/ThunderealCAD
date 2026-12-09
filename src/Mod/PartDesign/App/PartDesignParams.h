@@ -77,7 +77,7 @@ public:
     /// New PartDesign features get Refine switched on: faces that lie
     /// on the same surface are merged after the feature is computed.
     /// Read when a feature is created.
-    static const bool & getRefineModel();
+    static bool getRefineModel();
     static const bool & defaultRefineModel();
     static void removeRefineModel();
     static void setRefineModel(const bool &v);
@@ -90,7 +90,7 @@ public:
     ///
     /// What a new Hole takes from its sketch: 0 circles and arcs, 1
     /// points, circles and arcs, 2 points. Read when a Hole is created.
-    static const long & getdefaultBaseTypeHole();
+    static long getdefaultBaseTypeHole();
     static const long & defaultdefaultBaseTypeHole();
     static void removedefaultBaseTypeHole();
     static void setdefaultBaseTypeHole(const long &v);
@@ -104,7 +104,7 @@ public:
     /// Open the attachment panel for every new sketch, also when a
     /// single planar face or plane is selected, which is otherwise
     /// sketched on at once.
-    static const bool & getNewSketchUseAttachmentDialog();
+    static bool getNewSketchUseAttachmentDialog();
     static const bool & defaultNewSketchUseAttachmentDialog();
     static void removeNewSketchUseAttachmentDialog();
     static void setNewSketchUseAttachmentDialog(const bool &v);
@@ -117,7 +117,7 @@ public:
     ///
     /// Removing a body from a PartDesign Boolean also deletes the body.
     /// The check box of the Boolean task panel.
-    static const bool & getBooleanDeleteOnRemove();
+    static bool getBooleanDeleteOnRemove();
     static const bool & defaultBooleanDeleteOnRemove();
     static void removeBooleanDeleteOnRemove();
     static void setBooleanDeleteOnRemove(const bool &v);
@@ -129,7 +129,7 @@ public:
     /// Accessor for parameter SwitchToWB
     ///
     /// Activate the PartDesign workbench when a body is double-clicked.
-    static const bool & getSwitchToWB();
+    static bool getSwitchToWB();
     static const bool & defaultSwitchToWB();
     static void removeSwitchToWB();
     static void setSwitchToWB(const bool &v);
@@ -142,7 +142,7 @@ public:
     ///
     /// Bring the task view to the front when the PartDesign workbench is
     /// activated.
-    static const bool & getSwitchToTask();
+    static bool getSwitchToTask();
     static const bool & defaultSwitchToTask();
     static void removeSwitchToTask();
     static void setSwitchToTask(const bool &v);
@@ -154,7 +154,7 @@ public:
     /// Accessor for parameter CoordinateSystemFontSize
     ///
     /// Font size of the axis labels of a new local coordinate system.
-    static const long & getCoordinateSystemFontSize();
+    static long getCoordinateSystemFontSize();
     static const long & defaultCoordinateSystemFontSize();
     static void removeCoordinateSystemFontSize();
     static void setCoordinateSystemFontSize(const long &v);
@@ -166,7 +166,7 @@ public:
     /// Accessor for parameter CoordinateSystemZoom
     ///
     /// Size factor of a new local coordinate system.
-    static const double & getCoordinateSystemZoom();
+    static double getCoordinateSystemZoom();
     static const double & defaultCoordinateSystemZoom();
     static void removeCoordinateSystemZoom();
     static void setCoordinateSystemZoom(const double &v);
@@ -178,7 +178,7 @@ public:
     /// Accessor for parameter CoordinateSystemShowLabel
     ///
     /// Show the axis labels of a new local coordinate system.
-    static const bool & getCoordinateSystemShowLabel();
+    static bool getCoordinateSystemShowLabel();
     static const bool & defaultCoordinateSystemShowLabel();
     static void removeCoordinateSystemShowLabel();
     static void setCoordinateSystemShowLabel(const bool &v);
@@ -191,7 +191,7 @@ public:
     ///
     /// Draw a new local coordinate system on top of everything else
     /// while it is selected.
-    static const bool & getCoordinateSystemSelectOnTop();
+    static bool getCoordinateSystemSelectOnTop();
     static const bool & defaultCoordinateSystemSelectOnTop();
     static void removeCoordinateSystemSelectOnTop();
     static void setCoordinateSystemSelectOnTop(const bool &v);

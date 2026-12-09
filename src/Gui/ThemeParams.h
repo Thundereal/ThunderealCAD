@@ -77,7 +77,7 @@ public:
     ///
     /// Highlight colour of the style sheets: hovered, selected and
     /// checked items. Applied shortly after a change.
-    static const unsigned long & getThemeAccentColor1();
+    static unsigned long getThemeAccentColor1();
     static const unsigned long & defaultThemeAccentColor1();
     static void removeThemeAccentColor1();
     static void setThemeAccentColor1(const unsigned long &v);
@@ -91,7 +91,7 @@ public:
     /// Colour the style sheets use for the engaged state: focus, a
     /// pressed button, an open combo box. The Dark theme sets a lighter
     /// one. Applied shortly after a change.
-    static const unsigned long & getThemeAccentColor2();
+    static unsigned long getThemeAccentColor2();
     static const unsigned long & defaultThemeAccentColor2();
     static void removeThemeAccentColor2();
     static void setThemeAccentColor2(const unsigned long &v);
@@ -104,7 +104,7 @@ public:
     ///
     /// Far end of the gradients the style sheets draw from accent colour
     /// 1. Applied shortly after a change.
-    static const unsigned long & getThemeAccentColor3();
+    static unsigned long getThemeAccentColor3();
     static const unsigned long & defaultThemeAccentColor3();
     static void removeThemeAccentColor3();
     static void setThemeAccentColor3(const unsigned long &v);

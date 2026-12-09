@@ -28,6 +28,9 @@ NotificationAreaParams.define()
 ]]]*/
 
 // Auto generated code (Tools/params_utils.py:198)
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -35,13 +38,13 @@ NotificationAreaParams.define()
 #include "NotificationAreaParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:210)
+// Auto generated code (Tools/params_utils.py:213)
 namespace {
 class NotificationAreaParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(NotificationAreaParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    // Auto generated code (Tools/params_utils.py:228)
+    // Auto generated code (Tools/params_utils.py:231)
     fastsignals::signal<void (const char*)> signalParamChanged;
     void signalAll()
     {
@@ -57,21 +60,21 @@ public:
         signalParamChanged("DeveloperErrorSubscriptionEnabled");
         signalParamChanged("DeveloperWarningSubscriptionEnabled");
 
-    // Auto generated code (Tools/params_utils.py:241)
+    // Auto generated code (Tools/params_utils.py:244)
     }
-    bool NotificationAreaEnabled;
-    bool NonIntrusiveNotificationsEnabled;
-    long NotificationTime;
-    long MaxOpenNotifications;
-    long NotificiationWidth;
-    bool HideNonIntrusiveNotificationsWhenWindowDeactivated;
-    bool PreventNonIntrusiveNotificationsWhenWindowNotActive;
-    long MaxWidgetMessages;
-    bool AutoRemoveUserNotifications;
-    bool DeveloperErrorSubscriptionEnabled;
-    bool DeveloperWarningSubscriptionEnabled;
+    std::atomic<bool> NotificationAreaEnabled;
+    std::atomic<bool> NonIntrusiveNotificationsEnabled;
+    std::atomic<long> NotificationTime;
+    std::atomic<long> MaxOpenNotifications;
+    std::atomic<long> NotificiationWidth;
+    std::atomic<bool> HideNonIntrusiveNotificationsWhenWindowDeactivated;
+    std::atomic<bool> PreventNonIntrusiveNotificationsWhenWindowNotActive;
+    std::atomic<long> MaxWidgetMessages;
+    std::atomic<bool> AutoRemoveUserNotifications;
+    std::atomic<bool> DeveloperErrorSubscriptionEnabled;
+    std::atomic<bool> DeveloperWarningSubscriptionEnabled;
 
-    // Auto generated code (Tools/params_utils.py:254)
+    // Auto generated code (Tools/params_utils.py:264)
     NotificationAreaParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/NotificationArea");
         handle->Attach(this);
@@ -100,10 +103,10 @@ public:
         funcs["DeveloperWarningSubscriptionEnabled"] = &NotificationAreaParamsP::updateDeveloperWarningSubscriptionEnabled;
     }
 
-    // Auto generated code (Tools/params_utils.py:284)
+    // Auto generated code (Tools/params_utils.py:294)
     ~NotificationAreaParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:297)
+    // Auto generated code (Tools/params_utils.py:307)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -115,53 +118,53 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateNotificationAreaEnabled(NotificationAreaParamsP *self) {
         self->NotificationAreaEnabled = self->handle->GetBool("NotificationAreaEnabled", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateNonIntrusiveNotificationsEnabled(NotificationAreaParamsP *self) {
         self->NonIntrusiveNotificationsEnabled = self->handle->GetBool("NonIntrusiveNotificationsEnabled", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateNotificationTime(NotificationAreaParamsP *self) {
         self->NotificationTime = self->handle->GetInt("NotificationTime", 20);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMaxOpenNotifications(NotificationAreaParamsP *self) {
         self->MaxOpenNotifications = self->handle->GetInt("MaxOpenNotifications", 15);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateNotificiationWidth(NotificationAreaParamsP *self) {
         self->NotificiationWidth = self->handle->GetInt("NotificiationWidth", 800);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateHideNonIntrusiveNotificationsWhenWindowDeactivated(NotificationAreaParamsP *self) {
         self->HideNonIntrusiveNotificationsWhenWindowDeactivated = self->handle->GetBool("HideNonIntrusiveNotificationsWhenWindowDeactivated", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePreventNonIntrusiveNotificationsWhenWindowNotActive(NotificationAreaParamsP *self) {
         self->PreventNonIntrusiveNotificationsWhenWindowNotActive = self->handle->GetBool("PreventNonIntrusiveNotificationsWhenWindowNotActive", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMaxWidgetMessages(NotificationAreaParamsP *self) {
         self->MaxWidgetMessages = self->handle->GetInt("MaxWidgetMessages", 1000);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAutoRemoveUserNotifications(NotificationAreaParamsP *self) {
         self->AutoRemoveUserNotifications = self->handle->GetBool("AutoRemoveUserNotifications", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDeveloperErrorSubscriptionEnabled(NotificationAreaParamsP *self) {
         self->DeveloperErrorSubscriptionEnabled = self->handle->GetBool("DeveloperErrorSubscriptionEnabled", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDeveloperWarningSubscriptionEnabled(NotificationAreaParamsP *self) {
         self->DeveloperWarningSubscriptionEnabled = self->handle->GetBool("DeveloperWarningSubscriptionEnabled", false);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:336)
+// Auto generated code (Tools/params_utils.py:371)
 NotificationAreaParamsP *instance() {
     static NotificationAreaParamsP *inst = new NotificationAreaParamsP;
     return inst;
@@ -169,7 +172,7 @@ NotificationAreaParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:352)
+// Auto generated code (Tools/params_utils.py:387)
 static const App::ParamRegistry::Registrar _NotificationAreaParamsRegistrar({
     App::ParamInfo("Gui", "NotificationAreaParams", "User parameter:BaseApp/Preferences/NotificationArea", "NotificationAreaEnabled", "NotificationAreaEnabled", App::ParamInfo::Bool, true)
         .setTitle("Enable notification area")
@@ -213,54 +216,54 @@ static const App::ParamRegistry::Registrar _NotificationAreaParamsRegistrar({
     App::ParamInfo("Gui", "NotificationAreaParams", "User parameter:BaseApp/Preferences/NotificationArea", "DeveloperWarningSubscriptionEnabled", "DeveloperWarningSubscriptionEnabled", App::ParamInfo::Bool, false)
         .setTitle("Debug warnings")
         .setDoc("Show warnings meant for developers in the notification area too."),
-});
+}, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:368)
+// Auto generated code (Tools/params_utils.py:409)
 ParameterGrp::handle NotificationAreaParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:378)
+// Auto generated code (Tools/params_utils.py:419)
 fastsignals::signal<void (const char*)> &
 NotificationAreaParams::signalParamChanged() {
     return instance()->signalParamChanged;
 }
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:428)
 void NotificationAreaParams::signalAll() {
     instance()->signalAll();
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docNotificationAreaEnabled() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Show the notification area in the status bar and collect\n"
 "notifications in it. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NotificationAreaParams::getNotificationAreaEnabled() {
-    return instance()->NotificationAreaEnabled;
+// Auto generated code (Tools/params_utils.py:446)
+bool NotificationAreaParams::getNotificationAreaEnabled() {
+    return instance()->NotificationAreaEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NotificationAreaParams::defaultNotificationAreaEnabled() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setNotificationAreaEnabled(const bool &v) {
     instance()->handle->SetBool("NotificationAreaEnabled",v);
     instance()->NotificationAreaEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removeNotificationAreaEnabled() {
     instance()->handle->RemoveBool("NotificationAreaEnabled");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docNonIntrusiveNotificationsEnabled() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Show a notification in a bubble next to the notification area\n"
@@ -268,282 +271,282 @@ const char *NotificationAreaParams::docNonIntrusiveNotificationsEnabled() {
 "notification that asks for it is shown as a dialog box.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NotificationAreaParams::getNonIntrusiveNotificationsEnabled() {
-    return instance()->NonIntrusiveNotificationsEnabled;
+// Auto generated code (Tools/params_utils.py:446)
+bool NotificationAreaParams::getNonIntrusiveNotificationsEnabled() {
+    return instance()->NonIntrusiveNotificationsEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NotificationAreaParams::defaultNonIntrusiveNotificationsEnabled() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setNonIntrusiveNotificationsEnabled(const bool &v) {
     instance()->handle->SetBool("NonIntrusiveNotificationsEnabled",v);
     instance()->NonIntrusiveNotificationsEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removeNonIntrusiveNotificationsEnabled() {
     instance()->handle->RemoveBool("NonIntrusiveNotificationsEnabled");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docNotificationTime() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Seconds a non-intrusive notification stays on screen, unless a\n"
 "mouse button is clicked first. 0 to 120.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NotificationAreaParams::getNotificationTime() {
-    return instance()->NotificationTime;
+// Auto generated code (Tools/params_utils.py:446)
+long NotificationAreaParams::getNotificationTime() {
+    return instance()->NotificationTime.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NotificationAreaParams::defaultNotificationTime() {
     const static long def = 20;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setNotificationTime(const long &v) {
     instance()->handle->SetInt("NotificationTime",v);
     instance()->NotificationTime = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removeNotificationTime() {
     instance()->handle->RemoveInt("NotificationTime");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docMaxOpenNotifications() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Largest number of non-intrusive notifications on screen at the\n"
 "same time; older ones give way.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NotificationAreaParams::getMaxOpenNotifications() {
-    return instance()->MaxOpenNotifications;
+// Auto generated code (Tools/params_utils.py:446)
+long NotificationAreaParams::getMaxOpenNotifications() {
+    return instance()->MaxOpenNotifications.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NotificationAreaParams::defaultMaxOpenNotifications() {
     const static long def = 15;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setMaxOpenNotifications(const long &v) {
     instance()->handle->SetInt("MaxOpenNotifications",v);
     instance()->MaxOpenNotifications = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removeMaxOpenNotifications() {
     instance()->handle->RemoveInt("MaxOpenNotifications");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docNotificiationWidth() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Width of a non-intrusive notification in pixels. At least 300.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NotificationAreaParams::getNotificiationWidth() {
-    return instance()->NotificiationWidth;
+// Auto generated code (Tools/params_utils.py:446)
+long NotificationAreaParams::getNotificiationWidth() {
+    return instance()->NotificiationWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NotificationAreaParams::defaultNotificiationWidth() {
     const static long def = 800;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setNotificiationWidth(const long &v) {
     instance()->handle->SetInt("NotificiationWidth",v);
     instance()->NotificiationWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removeNotificiationWidth() {
     instance()->handle->RemoveInt("NotificiationWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docHideNonIntrusiveNotificationsWhenWindowDeactivated() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Open non-intrusive notifications disappear when another window\n"
 "is activated.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NotificationAreaParams::getHideNonIntrusiveNotificationsWhenWindowDeactivated() {
-    return instance()->HideNonIntrusiveNotificationsWhenWindowDeactivated;
+// Auto generated code (Tools/params_utils.py:446)
+bool NotificationAreaParams::getHideNonIntrusiveNotificationsWhenWindowDeactivated() {
+    return instance()->HideNonIntrusiveNotificationsWhenWindowDeactivated.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NotificationAreaParams::defaultHideNonIntrusiveNotificationsWhenWindowDeactivated() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setHideNonIntrusiveNotificationsWhenWindowDeactivated(const bool &v) {
     instance()->handle->SetBool("HideNonIntrusiveNotificationsWhenWindowDeactivated",v);
     instance()->HideNonIntrusiveNotificationsWhenWindowDeactivated = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removeHideNonIntrusiveNotificationsWhenWindowDeactivated() {
     instance()->handle->RemoveBool("HideNonIntrusiveNotificationsWhenWindowDeactivated");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docPreventNonIntrusiveNotificationsWhenWindowNotActive() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Show no non-intrusive notification while the main window is not\n"
 "the active window. They are still collected in the list.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NotificationAreaParams::getPreventNonIntrusiveNotificationsWhenWindowNotActive() {
-    return instance()->PreventNonIntrusiveNotificationsWhenWindowNotActive;
+// Auto generated code (Tools/params_utils.py:446)
+bool NotificationAreaParams::getPreventNonIntrusiveNotificationsWhenWindowNotActive() {
+    return instance()->PreventNonIntrusiveNotificationsWhenWindowNotActive.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NotificationAreaParams::defaultPreventNonIntrusiveNotificationsWhenWindowNotActive() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setPreventNonIntrusiveNotificationsWhenWindowNotActive(const bool &v) {
     instance()->handle->SetBool("PreventNonIntrusiveNotificationsWhenWindowNotActive",v);
     instance()->PreventNonIntrusiveNotificationsWhenWindowNotActive = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removePreventNonIntrusiveNotificationsWhenWindowNotActive() {
     instance()->handle->RemoveBool("PreventNonIntrusiveNotificationsWhenWindowNotActive");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docMaxWidgetMessages() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Largest number of messages the notification area's list keeps;\n"
 "older ones are dropped. 0 means no limit.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NotificationAreaParams::getMaxWidgetMessages() {
-    return instance()->MaxWidgetMessages;
+// Auto generated code (Tools/params_utils.py:446)
+long NotificationAreaParams::getMaxWidgetMessages() {
+    return instance()->MaxWidgetMessages.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NotificationAreaParams::defaultMaxWidgetMessages() {
     const static long def = 1000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setMaxWidgetMessages(const long &v) {
     instance()->handle->SetInt("MaxWidgetMessages",v);
     instance()->MaxWidgetMessages = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removeMaxWidgetMessages() {
     instance()->handle->RemoveInt("MaxWidgetMessages");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docAutoRemoveUserNotifications() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Remove a user notification from the list once the notification\n"
 "duration has passed.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NotificationAreaParams::getAutoRemoveUserNotifications() {
-    return instance()->AutoRemoveUserNotifications;
+// Auto generated code (Tools/params_utils.py:446)
+bool NotificationAreaParams::getAutoRemoveUserNotifications() {
+    return instance()->AutoRemoveUserNotifications.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NotificationAreaParams::defaultAutoRemoveUserNotifications() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setAutoRemoveUserNotifications(const bool &v) {
     instance()->handle->SetBool("AutoRemoveUserNotifications",v);
     instance()->AutoRemoveUserNotifications = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removeAutoRemoveUserNotifications() {
     instance()->handle->RemoveBool("AutoRemoveUserNotifications");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docDeveloperErrorSubscriptionEnabled() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Show errors meant for developers in the notification area too.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NotificationAreaParams::getDeveloperErrorSubscriptionEnabled() {
-    return instance()->DeveloperErrorSubscriptionEnabled;
+// Auto generated code (Tools/params_utils.py:446)
+bool NotificationAreaParams::getDeveloperErrorSubscriptionEnabled() {
+    return instance()->DeveloperErrorSubscriptionEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NotificationAreaParams::defaultDeveloperErrorSubscriptionEnabled() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setDeveloperErrorSubscriptionEnabled(const bool &v) {
     instance()->handle->SetBool("DeveloperErrorSubscriptionEnabled",v);
     instance()->DeveloperErrorSubscriptionEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removeDeveloperErrorSubscriptionEnabled() {
     instance()->handle->RemoveBool("DeveloperErrorSubscriptionEnabled");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NotificationAreaParams::docDeveloperWarningSubscriptionEnabled() {
     return QT_TRANSLATE_NOOP("NotificationAreaParams",
 "Show warnings meant for developers in the notification area too.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NotificationAreaParams::getDeveloperWarningSubscriptionEnabled() {
-    return instance()->DeveloperWarningSubscriptionEnabled;
+// Auto generated code (Tools/params_utils.py:446)
+bool NotificationAreaParams::getDeveloperWarningSubscriptionEnabled() {
+    return instance()->DeveloperWarningSubscriptionEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NotificationAreaParams::defaultDeveloperWarningSubscriptionEnabled() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NotificationAreaParams::setDeveloperWarningSubscriptionEnabled(const bool &v) {
     instance()->handle->SetBool("DeveloperWarningSubscriptionEnabled",v);
     instance()->DeveloperWarningSubscriptionEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NotificationAreaParams::removeDeveloperWarningSubscriptionEnabled() {
     instance()->handle->RemoveBool("DeveloperWarningSubscriptionEnabled");
 }

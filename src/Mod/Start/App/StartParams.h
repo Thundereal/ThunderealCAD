@@ -76,7 +76,7 @@ public:
     ///
     /// Opens the Start page when FreeCAD starts. Takes effect at the next
     /// start.
-    static const bool & getShowOnStartup();
+    static bool getShowOnStartup();
     static const bool & defaultShowOnStartup();
     static void removeShowOnStartup();
     static void setShowOnStartup(const bool &v);
@@ -90,7 +90,7 @@ public:
     /// Workbench activated after Empty file or Open File is used on the
     /// Start page; $LastModule means the workbench used last, empty
     /// leaves the workbench as it is. Takes effect at the next use.
-    static const std::string & getAutoloadModule();
+    static std::string getAutoloadModule();
     static const std::string & defaultAutoloadModule();
     static void removeAutoloadModule();
     static void setAutoloadModule(const std::string &v);
@@ -103,7 +103,7 @@ public:
     ///
     /// Closes the Start page after a document has been created or opened
     /// from it. Takes effect at the next use.
-    static const bool & getcloseStart();
+    static bool getcloseStart();
     static const bool & defaultcloseStart();
     static void removecloseStart();
     static void setcloseStart(const bool &v);
@@ -116,7 +116,7 @@ public:
     ///
     /// Size in pixels of the file thumbnails on the Start page. Takes
     /// effect at the next repaint of the page.
-    static const long & getFileThumbnailIconsSize();
+    static long getFileThumbnailIconsSize();
     static const long & defaultFileThumbnailIconsSize();
     static void removeFileThumbnailIconsSize();
     static void setFileThumbnailIconsSize(const long &v);
@@ -131,7 +131,7 @@ public:
     /// file lists follow at the next layout. The New File cards and the
     /// page layout read the same key, with a spacing of their own while
     /// it is not stored.
-    static const long & getFileCardSpacing();
+    static long getFileCardSpacing();
     static const long & defaultFileCardSpacing();
     static void removeFileCardSpacing();
     static void setFileCardSpacing(const long &v);
@@ -144,7 +144,7 @@ public:
     ///
     /// Size in pixels of the icons on the New File cards of the Start
     /// page. Takes effect when the Start page is next created.
-    static const long & getNewFileIconSize();
+    static long getNewFileIconSize();
     static const long & defaultNewFileIconSize();
     static void removeNewFileIconSize();
     static void setNewFileIconSize(const long &v);
@@ -157,7 +157,7 @@ public:
     ///
     /// Width in pixels reserved for the text of a New File card on the
     /// Start page. Takes effect when the Start page is next created.
-    static const long & getFileCardLabelWith();
+    static long getFileCardLabelWith();
     static const long & defaultFileCardLabelWith();
     static void removeFileCardLabelWith();
     static void setFileCardLabelWith(const long &v);
@@ -171,7 +171,7 @@ public:
     /// Number of lines the description of a New File card may wrap to
     /// before it is cut short. Takes effect when the Start page is next
     /// created.
-    static const long & getFileCardDescriptionLines();
+    static long getFileCardDescriptionLines();
     static const long & defaultFileCardDescriptionLines();
     static void removeFileCardDescriptionLines();
     static void setFileCardDescriptionLines(const long &v);
@@ -186,7 +186,7 @@ public:
     /// no theme style sheet is loaded. When off, the cards are drawn as
     /// ordinary buttons. Takes effect at the next style change or when
     /// the Start page is next created.
-    static const bool & getFileCardUseStyleSheet();
+    static bool getFileCardUseStyleSheet();
     static const bool & defaultFileCardUseStyleSheet();
     static void removeFileCardUseStyleSheet();
     static void setFileCardUseStyleSheet(const bool &v);
@@ -200,7 +200,7 @@ public:
     /// Background colour of the New File cards on the Start page. Only
     /// used while no style sheet is loaded. Takes effect at the next
     /// style change or when the Start page is next created.
-    static const unsigned long & getFileCardBackgroundColor();
+    static unsigned long getFileCardBackgroundColor();
     static const unsigned long & defaultFileCardBackgroundColor();
     static void removeFileCardBackgroundColor();
     static void setFileCardBackgroundColor(const unsigned long &v);
@@ -214,7 +214,7 @@ public:
     /// Border colour of a New File card under the mouse pointer. Only
     /// used while no style sheet is loaded. Takes effect at the next
     /// style change or when the Start page is next created.
-    static const unsigned long & getFileCardBorderColor();
+    static unsigned long getFileCardBorderColor();
     static const unsigned long & defaultFileCardBorderColor();
     static void removeFileCardBorderColor();
     static void setFileCardBorderColor(const unsigned long &v);
@@ -228,7 +228,7 @@ public:
     /// Border colour of a New File card while it is pressed. Only used
     /// while no style sheet is loaded. Takes effect at the next style
     /// change or when the Start page is next created.
-    static const unsigned long & getFileCardSelectionColor();
+    static unsigned long getFileCardSelectionColor();
     static const unsigned long & defaultFileCardSelectionColor();
     static void removeFileCardSelectionColor();
     static void setFileCardSelectionColor(const unsigned long &v);
@@ -242,7 +242,7 @@ public:
     /// Background colour of the file thumbnails on the Start page. Only
     /// used while no style sheet is loaded. Takes effect at the next
     /// repaint.
-    static const unsigned long & getFileThumbnailBackgroundColor();
+    static unsigned long getFileThumbnailBackgroundColor();
     static const unsigned long & defaultFileThumbnailBackgroundColor();
     static void removeFileThumbnailBackgroundColor();
     static void setFileThumbnailBackgroundColor(const unsigned long &v);
@@ -256,7 +256,7 @@ public:
     /// Border colour of a file thumbnail under the mouse pointer on the
     /// Start page. Only used while no style sheet is loaded. Takes effect
     /// at the next repaint.
-    static const unsigned long & getFileThumbnailBorderColor();
+    static unsigned long getFileThumbnailBorderColor();
     static const unsigned long & defaultFileThumbnailBorderColor();
     static void removeFileThumbnailBorderColor();
     static void setFileThumbnailBorderColor(const unsigned long &v);
@@ -270,7 +270,7 @@ public:
     /// Border colour of the selected file thumbnail on the Start page.
     /// Only used while no style sheet is loaded. Takes effect at the next
     /// repaint.
-    static const unsigned long & getFileThumbnailSelectionColor();
+    static unsigned long getFileThumbnailSelectionColor();
     static const unsigned long & defaultFileThumbnailSelectionColor();
     static void removeFileThumbnailSelectionColor();
     static void setFileThumbnailSelectionColor(const unsigned long &v);
@@ -284,7 +284,7 @@ public:
     /// The Start page still shows its first-start panel, where the
     /// language, the units, the navigation style and the theme are
     /// chosen. The program switches it off when the panel is dismissed.
-    static const bool & getFirstStart2024();
+    static bool getFirstStart2024();
     static const bool & defaultFirstStart2024();
     static void removeFirstStart2024();
     static void setFirstStart2024(const bool &v);

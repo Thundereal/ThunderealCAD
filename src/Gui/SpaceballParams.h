@@ -75,7 +75,7 @@ public:
     /// How fast the view follows the 3D mouse, for all six movements at
     /// once: -50 slows it to a tenth, 0 leaves it as the device gives it,
     /// 50 makes it three and a half times as fast.
-    static const long & getGlobalSensitivity();
+    static long getGlobalSensitivity();
     static const long & defaultGlobalSensitivity();
     static void removeGlobalSensitivity();
     static void setGlobalSensitivity(const long &v);
@@ -88,7 +88,7 @@ public:
     ///
     /// Of the six movements of the 3D mouse only the strongest one is
     /// followed at a time, so that a push does not also turn the view.
-    static const bool & getDominant();
+    static bool getDominant();
     static const bool & defaultDominant();
     static void removeDominant();
     static void setDominant(const bool &v);
@@ -102,7 +102,7 @@ public:
     /// Swaps the Y and Z axes of the 3D mouse: pushing the cap forward
     /// zooms where it panned up and down, and the same for the two
     /// rotations about them.
-    static const bool & getFlipYZ();
+    static bool getFlipYZ();
     static const bool & defaultFlipYZ();
     static void removeFlipYZ();
     static void setFlipYZ(const bool &v);
@@ -116,7 +116,7 @@ public:
     /// The view follows the three pushes of the 3D mouse -- pan left and
     /// right, pan up and down, zoom. Off, all three are ignored whatever
     /// each of them is set to.
-    static const bool & getTranslations();
+    static bool getTranslations();
     static const bool & defaultTranslations();
     static void removeTranslations();
     static void setTranslations(const bool &v);
@@ -129,7 +129,7 @@ public:
     ///
     /// The view follows the three turns of the 3D mouse -- tilt, roll,
     /// spin. Off, all three are ignored whatever each of them is set to.
-    static const bool & getRotations();
+    static bool getRotations();
     static const bool & defaultRotations();
     static void removeRotations();
     static void setRotations(const bool &v);
@@ -142,7 +142,7 @@ public:
     ///
     /// The movement of the 3D mouse that pans the view left and right is followed.
     /// It also needs 'Enable translations'.
-    static const bool & getPanLREnable();
+    static bool getPanLREnable();
     static const bool & defaultPanLREnable();
     static void removePanLREnable();
     static void setPanLREnable(const bool &v);
@@ -155,7 +155,7 @@ public:
     ///
     /// Turns round the direction of the movement of the 3D mouse that
     /// pans the view left and right.
-    static const bool & getPanLRReverse();
+    static bool getPanLRReverse();
     static const bool & defaultPanLRReverse();
     static void removePanLRReverse();
     static void setPanLRReverse(const bool &v);
@@ -170,7 +170,7 @@ public:
     /// is followed: -50 slows it to a tenth, 0 leaves it as the device gives it,
     /// 50 makes it three and a half times as fast. The global sensitivity
     /// multiplies it.
-    static const long & getPanLRSensitivity();
+    static long getPanLRSensitivity();
     static const long & defaultPanLRSensitivity();
     static void removePanLRSensitivity();
     static void setPanLRSensitivity(const long &v);
@@ -183,7 +183,7 @@ public:
     ///
     /// The movement of the 3D mouse that pans the view up and down is followed.
     /// It also needs 'Enable translations'.
-    static const bool & getPanUDEnable();
+    static bool getPanUDEnable();
     static const bool & defaultPanUDEnable();
     static void removePanUDEnable();
     static void setPanUDEnable(const bool &v);
@@ -196,7 +196,7 @@ public:
     ///
     /// Turns round the direction of the movement of the 3D mouse that
     /// pans the view up and down.
-    static const bool & getPanUDReverse();
+    static bool getPanUDReverse();
     static const bool & defaultPanUDReverse();
     static void removePanUDReverse();
     static void setPanUDReverse(const bool &v);
@@ -211,7 +211,7 @@ public:
     /// is followed: -50 slows it to a tenth, 0 leaves it as the device gives it,
     /// 50 makes it three and a half times as fast. The global sensitivity
     /// multiplies it.
-    static const long & getPanUDSensitivity();
+    static long getPanUDSensitivity();
     static const long & defaultPanUDSensitivity();
     static void removePanUDSensitivity();
     static void setPanUDSensitivity(const long &v);
@@ -224,7 +224,7 @@ public:
     ///
     /// The movement of the 3D mouse that zooms the view is followed.
     /// It also needs 'Enable translations'.
-    static const bool & getZoomEnable();
+    static bool getZoomEnable();
     static const bool & defaultZoomEnable();
     static void removeZoomEnable();
     static void setZoomEnable(const bool &v);
@@ -237,7 +237,7 @@ public:
     ///
     /// Turns round the direction of the movement of the 3D mouse that
     /// zooms the view.
-    static const bool & getZoomReverse();
+    static bool getZoomReverse();
     static const bool & defaultZoomReverse();
     static void removeZoomReverse();
     static void setZoomReverse(const bool &v);
@@ -252,7 +252,7 @@ public:
     /// is followed: -50 slows it to a tenth, 0 leaves it as the device gives it,
     /// 50 makes it three and a half times as fast. The global sensitivity
     /// multiplies it.
-    static const long & getZoomSensitivity();
+    static long getZoomSensitivity();
     static const long & defaultZoomSensitivity();
     static void removeZoomSensitivity();
     static void setZoomSensitivity(const long &v);
@@ -265,7 +265,7 @@ public:
     ///
     /// The movement of the 3D mouse that tilts the view about its horizontal axis is followed.
     /// It also needs 'Enable rotations'.
-    static const bool & getTiltEnable();
+    static bool getTiltEnable();
     static const bool & defaultTiltEnable();
     static void removeTiltEnable();
     static void setTiltEnable(const bool &v);
@@ -278,7 +278,7 @@ public:
     ///
     /// Turns round the direction of the movement of the 3D mouse that
     /// tilts the view about its horizontal axis.
-    static const bool & getTiltReverse();
+    static bool getTiltReverse();
     static const bool & defaultTiltReverse();
     static void removeTiltReverse();
     static void setTiltReverse(const bool &v);
@@ -293,7 +293,7 @@ public:
     /// is followed: -50 slows it to a tenth, 0 leaves it as the device gives it,
     /// 50 makes it three and a half times as fast. The global sensitivity
     /// multiplies it.
-    static const long & getTiltSensitivity();
+    static long getTiltSensitivity();
     static const long & defaultTiltSensitivity();
     static void removeTiltSensitivity();
     static void setTiltSensitivity(const long &v);
@@ -306,7 +306,7 @@ public:
     ///
     /// The movement of the 3D mouse that rolls the view about the axis into the screen is followed.
     /// It also needs 'Enable rotations'.
-    static const bool & getRollEnable();
+    static bool getRollEnable();
     static const bool & defaultRollEnable();
     static void removeRollEnable();
     static void setRollEnable(const bool &v);
@@ -319,7 +319,7 @@ public:
     ///
     /// Turns round the direction of the movement of the 3D mouse that
     /// rolls the view about the axis into the screen.
-    static const bool & getRollReverse();
+    static bool getRollReverse();
     static const bool & defaultRollReverse();
     static void removeRollReverse();
     static void setRollReverse(const bool &v);
@@ -334,7 +334,7 @@ public:
     /// is followed: -50 slows it to a tenth, 0 leaves it as the device gives it,
     /// 50 makes it three and a half times as fast. The global sensitivity
     /// multiplies it.
-    static const long & getRollSensitivity();
+    static long getRollSensitivity();
     static const long & defaultRollSensitivity();
     static void removeRollSensitivity();
     static void setRollSensitivity(const long &v);
@@ -347,7 +347,7 @@ public:
     ///
     /// The movement of the 3D mouse that spins the view about its vertical axis is followed.
     /// It also needs 'Enable rotations'.
-    static const bool & getSpinEnable();
+    static bool getSpinEnable();
     static const bool & defaultSpinEnable();
     static void removeSpinEnable();
     static void setSpinEnable(const bool &v);
@@ -360,7 +360,7 @@ public:
     ///
     /// Turns round the direction of the movement of the 3D mouse that
     /// spins the view about its vertical axis.
-    static const bool & getSpinReverse();
+    static bool getSpinReverse();
     static const bool & defaultSpinReverse();
     static void removeSpinReverse();
     static void setSpinReverse(const bool &v);
@@ -375,7 +375,7 @@ public:
     /// is followed: -50 slows it to a tenth, 0 leaves it as the device gives it,
     /// 50 makes it three and a half times as fast. The global sensitivity
     /// multiplies it.
-    static const long & getSpinSensitivity();
+    static long getSpinSensitivity();
     static const long & defaultSpinSensitivity();
     static void removeSpinSensitivity();
     static void setSpinSensitivity(const long &v);
@@ -391,7 +391,7 @@ public:
     /// up/down, zoom, tilt, roll, spin. 12345 (that is 012345) takes them
     /// as the device gives them; anything that is no such number is
     /// ignored. On no page.
-    static const long & getRemapping();
+    static long getRemapping();
     static const long & defaultRemapping();
     static void removeRemapping();
     static void setRemapping(const long &v);
@@ -406,7 +406,7 @@ public:
     /// Spaceball Motion page sets it, and the next event of the device
     /// stores what the device reports at rest as the calibration and
     /// takes this away again.
-    static const bool & getCalibrate();
+    static bool getCalibrate();
     static const bool & defaultCalibrate();
     static void removeCalibrate();
     static void setCalibrate(const bool &v);
@@ -420,7 +420,7 @@ public:
     /// What the device reported for pan left/right while at rest when it
     /// was last calibrated; taken off every reading. Stored by the
     /// program after Calibrate, not meant to be set by hand.
-    static const long & getCalibrationX();
+    static long getCalibrationX();
     static const long & defaultCalibrationX();
     static void removeCalibrationX();
     static void setCalibrationX(const long &v);
@@ -434,7 +434,7 @@ public:
     /// What the device reported for pan up/down while at rest when it
     /// was last calibrated; taken off every reading. Stored by the
     /// program after Calibrate, not meant to be set by hand.
-    static const long & getCalibrationY();
+    static long getCalibrationY();
     static const long & defaultCalibrationY();
     static void removeCalibrationY();
     static void setCalibrationY(const long &v);
@@ -448,7 +448,7 @@ public:
     /// What the device reported for zoom while at rest when it
     /// was last calibrated; taken off every reading. Stored by the
     /// program after Calibrate, not meant to be set by hand.
-    static const long & getCalibrationZ();
+    static long getCalibrationZ();
     static const long & defaultCalibrationZ();
     static void removeCalibrationZ();
     static void setCalibrationZ(const long &v);
@@ -462,7 +462,7 @@ public:
     /// What the device reported for tilt while at rest when it
     /// was last calibrated; taken off every reading. Stored by the
     /// program after Calibrate, not meant to be set by hand.
-    static const long & getCalibrationXr();
+    static long getCalibrationXr();
     static const long & defaultCalibrationXr();
     static void removeCalibrationXr();
     static void setCalibrationXr(const long &v);
@@ -476,7 +476,7 @@ public:
     /// What the device reported for roll while at rest when it
     /// was last calibrated; taken off every reading. Stored by the
     /// program after Calibrate, not meant to be set by hand.
-    static const long & getCalibrationYr();
+    static long getCalibrationYr();
     static const long & defaultCalibrationYr();
     static void removeCalibrationYr();
     static void setCalibrationYr(const long &v);
@@ -490,7 +490,7 @@ public:
     /// What the device reported for spin while at rest when it
     /// was last calibrated; taken off every reading. Stored by the
     /// program after Calibrate, not meant to be set by hand.
-    static const long & getCalibrationZr();
+    static long getCalibrationZr();
     static const long & defaultCalibrationZr();
     static void removeCalibrationZr();
     static void setCalibrationZr(const long &v);
@@ -504,7 +504,7 @@ public:
     /// The device chosen in the Spaceball Buttons page of the Customize
     /// dialog, whose buttons the page lists. Stored when the page's
     /// Reset button is pressed, not when the choice changes.
-    static const std::string & getModel();
+    static std::string getModel();
     static const std::string & defaultModel();
     static void removeModel();
     static void setModel(const std::string &v);

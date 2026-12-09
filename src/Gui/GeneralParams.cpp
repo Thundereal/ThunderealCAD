@@ -28,6 +28,9 @@ GeneralParams.define()
 ]]]*/
 
 // Auto generated code (Tools/params_utils.py:198)
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -35,13 +38,13 @@ GeneralParams.define()
 #include "GeneralParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:210)
+// Auto generated code (Tools/params_utils.py:213)
 namespace {
 class GeneralParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(GeneralParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    // Auto generated code (Tools/params_utils.py:228)
+    // Auto generated code (Tools/params_utils.py:231)
     fastsignals::signal<void (const char*)> signalParamChanged;
     void signalAll()
     {
@@ -85,34 +88,34 @@ public:
         signalParamChanged("ObjectSelectionShowDeps");
         signalParamChanged("UserEditMode");
 
-    // Auto generated code (Tools/params_utils.py:241)
+    // Auto generated code (Tools/params_utils.py:244)
     }
     std::string Language;
-    long UseLocaleFormatting;
-    bool SubstituteDecimalSeparator;
-    bool EnableCursorBlinking;
-    bool ShowSplasher;
-    bool ShowSplasherMessages;
-    bool ShowVersionInTitle;
-    bool AutoApplyPreference;
-    bool SaveUserParameter;
-    long ToolbarIconSize;
-    long WorkbenchTabIconSize;
-    long WorkbenchComboIconSize;
-    long StatusBarIconSize;
-    long MenuBarIconSize;
-    bool LockTitleToolBars;
-    bool ComboBoxWheelEventFilter;
+    std::atomic<long> UseLocaleFormatting;
+    std::atomic<bool> SubstituteDecimalSeparator;
+    std::atomic<bool> EnableCursorBlinking;
+    std::atomic<bool> ShowSplasher;
+    std::atomic<bool> ShowSplasherMessages;
+    std::atomic<bool> ShowVersionInTitle;
+    std::atomic<bool> AutoApplyPreference;
+    std::atomic<bool> SaveUserParameter;
+    std::atomic<long> ToolbarIconSize;
+    std::atomic<long> WorkbenchTabIconSize;
+    std::atomic<long> WorkbenchComboIconSize;
+    std::atomic<long> StatusBarIconSize;
+    std::atomic<long> MenuBarIconSize;
+    std::atomic<bool> LockTitleToolBars;
+    std::atomic<bool> ComboBoxWheelEventFilter;
     std::string AutoloadModule;
     std::string BackgroundAutoloadModules;
     std::string ExportDefaultFilenameSingle;
     std::string ExportDefaultFilenameMultiple;
-    bool RecentIncludesImported;
-    bool RecentIncludesExported;
+    std::atomic<bool> RecentIncludesImported;
+    std::atomic<bool> RecentIncludesExported;
     std::string DownloadPath;
-    long AutoloadTab;
-    long ProgressDetailLevels;
-    bool PreferXcbOnWsl;
+    std::atomic<long> AutoloadTab;
+    std::atomic<long> ProgressDetailLevels;
+    std::atomic<bool> PreferXcbOnWsl;
     std::string AdditionalLanguageDomainEntries;
     std::string AdditionalTranslationsDirectory;
     std::string TempPath;
@@ -121,13 +124,14 @@ public:
     std::string FileImportFilter;
     std::string FileExportFilter;
     std::string OffscreenImageFormat;
-    long OffscreenImageBackground;
-    bool ConfirmAll;
-    bool ObjectSelectionAutoDeps;
-    bool ObjectSelectionShowDeps;
-    long UserEditMode;
+    std::atomic<long> OffscreenImageBackground;
+    std::atomic<bool> ConfirmAll;
+    std::atomic<bool> ObjectSelectionAutoDeps;
+    std::atomic<bool> ObjectSelectionShowDeps;
+    std::atomic<long> UserEditMode;
+    mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:254)
+    // Auto generated code (Tools/params_utils.py:264)
     GeneralParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/General");
         handle->Attach(this);
@@ -212,10 +216,10 @@ public:
         funcs["UserEditMode"] = &GeneralParamsP::updateUserEditMode;
     }
 
-    // Auto generated code (Tools/params_utils.py:284)
+    // Auto generated code (Tools/params_utils.py:294)
     ~GeneralParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:297)
+    // Auto generated code (Tools/params_utils.py:307)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -227,165 +231,193 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateLanguage(GeneralParamsP *self) {
-        self->Language = self->handle->GetASCII("Language", "");
+        auto v = self->handle->GetASCII("Language", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->Language = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateUseLocaleFormatting(GeneralParamsP *self) {
         self->UseLocaleFormatting = self->handle->GetInt("UseLocaleFormatting", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateSubstituteDecimalSeparator(GeneralParamsP *self) {
         self->SubstituteDecimalSeparator = self->handle->GetBool("SubstituteDecimalSeparator", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateEnableCursorBlinking(GeneralParamsP *self) {
         self->EnableCursorBlinking = self->handle->GetBool("EnableCursorBlinking", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateShowSplasher(GeneralParamsP *self) {
         self->ShowSplasher = self->handle->GetBool("ShowSplasher", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateShowSplasherMessages(GeneralParamsP *self) {
         self->ShowSplasherMessages = self->handle->GetBool("ShowSplasherMessages", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateShowVersionInTitle(GeneralParamsP *self) {
         self->ShowVersionInTitle = self->handle->GetBool("ShowVersionInTitle", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAutoApplyPreference(GeneralParamsP *self) {
         self->AutoApplyPreference = self->handle->GetBool("AutoApplyPreference", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateSaveUserParameter(GeneralParamsP *self) {
         self->SaveUserParameter = self->handle->GetBool("SaveUserParameter", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateToolbarIconSize(GeneralParamsP *self) {
         self->ToolbarIconSize = self->handle->GetInt("ToolbarIconSize", 24);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWorkbenchTabIconSize(GeneralParamsP *self) {
         self->WorkbenchTabIconSize = self->handle->GetInt("WorkbenchTabIconSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateWorkbenchComboIconSize(GeneralParamsP *self) {
         self->WorkbenchComboIconSize = self->handle->GetInt("WorkbenchComboIconSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateStatusBarIconSize(GeneralParamsP *self) {
         self->StatusBarIconSize = self->handle->GetInt("StatusBarIconSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateMenuBarIconSize(GeneralParamsP *self) {
         self->MenuBarIconSize = self->handle->GetInt("MenuBarIconSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateLockTitleToolBars(GeneralParamsP *self) {
         self->LockTitleToolBars = self->handle->GetBool("LockTitleToolBars", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateComboBoxWheelEventFilter(GeneralParamsP *self) {
         self->ComboBoxWheelEventFilter = self->handle->GetBool("ComboBoxWheelEventFilter", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateAutoloadModule(GeneralParamsP *self) {
-        self->AutoloadModule = self->handle->GetASCII("AutoloadModule", "");
+        auto v = self->handle->GetASCII("AutoloadModule", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->AutoloadModule = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateBackgroundAutoloadModules(GeneralParamsP *self) {
-        self->BackgroundAutoloadModules = self->handle->GetASCII("BackgroundAutoloadModules", "");
+        auto v = self->handle->GetASCII("BackgroundAutoloadModules", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->BackgroundAutoloadModules = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateExportDefaultFilenameSingle(GeneralParamsP *self) {
-        self->ExportDefaultFilenameSingle = self->handle->GetASCII("ExportDefaultFilenameSingle", "%F-%P-");
+        auto v = self->handle->GetASCII("ExportDefaultFilenameSingle", "%F-%P-");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->ExportDefaultFilenameSingle = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateExportDefaultFilenameMultiple(GeneralParamsP *self) {
-        self->ExportDefaultFilenameMultiple = self->handle->GetASCII("ExportDefaultFilenameMultiple", "%F");
+        auto v = self->handle->GetASCII("ExportDefaultFilenameMultiple", "%F");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->ExportDefaultFilenameMultiple = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateRecentIncludesImported(GeneralParamsP *self) {
         self->RecentIncludesImported = self->handle->GetBool("RecentIncludesImported", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateRecentIncludesExported(GeneralParamsP *self) {
         self->RecentIncludesExported = self->handle->GetBool("RecentIncludesExported", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateDownloadPath(GeneralParamsP *self) {
-        self->DownloadPath = self->handle->GetASCII("DownloadPath", "");
+        auto v = self->handle->GetASCII("DownloadPath", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->DownloadPath = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAutoloadTab(GeneralParamsP *self) {
         self->AutoloadTab = self->handle->GetInt("AutoloadTab", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateProgressDetailLevels(GeneralParamsP *self) {
         self->ProgressDetailLevels = self->handle->GetInt("ProgressDetailLevels", 5);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updatePreferXcbOnWsl(GeneralParamsP *self) {
         self->PreferXcbOnWsl = self->handle->GetBool("PreferXcbOnWsl", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateAdditionalLanguageDomainEntries(GeneralParamsP *self) {
-        self->AdditionalLanguageDomainEntries = self->handle->GetASCII("AdditionalLanguageDomainEntries", "");
+        auto v = self->handle->GetASCII("AdditionalLanguageDomainEntries", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->AdditionalLanguageDomainEntries = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateAdditionalTranslationsDirectory(GeneralParamsP *self) {
-        self->AdditionalTranslationsDirectory = self->handle->GetASCII("AdditionalTranslationsDirectory", "");
+        auto v = self->handle->GetASCII("AdditionalTranslationsDirectory", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->AdditionalTranslationsDirectory = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateTempPath(GeneralParamsP *self) {
-        self->TempPath = self->handle->GetASCII("TempPath", "");
+        auto v = self->handle->GetASCII("TempPath", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->TempPath = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateLastModule(GeneralParamsP *self) {
-        self->LastModule = self->handle->GetASCII("LastModule", "");
+        auto v = self->handle->GetASCII("LastModule", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->LastModule = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateFileOpenSavePath(GeneralParamsP *self) {
-        self->FileOpenSavePath = self->handle->GetASCII("FileOpenSavePath", "");
+        auto v = self->handle->GetASCII("FileOpenSavePath", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->FileOpenSavePath = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateFileImportFilter(GeneralParamsP *self) {
-        self->FileImportFilter = self->handle->GetASCII("FileImportFilter", "");
+        auto v = self->handle->GetASCII("FileImportFilter", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->FileImportFilter = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateFileExportFilter(GeneralParamsP *self) {
-        self->FileExportFilter = self->handle->GetASCII("FileExportFilter", "");
+        auto v = self->handle->GetASCII("FileExportFilter", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->FileExportFilter = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateOffscreenImageFormat(GeneralParamsP *self) {
-        self->OffscreenImageFormat = self->handle->GetASCII("OffscreenImageFormat", "");
+        auto v = self->handle->GetASCII("OffscreenImageFormat", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->OffscreenImageFormat = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateOffscreenImageBackground(GeneralParamsP *self) {
         self->OffscreenImageBackground = self->handle->GetInt("OffscreenImageBackground", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateConfirmAll(GeneralParamsP *self) {
         self->ConfirmAll = self->handle->GetBool("ConfirmAll", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateObjectSelectionAutoDeps(GeneralParamsP *self) {
         self->ObjectSelectionAutoDeps = self->handle->GetBool("ObjectSelectionAutoDeps", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateObjectSelectionShowDeps(GeneralParamsP *self) {
         self->ObjectSelectionShowDeps = self->handle->GetBool("ObjectSelectionShowDeps", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateUserEditMode(GeneralParamsP *self) {
         self->UserEditMode = self->handle->GetInt("UserEditMode", 0);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:336)
+// Auto generated code (Tools/params_utils.py:371)
 GeneralParamsP *instance() {
     static GeneralParamsP *inst = new GeneralParamsP;
     return inst;
@@ -393,7 +425,7 @@ GeneralParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:352)
+// Auto generated code (Tools/params_utils.py:387)
 static const App::ParamRegistry::Registrar _GeneralParamsRegistrar({
     App::ParamInfo("Gui", "GeneralParams", "User parameter:BaseApp/Preferences/General", "Language", "Language", App::ParamInfo::String, "")
         .setTitle("Language")
@@ -571,25 +603,25 @@ static const App::ParamRegistry::Registrar _GeneralParamsRegistrar({
 "of the entry of Edit > Edit mode: 0 the object's default, 1\n"
 "transform, 2 cutting, 3 colour. Stored when the menu is used and\n"
 "read at start."),
-});
+}, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:368)
+// Auto generated code (Tools/params_utils.py:409)
 ParameterGrp::handle GeneralParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:378)
+// Auto generated code (Tools/params_utils.py:419)
 fastsignals::signal<void (const char*)> &
 GeneralParams::signalParamChanged() {
     return instance()->signalParamChanged;
 }
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:428)
 void GeneralParams::signalAll() {
     instance()->signalAll();
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docLanguage() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "User interface language, as its English name (English, German,\n"
@@ -597,29 +629,33 @@ const char *GeneralParams::docLanguage() {
 "retranslates the interface at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getLanguage() {
-    return instance()->Language;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getLanguage() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->Language;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultLanguage() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setLanguage(const std::string &v) {
     instance()->handle->SetASCII("Language",v);
-    instance()->Language = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->Language = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeLanguage() {
     instance()->handle->RemoveASCII("Language");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docUseLocaleFormatting() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Decimal and group separators of numbers: 0 the operating system's,\n"
@@ -627,174 +663,174 @@ const char *GeneralParams::docUseLocaleFormatting() {
 "after a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & GeneralParams::getUseLocaleFormatting() {
-    return instance()->UseLocaleFormatting;
+// Auto generated code (Tools/params_utils.py:446)
+long GeneralParams::getUseLocaleFormatting() {
+    return instance()->UseLocaleFormatting.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & GeneralParams::defaultUseLocaleFormatting() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setUseLocaleFormatting(const long &v) {
     instance()->handle->SetInt("UseLocaleFormatting",v);
     instance()->UseLocaleFormatting = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeUseLocaleFormatting() {
     instance()->handle->RemoveInt("UseLocaleFormatting");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docSubstituteDecimalSeparator() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Type the locale's decimal separator with the decimal key of the\n"
 "numeric keypad, whatever the keyboard layout sends for it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getSubstituteDecimalSeparator() {
-    return instance()->SubstituteDecimalSeparator;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getSubstituteDecimalSeparator() {
+    return instance()->SubstituteDecimalSeparator.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultSubstituteDecimalSeparator() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setSubstituteDecimalSeparator(const bool &v) {
     instance()->handle->SetBool("SubstituteDecimalSeparator",v);
     instance()->SubstituteDecimalSeparator = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeSubstituteDecimalSeparator() {
     instance()->handle->RemoveBool("SubstituteDecimalSeparator");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docEnableCursorBlinking() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Blink the text cursor in text and number input fields. When off it\n"
 "stays steady. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getEnableCursorBlinking() {
-    return instance()->EnableCursorBlinking;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getEnableCursorBlinking() {
+    return instance()->EnableCursorBlinking.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultEnableCursorBlinking() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setEnableCursorBlinking(const bool &v) {
     instance()->handle->SetBool("EnableCursorBlinking",v);
     instance()->EnableCursorBlinking = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeEnableCursorBlinking() {
     instance()->handle->RemoveBool("EnableCursorBlinking");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docShowSplasher() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Show the splash screen while the program starts. Takes effect at\n"
 "the next start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getShowSplasher() {
-    return instance()->ShowSplasher;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getShowSplasher() {
+    return instance()->ShowSplasher.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultShowSplasher() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setShowSplasher(const bool &v) {
     instance()->handle->SetBool("ShowSplasher",v);
     instance()->ShowSplasher = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeShowSplasher() {
     instance()->handle->RemoveBool("ShowSplasher");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docShowSplasherMessages() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Show the loading messages on the splash screen. When off it shows\n"
 "its image only. Takes effect at the next start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getShowSplasherMessages() {
-    return instance()->ShowSplasherMessages;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getShowSplasherMessages() {
+    return instance()->ShowSplasherMessages.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultShowSplasherMessages() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setShowSplasherMessages(const bool &v) {
     instance()->handle->SetBool("ShowSplasherMessages",v);
     instance()->ShowSplasherMessages = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeShowSplasherMessages() {
     instance()->handle->RemoveBool("ShowSplasherMessages");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docShowVersionInTitle() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Show the version number after the application name in the main\n"
 "window's title. Takes effect at the next start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getShowVersionInTitle() {
-    return instance()->ShowVersionInTitle;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getShowVersionInTitle() {
+    return instance()->ShowVersionInTitle.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultShowVersionInTitle() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setShowVersionInTitle(const bool &v) {
     instance()->handle->SetBool("ShowVersionInTitle",v);
     instance()->ShowVersionInTitle = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeShowVersionInTitle() {
     instance()->handle->RemoveBool("ShowVersionInTitle");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docAutoApplyPreference() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Apply each change made in the Preferences dialog as it is made,\n"
@@ -802,29 +838,29 @@ const char *GeneralParams::docAutoApplyPreference() {
 "is pressed.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getAutoApplyPreference() {
-    return instance()->AutoApplyPreference;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getAutoApplyPreference() {
+    return instance()->AutoApplyPreference.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultAutoApplyPreference() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setAutoApplyPreference(const bool &v) {
     instance()->handle->SetBool("AutoApplyPreference",v);
     instance()->AutoApplyPreference = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeAutoApplyPreference() {
     instance()->handle->RemoveBool("AutoApplyPreference");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docSaveUserParameter() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Write the settings file when the Preferences dialog is accepted and\n"
@@ -832,29 +868,29 @@ const char *GeneralParams::docSaveUserParameter() {
 "off those do not write it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getSaveUserParameter() {
-    return instance()->SaveUserParameter;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getSaveUserParameter() {
+    return instance()->SaveUserParameter.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultSaveUserParameter() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setSaveUserParameter(const bool &v) {
     instance()->handle->SetBool("SaveUserParameter",v);
     instance()->SaveUserParameter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeSaveUserParameter() {
     instance()->handle->RemoveBool("SaveUserParameter");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docToolbarIconSize() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Size of tool bar icons in pixels, at least 5. The icons of the menu\n"
@@ -862,116 +898,116 @@ const char *GeneralParams::docToolbarIconSize() {
 "given a size of their own. Takes effect shortly after a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & GeneralParams::getToolbarIconSize() {
-    return instance()->ToolbarIconSize;
+// Auto generated code (Tools/params_utils.py:446)
+long GeneralParams::getToolbarIconSize() {
+    return instance()->ToolbarIconSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & GeneralParams::defaultToolbarIconSize() {
     const static long def = 24;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setToolbarIconSize(const long &v) {
     instance()->handle->SetInt("ToolbarIconSize",v);
     instance()->ToolbarIconSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeToolbarIconSize() {
     instance()->handle->RemoveInt("ToolbarIconSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docWorkbenchTabIconSize() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Icon size in pixels of the workbench tab bar. 0 uses the tool bar\n"
 "icon size.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & GeneralParams::getWorkbenchTabIconSize() {
-    return instance()->WorkbenchTabIconSize;
+// Auto generated code (Tools/params_utils.py:446)
+long GeneralParams::getWorkbenchTabIconSize() {
+    return instance()->WorkbenchTabIconSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & GeneralParams::defaultWorkbenchTabIconSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setWorkbenchTabIconSize(const long &v) {
     instance()->handle->SetInt("WorkbenchTabIconSize",v);
     instance()->WorkbenchTabIconSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeWorkbenchTabIconSize() {
     instance()->handle->RemoveInt("WorkbenchTabIconSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docWorkbenchComboIconSize() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Icon size in pixels of the workbench selector's combo box. 0 uses\n"
 "0.8 times the tool bar icon size.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & GeneralParams::getWorkbenchComboIconSize() {
-    return instance()->WorkbenchComboIconSize;
+// Auto generated code (Tools/params_utils.py:446)
+long GeneralParams::getWorkbenchComboIconSize() {
+    return instance()->WorkbenchComboIconSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & GeneralParams::defaultWorkbenchComboIconSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setWorkbenchComboIconSize(const long &v) {
     instance()->handle->SetInt("WorkbenchComboIconSize",v);
     instance()->WorkbenchComboIconSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeWorkbenchComboIconSize() {
     instance()->handle->RemoveInt("WorkbenchComboIconSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docStatusBarIconSize() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Icon size in pixels of tool bars placed in the status bar. 0 uses\n"
 "0.6 times the tool bar icon size.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & GeneralParams::getStatusBarIconSize() {
-    return instance()->StatusBarIconSize;
+// Auto generated code (Tools/params_utils.py:446)
+long GeneralParams::getStatusBarIconSize() {
+    return instance()->StatusBarIconSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & GeneralParams::defaultStatusBarIconSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setStatusBarIconSize(const long &v) {
     instance()->handle->SetInt("StatusBarIconSize",v);
     instance()->StatusBarIconSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeStatusBarIconSize() {
     instance()->handle->RemoveInt("StatusBarIconSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docMenuBarIconSize() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Icon size in pixels of tool bars placed beside the menu bar. 0 uses\n"
@@ -979,58 +1015,58 @@ const char *GeneralParams::docMenuBarIconSize() {
 "title bar.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & GeneralParams::getMenuBarIconSize() {
-    return instance()->MenuBarIconSize;
+// Auto generated code (Tools/params_utils.py:446)
+long GeneralParams::getMenuBarIconSize() {
+    return instance()->MenuBarIconSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & GeneralParams::defaultMenuBarIconSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setMenuBarIconSize(const long &v) {
     instance()->handle->SetInt("MenuBarIconSize",v);
     instance()->MenuBarIconSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeMenuBarIconSize() {
     instance()->handle->RemoveInt("MenuBarIconSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docLockTitleToolBars() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Keep the tool bars docked in the menu bar and in the status bar\n"
 "from being dragged out. Set from the tool bar lock menu.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getLockTitleToolBars() {
-    return instance()->LockTitleToolBars;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getLockTitleToolBars() {
+    return instance()->LockTitleToolBars.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultLockTitleToolBars() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setLockTitleToolBars(const bool &v) {
     instance()->handle->SetBool("LockTitleToolBars",v);
     instance()->LockTitleToolBars = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeLockTitleToolBars() {
     instance()->handle->RemoveBool("LockTitleToolBars");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docComboBoxWheelEventFilter() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Ignore the mouse wheel over combo boxes and over spin boxes that\n"
@@ -1038,29 +1074,29 @@ const char *GeneralParams::docComboBoxWheelEventFilter() {
 "change values. Takes effect at the next start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getComboBoxWheelEventFilter() {
-    return instance()->ComboBoxWheelEventFilter;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getComboBoxWheelEventFilter() {
+    return instance()->ComboBoxWheelEventFilter.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultComboBoxWheelEventFilter() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setComboBoxWheelEventFilter(const bool &v) {
     instance()->handle->SetBool("ComboBoxWheelEventFilter",v);
     instance()->ComboBoxWheelEventFilter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeComboBoxWheelEventFilter() {
     instance()->handle->RemoveBool("ComboBoxWheelEventFilter");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docAutoloadModule() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Workbench activated when the program starts, by its name, or\n"
@@ -1069,58 +1105,66 @@ const char *GeneralParams::docAutoloadModule() {
 "start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getAutoloadModule() {
-    return instance()->AutoloadModule;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getAutoloadModule() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->AutoloadModule;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultAutoloadModule() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setAutoloadModule(const std::string &v) {
     instance()->handle->SetASCII("AutoloadModule",v);
-    instance()->AutoloadModule = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->AutoloadModule = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeAutoloadModule() {
     instance()->handle->RemoveASCII("AutoloadModule");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docBackgroundAutoloadModules() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Comma separated names of the workbenches loaded in the background\n"
 "at start, without being shown. Takes effect at the next start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getBackgroundAutoloadModules() {
-    return instance()->BackgroundAutoloadModules;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getBackgroundAutoloadModules() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->BackgroundAutoloadModules;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultBackgroundAutoloadModules() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setBackgroundAutoloadModules(const std::string &v) {
     instance()->handle->SetASCII("BackgroundAutoloadModules",v);
-    instance()->BackgroundAutoloadModules = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->BackgroundAutoloadModules = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeBackgroundAutoloadModules() {
     instance()->handle->RemoveASCII("BackgroundAutoloadModules");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docExportDefaultFilenameSingle() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Pattern of the file name Export offers when one object is\n"
@@ -1129,29 +1173,33 @@ const char *GeneralParams::docExportDefaultFilenameSingle() {
 "the local time.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getExportDefaultFilenameSingle() {
-    return instance()->ExportDefaultFilenameSingle;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getExportDefaultFilenameSingle() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->ExportDefaultFilenameSingle;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultExportDefaultFilenameSingle() {
     const static std::string def = "%F-%P-";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setExportDefaultFilenameSingle(const std::string &v) {
     instance()->handle->SetASCII("ExportDefaultFilenameSingle",v);
-    instance()->ExportDefaultFilenameSingle = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->ExportDefaultFilenameSingle = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeExportDefaultFilenameSingle() {
     instance()->handle->RemoveASCII("ExportDefaultFilenameSingle");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docExportDefaultFilenameMultiple() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Pattern of the file name Export offers when the selection is not\n"
@@ -1159,173 +1207,181 @@ const char *GeneralParams::docExportDefaultFilenameMultiple() {
 "object: %F, %Lx, %Px, %U, %D.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getExportDefaultFilenameMultiple() {
-    return instance()->ExportDefaultFilenameMultiple;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getExportDefaultFilenameMultiple() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->ExportDefaultFilenameMultiple;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultExportDefaultFilenameMultiple() {
     const static std::string def = "%F";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setExportDefaultFilenameMultiple(const std::string &v) {
     instance()->handle->SetASCII("ExportDefaultFilenameMultiple",v);
-    instance()->ExportDefaultFilenameMultiple = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->ExportDefaultFilenameMultiple = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeExportDefaultFilenameMultiple() {
     instance()->handle->RemoveASCII("ExportDefaultFilenameMultiple");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docRecentIncludesImported() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Add files opened with Import to the list of recent files.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getRecentIncludesImported() {
-    return instance()->RecentIncludesImported;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getRecentIncludesImported() {
+    return instance()->RecentIncludesImported.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultRecentIncludesImported() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setRecentIncludesImported(const bool &v) {
     instance()->handle->SetBool("RecentIncludesImported",v);
     instance()->RecentIncludesImported = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeRecentIncludesImported() {
     instance()->handle->RemoveBool("RecentIncludesImported");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docRecentIncludesExported() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Add exported files to the list of recent files, where some module\n"
 "can open that type of file.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getRecentIncludesExported() {
-    return instance()->RecentIncludesExported;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getRecentIncludesExported() {
+    return instance()->RecentIncludesExported.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultRecentIncludesExported() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setRecentIncludesExported(const bool &v) {
     instance()->handle->SetBool("RecentIncludesExported",v);
     instance()->RecentIncludesExported = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeRecentIncludesExported() {
     instance()->handle->RemoveBool("RecentIncludesExported");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docDownloadPath() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Directory downloaded files are saved in. Empty uses a folder named\n"
 "after the program inside the user's Documents folder.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getDownloadPath() {
-    return instance()->DownloadPath;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getDownloadPath() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->DownloadPath;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultDownloadPath() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setDownloadPath(const std::string &v) {
     instance()->handle->SetASCII("DownloadPath",v);
-    instance()->DownloadPath = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->DownloadPath = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeDownloadPath() {
     instance()->handle->RemoveASCII("DownloadPath");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docAutoloadTab() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Index of the tab the combined report view shows first. Read when\n"
 "the view is made.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & GeneralParams::getAutoloadTab() {
-    return instance()->AutoloadTab;
+// Auto generated code (Tools/params_utils.py:446)
+long GeneralParams::getAutoloadTab() {
+    return instance()->AutoloadTab.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & GeneralParams::defaultAutoloadTab() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setAutoloadTab(const long &v) {
     instance()->handle->SetInt("AutoloadTab",v);
     instance()->AutoloadTab = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeAutoloadTab() {
     instance()->handle->RemoveInt("AutoloadTab");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docProgressDetailLevels() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "How many nested levels of progress per thread the progress\n"
 "detail popup shows. Less than 1 counts as 1.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & GeneralParams::getProgressDetailLevels() {
-    return instance()->ProgressDetailLevels;
+// Auto generated code (Tools/params_utils.py:446)
+long GeneralParams::getProgressDetailLevels() {
+    return instance()->ProgressDetailLevels.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & GeneralParams::defaultProgressDetailLevels() {
     const static long def = 5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setProgressDetailLevels(const long &v) {
     instance()->handle->SetInt("ProgressDetailLevels",v);
     instance()->ProgressDetailLevels = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeProgressDetailLevels() {
     instance()->handle->RemoveInt("ProgressDetailLevels");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docPreferXcbOnWsl() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Under WSL with both Wayland and X11 at hand, and QT_QPA_PLATFORM\n"
@@ -1333,29 +1389,29 @@ const char *GeneralParams::docPreferXcbOnWsl() {
 "the next start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getPreferXcbOnWsl() {
-    return instance()->PreferXcbOnWsl;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getPreferXcbOnWsl() {
+    return instance()->PreferXcbOnWsl.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultPreferXcbOnWsl() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setPreferXcbOnWsl(const bool &v) {
     instance()->handle->SetBool("PreferXcbOnWsl",v);
     instance()->PreferXcbOnWsl = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removePreferXcbOnWsl() {
     instance()->handle->RemoveBool("PreferXcbOnWsl");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docAdditionalLanguageDomainEntries() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Interface languages added to the built-in table, as pairs\n"
@@ -1363,87 +1419,99 @@ const char *GeneralParams::docAdditionalLanguageDomainEntries() {
 "the next start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getAdditionalLanguageDomainEntries() {
-    return instance()->AdditionalLanguageDomainEntries;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getAdditionalLanguageDomainEntries() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->AdditionalLanguageDomainEntries;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultAdditionalLanguageDomainEntries() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setAdditionalLanguageDomainEntries(const std::string &v) {
     instance()->handle->SetASCII("AdditionalLanguageDomainEntries",v);
-    instance()->AdditionalLanguageDomainEntries = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->AdditionalLanguageDomainEntries = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeAdditionalLanguageDomainEntries() {
     instance()->handle->RemoveASCII("AdditionalLanguageDomainEntries");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docAdditionalTranslationsDirectory() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Directory searched for translation files ahead of the user's and\n"
 "the installation's own. Takes effect at the next start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getAdditionalTranslationsDirectory() {
-    return instance()->AdditionalTranslationsDirectory;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getAdditionalTranslationsDirectory() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->AdditionalTranslationsDirectory;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultAdditionalTranslationsDirectory() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setAdditionalTranslationsDirectory(const std::string &v) {
     instance()->handle->SetASCII("AdditionalTranslationsDirectory",v);
-    instance()->AdditionalTranslationsDirectory = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->AdditionalTranslationsDirectory = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeAdditionalTranslationsDirectory() {
     instance()->handle->RemoveASCII("AdditionalTranslationsDirectory");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docTempPath() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Directory used for temporary files instead of the system's, when\n"
 "it exists. Takes effect at the next start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getTempPath() {
-    return instance()->TempPath;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getTempPath() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->TempPath;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultTempPath() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setTempPath(const std::string &v) {
     instance()->handle->SetASCII("TempPath",v);
-    instance()->TempPath = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->TempPath = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeTempPath() {
     instance()->handle->RemoveASCII("TempPath");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docLastModule() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "The workbench that was active when the program last closed,\n"
@@ -1452,29 +1520,33 @@ const char *GeneralParams::docLastModule() {
 "then, when the start workbench is used.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getLastModule() {
-    return instance()->LastModule;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getLastModule() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->LastModule;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultLastModule() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setLastModule(const std::string &v) {
     instance()->handle->SetASCII("LastModule",v);
-    instance()->LastModule = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->LastModule = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeLastModule() {
     instance()->handle->RemoveASCII("LastModule");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docFileOpenSavePath() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "The folder the file dialogs were last in, which they open on.\n"
@@ -1482,145 +1554,161 @@ const char *GeneralParams::docFileOpenSavePath() {
 "is used.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getFileOpenSavePath() {
-    return instance()->FileOpenSavePath;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getFileOpenSavePath() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->FileOpenSavePath;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultFileOpenSavePath() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setFileOpenSavePath(const std::string &v) {
     instance()->handle->SetASCII("FileOpenSavePath",v);
-    instance()->FileOpenSavePath = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->FileOpenSavePath = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeFileOpenSavePath() {
     instance()->handle->RemoveASCII("FileOpenSavePath");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docFileImportFilter() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "The file type last chosen in the Import dialog, which it opens\n"
 "with. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getFileImportFilter() {
-    return instance()->FileImportFilter;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getFileImportFilter() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->FileImportFilter;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultFileImportFilter() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setFileImportFilter(const std::string &v) {
     instance()->handle->SetASCII("FileImportFilter",v);
-    instance()->FileImportFilter = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->FileImportFilter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeFileImportFilter() {
     instance()->handle->RemoveASCII("FileImportFilter");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docFileExportFilter() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "The file type last chosen in the Export dialog, which it opens\n"
 "with. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getFileExportFilter() {
-    return instance()->FileExportFilter;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getFileExportFilter() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->FileExportFilter;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultFileExportFilter() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setFileExportFilter(const std::string &v) {
     instance()->handle->SetASCII("FileExportFilter",v);
-    instance()->FileExportFilter = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->FileExportFilter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeFileExportFilter() {
     instance()->handle->RemoveASCII("FileExportFilter");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docOffscreenImageFormat() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "The file format last chosen in the Save picture dialog. Stored\n"
 "by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & GeneralParams::getOffscreenImageFormat() {
-    return instance()->OffscreenImageFormat;
+// Auto generated code (Tools/params_utils.py:446)
+std::string GeneralParams::getOffscreenImageFormat() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->OffscreenImageFormat;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & GeneralParams::defaultOffscreenImageFormat() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setOffscreenImageFormat(const std::string &v) {
     instance()->handle->SetASCII("OffscreenImageFormat",v);
-    instance()->OffscreenImageFormat = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->OffscreenImageFormat = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeOffscreenImageFormat() {
     instance()->handle->RemoveASCII("OffscreenImageFormat");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docOffscreenImageBackground() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "The background last chosen in the options of the Save picture\n"
 "dialog, as the number of its entry. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & GeneralParams::getOffscreenImageBackground() {
-    return instance()->OffscreenImageBackground;
+// Auto generated code (Tools/params_utils.py:446)
+long GeneralParams::getOffscreenImageBackground() {
+    return instance()->OffscreenImageBackground.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & GeneralParams::defaultOffscreenImageBackground() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setOffscreenImageBackground(const long &v) {
     instance()->handle->SetInt("OffscreenImageBackground",v);
     instance()->OffscreenImageBackground = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeOffscreenImageBackground() {
     instance()->handle->RemoveInt("OffscreenImageBackground");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docConfirmAll() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "The state the box 'Apply answer to all' was last left in, in the\n"
@@ -1628,29 +1716,29 @@ const char *GeneralParams::docConfirmAll() {
 "program.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getConfirmAll() {
-    return instance()->ConfirmAll;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getConfirmAll() {
+    return instance()->ConfirmAll.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultConfirmAll() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setConfirmAll(const bool &v) {
     instance()->handle->SetBool("ConfirmAll",v);
     instance()->ConfirmAll = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeConfirmAll() {
     instance()->handle->RemoveBool("ConfirmAll");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docObjectSelectionAutoDeps() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "The state the box that selects the dependencies of an object with\n"
@@ -1658,58 +1746,58 @@ const char *GeneralParams::docObjectSelectionAutoDeps() {
 "the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getObjectSelectionAutoDeps() {
-    return instance()->ObjectSelectionAutoDeps;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getObjectSelectionAutoDeps() {
+    return instance()->ObjectSelectionAutoDeps.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultObjectSelectionAutoDeps() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setObjectSelectionAutoDeps(const bool &v) {
     instance()->handle->SetBool("ObjectSelectionAutoDeps",v);
     instance()->ObjectSelectionAutoDeps = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeObjectSelectionAutoDeps() {
     instance()->handle->RemoveBool("ObjectSelectionAutoDeps");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docObjectSelectionShowDeps() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "Whether the object selection dialog last showed its dependency\n"
 "lists. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GeneralParams::getObjectSelectionShowDeps() {
-    return instance()->ObjectSelectionShowDeps;
+// Auto generated code (Tools/params_utils.py:446)
+bool GeneralParams::getObjectSelectionShowDeps() {
+    return instance()->ObjectSelectionShowDeps.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GeneralParams::defaultObjectSelectionShowDeps() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setObjectSelectionShowDeps(const bool &v) {
     instance()->handle->SetBool("ObjectSelectionShowDeps",v);
     instance()->ObjectSelectionShowDeps = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeObjectSelectionShowDeps() {
     instance()->handle->RemoveBool("ObjectSelectionShowDeps");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GeneralParams::docUserEditMode() {
     return QT_TRANSLATE_NOOP("GeneralParams",
 "What a double click on an object in the tree does, as the number\n"
@@ -1718,24 +1806,24 @@ const char *GeneralParams::docUserEditMode() {
 "read at start.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & GeneralParams::getUserEditMode() {
-    return instance()->UserEditMode;
+// Auto generated code (Tools/params_utils.py:446)
+long GeneralParams::getUserEditMode() {
+    return instance()->UserEditMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & GeneralParams::defaultUserEditMode() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GeneralParams::setUserEditMode(const long &v) {
     instance()->handle->SetInt("UserEditMode",v);
     instance()->UserEditMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GeneralParams::removeUserEditMode() {
     instance()->handle->RemoveInt("UserEditMode");
 }

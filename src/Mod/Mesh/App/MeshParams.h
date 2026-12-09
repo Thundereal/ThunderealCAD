@@ -77,7 +77,7 @@ public:
     /// Width of the picture in an exported Asymptote (.asy) file, as
     /// written to its size() command, in points. Leave empty to write no
     /// size at all.
-    static const std::string & getAsymptoteWidth();
+    static std::string getAsymptoteWidth();
     static const std::string & defaultAsymptoteWidth();
     static void removeAsymptoteWidth();
     static void setAsymptoteWidth(const std::string &v);
@@ -92,7 +92,7 @@ public:
     /// Height of the picture in an exported Asymptote (.asy) file, in
     /// points. Only written when a width is set; leave empty to give the
     /// width alone.
-    static const std::string & getAsymptoteHeight();
+    static std::string getAsymptoteHeight();
     static const std::string & defaultAsymptoteHeight();
     static void removeAsymptoteHeight();
     static void setAsymptoteHeight(const std::string &v);
@@ -106,7 +106,7 @@ public:
     ///
     /// Shape type hint given to new mesh objects. 0 unknown, 1 solid.
     /// Filling the cut of a clip plane only works on a solid mesh.
-    static const long & getDefaultShapeType();
+    static long getDefaultShapeType();
     static const long & defaultDefaultShapeType();
     static void removeDefaultShapeType();
     static void setDefaultShapeType(const long &v);
@@ -119,7 +119,7 @@ public:
     ///
     /// Default face colour of new mesh objects, as a packed RGBA value.
     /// 0 keeps the built-in colour.
-    static const unsigned long & getMeshColor();
+    static unsigned long getMeshColor();
     static const unsigned long & defaultMeshColor();
     static void removeMeshColor();
     static void setMeshColor(const unsigned long &v);
@@ -132,7 +132,7 @@ public:
     ///
     /// Default line colour of new mesh objects, as a packed RGBA value.
     /// 0 keeps the built-in colour.
-    static const unsigned long & getLineColor();
+    static unsigned long getLineColor();
     static const unsigned long & defaultLineColor();
     static void removeLineColor();
     static void setLineColor(const unsigned long &v);
@@ -144,7 +144,7 @@ public:
     /// Accessor for parameter MeshTransparency
     ///
     /// Default transparency of the faces of new mesh objects, in percent.
-    static const long & getMeshTransparency();
+    static long getMeshTransparency();
     static const long & defaultMeshTransparency();
     static void removeMeshTransparency();
     static void setMeshTransparency(const long &v);
@@ -156,7 +156,7 @@ public:
     /// Accessor for parameter LineTransparency
     ///
     /// Default transparency of the lines of new mesh objects, in percent.
-    static const long & getLineTransparency();
+    static long getLineTransparency();
     static const long & defaultLineTransparency();
     static void removeLineTransparency();
     static void setLineTransparency(const long &v);
@@ -170,7 +170,7 @@ public:
     /// Light new mesh objects from both sides, so the back of a surface
     /// looks like the front. When off the back shows the backlight colour
     /// or black.
-    static const bool & getTwoSideRendering();
+    static bool getTwoSideRendering();
     static const bool & defaultTwoSideRendering();
     static void removeTwoSideRendering();
     static void setTwoSideRendering(const bool &v);
@@ -184,7 +184,7 @@ public:
     /// Give new mesh objects the default crease angle, which shades them
     /// smoothly across edges flatter than that angle. When off new meshes
     /// are shaded flat, one normal per triangle.
-    static const bool & getVertexPerNormals();
+    static bool getVertexPerNormals();
     static const bool & defaultVertexPerNormals();
     static void removeVertexPerNormals();
     static void setVertexPerNormals(const bool &v);
@@ -198,7 +198,7 @@ public:
     /// Crease angle given to new mesh objects, in degrees. Faces meeting
     /// at less than this angle are shaded smoothly across their edge.
     /// Only used when normals per vertex are turned on.
-    static const double & getCreaseAngle();
+    static double getCreaseAngle();
     static const double & defaultCreaseAngle();
     static void removeCreaseAngle();
     static void setCreaseAngle(const double &v);
@@ -211,7 +211,7 @@ public:
     ///
     /// Not used by the Mesh workbench. The spreadsheet setting of the
     /// same name controls how a cell with an alias is shown.
-    static const std::string & getDisplayAliasFormatString();
+    static std::string getDisplayAliasFormatString();
     static const std::string & defaultDisplayAliasFormatString();
     static void removeDisplayAliasFormatString();
     static void setDisplayAliasFormatString(const std::string &v);
@@ -224,7 +224,7 @@ public:
     ///
     /// Mark a highlighted or selected mesh with its bounding box instead
     /// of colouring the mesh. Applies to new mesh objects.
-    static const bool & getShowBoundingBox();
+    static bool getShowBoundingBox();
     static const bool & defaultShowBoundingBox();
     static void removeShowBoundingBox();
     static void setShowBoundingBox(const bool &v);
@@ -238,7 +238,7 @@ public:
     /// Maximum deviation between a shape and the mesh made from it when
     /// exporting to a mesh file, in mm. Smaller values give finer meshes
     /// and larger files.
-    static const double & getMaxDeviationExport();
+    static double getMaxDeviationExport();
     static const double & defaultMaxDeviationExport();
     static void removeMaxDeviationExport();
     static void setMaxDeviationExport(const double &v);
@@ -252,7 +252,7 @@ public:
     /// Draw large meshes as points while the view is being moved. The
     /// value is a power of ten: 5 means meshes of more than 100000
     /// triangles. 0 or less always draws the triangles.
-    static const long & getRenderTriangleLimit();
+    static long getRenderTriangleLimit();
     static const long & defaultRenderTriangleLimit();
     static void removeRenderTriangleLimit();
     static void setRenderTriangleLimit(const long &v);
@@ -265,7 +265,7 @@ public:
     ///
     /// Also look for non-manifold points when the mesh evaluation dialog
     /// checks for non-manifolds, and remove them on repair.
-    static const bool & getCheckNonManifoldPoints();
+    static bool getCheckNonManifoldPoints();
     static const bool & defaultCheckNonManifoldPoints();
     static void removeCheckNonManifoldPoints();
     static void setCheckNonManifoldPoints(const bool &v);
@@ -278,7 +278,7 @@ public:
     ///
     /// Offer the check for folds on the surface in the mesh evaluation
     /// dialog, and include it when everything is analysed.
-    static const bool & getEnableFoldsCheck();
+    static bool getEnableFoldsCheck();
     static const bool & defaultEnableFoldsCheck();
     static void removeEnableFoldsCheck();
     static void setEnableFoldsCheck(const bool &v);
@@ -291,7 +291,7 @@ public:
     ///
     /// Count only faces of zero area as degenerated in the mesh
     /// evaluation dialog. When off, nearly degenerated faces count too.
-    static const bool & getStrictlyDegenerated();
+    static bool getStrictlyDegenerated();
     static const bool & defaultStrictlyDegenerated();
     static void removeStrictlyDegenerated();
     static void setStrictlyDegenerated(const bool &v);
@@ -304,7 +304,7 @@ public:
     ///
     /// Select single facets of a mesh when clicking in the 3D view,
     /// instead of the whole mesh object.
-    static const bool & getSubElementSelection();
+    static bool getSubElementSelection();
     static const bool & defaultSubElementSelection();
     static void removeSubElementSelection();
     static void setSubElementSelection(const bool &v);
@@ -317,7 +317,7 @@ public:
     ///
     /// Writes mesh files in the AMF format with ZIP compression. Takes
     /// effect at the next export.
-    static const bool & getExportAmfCompressed();
+    static bool getExportAmfCompressed();
     static const bool & defaultExportAmfCompressed();
     static void removeExportAmfCompressed();
     static void setExportAmfCompressed(const bool &v);
@@ -330,7 +330,7 @@ public:
     ///
     /// Always exports a mesh as model type in a 3MF file, even when it is
     /// not a solid. Takes effect at the next export.
-    static const bool & getExport3mfModel();
+    static bool getExport3mfModel();
     static const bool & defaultExport3mfModel();
     static void removeExport3mfModel();
     static void setExport3mfModel(const bool &v);
@@ -344,7 +344,7 @@ public:
     /// How far around a hole the mesh is looked at when the hole is
     /// filled by picking one of its border triangles: the number of rings
     /// of neighbouring triangles. Takes effect at the next fill.
-    static const long & getFillHoleLevel();
+    static long getFillHoleLevel();
     static const long & defaultFillHoleLevel();
     static void removeFillHoleLevel();
     static void setFillHoleLevel(const long &v);
@@ -357,7 +357,7 @@ public:
     ///
     /// The surface deviation 'Create mesh from shape' was last used with,
     /// on its Standard tab. Stored when the dialog is accepted.
-    static const double & getMeshingLinearDeflection();
+    static double getMeshingLinearDeflection();
     static const double & defaultMeshingLinearDeflection();
     static void removeMeshingLinearDeflection();
     static void setMeshingLinearDeflection(const double &v);
@@ -371,7 +371,7 @@ public:
     /// The angular deviation, in degrees, 'Create mesh from shape' was
     /// last used with, on its Standard tab. Stored when the dialog is
     /// accepted.
-    static const double & getMeshingAngularDeflection();
+    static double getMeshingAngularDeflection();
     static const double & defaultMeshingAngularDeflection();
     static void removeMeshingAngularDeflection();
     static void setMeshingAngularDeflection(const double &v);
@@ -385,7 +385,7 @@ public:
     /// 'Relative surface deviation' was checked when 'Create mesh from
     /// shape' was last used, on its Standard tab. Stored when the dialog
     /// is accepted.
-    static const bool & getMeshingRelativeLinearDeflection();
+    static bool getMeshingRelativeLinearDeflection();
     static const bool & defaultMeshingRelativeLinearDeflection();
     static void removeMeshingRelativeLinearDeflection();
     static void setMeshingRelativeLinearDeflection(const bool &v);

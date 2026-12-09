@@ -78,7 +78,7 @@ public:
     /// Author name given to new documents as their creator. Also written as
     /// the last modifier on save when that option is on. Leave empty to stay
     /// anonymous.
-    static const std::string & getprefAuthor();
+    static std::string getprefAuthor();
     static const std::string & defaultprefAuthor();
     static void removeprefAuthor();
     static void setprefAuthor(const std::string &v);
@@ -91,7 +91,7 @@ public:
     ///
     /// Write the author name from the preferences into a document's 'Last
     /// modified by' field each time it is saved.
-    static const bool & getprefSetAuthorOnSave();
+    static bool getprefSetAuthorOnSave();
     static const bool & defaultprefSetAuthorOnSave();
     static void removeprefSetAuthorOnSave();
     static void setprefSetAuthorOnSave(const bool &v);
@@ -103,7 +103,7 @@ public:
     /// Accessor for parameter prefCompany
     ///
     /// Company name given to new documents.
-    static const std::string & getprefCompany();
+    static std::string getprefCompany();
     static const std::string & defaultprefCompany();
     static void removeprefCompany();
     static void setprefCompany(const std::string &v);
@@ -118,7 +118,7 @@ public:
     /// 0 is All rights reserved, 1 to 12 the Creative Commons licenses,
     /// 13 Public Domain, 14 FreeArt, 15 to 17 the CERN hardware licences;
     /// 18 (Other) leaves the license empty.
-    static const long & getprefLicenseType();
+    static long getprefLicenseType();
     static const long & defaultprefLicenseType();
     static void removeprefLicenseType();
     static void setprefLicenseType(const long &v);
@@ -131,7 +131,7 @@ public:
     ///
     /// Address of the license text given to new documents. Empty uses the
     /// address that belongs to the license chosen from the list.
-    static const std::string & getprefLicenseUrl();
+    static std::string getprefLicenseUrl();
     static const std::string & defaultprefLicenseUrl();
     static void removeprefLicenseUrl();
     static void setprefLicenseUrl(const std::string &v);
@@ -145,7 +145,7 @@ public:
     /// How hard a document file is compressed when saved, from 0 (none,
     /// fastest) to 9 (smallest, slowest). Has no effect on a document saved
     /// as a directory.
-    static const long & getCompressionLevel();
+    static long getCompressionLevel();
     static const long & defaultCompressionLevel();
     static void removeCompressionLevel();
     static void setCompressionLevel(const long &v);
@@ -159,7 +159,7 @@ public:
     /// Add .TStd (.FCStd for the standard format) to the file name when a
     /// document is saved under a name without either extension, so that a
     /// save cannot overwrite an unrelated file by accident.
-    static const bool & getCheckExtension();
+    static bool getCheckExtension();
     static const bool & defaultCheckExtension();
     static void removeCheckExtension();
     static void setCheckExtension(const bool &v);
@@ -173,7 +173,7 @@ public:
     /// How much object data new documents keep inside the XML when saved
     /// as a directory. 0 none, 1 lists, 2 also meshes, points and text
     /// shapes, 3 also binary shapes, 4 and up also included files.
-    static const long & getForceXML();
+    static long getForceXML();
     static const long & defaultForceXML();
     static void removeForceXML();
     static void setForceXML(const long &v);
@@ -189,7 +189,7 @@ public:
     /// tool extracts deflate, and the extracted folder opens as the
     /// document; zstd reads back about twice as fast. Has no effect on a
     /// document saved as a directory.
-    static const long & getBlobCompression();
+    static long getBlobCompression();
     static const long & defaultBlobCompression();
     static void removeBlobCompression();
     static void setBlobCompression(const long &v);
@@ -204,7 +204,7 @@ public:
     /// the disk before the save counts as done, so that a power loss leaves
     /// the previous save or this one, whole. Costs a disk flush per changed
     /// file; turn it off on a slow network drive.
-    static const bool & getFolderSaveSync();
+    static bool getFolderSaveSync();
     static const bool & defaultFolderSaveSync();
     static void removeFolderSaveSync();
     static void setFolderSaveSync(const bool &v);
@@ -218,7 +218,7 @@ public:
     /// Give each object an XML file of its own in new documents saved as a
     /// directory, instead of one file for the whole document. Has no effect
     /// on a document saved as a single file.
-    static const bool & getSplitXML();
+    static bool getSplitXML();
     static const bool & defaultSplitXML();
     static void removeSplitXML();
     static void setSplitXML(const bool &v);
@@ -232,7 +232,7 @@ public:
     /// Save the object data of new documents in binary instead of text
     /// form. Files get smaller but compare poorly under version control.
     /// Each document carries its own copy of this choice.
-    static const bool & getPreferBinary();
+    static bool getPreferBinary();
     static const bool & defaultPreferBinary();
     static void removePreferBinary();
     static void setPreferBinary(const bool &v);
@@ -246,7 +246,7 @@ public:
     /// Largest list property, in bytes, still written inside the document
     /// XML instead of as a separate entry of the file. Small lists are
     /// cheaper inline. 0 gives every list its own entry.
-    static const long & getInlineListSize();
+    static long getInlineListSize();
     static const long & defaultInlineListSize();
     static void removeInlineListSize();
     static void setInlineListSize(const long &v);
@@ -263,7 +263,7 @@ public:
     /// archive order, nothing pays for inflating entries nobody reads,
     /// and an entry can be reopened after the restore. Turn off to
     /// fall back to the forward-only walk.
-    static const bool & getArchiveRandomAccess();
+    static bool getArchiveRandomAccess();
     static const bool & defaultArchiveRandomAccess();
     static void removeArchiveRandomAccess();
     static void setArchiveRandomAccess(const bool &v);
@@ -278,7 +278,7 @@ public:
     /// segment files in the transient directory instead of a file per
     /// blob. A blob gets a file of its own only when something asks for
     /// a path. Turn off for a file per blob.
-    static const bool & getArchiveBlobStore();
+    static bool getArchiveBlobStore();
     static const bool & defaultArchiveBlobStore();
     static void removeArchiveBlobStore();
     static void setArchiveBlobStore(const bool &v);
@@ -293,7 +293,7 @@ public:
     /// whole when content is added to it or dropped from it, so this
     /// bounds the cost of every such rewrite. Content over a quarter of
     /// it is kept as a file of its own.
-    static const long & getBlobSegmentSize();
+    static long getBlobSegmentSize();
     static const long & defaultBlobSegmentSize();
     static void removeBlobSegmentSize();
     static void setBlobSegmentSize(const long &v);
@@ -309,7 +309,7 @@ public:
     /// sec 37.4 P8): adding rewrites that segment whole, so this bounds
     /// what a commit writes besides its own content. The small segments
     /// left behind are merged in the background. At most BlobSegmentSize.
-    static const long & getBlobAppendSize();
+    static long getBlobAppendSize();
     static const long & defaultBlobAppendSize();
     static void removeBlobAppendSize();
     static void setBlobAppendSize(const long &v);
@@ -324,7 +324,7 @@ public:
     /// before the window comes up. Requires ArchiveRandomAccess. The file
     /// must not be rewritten by another program while shapes are still to be
     /// read. Off by default.
-    static const bool & getDeferShapeLoad();
+    static bool getDeferShapeLoad();
     static const bool & defaultDeferShapeLoad();
     static void removeDeferShapeLoad();
     static void setDeferShapeLoad(const bool &v);
@@ -339,7 +339,7 @@ public:
     /// stock ones, so the document does not depend on the installed material
     /// library. Off writes only a reference to a stock card, which is lost
     /// if the library changes.
-    static const bool & getSaveMaterialCards();
+    static bool getSaveMaterialCards();
     static const bool & defaultSaveMaterialCards();
     static void removeSaveMaterialCards();
     static void setSaveMaterialCards(const bool &v);
@@ -353,7 +353,7 @@ public:
     /// Write each 2D curve of a shape once, and leave out those on planar
     /// faces, which are computed again on reading. The geometry read back is
     /// the same. Applies to shapes written as ASCII BRep.
-    static const bool & getDedupShapePCurves();
+    static bool getDedupShapePCurves();
     static const bool & defaultDedupShapePCurves();
     static void removeDedupShapePCurves();
     static void setDedupShapePCurves(const bool &v);
@@ -369,7 +369,7 @@ public:
     /// carries are left out, so an unchanged shape saves to the same
     /// bytes. Nothing the shape needs is lost. Needs the realthunder OCCT
     /// fork; ignored without it.
-    static const bool & getStableShapeBytes();
+    static bool getStableShapeBytes();
     static const bool & defaultStableShapeBytes();
     static void removeStableShapeBytes();
     static void setStableShapeBytes(const bool &v);
@@ -383,7 +383,7 @@ public:
     /// Store one shape file for parts that are the same shape in different
     /// places, and record the motion between them. Parts are merged only
     /// after the motion has been checked sub-shape by sub-shape.
-    static const bool & getDedupCongruentShapes();
+    static bool getDedupCongruentShapes();
     static const bool & defaultDedupCongruentShapes();
     static void removeDedupCongruentShapes();
     static void setDedupCongruentShapes(const bool &v);
@@ -398,7 +398,7 @@ public:
     /// the same document already holds instead of writing them again.
     /// Smaller files, but a shape file then depends on another for its
     /// geometry. Off by default.
-    static const bool & getDedupCrossFileGeometry();
+    static bool getDedupCrossFileGeometry();
     static const bool & defaultDedupCrossFileGeometry();
     static void removeDedupCrossFileGeometry();
     static void setDedupCrossFileGeometry(const bool &v);
@@ -412,7 +412,7 @@ public:
     /// Delete the files a document no longer uses from its directory when
     /// it is saved as a directory. Turn off to leave the files of removed
     /// objects in place.
-    static const bool & getAutoRemoveFile();
+    static bool getAutoRemoveFile();
     static const bool & defaultAutoRemoveFile();
     static void removeAutoRemoveFile();
     static void setAutoRemoveFile(const bool &v);
@@ -426,7 +426,7 @@ public:
     /// Rename a property added to an object when its name is empty, not a
     /// valid name or already taken, instead of refusing to add it. A
     /// warning reports the name chosen.
-    static const bool & getAutoNameDynamicProperty();
+    static bool getAutoNameDynamicProperty();
     static const bool & defaultAutoNameDynamicProperty();
     static void removeAutoNameDynamicProperty();
     static void setAutoNameDynamicProperty(const bool &v);
@@ -440,7 +440,7 @@ public:
     /// Save a document to a temporary file first and move it over the old
     /// file only once the write succeeded, keeping backups as configured.
     /// Turn off to write straight over the file, with no backup.
-    static const bool & getBackupPolicy();
+    static bool getBackupPolicy();
     static const bool & defaultBackupPolicy();
     static void removeBackupPolicy();
     static void setBackupPolicy(const bool &v);
@@ -454,7 +454,7 @@ public:
     /// Keep the previous version of a document file as a backup each time
     /// it is saved. When off the old file is deleted once the new one is
     /// written.
-    static const bool & getCreateBackupFiles();
+    static bool getCreateBackupFiles();
     static const bool & defaultCreateBackupFiles();
     static void removeCreateBackupFiles();
     static void setCreateBackupFiles(const bool &v);
@@ -469,7 +469,7 @@ public:
     /// file and the extension .TBak (.FCBak for a .FCStd file). When off a
     /// backup is the document file name followed by a number, as in
     /// Part.TStd1.
-    static const bool & getUseFCBakExtension();
+    static bool getUseFCBakExtension();
     static const bool & defaultUseFCBakExtension();
     static void removeUseFCBakExtension();
     static void setUseFCBakExtension(const bool &v);
@@ -482,7 +482,7 @@ public:
     ///
     /// Date format used in the names of .TBak and .FCBak backup files, in strftime
     /// notation. A dot in the format is written as a dash.
-    static const std::string & getSaveBackupDateFormat();
+    static std::string getSaveBackupDateFormat();
     static const std::string & defaultSaveBackupDateFormat();
     static void removeSaveBackupDateFormat();
     static void setSaveBackupDateFormat(const std::string &v);
@@ -495,7 +495,7 @@ public:
     ///
     /// How many backup files are kept for one document. The oldest are
     /// deleted when a save would exceed the number. 0 keeps none.
-    static const long & getCountBackupFiles();
+    static long getCountBackupFiles();
     static const long & defaultCountBackupFiles();
     static void removeCountBackupFiles();
     static void setCountBackupFiles(const long &v);
@@ -509,7 +509,7 @@ public:
     /// Recompute an object only when one of its properties really changed.
     /// Writing a property the value it already has then leaves the object
     /// untouched. Turn off to recompute on every write.
-    static const bool & getOptimizeRecompute();
+    static bool getOptimizeRecompute();
     static const bool & defaultOptimizeRecompute();
     static void removeOptimizeRecompute();
     static void setOptimizeRecompute(const bool &v);
@@ -522,7 +522,7 @@ public:
     ///
     /// Show progress while a document recomputes and let Esc abort it.
     /// Costs a little recompute time.
-    static const bool & getCanAbortRecompute();
+    static bool getCanAbortRecompute();
     static const bool & defaultCanAbortRecompute();
     static void removeCanAbortRecompute();
     static void setCanAbortRecompute(const bool &v);
@@ -536,7 +536,7 @@ public:
     /// Store the generated element names of new documents as short
     /// references into a string table of the document instead of in full.
     /// Each document carries its own copy of this choice.
-    static const bool & getUseHasher();
+    static bool getUseHasher();
     static const bool & defaultUseHasher();
     static void removeUseHasher();
     static void setUseHasher(const bool &v);
@@ -550,7 +550,7 @@ public:
     /// Let a change to a view property alone, such as colour or visibility,
     /// create an undo step whatever command made it. When off only the
     /// commands that ask for it do.
-    static const bool & getViewObjectTransaction();
+    static bool getViewObjectTransaction();
     static const bool & defaultViewObjectTransaction();
     static void removeViewObjectTransaction();
     static void setViewObjectTransaction(const bool &v);
@@ -564,7 +564,7 @@ public:
     /// Ask to recompute after opening a document that needs it to be
     /// brought up to date with this version. When off the document opens
     /// without the question and is left as it is.
-    static const bool & getWarnRecomputeOnRestore();
+    static bool getWarnRecomputeOnRestore();
     static const bool & defaultWarnRecomputeOnRestore();
     static void removeWarnRecomputeOnRestore();
     static void setWarnRecomputeOnRestore(const bool &v);
@@ -579,7 +579,7 @@ public:
     /// opened only because another links to it loads just the linked
     /// objects and what they depend on, and cannot be edited until
     /// reloaded.
-    static const bool & getNoPartialLoading();
+    static bool getNoPartialLoading();
     static const bool & defaultNoPartialLoading();
     static void removeNoPartialLoading();
     static void setNoPartialLoading(const bool &v);
@@ -592,7 +592,7 @@ public:
     ///
     /// Save a preview picture of the 3D view into new documents each time
     /// they are saved. Each document carries its own copy of this choice.
-    static const bool & getSaveThumbnail();
+    static bool getSaveThumbnail();
     static const bool & defaultSaveThumbnail();
     static void removeSaveThumbnail();
     static void setSaveThumbnail(const bool &v);
@@ -605,7 +605,7 @@ public:
     ///
     /// Leave the view background out of the thumbnail saved with a
     /// document, so the picture has a transparent background.
-    static const bool & getThumbnailNoBackground();
+    static bool getThumbnailNoBackground();
     static const bool & defaultThumbnailNoBackground();
     static void removeThumbnailNoBackground();
     static void setThumbnailNoBackground(const bool &v);
@@ -618,7 +618,7 @@ public:
     ///
     /// Put the application icon in the bottom right corner of the thumbnail
     /// saved with a document.
-    static const bool & getAddThumbnailLogo();
+    static bool getAddThumbnailLogo();
     static const bool & defaultAddThumbnailLogo();
     static void removeAddThumbnailLogo();
     static void setAddThumbnailLogo(const bool &v);
@@ -631,7 +631,7 @@ public:
     ///
     /// Number of antialiasing samples used to render the thumbnail saved
     /// with a document. 0 renders without antialiasing.
-    static const long & getThumbnailSampleSize();
+    static long getThumbnailSampleSize();
     static const long & defaultThumbnailSampleSize();
     static void removeThumbnailSampleSize();
     static void setThumbnailSampleSize(const long &v);
@@ -644,7 +644,7 @@ public:
     ///
     /// Width and height, in pixels, of the thumbnail saved with a document.
     /// Values outside 64 to 1024 are brought into that range.
-    static const long & getThumbnailSize();
+    static long getThumbnailSize();
     static const long & defaultThumbnailSize();
     static void removeThumbnailSize();
     static void setThumbnailSize(const long &v);
@@ -657,7 +657,7 @@ public:
     ///
     /// Allow several objects of one document to carry the same label. When
     /// off a label already in use gets a number added to make it unique.
-    static const bool & getDuplicateLabels();
+    static bool getDuplicateLabels();
     static const bool & defaultDuplicateLabels();
     static void removeDuplicateLabels();
     static void setDuplicateLabels(const bool &v);
@@ -673,7 +673,7 @@ public:
     /// dialog, an edit, an editor that keeps it (persist), a mouse button
     /// held down (docs/MultiViewEdit.md sec 12.2 rule 1). Off, it stays open
     /// until the next step is set, as before; for A/B checks.
-    static const bool & getUndoGroupByInput();
+    static bool getUndoGroupByInput();
     static const bool & defaultUndoGroupByInput();
     static void removeUndoGroupByInput();
     static void setUndoGroupByInput(const bool &v);
@@ -686,7 +686,7 @@ public:
     ///
     /// Record a recompute started with the Refresh command as an undo step.
     /// When off, refreshing leaves the undo and redo history alone.
-    static const bool & getTransactionOnRecompute();
+    static bool getTransactionOnRecompute();
     static const bool & defaultTransactionOnRecompute();
     static void removeTransactionOnRecompute();
     static void setTransactionOnRecompute(const bool &v);
@@ -701,7 +701,7 @@ public:
     /// step open is recorded too, as an implicit step that goes with the
     /// step under it, as with the log on (docs/MultiViewEdit.md sec 12.2
     /// rule 7). Off, such a write is not recorded, as before; for A/B checks.
-    static const bool & getUndoImplicitLogOff();
+    static bool getUndoImplicitLogOff();
     static const bool & defaultUndoImplicitLogOff();
     static void removeUndoImplicitLogOff();
     static void setUndoImplicitLogOff(const bool &v);
@@ -716,7 +716,7 @@ public:
     /// marked so when the step undone was made, and ones whose result an undo
     /// cannot put back, as a TechDraw view's projection (docs/MultiViewEdit.md
     /// sec 12.10). Off, they are left marked for the next recompute.
-    static const bool & getRecomputeOnUndo();
+    static bool getRecomputeOnUndo();
     static const bool & defaultRecomputeOnUndo();
     static void removeRecomputeOnUndo();
     static void setRecomputeOnUndo(const bool &v);
@@ -732,7 +732,7 @@ public:
     /// history into the file: 2 (the default) writes it, 1 keeps it in
     /// the document transient directory only, where it dies with the
     /// session. 0 switches the log off, for A/B checks.
-    static const long & getTransactionLog();
+    static long getTransactionLog();
     static const long & defaultTransactionLog();
     static void removeTransactionLog();
     static void setTransactionLog(const long &v);
@@ -745,7 +745,7 @@ public:
     ///
     /// Record the user and host name in the transaction log session
     /// row (sec 13.3, privacy). Off by default.
-    static const bool & getTransactionLogIdentity();
+    static bool getTransactionLogIdentity();
     static const bool & defaultTransactionLogIdentity();
     static void removeTransactionLogIdentity();
     static void setTransactionLogIdentity(const bool &v);
@@ -759,7 +759,7 @@ public:
     /// What the transaction log does with derived values, i.e. values
     /// written by their own object recompute (sec 10): 0 none (the op
     /// notes the change, no value), 1 cache (evictable tier), 2 full.
-    static const long & getTransactionLogDerived();
+    static long getTransactionLogDerived();
     static const long & defaultTransactionLogDerived();
     static void removeTransactionLogDerived();
     static void setTransactionLogDerived(const long &v);
@@ -775,7 +775,7 @@ public:
     /// none. A snapshot serialises the document like a save, without
     /// writing an archive. With the time rule of AutoSaveTimeout, it
     /// bounds how much a crash recovery replays (sec 25.3).
-    static const long & getTransactionLogSnapshotTransactions();
+    static long getTransactionLogSnapshotTransactions();
     static const long & defaultTransactionLogSnapshotTransactions();
     static void removeTransactionLogSnapshotTransactions();
     static void setTransactionLogSnapshotTransactions(const long &v);
@@ -790,7 +790,7 @@ public:
     /// 37.4 P6): when a version is added, the oldest unnamed ones over
     /// this count are evicted -- never a named one, never the newest of
     /// a branch. 0 keeps all.
-    static const long & getTransactionLogKeepVersions();
+    static long getTransactionLogKeepVersions();
     static const long & defaultTransactionLogKeepVersions();
     static void removeTransactionLogKeepVersions();
     static void setTransactionLogKeepVersions(const long &v);
@@ -806,7 +806,7 @@ public:
     /// the history holds. Past it the oldest go, the quickest to recompute
     /// first, down to three quarters; an undo onto one recomputes it. The
     /// newest of each property and what a version lists stay. 0 for none.
-    static const long & getTransactionLogCacheSize();
+    static long getTransactionLogCacheSize();
     static const long & defaultTransactionLogCacheSize();
     static void removeTransactionLogCacheSize();
     static void setTransactionLogCacheSize(const long &v);
@@ -818,7 +818,7 @@ public:
     /// Accessor for parameter TransactionLogCacheValues
     ///
     /// The same budget as TransactionLogCacheSize, in values. 0 sets none.
-    static const long & getTransactionLogCacheValues();
+    static long getTransactionLogCacheValues();
     static const long & defaultTransactionLogCacheValues();
     static void removeTransactionLogCacheValues();
     static void setTransactionLogCacheValues(const long &v);
@@ -833,7 +833,7 @@ public:
     /// since it was read here, and merges it (docs/TransactionLogJournal.md sec
     /// 29.8); a conflict stops the save at the merge. Off, the save
     /// writes over the file as before. The save lock is taken either way.
-    static const bool & getTransactionLogPullOnSave();
+    static bool getTransactionLogPullOnSave();
     static const bool & defaultTransactionLogPullOnSave();
     static void removeTransactionLogPullOnSave();
     static void setTransactionLogPullOnSave(const bool &v);
@@ -849,7 +849,7 @@ public:
     /// for this many days is taken as gone (docs/TransactionLogJournal.md
     /// sec 39.3): one that ended without closing left the folder never
     /// alone again. 0 keeps every line.
-    static const long & getFileOpenerExpiryDays();
+    static long getFileOpenerExpiryDays();
     static const long & defaultFileOpenerExpiryDays();
     static void removeFileOpenerExpiryDays();
     static void setFileOpenerExpiryDays(const long &v);
@@ -865,7 +865,7 @@ public:
     /// many seconds of it, is folded into it: one row of the transaction
     /// log and one undo step for the run, as a spinbox or a Python loop
     /// makes it (docs/TransactionLogJournal.md sec 37.4 P4). 0 never folds.
-    static const long & getTransactionLogCoalesceSeconds();
+    static long getTransactionLogCoalesceSeconds();
     static const long & defaultTransactionLogCoalesceSeconds();
     static void removeTransactionLogCoalesceSeconds();
     static void setTransactionLogCoalesceSeconds(const long &v);
@@ -882,7 +882,7 @@ public:
     /// the oldest version the file carries are left out of it. A version
     /// a branch forked from and a pinned one always travel. 0 carries
     /// every named version; below 0 carries the whole history.
-    static const long & getTransactionLogKeepNamed();
+    static long getTransactionLogKeepNamed();
     static const long & defaultTransactionLogKeepNamed();
     static void removeTransactionLogKeepNamed();
     static void setTransactionLogKeepNamed(const long &v);
@@ -898,7 +898,7 @@ public:
     /// trim, a branch deletion or a squash, once the names estimated to be
     /// referred to by nothing and the strings of the file hasher nothing
     /// holds come to this many bytes together. 0 never.
-    static const long & getTransactionLogCompactSize();
+    static long getTransactionLogCompactSize();
     static const long & defaultTransactionLogCompactSize();
     static void removeTransactionLogCompactSize();
     static void setTransactionLogCompactSize(const long &v);
@@ -913,7 +913,7 @@ public:
     /// happens to the document that showed it (docs/TransactionLogJournal.md
     /// sec 27.21 Q5): 0 ask, 1 close it, 2 keep it open. With no Gui to
     /// ask, 0 keeps it open.
-    static const long & getClosePinnedVersion();
+    static long getClosePinnedVersion();
     static const long & defaultClosePinnedVersion();
     static void removeClosePinnedVersion();
     static void setClosePinnedVersion(const long &v);
@@ -928,7 +928,7 @@ public:
     /// 23.2): an entity superseded by a newer one is re-encoded as a
     /// patch against it unless the chain below it would then be this
     /// many hops from a full entity. 0 stores everything full.
-    static const long & getTransactionLogDeltaHops();
+    static long getTransactionLogDeltaHops();
     static const long & defaultTransactionLogDeltaHops();
     static void removeTransactionLogDeltaHops();
     static void setTransactionLogDeltaHops(const long &v);
@@ -942,7 +942,7 @@ public:
     /// The largest patch the transaction log keeps, as a percent of the
     /// full compressed size (sec 23.2); a patch over it means the codec
     /// found nothing to share and the entity stays full.
-    static const long & getTransactionLogDeltaRatio();
+    static long getTransactionLogDeltaRatio();
     static const long & defaultTransactionLogDeltaRatio();
     static void removeTransactionLogDeltaRatio();
     static void setTransactionLogDeltaRatio(const long &v);
@@ -957,7 +957,7 @@ public:
     /// would have taken from the log anyway and compares: a mismatch
     /// names a value changed without aboutToSetValue (sec 23.6). Always
     /// on in a debug build.
-    static const bool & getTransactionLogVerify();
+    static bool getTransactionLogVerify();
     static const bool & defaultTransactionLogVerify();
     static void removeTransactionLogVerify();
     static void setTransactionLogVerify(const bool &v);
@@ -974,7 +974,7 @@ public:
     /// each conflict on, and what is merged unless another is picked.
     /// Asked, nothing is merged or shown until each conflict has a side.
     /// A script merging with no side for a conflict is refused anyway.
-    static const long & getMergeConflictSide();
+    static long getMergeConflictSide();
     static const long & defaultMergeConflictSide();
     static void removeMergeConflictSide();
     static void setMergeConflictSide(const long &v);
@@ -988,7 +988,7 @@ public:
     /// Write the ids in a document's string table as differences from the
     /// id before, which makes the saved file smaller. Turn off to write
     /// every id in full.
-    static const bool & getRelativeStringID();
+    static bool getRelativeStringID();
     static const bool & defaultRelativeStringID();
     static void removeRelativeStringID();
     static void setRelativeStringID(const bool &v);
@@ -1003,7 +1003,7 @@ public:
     /// FreeCAD does. Sets the mode of new documents only: a document keeps the
     /// mode it was saved in, and one saved before the mode was stored gets the
     /// one its string table was written in.
-    static const bool & getHashIndexedName();
+    static bool getHashIndexedName();
     static const bool & defaultHashIndexedName();
     static void removeHashIndexedName();
     static void setHashIndexedName(const bool &v);
@@ -1017,7 +1017,7 @@ public:
     /// Show appearance properties in the property view with an editor for
     /// their colours, shininess and transparency. When off they are not
     /// listed. Applies to objects created or loaded afterwards.
-    static const bool & getEnableMaterialEdit();
+    static bool getEnableMaterialEdit();
     static const bool & defaultEnableMaterialEdit();
     static void removeEnableMaterialEdit();
     static void setEnableMaterialEdit(const bool &v);
@@ -1030,7 +1030,7 @@ public:
     ///
     /// Start the MCP debug console server (freecad.mcp_console) when the
     /// application starts. Toggled by the Tools -> MCP Server menu action.
-    static const bool & getMCPServerAutoStart();
+    static bool getMCPServerAutoStart();
     static const bool & defaultMCPServerAutoStart();
     static void removeMCPServerAutoStart();
     static void setMCPServerAutoStart(const bool &v);
@@ -1045,7 +1045,7 @@ public:
     /// use the server takes the next free port after it, so the port it
     /// ends up on is reported in the console and in the Tools -> MCP
     /// Server tooltip.
-    static const long & getMCPServerPort();
+    static long getMCPServerPort();
     static const long & defaultMCPServerPort();
     static void removeMCPServerPort();
     static void setMCPServerPort(const long &v);
@@ -1058,7 +1058,7 @@ public:
     ///
     /// Save auto-recovery information of the open documents at regular
     /// intervals. Takes effect at once.
-    static const bool & getAutoSaveEnabled();
+    static bool getAutoSaveEnabled();
     static const bool & defaultAutoSaveEnabled();
     static void removeAutoSaveEnabled();
     static void setAutoSaveEnabled(const bool &v);
@@ -1071,7 +1071,7 @@ public:
     ///
     /// Minutes between two saves of auto-recovery information. 1 to 60.
     /// Takes effect at once.
-    static const long & getAutoSaveTimeout();
+    static long getAutoSaveTimeout();
     static const long & defaultAutoSaveTimeout();
     static void removeAutoSaveTimeout();
     static void setAutoSaveTimeout(const long &v);
@@ -1085,7 +1085,7 @@ public:
     /// Write auto-recovery information as one compressed file per
     /// document instead of separate uncompressed files. Takes effect at
     /// the next save of it.
-    static const bool & getAutoSaveCompressed();
+    static bool getAutoSaveCompressed();
     static const bool & defaultAutoSaveCompressed();
     static void removeAutoSaveCompressed();
     static void setAutoSaveCompressed(const bool &v);
@@ -1098,7 +1098,7 @@ public:
     ///
     /// Write shapes in binary BREP format into a compressed
     /// auto-recovery file. Read at each save of it.
-    static const bool & getSaveBinaryBrep();
+    static bool getSaveBinaryBrep();
     static const bool & defaultSaveBinaryBrep();
     static void removeSaveBinaryBrep();
     static void setSaveBinaryBrep(const bool &v);
@@ -1111,7 +1111,7 @@ public:
     ///
     /// Look at startup for documents a crashed session left behind and
     /// offer to recover them.
-    static const bool & getRecoveryEnabled();
+    static bool getRecoveryEnabled();
     static const bool & defaultRecoveryEnabled();
     static void removeRecoveryEnabled();
     static void setRecoveryEnabled(const bool &v);
@@ -1124,7 +1124,7 @@ public:
     ///
     /// Create an empty document when the program starts with none
     /// open.
-    static const bool & getCreateNewDoc();
+    static bool getCreateNewDoc();
     static const bool & defaultCreateNewDoc();
     static void removeCreateNewDoc();
     static void setCreateNewDoc(const bool &v);
@@ -1137,7 +1137,7 @@ public:
     ///
     /// Record undo and redo steps for documents. Applies to documents
     /// created or opened afterwards.
-    static const bool & getUsingUndo();
+    static bool getUsingUndo();
     static const bool & defaultUsingUndo();
     static void removeUsingUndo();
     static void setUsingUndo(const bool &v);
@@ -1150,7 +1150,7 @@ public:
     ///
     /// Largest number of undo steps kept for a document. Applies to
     /// documents created or opened afterwards.
-    static const long & getMaxUndoSize();
+    static long getMaxUndoSize();
     static const long & defaultMaxUndoSize();
     static void removeMaxUndoSize();
     static void setMaxUndoSize(const long &v);
@@ -1164,7 +1164,7 @@ public:
     /// Mark a document as modified when a view property of one of its
     /// objects changes. Applies to documents created or opened
     /// afterwards.
-    static const bool & getChangeViewProviderTouchDocument();
+    static bool getChangeViewProviderTouchDocument();
     static const bool & defaultChangeViewProviderTouchDocument();
     static void removeChangeViewProviderTouchDocument();
     static void setChangeViewProviderTouchDocument(const bool &v);
@@ -1177,7 +1177,7 @@ public:
     ///
     /// Indentation of the JSON text the properties of Python objects are
     /// saved as.
-    static const long & getJsonIndent();
+    static long getJsonIndent();
     static const long & defaultJsonIndent();
     static void removeJsonIndent();
     static void setJsonIndent(const long &v);
@@ -1191,7 +1191,7 @@ public:
     /// The compact format was chosen the last time a file was saved under
     /// a new name, and is what the next such save starts on. Stored by
     /// the Save As dialog.
-    static const bool & getPreferCompactFormat();
+    static bool getPreferCompactFormat();
     static const bool & defaultPreferCompactFormat();
     static void removePreferCompactFormat();
     static void setPreferCompactFormat(const bool &v);
@@ -1205,7 +1205,7 @@ public:
     /// The warning shown when a save comes out in the compact format is
     /// still to be shown. The program switches it off when the warning
     /// is dismissed for good.
-    static const bool & getWarnCompactFormat();
+    static bool getWarnCompactFormat();
     static const bool & defaultWarnCompactFormat();
     static void removeWarnCompactFormat();
     static void setWarnCompactFormat(const bool &v);

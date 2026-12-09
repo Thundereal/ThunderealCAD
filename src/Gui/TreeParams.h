@@ -75,7 +75,7 @@ public:
     /// Expand the tree view to show the item of an object when it is
     /// selected in the 3D view, and scroll to it. When off, the item is
     /// selected without expanding its parents.
-    static const bool & getSyncSelection();
+    static bool getSyncSelection();
     static const bool & defaultSyncSelection();
     static void removeSyncSelection();
     static void setSyncSelection(const bool &v);
@@ -89,7 +89,7 @@ public:
     ///
     /// Show a checkbox on every object in the tree view. Ticking the box
     /// selects the object and clearing it deselects the object.
-    static const bool & getCheckBoxesSelection();
+    static bool getCheckBoxesSelection();
     static const bool & defaultCheckBoxesSelection();
     static void removeCheckBoxesSelection();
     static void setCheckBoxesSelection(const bool &v);
@@ -103,7 +103,7 @@ public:
     ///
     /// Switch to the 3D view that shows an object when its item is selected
     /// in the tree view.
-    static const bool & getSyncView();
+    static bool getSyncView();
     static const bool & defaultSyncView();
     static void removeSyncView();
     static void setSyncView(const bool &v);
@@ -116,7 +116,7 @@ public:
     ///
     /// Preselect an object in the 3D view while the mouse rests on its item
     /// in the tree view.
-    static const bool & getPreSelection();
+    static bool getPreSelection();
     static const bool & defaultPreSelection();
     static void removePreSelection();
     static void setPreSelection(const bool &v);
@@ -130,7 +130,7 @@ public:
     /// Adjust the placement of an object dragged and dropped in the tree
     /// view into another coordinate system, so that it stays where it was
     /// in space.
-    static const bool & getSyncPlacement();
+    static bool getSyncPlacement();
     static const bool & defaultSyncPlacement();
     static void removeSyncPlacement();
     static void setSyncPlacement(const bool &v);
@@ -143,7 +143,7 @@ public:
     ///
     /// Record every selection, so that the selection back and forward
     /// buttons can step through earlier selections.
-    static const bool & getRecordSelection();
+    static bool getRecordSelection();
     static const bool & defaultRecordSelection();
     static void removeRecordSelection();
     static void setRecordSelection(const bool &v);
@@ -157,7 +157,7 @@ public:
     /// How open documents are listed in the tree view. 0 shows only the
     /// active document, 1 shows all documents, 2 shows all and expands the
     /// active one while collapsing the others.
-    static const long & getDocumentMode();
+    static long getDocumentMode();
     static const long & defaultDocumentMode();
     static void removeDocumentMode();
     static void setDocumentMode(const long &v);
@@ -171,7 +171,7 @@ public:
     ///
     /// Milliseconds the tree view waits before it refreshes its items after
     /// objects change. Changes within that time are handled in one pass.
-    static const long & getStatusTimeout();
+    static long getStatusTimeout();
     static const long & defaultStatusTimeout();
     static void removeStatusTimeout();
     static void setStatusTimeout(const long &v);
@@ -184,7 +184,7 @@ public:
     ///
     /// Milliseconds the tree view waits before it follows a change of the
     /// selection. Changes within that time are handled in one pass.
-    static const long & getSelectionTimeout();
+    static long getSelectionTimeout();
     static const long & defaultSelectionTimeout();
     static void removeSelectionTimeout();
     static void setSelectionTimeout(const long &v);
@@ -198,7 +198,7 @@ public:
     /// Milliseconds the mouse must rest on a tree view item before its
     /// object is preselected in the 3D view. Applies when nothing was
     /// preselected from the tree within PreSelectionDelay.
-    static const long & getPreSelectionTimeout();
+    static long getPreSelectionTimeout();
     static const long & defaultPreSelectionTimeout();
     static void removePreSelectionTimeout();
     static void setPreSelectionTimeout(const long &v);
@@ -212,7 +212,7 @@ public:
     /// Milliseconds after a preselection from the tree view during which
     /// moving to another item preselects it at once. After that the mouse
     /// has to rest for PreSelectionTimeout again.
-    static const long & getPreSelectionDelay();
+    static long getPreSelectionDelay();
     static const long & defaultPreSelectionDelay();
     static void removePreSelectionDelay();
     static void setPreSelectionDelay(const long &v);
@@ -226,7 +226,7 @@ public:
     /// Shortest time in milliseconds between two preselections from the
     /// tree view. Moving across items faster than this waits before the
     /// next one is preselected. 0 sets no limit.
-    static const long & getPreSelectionMinDelay();
+    static long getPreSelectionMinDelay();
     static const long & defaultPreSelectionMinDelay();
     static void removePreSelectionMinDelay();
     static void setPreSelectionMinDelay(const long &v);
@@ -239,7 +239,7 @@ public:
     ///
     /// Recompute the document after objects are dragged and dropped in the
     /// tree view.
-    static const bool & getRecomputeOnDrop();
+    static bool getRecomputeOnDrop();
     static const bool & defaultRecomputeOnDrop();
     static void removeRecomputeOnDrop();
     static void setRecomputeOnDrop(const bool &v);
@@ -253,7 +253,7 @@ public:
     /// Keep the top level objects of the tree view in the order they were
     /// created. An object that returns to the top level goes back to its
     /// place instead of to the end.
-    static const bool & getKeepRootOrder();
+    static bool getKeepRootOrder();
     static const bool & defaultKeepRootOrder();
     static void removeKeepRootOrder();
     static void setKeepRootOrder(const bool &v);
@@ -267,7 +267,7 @@ public:
     /// Expand the tree view item of an object when it becomes the active
     /// one, such as the active body or part. Objects that ask for it are
     /// collapsed again when they stop being active.
-    static const bool & getTreeActiveAutoExpand();
+    static bool getTreeActiveAutoExpand();
     static const bool & defaultTreeActiveAutoExpand();
     static void removeTreeActiveAutoExpand();
     static void setTreeActiveAutoExpand(const bool &v);
@@ -280,7 +280,7 @@ public:
     ///
     /// Background colour of the tree view item of an active object, such
     /// as the active body or part.
-    static const unsigned long & getTreeActiveColor();
+    static unsigned long getTreeActiveColor();
     static const unsigned long & defaultTreeActiveColor();
     static void removeTreeActiveColor();
     static void setTreeActiveColor(const unsigned long &v);
@@ -293,7 +293,7 @@ public:
     /// Accessor for parameter TreeEditColor
     ///
     /// Background colour of the tree view item of the object being edited.
-    static const unsigned long & getTreeEditColor();
+    static unsigned long getTreeEditColor();
     static const unsigned long & defaultTreeEditColor();
     static void removeTreeEditColor();
     static void setTreeEditColor(const unsigned long &v);
@@ -308,7 +308,7 @@ public:
     /// Background colour of the tree view item marked with 'Toggle
     /// selecting group'. A pick in the 3D view inside that group selects
     /// its child object as a whole.
-    static const unsigned long & getSelectingGroupColor();
+    static unsigned long getSelectingGroupColor();
     static const unsigned long & defaultSelectingGroupColor();
     static void removeSelectingGroupColor();
     static void setSelectingGroupColor(const unsigned long &v);
@@ -322,7 +322,7 @@ public:
     ///
     /// Show the label of an active object, such as the active body or part,
     /// in bold in the tree view.
-    static const bool & getTreeActiveBold();
+    static bool getTreeActiveBold();
     static const bool & defaultTreeActiveBold();
     static void removeTreeActiveBold();
     static void setTreeActiveBold(const bool &v);
@@ -336,7 +336,7 @@ public:
     ///
     /// Show the label of an active object, such as the active body or part,
     /// in italics in the tree view.
-    static const bool & getTreeActiveItalic();
+    static bool getTreeActiveItalic();
     static const bool & defaultTreeActiveItalic();
     static void removeTreeActiveItalic();
     static void setTreeActiveItalic(const bool &v);
@@ -350,7 +350,7 @@ public:
     ///
     /// Underline the label of an active object, such as the active body or
     /// part, in the tree view.
-    static const bool & getTreeActiveUnderlined();
+    static bool getTreeActiveUnderlined();
     static const bool & defaultTreeActiveUnderlined();
     static void removeTreeActiveUnderlined();
     static void setTreeActiveUnderlined(const bool &v);
@@ -364,7 +364,7 @@ public:
     ///
     /// Draw a line over the label of an active object, such as the active
     /// body or part, in the tree view.
-    static const bool & getTreeActiveOverlined();
+    static bool getTreeActiveOverlined();
     static const bool & defaultTreeActiveOverlined();
     static void removeTreeActiveOverlined();
     static void setTreeActiveOverlined(const bool &v);
@@ -379,7 +379,7 @@ public:
     /// Width in pixels by which each level of the tree view is indented. 0
     /// uses the default of the style. Applies to tree views created
     /// afterwards.
-    static const long & getIndentation();
+    static long getIndentation();
     static const long & defaultIndentation();
     static void removeIndentation();
     static void setIndentation(const long &v);
@@ -393,7 +393,7 @@ public:
     ///
     /// Edit an object's label in the tree view with an editor that accepts
     /// an expression, so that the label can be bound to one.
-    static const bool & getLabelExpression();
+    static bool getLabelExpression();
     static const bool & defaultLabelExpression();
     static void removeLabelExpression();
     static void setLabelExpression(const bool &v);
@@ -406,7 +406,7 @@ public:
     ///
     /// Size in pixels of the icons in the tree view, which also sets the
     /// row height. 0 uses the system default size.
-    static const long & getIconSize();
+    static long getIconSize();
     static const long & defaultIconSize();
     static void removeIconSize();
     static void setIconSize(const long &v);
@@ -420,7 +420,7 @@ public:
     ///
     /// Point size of the label font in the tree view. 0 uses the
     /// application font size.
-    static const long & getFontSize();
+    static long getFontSize();
     static const long & defaultFontSize();
     static void removeFontSize();
     static void setFontSize(const long &v);
@@ -433,7 +433,7 @@ public:
     /// Accessor for parameter ItemSpacing
     ///
     /// Extra height in pixels added to every row of the tree view.
-    static const long & getItemSpacing();
+    static long getItemSpacing();
     static const long & defaultItemSpacing();
     static void removeItemSpacing();
     static void setItemSpacing(const long &v);
@@ -449,7 +449,7 @@ public:
     /// an overlaid Python console, report view and selection view. Only
     /// used while 'Item background follows the theme' is off; with no
     /// colour set the text views keep their own background.
-    static const unsigned long & getItemBackground();
+    static unsigned long getItemBackground();
     static const unsigned long & defaultItemBackground();
     static void removeItemBackground();
     static void setItemBackground(const unsigned long &v);
@@ -462,7 +462,7 @@ public:
     /// Accessor for parameter ItemBackgroundPadding
     ///
     /// Tree view item background padding.
-    static const long & getItemBackgroundPadding();
+    static long getItemBackgroundPadding();
     static const long & defaultItemBackgroundPadding();
     static void removeItemBackgroundPadding();
     static void setItemBackgroundPadding(const long &v);
@@ -475,7 +475,7 @@ public:
     /// Accessor for parameter HideColumn
     ///
     /// Hide extra tree view column for item description.
-    static const bool & getHideColumn();
+    static bool getHideColumn();
     static const bool & defaultHideColumn();
     static void removeHideColumn();
     static void setHideColumn(const bool &v);
@@ -489,7 +489,7 @@ public:
     ///
     /// Hide tree view scroll bar in dock overlay. Off, the tree shows thin
     /// scroll bars laid over it there, as the other lists do.
-    static const bool & getHideScrollBarInOverlay();
+    static bool getHideScrollBarInOverlay();
     static const bool & defaultHideScrollBarInOverlay();
     static void removeHideScrollBarInOverlay();
     static void setHideScrollBarInOverlay(const bool &v);
@@ -501,7 +501,7 @@ public:
     /// Accessor for parameter HideHeaderView
     ///
     /// Hide tree view header view in dock overlay.
-    static const bool & getHideHeaderView();
+    static bool getHideHeaderView();
     static const bool & defaultHideHeaderView();
     static void removeHideHeaderView();
     static void setHideHeaderView(const bool &v);
@@ -513,7 +513,7 @@ public:
     /// Accessor for parameter ResizableColumn
     ///
     /// Allow tree view columns to be manually resized.
-    static const bool & getResizableColumn();
+    static bool getResizableColumn();
     static const bool & defaultResizableColumn();
     static void removeResizableColumn();
     static void setResizableColumn(const bool &v);
@@ -528,7 +528,7 @@ public:
     /// Width in pixels of the first tree view column, remembered when the
     /// column is resized by hand. Used only with resizable columns. 0
     /// leaves the width alone.
-    static const long & getColumnSize1();
+    static long getColumnSize1();
     static const long & defaultColumnSize1();
     static void removeColumnSize1();
     static void setColumnSize1(const long &v);
@@ -542,7 +542,7 @@ public:
     /// Width in pixels of the second tree view column, remembered when the
     /// column is resized by hand. Used only with resizable columns. 0
     /// leaves the width alone.
-    static const long & getColumnSize2();
+    static long getColumnSize2();
     static const long & defaultColumnSize2();
     static void removeColumnSize2();
     static void setColumnSize2(const long &v);
@@ -554,7 +554,7 @@ public:
     /// Accessor for parameter TreeToolTipIcon
     ///
     /// Show the icon of the object in the tool tip of its tree view item.
-    static const bool & getTreeToolTipIcon();
+    static bool getTreeToolTipIcon();
     static const bool & defaultTreeToolTipIcon();
     static void removeTreeToolTipIcon();
     static void setTreeToolTipIcon(const bool &v);

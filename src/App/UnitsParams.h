@@ -80,7 +80,7 @@ public:
     /// decimal, 4 building Euro, 5 building US, 6 metric CNC (mm,
     /// mm/min), 7 imperial civil, 8 FEM (mm, N, s), 9 meter decimal. A
     /// saved document shows its own unless told otherwise.
-    static const long & getUserSchema();
+    static long getUserSchema();
     static const long & defaultUserSchema();
     static void removeUserSchema();
     static void setUserSchema(const long &v);
@@ -94,7 +94,7 @@ public:
     /// Number of decimals numbers and dimensions are shown with. Takes
     /// effect at once; a field already on screen follows when it is next
     /// redrawn.
-    static const long & getDecimals();
+    static long getDecimals();
     static const long & defaultDecimals();
     static void removeDecimals();
     static void setDecimals(const long &v);
@@ -107,7 +107,7 @@ public:
     ///
     /// Smallest fraction of an inch the building US unit system shows,
     /// as its denominator: 2, 4, 8, 16, 32, 64 or 128.
-    static const long & getFracInch();
+    static long getFracInch();
     static const long & defaultFracInch();
     static void removeFracInch();
     static void setFracInch(const long &v);
@@ -120,7 +120,7 @@ public:
     ///
     /// Show every document in the unit system of the UserSchema setting
     /// and ignore the one stored in the document.
-    static const bool & getIgnoreProjectSchema();
+    static bool getIgnoreProjectSchema();
     static const bool & defaultIgnoreProjectSchema();
     static void removeIgnoreProjectSchema();
     static void setIgnoreProjectSchema(const bool &v);
@@ -134,7 +134,7 @@ public:
     /// Number of decimals of the coordinates shown in the status bar for
     /// the point under the mouse. -1 uses the general number of
     /// decimals.
-    static const long & getDecimalsPreSel();
+    static long getDecimalsPreSel();
     static const long & defaultDecimalsPreSel();
     static void removeDecimalsPreSel();
     static void setDecimalsPreSel(const long &v);

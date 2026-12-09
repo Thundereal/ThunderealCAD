@@ -4430,7 +4430,9 @@ private:
             return;
         }
         const double t = now();
-        if (t - last < 0.2) {
+        // A sequence's last step is looked at whatever the time: an open
+        // over in less than the limit is not left showing 0 of its count
+        if (t - last < 0.2 && nProgress < nTotalSteps) {
             return;
         }
         auto snap = Base::SequencerManager::snapshot(1);

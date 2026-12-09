@@ -257,8 +257,11 @@ class Run:
             return w[0] if w else None
 
         S1 = [s for s in S if s["t"] - self.t0 > 0.3 and s["progress"][0]["Running"]]
+        # ... and the pool still where that poll saw it: a job sent since
+        # (Making, nothing said yet) is the next poll's
         waiting = [s for s in S1 if (said(s, "starting a worker") or said(s, "waiting for a worker")
-                                     or said(s, "opening its copy")) and not counted(s)]
+                                     or said(s, "opening its copy")) and not counted(s)
+                   and not any(x["Stage"] == "Making" for x in s["progress"][0]["Workers"])]
         check("... busy while nothing is counted yet, the stage named with its seconds",
               waiting and all(s["max"] == 0 for s in waiting),
               [(round(s["t"] - self.t0, 1), s["max"], s["status"][:1], stage(s))

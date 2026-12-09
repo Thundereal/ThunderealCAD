@@ -41,7 +41,10 @@ exclude: |
         src/Mod/Mesh/App/TestData|
         src/Mod/Mesh/App/WildMagic4|
         src/Mod/Robot/App/kdl_cp|
-        src/Mod/Robot/Lib
+        src/Mod/Robot/Lib|
+        # Generated whole by src/Tools/params_utils.py: the generator is what
+        # is reviewed and formatted, not its output (docs/ParamThreads.md sec 4)
+        src/Mod/[^/]+/(App|Gui)/\w+Params\.(h|cpp)$
     )
 repos:
 -   repo: https://github.com/pre-commit/pre-commit-hooks

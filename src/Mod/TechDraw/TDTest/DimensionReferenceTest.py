@@ -311,6 +311,71 @@ class DimensionReferenceTest(unittest.TestCase):
         finally:
             FreeCAD.closeDocument(doc.Name)
 
+    def straight(self, view):
+        """(a horizontal edge, a vertical edge, two vertical edges) of the
+        view, by their ends"""
+        horizontal = vertical = None
+        verticals = []
+        i = 0
+        while True:
+            try:
+                edge = view.getEdgeByIndex(i)
+            except Exception:
+                break
+            if edge is None:
+                break
+            a, b = edge.Vertexes[0].Point, edge.Vertexes[-1].Point
+            if abs(a.y - b.y) < 1e-9 and abs(a.x - b.x) > 1:
+                horizontal = horizontal if horizontal is not None else i
+            elif abs(a.x - b.x) < 1e-9 and abs(a.y - b.y) > 1:
+                vertical = vertical if vertical is not None else i
+                verticals.append(i)
+            i += 1
+        return horizontal, vertical, verticals[:2]
+
+    def testADistanceAlongAnAxisOfAnEdgeWithNoExtentThereIsInError(self):
+        """A DistanceY of one horizontal edge, a DistanceX of one vertical
+        edge: in error, not "0" (288); along the edge, the edge's length"""
+        view = self.view()
+        horizontal, vertical, _ = self.straight(view)
+        self.assertIsNotNone(horizontal)
+        self.assertIsNotNone(vertical)
+        for kind, index, axis in (("DistanceY", horizontal, "Y"), ("DistanceX", vertical, "X")):
+            dim = self.dimension(view, kind, ("Edge%d" % index,))
+            self.assertIn("Invalid", dim.State)
+            self.assertIn("Edge%d has no extent in %s" % (index, axis), dim.getStatusString())
+        dim = self.dimension(view, "DistanceX", ("Edge%d" % horizontal,))
+        self.assertNotIn("Invalid", dim.State)
+        self.assertAlmostEqual(dim.getRawValue(), 10.0)
+        # the same dimension put back along its edge: valid again
+        bad = self.dimension(view, "DistanceY", ("Edge%d" % horizontal,))
+        self.assertIn("Invalid", bad.State)
+        bad.Type = "DistanceX"
+        self.doc.recompute()
+        self.assertNotIn("Invalid", bad.State)
+        self.assertAlmostEqual(bad.getRawValue(), 10.0)
+
+    def testTwoVerticesOrTwoEdgesLevelOnTheAxisAreADistanceOfNought(self):
+        """Not one edge: two vertices at one height, two vertical edges, are
+        0 apart along Y -- a measurement, not an error"""
+        view = self.view()
+        horizontal, _, verticals = self.straight(view)
+        edge = view.getEdgeByIndex(horizontal)
+        ends = []
+        i = 0
+        while len(ends) < 2:
+            point = view.getVertexByIndex(i).Point
+            if any((point - v.Point).Length < 1e-9 for v in edge.Vertexes):
+                ends.append(i)
+            i += 1
+        dim = self.dimension(view, "DistanceY", tuple("Vertex%d" % v for v in ends))
+        self.assertNotIn("Invalid", dim.State, dim.getStatusString())
+        self.assertAlmostEqual(dim.getRawValue(), 0.0)
+        self.assertEqual(len(verticals), 2)
+        dim = self.dimension(view, "DistanceY", tuple("Edge%d" % e for e in verticals))
+        self.assertNotIn("Invalid", dim.State, dim.getStatusString())
+        self.assertAlmostEqual(dim.getRawValue(), 0.0)
+
 
 if __name__ == "__main__":
     unittest.main()

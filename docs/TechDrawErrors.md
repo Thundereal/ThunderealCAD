@@ -522,6 +522,23 @@ the view's next drawing, and with the plane put back still 6.00.
 `GuiTdDimensionKeptByNumber` is restated: the hole edge's dimension in
 error, marked and said in its status, through the same steps.
 
+**No extent on its axis (2026-12-09, 288).** The "0.00" itself said what
+was wrong: a DistanceY of one edge measures that edge's extent in Y, and a
+horizontal edge has none. The tools never make one (the validators take
+only a vertical edge for a DistanceY), so a dimension found that way was
+left there by something else. A single-edge DistanceX or DistanceY whose
+edge has no extent along its axis now fails, "Edge13 has no extent in Y"
+(`DrawViewDimension::noExtentOnAxis`, from `measure()`), and is drawn as
+in error, not as "0.00". "None" is within `DrawUtil::fpCompare`'s default
+tolerance, `FLT_EPSILON` in the view's units -- the one the dimension
+tools tell a horizontal or a vertical edge by (`DimensionValidators.cpp`).
+Two vertices, or two edges, level on the axis are a distance of 0 and
+stay one. Test: `TDTest.DimensionReferenceTest`, in the console list
+(`TestTechDrawApp`): a DistanceY of a horizontal edge and a DistanceX of a
+vertical one in error with those words, a DistanceX of the horizontal edge
+10, the DistanceY turned into a DistanceX valid again; a DistanceY of two
+vertices at one height, and of two vertical edges, valid at 0.
+
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 
 Section 4 found that some names of a view's elements are dealt by position

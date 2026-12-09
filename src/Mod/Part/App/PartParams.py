@@ -39,8 +39,12 @@ ClassDoc = 'Convenient class to obtain Part/PartDesign related parameters'
 # import ../Gui/PartGuiParams.py
 sys.path.append(path.join(path.dirname(path.dirname(path.abspath(__file__))),
 'Gui'))
+import copy
 import PartGuiParams
-_PartGuiParams = { param.name : param for param in PartGuiParams.Params }
+# Copies: the entries below are changed for this class (on_change off, and
+# init_params() sets their class), and PartGuiParams' own must stay as they
+# are for a Gui file cogged in the same process (docs/ParamThreads.md sec 4)
+_PartGuiParams = { param.name : copy.copy(param) for param in PartGuiParams.Params }
 
 # import the following parameters in PartGuiParams.py so that we don't need to
 # maintain the same definition in two places. These parameters need to be in Gui

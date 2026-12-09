@@ -57,19 +57,36 @@ modules are imported.
 
 ## 4. Regenerating the committed classes
 
-Most `XxxParams.h/.cpp` carry their generated text in place. Run cog **once
-per file, each in its own Python process**:
+Most `XxxParams.h/.cpp` -- and a few files that take generated code from a
+table, `Mod/Spreadsheet/App/Cell.*` and `Mod/Spreadsheet/Gui/SheetTableView.*`
+among them -- carry their generated text in place. Regenerate every file
+with a `[[[cog` block, **each in its own Python process, run from the
+file's own directory** (some blocks import their module from there):
 
 ```
-for f in $(git grep -l "params_utils" -- 'src/**/*.h' 'src/**/*.cpp'); do
-    .conda/run.sh python -m cogapp -r "$f"
+R=$PWD
+for f in $(git grep -l '\[\[\[cog' -- 'src/*.h' 'src/*.cpp' ':!*.cog.h' ':!*.cog.cpp'); do
+    (cd "$(dirname "$f")" && "$R/.conda/run.sh" python -m cogapp -r "$(basename "$f")")
 done
 ```
 
-One `cogapp -r` over all of them leaks state between tables:
-`Mod/Part/App/PartParams.py` turns off `on_change` on entries it borrows
-from `Mod/Part/Gui/PartGuiParams.py`, and the Gui header cogged after it in
-the same process loses four change callbacks. Keep each file's line endings
-(`Mod/Part/App/PartFeature.cpp` is CRLF; cog writes LF).
+Keep each file's line endings: cog writes LF on Linux and CRLF on Windows,
+whatever the file had (`Mod/Part/App/PartFeature.cpp` is CRLF). A check
+that compares generated text compares it ignoring line ends.
+
+A table that borrows entries from another takes copies
+(`Mod/Part/App/PartParams.py` from `Mod/Part/Gui/PartGuiParams.py`): it
+changes them for its own class, and once it changed the shared objects, so
+the Gui header cogged after it in the same process lost four change
+callbacks. One process per file stays the rule.
+
+The trace comments of the generated code (`// Auto generated code
+(Tools/params_utils.py:declare_begin)`) name the file and the function, not the
+line: a line number changed every generated file at any edit above it.
+
+**A branch that touches a generated file, rebased across a change of the
+generator or of a table, regenerates with the generator it lands on, and
+never resolves generated text by hand** -- a conflict in generated text is
+settled by taking either side and running the loop above.
 
 The test: `tests/src/App/ParamThreads.cpp` (`ParamThreadsTest.*`).

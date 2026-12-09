@@ -51,8 +51,9 @@ def auto_comment(frame=1, msg=None, count=1):
         filename = path.normpath(stack[1]).replace(path.sep, "/").split("/src/")[-1]
         if filename.find("<") >= 0:
             break
-        lineno = stack[2]
-        trace.insert(0, f"{filename}:{lineno}")
+        # The function, not the line: a line number would change every
+        # generated file at any edit above it (docs/ParamThreads.md sec 4)
+        trace.insert(0, f"{filename}:{stack[3]}")
     return f'{"// Auto generated code" if msg is None else msg} ({" <- ".join(trace)})'
 
 

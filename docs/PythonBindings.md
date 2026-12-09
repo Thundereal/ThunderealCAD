@@ -57,20 +57,25 @@ read refused on a worker scope under `FC_PARAM_WORKER_STRICT`
 (`ParameterWorkerScope`, docs/WorkerProcess.md sec 102).
 
 Every method is now registered through `ParameterGrpPy::guarded<&method>`:
-`Py::BaseException` passed on, then `_PY_CATCH` itself -- the same mapping
-and the same `DONT_CATCH_CXX_EXCEPTIONS` switch as a generated binding. The
-method bodies are unchanged.
+`Py::BaseException` passed on, a `Base::Exception` raised as a generated
+binding raises it (`e.setPyException()`: its own Python type, `str(e)` the
+message; since 2026-12-10, before `PY_CATCH`'s dict), then `_PY_CATCH` for
+the rest -- the same mapping and the same `DONT_CATCH_CXX_EXCEPTIONS` switch
+as a generated binding. The method bodies are unchanged.
 (`Export` to a path that cannot be written does not throw: the save says so
 in the report and returns.)
 
 Tests: `BaseTests.ParameterTestCase` --
 `testImportOfAMissingFileRaisesInPython`,
 `testInsertOfAMissingFileRaisesInPython` (the `except` and the line after
-it both reached), `testExportToAnUnwritablePathReturns`; and the GUI test
+it both reached), `testExportToAnUnwritablePathReturns`,
+`testAFailedImportShowsItsMessage` (`Import`, `Insert` and
+`Manager().Import` of a missing file: `OSError`, `str(e)` the message); and
+the GUI test
 `GuiParamSlotRaisesInPython` (`tests/gui/param-slot-raises-in-python.py`):
 a missing-file `Import` inside a timer's slot, caught there and the line
-after it run; one not caught in a slot ends as a Python traceback, the
-program running on.
+after it run, `str(e)` the message; one not caught in a slot ends as a
+Python traceback, the program running on.
 
 ## The PyCXX hook (2026-12-09)
 
@@ -156,8 +161,8 @@ Python type with `what()` as a string; from `PY_CATCH`, with
 `getPyObject()`, a dict (`sclassname`, `sErrMsg`, `sfile`, `iline`,
 `sfunction`, `swhat`, `btranslatable`, `breported`), so `str(e)` there is
 the dict's repr. Making them one would change the value of every
-`PY_CATCH` site's exception (877 in `src`, `ParameterGrpPy`'s wrapper
-among them), and is not done here.
+`PY_CATCH` site's exception (877 in `src`), and is not done here.
+`ParameterGrpPy`'s wrapper raises a `Base::Exception` as the hook does.
 
 What the string gives up: when Python does not catch the error and it
 comes back into C++, `Base::PyException` rebuilds what it can from the

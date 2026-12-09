@@ -3935,4 +3935,12 @@ Not refused: a plain property write by a queued script inside the pump.
 note stands -- a caller must refuse such writes by name. A user's commands
 are refused during a load already (`Command::invoke`, the live load).
 
+An automatic version is not taken while the document is still loading
+(`LiveLoad`): the cadence of unnamed versions (every N commits, or the
+autosave interval) leaves it due, and it is taken at the first commit after
+the load -- its GUI save would flush the drain, whose pump is where the
+re-entries above come from. The open's own version, taken at the first
+commit after an open, is not put off: it is where undo stops, and the
+refusals above cover it.
+
 Tests: GuiRestoreRefusedMidRead (`tests/gui/restore-refused-mid-read.py`).

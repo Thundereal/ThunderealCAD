@@ -2987,7 +2987,11 @@ void Document::_commitTransaction(bool notify)
                     d->undoFloor = log->lastSeq();
             }
         }
-        else if (snapshotDue)
+        else if (snapshotDue && !testStatus(LiveLoad))
+            // Not while the GUI is still restoring the document's view: the
+            // snapshot's GUI save would flush the drain, whose pump lets
+            // queued calls in (report 293). Still due, it is taken at a
+            // commit after the load
             snapshotToLog();
     }
 }

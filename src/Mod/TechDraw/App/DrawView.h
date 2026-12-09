@@ -155,6 +155,10 @@ public:
     /// The worker's late warnings, each line not already said here; said
     /// there, and in the report from there, not again
     void putInResultNotes(const std::string& notes) override;
+    /// The put-in is over -- the worker's projection installed here, which
+    /// may say one of its warnings again: what comes after is this
+    /// process's own to say
+    void forgetResultNotes() { m_notesPutIn.clear(); }
     //@}
 
     /** Whether a view makes what it would make on worker threads -- its
@@ -190,6 +194,9 @@ private:
 
     bool m_overrideKeepUpdated;
     std::string m_lateWarnings;
+    /// The warnings a worker said of this view, put in with its values: in
+    /// the report from there already (putInResultNotes)
+    std::string m_notesPutIn;
     /// reportLateError() from inside this object's own recompute: returned
     /// as its error when the recompute ends
     std::string m_heldError;

@@ -141,6 +141,7 @@ App::DocumentObjectExecReturn* DrawView::recompute()
 {
     // what the last run's workers had to say is the last run's
     m_lateWarnings.clear();
+    m_notesPutIn.clear();
     m_heldError.clear();
     m_inRecompute = true;
     App::DocumentObjectExecReturn* ret = nullptr;
@@ -295,7 +296,12 @@ void DrawView::reportLateWarning(const std::string& why)
     if (!isAttachedToDocument() || why.empty()) {
         return;
     }
-    Base::Console().Warning("%s: %s\n", Label.getValue(), why.c_str());
+    // a worker's warning of this view is in the report from there, relayed:
+    // the install here saying it again is one warning (the formats placed
+    // by number, said twice -- worker 0's and the install's)
+    if (!hasLine(m_notesPutIn, why)) {
+        Base::Console().Warning("%s: %s\n", Label.getValue(), why.c_str());
+    }
     noteLateWarning(why);
 }
 
@@ -322,7 +328,14 @@ void DrawView::putInResultNotes(const std::string& notes)
         if (end == std::string::npos) {
             end = notes.size();
         }
-        noteLateWarning(notes.substr(start, end - start));
+        const std::string line = notes.substr(start, end - start);
+        noteLateWarning(line);
+        if (!line.empty() && !hasLine(m_notesPutIn, line)) {
+            if (!m_notesPutIn.empty()) {
+                m_notesPutIn += "\n";
+            }
+            m_notesPutIn += line;
+        }
         start = end + 1;
     }
 }

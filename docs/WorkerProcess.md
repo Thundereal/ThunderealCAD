@@ -6392,6 +6392,20 @@ same (the formats placed by number, sec 4 of docs/TechDrawErrors.md).
 They are not said again here: the report has the worker's. A dimension's are carried the same way, its view
 recomputing it in the worker (sec 46).
 
+**Said once (2026-12-10).** Noted once, but said twice: the install went
+through `reportLateWarning`, which prints before it notes, so the report
+had the worker's line ("worker 0: Section: 4 line format(s) ... placed by
+their numbers alone") and then this process's. Seen on the scanner copy
+when the plane moved after a first recompute by a worker: the worker
+keeps the document open, its section had failed there too, so its first
+drawing was unchecked as well, and both sides said it. The view now keeps
+the lines put in (`m_notesPutIn`, cleared at each recompute and once
+`DrawViewPart::recompute()` has installed the projection), and
+`reportLateWarning` notes such a line without printing it. Test:
+`tests/gui/td-formats-placed-by-number.py`, its worker step -- recomputed
+by a worker as opened, then the plane put back -- had two lines in the
+report, now one.
+
 The format is a worker's of the same build only. A result whose magic is
 of the family but another version -- a worker of another build, an older
 one left running or a mixed install -- is refused before anything of it is

@@ -17,11 +17,15 @@ Claims:
     the way out for whoever wants a colour with no opacity.
 """
 import os
+import sys
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from techdraw_page_grab import page_image  # noqa: E402 -- beside this script
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -76,7 +80,7 @@ def painted(tag):
     v = page_view()
     if v is None:
         return (-1, -1)
-    img = v.grab().toImage()
+    img = page_image(v)
     img.save(os.path.join(OUT, tag + ".png"))
     # On the sheet only: the view's ground around it follows the 3D view's
     # background (Mod/TechDraw/Colors/BackgroundAs3DView), a blue gradient

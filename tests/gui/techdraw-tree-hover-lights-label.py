@@ -18,12 +18,16 @@ Runs offscreen as well.
 """
 import glob
 import os
+import sys
 import time
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from techdraw_page_grab import viewport_image  # noqa: E402 -- beside this script
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -72,7 +76,7 @@ def value(q):
 
 def dark_near(gv, scene_pt, half, name):
     """Dark pixels in a box around a scene point of the page's view"""
-    img = gv.viewport().grab().toImage()
+    img = viewport_image(gv)
     img.save(os.path.join(OUT, name + ".png"))
     c = gv.mapFromScene(QtCore.QPointF(*scene_pt))
     count = 0

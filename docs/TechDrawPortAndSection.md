@@ -2746,3 +2746,42 @@ selected and a preselected edge are in their colours with the Qt items
 still not painting, and the page is back pixel for pixel when they end;
 nothing is fed while nothing happens; a group moved leaves nothing
 behind.
+
+## 38. Faces past the sheet (2026-12-10): a wire's first edge was never turned
+
+With the layer on, a view hanging past the sheet's edge showed the
+backdrop through part of a face: a wedge, bounded by a straight chord
+across the face, that Qt fills. Over the sheet the same wedge was there
+too. It was white on white, so nobody saw it there.
+
+The cause is `faceContours` in `Mod/TechDraw/Gui/PageFeed.cpp`. The
+feed's `discretize` samples an edge along its curve's own parameter. It
+ignores the edge's `reversed` flag, which the wire builder
+(`App/Geometry.cpp`, the edge sort) sets for an edge that runs backwards
+in the wire. Qt's path builder honours that flag (`PathBuilder`, for
+arcs). That is why `QGIViewPart::drawFace` can join the edges with
+`connectPath` without turning any of them. The stitch in `faceContours`
+makes up for the missing flag by turning each edge to start where the
+contour so far ends. Nothing turned the FIRST edge, because it has no
+edge before it. When it ran backwards, the contour ran it forwards, then
+jumped from its far end back across the face to the second edge. The
+even-odd fill then left out the area between the jump and the edge.
+
+The fix: at the second edge, the first is turned when the second meets
+it nearer its start than its end. This is the same nearest-endpoint rule
+the later edges get. A wire that came in order is unchanged. (Reading
+the flag in `discretize` would be the other way. But strokes use it too,
+and their dash phase follows the sampled direction, so this change keeps
+to the fill.)
+
+The test is `tests/gui/techdraw-page-backend-past-the-sheet.py`. It uses
+the made page's part: a block with a bore, a pocket and a slanted pin
+hole. The part is seen as a projection group's isometric item would see
+it (direction (1,1,1), X direction (1,0,-1)), with its middle on the
+sheet's right edge. The test counts the white pixels past the sheet,
+read back with Qt and with the layer. Fail-first on c1d8914740: Qt 30749,
+the layer 20271. A plain face, and one with a bore, never showed it,
+because their wires happen to start in order. The left edge's view is
+kept as the control. `techdraw-page-backend-clip-group.py`, committed
+with it, checks that a clip group's content is cut the same as Qt cuts
+it (read-back only).

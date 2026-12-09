@@ -3296,6 +3296,19 @@ fc_add_gui_test(GuiTechDrawPageBackendHatch_tests_run
                 techdraw-page-backend-hatch.py
                 --timeout 180)
 
+# A TechDraw page drawn by the backend fills a view's faces where they hang
+# past the sheet as Qt does: a face whose wire starts with an edge running
+# backwards lost a wedge, bounded by a chord across it.
+fc_add_gui_test(GuiTechDrawPageBackendPastTheSheet_tests_run
+                techdraw-page-backend-past-the-sheet.py
+                --timeout 300)
+
+# A TechDraw page drawn by the backend cuts a clip group's content where Qt
+# cuts it (read back onto the raster viewport).
+fc_add_gui_test(GuiTechDrawPageBackendClipGroup_tests_run
+                techdraw-page-backend-clip-group.py
+                --timeout 300)
+
 # "Reset all" in the preferences, on a maximized window under a theme: the
 # workbench toolbar stays shown (the toolbar manager hid it taking it out of
 # the title bar) and the 3D view keeps its render backend.

@@ -3528,3 +3528,48 @@ WorkerRecompute::Info WorkerRecompute::info(const Document& doc)
     auto s = stateOf(doc);
     return s ? s->info : Info();
 }
+
+WorkerRecompute::Progress WorkerRecompute::progress(const Document& doc)
+{
+    Progress p;
+    State* s = stateOf(doc);
+    if (!s) {
+        return p;
+    }
+    p.running = running(doc);
+    p.applying = s->applying;
+    p.seconds = s->startedAt > 0 ? now() - s->startedAt : 0;
+    std::set<WorkerPool::JobId> jobs;
+    for (auto& part : s->parts) {
+        ++p.parts;
+        if (!part.file.empty()) {
+            ++p.results;
+        }
+        if (part.job) {
+            jobs.insert(part.job);
+        }
+    }
+    auto pool = jobs.empty() ? nullptr : WorkerPool::of(const_cast<Document&>(doc), false);
+    if (!pool) {
+        return p;
+    }
+    const auto all = pool->progress();
+    bool waiting = false;
+    for (auto& w : all) {
+        if (w.job && jobs.count(w.job)) {
+            waiting = waiting || w.stage == WorkerPool::Progress::Stage::Queued;
+            p.workers.push_back(w);
+        }
+    }
+    // What a job waiting for a worker waits on: one starting, or opening
+    // its copy
+    if (waiting) {
+        for (auto& w : all) {
+            if (w.stage == WorkerPool::Progress::Stage::Starting
+                || w.stage == WorkerPool::Progress::Stage::Opening) {
+                p.workers.push_back(w);
+            }
+        }
+    }
+    return p;
+}

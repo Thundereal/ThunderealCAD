@@ -6534,3 +6534,83 @@ or a loading one's let through to be stopped by `UserEditGuard`; now both
 are of the Gui active document.
 
 Tests: GuiRefreshGreyWhenBlocked (`tests/gui/refresh-grey-when-blocked.py`).
+
+## 104. A recompute made by workers shows its progress (2026-12-09)
+
+What was there. A recompute run here has a progress bar: `Document::recompute`
+starts a `SequencerLauncher("Recompute...")`, the status bar's bar counts its
+objects and its hover display (`ProgressDetailPopup`) shows a row for each
+sequence running, nested ones indented under theirs. One handed to workers
+had nothing: no sequence runs here until the put-in, and the only sign was
+"X: recomputing in a worker process" in the status bar, gone at the next
+message. On the reporter's model on a monitored laptop the wait before
+anything moved was half a minute (a worker started, its copy opened: 32 s,
+25 of them the open), the job a minute more, the GUI responsive all the
+while -- and nothing said what it was doing (the user, 2026-12-09: "the high
+latency and yet responsiveness of the GUI confuses user about what state the
+program is in").
+
+How it is fed. No sequencer is started for the workers, and nothing runs the
+event loop for them: a launcher at the top on the GUI thread goes through
+`SequencerBar::setValue`, which pumps events, and landings 61-66 made the
+pumps that exist safe, not more of them. Instead the bar has progress sources
+(`Gui::ProgressSources`): a function, read at each tick of the bar's own 200
+ms poll (`ProgressBar::aggregatePoll`) and when its hover display opens, that
+gives rows like a snapshot's -- roots and their rows under them. They are
+merged into `SequencerManager::snapshot()` by its own rule: while a blocking
+sequence runs (the put-in's recompute, one redone here after a worker could
+not make it), only blocking roots count on the bar; the sources' rows stay in
+the hover display beneath. The bar shows for a source by the poll's rule (2 s
+after it started), and goes the moment the last source is removed when no
+sequence engaged it.
+
+What is read. `WorkerPool::progress()` says where each worker is -- starting,
+opening its copy, making a job (its tag, the object in hand from `at`, its
+count), idle -- and each job still waiting for one, with the seconds in that
+stage. `WorkerRecompute::progress(doc)` takes the document's jobs from it,
+and while one waits the workers starting or opening (what it waits on), with
+whether its results came and whether they are being put in. The count is the
+worker's own: a worker reports to a `ProgressRelay`, the console sequencer it
+had before with one thing added -- what its top sequence counts is sent to the
+pool as `progress {job, done, of}`. For a job that is the worker's
+"Recompute..." over its topologically sorted objects: the same count the bar
+shows for a recompute here. It is sent from the worker's main thread only (a
+sequence on another thread that comes to the top is not said: the socket is
+that thread's), at most once a percent and once every 200 ms, and only while
+a job is made. `at` is unchanged -- what a worker's death is put down to (sec
+34) -- and a pool that gets no `progress` shows the stage busy with its
+seconds, never a number it does not have. An older pool drops the message
+kind (`handle()` passes over a type it does not know); the result's format
+(`FCWRCP04`) is untouched.
+
+What it shows (`Gui/WorkerRecomputeGui.cpp`). A row for each document, named
+by its label: "waiting for a worker", "starting a worker", "a worker opening
+its copy" -- busy, with the seconds -- then "recomputing in N worker(s)",
+counting the sum of the workers' counts; "reading the result", "putting the
+result in", and after a put-in, "drawing views, N left" while a drawing's
+views are still being made on their threads (`Document::getLateWork`).
+Under it a row for each worker -- "worker 2: Pad003 -- 31 s" with its own
+count, its object by label -- at most eight; past that one row sums the rest.
+A worker's row goes when its job is over. A document is shown from its
+hand-over until it is not running and its late work is over, and then
+removed before what the end says is said: the status message of the end
+(recomputed by a worker, dropped, recomputing here) comes after the bar has
+gone. A document closed is removed at once.
+
+Cost. Nothing per object on the wire that was not there (`at` is sent per
+object already); one `progress` message per percent at most, five a second
+at most; no file written; the GUI reads in-memory state at the poll's rate.
+
+Tests: `tests/gui/worker-progress-bar.py` -- forty chained Python features of
+0.25 s each (`TestWorkerPool._Counted`) recomputed by Std_Refresh, the
+worker's first ready delayed 3 s; the script drives itself from timers and
+never runs the event loop. The bar shows within 3 s of the hand-over, busy
+with "starting a worker -- 2 s" while nothing is counted; it counts 40 while
+the job runs, never going back, to 39 of 40 at the last sample; its hover
+display has the document's row and "worker 0: Step003", then "Step011" two
+seconds later; no gap over 0.5 s between a 50 ms timer's ticks (0.08 s); the
+bar gone 0.2 s after the end, the result put in. Two documents at once: a
+row each, the bar's range 52, their sum. One dropped by an edit: the bar
+goes with it. On the staged build of 39812cf099, which has no source, the
+five claims of what the bar shows fail and the rest pass. TestWorkerPool
+144 OK.

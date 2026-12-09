@@ -4377,3 +4377,10 @@ fc_add_gui_test(GuiEscHeldButtonNoWarning_tests_run
 # release commits (docs/DragAbort.md, rows 7, 8, 10)
 fc_add_gui_test(GuiTechDrawDragAbortDecorations_tests_run
                 techdraw-drag-abort-decorations.py --timeout 300)
+
+# A constraint label drag is aborted by Escape, the right or the middle
+# button: the labels, the undo list and the picture as at the press
+# (docs/DragAbort.md; ViewProviderSketch::abortConstraintDrag).
+fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
+                sketch-label-drag-abort.py
+                --timeout 300)

@@ -228,6 +228,37 @@ def cadenceWhileLoading(path):
         PARAM.RemInt("TransactionLogSnapshotTransactions")
 
 
+def closeThenRecompute(path):
+    """A close queued inside a snapshot is put off; a recompute of the
+    document started at once, whose own sequencer pumps, outlives it: the
+    document is deleted only once the recompute is over, and closes once
+    (dell's reading of commit 2, commit 4)"""
+    doc = FreeCAD.openDocument(path)
+    name = doc.Name
+    state = {"inside": False, "ranInside": None}
+
+    def queued():
+        state["ranInside"] = state["inside"]
+        FreeCAD.closeDocument(name)
+
+    QtCore.QTimer.singleShot(0, queued)
+    state["inside"] = True
+    doc.snapshotTransactionLog()
+    state["inside"] = False
+    # No pump: the put-off delete is due in 50 ms, inside the recompute
+    for o in doc.Objects:
+        o.touch()
+    began = time.time()
+    made = doc.recompute()
+    took = time.time() - began
+    pump(2)
+    check("a close put off by a snapshot waits for a recompute begun after it: the "
+          "recompute ends, then the document is gone",
+          state["ranInside"] is True and made == COUNT and took > 0.3
+          and name not in FreeCAD.listDocuments(),
+          (state, made, round(took, 2), name in FreeCAD.listDocuments()))
+
+
 def verbs(path):
     out = os.path.join(OUT, "saved-as.FCStd")
     copy = os.path.join(OUT, "copy.FCStd")
@@ -240,6 +271,7 @@ def verbs(path):
     # Last of the saves: it moves the document to another file
     verbInSnapshot(path, "saveAs", lambda d: d.saveAs(out), lambda r: os.path.exists(out))
     closeInSnapshot(path)
+    closeThenRecompute(path)
 
 
 def run():

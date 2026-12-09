@@ -8686,6 +8686,13 @@ bool Document::isSnapshotting() const
     return d->snapshotting;
 }
 
+bool Document::isInUse() const
+{
+    // The set _checkBranchable() refuses on
+    return d->snapshotting || d->committing || d->checkingOut || testStatus(Restoring)
+        || testStatus(Recomputing) || isPerformingTransaction();
+}
+
 std::string Document::whyNotNow() const
 {
     if (d->snapshotting) {

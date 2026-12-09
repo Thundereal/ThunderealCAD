@@ -540,6 +540,13 @@ public:
     std::string whyNoRestoreNow() const;
     /// A snapshot of the document is being taken (_snapshotToLog())
     bool isSnapshotting() const;
+    /** Something of the document is on the stack, using it: a recompute, a
+     * transaction applied (undo, redo) or committed, a snapshot, a restore,
+     * a checkout -- each of which may pump events (its sequencer) and come
+     * back to it. What deletes a closed document waits for this to be
+     * false (Gui::Document's drain burial, report 293).
+     */
+    bool isInUse() const;
     /** Why a recompute, an undo or redo, or a save cannot run on this
      * document now, or empty when it can: called from inside a snapshot of
      * it, or from inside the event pump of its view-provider drain -- a

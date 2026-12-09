@@ -244,6 +244,10 @@ public:
         /// asked for one (Workers/MoveWhenIdleSeconds, docs/WorkerProcess.md
         /// sec 57)
         long idleCopies = 0;
+        /// The copies taken last (up to eight, oldest first), each part by
+        /// part: the seconds each took, and the blobs it linked and wrote
+        /// (counts), in the order done; "why" first, 1 for a quiet move
+        std::vector<std::vector<std::pair<std::string, double>>> copyPhases;
         /// Values workers kept as they held them, moving across the rows
         /// their own result was put in as (sec 29)
         long kept = 0;

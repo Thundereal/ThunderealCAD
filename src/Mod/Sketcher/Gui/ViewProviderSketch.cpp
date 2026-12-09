@@ -2539,6 +2539,16 @@ void ViewProviderSketch::cancelDragMove()
     if (!edit->Dragged.empty()) {
         // a relative move of zero puts everything back where the drag started
         getSketchObject()->moveGeometries(edit->Dragged, Base::Vector3d(0, 0, 0), true);
+        // and the view has to show it: the drag drew the temporary solve,
+        // and putting the data back as it was changes nothing that redraws.
+        // Left drawn where the drag had it, the geometry cannot be picked
+        // where it is, so the next press on it starts no drag. Nor is it
+        // dragged any more: drawn without the drag's highlight.
+        edit->Dragged.clear();
+        edit->DragPreselectPoint = -1;
+        edit->DragPreselectCurve = -1;
+        draw(false, true);
+        updateHighlight();
     }
     // nothing is being dropped anywhere, so drop the suggestion with it --
     // otherwise its cursor tail outlives the drag it was suggested for

@@ -1836,6 +1836,13 @@ fc_add_gui_test(GuiSketchCancelEdit_tests_run
                 sketch-cancel-edit.py
                 --timeout 240)
 
+# A sketch drag cancelled with Escape: the view shows the point or curve
+# back where it is (the drag had drawn its temporary solve), it preselects
+# there, and the next drag moves it (ViewProviderSketch::cancelDragMove).
+fc_add_gui_test(GuiSketchEscDragRedraws_tests_run
+                sketch-esc-drag-redraws.py
+                --timeout 240)
+
 # An edit entered from the tree takes the keyboard, so Escape right away
 # leaves it (upstream 22a98d81f0); a click with a tool active keeps the
 # tool's cursor (a1487106ab).

@@ -61,4 +61,5 @@ from TDTest.UpstreamSpreadsheetAndSvgTest import UpstreamSpreadsheetAndSvgTest  
 from TDTest.ScaleTypePageTest import ScaleTypePageTest  # noqa: F401
 from TDTest.UpstreamNullGuardsTest import UpstreamNullGuardsTest  # noqa: F401
 from TDTest.UpstreamScaleAndPlacementTest import UpstreamScaleAndPlacementTest  # noqa: F401
+from TDTest.MakingWasteTest import MakingWasteTest  # noqa: F401
 

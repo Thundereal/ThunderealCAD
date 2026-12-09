@@ -4370,3 +4370,10 @@ fc_add_gui_test(GuiPyCxxSlotRaisesInPython_tests_run
 # Shift+Esc (End edit), the warning comes and the edit stays.
 fc_add_gui_test(GuiEscHeldButtonNoWarning_tests_run
                 esc-held-button-no-warning.py --timeout 300)
+
+# Esc, or another mouse button, aborts a drag of a TechDraw section line, of
+# one of its change point marks and of a detail's highlight: put back, data
+# and picture, as at the press; the rest of the gesture does nothing; a
+# release commits (docs/DragAbort.md, rows 7, 8, 10)
+fc_add_gui_test(GuiTechDrawDragAbortDecorations_tests_run
+                techdraw-drag-abort-decorations.py --timeout 300)

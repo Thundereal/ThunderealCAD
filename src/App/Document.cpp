@@ -5706,6 +5706,11 @@ static void _loadDeps(const std::string &name,
     }
 }
 
+bool Document::wasSavedTouched(const DocumentObject* obj) const
+{
+    return obj && d->savedTouched.count(obj->getID()) != 0;
+}
+
 std::vector<App::DocumentObject*>
 Document::readObjects(Base::XMLReader& reader)
 {

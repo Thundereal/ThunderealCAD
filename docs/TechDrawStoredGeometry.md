@@ -563,15 +563,63 @@ The making again costs nothing that shows: on the private model's open,
 53 put-backs of 1890 edges in all took 0.066 ms together, 0.006 ms the
 most.
 
-An open does not reach this as a rule: `DrawViewPart::onDocumentRestored`
-reads `m_restoredOutOfDate` from `isTouched()`, and every property the
-restore read is touched until `Document::afterRestore` purges it after
-`onDocumentRestored` -- so every view counts as saved out of date, and a
-page that keeps its views updated projects them all again at the open
-(measured: View and both sections recomputed at the open of a file saved
-with nothing touched). A page that does not keep them updated draws them
-from the store, and that is the route the test takes.
+An open from the store took this route only on a page that does not keep
+its views updated until sec 10: before it, every open projected every
+view again. The test opens such a page.
 
 Tests: `tests/gui/td-section-line-after-put-in.py` -- the two lines after
 a worker's put-in, an undo, and an open from the store against their
 lengths projected here; the view's SVG after the put-in.
+
+## 10. An open uses the store (2026-12-09)
+
+Found with sec 9: no open used a stored projection on a page that keeps its
+views updated -- every view was projected again at every open, and a
+projection group item in its own `onDocumentRestored`.
+`DrawViewPart::onDocumentRestored` took `isTouched()` for "written out of
+date" (sec 2.2, sec 3), but `Document::afterRestore` purges the touches
+the restore's own property reads made only after it has called
+`onDocumentRestored`, so every view was touched there. The page's
+`updateAllViews(true)` and `DrawProjGroupItem::onDocumentRestored` both ask
+`canReuseStoredGeometry()`, the only reader of `m_restoredOutOfDate`, and
+both projected.
+
+What the file says is now asked of the document:
+`App::Document::wasSavedTouched(obj)`, the object entry's `Touched`
+attribute, which the restore already kept (`savedTouched`, read until now
+only by a version read, TransactionLogJournal.md sec 27.60). A view the
+restore itself leaves touched -- an expression that changed on restore, a
+link it had to fix -- stays touched after the purge, and the page, which
+asks after its views are purged, projects it.
+
+So an open projects a view when the file has nothing stored for it, when it
+was saved touched, or when the restore touched it; and nothing else. A
+worker's copy of a document is opened the same way (`openDocument`, or a
+version read through `Document::restore`).
+
+A file whose open asks for the migration recompute still has every view
+made, by that recompute rather than by the open.
+
+Measured on the private scanner model (35 part views, macOS mini). The
+file as handed over stores no projections (an older build wrote it) and
+asks for the migration recompute; it was opened, answered Yes, saved -- an
+older-format file is saved to a `.TStd` sibling, not in place -- and the
+saved file opened again. It stores all 35 projections, one view saved
+touched, and still asks for the migration recompute:
+
+| open of the saved file | before | after |
+|---|---|---|
+| workers off: views projected during the open call | 43 (35 distinct) | 9 (7 distinct) |
+| of them before the Yes | 36 (35 distinct) | 2 (1 distinct: the view saved touched) |
+| workers off: open call | 3.5 s | 2.8 s |
+| workers on: views projected in the main program during the open | 36 | 2 |
+| workers on: open call / settled | 4.4 s / 15.8 s | 2.8 s / 14.4 s |
+
+The first open of the file as handed over is the same before and after:
+nothing is stored, so the page projects every view at the open and the
+migration recompute projects every view again -- 71 projections of 35
+views, 23-25 s, with workers off.
+
+Tests: `TDTest/DrawStoredGeometryTest.py` (TestTechDrawGui) -- a view saved
+up to date is not projected by the open, a view saved touched is and the
+other is not, a view with nothing stored is.

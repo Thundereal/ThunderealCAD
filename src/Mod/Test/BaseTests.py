@@ -300,6 +300,31 @@ class ParameterTestCase(unittest.TestCase):
         self.assertNotEqual(reached[0], "returned", reached)
         self.assertEqual(reached[1], "after", reached)
 
+    def _shown(self, call):
+        try:
+            call()
+        except BaseException as e:
+            return e
+        return None
+
+    def testAFailedImportShowsItsMessage(self):
+        # a Base::Exception from a parameter call raises as a generated
+        # binding raises it: its own Python type, str(e) the message, not
+        # the repr of a dict (docs/PythonBindings.md)
+        missing = _temp.folder() + os.sep + "NoSuchFile.FCParam"
+        expected = "ParameterGrp::import() cannot load document: " + missing
+        for name, call in (
+            ("Import", lambda: self.TestPar.GetGroup("Missing").Import(missing)),
+            ("Insert", lambda: self.TestPar.GetGroup("Missing").Insert(missing)),
+            ("Manager().Import", lambda: self.TestPar.Manager().Import(missing)),
+        ):
+            e = self._shown(call)
+            self.assertIsInstance(e, OSError, name)
+            self.assertEqual(type(e).__name__, "OSError", name)
+            self.assertEqual(len(e.args), 1, (name, e.args))
+            self.assertIsInstance(e.args[0], str, (name, e.args))
+            self.assertEqual(str(e), expected, name)
+
     def testExportToAnUnwritablePathReturns(self):
         # the save says it failed in the report and returns: nothing to raise
         unwritable = _temp.folder() + os.sep + "no-such-dir" + os.sep + "Export.FCParam"

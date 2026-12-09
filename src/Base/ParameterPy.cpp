@@ -162,13 +162,13 @@ public:
     Py::Object getContents(const Py::Tuple&);
 
 private:
-    /// `method`, with a C++ exception turned into a Python one as PY_CATCH
-    /// does. PyCXX's dispatch catches only Py::BaseException: a
-    /// Base::Exception (Import of a file that cannot be read, a read refused
-    /// under FC_PARAM_WORKER_STRICT) otherwise unwinds through the
-    /// interpreter -- the caller's except and finally skipped; from a Qt slot
-    /// on to GUIApplication::notify, whose report of it could crash. Every
-    /// method is registered through it
+    /// `method`, with a C++ exception turned into a Python one as a generated
+    /// binding does (a Base::Exception's message a string). PyCXX's dispatch
+    /// catches only Py::BaseException: a Base::Exception (Import of a file
+    /// that cannot be read, a read refused under FC_PARAM_WORKER_STRICT)
+    /// otherwise unwinds through the interpreter -- the caller's except and
+    /// finally skipped; from a Qt slot on to GUIApplication::notify, whose
+    /// report of it could crash. Every method is registered through it
     /// (docs/PythonBindings.md).
     template<Py::Object (ParameterGrpPy::*method)(const Py::Tuple&)>
     Py::Object guarded(const Py::Tuple& args);
@@ -182,13 +182,19 @@ private:
 template<Py::Object (ParameterGrpPy::*method)(const Py::Tuple&)>
 Py::Object ParameterGrpPy::guarded(const Py::Tuple& args)
 {
-    // what a generated binding does (PY_CATCH, PyObjectBase.h), the Python
-    // error set and then thrown as PyCXX expects
+    // what a generated binding does, the Python error set and then thrown as
+    // PyCXX expects: a Base::Exception its own Python type with the message
+    // as a string (not PY_CATCH's dict, whose repr str(e) would show), the
+    // rest as PY_CATCH (PyObjectBase.h)
     try {
         return (this->*method)(args);
     }
     catch (const Py::BaseException&) {
         throw;
+    }
+    catch (const Base::Exception& e) {
+        e.setPyException();
+        throw Py::Exception();
     }
     _PY_CATCH(throw Py::Exception())
 }

@@ -13,7 +13,9 @@ FC_PARAM_WORKER_STRICT. Claims:
     Python exception, and so is the line after the try;
   - in a slot that does not catch it, the exception ends as a Python
     traceback: the slot does not return, a timer after it still fires, and
-    the program runs on to DONE.
+    the program runs on to DONE;
+  - the caught exception is OSError and str(e) is the message, as a
+    generated binding gives it -- not the repr of a dict.
 """
 import os
 import traceback
@@ -49,6 +51,7 @@ def caught():
         reached.append("returned")
     except Exception as e:
         reached.append(type(e).__name__)
+        seen["shown"] = str(e)
     reached.append("after")
     seen["caught"] = reached
 
@@ -74,6 +77,12 @@ def finish():
         check("a slot not catching it began, and did not return",
               seen.get("uncaught-started") and not seen.get("uncaught-returned"), seen)
         check("a timer after the uncaught exception still fired", seen.get("later"), seen)
+        shown = seen.get("shown")
+        check(
+            "the caught exception's str(e) is its message, not a dict",
+            shown == "ParameterGrp::import() cannot load document: " + MISSING,
+            shown,
+        )
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

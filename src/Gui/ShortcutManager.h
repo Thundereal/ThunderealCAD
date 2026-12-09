@@ -51,6 +51,17 @@ public:
     ~ShortcutManager() override;
 
     static ShortcutManager *instance();
+
+    /** Shortcuts stored as an old default, moved to the new one. The manager
+     * stores a command's shortcut only where it differs from the command's
+     * default (setShortcut), so a user who never chose one has nothing
+     * stored; but an older version could have written the default out. Once
+     * per configuration -- flagged in `shortcuts`' Settings group, so a key
+     * chosen afterwards is kept -- such an entry is removed:
+     *  - Std_ToggleNavigation stored as "Esc" (its default until F8,
+     *    2026-12-09; flag ToggleNavigationMovedToF8).
+     */
+    static void migrateStoredDefaults(ParameterGrp::handle shortcuts);
     static void destroy();
 
     void OnChange(Base::Subject<const char*> &, const char *reason) override;

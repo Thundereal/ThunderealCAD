@@ -346,6 +346,25 @@ if(TARGET FreeCADGui)
                           ${QtCore_LIBRARIES} ${QtWidgets_LIBRARIES})
     add_test(NAME ExpressionEditor_tests_run
              COMMAND ExpressionEditor_tests_run)
+
+    # A shortcut stored as an old default moves to the new one, once
+    # (ShortcutManager::migrateStoredDefaults): Std_ToggleNavigation's Esc,
+    # now F8. Over a fresh parameter document; no application.
+    add_executable(ShortcutMigration_tests_run
+                   ${CMAKE_CURRENT_SOURCE_DIR}/ShortcutMigration.cpp)
+    target_include_directories(ShortcutMigration_tests_run PRIVATE
+        ${CMAKE_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/src
+        ${CMAKE_BINARY_DIR}/src
+        ${Python3_INCLUDE_DIRS}
+        ${XercesC_INCLUDE_DIRS}
+        ${COIN3D_INCLUDE_DIRS}
+        ${Boost_INCLUDE_DIRS})
+    target_link_libraries(ShortcutMigration_tests_run
+                          gtest_main FreeCADGui FreeCADApp FreeCADBase
+                          ${QtCore_LIBRARIES} ${QtWidgets_LIBRARIES})
+    add_test(NAME ShortcutMigration_tests_run
+             COMMAND ShortcutMigration_tests_run)
 endif()
 
 if(TARGET FreeCADRenderer)

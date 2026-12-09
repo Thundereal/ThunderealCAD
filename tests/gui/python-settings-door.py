@@ -73,7 +73,7 @@ PYTHON_READ = (
 )
 CPP_READ = (
     "SolveOnRecompute", "SolveOnMove", "DragCollision", "DragCollisionTolerance",
-    "LeaveEditWithEscape", "SwitchToWB", "JointHighlightColor", "SolverBackend",
+    "SwitchToWB", "JointHighlightColor", "SolverBackend",
     "LogSolverDebug", "BomMirroredSuffix",
 )
 

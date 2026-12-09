@@ -128,19 +128,6 @@ public:
 
     // Auto generated code (Tools/params_utils.py:139)
     //@{
-    /// Accessor for parameter LeaveEditWithEscape
-    ///
-    /// Lets the Esc key leave the edit mode of an assembly when no task
-    /// dialogue is open. Takes effect at once.
-    static const bool & getLeaveEditWithEscape();
-    static const bool & defaultLeaveEditWithEscape();
-    static void removeLeaveEditWithEscape();
-    static void setLeaveEditWithEscape(const bool &v);
-    static const char *docLeaveEditWithEscape();
-    //@}
-
-    // Auto generated code (Tools/params_utils.py:139)
-    //@{
     /// Accessor for parameter SwitchToWB
     ///
     /// Switches to the Assembly workbench when an assembly is double-

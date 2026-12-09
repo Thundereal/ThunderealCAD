@@ -246,7 +246,6 @@ struct EditData {
     master(master),
     sketchHandler(nullptr),
     buttonPress(false),
-    handleEscapeButton(false),
     PreselectPoint(-1),
     PreselectCurve(-1),
     PreselectCross(-1),
@@ -435,7 +434,6 @@ struct EditData {
     // drawing tool does for what it is about to place
     std::unique_ptr<DrawSketchHandlerDragAutoConstraint> dragAutoConstraintHandler;
     bool buttonPress;
-    bool handleEscapeButton;
 
     // dragged geometries: an edge carries PointPos::none, a vertex its position
     std::vector<Sketcher::GeoElementId> Dragged;
@@ -1212,9 +1210,10 @@ bool ViewProviderSketch::keyPressed(bool pressed, int key)
                     return true;
                 edit->buttonPress = pressed;
 
-                // More control over Sketcher edit mode Esc key behavior
-                // https://forum.freecad.org/viewtopic.php?f=3&t=42207
-                return edit->handleEscapeButton;
+                // Nothing of the sketch's to cancel: the key goes on to the
+                // view, where whether Esc ends the edit is View/EscapeEndsEdit
+                // alone, as for every edit (docs/HandsOnQueue.md entry 203)
+                return false;
             }
             return false;
         }
@@ -9543,9 +9542,6 @@ bool ViewProviderSketch::setEdit(int ModNum)
 
     // Init icon, font and marker sizes
     initParams();
-
-    ParameterGrp::handle hSketch = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Sketcher");
-    edit->handleEscapeButton = !Sketcher::SketcherParams::getLeaveSketchWithEscape();
 
     createEditInventorNodes();
 

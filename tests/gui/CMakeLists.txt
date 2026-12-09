@@ -4249,3 +4249,11 @@ fc_add_gui_test(GuiPartElementsCancelAborts_tests_run part-elements-cancel-abort
 # of the reported case is no longer reached).
 fc_add_gui_test(GuiShapeStringTableAfterGuiOpen_tests_run
                 shape-string-table-after-gui-open.py --timeout 300)
+
+# One key ends every edit: Shift+Esc (End edit) in a sketch, an assembly
+# and a Part edit, with a sketch tool active and from the task panel; plain
+# Esc only with View/EscapeEndsEdit, whatever the old Sketcher and Assembly
+# keys left stored; F8, not Esc, toggles navigation and edit
+# (docs/HandsOnQueue.md entry 203).
+fc_add_gui_test(GuiEscOneEndEdit_tests_run
+                esc-one-end-edit.py --timeout 300)

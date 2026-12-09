@@ -4,16 +4,17 @@ entry 203).
 Escape no longer ends an edit by default: Std_ResetEdit ("End edit",
 Shift+Esc unless the user rebinds it) does, and is active only while the
 current view is in edit. View/EscapeEndsEdit brings the old Escape back,
-and a sketch's Mod/Sketcher/LeaveSketchWithEscape can only narrow it. A
-task dialog that is no edit keeps its Cancel on Escape.
+for every edit alike: the Sketcher's own LeaveSketchWithEscape is gone, and
+one left in a configuration changes nothing (2026-12-09). A task dialog
+that is no edit keeps its Cancel on Escape.
 
   - outside an edit the command is inactive, and Shift+Esc in the view is
     still the view's selection clear;
   - in a sketch edit it is active; Escape, in the view and in the task
     panel, leaves the edit on;
   - Shift+Esc there ends the edit, and clears the selection with it;
-  - with EscapeEndsEdit on, Escape in the view ends it again; with
-    LeaveSketchWithEscape off as well, it does not;
+  - with EscapeEndsEdit on, Escape in the view ends it again, and still
+    with a LeaveSketchWithEscape=false left in the configuration;
   - a dialog that is no edit is still rejected by Escape.
 
 Shift+Esc goes through QTest, which passes Qt's shortcut map as a real key
@@ -216,7 +217,8 @@ def run():
         FreeCAD.ParamGet(SKETCHER).SetBool("LeaveSketchWithEscape", False)
         enter(sk)
         escape(view_widget())
-        check("but a sketch with LeaveSketchWithEscape off stays in edit", in_edit())
+        check("and a LeaveSketchWithEscape=false left in the configuration stops nothing",
+              not in_edit())
         leave()
         FreeCAD.ParamGet(SKETCHER).RemBool("LeaveSketchWithEscape")
         FreeCAD.ParamGet(VIEW).RemBool("EscapeEndsEdit")

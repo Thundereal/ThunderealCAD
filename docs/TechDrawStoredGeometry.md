@@ -495,3 +495,83 @@ when they are missing, as they were after an open and after an undo
 
 Tests: `tests/gui/td-undo-stored-projection.py` -- the detail recomputed
 alone after an undo and after a reopen, the section not recomputed.
+
+## 9. The compounds put back with the edges (user, 2026-12-09)
+
+"After recompute, Section003's section line length is shrinked. In fact,
+all section line length is reduced." A section line is as long as the
+base view is wide along it: `DrawViewSection::sectionLineEnds()` takes half
+of `DrawViewPart::getSizeAlongVector()` either side of the origin, and that
+measures `getEdgeCompound()` -- the projection's visible hard, outline,
+seam and smooth compounds (`GeometryObject::getVisHard()` ...), 1.0 when
+there are none. Only a projection made them. A stored projection put back
+(`PropertyProjectedGeometry::restoreInto`) brought the edge table and not
+the compounds the table was extracted from, and the line was drawn 1 mm
+long plus its two end extensions, on every route that puts one back:
+
+- a recompute a worker made (`DrawViewPart::recompute()` installs the
+  worker's projection, WorkerProcess.md sec 39) -- how the user met it: the
+  Recompute command, and the open's migration recompute, go to a worker;
+- an undo or a redo (`onUndoRedoFinished`, sec 6.3);
+- an open that reuses the stored projection (sec 2.2).
+
+Since 20cdc5e642 (2026-09-07) on the second and third, since 0be72bd77a
+(2026-11-21) on the first.
+
+The other readers of the compounds were as wrong after a put-in:
+`TechDraw.viewPartAsSvg` and `viewPartAsDxf`, and `writeDXFView` /
+`writeDXFPage` (the page's DXF export, `write1ViewDxf`), wrote the view
+without its edges -- 0 SVG paths for 4. Nothing else reads them: the
+page draws, dimensions, centre lines, hatches, detail and broken views
+read the edge table; a complex section's line is made from its profile
+(`DrawComplexSection::sectionLineEnds`).
+
+`restoreInto` now ends with `GeometryObject::compoundsFromEdgeGeometry()`:
+each restored edge of the view's own (not cosmetic, not a centre line) goes
+back into the compound of its class and visibility. The edges came out of
+those compounds, in the frame the projection leaves them in (Y inverted,
+scaled, rotated), so what is measured off them is what was measured off a
+projection, less what extraction leaves out of the table:
+
+- a class the view does not show (smooth, seam or iso lines turned off;
+  hidden lines not shown). The extent reads the visible hard, outline,
+  seam and smooth lines; a smooth or seam line lies on the faces the
+  outline bounds, so leaving one out does not change it. An SVG or DXF
+  asked for hidden lines of a view that does not show them has none after
+  a put-in;
+- zero length and "crazy" edges, which have no extent worth keeping;
+- overlaps scrubbed away (`ScrubCount`, 0 by default): the same lines,
+  without the doubles.
+
+Cosmetic edges were never in the compounds, and are not now. Nothing in the
+stored format changes; a file stored before this restores the same way and
+gets its compounds the same way.
+
+Measured on the mini (RelWithDebInfo, main 37a0fd2267), the drawn section
+lines' long side, page mm:
+
+| route | main | with this |
+|---|---|---|
+| projected here (holed plate, lines across X and Y) | 132.5, 212.5 | 132.5, 212.5 |
+| Std_Refresh put in from a worker | 13.5, 13.5 | 132.5, 212.5 |
+| undo of that change | 13.5, 13.5 | 132.5, 212.5 |
+| saved, opened from the store (page not updating) | 13.5, 13.5 | 132.5, 212.5 |
+| a private model: the open's recompute by a worker | 14.5 | 48.5 |
+| the same, Std_Refresh inline / by a worker | 48.5 / 14.5 | 48.5 / 48.5 |
+
+The making again costs nothing that shows: on the private model's open,
+53 put-backs of 1890 edges in all took 0.066 ms together, 0.006 ms the
+most.
+
+An open does not reach this as a rule: `DrawViewPart::onDocumentRestored`
+reads `m_restoredOutOfDate` from `isTouched()`, and every property the
+restore read is touched until `Document::afterRestore` purges it after
+`onDocumentRestored` -- so every view counts as saved out of date, and a
+page that keeps its views updated projects them all again at the open
+(measured: View and both sections recomputed at the open of a file saved
+with nothing touched). A page that does not keep them updated draws them
+from the store, and that is the route the test takes.
+
+Tests: `tests/gui/td-section-line-after-put-in.py` -- the two lines after
+a worker's put-in, an undo, and an open from the store against their
+lengths projected here; the view's SVG after the put-in.

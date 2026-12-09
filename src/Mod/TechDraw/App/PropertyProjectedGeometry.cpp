@@ -29,6 +29,8 @@
 #include <TopoDS_Iterator.hxx>
 #endif
 
+#include <chrono>
+
 #include <Base/Console.h>
 #include <Base/Exception.h>
 #include <Base/Interpreter.h>
@@ -255,6 +257,15 @@ bool PropertyProjectedGeometry::restoreInto(GeometryObject& target) const
     target.setEdgeGeometry(edges);
     target.setVertexGeometry(vertices);
     target.setFaces(std::move(faces));
+    // what the drawing is measured and written by, which the record does
+    // not hold: made again from the edges just put back
+    const auto since = std::chrono::steady_clock::now();
+    target.compoundsFromEdgeGeometry();
+    Base::Console().Log("TechDraw - the projection's compounds made again from %d edges "
+                        "in %.3f ms\n",
+                        static_cast<int>(m_edges.size()),
+                        std::chrono::duration<double, std::milli>(
+                            std::chrono::steady_clock::now() - since).count());
     return true;
 }
 

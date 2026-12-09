@@ -158,6 +158,55 @@ void GeometryObject::clear()
     m_edgeSource.Clear();
 }
 
+//! A table put back from a stored projection (PropertyProjectedGeometry::
+//! restoreInto) has its edges and none of the compounds they were extracted
+//! from, and those compounds are what the drawing is measured and written by:
+//! the length of a section line on this view (DrawViewPart::getEdgeCompound,
+//! 1 mm across without them), the SVG and DXF of it. They are made again
+//! here from the edges, each by its class and visibility, in the frame the
+//! projection leaves them in (Y inverted, scaled, rotated) -- the edges came
+//! out of them in it. What a compound held and the table does not is what
+//! extraction leaves out: a class the view does not show, a zero length or
+//! crazy edge, an overlap scrubbed away (docs/TechDrawStoredGeometry.md
+//! sec 6.4).
+void GeometryObject::compoundsFromEdgeGeometry()
+{
+    BRep_Builder builder;
+    // [hidden 0 / visible 1][edgeClass]
+    TopoDS_Compound made[2][ecHARD + 1];
+    bool filled[2][ecHARD + 1] = {};
+    for (const auto& geom : edgeGeom) {
+        // the view's own edges: no cosmetic edge, no centre line
+        if (!geom || geom->getCosmetic() || geom->source() != 0) {
+            continue;
+        }
+        const TopoDS_Edge& edge = geom->getOCCEdge();
+        const int category = static_cast<int>(geom->getClassOfEdge());
+        if (edge.IsNull() || category < ecUVISO || category > ecHARD) {
+            continue;
+        }
+        const int visible = geom->getHlrVisible() ? 1 : 0;
+        if (!filled[visible][category]) {
+            builder.MakeCompound(made[visible][category]);
+            filled[visible][category] = true;
+        }
+        builder.Add(made[visible][category], edge);
+    }
+    auto take = [&](int visible, edgeClass category, TopoDS_Shape& target) {
+        target = filled[visible][category] ? TopoDS_Shape(made[visible][category])
+                                           : TopoDS_Shape();
+    };
+    take(1, ecHARD, visHard);
+    take(1, ecOUTLINE, visOutline);
+    take(1, ecSMOOTH, visSmooth);
+    take(1, ecSEAM, visSeam);
+    take(1, ecUVISO, visIso);
+    take(0, ecHARD, hidHard);
+    take(0, ecOUTLINE, hidOutline);
+    take(0, ecSMOOTH, hidSmooth);
+    take(0, ecSEAM, hidSeam);
+    take(0, ecUVISO, hidIso);
+}
 
 //===========================================================================
 // The polygon HLR traversal, reimplemented so it can say where an edge came from

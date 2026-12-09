@@ -85,6 +85,10 @@ public:
 
     void setVertexGeometry(std::vector<VertexPtr> newVerts) { changed(); vertexGeom = newVerts; }
     void setEdgeGeometry(BaseGeomPtrVector newGeoms) { changed(); edgeGeom = newGeoms; }
+    //! the HLR output compounds (getVisHard() ...) made again from the edge
+    //! table, for a table put back from a stored projection
+    //! (docs/TechDrawStoredGeometry.md sec 9)
+    void compoundsFromEdgeGeometry();
 
     //! changes whenever the edges, vertices or faces do, and differs between
     //! any two objects: what a reading of the geometry -- a dimension's

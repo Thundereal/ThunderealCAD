@@ -30,6 +30,8 @@
 #include <QStandardItemModel>
 #include <QStackedWidget>
 #include <memory>
+#include <set>
+#include <string>
 #include <FCGlobal.h>
 
 #include <Base/Parameter.h>
@@ -183,6 +185,11 @@ private:
     void createPageInGroup(PreferencesPageItem* item, const std::string& pageName);
 
     void applyChanges();
+    /** The first entry Cancel offers to revert -- a change the user made
+     * while the dialog was open -- as its group path and name; empty for
+     * none. See the definition for what counts.
+     */
+    std::string userChange() const;
     void showResetOptions();
     void restoreDefaults();
     void restorePageDefaults(PreferencesPageItem* item);
@@ -208,6 +215,10 @@ private:
 
     bool invalidParameter;
     bool paramTouched = false;
+    /// While Apply or OK has the pages store their settings
+    bool applying = false;
+    /// Each entry written while applying, as its group path and name
+    std::set<std::string> writtenByApply;
 
     fastsignals::scoped_connection connParam;
 

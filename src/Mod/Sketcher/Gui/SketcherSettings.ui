@@ -125,7 +125,8 @@ Requires to re-enter edit mode to take effect.</string>
         <property name="toolTip">
          <string>Allows to leave an edit mode, the sketch's among them, by pressing the Esc key.
 Off, Esc only cancels what goes on inside the edit; End edit (Shift+Esc) ends it.
-This is the 3D view's setting, shared by every edit.</string>
+One setting for every edit: the same as "Escape ends the edit"
+on Display &gt; Navigation.</string>
         </property>
         <property name="text">
          <string>Esc key can leave edit mode</string>

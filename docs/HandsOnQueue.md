@@ -33088,8 +33088,16 @@ assembly", and of the transition aids, the first (a notice).
   (View/EscapeEndsEditNoticeShown), gone after ten seconds or with the
   edit; never for an Escape that quits a tool or cancels a drag; takes no
   focus; a child widget, so not in a render dump; none in a served view.
+- The one control has a place: Preferences > Display > Navigation,
+  "Escape ends the edit". View/EscapeEndsEdit was only on the Sketcher
+  page ("Esc key can leave edit mode", since entry 203), a setting of every
+  edit on one workbench's page, and End edit's tooltip named a 3D view
+  preference that did not exist. The Sketcher copy stays, where a sketcher
+  user looks, its tooltip naming the Navigation page; the notice's button
+  and both checkboxes are one parameter, and an open page follows it.
+  Assembly's removed checkbox leaves its page's rows renumbered from 0.
 - Tests: GuiEscOneEndEdit, GuiEscEndEditNotice, GuiEndEditCommand,
-  ShortcutMigration.
+  GuiEscapeEndsEditCheckbox, ShortcutMigration.
 
 ## Inbox
 

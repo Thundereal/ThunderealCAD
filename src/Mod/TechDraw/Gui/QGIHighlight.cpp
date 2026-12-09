@@ -229,6 +229,14 @@ void QGIHighlight::setInteractive(bool state)
     m_reference->setAcceptHoverEvents(state);
 }
 
+// Esc or another mouse button aborts a drag of the highlight, which writes
+// nothing before its release (docs/DragAbort.md); the reference letter
+// writes its offset as it moves, and is not aborted.
+bool QGIHighlight::canAbortDrag(QGraphicsItem *item) const
+{
+    return item == m_shape;
+}
+
 void QGIHighlight::onItemMoved(QGraphicsItem *item, QPointF &, QGraphicsSceneMouseEvent *)
 {
     if (item == m_reference)

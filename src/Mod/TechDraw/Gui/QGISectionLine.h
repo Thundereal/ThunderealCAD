@@ -85,6 +85,8 @@ protected:
     void setupEventFilter() override;
     bool sceneEventFilter(QGraphicsItem *watched, QEvent *event) override;
     void onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphicsSceneMouseEvent *) override;
+    bool canAbortDrag(QGraphicsItem *item) const override;
+    void onDragAborted(QGraphicsItem *item) override;
     QColor getSectionColor();
     void makeSectionLine();
     void makeExtensionLine();
@@ -143,6 +145,8 @@ private:
     QElapsedTimer      m_pressTimer;
     bool               m_dragStarted = false;
     bool isDrag(const QGraphicsSceneMouseEvent *ev);
+    bool isChangePointMark(const QGraphicsItem *item) const;
+    void followChangePoints();
 };
 
 }

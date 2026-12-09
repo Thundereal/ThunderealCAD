@@ -33064,6 +33064,33 @@ confirmed alone -- one per Import.insert call.
   NOT run (the last one, before this fix, left exactly these 3).
 Push and restage wait for the reporter's word. dwin FREE.
 
+**2026-12-09, fcad (Linux): 203 FOLLOW-UP -- one end-of-edit key, F8, the
+notice; branch `one-end-edit-key`, local.** The user: "I want to unify end
+of edit with default Shift+ESC. no separate control for sketcher and
+assembly", and of the transition aids, the first (a notice).
+- Sketcher's LeaveSketchWithEscape and Assembly's LeaveEditWithEscape are
+  gone (params, the Assembly checkbox, the code paths); View/EscapeEndsEdit
+  alone decides for every edit, and a value left in a configuration is
+  ignored. Assembly still takes a view Escape while one of its own task
+  dialogs is open.
+- Std_ToggleNavigation is F8, not Esc. A stored "Esc" (an old default
+  written out) is removed once (ShortcutManager::migrateStoredDefaults,
+  flag Shortcut/Settings/ToggleNavigationMovedToF8); any other key, and an
+  Esc chosen afterwards, is kept.
+- Found on the way, on main: an assembly ended with Shift+Esc came back
+  by itself when the next, unrelated edit ended (its request to be
+  restored after an interruption outlived the user's end). Now recorded
+  only when setEdit() ends an edit to start another.
+- Gui::EscapeEndsEditNotice: a plain Escape that ends nothing in an edit
+  shows "Esc no longer ends the edit: press <End edit's key> (End edit)"
+  bottom-centre in the edit's view, with "Let Esc end edits again" and
+  "Do not show again"; once per edit, three times in all
+  (View/EscapeEndsEditNoticeShown), gone after ten seconds or with the
+  edit; never for an Escape that quits a tool or cancels a drag; takes no
+  focus; a child widget, so not in a render dump; none in a served view.
+- Tests: GuiEscOneEndEdit, GuiEscEndEditNotice, GuiEndEditCommand,
+  ShortcutMigration.
+
 ## Inbox
 
 Notes not sorted into an entry yet. Add a line here at any time, in any words;

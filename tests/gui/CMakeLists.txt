@@ -4257,3 +4257,11 @@ fc_add_gui_test(GuiShapeStringTableAfterGuiOpen_tests_run
 # (docs/HandsOnQueue.md entry 203).
 fc_add_gui_test(GuiEscOneEndEdit_tests_run
                 esc-one-end-edit.py --timeout 300)
+
+# The notice a plain Escape gets in an edit it no longer ends
+# (Gui::EscapeEndsEditNotice): not for an Escape that cancels a tool or a
+# drag; bottom-centre in the edit's view, focus kept, gone after ten
+# seconds or with the edit; once per edit, three times in all; its two
+# buttons.
+fc_add_gui_test(GuiEscEndEditNotice_tests_run
+                esc-end-edit-notice.py --timeout 300)

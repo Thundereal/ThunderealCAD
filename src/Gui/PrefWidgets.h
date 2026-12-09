@@ -133,6 +133,12 @@ public:
 
   virtual void setAutoSave(bool enable) = 0;
 
+  /** Whether the entry \a name of the type \a type in \a grp holds this
+   * widget's page default (see storedDefault()). False where the widget does
+   * not know its default: it was never restored, or it cannot tell.
+   */
+  bool storesDefault(ParameterGrp* grp, ParameterGrp::ParamType type, const char* name) const;
+
   /** Initial auto save
    *
    * @param defValue: default value
@@ -192,6 +198,13 @@ protected:
   void failedToRestore(const QString&) const;
 
   void buildContextMenu(QMenu *menu);
+
+  /** The page default in the form savePreferences() stores it: what the
+   * widget shows, and would store, where its entry is not stored. Invalid
+   * where the widget does not know it. The base class takes m_Default, the
+   * value the widget held at its first restore.
+   */
+  virtual QVariant storedDefault() const;
 
   bool restoreSubEntry(const SubEntry &, const char *change = nullptr);
 
@@ -445,6 +458,7 @@ protected:
   void restorePreferences() override;
   void savePreferences() override;
   virtual QMetaType::Type getParamType() const;
+  QVariant storedDefault() const override;
 
 private:
   int m_DefaultIndex;
@@ -555,6 +569,7 @@ protected:
   // restore from/save to parameters
   void restorePreferences() override;
   void savePreferences() override;
+  QVariant storedDefault() const override;
 
 };
 
@@ -647,6 +662,7 @@ protected:
   // restore from/save to parameters
   void restorePreferences() override;
   void savePreferences() override;
+  QVariant storedDefault() const override;
 
 };
 

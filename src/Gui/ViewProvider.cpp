@@ -319,7 +319,12 @@ void ViewProvider::eventCallback(void * ud, SoEventCallback * node)
                         }
                     }
                 }
-                else if (press) {
+                else if (press && ViewParams::getEscapeEndsEdit()) {
+                    // Only an Escape that would end the edit is held back
+                    // with a word: with View/EscapeEndsEdit off (the
+                    // default) it ends nothing, and a warning -- with the
+                    // Report view it may raise, resizing the 3D view in
+                    // the middle of the drag -- would be about nothing.
                     FC_WARN("Please release all mouse buttons before exiting editing");
                 }
                 break;

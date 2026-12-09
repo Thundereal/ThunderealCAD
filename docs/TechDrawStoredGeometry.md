@@ -623,3 +623,80 @@ views, 23-25 s, with workers off.
 Tests: `TDTest/DrawStoredGeometryTest.py` (TestTechDrawGui) -- a view saved
 up to date is not projected by the open, a view saved touched is and the
 other is not, a view with nothing stored is.
+
+## 11. Where an open's makings run, and a superseded one (2026-12-09)
+
+Found measuring the first open of a file with nothing stored, which asks for
+the migration recompute (sec 10's last case). Reproduced from scratch: a
+plate with 144 holes, a page of 40 part views and a projection group of 3,
+the box's shape without element names (the open wants the migration), saved
+with nothing stored and the `ProjectedGeometry` elements taken out of
+`Document.xml` as an older build wrote it. 20 cores, Linux.
+
+**Where they run.** A view's projection and its face finding run on
+`QtConcurrent::run`, the global `QThreadPool` (as many threads as cores),
+through `startMaking` (`StartMaking.h`); the view's recompute returns once
+the work is queued, and `onHlrFinished` / `onFacesFinished` run on the GUI
+thread when the event loop delivers them. Inline (`MakeInline`, a console
+process, a worker's copy) all of it runs in the recompute, on its thread.
+
+**What an open with the migration costs.** Every part view is made at the
+open (nothing is stored) and again by the migration recompute:
+
+| answered at once | at the open | after Yes | in all |
+|---|---|---|---|
+| threaded, workers off, Yes | 43 + 43 faces | 43 + 43 faces | 86 |
+| threaded, workers on, Yes | 43 + 43 faces | 0 in this process | 43 here |
+| threaded, No | 43 + 43 faces | - | 43 |
+| inline, workers off, Yes | 46 + 46 faces (sec 12) | 43 + 43 faces | 89 |
+
+The open's makings keep the GUI thread busy before the question is asked
+(each one's end, the faces' start and end, the page drawing them): the
+question came 4.0-6.8 s into the open threaded and 12.5-21.1 s inline,
+against 0.5 s for the same file with its page not following the model.
+Answered half a second after it appears nothing overlapped: the open's
+makings had ended. Answered at once, 16 of the open's face makings were
+still running when the migration recompute superseded them.
+
+**A superseded making ran to its end.** `abortMakeGeometry()` sets the
+running making's cancel flag and drops its watcher, so its result is not
+drawn -- but nothing read the flag: the work checked only that the
+application was not going, and the hidden line projection
+(`Part::HLRProjector::build`) has no point to stop at. A making a later one
+superseded ran to its end, whether it had begun or still waited in the
+pool, and its result was thrown away.
+
+Now the work asks the flag before it begins: a making superseded while it
+waited in the pool is dropped there, never begun. One already running still
+runs to its end. No view is left without a drawing by it: what superseded
+the making is a later making of the same view, which follows. Counted for
+the tests by `TechDraw._makingCounts()`: the projections begun, the
+superseded makings that ran (`supersededRan`) and those dropped
+(`supersededDropped`).
+
+Measured (`TDTest/MakingWasteTest.py`, testAMakingSupersededInThePoolIsNotBegun:
+eight views on a pool of two threads, recomputed and at once recomputed
+again; Linux, three runs each):
+
+| | superseded that ran | superseded dropped | projections |
+|---|---|---|---|
+| before | 7 | 0 | 16 |
+| after | 3-4 | 2-3 | 16 |
+
+Those that still ran had begun before the second recompute reached their
+view: it supersedes the views one after the other, and the pool takes the
+next waiting making as one ends.
+
+**What remains.** On the migration case above the check drops nothing: 43
+views on 20 threads, the 16 superseded face makings had all begun. Those
+need a point to stop inside the work: the face finding (`extractFaces`) is
+this program's own loop and could ask the flag per wire; the projection is
+OCCT's and takes no progress indicator. Not done.
+
+Not done either, decided against for now (2026-12-09): leaving the open's
+projection to the migration recompute it is followed by. With workers on --
+the default -- the page would stay empty some 30 s longer for a main window
+free some 5 s sooner; with workers off it saves about 5 s once per older
+file; and a view whose references were written by number alone, with no
+drawing before the migration's to measure its numbering against, could be
+left on another edge without a word (docs/TechDrawErrors.md 5).

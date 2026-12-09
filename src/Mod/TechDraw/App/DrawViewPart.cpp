@@ -38,6 +38,7 @@
 
 #include <BRepBuilderAPI_MakeVertex.hxx>
 
+#include <atomic>
 #include <cctype>
 #include <cstring>
 
@@ -430,10 +431,56 @@ Part::TopoShape DrawViewPart::centerScaleRotate(DrawViewPart* dvp, Part::TopoSha
     return centeredShape;
 }
 
+namespace
+{
+std::atomic<long> projectionsBegun {0};
+std::atomic<long> supersededRan {0};
+std::atomic<long> supersededDropped {0};
+
+//! A making's work, on a pool thread. A later making of the view
+//! superseded it (abortMakeGeometry: the cancel flag set, the watcher
+//! dropped) while it waited in the pool: nothing it made would be drawn,
+//! so it is not begun. One already running still runs to its end -- the
+//! hidden line projection has no point to stop at -- and is counted
+//! (docs/TechDrawStoredGeometry.md sec 11)
+bool supersededBeforeItBegan(const Base::SequencerLauncher& progress)
+{
+    if (!progress.wasCanceled()) {
+        return false;
+    }
+    ++supersededDropped;
+    return true;
+}
+
+void noteEnd(const Base::SequencerLauncher& progress)
+{
+    if (progress.wasCanceled()) {
+        ++supersededRan;
+    }
+}
+}  // namespace
+
+DrawViewPart::MakingCounts DrawViewPart::makingCounts()
+{
+    MakingCounts counts;
+    counts.projections = projectionsBegun;
+    counts.supersededRan = supersededRan;
+    counts.supersededDropped = supersededDropped;
+    return counts;
+}
+
+void DrawViewPart::resetMakingCounts()
+{
+    projectionsBegun = 0;
+    supersededRan = 0;
+    supersededDropped = 0;
+}
+
 //! create a geometry object and trigger the HLR process in another thread
 void DrawViewPart::buildGeometryObject(const Part::TopoShape& shape, const gp_Ax2& viewAxis)
 {
     abortMakeGeometry();
+    ++projectionsBegun;
 
     TechDraw::GeometryObjectPtr go(
         std::make_shared<TechDraw::GeometryObject>(getNameInDocument(), this));
@@ -494,9 +541,13 @@ void DrawViewPart::buildGeometryObject(const Part::TopoShape& shape, const gp_Ax
                     progress->setCanceled(true);
                     return;
                 }
+                if (supersededBeforeItBegan(*progress)) {
+                    return;
+                }
                 try {
                     progress->start(100);
                     go->projectShape(shape, viewAxis);
+                    noteEnd(*progress);
                     return;
                 } catch (Base::Exception &e) {
                     e.ReportException();
@@ -589,8 +640,12 @@ void DrawViewPart::onHlrFinished(GeometryObjectPtr geometryObject)
                     params.progress->setCanceled(true);
                     return;
                 }
+                if (supersededBeforeItBegan(*params.progress)) {
+                    return;
+                }
                 try {
                     extractFaces(params);
+                    noteEnd(*params.progress);
                     return;
                 } catch (Base::Exception &e) {
                     e.ReportException();

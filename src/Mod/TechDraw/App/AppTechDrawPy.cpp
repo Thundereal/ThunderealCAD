@@ -126,6 +126,12 @@ class Module : public Py::ExtensionModule<Module>
 public:
     Module() : Py::ExtensionModule<Module>("TechDraw")
     {
+        add_varargs_method("_makingCounts", &Module::makingCounts,
+            "dict = _makingCounts(reset=False) -- for the tests: the projections this process began, "
+            "and the makings a later one superseded that still ran (supersededRan) or were dropped "
+            "in the thread pool before they began (supersededDropped). reset=True zeroes them "
+            "after reading (docs/TechDrawStoredGeometry.md sec 11)."
+        );
         add_varargs_method("edgeWalker", &Module::edgeWalker,
             "[wires] = edgeWalker(edgePile, inclBiggest) -- Planar graph traversal finds wires in edge pile."
         );
@@ -292,6 +298,23 @@ private:
                 result.append(Py::asObject(wire));
             }
         }
+        return result;
+    }
+
+    Py::Object makingCounts(const Py::Tuple& args)
+    {
+        PyObject* reset = Py_False;
+        if (!PyArg_ParseTuple(args.ptr(), "|O!", &PyBool_Type, &reset)) {
+            throw Py::Exception();
+        }
+        const DrawViewPart::MakingCounts counts = DrawViewPart::makingCounts();
+        if (PyObject_IsTrue(reset)) {
+            DrawViewPart::resetMakingCounts();
+        }
+        Py::Dict result;
+        result.setItem("projections", Py::Long(counts.projections));
+        result.setItem("supersededRan", Py::Long(counts.supersededRan));
+        result.setItem("supersededDropped", Py::Long(counts.supersededDropped));
         return result;
     }
 

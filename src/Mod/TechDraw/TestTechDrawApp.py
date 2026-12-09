@@ -51,4 +51,5 @@ from TDTest.DimensionReferenceTest import DimensionReferenceTest  # noqa: F401
 from TDTest.DrawPageRemoveTest import DrawPageRemoveTest  # noqa: F401
 from TDTest.DrawViewUndoTest import DrawViewUndoTest  # noqa: F401
 from TDTest.DrawViewUndoTest import DrawViewUndoLogOffTest  # noqa: F401
+from TDTest.MakingWasteTest import MakingWasteTest  # noqa: F401
 

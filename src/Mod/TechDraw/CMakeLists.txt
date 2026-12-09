@@ -209,6 +209,7 @@ SET(TDTest_SRCS
     TDTest/DrawViewBalloonTest.py
     TDTest/DrawViewDetailTest.py
     TDTest/DrawStoredGeometryTest.py
+    TDTest/MakingWasteTest.py
     TDTest/DrawPageRemoveTest.py
     TDTest/DrawViewUndoTest.py
     TDTest/RestoredEnumerationTest.py

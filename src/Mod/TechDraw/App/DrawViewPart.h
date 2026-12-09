@@ -421,6 +421,20 @@ public:
     //! nothing since: what a format kept by number alone is put on at its
     //! first drawing cannot be checked (CosmeticExtension::syncGeomFormatNames)
     bool drewNothingSinceOpen() const { return m_emptyAtOpen && !m_drewSinceOpen; }
+    //! What this process's makings came to, for the tests
+    //! (TechDraw._makingCounts(), docs/TechDrawStoredGeometry.md sec 11):
+    //! the projections begun; the makings a later one superseded that still
+    //! ran to their end; and those superseded while they waited in the
+    //! thread pool, dropped there
+    struct MakingCounts
+    {
+        long projections = 0;
+        long supersededRan = 0;
+        long supersededDropped = 0;
+    };
+    static MakingCounts makingCounts();
+    static void resetMakingCounts();
+
     //! a making's end, with edges drawn or none
     void noteDrawing(bool drew)
     {

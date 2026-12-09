@@ -8,6 +8,7 @@
 
 #include <CXX/Extensions.hxx>
 #include <Base/Exception.h>
+#include <Base/Interpreter.h>
 #include <Base/PyObjectBase.h>
 
 // A C++ exception must not unwind through CPython (docs/PythonBindings.md).
@@ -26,6 +27,30 @@ void throwKind(const std::string& kind)
 {
     if (kind == "base") {
         THROWM(Base::ValueError, "base")
+    }
+    if (kind == "basetype") {
+        THROWM(Base::TypeError, "basetype")
+    }
+    if (kind == "basefile") {
+        THROWM(Base::FileException, "basefile", "no-such-file")
+    }
+    if (kind == "baseruntime") {
+        THROWM(Base::RuntimeError, "baseruntime")
+    }
+    if (kind == "reported") {
+        // an exception already reported where it was caught, thrown on
+        Base::ValueError e("reported");
+        e.setDebugInformation(__FILE__, __LINE__, "throwKind");
+        e.setReported(true);
+        throw e;
+    }
+    if (kind == "pyerror") {
+        // a Python error come into C++ as Base::PyException, thrown on
+        PyObject* globals = PyModule_GetDict(PyImport_AddModule("__main__"));
+        PyObject* result =
+            PyRun_String("raise KeyError('pyerror')", Py_file_input, globals, globals);
+        Py_XDECREF(result);
+        throw Base::PyException();
     }
     if (kind == "std") {
         throw std::runtime_error("std");
@@ -234,31 +259,110 @@ protected:
 
 // ---------------------------------------------------------------------
 // The PyCXX dispatchers: each family converts, the except and the line after
-// it reached. A Base::Exception takes _PY_CATCH's form: its own Python type,
-// carrying getPyObject() (a dict)
+// it reached. A Base::Exception takes a generated binding's form: its own
+// Python type, carrying what() (a string)
 
 TEST_F(PyCxxExceptionsTest, anOldStyleMethodRaisesInPython)
 {
-    EXPECT_EQ(run("old.throwKind('base')"), "ValueError:dict|after");
+    EXPECT_EQ(run("old.throwKind('base')"), "ValueError:str|after");
     EXPECT_EQ(run("old.throwKind('std')"), "FreeCADError:str|after");
     EXPECT_EQ(run("old.throwKind('unknown')"), "FreeCADError:str|after");
 }
 
 TEST_F(PyCxxExceptionsTest, aNewStyleMethodRaisesInPython)
 {
-    EXPECT_EQ(run("new.throwKind('base')"), "ValueError:dict|after");
+    EXPECT_EQ(run("new.throwKind('base')"), "ValueError:str|after");
     EXPECT_EQ(run("new.throwKind('std')"), "FreeCADError:str|after");
 }
 
 TEST_F(PyCxxExceptionsTest, aModuleFunctionRaisesInPython)
 {
-    EXPECT_EQ(run("module.throwKind('base')"), "ValueError:dict|after");
+    EXPECT_EQ(run("module.throwKind('base')"), "ValueError:str|after");
     EXPECT_EQ(run("module.throwKind('badalloc')"), "FreeCADError:str|after");
 }
 
 TEST_F(PyCxxExceptionsTest, aSlotRaisesInPython)
 {
-    EXPECT_EQ(run("old.boom"), "ValueError:dict|after");
+    EXPECT_EQ(run("old.boom"), "ValueError:str|after");
+}
+
+// What str(e) and type(e) show for a Base::Exception from a PyCXX method or
+// slot: what a generated binding gives for the same exception -- the
+// message, not the repr of _PY_CATCH's dict -- and the same Python type
+TEST_F(PyCxxExceptionsTest, aBaseExceptionFromPyCxxShowsItsMessage)
+{
+    const char* code = "def shown(call, kind):\n"
+                       "    try:\n"
+                       "        call(kind)\n"
+                       "    except BaseException as e:\n"
+                       "        return type(e).__name__ + ':' + str(e)\n"
+                       "    return 'returned'\n"
+                       "def boom():\n"
+                       "    try:\n"
+                       "        old.boom\n"
+                       "    except BaseException as e:\n"
+                       "        return type(e).__name__ + ':' + str(e)\n"
+                       "    return 'returned'\n";
+    PyObject* globals = PyModule_GetDict(PyImport_AddModule("__main__"));
+    PyObject* result = PyRun_String(code, Py_file_input, globals, globals);
+    ASSERT_NE(result, nullptr);
+    Py_DECREF(result);
+    auto shown = [globals](const char* call, const char* kind) {
+        std::string expr = std::string("shown(") + call + ", '" + kind + "')";
+        PyObject* value = PyRun_String(expr.c_str(), Py_eval_input, globals, globals);
+        if (!value) {
+            PyErr_Print();
+            return std::string("python error");
+        }
+        std::string text = Py::String(value).as_std_string();
+        Py_DECREF(value);
+        return text;
+    };
+    // the type mapping, as before: four kinds
+    EXPECT_EQ(shown("old.throwKind", "base"), "ValueError:base");
+    EXPECT_EQ(shown("new.throwKind", "basetype"), "TypeError:basetype");
+    EXPECT_EQ(shown("module.throwKind", "basefile").rfind("OSError:", 0), 0U)
+        << shown("module.throwKind", "basefile");
+    EXPECT_EQ(shown("old.throwKind", "baseruntime"), "RuntimeError:baseruntime");
+    // a slot
+    PyObject* value = PyRun_String("boom()", Py_eval_input, globals, globals);
+    ASSERT_NE(value, nullptr);
+    EXPECT_EQ(Py::String(value).as_std_string(), "ValueError:boom");
+    Py_DECREF(value);
+    // every family shows what the generated binding shows, kind by kind
+    for (const char* kind : {"base", "basetype", "basefile", "baseruntime", "pyerror"}) {
+        const std::string generated = shown("generated.throwKind", kind);
+        EXPECT_EQ(generated.find('{'), std::string::npos) << generated;
+        for (const char* call : {"old.throwKind", "new.throwKind", "module.throwKind"}) {
+            EXPECT_EQ(shown(call, kind), generated) << call << "('" << kind << "')";
+        }
+    }
+    // a Python error carried through C++ keeps its own type
+    EXPECT_EQ(shown("old.throwKind", "pyerror").rfind("KeyError:", 0), 0U)
+        << shown("old.throwKind", "pyerror");
+}
+
+// What comes back into C++ when Python does not catch it: a Base::PyException
+// rebuilt from the Python error. From _PY_CATCH's dict it takes the throw site
+// and the reported flag (Exception::setPyObject); from a string, as from a
+// generated binding, neither -- so a caller reporting it reports it again
+TEST_F(PyCxxExceptionsTest, whatComesBackIntoCxx)
+{
+    PyObject* globals = PyModule_GetDict(PyImport_AddModule("__main__"));
+    auto comesBack = [globals](const std::string& call) {
+        PyObject* result = PyRun_String(call.c_str(), Py_file_input, globals, globals);
+        if (result) {
+            Py_DECREF(result);
+            return std::string("returned");
+        }
+        Base::PyException e;
+        return std::string(e.getReported() ? "reported" : "unreported")
+            + (e.getLine() > 0 ? ",site" : ",nosite");
+    };
+    EXPECT_EQ(comesBack("macroThrowKind('reported')"), "reported,site");
+    EXPECT_EQ(comesBack("generated.throwKind('reported')"), "unreported,nosite");
+    EXPECT_EQ(comesBack("old.throwKind('reported')"), "unreported,nosite");
+    EXPECT_EQ(comesBack("module.throwKind('reported')"), "unreported,nosite");
 }
 
 TEST_F(PyCxxExceptionsTest, aPyCxxExceptionIsPassedOnAsBefore)

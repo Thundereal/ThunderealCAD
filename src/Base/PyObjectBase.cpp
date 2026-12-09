@@ -814,7 +814,9 @@ bool isKnownCxxException()
  * also catches structured exceptions (Windows, /EHa: FC_CATCH_ALL_SEES_SEH,
  * cMake/FreeCAD_Helpers/SetGlobalCompilerAndLinkerSettings.cmake), an
  * exception of no known type is rethrown too. Everything else becomes a
- * Python error: the converters first, then setPyExceptionFromCurrent().
+ * Python error: the converters first, then a Base::Exception as a generated
+ * binding raises it (e.setPyException(), the message as a string), then
+ * setPyExceptionFromCurrent().
  */
 void pyCxxUnknownException()
 {
@@ -839,6 +841,18 @@ void pyCxxUnknownException()
         throw;
     }
 #endif
+    // A Base::Exception as a generated binding gives it: its own Python type
+    // with what() as a string. _PY_CATCH's dict, carrying the throw site and
+    // the reported flag, shows as its repr in str(e).
+    try {
+        throw;
+    }
+    catch (const Base::Exception& e) {
+        e.setPyException();
+        return;
+    }
+    catch (...) {  // NOLINT(bugprone-empty-catch): handled below
+    }
     Base::setPyExceptionFromCurrent();
 }
 

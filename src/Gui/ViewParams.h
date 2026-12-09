@@ -34,7 +34,7 @@ import ViewParams
 ViewParams.declare_begin()
 ]]]*/
 
-// Auto generated code (Gui/ViewParams.py:1091)
+// Auto generated code (Gui/ViewParams.py:1095)
 #include <QString>
 
 // Auto generated code (Tools/params_utils.py:82)
@@ -2331,6 +2331,20 @@ public:
 
     // Auto generated code (Tools/params_utils.py:139)
     //@{
+    /// Accessor for parameter EscapeEndsEditNoticeShown
+    ///
+    /// How many times the notice that Escape no longer ends an edit has
+    /// shown (Gui::EscapeEndsEditNotice). It shows while this is below 3;
+    /// its 'Do not show again' sets it to 3.
+    static const long & getEscapeEndsEditNoticeShown();
+    static const long & defaultEscapeEndsEditNoticeShown();
+    static void removeEscapeEndsEditNoticeShown();
+    static void setEscapeEndsEditNoticeShown(const long &v);
+    static const char *docEscapeEndsEditNoticeShown();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:139)
+    //@{
     /// Accessor for parameter EnableMenuBarCheckBox
     ///
     /// Show the entries of the toolbar and dock window menus of the menu
@@ -3476,7 +3490,7 @@ public:
     static const char *docHeadlightRotationW();
     //@}
 
-    // Auto generated code (Gui/ViewParams.py:1097)
+    // Auto generated code (Gui/ViewParams.py:1101)
     static const std::vector<QString> AnimationCurveTypes;
 
     static void onViewParamChanged(const char *sReason);
@@ -3507,7 +3521,7 @@ ViewParams.declare_end()
 }; // class ViewParams
 } // namespace Gui
 
-// Auto generated code (Gui/ViewParams.py:1110)
+// Auto generated code (Gui/ViewParams.py:1114)
 namespace Gui {
 /// Obtain all display style names, terminated by nullptr entry.
 GuiExport const char **drawStyleNames();

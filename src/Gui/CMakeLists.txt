@@ -1338,6 +1338,7 @@ SET(Widget_CPP_SRCS
     FontScaledSVG.cpp
     InputHintPy.cpp
     InputHintWidget.cpp
+    EscapeEndsEditNotice.cpp
     MainWindow.cpp
     MainWindowPy.cpp
     NotificationBox.cpp
@@ -1365,6 +1366,7 @@ SET(Widget_HPP_SRCS
     InputHint.h
     InputHintPy.h
     InputHintWidget.h
+    EscapeEndsEditNotice.h
     MainWindow.h
     MainWindowPy.h
     NotificationBox.h

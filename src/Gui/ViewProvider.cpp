@@ -57,6 +57,7 @@
 #include "Document.h"
 #include "SoFCDB.h"
 #include "View3DInventor.h"
+#include "EscapeEndsEditNotice.h"
 #include "View3DInventorViewer.h"
 #include "ViewParams.h"
 #include "RenderParams.h"
@@ -307,6 +308,14 @@ void ViewProvider::eventCallback(void * ud, SoEventCallback * node)
                                 doc->resetEdit();
                             });
                             func->singleShot(0);
+                        }
+                        else {
+                            // Nothing in the edit took the key and it ends
+                            // nothing: say what does, to a user who expects
+                            // the old Escape (a served view has no desktop
+                            // viewer, and gets none)
+                            EscapeEndsEditNotice::offer(
+                                View3DInventorViewer::fromEventCallback(node));
                         }
                     }
                 }

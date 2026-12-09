@@ -56,6 +56,7 @@
 #include <Gui/Widgets.h>
 
 #include <Base/Console.h>
+#include <Gui/EscapeEndsEditNotice.h>
 #include "TaskView.h"
 #include "TaskDialog.h"
 #include "TaskEditControl.h"
@@ -673,6 +674,11 @@ void TaskView::pageKeyPress(TaskPage *page, QKeyEvent* ke)
                 });
                 func->singleShot(0);
             }
+        }
+        else if (ke->key() == Qt::Key_Escape && ActiveDialog->isEscapeButtonEnabled()) {
+            // An edit's dialog, which Escape no longer ends (above): say
+            // what does, in the edit's view
+            EscapeEndsEditNotice::offerInActiveView(ActiveDialog->getDocumentName().c_str());
         }
     }
 }

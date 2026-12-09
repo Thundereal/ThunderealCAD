@@ -54,6 +54,23 @@ target_include_directories(PyObjectTracking_tests_run PRIVATE
 target_link_libraries(PyObjectTracking_tests_run gtest_main FreeCADBase ${Python3_LIBRARIES})
 add_test(NAME PyObjectTracking_tests_run COMMAND PyObjectTracking_tests_run)
 
+# A C++ exception thrown from each kind of PyCXX dispatcher reaches Python as
+# a Python exception, and the mapping of a generated binding (a test-only one,
+# ThrowTestPy.xml) and of _PY_CATCH does not move (docs/PythonBindings.md).
+generate_from_xml(ThrowTestPy)
+add_executable(PyCxxExceptions_tests_run
+    ${CMAKE_CURRENT_SOURCE_DIR}/PyCxxExceptions.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/ThrowTestPy.h)
+target_include_directories(PyCxxExceptions_tests_run PRIVATE
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_BINARY_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_BINARY_DIR}
+    ${Python3_INCLUDE_DIRS}
+    ${XercesC_INCLUDE_DIRS})
+target_link_libraries(PyCxxExceptions_tests_run gtest_main FreeCADBase ${Python3_LIBRARIES})
+add_test(NAME PyCxxExceptions_tests_run COMMAND PyCxxExceptions_tests_run)
+
 # OutputStream and InputStream are one contract in two halves, and the
 # halves are written far enough apart to have drifted. Header-only over
 # FreeCADBase, so an executable of its own.

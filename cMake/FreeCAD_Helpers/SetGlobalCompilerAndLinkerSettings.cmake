@@ -87,6 +87,11 @@ macro(SetGlobalCompilerAndLinkerSettings)
                 string(REPLACE "/EHsc" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
                 string(REPLACE "/EHs" "" CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
                 set (CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /EHa")
+                # catch (...) now also catches structured exceptions (access
+                # violations and the like) in the Release configuration: the
+                # PyCXX exception hook in Base rethrows what it cannot name
+                # there (src/Base/PyObjectBase.cpp, docs/PythonBindings.md)
+                add_compile_definitions($<$<CONFIG:Release>:FC_CATCH_ALL_SEES_SEH>)
             endif()
         endif(FREECAD_RELEASE_SEH)
         if(CCACHE_PROGRAM)

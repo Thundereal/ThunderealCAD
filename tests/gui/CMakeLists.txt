@@ -4246,3 +4246,11 @@ fc_add_gui_test(GuiShapeStringTableAfterGuiOpen_tests_run
 # (docs/PythonBindings.md).
 fc_add_gui_test(GuiParamSlotRaisesInPython_tests_run
                 param-slot-raises-in-python.py --timeout 300)
+
+# A C++ exception from a PyCXX method that catches nothing (Fem's
+# setMaxArea, SMESH's SALOME_Exception) inside a Qt slot ends as a Python
+# exception in the slot -- its except and the line after it run -- and one
+# the slot does not catch is a traceback, the program running on; before,
+# it went through the interpreter (the PyCXX hook, docs/PythonBindings.md).
+fc_add_gui_test(GuiPyCxxSlotRaisesInPython_tests_run
+                pycxx-slot-raises-in-python.py --timeout 300)

@@ -57,6 +57,23 @@ void printRefCount( PyObject *obj )
 namespace Py
 {
 
+// FreeCAD: see Extensions.hxx. Zero-initialised: no handler until one is set.
+static UnknownExceptionHandler unknown_exception_handler = NULL;
+
+void setUnknownExceptionHandler( UnknownExceptionHandler handler )
+{
+    unknown_exception_handler = handler;
+}
+
+void handleUnknownException()
+{
+    if( unknown_exception_handler != NULL )
+        unknown_exception_handler();    // may rethrow
+    if( !PyErr_Occurred() )
+        PyErr_SetString( PyExc_SystemError, "unknown C++ exception" );
+}
+
+
 void Object::validate()
 {
     // release pointer if not the right type
@@ -909,6 +926,11 @@ extern "C" int print_handler( PyObject *self, FILE *fp, int flags )
     {
         return -1;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return -1;    // indicate error
+    }
 }
 #endif
 
@@ -921,6 +943,11 @@ extern "C" PyObject *getattr_handler( PyObject *self, char *name )
     }
     catch( BaseException & )
     {
+        return NULL;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return NULL;    // indicate error
     }
 }
@@ -936,6 +963,11 @@ extern "C" int setattr_handler( PyObject *self, char *name, PyObject *value )
     {
         return -1;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return -1;    // indicate error
+    }
 }
 
 extern "C" PyObject *getattro_handler( PyObject *self, PyObject *name )
@@ -947,6 +979,11 @@ extern "C" PyObject *getattro_handler( PyObject *self, PyObject *name )
     }
     catch( BaseException & )
     {
+        return NULL;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return NULL;    // indicate error
     }
 }
@@ -962,6 +999,11 @@ extern "C" int setattro_handler( PyObject *self, PyObject *name, PyObject *value
     {
         return -1;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return -1;    // indicate error
+    }
 }
 
 extern "C" PyObject *rich_compare_handler( PyObject *self, PyObject *other, int op )
@@ -973,6 +1015,11 @@ extern "C" PyObject *rich_compare_handler( PyObject *self, PyObject *other, int 
     }
     catch( BaseException & )
     {
+        return NULL;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return NULL;    // indicate error
     }
 }
@@ -988,6 +1035,11 @@ extern "C" PyObject *repr_handler( PyObject *self )
     {
         return NULL;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return NULL;    // indicate error
+    }
 }
 
 extern "C" PyObject *str_handler( PyObject *self )
@@ -1001,6 +1053,11 @@ extern "C" PyObject *str_handler( PyObject *self )
     {
         return NULL;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return NULL;    // indicate error
+    }
 }
 
 extern "C" Py_hash_t hash_handler( PyObject *self )
@@ -1012,6 +1069,11 @@ extern "C" Py_hash_t hash_handler( PyObject *self )
     }
     catch( BaseException & )
     {
+        return -1;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return -1;    // indicate error
     }
 }
@@ -1030,6 +1092,11 @@ extern "C" PyObject *call_handler( PyObject *self, PyObject *args, PyObject *kw 
     {
         return NULL;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return NULL;    // indicate error
+    }
 }
 
 extern "C" PyObject *iter_handler( PyObject *self )
@@ -1043,6 +1110,11 @@ extern "C" PyObject *iter_handler( PyObject *self )
     {
         return NULL;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return NULL;    // indicate error
+    }
 }
 
 extern "C" PyObject *iternext_handler( PyObject *self )
@@ -1054,6 +1126,11 @@ extern "C" PyObject *iternext_handler( PyObject *self )
     }
     catch( BaseException & )
     {
+        return NULL;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return NULL;    // indicate error
     }
 }
@@ -1071,6 +1148,11 @@ extern "C" Py_ssize_t sequence_length_handler( PyObject *self )
     {
         return -1;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return -1;    // indicate error
+    }
 }
 
 extern "C" PyObject *sequence_concat_handler( PyObject *self, PyObject *other )
@@ -1082,6 +1164,11 @@ extern "C" PyObject *sequence_concat_handler( PyObject *self, PyObject *other )
     }
     catch( BaseException & )
     {
+        return NULL;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return NULL;    // indicate error
     }
 }
@@ -1097,6 +1184,11 @@ extern "C" PyObject *sequence_repeat_handler( PyObject *self, Py_ssize_t count )
     {
         return NULL;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return NULL;    // indicate error
+    }
 }
 
 extern "C" PyObject *sequence_item_handler( PyObject *self, Py_ssize_t index )
@@ -1108,6 +1200,11 @@ extern "C" PyObject *sequence_item_handler( PyObject *self, Py_ssize_t index )
     }
     catch( BaseException & )
     {
+        return NULL;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return NULL;    // indicate error
     }
 }
@@ -1123,6 +1220,11 @@ extern "C" int sequence_ass_item_handler( PyObject *self, Py_ssize_t index, PyOb
     {
         return -1;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return -1;    // indicate error
+    }
 }
 
 extern "C" PyObject *sequence_inplace_concat_handler( PyObject *self, PyObject *o2 )
@@ -1134,6 +1236,11 @@ extern "C" PyObject *sequence_inplace_concat_handler( PyObject *self, PyObject *
     }
     catch( BaseException & )
     {
+        return NULL;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return NULL;    // indicate error
     }
 }
@@ -1149,6 +1256,11 @@ extern "C" PyObject *sequence_inplace_repeat_handler( PyObject *self, Py_ssize_t
     {
         return NULL;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return NULL;    // indicate error
+    }
 }
 
 extern "C" int sequence_contains_handler( PyObject *self, PyObject *value )
@@ -1160,6 +1272,11 @@ extern "C" int sequence_contains_handler( PyObject *self, PyObject *value )
     }
     catch( BaseException & )
     {
+        return -1;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return -1;    // indicate error
     }
 }
@@ -1176,6 +1293,11 @@ extern "C" Py_ssize_t mapping_length_handler( PyObject *self )
     {
         return -1;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return -1;    // indicate error
+    }
 }
 
 extern "C" PyObject *mapping_subscript_handler( PyObject *self, PyObject *key )
@@ -1189,6 +1311,11 @@ extern "C" PyObject *mapping_subscript_handler( PyObject *self, PyObject *key )
     {
         return NULL;    // indicate error
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return NULL;    // indicate error
+    }
 }
 
 extern "C" int mapping_ass_subscript_handler( PyObject *self, PyObject *key, PyObject *value )
@@ -1200,6 +1327,11 @@ extern "C" int mapping_ass_subscript_handler( PyObject *self, PyObject *key, PyO
     }
     catch( BaseException & )
     {
+        return -1;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return -1;    // indicate error
     }
 }
@@ -1217,6 +1349,11 @@ extern "C" PyObject *number_ ## slot ## _handler( PyObject *self ) \
     { \
         return NULL; /* indicates error */ \
     } \
+    catch( ... ) \
+    { \
+        Py::handleUnknownException(); \
+        return NULL; /* indicates error */ \
+    } \
 }
 
 #define NUMBER_BINARY( slot ) \
@@ -1231,6 +1368,11 @@ extern "C" PyObject *number_ ## slot ## _handler( PyObject *self, PyObject *othe
     { \
         return NULL; /* indicates error */ \
     } \
+    catch( ... ) \
+    { \
+        Py::handleUnknownException(); \
+        return NULL; /* indicates error */ \
+    } \
 }
 #define NUMBER_TERNARY( slot ) \
 extern "C" PyObject *number_ ## slot ## _handler( PyObject *self, PyObject *other1, PyObject *other2 ) \
@@ -1242,6 +1384,11 @@ extern "C" PyObject *number_ ## slot ## _handler( PyObject *self, PyObject *othe
     } \
     catch( BaseException & ) \
     { \
+        return NULL; /* indicates error */ \
+    } \
+    catch( ... ) \
+    { \
+        Py::handleUnknownException(); \
         return NULL; /* indicates error */ \
     } \
 }
@@ -1300,6 +1447,11 @@ extern "C" int buffer_get_handler( PyObject *self, Py_buffer *buf, int flags )
     }
     catch( BaseException & )
     {
+        return -1;    // indicate error
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return -1;    // indicate error
     }
 }
@@ -1646,6 +1798,11 @@ extern "C" PyObject *method_noargs_call_handler( PyObject *_self_and_name_tuple,
     {
         return 0;
     }
+    catch( ... )
+    {
+        Py::handleUnknownException();
+        return 0;
+    }
 }
 
 extern "C" PyObject *method_varargs_call_handler( PyObject *_self_and_name_tuple, PyObject *_args )
@@ -1674,6 +1831,11 @@ extern "C" PyObject *method_varargs_call_handler( PyObject *_self_and_name_tuple
     }
     catch( BaseException & )
     {
+        return 0;
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return 0;
     }
 }
@@ -1728,6 +1890,11 @@ extern "C" PyObject *method_keyword_call_handler( PyObject *_self_and_name_tuple
     }
     catch( BaseException & )
     {
+        return 0;
+    }
+    catch( ... )
+    {
+        Py::handleUnknownException();
         return 0;
     }
 }

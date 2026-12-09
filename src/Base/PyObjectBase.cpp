@@ -25,9 +25,11 @@
 
 #ifndef _PreComp_
 #include <sstream>
+#include <vector>
 #endif
 
 #include "PyObjectBase.h"
+#include <CXX/Extensions.hxx>
 #include "Console.h"
 #include "Interpreter.h"
 
@@ -745,3 +747,114 @@ void PyObjectBase::clearAttributes()
     }
 }
 // clang-format on
+
+// ---------------------------------------------------------------------------
+// C++ exceptions at the Python boundary (docs/PythonBindings.md)
+
+void Base::setPyExceptionFromCurrent()
+{
+    try {
+        throw;
+    }
+    catch (Base::Exception& e) {
+        auto pye = e.getPyExceptionType();
+        if (!pye) {
+            pye = Base::PyExc_FC_GeneralError;
+        }
+        PyErr_SetObject(pye, e.getPyObject());
+    }
+    catch (const std::exception& e) {
+        PyErr_SetString(Base::PyExc_FC_GeneralError, e.what());
+    }
+    catch (const Py::Exception&) {
+        // the Python error is already set
+    }
+#ifndef DONT_CATCH_CXX_EXCEPTIONS
+    catch (...) {
+        PyErr_SetString(Base::PyExc_FC_GeneralError, "Unknown C++ exception");
+    }
+#endif
+}
+
+namespace
+{
+
+std::vector<Base::PyExceptionConverter>& pyExceptionConverters()
+{
+    static std::vector<Base::PyExceptionConverter> converters;
+    return converters;
+}
+
+#ifdef FC_CATCH_ALL_SEES_SEH
+/// Whether the exception being handled is one setPyExceptionFromCurrent() names
+bool isKnownCxxException()
+{
+    try {
+        throw;
+    }
+    catch (const Base::Exception&) {
+        return true;
+    }
+    catch (const std::exception&) {
+        return true;
+    }
+    catch (const Py::BaseException&) {
+        return true;
+    }
+    catch (...) {
+        return false;
+    }
+}
+#endif
+
+/** PyCXX's unknown-exception hook: what a PyCXX dispatcher caught that is not
+ * a Py::BaseException. A crash is not swallowed: Base::AccessViolation (the
+ * segmentation fault handler throws one) and Base::AbnormalProgramTermination
+ * are rethrown, to reach GUIApplication::notify as before. Where catch (...)
+ * also catches structured exceptions (Windows, /EHa: FC_CATCH_ALL_SEES_SEH,
+ * cMake/FreeCAD_Helpers/SetGlobalCompilerAndLinkerSettings.cmake), an
+ * exception of no known type is rethrown too. Everything else becomes a
+ * Python error: the converters first, then setPyExceptionFromCurrent().
+ */
+void pyCxxUnknownException()
+{
+    try {
+        throw;
+    }
+    catch (const Base::AccessViolation&) {
+        throw;
+    }
+    catch (const Base::AbnormalProgramTermination&) {
+        throw;
+    }
+    catch (...) {  // NOLINT(bugprone-empty-catch): looked at, handled below
+    }
+    for (auto converter : pyExceptionConverters()) {
+        if (converter()) {
+            return;
+        }
+    }
+#ifdef FC_CATCH_ALL_SEES_SEH
+    if (!isKnownCxxException()) {
+        throw;
+    }
+#endif
+    Base::setPyExceptionFromCurrent();
+}
+
+/// In place as soon as libFreeCADBase is loaded, whoever loads it
+struct InstallPyCxxHook
+{
+    InstallPyCxxHook()
+    {
+        Py::setUnknownExceptionHandler(&pyCxxUnknownException);
+    }
+};
+const InstallPyCxxHook installPyCxxHook;
+
+}  // namespace
+
+void Base::addPyExceptionConverter(PyExceptionConverter converter)
+{
+    pyExceptionConverters().push_back(converter);
+}

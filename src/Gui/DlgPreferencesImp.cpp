@@ -49,6 +49,7 @@
 
 #include <functional>
 #include <map>
+#include <optional>
 
 #include <App/Application.h>
 #include <App/ParamRegistry.h>
@@ -122,6 +123,12 @@ DlgPreferencesImp::DlgPreferencesImp(QWidget* parent, Qt::WindowFlags fl)
     : QDialog(parent, fl), ui(new Ui_DlgPreferences),
       invalidParameter(false)
 {
+    // No page stores what it shows while it is made and loaded: see
+    // PrefAutoSaveSuspender. Held until the first turn of the event loop,
+    // for whatever a page leaves queued.
+    starting = std::make_unique<PrefAutoSaveSuspender>();
+    QTimer::singleShot(0, this, [this]() { starting.reset(); });
+
     ui->setupUi(this);
 
     widgetStates.reset(new Gui::PrefWidgetStates(this));
@@ -337,6 +344,8 @@ PreferencePage* DlgPreferencesImp::createPreferencePage(const std::string& pageN
 void DlgPreferencesImp::createPageInGroup(PreferencesPageItem *groupItem, const std::string &pageName)
 {
     try {
+        // a page added while the dialog is open stores nothing it shows
+        PrefAutoSaveSuspender loading;
         PreferencePage* page = createPreferencePage(pageName, groupItem->data(GroupNameRole).toString().toStdString());
 
         if (!page) {
@@ -1100,6 +1109,7 @@ void DlgPreferencesImp::changeEvent(QEvent *e)
 
 void DlgPreferencesImp::reload()
 {
+    std::optional<PrefAutoSaveSuspender> loading(std::in_place);
     for (int i = 0; i < ui->groupWidgetStack->count(); i++) {
         auto pageStackWidget = static_cast<QStackedWidget*>(ui->groupWidgetStack->widget(i));
 
@@ -1111,6 +1121,7 @@ void DlgPreferencesImp::reload()
             }
         }
     }
+    loading.reset();
 
     applyChanges();
 }
@@ -1133,6 +1144,7 @@ void DlgPreferencesImp::restorePageDefaults(PreferencesPageItem* item)
         std::string pageName = page->property(PageNameProperty).toString().toStdString();
         std::string groupName = page->property(GroupNameProperty).toString().toStdString();
 
+        PrefAutoSaveSuspender loading;
         auto newPage = createPreferencePage(pageName, groupName);
 
         newPage->loadSettings();

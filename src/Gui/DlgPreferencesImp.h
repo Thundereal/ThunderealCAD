@@ -42,6 +42,7 @@ class QTabWidget;
 
 namespace Gui {
 
+class PrefAutoSaveSuspender;
 class PrefWidgetStates;
 
 namespace Dialog {
@@ -217,6 +218,8 @@ private:
     bool paramTouched = false;
     /// While Apply or OK has the pages store their settings
     bool applying = false;
+    /// Held from the start until the dialog's first turn of the event loop
+    std::unique_ptr<PrefAutoSaveSuspender> starting;
     /// Each entry written while applying, as its group path and name
     std::set<std::string> writtenByApply;
 

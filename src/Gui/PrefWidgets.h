@@ -133,6 +133,9 @@ public:
 
   virtual void setAutoSave(bool enable) = 0;
 
+  /// Whether a PrefAutoSaveSuspender is alive: see there
+  static bool autoSaveSuspended();
+
   /** Whether the entry \a name of the type \a type in \a grp holds this
    * widget's page default (see storedDefault()). False where the widget does
    * not know its default: it was never restored, or it cannot tell.
@@ -170,12 +173,12 @@ public:
           QObject::connect(m_Timer.get(), &QTimer::timeout, [this](){onSave();});
       }
       m_Conn = QObject::connect(o, signal, [this, delay](){
-        if (!m_Busy && m_Restored)
+        if (!m_Busy && m_Restored && !autoSaveSuspended())
             m_Timer->start(delay);
       });
     } else {
       m_Conn = QObject::connect(o, signal, [this](){
-        if (!m_Busy && m_Restored)
+        if (!m_Busy && m_Restored && !autoSaveSuspended())
             onSave();
       });
     }
@@ -236,6 +239,21 @@ protected:
 
 
 /// Convenient class for accessing and tracking common parameter settings of PrefWidgets
+/** While one is alive, no preference widget stores a change of its value as
+ * it is made (auto-save): what a page sets while it loads -- the default it
+ * shows, a list filled and the stored item selected -- is what the page
+ * shows, not a choice the user made, and storing it put defaults into the
+ * user's parameters each time the preferences were opened. OK and Apply
+ * store as before.
+ */
+class GuiExport PrefAutoSaveSuspender {
+public:
+  PrefAutoSaveSuspender();
+  ~PrefAutoSaveSuspender();
+  PrefAutoSaveSuspender(const PrefAutoSaveSuspender&) = delete;
+  PrefAutoSaveSuspender& operator=(const PrefAutoSaveSuspender&) = delete;
+};
+
 class GuiExport PrefParam: public ParameterGrp::ObserverType {
 public:
   PrefParam();

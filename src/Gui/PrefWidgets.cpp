@@ -1188,6 +1188,46 @@ void PrefCheckBox::savePreferences()
 
 // --------------------------------------------------------------------
 
+PrefCheckableGroupBox::PrefCheckableGroupBox ( QWidget * parent )
+  : QGroupBox(parent), PrefWidget()
+{
+    setAutoSave(PrefParam::AutoSave());
+}
+
+PrefCheckableGroupBox::~PrefCheckableGroupBox() = default;
+
+void PrefCheckableGroupBox::setAutoSave(bool enable)
+{
+    autoSave(enable, this, &PrefCheckableGroupBox::toggled);
+}
+
+void PrefCheckableGroupBox::restorePreferences()
+{
+  if (getWindowParameter().isNull())
+  {
+    failedToRestore(objectName());
+    return;
+  }
+
+  if (!m_Restored)
+    m_Default = isChecked();
+
+  setChecked(getWindowParameter()->GetBool( entryName(), m_Default.toBool()));
+}
+
+void PrefCheckableGroupBox::savePreferences()
+{
+  if (getWindowParameter().isNull())
+  {
+    failedToSave(objectName());
+    return;
+  }
+
+  getWindowParameter()->SetBool( entryName(), isChecked() );
+}
+
+// --------------------------------------------------------------------
+
 PrefRadioButton::PrefRadioButton ( QWidget * parent )
   : QRadioButton(parent), PrefWidget()
 {

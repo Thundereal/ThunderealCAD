@@ -28,6 +28,7 @@
 #include <memory>
 #include <QVector>
 #include <QCheckBox>
+#include <QGroupBox>
 #include <QComboBox>
 #include <QFontComboBox>
 #include <QFont>
@@ -487,6 +488,32 @@ protected:
   void restorePreferences() override;
   void savePreferences() override;
 
+};
+
+/**
+ * A checkable group box whose checked state is a boolean preference, as
+ * upstream's PrefCheckableGroupBox: what its title's check box says, the
+ * widgets inside it are enabled for. BIM's IFC export page puts
+ * IfcExportStdGroups on one, with IfcGroupsAsAssemblies inside it; without
+ * the class here the form loader made nothing of the box, nor of what was
+ * in it.
+ */
+class GuiExport PrefCheckableGroupBox : public QGroupBox, public PrefWidget
+{
+  Q_OBJECT
+
+  Q_PROPERTY( QByteArray prefEntry READ entryName     WRITE setEntryName     ) // clazy:exclude=qproperty-without-notify
+  Q_PROPERTY( QByteArray prefPath  READ paramGrpPath  WRITE setParamGrpPath  ) // clazy:exclude=qproperty-without-notify
+
+public:
+  explicit PrefCheckableGroupBox ( QWidget * parent = nullptr );
+  ~PrefCheckableGroupBox() override;
+  void setAutoSave(bool enable) override;
+
+protected:
+  // restore from/save to parameters
+  void restorePreferences() override;
+  void savePreferences() override;
 };
 
 /**

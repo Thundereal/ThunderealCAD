@@ -2946,6 +2946,14 @@ fc_add_gui_test(GuiPreferencesOkKeepsDefaults_tests_run
                 preferences-ok-keeps-defaults.py
                 --timeout 180)
 
+# BIM's IFC export page shows "Export FreeCAD groups" (a
+# Gui::PrefCheckableGroupBox) and the check box in it, as stored, and OK
+# stores what they are set to: the fork had no such widget, and the box and
+# its check box were not made at all.
+fc_add_gui_test(GuiBimIfcExportGroupsPreference_tests_run
+                bim-ifc-export-groups-preference.py
+                --timeout 180)
+
 # The report view follows its newest line unless told not to: "Go to end"
 # is on for a profile that never stored it, and still a choice.
 fc_add_gui_test(GuiReportGoToEnd_tests_run

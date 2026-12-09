@@ -91,6 +91,79 @@ class DrawStoredGeometryTest(unittest.TestCase):
         self.assertEqual(before, after)
         self.assertTrue(after[1] > 0, "a page that cannot update came back empty")
 
+    class _Recomputed:
+        """the objects recomputed while it watches"""
+
+        def __init__(self):
+            self.names = []
+
+        def slotRecomputedObject(self, obj):
+            self.names.append(obj.Name)
+
+    def openWatched(self):
+        """save, close and open again, the objects the open recomputed
+        recorded: a view recomputed is a view projected again"""
+        FreeCAD.ActiveDocument.saveAs(self.file)
+        FreeCAD.closeDocument(self.docName)
+        watch = self._Recomputed()
+        FreeCAD.addDocumentObserver(watch)
+        try:
+            doc = FreeCAD.openDocument(self.file)
+        finally:
+            FreeCAD.removeDocumentObserver(watch)
+        self.wait(1000)
+        return doc, watch.names
+
+    def addSecondView(self):
+        view2 = FreeCAD.ActiveDocument.addObject("TechDraw::DrawViewPart", "View2")
+        self.page.addView(view2)
+        view2.Source = [self.box]
+        view2.Direction = (1.0, 0.0, 0.0)
+        view2.X = 150.0
+        view2.Y = 150.0
+        FreeCAD.ActiveDocument.recompute()
+        self.wait()
+        return view2
+
+    def testAnOpenDoesNotProjectAViewSavedUpToDate(self):
+        """the views saved up to date are drawn from the store: the open
+        projects none of them again (docs/TechDrawStoredGeometry.md sec 10).
+        Every view used to count as saved out of date -- its restore touched
+        it -- and every open projected every view."""
+        self.addSecondView()
+        self.assertFalse([o.Name for o in FreeCAD.ActiveDocument.Objects if "Touched" in o.State])
+        before = self.snapshot(self.view)
+        doc, made = self.openWatched()
+        self.assertNotIn("View", made)
+        self.assertNotIn("View2", made)
+        self.assertEqual(before, self.snapshot(doc.getObject("View")))
+
+    def testAViewSavedTouchedIsProjectedAgainAlone(self):
+        """a view saved out of date projects again at the open, and only it"""
+        view2 = self.addSecondView()
+        view2.Rotation = 10.0  # not recomputed: saved touched
+        self.assertIn("Touched", view2.State)
+        self.assertNotIn("Touched", self.view.State)
+        doc, made = self.openWatched()
+        self.assertIn("View2", made)
+        self.assertNotIn("View", made)
+
+    def testAViewWithNothingStoredIsProjectedAsBefore(self):
+        """with nothing stored the open projects the view, as it always did"""
+        general = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+        had = general.GetBool("StoreProjectedGeometry", True)
+        general.SetBool("StoreProjectedGeometry", False)
+        try:
+            self.view.touch()
+            FreeCAD.ActiveDocument.recompute()
+            self.wait()
+            self.assertEqual(self.view.ProjectedGeometry, (0, 0, 0))
+            doc, made = self.openWatched()
+            self.assertIn("View", made)
+            self.assertTrue(len(doc.getObject("View").getVisibleEdges()) > 0)
+        finally:
+            general.SetBool("StoreProjectedGeometry", had)
+
     def testASilhouetteIsNamedFromItsFaceAndSurvivesAReload(self):
         """a silhouette has no source edge; it is named from the face it
         lies on, and the face index is stored with the geometry"""

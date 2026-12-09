@@ -4249,3 +4249,9 @@ fc_add_gui_test(GuiPartElementsCancelAborts_tests_run part-elements-cancel-abort
 # of the reported case is no longer reached).
 fc_add_gui_test(GuiShapeStringTableAfterGuiOpen_tests_run
                 shape-string-table-after-gui-open.py --timeout 300)
+
+# Mesh > Add triangle (Mesh_AddFacet) on a mesh: the program goes on (its
+# helper view provider's property writes reached the command's undo step
+# under an unregistered type and crashed it); the helper's markers and
+# triangle drawn; Add triangle in one step; Esc and Finish in none.
+fc_add_gui_test(GuiMeshAddFacet_tests_run mesh-add-facet.py --timeout 300)

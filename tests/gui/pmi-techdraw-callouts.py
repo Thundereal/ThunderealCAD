@@ -20,12 +20,16 @@ Claims:
   - run again, nothing is made twice.
 """
 import os
+import sys
 import re
 import traceback
 
 import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtWidgets
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from techdraw_page_grab import page_image  # noqa: E402 -- beside this script
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -136,7 +140,7 @@ def before():
     STATE["paths0"], _ = export("0-before")
     STATE["vg0"] = vg("0-before-vg")
     v = page_view()
-    STATE["img0"] = v.grab().toImage() if v else None
+    STATE["img0"] = page_image(v) if v else None
     if v is not None:
         STATE["img0"].save(os.path.join(OUT, "0-before.png"))
     check("the page is shown", v is not None)
@@ -164,7 +168,7 @@ def drawn():
           "%d paths, %d before" % (paths, STATE["paths0"]))
     v = page_view()
     if v is not None:
-        img = v.grab().toImage()
+        img = page_image(v)
         img.save(os.path.join(OUT, "1-imported.png"))
         n = darker(STATE["img0"], img)
         check("the page shows them", n > 150, "%d pixels darker than before" % n)

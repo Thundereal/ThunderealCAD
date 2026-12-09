@@ -67,6 +67,7 @@
 #include <App/Document.h>
 #include <App/UnitsParams.h>
 #include <App/WorkerPool.h>
+#include <App/WorkerParams.h>
 #include <Base/Interpreter.h>
 #include <Base/Tools.h>
 #include <Gui/Application.h>
@@ -612,7 +613,7 @@ bool TaskCheckGeometryResults::checkInWorkers(const Part::GeometryCheck::Options
     // process" in the Document preferences), on unless set off
     auto group = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Workers");
-    if (items.empty() || checkHere || !group->GetBool("CheckCommand", true)
+    if (items.empty() || checkHere || !App::WorkerParams::getCheckCommand()
         || !App::WorkerPool::supported()) {
         return false;
     }

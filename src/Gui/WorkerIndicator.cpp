@@ -31,6 +31,7 @@
 #include <Base/Parameter.h>
 
 #include "WorkerIndicator.h"
+#include <App/WorkerParams.h>
 
 using namespace Gui;
 
@@ -90,7 +91,7 @@ WorkerIndicator::~WorkerIndicator() = default;
 
 void WorkerIndicator::updateState()
 {
-    const bool on = workerParams()->GetBool("Enabled", true);
+    const bool on = workerParams()->GetBool("Enabled", App::WorkerParams::defaultEnabled());
     setChecked(on);
     setIcon(QIcon(on ? QStringLiteral(":/icons/workers-on.svg")
                      : QStringLiteral(":/icons/workers-off.svg")));
@@ -128,7 +129,7 @@ void WorkerIndicator::updateState()
 void WorkerIndicator::toggle()
 {
     auto group = workerParams();
-    group->SetBool("Enabled", !group->GetBool("Enabled", true));
+    group->SetBool("Enabled", !group->GetBool("Enabled", App::WorkerParams::defaultEnabled()));
     // the observer has shown it; a value the same as before sends nothing
     updateState();
 }

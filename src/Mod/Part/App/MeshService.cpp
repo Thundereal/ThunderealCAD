@@ -65,6 +65,7 @@
 
 #include "MeshService.h"
 #include "OCCTFork.h"
+#include <App/WorkerParams.h>
 
 FC_LOG_LEVEL_INIT("Part", true, true)
 
@@ -104,8 +105,8 @@ std::atomic<double> meshTimeoutSetting {120.0};
 void readMeshSettingsNow()
 {
     auto grp = workerParams();
-    meshInWorkerSetting = grp->GetBool("MeshInWorker", true);
-    meshTimeoutSetting = grp->GetFloat("MeshTimeout", 120.0);
+    meshInWorkerSetting = grp->GetBool("MeshInWorker", App::WorkerParams::defaultMeshInWorker());
+    meshTimeoutSetting = grp->GetFloat("MeshTimeout", App::WorkerParams::defaultMeshTimeout());
 }
 
 /// Each change of the group read again, on the thread that made it -- the

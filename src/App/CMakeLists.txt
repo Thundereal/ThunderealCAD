@@ -452,6 +452,15 @@ generate_embed_from_py(FreeCADTest TestScript.h)
 # lands in the build tree and is not committed. docs/ProxyChain.md sec 3.3.
 generate_from_cog(FeaturePythonHookApp.cog.h FeaturePythonHookApp.h
                   "${CMAKE_CURRENT_SOURCE_DIR}/FeaturePythonHooks.py")
+# The settings of the worker processes -- the first parameter class generated
+# at build time, nothing of it committed (docs/ParamThreads.md)
+set(WorkerParams_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/WorkerParams.py"
+                      "${CMAKE_SOURCE_DIR}/src/Tools/params_utils.py")
+generate_from_cog(WorkerParams.cog.h WorkerParams.h ${WorkerParams_DEPS})
+generate_from_cog(WorkerParams.cog.cpp WorkerParams.inl ${WorkerParams_DEPS})
+# The template is listed with the sources for the IDE, never compiled itself:
+# WorkerParams.cpp includes what it makes, after PreCompiled.h
+set_source_files_properties(WorkerParams.cog.cpp PROPERTIES HEADER_FILE_ONLY TRUE)
 
 set(CMAKE_ADD_CUSTOM_COMMAND_DEPENDS_EXPLICIT_ONLY OFF)
 
@@ -534,6 +543,9 @@ SET(Document_CPP_SRCS
     FeaturePython.cpp
     FeaturePythonHook.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/FeaturePythonHookApp.h
+    ${CMAKE_CURRENT_BINARY_DIR}/WorkerParams.h
+    ${CMAKE_CURRENT_BINARY_DIR}/WorkerParams.inl
+    WorkerParams.cpp
     FeatureTest.cpp
     GeoFeature.cpp
     GeoFeatureGroupExtensionPyImp.cpp
@@ -635,6 +647,9 @@ SET(Document_HPP_SRCS
     FeaturePythonHook.h
     FeaturePythonHookApp.cog.h
     FeaturePythonHooks.py
+    WorkerParams.cog.cpp
+    WorkerParams.cog.h
+    WorkerParams.py
     FeaturePythonPyImp.h
     FeaturePythonPyImp.inl
     FeatureTest.h

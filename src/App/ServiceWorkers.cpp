@@ -65,6 +65,7 @@
 #include "ServiceWorkers.h"
 #include "WorkerCrash.h"
 #include "WorkerPool.h"
+#include <App/WorkerParams.h>
 
 FC_LOG_LEVEL_INIT("ServiceWorkers", true, true)
 
@@ -136,10 +137,10 @@ void readSettings()
     auto grp = params();
     Settings read;
     // none with workers switched off (Enabled, the status bar's worker button)
-    read.workers = grp->GetBool("Enabled", true) ? grp->GetInt("ServiceWorkers", 0) : 0;
-    read.kept = grp->GetInt("ServiceWorkersKept", 2);
-    read.idle = grp->GetFloat("ServiceIdleSeconds", 30.0);
-    read.command = grp->GetASCII("Command", "");
+    read.workers = grp->GetBool("Enabled", App::WorkerParams::defaultEnabled()) ? grp->GetInt("ServiceWorkers", App::WorkerParams::defaultServiceWorkers()) : 0;
+    read.kept = grp->GetInt("ServiceWorkersKept", App::WorkerParams::defaultServiceWorkersKept());
+    read.idle = grp->GetFloat("ServiceIdleSeconds", App::WorkerParams::defaultServiceIdleSeconds());
+    read.command = grp->GetASCII("Command", App::WorkerParams::defaultCommand().c_str());
     std::lock_guard<std::mutex> lock(settingsLock());
     auto& s = settings();
     s.workers = read.workers;

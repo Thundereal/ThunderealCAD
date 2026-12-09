@@ -67,6 +67,7 @@
 #include "WorkerPool.h"
 #include "WorkerRecompute.h"
 #include "WriteScope.h"
+#include <App/WorkerParams.h>
 
 FC_LOG_LEVEL_INIT("Workers", true, true)
 
@@ -302,9 +303,7 @@ bool madeHere(const DocumentObject& obj)
     }
     static std::string kept;
     static std::vector<std::string> prefixes;
-    std::string list = GetApplication()
-                           .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                           ->GetASCII("RecomputeHereTypes", "");
+    std::string list = App::WorkerParams::getRecomputeHereTypes();
     if (list != kept) {
         kept = list;
         prefixes.clear();
@@ -1229,9 +1228,7 @@ public:
         : RecomputeHook(doc)
         , doc(doc)
         // A test's fault (docs/WorkerProcess.md sec 81): read once, here
-        , fault(GetApplication()
-                    .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                    ->GetASCII("PutInFault", ""))
+        , fault(App::WorkerParams::getPutInFault())
     {}
 
     /// Read a worker's file; false, `why` set, when it does not read
@@ -2306,9 +2303,7 @@ void apply(State& s)
     // recomputes are not handed to a worker for it any more. A crash again
     // starts the count over (quarantine)
     if (!s.risky.empty()) {
-        const long after = GetApplication()
-                               .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                               ->GetInt("RiskyClearAfter", 3);
+        const long after = App::WorkerParams::getRiskyClearAfter();
         for (auto& name : supplier->fromWorker) {
             if (!s.risky.count(name) || s.crashed.count(name)) {
                 continue;
@@ -2578,9 +2573,7 @@ bool handOverRisky(Document& doc, const std::vector<DocumentObject*>& objs)
     if (!s || s->risky.empty() || s->applying || making(*s) || hasResult(*s)) {
         return false;
     }
-    if (!GetApplication()
-             .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-             ->GetBool("HandOverRisky", true)) {
+    if (!App::WorkerParams::getHandOverRisky()) {
         return false;
     }
     // One tried again since its crash: one still refused is not executed,
@@ -3054,9 +3047,7 @@ std::vector<std::set<DocumentObject*>> splitParts(const Document& doc,
     // it reads; left out of the parts and made here as they are put in, it
     // lets what it gathers split. What comes after a join is a join, so no
     // part reads one
-    const double cheap = GetApplication()
-                             .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                             ->GetFloat("JoinSeconds", 0.05);
+    const double cheap = App::WorkerParams::getJoinSeconds();
     if (cheap > 0) {
         std::map<DocumentObject*, std::vector<DocumentObject*>> users;
         for (auto obj : all) {
@@ -3300,9 +3291,7 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
     if (!Base::FileInfo(s.tables).createDirectories()) {
         return refuse("cannot make " + s.tables);
     }
-    const bool meshes = GetApplication()
-                            .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                            ->GetBool("RecomputeMeshes", true);
+    const bool meshes = App::WorkerParams::getRecomputeMeshes();
     // What this process does not execute is not executed there either: left
     // in the same error, not tried again on what crashed it (sec 34)
     json refused = json::object();
@@ -3372,9 +3361,7 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
     // split is slower than the recompute whole
     const int standing = pool->standingFree();
     const bool another = pool->startsAnother();
-    const double least = GetApplication()
-                             .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                             ->GetFloat("SplitSeconds", 2.0);
+    const double least = App::WorkerParams::getSplitSeconds();
     int sideBySide = std::min(standing + (another ? 1 : 0), std::max(1, pool->info().limit));
     double saving = 0;
     std::set<DocumentObject*> joined;
@@ -3392,9 +3379,7 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
         // the one measured, so that a test's verdict does not turn on how
         // long a worker took to start on the box it runs on (a loaded one's
         // later starts ran past a margin read from an earlier one)
-        const double given = GetApplication()
-                                 .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                                 ->GetFloat("WeighStartSeconds", 0.0);
+        const double given = App::WorkerParams::getWeighStartSeconds();
         if (given > 0) {
             start = given;
         }

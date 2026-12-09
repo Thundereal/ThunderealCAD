@@ -46,6 +46,7 @@
 #include "AnimationWorkers.h"
 #include "Application.h"
 #include "Document.h"
+#include <App/WorkerParams.h>
 
 FC_LOG_LEVEL_INIT("Animation", true, true)
 
@@ -159,9 +160,7 @@ void Animation::Workers::enqueue(const std::vector<long>& indices, long from)
     // How the view here meshes what a frame is made of, for the worker to
     // mesh it so (sec 14)
     json display = json::object();
-    const bool meshes = GetApplication()
-                            .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                            ->GetBool("FrameMeshes", true);
+    const bool meshes = App::WorkerParams::getFrameMeshes();
     if (Animation::displayHint && meshes) {
         if (auto d = owner.getDocument()) {
             for (auto obj : d->getObjects()) {

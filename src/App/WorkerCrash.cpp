@@ -92,6 +92,7 @@
 
 #include "Application.h"
 #include "WorkerCrash.h"
+#include <App/WorkerParams.h>
 
 using namespace App;
 
@@ -673,9 +674,7 @@ void aborted(int sig)
 void WorkerCrash::install()
 {
 #if !defined(FC_OS_WIN32)
-    systemReport = GetApplication()
-                       .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                       ->GetBool("SystemCrashReport", false);
+    systemReport = App::WorkerParams::getSystemCrashReport();
     // 3.12 has it as _Py_DumpTracebackThreads, 3.14 as the unstable API
     for (const char* name : {"PyUnstable_DumpTracebackThreads", "_Py_DumpTracebackThreads"}) {
         if (void* found = dlsym(RTLD_DEFAULT, name)) {
@@ -703,9 +702,7 @@ void WorkerCrash::install()
         sigaction(sig, &act, nullptr);
     }
 #else
-    systemReport = GetApplication()
-                       .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                       ->GetBool("SystemCrashReport", false);
+    systemReport = App::WorkerParams::getSystemCrashReport();
     errors = ::GetStdHandle(STD_ERROR_HANDLE);
     // Python's traceback dump, from the DLL this process has Python in
     HMODULE python = nullptr;

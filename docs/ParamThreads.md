@@ -89,4 +89,36 @@ generator or of a table, regenerates with the generator it lands on, and
 never resolves generated text by hand** -- a conflict in generated text is
 settled by taking either side and running the loop above.
 
+## 5. Reading a setting while it changes
+
+A setter of `ParameterGrp` emits the manager's `signalParamChanged` **first**
+and notifies the group's observers after it -- the generated class among
+them, whose cache is updated there. And the group's observers are called in
+no fixed order (`Base::Subject` keeps them in a `std::set`). So code that
+runs because a setting changed must not ask the class for it: a
+`signalParamChanged` listener gets the old value from `getX()`, and an
+observer of the group may too.
+
+Such code reads the group and takes the default from the class, so the
+default still has one definition:
+
+```
+grp->GetBool("Enabled", App::WorkerParams::defaultEnabled())
+```
+
+`App::WorkerParams` reads Enabled, Workers, Command, MeshInWorker,
+MeshTimeout and the three ServiceWorkers* entries that way everywhere --
+each is read on some path a change of the group starts -- and every other
+entry through its getter.
+
+## 6. Classes generated at build time
+
+`App::WorkerParams` (`src/App/WorkerParams.py`) is the first class whose
+generated text is not committed: `generate_from_cog()` writes
+`WorkerParams.h` and `WorkerParams.inl` into the build tree out of
+`WorkerParams.cog.h` and `WorkerParams.cog.cpp`, and the committed
+`WorkerParams.cpp` includes the `.inl` after the precompiled header, as a
+`PyImp.cpp` includes its generated bindings. A new table is written that way;
+the committed ones move over time.
+
 The test: `tests/src/App/ParamThreads.cpp` (`ParamThreadsTest.*`).

@@ -49,6 +49,7 @@
 #include "MainWindow.h"
 #include "ProgressBar.h"
 #include "WorkerRecomputeGui.h"
+#include <App/WorkerParams.h>
 
 FC_LOG_LEVEL_INIT("Workers", true, true)
 
@@ -588,7 +589,7 @@ bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
 bool Gui::recomputeByWorkers(App::Document& doc, bool force, bool warnErrors)
 {
     App::WorkerRecompute::trackTimes();
-    if (!workerParams()->GetBool("RecomputeCommand", true)) {
+    if (!App::WorkerParams::getRecomputeCommand()) {
         return false;
     }
     return handOver(doc, force, warnErrors);
@@ -598,7 +599,7 @@ bool Gui::editRecomputeIsLong(const App::Document& doc)
 {
     App::WorkerRecompute::trackTimes();
     auto group = workerParams();
-    if (!group->GetBool("RecomputeEdits", true) || App::WorkerRecompute::running(doc)
+    if (!App::WorkerParams::getRecomputeEdits() || App::WorkerRecompute::running(doc)
         || !App::WorkerPool::supported()) {
         return false;
     }
@@ -609,14 +610,14 @@ bool Gui::editRecomputeIsLong(const App::Document& doc)
         return true;
     }
     const double expected = App::WorkerRecompute::expectedSeconds(doc);
-    const double most = group->GetFloat("RecomputeEditSeconds", 0.5);
+    const double most = App::WorkerParams::getRecomputeEditSeconds();
     FC_LOG(doc.getName() << ": the edit's recompute is expected to take " << expected << " s");
     return expected >= most;
 }
 
 bool Gui::recomputeEditByWorkers(App::Document& doc)
 {
-    return workerParams()->GetBool("RecomputeEdits", true) && handOver(doc);
+    return App::WorkerParams::getRecomputeEdits() && handOver(doc);
 }
 
 bool Gui::makeEditedFirst(App::DocumentObject& edited)
@@ -624,7 +625,7 @@ bool Gui::makeEditedFirst(App::DocumentObject& edited)
     App::WorkerRecompute::trackTimes();
     App::Document* doc = edited.getDocument();
     auto group = workerParams();
-    if (!doc || !group->GetBool("RecomputeEdits", true) || App::WorkerRecompute::running(*doc)
+    if (!doc || !App::WorkerParams::getRecomputeEdits() || App::WorkerRecompute::running(*doc)
         || !App::WorkerPool::supported() || doc->testStatus(App::Document::Recomputing)) {
         return false;
     }
@@ -640,7 +641,7 @@ bool Gui::makeEditedFirst(App::DocumentObject& edited)
     }
     const double rest = App::WorkerRecompute::expectedSeconds(*doc, users);
     FC_LOG(edited.getFullName() << ": what uses it is expected to take " << rest << " s");
-    if (rest < group->GetFloat("RecomputeEditSeconds", 0.5)) {
+    if (rest < App::WorkerParams::getRecomputeEditSeconds()) {
         return false;
     }
     if (edited.isTouched() || edited.mustExecute()) {

@@ -70,6 +70,12 @@ for f in $(git grep -l '\[\[\[cog' -- 'src/*.h' 'src/*.cpp' ':!*.cog.h' ':!*.cog
 done
 ```
 
+The `*.cog.h`/`*.cog.cpp` files are left out on purpose: they are templates
+that `generate_from_cog()` expands into the build tree (sec 6), and carry no
+output of their own. Run `cog -r` over one and it fills the template in
+place -- `App/FeaturePythonHookApp.cog.h` gains 66 lines,
+`Gui/FeaturePythonHookView.cog.h` 107 -- which is not staleness.
+
 Keep each file's line endings: cog writes LF on Linux and CRLF on Windows,
 whatever the file had (`Mod/Part/App/PartFeature.cpp` is CRLF). A check
 that compares generated text compares it ignoring line ends.
@@ -83,6 +89,12 @@ callbacks. One process per file stays the rule.
 The trace comments of the generated code (`// Auto generated code
 (Tools/params_utils.py:declare_begin)`) name the file and the function, not the
 line: a line number changed every generated file at any edit above it.
+
+The wholly generated `XxxParams.h/.cpp` under `src/Mod` are excluded from
+pre-commit's format check (`.pre-commit-config.yaml`): the generator is what
+is reviewed and formatted, and formatting its output by hand would be undone
+by the next run. The files that mix generated blocks into written code stay
+in the check.
 
 **A branch that touches a generated file, rebased across a change of the
 generator or of a table, regenerates with the generator it lands on, and

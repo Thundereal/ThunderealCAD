@@ -3619,6 +3619,14 @@ fc_add_gui_test(GuiTechdrawViewClickThrough_tests_run
                 techdraw-view-click-through.py
                 --timeout 180)
 
+# TechDraw's Annotation page: the detail highlight style chosen there is
+# stored in Decorations/HighlightStyle, which a new view draws with, and a
+# visit to the page stores nothing. It stored LineStyleHighlight, which
+# nothing that draws reads, and stored it on every visit.
+fc_add_gui_test(GuiTechDrawDetailHighlightStylePreference_tests_run
+                techdraw-detail-highlight-style-preference.py
+                --timeout 180)
+
 # The outline of a highlighted face has no staircase on its inner edge: the
 # stencil cut of the face is one sample a pixel, the lines fade in from it.
 fc_add_gui_test(GuiFaceOutlineInnerEdge_tests_run

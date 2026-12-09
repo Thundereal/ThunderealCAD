@@ -90,6 +90,10 @@ public:
   bool clearwindow;
   bool addactions;
   bool processdelayqueue;
+  // while the event filter hands a Qt mouse event on: the buttons it says
+  // are held
+  bool inmouseevent = false;
+  Qt::MouseButtons mouseeventbuttons;
   QUrl navigationModeFile;
   /// Installed by a host that draws this widget's scene somewhere else
   /// (the ViewArea unified canvas, docs/SplitViews.md sec 13): with the

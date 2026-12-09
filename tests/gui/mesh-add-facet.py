@@ -115,9 +115,10 @@ class Popups:
         self.seen.append(texts)
         for a in popup.actions():
             if self.pick and a.text() == self.pick:
+                # through the menu, so exec() returns it: a trigger()
+                # from outside leaves exec() returning nothing
                 popup.setActiveAction(a)
-                a.trigger()
-                popup.close()
+                QtTest.QTest.keyClick(popup, QtCore.Qt.Key_Return)
                 return
         popup.close()
 

@@ -326,9 +326,9 @@ public:
         else if (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) {
             // Escape while the light's handle is up (setLightManipulator)
             // takes it down, and has to be taken here:
-            // Escape is a command's shortcut (Std_ToggleNavigation), so
-            // unless the override is claimed the key never arrives as a
-            // key at all.
+            // Escape may be a command's shortcut (Std_ToggleNavigation's
+            // was, until F8), so unless the override is claimed the key
+            // need not arrive as a key at all.
             auto ke = static_cast<QKeyEvent*>(event);  // NOLINT
             auto viewer = static_cast<View3DInventorViewer*>(obj);
             if (ke->key() == Qt::Key_Escape && ke->modifiers() == Qt::NoModifier

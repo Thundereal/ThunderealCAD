@@ -162,11 +162,36 @@ public:
     Py::Object getContents(const Py::Tuple&);
 
 private:
+    /// `method`, with a C++ exception turned into a Python one as PY_CATCH
+    /// does. PyCXX's dispatch catches only Py::BaseException: a
+    /// Base::Exception (Import of a file that cannot be read, a read refused
+    /// under FC_PARAM_WORKER_STRICT) otherwise unwinds through the
+    /// interpreter -- the caller's except and finally skipped; from a Qt slot
+    /// on to GUIApplication::notify, whose report of it could crash. Every
+    /// method is registered through it
+    /// (docs/PythonBindings.md).
+    template<Py::Object (ParameterGrpPy::*method)(const Py::Tuple&)>
+    Py::Object guarded(const Py::Tuple& args);
+
     ParameterGrp::handle _cParamGrp;
     ParameterGrpObserverList _observers;
 };
 
 // ---------------------------------------------------------
+
+template<Py::Object (ParameterGrpPy::*method)(const Py::Tuple&)>
+Py::Object ParameterGrpPy::guarded(const Py::Tuple& args)
+{
+    // what a generated binding does (PY_CATCH, PyObjectBase.h), the Python
+    // error set and then thrown as PyCXX expects
+    try {
+        return (this->*method)(args);
+    }
+    catch (const Py::BaseException&) {
+        throw;
+    }
+    _PY_CATCH(throw Py::Exception())
+}
 
 void ParameterGrpPy::init_type()
 {
@@ -178,23 +203,37 @@ void ParameterGrpPy::init_type()
     behaviors().supportSetattr();
     behaviors().readyType();
 
-    add_varargs_method("GetGroup", &ParameterGrpPy::getGroup, "GetGroup(str)");
-    add_varargs_method("GetGroupName", &ParameterGrpPy::getGroupName, "GetGroupName()");
-    add_varargs_method("GetGroups", &ParameterGrpPy::getGroups, "GetGroups()");
-    add_varargs_method("RemGroup", &ParameterGrpPy::remGroup, "RemGroup(str)");
-    add_varargs_method("HasGroup", &ParameterGrpPy::hasGroup, "HasGroup(str)");
-    add_varargs_method("RenameGroup", &ParameterGrpPy::renameGroup, "RenameGroup(str, str)");
+    add_varargs_method("GetGroup",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getGroup>,
+                       "GetGroup(str)");
+    add_varargs_method("GetGroupName",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getGroupName>,
+                       "GetGroupName()");
+    add_varargs_method("GetGroups",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getGroups>,
+                       "GetGroups()");
+    add_varargs_method("RemGroup",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::remGroup>,
+                       "RemGroup(str)");
+    add_varargs_method("HasGroup",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::hasGroup>,
+                       "HasGroup(str)");
+    add_varargs_method("RenameGroup",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::renameGroup>,
+                       "RenameGroup(str, str)");
 
-    add_varargs_method("Manager", &ParameterGrpPy::getManager, "Manager()");
-    add_varargs_method("Parent", &ParameterGrpPy::getParent, "Parent()");
+    add_varargs_method("Manager",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getManager>,
+                       "Manager()");
+    add_varargs_method("Parent", &ParameterGrpPy::guarded<&ParameterGrpPy::getParent>, "Parent()");
 
-    add_varargs_method("IsEmpty", &ParameterGrpPy::isEmpty, "IsEmpty()");
-    add_varargs_method("Clear", &ParameterGrpPy::clear, "Clear()");
+    add_varargs_method("IsEmpty", &ParameterGrpPy::guarded<&ParameterGrpPy::isEmpty>, "IsEmpty()");
+    add_varargs_method("Clear", &ParameterGrpPy::guarded<&ParameterGrpPy::clear>, "Clear()");
 
-    add_varargs_method("Attach", &ParameterGrpPy::attach, "Attach()");
+    add_varargs_method("Attach", &ParameterGrpPy::guarded<&ParameterGrpPy::attach>, "Attach()");
     add_varargs_method(
         "AttachManager",
-        &ParameterGrpPy::attachManager,
+        &ParameterGrpPy::guarded<&ParameterGrpPy::attachManager>,
         "AttachManager(observer) -- attach parameter manager for notification\n\n"
         "This method attaches a user defined observer to the manager (i.e. the root)\n"
         "of the current parameter group to receive notification of all its parameters\n"
@@ -212,40 +251,70 @@ void ParameterGrpPy::init_type()
         "* Group creation: both 'name' and 'value' contain the name of the new group\n"
         "* Group removal: both 'name' and 'value' are empty\n"
         "* Group rename: 'name' is the new name, and 'value' is the old name");
-    add_varargs_method("Detach", &ParameterGrpPy::detach, "Detach()");
-    add_varargs_method("Notify", &ParameterGrpPy::notify, "Notify()");
-    add_varargs_method("NotifyAll", &ParameterGrpPy::notifyAll, "NotifyAll()");
+    add_varargs_method("Detach", &ParameterGrpPy::guarded<&ParameterGrpPy::detach>, "Detach()");
+    add_varargs_method("Notify", &ParameterGrpPy::guarded<&ParameterGrpPy::notify>, "Notify()");
+    add_varargs_method("NotifyAll",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::notifyAll>,
+                       "NotifyAll()");
 
-    add_varargs_method("SetBool", &ParameterGrpPy::setBool, "SetBool()");
-    add_varargs_method("GetBool", &ParameterGrpPy::getBool, "GetBool()");
-    add_varargs_method("GetBools", &ParameterGrpPy::getBools, "GetBools()");
-    add_varargs_method("RemBool", &ParameterGrpPy::remBool, "RemBool()");
+    add_varargs_method("SetBool", &ParameterGrpPy::guarded<&ParameterGrpPy::setBool>, "SetBool()");
+    add_varargs_method("GetBool", &ParameterGrpPy::guarded<&ParameterGrpPy::getBool>, "GetBool()");
+    add_varargs_method("GetBools",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getBools>,
+                       "GetBools()");
+    add_varargs_method("RemBool", &ParameterGrpPy::guarded<&ParameterGrpPy::remBool>, "RemBool()");
 
-    add_varargs_method("SetInt", &ParameterGrpPy::setInt, "SetInt()");
-    add_varargs_method("GetInt", &ParameterGrpPy::getInt, "GetInt()");
-    add_varargs_method("GetInts", &ParameterGrpPy::getInts, "GetInts()");
-    add_varargs_method("RemInt", &ParameterGrpPy::remInt, "RemInt()");
+    add_varargs_method("SetInt", &ParameterGrpPy::guarded<&ParameterGrpPy::setInt>, "SetInt()");
+    add_varargs_method("GetInt", &ParameterGrpPy::guarded<&ParameterGrpPy::getInt>, "GetInt()");
+    add_varargs_method("GetInts", &ParameterGrpPy::guarded<&ParameterGrpPy::getInts>, "GetInts()");
+    add_varargs_method("RemInt", &ParameterGrpPy::guarded<&ParameterGrpPy::remInt>, "RemInt()");
 
-    add_varargs_method("SetUnsigned", &ParameterGrpPy::setUnsigned, "SetUnsigned()");
-    add_varargs_method("GetUnsigned", &ParameterGrpPy::getUnsigned, "GetUnsigned()");
-    add_varargs_method("GetUnsigneds", &ParameterGrpPy::getUnsigneds, "GetUnsigneds()");
-    add_varargs_method("RemUnsigned", &ParameterGrpPy::remUnsigned, "RemUnsigned()");
+    add_varargs_method("SetUnsigned",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::setUnsigned>,
+                       "SetUnsigned()");
+    add_varargs_method("GetUnsigned",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getUnsigned>,
+                       "GetUnsigned()");
+    add_varargs_method("GetUnsigneds",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getUnsigneds>,
+                       "GetUnsigneds()");
+    add_varargs_method("RemUnsigned",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::remUnsigned>,
+                       "RemUnsigned()");
 
-    add_varargs_method("SetFloat", &ParameterGrpPy::setFloat, "SetFloat()");
-    add_varargs_method("GetFloat", &ParameterGrpPy::getFloat, "GetFloat()");
-    add_varargs_method("GetFloats", &ParameterGrpPy::getFloats, "GetFloats()");
-    add_varargs_method("RemFloat", &ParameterGrpPy::remFloat, "RemFloat()");
+    add_varargs_method("SetFloat",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::setFloat>,
+                       "SetFloat()");
+    add_varargs_method("GetFloat",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getFloat>,
+                       "GetFloat()");
+    add_varargs_method("GetFloats",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getFloats>,
+                       "GetFloats()");
+    add_varargs_method("RemFloat",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::remFloat>,
+                       "RemFloat()");
 
-    add_varargs_method("SetString", &ParameterGrpPy::setString, "SetString()");
-    add_varargs_method("GetString", &ParameterGrpPy::getString, "GetString()");
-    add_varargs_method("GetStrings", &ParameterGrpPy::getStrings, "GetStrings()");
-    add_varargs_method("RemString", &ParameterGrpPy::remString, "RemString()");
+    add_varargs_method("SetString",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::setString>,
+                       "SetString()");
+    add_varargs_method("GetString",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getString>,
+                       "GetString()");
+    add_varargs_method("GetStrings",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getStrings>,
+                       "GetStrings()");
+    add_varargs_method("RemString",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::remString>,
+                       "RemString()");
 
-    add_varargs_method("Import", &ParameterGrpPy::importFrom, "Import()");
-    add_varargs_method("Insert", &ParameterGrpPy::insert, "Insert()");
-    add_varargs_method("Export", &ParameterGrpPy::exportTo, "Export()");
+    add_varargs_method("Import", &ParameterGrpPy::guarded<&ParameterGrpPy::importFrom>, "Import()");
+    add_varargs_method("Insert", &ParameterGrpPy::guarded<&ParameterGrpPy::insert>, "Insert()");
+    add_varargs_method("Export", &ParameterGrpPy::guarded<&ParameterGrpPy::exportTo>, "Export()");
 
-    add_varargs_method("GetContents", &ParameterGrpPy::getContents, "GetContents()");
+    add_varargs_method("GetContents",
+                       &ParameterGrpPy::guarded<&ParameterGrpPy::getContents>,
+                       "GetContents()");
 }
 
 ParameterGrpPy::ParameterGrpPy(const Base::Reference<ParameterGrp>& rcParamGrp)

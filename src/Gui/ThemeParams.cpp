@@ -27,7 +27,7 @@ import ThemeParams
 ThemeParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -38,13 +38,13 @@ ThemeParams.define()
 #include "ThemeParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class ThemeParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(ThemeParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    // Auto generated code (Tools/params_utils.py:231)
+    // Auto generated code (Tools/params_utils.py:define)
     fastsignals::signal<void (const char*)> signalParamChanged;
     void signalAll()
     {
@@ -52,13 +52,13 @@ public:
         signalParamChanged("ThemeAccentColor2");
         signalParamChanged("ThemeAccentColor3");
 
-    // Auto generated code (Tools/params_utils.py:244)
+    // Auto generated code (Tools/params_utils.py:define)
     }
     std::atomic<unsigned long> ThemeAccentColor1;
     std::atomic<unsigned long> ThemeAccentColor2;
     std::atomic<unsigned long> ThemeAccentColor3;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     ThemeParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Themes");
         handle->Attach(this);
@@ -71,10 +71,10 @@ public:
         funcs["ThemeAccentColor3"] = &ThemeParamsP::updateThemeAccentColor3;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~ThemeParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -86,21 +86,21 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateThemeAccentColor1(ThemeParamsP *self) {
         self->ThemeAccentColor1 = self->handle->GetUnsigned("ThemeAccentColor1", 0x557BB6FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateThemeAccentColor2(ThemeParamsP *self) {
         self->ThemeAccentColor2 = self->handle->GetUnsigned("ThemeAccentColor2", 0x405C89FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateThemeAccentColor3(ThemeParamsP *self) {
         self->ThemeAccentColor3 = self->handle->GetUnsigned("ThemeAccentColor3", 0x4B6CA0FF);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 ThemeParamsP *instance() {
     static ThemeParamsP *inst = new ThemeParamsP;
     return inst;
@@ -108,7 +108,7 @@ ThemeParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _ThemeParamsRegistrar({
     App::ParamInfo("Gui", "ThemeParams", "User parameter:BaseApp/Preferences/Themes", "ThemeAccentColor1", "ThemeAccentColor1", App::ParamInfo::Hex, 0x557BB6FF)
         .setTitle("Accent colour 1")
@@ -131,52 +131,52 @@ static const App::ParamRegistry::Registrar _ThemeParamsRegistrar({
         .setTransparency(false),
 }, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle ThemeParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:419)
+// Auto generated code (Tools/params_utils.py:define)
 fastsignals::signal<void (const char*)> &
 ThemeParams::signalParamChanged() {
     return instance()->signalParamChanged;
 }
 
-// Auto generated code (Tools/params_utils.py:428)
+// Auto generated code (Tools/params_utils.py:define)
 void ThemeParams::signalAll() {
     instance()->signalAll();
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ThemeParams::docThemeAccentColor1() {
     return QT_TRANSLATE_NOOP("ThemeParams",
 "Highlight colour of the style sheets: hovered, selected and\n"
 "checked items. Applied shortly after a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ThemeParams::getThemeAccentColor1() {
     return instance()->ThemeAccentColor1.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ThemeParams::defaultThemeAccentColor1() {
     const static unsigned long def = 0x557BB6FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ThemeParams::setThemeAccentColor1(const unsigned long &v) {
     instance()->handle->SetUnsigned("ThemeAccentColor1",v);
     instance()->ThemeAccentColor1 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ThemeParams::removeThemeAccentColor1() {
     instance()->handle->RemoveUnsigned("ThemeAccentColor1");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ThemeParams::docThemeAccentColor2() {
     return QT_TRANSLATE_NOOP("ThemeParams",
 "Colour the style sheets use for the engaged state: focus, a\n"
@@ -184,53 +184,53 @@ const char *ThemeParams::docThemeAccentColor2() {
 "one. Applied shortly after a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ThemeParams::getThemeAccentColor2() {
     return instance()->ThemeAccentColor2.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ThemeParams::defaultThemeAccentColor2() {
     const static unsigned long def = 0x405C89FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ThemeParams::setThemeAccentColor2(const unsigned long &v) {
     instance()->handle->SetUnsigned("ThemeAccentColor2",v);
     instance()->ThemeAccentColor2 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ThemeParams::removeThemeAccentColor2() {
     instance()->handle->RemoveUnsigned("ThemeAccentColor2");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ThemeParams::docThemeAccentColor3() {
     return QT_TRANSLATE_NOOP("ThemeParams",
 "Far end of the gradients the style sheets draw from accent colour\n"
 "1. Applied shortly after a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ThemeParams::getThemeAccentColor3() {
     return instance()->ThemeAccentColor3.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ThemeParams::defaultThemeAccentColor3() {
     const static unsigned long def = 0x4B6CA0FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ThemeParams::setThemeAccentColor3(const unsigned long &v) {
     instance()->handle->SetUnsigned("ThemeAccentColor3",v);
     instance()->ThemeAccentColor3 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ThemeParams::removeThemeAccentColor3() {
     instance()->handle->RemoveUnsigned("ThemeAccentColor3");
 }

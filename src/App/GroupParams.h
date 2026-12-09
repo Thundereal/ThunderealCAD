@@ -28,11 +28,11 @@ import GroupParams
 GroupParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace App {
 /** Convenient class to obtain group object (App::GroupExtension and GeoFeatureGroupExtension) related parameters
 
@@ -68,7 +68,7 @@ class AppExport GroupParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ClaimAllChildren
     ///
@@ -81,7 +81,7 @@ public:
     static const char *docClaimAllChildren();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter KeepHiddenChildren
     ///
@@ -94,7 +94,7 @@ public:
     static const char *docKeepHiddenChildren();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ExportChildren
     ///
@@ -107,7 +107,7 @@ public:
     static const char *docExportChildren();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CreateOrigin
     ///
@@ -121,7 +121,7 @@ public:
     static const char *docCreateOrigin();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GeoGroupAllowCrossLink
     ///
@@ -135,7 +135,7 @@ public:
     static const char *docGeoGroupAllowCrossLink();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CreateGroupInGroup
     ///
@@ -152,7 +152,7 @@ public:
     static const char *docCreateGroupInGroup();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class GroupParams
 } // namespace App
 //[[[end]]]

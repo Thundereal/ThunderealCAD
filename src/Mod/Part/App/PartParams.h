@@ -30,11 +30,11 @@ import PartParams
 PartParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Part {
 /** Convenient class to obtain Part/PartDesign related parameters
 
@@ -70,7 +70,7 @@ class PartExport PartParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShapePropertyCopy
     ///
@@ -84,7 +84,7 @@ public:
     static const char *docShapePropertyCopy();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DisableShapeCache
     ///
@@ -98,7 +98,7 @@ public:
     static const char *docDisableShapeCache();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CommandOverride
     ///
@@ -112,7 +112,7 @@ public:
     static const char *docCommandOverride();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableWrapFeature
     ///
@@ -126,7 +126,7 @@ public:
     static const char *docEnableWrapFeature();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CopySubShape
     ///
@@ -140,7 +140,7 @@ public:
     static const char *docCopySubShape();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseBrepToolsOuterWire
     ///
@@ -154,7 +154,7 @@ public:
     static const char *docUseBrepToolsOuterWire();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseBaseObjectName
     ///
@@ -167,7 +167,7 @@ public:
     static const char *docUseBaseObjectName();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoGroupSolids
     ///
@@ -180,7 +180,7 @@ public:
     static const char *docAutoGroupSolids();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoAuxGroup
     ///
@@ -194,7 +194,7 @@ public:
     static const char *docAutoAuxGroup();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SingleSolid
     ///
@@ -207,7 +207,7 @@ public:
     static const char *docSingleSolid();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UsePipeForExtrusionDraft
     ///
@@ -220,7 +220,7 @@ public:
     static const char *docUsePipeForExtrusionDraft();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LinearizeExtrusionDraft
     ///
@@ -234,7 +234,7 @@ public:
     static const char *docLinearizeExtrusionDraft();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoCorrectLink
     ///
@@ -247,7 +247,7 @@ public:
     static const char *docAutoCorrectLink();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RefineModel
     ///
@@ -261,7 +261,7 @@ public:
     static const char *docRefineModel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AuxGroupUniqueLabel
     ///
@@ -275,7 +275,7 @@ public:
     static const char *docAuxGroupUniqueLabel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SplitEllipsoid
     ///
@@ -288,7 +288,7 @@ public:
     static const char *docSplitEllipsoid();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ParallelRunThreshold
     ///
@@ -301,7 +301,7 @@ public:
     static const char *docParallelRunThreshold();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoValidateShape
     ///
@@ -315,7 +315,7 @@ public:
     static const char *docAutoValidateShape();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FixShape
     ///
@@ -329,7 +329,7 @@ public:
     static const char *docFixShape();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShareStoredSubShapes
     ///
@@ -344,7 +344,7 @@ public:
     static const char *docShareStoredSubShapes();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BorrowBelowFace
     ///
@@ -358,7 +358,7 @@ public:
     static const char *docBorrowBelowFace();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LoftMaxDegree
     ///
@@ -371,7 +371,7 @@ public:
     static const char *docLoftMaxDegree();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ImmutableShapeValues
     ///
@@ -388,7 +388,7 @@ public:
     static const char *docImmutableShapeValues();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FilletPlateG0FallbackRatio
     ///
@@ -404,7 +404,7 @@ public:
     static void onFilletPlateG0FallbackRatioChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FilletCornerSetbackFallback
     ///
@@ -421,7 +421,7 @@ public:
     static void onFilletCornerSetbackFallbackChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ReferenceSearchTolerance
     ///
@@ -437,7 +437,7 @@ public:
     static const char *docReferenceSearchTolerance();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WarnUnnamedInput
     ///
@@ -451,7 +451,7 @@ public:
     static const char *docWarnUnnamedInput();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MapFaceColor
     ///
@@ -464,7 +464,7 @@ public:
     static const char *docMapFaceColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MapLineColor
     ///
@@ -477,7 +477,7 @@ public:
     static const char *docMapLineColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MapPointColor
     ///
@@ -490,7 +490,7 @@ public:
     static const char *docMapPointColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MapTransparency
     ///
@@ -504,7 +504,7 @@ public:
     static const char *docMapTransparency();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MinimumDeviation
     ///
@@ -518,7 +518,7 @@ public:
     static const char *docMinimumDeviation();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MeshDeviation
     ///
@@ -533,7 +533,7 @@ public:
     static const char *docMeshDeviation();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MeshAngularDeflection
     ///
@@ -548,7 +548,7 @@ public:
     static const char *docMeshAngularDeflection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MinimumAngularDeflection
     ///
@@ -562,7 +562,7 @@ public:
     static const char *docMinimumAngularDeflection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BooleanRefineModel
     ///
@@ -576,7 +576,7 @@ public:
     static const char *docBooleanRefineModel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BooleanCheckModel
     ///
@@ -589,7 +589,7 @@ public:
     static const char *docBooleanCheckModel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BooleanFuzzy
     ///
@@ -603,7 +603,7 @@ public:
     static const char *docBooleanFuzzy();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoElementMap
     ///
@@ -617,7 +617,7 @@ public:
     static const char *docAutoElementMap();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ReadSurfaceCurveMode
     ///
@@ -632,7 +632,7 @@ public:
     static const char *docReadSurfaceCurveMode();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WriteSurfaceCurveMode
     ///
@@ -646,7 +646,7 @@ public:
     static const char *docWriteSurfaceCurveMode();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IgesBrepMode
     ///
@@ -659,7 +659,7 @@ public:
     static const char *docIgesBrepMode();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IgesUnit
     ///
@@ -671,7 +671,7 @@ public:
     static const char *docIgesUnit();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IgesCompany
     ///
@@ -683,7 +683,7 @@ public:
     static const char *docIgesCompany();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IgesAuthor
     ///
@@ -695,7 +695,7 @@ public:
     static const char *docIgesAuthor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IgesProduct
     ///
@@ -708,7 +708,7 @@ public:
     static const char *docIgesProduct();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SkipBlankEntities
     ///
@@ -721,7 +721,7 @@ public:
     static const char *docSkipBlankEntities();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StepUnit
     ///
@@ -733,7 +733,7 @@ public:
     static const char *docStepUnit();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StepScheme
     ///
@@ -746,7 +746,7 @@ public:
     static const char *docStepScheme();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StepProduct
     ///
@@ -759,7 +759,7 @@ public:
     static const char *docStepProduct();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StepCompany
     ///
@@ -771,7 +771,7 @@ public:
     static const char *docStepCompany();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StepAuthor
     ///
@@ -783,7 +783,7 @@ public:
     static const char *docStepAuthor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter VisibleExportDialog
     ///
@@ -795,7 +795,7 @@ public:
     static const char *docVisibleExportDialog();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ExportHiddenObject
     ///
@@ -809,7 +809,7 @@ public:
     static const char *docExportHiddenObject();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ImportHiddenObject
     ///
@@ -821,7 +821,7 @@ public:
     static const char *docImportHiddenObject();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ExportKeepPlacement
     ///
@@ -835,7 +835,7 @@ public:
     static const char *docExportKeepPlacement();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseAppPart
     ///
@@ -848,7 +848,7 @@ public:
     static const char *docUseAppPart();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseBaseName
     ///
@@ -862,7 +862,7 @@ public:
     static const char *docUseBaseName();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ReduceObjects
     ///
@@ -875,7 +875,7 @@ public:
     static const char *docReduceObjects();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowProgress
     ///
@@ -887,7 +887,7 @@ public:
     static const char *docShowProgress();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ProgressiveImport
     ///
@@ -900,7 +900,7 @@ public:
     static const char *docProgressiveImport();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StreamBatchStart
     ///
@@ -913,7 +913,7 @@ public:
     static const char *docStreamBatchStart();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StreamBatchFactor
     ///
@@ -927,7 +927,7 @@ public:
     static const char *docStreamBatchFactor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ImportMode
     ///
@@ -941,7 +941,7 @@ public:
     static const char *docImportMode();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GltfRebuildBRep
     ///
@@ -955,7 +955,7 @@ public:
     static const char *docGltfRebuildBRep();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ReadShapeCompoundMode
     ///
@@ -969,7 +969,7 @@ public:
     static const char *docReadShapeCompoundMode();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaximumPatternOccurrences
     ///
@@ -983,7 +983,7 @@ public:
     static const char *docMaximumPatternOccurrences();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GridLinePattern
     ///
@@ -998,7 +998,7 @@ public:
     static const char *docGridLinePattern();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WireJoinerObjectName
     ///
@@ -1011,7 +1011,7 @@ public:
     static const char *docWireJoinerObjectName();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WireJoinerIteration
     ///
@@ -1024,7 +1024,7 @@ public:
     static const char *docWireJoinerIteration();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class PartParams
 } // namespace Part
 //[[[end]]]

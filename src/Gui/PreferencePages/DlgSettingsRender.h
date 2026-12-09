@@ -28,10 +28,10 @@ import DlgSettingsRender
 DlgSettingsRender.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:583)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_begin)
 #include <Gui/PropertyPage.h>
 #include <Gui/PrefWidgets.h>
-// Auto generated code (Tools/params_utils.py:590)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_begin)
 class QLabel;
 class QGroupBox;
 
@@ -68,7 +68,7 @@ protected:
 
 private:
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupGeneral = nullptr;
     QLabel *labelSync = nullptr;
     Gui::PrefComboBox *Sync = nullptr;
@@ -79,13 +79,13 @@ private:
     QLabel *labelExposure = nullptr;
     Gui::PrefDoubleSpinBox *Exposure = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupIdlerefinement = nullptr;
     Gui::PrefCheckBox *TemporalAccum = nullptr;
     QLabel *labelTemporalAccumSamples = nullptr;
     Gui::PrefSpinBox *TemporalAccumSamples = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupScenestreaming = nullptr;
     QLabel *labelCoarseTessellation = nullptr;
     Gui::PrefSpinBox *CoarseTessellation = nullptr;
@@ -98,7 +98,7 @@ private:
     QLabel *labelGpuMemoryBudgetMB = nullptr;
     Gui::PrefSpinBox *GpuMemoryBudgetMB = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupAmbientocclusion = nullptr;
     Gui::PrefCheckBox *AO = nullptr;
     QLabel *labelAOMethod = nullptr;
@@ -112,7 +112,7 @@ private:
     QLabel *labelAOIntensity = nullptr;
     Gui::PrefDoubleSpinBox *AOIntensity = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupPhysicallybasedshading = nullptr;
     Gui::PrefCheckBox *PBR = nullptr;
     QLabel *labelPBRMetallic = nullptr;
@@ -125,13 +125,13 @@ private:
     QLabel *labelPBREnvIntensity = nullptr;
     Gui::PrefDoubleSpinBox *PBREnvIntensity = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupBumpmapping = nullptr;
     QLabel *labelBumpScale = nullptr;
     Gui::PrefDoubleSpinBox *BumpScale = nullptr;
     Gui::PrefCheckBox *Parallax = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupVolumetriclighting = nullptr;
     Gui::PrefCheckBox *Volumetric = nullptr;
     QLabel *labelVolumetricIntensity = nullptr;
@@ -146,7 +146,7 @@ private:
     QLabel *labelCausticsSpeed = nullptr;
     Gui::PrefDoubleSpinBox *CausticsSpeed = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupWatersurface = nullptr;
     Gui::PrefCheckBox *WaterSurface = nullptr;
     QLabel *labelWaterWaveStrength = nullptr;
@@ -156,7 +156,7 @@ private:
     QLabel *labelWaterWaveSpeed = nullptr;
     Gui::PrefDoubleSpinBox *WaterWaveSpeed = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupBloom = nullptr;
     Gui::PrefCheckBox *Bloom = nullptr;
     QLabel *labelBloomThreshold = nullptr;
@@ -166,19 +166,19 @@ private:
     QLabel *labelBloomRadius = nullptr;
     Gui::PrefDoubleSpinBox *BloomRadius = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupScenelightextras = nullptr;
     Gui::PrefCheckBox *SunDisc = nullptr;
     QLabel *labelSunDiscSize = nullptr;
     Gui::PrefDoubleSpinBox *SunDiscSize = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupGroundreflection = nullptr;
     Gui::PrefCheckBox *GroundReflection = nullptr;
     QLabel *labelGroundReflectionIntensity = nullptr;
     Gui::PrefDoubleSpinBox *GroundReflectionIntensity = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupExternalshadingCycles = nullptr;
     QLabel *labelCyclesDevice = nullptr;
     Gui::PrefLineEdit *CyclesDevice = nullptr;
@@ -191,7 +191,7 @@ private:
     Gui::PrefSpinBox *CyclesPixelSize = nullptr;
     QLabel *labelCyclesMaxStreams = nullptr;
     Gui::PrefSpinBox *CyclesMaxStreams = nullptr;
-// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:193)
+// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:declare)
 public:
     /// Synchronize: apply a changed setting to the views it names
     /// (RenderParams::onRenderParamChanged() calls it).
@@ -250,7 +250,7 @@ private:
     static bool Active;
     static void snapshot();
 
-// Auto generated code (Tools/params_utils.py:637)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_end)
 };
 } // namespace Dialog
 } // namespace Gui

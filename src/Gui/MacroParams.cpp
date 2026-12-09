@@ -27,7 +27,7 @@ import MacroParams
 MacroParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -38,13 +38,13 @@ MacroParams.define()
 #include "MacroParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class MacroParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(MacroParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    // Auto generated code (Tools/params_utils.py:231)
+    // Auto generated code (Tools/params_utils.py:define)
     fastsignals::signal<void (const char*)> signalParamChanged;
     void signalAll()
     {
@@ -58,7 +58,7 @@ public:
         signalParamChanged("DuplicateIgnoreExtraNote");
         signalParamChanged("ShowWalkthroughMessage");
 
-    // Auto generated code (Tools/params_utils.py:244)
+    // Auto generated code (Tools/params_utils.py:define)
     }
     std::string MacroPath;
     std::atomic<bool> LocalEnvironment;
@@ -71,7 +71,7 @@ public:
     std::atomic<bool> ShowWalkthroughMessage;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     MacroParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Macro");
         handle->Attach(this);
@@ -96,10 +96,10 @@ public:
         funcs["ShowWalkthroughMessage"] = &MacroParamsP::updateShowWalkthroughMessage;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~MacroParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -111,47 +111,47 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMacroPath(MacroParamsP *self) {
         auto v = self->handle->GetASCII("MacroPath", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->MacroPath = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLocalEnvironment(MacroParamsP *self) {
         self->LocalEnvironment = self->handle->GetBool("LocalEnvironment", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRecordGui(MacroParamsP *self) {
         self->RecordGui = self->handle->GetBool("RecordGui", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGuiAsComment(MacroParamsP *self) {
         self->GuiAsComment = self->handle->GetBool("GuiAsComment", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateScriptToPyConsole(MacroParamsP *self) {
         self->ScriptToPyConsole = self->handle->GetBool("ScriptToPyConsole", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateReplaceSpaces(MacroParamsP *self) {
         self->ReplaceSpaces = self->handle->GetBool("ReplaceSpaces", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDuplicateFrom001(MacroParamsP *self) {
         self->DuplicateFrom001 = self->handle->GetBool("DuplicateFrom001", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDuplicateIgnoreExtraNote(MacroParamsP *self) {
         self->DuplicateIgnoreExtraNote = self->handle->GetBool("DuplicateIgnoreExtraNote", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowWalkthroughMessage(MacroParamsP *self) {
         self->ShowWalkthroughMessage = self->handle->GetBool("ShowWalkthroughMessage", true);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 MacroParamsP *instance() {
     static MacroParamsP *inst = new MacroParamsP;
     return inst;
@@ -159,7 +159,7 @@ MacroParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _MacroParamsRegistrar({
     App::ParamInfo("Gui", "MacroParams", "User parameter:BaseApp/Preferences/Macro", "MacroPath", "MacroPath", App::ParamInfo::String, "")
         .setTitle("Macro path")
@@ -204,23 +204,23 @@ static const App::ParamRegistry::Registrar _MacroParamsRegistrar({
 "for good."),
 }, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle MacroParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:419)
+// Auto generated code (Tools/params_utils.py:define)
 fastsignals::signal<void (const char*)> &
 MacroParams::signalParamChanged() {
     return instance()->signalParamChanged;
 }
 
-// Auto generated code (Tools/params_utils.py:428)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::signalAll() {
     instance()->signalAll();
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MacroParams::docMacroPath() {
     return QT_TRANSLATE_NOOP("MacroParams",
 "Directory where the user's macros are stored and looked for.\n"
@@ -229,20 +229,20 @@ const char *MacroParams::docMacroPath() {
 "run.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MacroParams::getMacroPath() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->MacroPath;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MacroParams::defaultMacroPath() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::setMacroPath(const std::string &v) {
     instance()->handle->SetASCII("MacroPath",v);
     auto inst = instance();
@@ -250,12 +250,12 @@ void MacroParams::setMacroPath(const std::string &v) {
     inst->MacroPath = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::removeMacroPath() {
     instance()->handle->RemoveASCII("MacroPath");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MacroParams::docLocalEnvironment() {
     return QT_TRANSLATE_NOOP("MacroParams",
 "Run a macro in an environment of its own, so that the variables\n"
@@ -263,145 +263,145 @@ const char *MacroParams::docLocalEnvironment() {
 "Applies to the next macro run.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MacroParams::getLocalEnvironment() {
     return instance()->LocalEnvironment.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MacroParams::defaultLocalEnvironment() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::setLocalEnvironment(const bool &v) {
     instance()->handle->SetBool("LocalEnvironment",v);
     instance()->LocalEnvironment = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::removeLocalEnvironment() {
     instance()->handle->RemoveBool("LocalEnvironment");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MacroParams::docRecordGui() {
     return QT_TRANSLATE_NOOP("MacroParams",
 "Write commands that only affect the user interface -- selection,\n"
 "view changes -- to a macro being recorded as well.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MacroParams::getRecordGui() {
     return instance()->RecordGui.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MacroParams::defaultRecordGui() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::setRecordGui(const bool &v) {
     instance()->handle->SetBool("RecordGui",v);
     instance()->RecordGui = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::removeRecordGui() {
     instance()->handle->RemoveBool("RecordGui");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MacroParams::docGuiAsComment() {
     return QT_TRANSLATE_NOOP("MacroParams",
 "Write the recorded user interface commands as comment lines, so\n"
 "that the macro shows them and does not run them.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MacroParams::getGuiAsComment() {
     return instance()->GuiAsComment.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MacroParams::defaultGuiAsComment() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::setGuiAsComment(const bool &v) {
     instance()->handle->SetBool("GuiAsComment",v);
     instance()->GuiAsComment = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::removeGuiAsComment() {
     instance()->handle->RemoveBool("GuiAsComment");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MacroParams::docScriptToPyConsole() {
     return QT_TRANSLATE_NOOP("MacroParams",
 "Show every command the program issues for a menu or tool bar\n"
 "action in the Python console, as it is carried out.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MacroParams::getScriptToPyConsole() {
     return instance()->ScriptToPyConsole.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MacroParams::defaultScriptToPyConsole() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::setScriptToPyConsole(const bool &v) {
     instance()->handle->SetBool("ScriptToPyConsole",v);
     instance()->ScriptToPyConsole = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::removeScriptToPyConsole() {
     instance()->handle->RemoveBool("ScriptToPyConsole");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MacroParams::docReplaceSpaces() {
     return QT_TRANSLATE_NOOP("MacroParams",
 "Replace spaces by underscores in a macro file name entered in the\n"
 "Macro dialog: on create, rename and duplicate.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MacroParams::getReplaceSpaces() {
     return instance()->ReplaceSpaces.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MacroParams::defaultReplaceSpaces() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::setReplaceSpaces(const bool &v) {
     instance()->handle->SetBool("ReplaceSpaces",v);
     instance()->ReplaceSpaces = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::removeReplaceSpaces() {
     instance()->handle->RemoveBool("ReplaceSpaces");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MacroParams::docDuplicateFrom001() {
     return QT_TRANSLATE_NOOP("MacroParams",
 "When a macro whose name ends in @ and three digits is duplicated,\n"
@@ -409,58 +409,58 @@ const char *MacroParams::docDuplicateFrom001() {
 "that macro's own number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MacroParams::getDuplicateFrom001() {
     return instance()->DuplicateFrom001.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MacroParams::defaultDuplicateFrom001() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::setDuplicateFrom001(const bool &v) {
     instance()->handle->SetBool("DuplicateFrom001",v);
     instance()->DuplicateFrom001 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::removeDuplicateFrom001() {
     instance()->handle->RemoveBool("DuplicateFrom001");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MacroParams::docDuplicateIgnoreExtraNote() {
     return QT_TRANSLATE_NOOP("MacroParams",
 "When a macro is duplicated, leave out of the suggested name\n"
 "whatever stands between the number and the file extension.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MacroParams::getDuplicateIgnoreExtraNote() {
     return instance()->DuplicateIgnoreExtraNote.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MacroParams::defaultDuplicateIgnoreExtraNote() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::setDuplicateIgnoreExtraNote(const bool &v) {
     instance()->handle->SetBool("DuplicateIgnoreExtraNote",v);
     instance()->DuplicateIgnoreExtraNote = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::removeDuplicateIgnoreExtraNote() {
     instance()->handle->RemoveBool("DuplicateIgnoreExtraNote");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MacroParams::docShowWalkthroughMessage() {
     return QT_TRANSLATE_NOOP("MacroParams",
 "The hint of the Macros dialog about its Walkthrough is still to be\n"
@@ -468,24 +468,24 @@ const char *MacroParams::docShowWalkthroughMessage() {
 "for good.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MacroParams::getShowWalkthroughMessage() {
     return instance()->ShowWalkthroughMessage.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MacroParams::defaultShowWalkthroughMessage() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::setShowWalkthroughMessage(const bool &v) {
     instance()->handle->SetBool("ShowWalkthroughMessage",v);
     instance()->ShowWalkthroughMessage = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MacroParams::removeShowWalkthroughMessage() {
     instance()->handle->RemoveBool("ShowWalkthroughMessage");
 }

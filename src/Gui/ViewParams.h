@@ -34,14 +34,14 @@ import ViewParams
 ViewParams.declare_begin()
 ]]]*/
 
-// Auto generated code (Gui/ViewParams.py:1095)
+// Auto generated code (Gui/ViewParams.py:declare_begin)
 #include <QString>
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain view provider related parameters
 
@@ -77,7 +77,7 @@ class GuiExport ViewParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseViewArea
     ///
@@ -91,7 +91,7 @@ public:
     static const char *docUseViewArea();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseNewSelection
     ///
@@ -105,7 +105,7 @@ public:
     static const char *docUseNewSelection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseSelectionRoot
     ///
@@ -119,7 +119,7 @@ public:
     static const char *docUseSelectionRoot();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableSelection
     ///
@@ -131,7 +131,7 @@ public:
     static const char *docEnableSelection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnablePreselection
     ///
@@ -143,7 +143,7 @@ public:
     static const char *docEnablePreselection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderCache
     ///
@@ -160,7 +160,7 @@ public:
     static void onRenderCacheChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UnifiedCanvas
     ///
@@ -178,7 +178,7 @@ public:
     static void onUnifiedCanvasChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RandomColor
     ///
@@ -191,7 +191,7 @@ public:
     static const char *docRandomColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BoundingBoxColor
     ///
@@ -204,7 +204,7 @@ public:
     static const char *docBoundingBoxColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AnnotationTextColor
     ///
@@ -216,7 +216,7 @@ public:
     static const char *docAnnotationTextColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CursorCrosshairColor
     ///
@@ -230,7 +230,7 @@ public:
     static const char *docCursorCrosshairColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HighlightColor
     ///
@@ -242,7 +242,7 @@ public:
     static const char *docHighlightColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionColor
     ///
@@ -254,7 +254,7 @@ public:
     static const char *docSelectionColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MarkerSize
     ///
@@ -267,7 +267,7 @@ public:
     static const char *docMarkerSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultLinkColor
     ///
@@ -280,7 +280,7 @@ public:
     static const char *docDefaultLinkColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultShapeLineColor
     ///
@@ -292,7 +292,7 @@ public:
     static const char *docDefaultShapeLineColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultShapeVertexColor
     ///
@@ -304,7 +304,7 @@ public:
     static const char *docDefaultShapeVertexColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultShapeColor
     ///
@@ -317,7 +317,7 @@ public:
     static const char *docDefaultShapeColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultShapeTransparency
     ///
@@ -330,7 +330,7 @@ public:
     static const char *docDefaultShapeTransparency();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultShapeLineWidth
     ///
@@ -342,7 +342,7 @@ public:
     static const char *docDefaultShapeLineWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultShapePointSize
     ///
@@ -354,7 +354,7 @@ public:
     static const char *docDefaultShapePointSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CoinCycleCheck
     ///
@@ -368,7 +368,7 @@ public:
     static const char *docCoinCycleCheck();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnablePropertyViewForInactiveDocument
     ///
@@ -382,7 +382,7 @@ public:
     static const char *docEnablePropertyViewForInactiveDocument();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowSelectionBoundingBox
     ///
@@ -394,7 +394,7 @@ public:
     static const char *docShowSelectionBoundingBox();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowSelectionBoundingBoxThreshold
     ///
@@ -406,7 +406,7 @@ public:
     static const char *docShowSelectionBoundingBoxThreshold();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UpdateSelectionVisual
     ///
@@ -419,7 +419,7 @@ public:
     static const char *docUpdateSelectionVisual();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LinkChildrenDirect
     ///
@@ -433,7 +433,7 @@ public:
     static const char *docLinkChildrenDirect();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowSelectionOnTop
     ///
@@ -446,7 +446,7 @@ public:
     static void onShowSelectionOnTopChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowPreSelectedFaceOnTop
     ///
@@ -458,7 +458,7 @@ public:
     static const char *docShowPreSelectedFaceOnTop();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowPreSelectedFaceOutline
     ///
@@ -470,7 +470,7 @@ public:
     static const char *docShowPreSelectedFaceOutline();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowSelectedFaceOutline
     ///
@@ -482,7 +482,7 @@ public:
     static const char *docShowSelectedFaceOutline();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OutlineThicken
     ///
@@ -494,7 +494,7 @@ public:
     static const char *docOutlineThicken();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NoSelFaceHighlightWithOutline
     ///
@@ -506,7 +506,7 @@ public:
     static const char *docNoSelFaceHighlightWithOutline();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NoPreSelFaceHighlightWithOutline
     ///
@@ -518,7 +518,7 @@ public:
     static const char *docNoPreSelFaceHighlightWithOutline();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoTransparentPick
     ///
@@ -530,7 +530,7 @@ public:
     static const char *docAutoTransparentPick();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectElementOnTop
     ///
@@ -542,7 +542,7 @@ public:
     static const char *docSelectElementOnTop();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransparencyOnTop
     ///
@@ -554,7 +554,7 @@ public:
     static const char *docTransparencyOnTop();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineSync
     ///
@@ -566,7 +566,7 @@ public:
     static const char *docHiddenLineSync();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineSelectionOnTop
     ///
@@ -578,7 +578,7 @@ public:
     static const char *docHiddenLineSelectionOnTop();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PartialHighlightOnFullSelect
     ///
@@ -590,7 +590,7 @@ public:
     static const char *docPartialHighlightOnFullSelect();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionLineThicken
     ///
@@ -602,7 +602,7 @@ public:
     static const char *docSelectionLineThicken();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionLineMaxWidth
     ///
@@ -614,7 +614,7 @@ public:
     static const char *docSelectionLineMaxWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionPointScale
     ///
@@ -627,7 +627,7 @@ public:
     static const char *docSelectionPointScale();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionPointMaxSize
     ///
@@ -639,7 +639,7 @@ public:
     static const char *docSelectionPointMaxSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PickRadius
     ///
@@ -652,7 +652,7 @@ public:
     static const char *docPickRadius();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TouchLoupeLift
     ///
@@ -666,7 +666,7 @@ public:
     static const char *docTouchLoupeLift();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionTransparency
     ///
@@ -680,7 +680,7 @@ public:
     static const char *docSelectionTransparency();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionLinePattern
     ///
@@ -693,7 +693,7 @@ public:
     static const char *docSelectionLinePattern();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionLinePatternScale
     ///
@@ -707,7 +707,7 @@ public:
     static const char *docSelectionLinePatternScale();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionHiddenLineWidth
     ///
@@ -719,7 +719,7 @@ public:
     static const char *docSelectionHiddenLineWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionBBoxLineWidth
     ///
@@ -732,7 +732,7 @@ public:
     static const char *docSelectionBBoxLineWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowHighlightEdgeOnly
     ///
@@ -744,7 +744,7 @@ public:
     static const char *docShowHighlightEdgeOnly();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreSelectionDelay
     ///
@@ -757,7 +757,7 @@ public:
     static const char *docPreSelectionDelay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PickBackFaceDelay
     ///
@@ -771,7 +771,7 @@ public:
     static const char *docPickBackFaceDelay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseNewRayPick
     ///
@@ -785,7 +785,7 @@ public:
     static const char *docUseNewRayPick();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ViewSelectionExtendFactor
     ///
@@ -799,7 +799,7 @@ public:
     static const char *docViewSelectionExtendFactor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseTightBoundingBox
     ///
@@ -811,7 +811,7 @@ public:
     static const char *docUseTightBoundingBox();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseBoundingBoxCache
     ///
@@ -824,7 +824,7 @@ public:
     static const char *docUseBoundingBoxCache();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderProjectedBBox
     ///
@@ -837,7 +837,7 @@ public:
     static const char *docRenderProjectedBBox();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionFaceWire
     ///
@@ -849,7 +849,7 @@ public:
     static const char *docSelectionFaceWire();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NewDocumentCameraScale
     ///
@@ -863,7 +863,7 @@ public:
     static const char *docNewDocumentCameraScale();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaxOnTopSelections
     ///
@@ -877,7 +877,7 @@ public:
     static const char *docMaxOnTopSelections();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaxViewSelections
     ///
@@ -890,7 +890,7 @@ public:
     static const char *docMaxViewSelections();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaxSelectionNotification
     ///
@@ -904,7 +904,7 @@ public:
     static const char *docMaxSelectionNotification();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MapChildrenPlacement
     ///
@@ -919,7 +919,7 @@ public:
     static void onMapChildrenPlacementChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EditingTransparency
     ///
@@ -931,7 +931,7 @@ public:
     static const char *docEditingTransparency();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PerViewEdit
     ///
@@ -947,7 +947,7 @@ public:
     static const char *docPerViewEdit();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EditStepEachChange
     ///
@@ -962,7 +962,7 @@ public:
     static const char *docEditStepEachChange();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PerViewSelection
     ///
@@ -979,7 +979,7 @@ public:
     static const char *docPerViewSelection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TaskPanelInView
     ///
@@ -997,7 +997,7 @@ public:
     static void onTaskPanelInViewChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DraggerScale
     ///
@@ -1009,7 +1009,7 @@ public:
     static const char *docDraggerScale();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineTransparency
     ///
@@ -1021,7 +1021,7 @@ public:
     static const char *docHiddenLineTransparency();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineOverrideTransparency
     ///
@@ -1033,7 +1033,7 @@ public:
     static const char *docHiddenLineOverrideTransparency();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineFaceColor
     ///
@@ -1046,7 +1046,7 @@ public:
     static const char *docHiddenLineFaceColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineOverrideFaceColor
     ///
@@ -1058,7 +1058,7 @@ public:
     static const char *docHiddenLineOverrideFaceColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineColor
     ///
@@ -1071,7 +1071,7 @@ public:
     static const char *docHiddenLineColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineOverrideColor
     ///
@@ -1083,7 +1083,7 @@ public:
     static const char *docHiddenLineOverrideColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineBackground
     ///
@@ -1096,7 +1096,7 @@ public:
     static const char *docHiddenLineBackground();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineOverrideBackground
     ///
@@ -1109,7 +1109,7 @@ public:
     static const char *docHiddenLineOverrideBackground();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineShaded
     ///
@@ -1121,7 +1121,7 @@ public:
     static const char *docHiddenLineShaded();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineShowOutline
     ///
@@ -1133,7 +1133,7 @@ public:
     static const char *docHiddenLineShowOutline();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLinePerFaceOutline
     ///
@@ -1145,7 +1145,7 @@ public:
     static const char *docHiddenLinePerFaceOutline();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineSceneOutline
     ///
@@ -1157,7 +1157,7 @@ public:
     static const char *docHiddenLineSceneOutline();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineOutlineWidth
     ///
@@ -1170,7 +1170,7 @@ public:
     static const char *docHiddenLineOutlineWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineWidth
     ///
@@ -1183,7 +1183,7 @@ public:
     static const char *docHiddenLineWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLinePointSize
     ///
@@ -1196,7 +1196,7 @@ public:
     static const char *docHiddenLinePointSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineHideSeam
     ///
@@ -1208,7 +1208,7 @@ public:
     static const char *docHiddenLineHideSeam();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineHideVertex
     ///
@@ -1220,7 +1220,7 @@ public:
     static const char *docHiddenLineHideVertex();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiddenLineHideFace
     ///
@@ -1232,7 +1232,7 @@ public:
     static const char *docHiddenLineHideFace();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StatusMessageTimeout
     ///
@@ -1246,7 +1246,7 @@ public:
     static const char *docStatusMessageTimeout();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowSync
     ///
@@ -1258,7 +1258,7 @@ public:
     static const char *docShadowSync();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowFlatLines
     ///
@@ -1270,7 +1270,7 @@ public:
     static const char *docShadowFlatLines();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowDisplayMode
     ///
@@ -1282,7 +1282,7 @@ public:
     static const char *docShadowDisplayMode();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowLightDirectionX
     ///
@@ -1294,7 +1294,7 @@ public:
     static const char *docShadowLightDirectionX();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowLightDirectionY
     ///
@@ -1306,7 +1306,7 @@ public:
     static const char *docShadowLightDirectionY();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowLightDirectionZ
     ///
@@ -1318,7 +1318,7 @@ public:
     static const char *docShadowLightDirectionZ();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowShowGround
     ///
@@ -1332,7 +1332,7 @@ public:
     static const char *docShadowShowGround();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowGroundBackFaceCull
     ///
@@ -1344,7 +1344,7 @@ public:
     static const char *docShadowGroundBackFaceCull();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowGroundScale
     ///
@@ -1357,7 +1357,7 @@ public:
     static const char *docShadowGroundScale();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowGroundColor
     ///
@@ -1369,7 +1369,7 @@ public:
     static const char *docShadowGroundColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowGroundBumpMap
     ///
@@ -1382,7 +1382,7 @@ public:
     static const char *docShadowGroundBumpMap();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowGroundTexture
     ///
@@ -1395,7 +1395,7 @@ public:
     static const char *docShadowGroundTexture();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowGroundTextureSize
     ///
@@ -1408,7 +1408,7 @@ public:
     static const char *docShadowGroundTextureSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowTransparency
     ///
@@ -1427,7 +1427,7 @@ public:
     static const char *docShadowTransparency();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowGroundTransparency
     ///
@@ -1442,7 +1442,7 @@ public:
     static const char *docShadowGroundTransparency();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowGroundShading
     ///
@@ -1455,7 +1455,7 @@ public:
     static const char *docShadowGroundShading();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowExtraRedraw
     ///
@@ -1469,7 +1469,7 @@ public:
     static const char *docShadowExtraRedraw();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowSmoothBorder
     ///
@@ -1483,7 +1483,7 @@ public:
     static const char *docShadowSmoothBorder();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowSpreadSize
     ///
@@ -1496,7 +1496,7 @@ public:
     static const char *docShadowSpreadSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowSpreadSampleSize
     ///
@@ -1511,7 +1511,7 @@ public:
     static const char *docShadowSpreadSampleSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowPrecision
     ///
@@ -1525,7 +1525,7 @@ public:
     static const char *docShadowPrecision();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowEpsilon
     ///
@@ -1539,7 +1539,7 @@ public:
     static const char *docShadowEpsilon();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowEpsilonMinimum
     ///
@@ -1555,7 +1555,7 @@ public:
     static const char *docShadowEpsilonMinimum();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowThreshold
     ///
@@ -1567,7 +1567,7 @@ public:
     static const char *docShadowThreshold();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowBoundBoxScale
     ///
@@ -1581,7 +1581,7 @@ public:
     static const char *docShadowBoundBoxScale();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowMaxDistance
     ///
@@ -1595,7 +1595,7 @@ public:
     static const char *docShadowMaxDistance();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowTransparentShadow
     ///
@@ -1607,7 +1607,7 @@ public:
     static const char *docShadowTransparentShadow();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShadowUpdateGround
     ///
@@ -1620,7 +1620,7 @@ public:
     static const char *docShadowUpdateGround();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PropertyViewTimer
     ///
@@ -1633,7 +1633,7 @@ public:
     static const char *docPropertyViewTimer();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HierarchyAscend
     ///
@@ -1646,7 +1646,7 @@ public:
     static const char *docHierarchyAscend();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CommandHistorySize
     ///
@@ -1658,7 +1658,7 @@ public:
     static const char *docCommandHistorySize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PieMenuIconSize
     ///
@@ -1670,7 +1670,7 @@ public:
     static const char *docPieMenuIconSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PieMenuRadius
     ///
@@ -1682,7 +1682,7 @@ public:
     static const char *docPieMenuRadius();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PieMenuTriggerRadius
     ///
@@ -1694,7 +1694,7 @@ public:
     static const char *docPieMenuTriggerRadius();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PieMenuFontSize
     ///
@@ -1706,7 +1706,7 @@ public:
     static const char *docPieMenuFontSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PieMenuTriggerDelay
     ///
@@ -1718,7 +1718,7 @@ public:
     static const char *docPieMenuTriggerDelay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PieMenuTriggerAction
     ///
@@ -1730,7 +1730,7 @@ public:
     static const char *docPieMenuTriggerAction();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PieMenuAnimationDuration
     ///
@@ -1742,7 +1742,7 @@ public:
     static const char *docPieMenuAnimationDuration();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PieMenuAnimationCurve
     ///
@@ -1754,7 +1754,7 @@ public:
     static const char *docPieMenuAnimationCurve();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PieMenuCenterRadius
     ///
@@ -1766,7 +1766,7 @@ public:
     static const char *docPieMenuCenterRadius();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PieMenuPopup
     ///
@@ -1778,7 +1778,7 @@ public:
     static const char *docPieMenuPopup();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StickyTaskControl
     ///
@@ -1790,7 +1790,7 @@ public:
     static const char *docStickyTaskControl();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ColorOnTop
     ///
@@ -1802,7 +1802,7 @@ public:
     static const char *docColorOnTop();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoSortWBList
     ///
@@ -1814,7 +1814,7 @@ public:
     static const char *docAutoSortWBList();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaxCameraAnimatePeriod
     ///
@@ -1826,7 +1826,7 @@ public:
     static const char *docMaxCameraAnimatePeriod();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TaskNoWheelFocus
     ///
@@ -1838,7 +1838,7 @@ public:
     static const char *docTaskNoWheelFocus();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GestureLongPressRotationCenter
     ///
@@ -1850,7 +1850,7 @@ public:
     static const char *docGestureLongPressRotationCenter();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CheckWidgetPlacementOnRestore
     ///
@@ -1862,7 +1862,7 @@ public:
     static const char *docCheckWidgetPlacementOnRestore();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TextCursorWidth
     ///
@@ -1875,7 +1875,7 @@ public:
     static void onTextCursorWidthChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreselectionToolTipCorner
     ///
@@ -1887,7 +1887,7 @@ public:
     static const char *docPreselectionToolTipCorner();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreselectionToolTipOffsetX
     ///
@@ -1899,7 +1899,7 @@ public:
     static const char *docPreselectionToolTipOffsetX();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreselectionToolTipOffsetY
     ///
@@ -1911,7 +1911,7 @@ public:
     static const char *docPreselectionToolTipOffsetY();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreselectionToolTipFontSize
     ///
@@ -1923,7 +1923,7 @@ public:
     static const char *docPreselectionToolTipFontSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SectionFill
     ///
@@ -1935,7 +1935,7 @@ public:
     static const char *docSectionFill();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SectionFillInvert
     ///
@@ -1947,7 +1947,7 @@ public:
     static const char *docSectionFillInvert();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SectionConcave
     ///
@@ -1959,7 +1959,7 @@ public:
     static const char *docSectionConcave();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NoSectionOnTop
     ///
@@ -1971,7 +1971,7 @@ public:
     static const char *docNoSectionOnTop();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SectionHatchTextureScale
     ///
@@ -1983,7 +1983,7 @@ public:
     static const char *docSectionHatchTextureScale();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SectionHatchTexture
     ///
@@ -1996,7 +1996,7 @@ public:
     static void onSectionHatchTextureChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SectionHatchTextureEnable
     ///
@@ -2008,7 +2008,7 @@ public:
     static const char *docSectionHatchTextureEnable();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SectionFillGroup
     ///
@@ -2021,7 +2021,7 @@ public:
     static const char *docSectionFillGroup();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowClipPlane
     ///
@@ -2033,7 +2033,7 @@ public:
     static const char *docShowClipPlane();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ClipPlaneSize
     ///
@@ -2045,7 +2045,7 @@ public:
     static const char *docClipPlaneSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ClipPlaneColor
     ///
@@ -2057,7 +2057,7 @@ public:
     static const char *docClipPlaneColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ClipPlaneLineWidth
     ///
@@ -2069,7 +2069,7 @@ public:
     static const char *docClipPlaneLineWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransformOnTop
     ///
@@ -2082,7 +2082,7 @@ public:
     static const char *docTransformOnTop();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionColorDifference
     ///
@@ -2095,7 +2095,7 @@ public:
     static const char *docSelectionColorDifference();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderCacheMergeCount
     ///
@@ -2109,7 +2109,7 @@ public:
     static const char *docRenderCacheMergeCount();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderCacheMergeCountMin
     ///
@@ -2121,7 +2121,7 @@ public:
     static const char *docRenderCacheMergeCountMin();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderCacheMergeCountMax
     ///
@@ -2133,7 +2133,7 @@ public:
     static const char *docRenderCacheMergeCountMax();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderCacheMergeDepthMax
     ///
@@ -2145,7 +2145,7 @@ public:
     static const char *docRenderCacheMergeDepthMax();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderCacheMergeDepthMin
     ///
@@ -2157,7 +2157,7 @@ public:
     static const char *docRenderCacheMergeDepthMin();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderCacheKeepMax
     ///
@@ -2171,7 +2171,7 @@ public:
     static const char *docRenderCacheKeepMax();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderCacheIncremental
     ///
@@ -2186,7 +2186,7 @@ public:
     static const char *docRenderCacheIncremental();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderCacheMeshReuse
     ///
@@ -2200,7 +2200,7 @@ public:
     static const char *docRenderCacheMeshReuse();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LiveImportRedrawInterval
     ///
@@ -2215,7 +2215,7 @@ public:
     static const char *docLiveImportRedrawInterval();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LiveImportRedrawBudget
     ///
@@ -2230,7 +2230,7 @@ public:
     static const char *docLiveImportRedrawBudget();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LiveImportPumpInterval
     ///
@@ -2244,7 +2244,7 @@ public:
     static const char *docLiveImportPumpInterval();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderHighlightPolygonOffsetFactor
     ///
@@ -2258,7 +2258,7 @@ public:
     static const char *docRenderHighlightPolygonOffsetFactor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderHighlightPolygonOffsetUnits
     ///
@@ -2272,7 +2272,7 @@ public:
     static const char *docRenderHighlightPolygonOffsetUnits();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ForceSolidSingleSideLighting
     ///
@@ -2286,7 +2286,7 @@ public:
     static void onForceSolidSingleSideLightingChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultFontSize
     ///
@@ -2300,7 +2300,7 @@ public:
     static void onDefaultFontSizeChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableTaskPanelKeyTranslate
     ///
@@ -2314,7 +2314,7 @@ public:
     static void onEnableTaskPanelKeyTranslateChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EscapeEndsEdit
     ///
@@ -2329,7 +2329,7 @@ public:
     static const char *docEscapeEndsEdit();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EscapeEndsEditNoticeShown
     ///
@@ -2343,7 +2343,7 @@ public:
     static const char *docEscapeEndsEditNoticeShown();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableMenuBarCheckBox
     ///
@@ -2357,7 +2357,7 @@ public:
     static const char *docEnableMenuBarCheckBox();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableBacklight
     ///
@@ -2370,7 +2370,7 @@ public:
     static const char *docEnableBacklight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BacklightColor
     ///
@@ -2383,7 +2383,7 @@ public:
     static const char *docBacklightColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BacklightIntensity
     ///
@@ -2399,7 +2399,7 @@ public:
     static const char *docBacklightIntensity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverrideSelectability
     ///
@@ -2411,7 +2411,7 @@ public:
     static const char *docOverrideSelectability();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionStackSize
     ///
@@ -2423,7 +2423,7 @@ public:
     static const char *docSelectionStackSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultDrawStyle
     ///
@@ -2435,7 +2435,7 @@ public:
     static const char *docDefaultDrawStyle();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ToolTipIconSize
     ///
@@ -2449,7 +2449,7 @@ public:
     static const char *docToolTipIconSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ToolTipDisable
     ///
@@ -2462,7 +2462,7 @@ public:
     static const char *docToolTipDisable();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AxisXColor
     ///
@@ -2475,7 +2475,7 @@ public:
     static const char *docAxisXColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AxisYColor
     ///
@@ -2488,7 +2488,7 @@ public:
     static const char *docAxisYColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AxisZColor
     ///
@@ -2501,7 +2501,7 @@ public:
     static const char *docAxisZColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DatumScreenSize
     ///
@@ -2515,7 +2515,7 @@ public:
     static const char *docDatumScreenSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DatumScale
     ///
@@ -2528,7 +2528,7 @@ public:
     static const char *docDatumScale();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DatumPlaneSize
     ///
@@ -2540,7 +2540,7 @@ public:
     static const char *docDatumPlaneSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DatumLineSize
     ///
@@ -2552,7 +2552,7 @@ public:
     static const char *docDatumLineSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DatumTemporaryScaleFactor
     ///
@@ -2564,7 +2564,7 @@ public:
     static const char *docDatumTemporaryScaleFactor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DatumShowThrough
     ///
@@ -2579,7 +2579,7 @@ public:
     static const char *docDatumShowThrough();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EyeDistance
     ///
@@ -2592,7 +2592,7 @@ public:
     static const char *docEyeDistance();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CornerCoordSystem
     ///
@@ -2605,7 +2605,7 @@ public:
     static const char *docCornerCoordSystem();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CornerCoordSystemSize
     ///
@@ -2618,7 +2618,7 @@ public:
     static const char *docCornerCoordSystemSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowAxisCross
     ///
@@ -2631,7 +2631,7 @@ public:
     static const char *docShowAxisCross();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowFPS
     ///
@@ -2643,7 +2643,7 @@ public:
     static const char *docShowFPS();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseVBO
     ///
@@ -2657,7 +2657,7 @@ public:
     static const char *docUseVBO();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Orthographic
     ///
@@ -2670,7 +2670,7 @@ public:
     static const char *docOrthographic();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Perspective
     ///
@@ -2684,7 +2684,7 @@ public:
     static const char *docPerspective();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ApplyCameraTypeToAll
     ///
@@ -2697,7 +2697,7 @@ public:
     static const char *docApplyCameraTypeToAll();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AntiAliasing
     ///
@@ -2712,7 +2712,7 @@ public:
     static const char *docAntiAliasing();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransparentObjectRenderType
     ///
@@ -2726,7 +2726,7 @@ public:
     static const char *docTransparentObjectRenderType();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter InternalTextureFormat
     ///
@@ -2741,7 +2741,7 @@ public:
     static const char *docInternalTextureFormat();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Gradient
     ///
@@ -2755,7 +2755,7 @@ public:
     static const char *docGradient();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RadialGradient
     ///
@@ -2769,7 +2769,7 @@ public:
     static const char *docRadialGradient();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Simple
     ///
@@ -2783,7 +2783,7 @@ public:
     static const char *docSimple();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BackgroundColor
     ///
@@ -2796,7 +2796,7 @@ public:
     static const char *docBackgroundColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BackgroundColor2
     ///
@@ -2809,7 +2809,7 @@ public:
     static const char *docBackgroundColor2();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BackgroundColor3
     ///
@@ -2822,7 +2822,7 @@ public:
     static const char *docBackgroundColor3();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BackgroundColor4
     ///
@@ -2835,7 +2835,7 @@ public:
     static const char *docBackgroundColor4();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseBackgroundColorMid
     ///
@@ -2848,7 +2848,7 @@ public:
     static const char *docUseBackgroundColorMid();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableHeadlight
     ///
@@ -2861,7 +2861,7 @@ public:
     static const char *docEnableHeadlight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HeadlightColor
     ///
@@ -2873,7 +2873,7 @@ public:
     static const char *docHeadlightColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HeadlightIntensity
     ///
@@ -2886,7 +2886,7 @@ public:
     static const char *docHeadlightIntensity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HeadlightDirection
     ///
@@ -2901,7 +2901,7 @@ public:
     static const char *docHeadlightDirection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BacklightDirection
     ///
@@ -2914,7 +2914,7 @@ public:
     static const char *docBacklightDirection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableFillLight
     ///
@@ -2927,7 +2927,7 @@ public:
     static const char *docEnableFillLight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FillLightColor
     ///
@@ -2939,7 +2939,7 @@ public:
     static const char *docFillLightColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FillLightIntensity
     ///
@@ -2952,7 +2952,7 @@ public:
     static const char *docFillLightIntensity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FillLightDirection
     ///
@@ -2965,7 +2965,7 @@ public:
     static const char *docFillLightDirection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AmbientLightColor
     ///
@@ -2977,7 +2977,7 @@ public:
     static const char *docAmbientLightColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AmbientLightIntensity
     ///
@@ -2990,7 +2990,7 @@ public:
     static const char *docAmbientLightIntensity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NavigationStyle
     ///
@@ -3004,7 +3004,7 @@ public:
     static const char *docNavigationStyle();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SameStyleForAllViews
     ///
@@ -3018,7 +3018,7 @@ public:
     static const char *docSameStyleForAllViews();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OrbitStyle
     ///
@@ -3031,7 +3031,7 @@ public:
     static const char *docOrbitStyle();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RotationMode
     ///
@@ -3045,7 +3045,7 @@ public:
     static const char *docRotationMode();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Sensitivity
     ///
@@ -3058,7 +3058,7 @@ public:
     static const char *docSensitivity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ResetCursorPosition
     ///
@@ -3071,7 +3071,7 @@ public:
     static const char *docResetCursorPosition();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter InvertZoom
     ///
@@ -3085,7 +3085,7 @@ public:
     static const char *docInvertZoom();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ZoomAtCursor
     ///
@@ -3098,7 +3098,7 @@ public:
     static const char *docZoomAtCursor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ZoomStep
     ///
@@ -3111,7 +3111,7 @@ public:
     static const char *docZoomStep();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseNavigationAnimations
     ///
@@ -3124,7 +3124,7 @@ public:
     static const char *docUseNavigationAnimations();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseSpinningAnimations
     ///
@@ -3137,7 +3137,7 @@ public:
     static const char *docUseSpinningAnimations();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AnimationDuration
     ///
@@ -3150,7 +3150,7 @@ public:
     static const char *docAnimationDuration();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter stopAnimatingIfDeactivated
     ///
@@ -3163,7 +3163,7 @@ public:
     static const char *docstopAnimatingIfDeactivated();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowRotationCenter
     ///
@@ -3176,7 +3176,7 @@ public:
     static const char *docShowRotationCenter();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RotationCenterSize
     ///
@@ -3189,7 +3189,7 @@ public:
     static const char *docRotationCenterSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RotationCenterColor
     ///
@@ -3202,7 +3202,7 @@ public:
     static const char *docRotationCenterColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NewDocumentCameraOrientation
     ///
@@ -3217,7 +3217,7 @@ public:
     static const char *docNewDocumentCameraOrientation();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoFitToView
     ///
@@ -3229,7 +3229,7 @@ public:
     static const char *docAutoFitToView();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowNaviCube
     ///
@@ -3241,7 +3241,7 @@ public:
     static const char *docShowNaviCube();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DisableTouchTilt
     ///
@@ -3254,7 +3254,7 @@ public:
     static const char *docDisableTouchTilt();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NavigationDebug
     ///
@@ -3267,7 +3267,7 @@ public:
     static const char *docNavigationDebug();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GestureRollFwdCommand
     ///
@@ -3279,7 +3279,7 @@ public:
     static const char *docGestureRollFwdCommand();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GestureRollBackCommand
     ///
@@ -3291,7 +3291,7 @@ public:
     static const char *docGestureRollBackCommand();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SaveWBbyTab
     ///
@@ -3304,7 +3304,7 @@ public:
     static const char *docSaveWBbyTab();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CbLabelColor
     ///
@@ -3317,7 +3317,7 @@ public:
     static const char *docCbLabelColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CbLabelTextSize
     ///
@@ -3330,7 +3330,7 @@ public:
     static const char *docCbLabelTextSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BoundingBoxFontSize
     ///
@@ -3343,7 +3343,7 @@ public:
     static const char *docBoundingBoxFontSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DatumPointSize
     ///
@@ -3355,7 +3355,7 @@ public:
     static const char *docDatumPointSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LocalCoordinateSystemSize
     ///
@@ -3368,7 +3368,7 @@ public:
     static const char *docLocalCoordinateSystemSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultShapeShininess
     ///
@@ -3381,7 +3381,7 @@ public:
     static const char *docDefaultShapeShininess();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DimensionsVisible
     ///
@@ -3395,7 +3395,7 @@ public:
     static const char *docDimensionsVisible();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Dimensions3dVisible
     ///
@@ -3408,7 +3408,7 @@ public:
     static const char *docDimensions3dVisible();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DimensionsDeltaVisible
     ///
@@ -3422,7 +3422,7 @@ public:
     static const char *docDimensionsDeltaVisible();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SavePicture
     ///
@@ -3437,7 +3437,7 @@ public:
     static const char *docSavePicture();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HeadlightRotationX
     ///
@@ -3451,7 +3451,7 @@ public:
     static const char *docHeadlightRotationX();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HeadlightRotationY
     ///
@@ -3464,7 +3464,7 @@ public:
     static const char *docHeadlightRotationY();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HeadlightRotationZ
     ///
@@ -3477,7 +3477,7 @@ public:
     static const char *docHeadlightRotationZ();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HeadlightRotationW
     ///
@@ -3490,7 +3490,7 @@ public:
     static const char *docHeadlightRotationW();
     //@}
 
-    // Auto generated code (Gui/ViewParams.py:1101)
+    // Auto generated code (Gui/ViewParams.py:declare_begin)
     static const std::vector<QString> AnimationCurveTypes;
 
     static void onViewParamChanged(const char *sReason);
@@ -3517,11 +3517,11 @@ public:
 ViewParams.declare_end()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class ViewParams
 } // namespace Gui
 
-// Auto generated code (Gui/ViewParams.py:1114)
+// Auto generated code (Gui/ViewParams.py:declare_end)
 namespace Gui {
 /// Obtain all display style names, terminated by nullptr entry.
 GuiExport const char **drawStyleNames();

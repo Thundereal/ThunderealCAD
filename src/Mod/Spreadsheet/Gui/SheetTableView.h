@@ -147,11 +147,13 @@ protected:
     QMenu *pasteMenu;
 
     /*[[[cog
+    import os, sys
+    sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(cog.inFile)), '..', 'App', '.')))
     import SheetParams
     SheetParams.declare_edit_modes_actions()
     ]]]*/
 
-    // Auto generated code (Mod/Spreadsheet/App/SheetParams.py:217)
+    // Auto generated code (Mod/Spreadsheet/App/SheetParams.py:declare_edit_modes_actions)
     QAction *actionEditNormal;
     QAction *actionEditButton;
     QAction *actionEditCombo;

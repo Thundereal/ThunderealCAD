@@ -35,7 +35,7 @@ import DlgSettingsDrawStyles
 DlgSettingsDrawStyles.define_begin()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:669)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #ifndef _PreComp_
 #   include <QApplication>
 #   include <QLabel>
@@ -45,12 +45,12 @@ DlgSettingsDrawStyles.define_begin()
 #   include <QHBoxLayout>
 #endif
 #include <Gui/ViewParams.h>
-// Auto generated code (Tools/params_utils.py:691)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #include "Gui/PreferencePages/DlgSettingsDrawStyles.h"
 using namespace Gui::Dialog;
 /* TRANSLATOR Gui::Dialog::DlgSettingsDrawStyles */
 
-// Auto generated code (Tools/params_utils.py:700)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     : PreferencePage( parent )
 {
@@ -59,7 +59,7 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     auto layout = new QVBoxLayout(this);
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupGeneral = new QGroupBox(this);
     layout->addWidget(groupGeneral);
     auto layoutHorizGeneral = new QHBoxLayout(groupGeneral);
@@ -67,10 +67,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     layoutHorizGeneral->addLayout(layoutGeneral);
     layoutHorizGeneral->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGeneral->addLayout(layoutRow);
     labelDefaultDrawStyle = new QLabel(this);
     layoutRow->addWidget(labelDefaultDrawStyle);
@@ -78,14 +78,14 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     layoutRow->addWidget(DefaultDrawStyle);
     DefaultDrawStyle->setEntryName("DefaultDrawStyle");
     DefaultDrawStyle->setParamGrpPath("View");
-    for (int i=0; i<8; ++i) // Auto generated code (Tools/params_utils.py:1312)
+    for (int i=0; i<8; ++i) // Auto generated code (Tools/params_utils.py:init_widget)
         DefaultDrawStyle->addItem(QString());
     DefaultDrawStyle->setCurrentIndex(Gui::ViewParams::defaultDefaultDrawStyle());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGeneral->addLayout(layoutRow);
     ForceSolidSingleSideLighting = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ForceSolidSingleSideLighting);
@@ -94,7 +94,7 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ForceSolidSingleSideLighting->setParamGrpPath("View");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupSelection = new QGroupBox(this);
     layout->addWidget(groupSelection);
     auto layoutHorizSelection = new QHBoxLayout(groupSelection);
@@ -102,10 +102,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     layoutHorizSelection->addLayout(layoutSelection);
     layoutHorizSelection->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutSelection->addLayout(layoutRow);
     labelTransparencyOnTop = new QLabel(this);
     layoutRow->addWidget(labelTransparencyOnTop);
@@ -116,10 +116,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     TransparencyOnTop->setEntryName("TransparencyOnTop");
     TransparencyOnTop->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutSelection->addLayout(layoutRow);
     labelSelectionLineThicken = new QLabel(this);
     layoutRow->addWidget(labelSelectionLineThicken);
@@ -130,10 +130,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     SelectionLineThicken->setEntryName("SelectionLineThicken");
     SelectionLineThicken->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutSelection->addLayout(layoutRow);
     labelSelectionLineMaxWidth = new QLabel(this);
     layoutRow->addWidget(labelSelectionLineMaxWidth);
@@ -144,10 +144,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     SelectionLineMaxWidth->setEntryName("SelectionLineMaxWidth");
     SelectionLineMaxWidth->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutSelection->addLayout(layoutRow);
     labelSelectionPointScale = new QLabel(this);
     layoutRow->addWidget(labelSelectionPointScale);
@@ -158,10 +158,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     SelectionPointScale->setEntryName("SelectionPointScale");
     SelectionPointScale->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutSelection->addLayout(layoutRow);
     labelSelectionPointMaxSize = new QLabel(this);
     layoutRow->addWidget(labelSelectionPointMaxSize);
@@ -172,10 +172,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     SelectionPointMaxSize->setEntryName("SelectionPointMaxSize");
     SelectionPointMaxSize->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutSelection->addLayout(layoutRow);
     labelSelectionLinePattern = new QLabel(this);
     layoutRow->addWidget(labelSelectionLinePattern);
@@ -183,16 +183,16 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     layoutRow->addWidget(SelectionLinePattern);
     SelectionLinePattern->setEntryName("SelectionLinePattern");
     SelectionLinePattern->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1374)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     for (int i=1; i<SelectionLinePattern->count(); ++i) {
         if (SelectionLinePattern->itemData(i).toInt() == 0)
             SelectionLinePattern->setCurrentIndex(i);
     }
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutSelection->addLayout(layoutRow);
     labelSelectionLinePatternScale = new QLabel(this);
     layoutRow->addWidget(labelSelectionLinePatternScale);
@@ -203,10 +203,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     SelectionLinePatternScale->setEntryName("SelectionLinePatternScale");
     SelectionLinePatternScale->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutSelection->addLayout(layoutRow);
     labelSelectionHiddenLineWidth = new QLabel(this);
     layoutRow->addWidget(labelSelectionHiddenLineWidth);
@@ -217,10 +217,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     SelectionHiddenLineWidth->setEntryName("SelectionHiddenLineWidth");
     SelectionHiddenLineWidth->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutSelection->addLayout(layoutRow);
     labelOutlineThicken = new QLabel(this);
     layoutRow->addWidget(labelOutlineThicken);
@@ -232,7 +232,7 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     OutlineThicken->setParamGrpPath("View");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupDatums = new QGroupBox(this);
     layout->addWidget(groupDatums);
     auto layoutHorizDatums = new QHBoxLayout(groupDatums);
@@ -240,10 +240,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     layoutHorizDatums->addLayout(layoutDatums);
     layoutHorizDatums->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutDatums->addLayout(layoutRow);
     DatumScreenSize = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(DatumScreenSize);
@@ -251,10 +251,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     DatumScreenSize->setEntryName("DatumScreenSize");
     DatumScreenSize->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutDatums->addLayout(layoutRow);
     labelDatumScale = new QLabel(this);
     layoutRow->addWidget(labelDatumScale);
@@ -263,16 +263,16 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     DatumScale->setValue(Gui::ViewParams::defaultDatumScale());
     DatumScale->setEntryName("DatumScale");
     DatumScale->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DatumScale->setMinimum(1.0);
     DatumScale->setMaximum(1000.0);
     DatumScale->setSingleStep(10.0);
     DatumScale->setValue(Gui::ViewParams::defaultDatumScale());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutDatums->addLayout(layoutRow);
     labelDatumPlaneSize = new QLabel(this);
     layoutRow->addWidget(labelDatumPlaneSize);
@@ -281,16 +281,16 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     DatumPlaneSize->setValue(Gui::ViewParams::defaultDatumPlaneSize());
     DatumPlaneSize->setEntryName("DatumPlaneSize");
     DatumPlaneSize->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DatumPlaneSize->setMinimum(1.0);
     DatumPlaneSize->setMaximum(1000.0);
     DatumPlaneSize->setSingleStep(1.0);
     DatumPlaneSize->setValue(Gui::ViewParams::defaultDatumPlaneSize());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutDatums->addLayout(layoutRow);
     labelDatumLineSize = new QLabel(this);
     layoutRow->addWidget(labelDatumLineSize);
@@ -299,16 +299,16 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     DatumLineSize->setValue(Gui::ViewParams::defaultDatumLineSize());
     DatumLineSize->setEntryName("DatumLineSize");
     DatumLineSize->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DatumLineSize->setMinimum(1.0);
     DatumLineSize->setMaximum(1000.0);
     DatumLineSize->setSingleStep(1.0);
     DatumLineSize->setValue(Gui::ViewParams::defaultDatumLineSize());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutDatums->addLayout(layoutRow);
     labelDatumTemporaryScaleFactor = new QLabel(this);
     layoutRow->addWidget(labelDatumTemporaryScaleFactor);
@@ -317,17 +317,17 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     DatumTemporaryScaleFactor->setValue(Gui::ViewParams::defaultDatumTemporaryScaleFactor());
     DatumTemporaryScaleFactor->setEntryName("DatumTemporaryScaleFactor");
     DatumTemporaryScaleFactor->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DatumTemporaryScaleFactor->setMinimum(1.0);
     DatumTemporaryScaleFactor->setMaximum(10.0);
     DatumTemporaryScaleFactor->setSingleStep(0.5);
     DatumTemporaryScaleFactor->setDecimals(1);
     DatumTemporaryScaleFactor->setValue(Gui::ViewParams::defaultDatumTemporaryScaleFactor());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutDatums->addLayout(layoutRow);
     DatumShowThrough = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(DatumShowThrough);
@@ -336,7 +336,7 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     DatumShowThrough->setParamGrpPath("View");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupHiddenLines = new QGroupBox(this);
     layout->addWidget(groupHiddenLines);
     auto layoutHorizHiddenLines = new QHBoxLayout(groupHiddenLines);
@@ -344,10 +344,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     layoutHorizHiddenLines->addLayout(layoutHiddenLines);
     layoutHorizHiddenLines->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     labelHiddenLineSync = new QLabel(this);
     layoutRow->addWidget(labelHiddenLineSync);
@@ -355,14 +355,14 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     layoutRow->addWidget(HiddenLineSync);
     HiddenLineSync->setEntryName("HiddenLineSync");
     HiddenLineSync->setParamGrpPath("View");
-    for (int i=0; i<4; ++i) // Auto generated code (Tools/params_utils.py:1312)
+    for (int i=0; i<4; ++i) // Auto generated code (Tools/params_utils.py:init_widget)
         HiddenLineSync->addItem(QString());
     HiddenLineSync->setCurrentIndex(Gui::ViewParams::defaultHiddenLineSync());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLineFaceColor = new Gui::PrefColorButton(this);
     layoutRow->addWidget(HiddenLineFaceColor);
@@ -378,10 +378,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     connect(HiddenLineOverrideFaceColor, SIGNAL(toggled(bool)), HiddenLineFaceColor, SLOT(setEnabled(bool)));
     HiddenLineFaceColor->setAllowTransparency(true);
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLineColor = new Gui::PrefColorButton(this);
     layoutRow->addWidget(HiddenLineColor);
@@ -397,10 +397,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     connect(HiddenLineOverrideColor, SIGNAL(toggled(bool)), HiddenLineColor, SLOT(setEnabled(bool)));
     HiddenLineColor->setAllowTransparency(true);
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLineBackground = new Gui::PrefColorButton(this);
     layoutRow->addWidget(HiddenLineBackground);
@@ -416,10 +416,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     connect(HiddenLineOverrideBackground, SIGNAL(toggled(bool)), HiddenLineBackground, SLOT(setEnabled(bool)));
     HiddenLineBackground->setAllowTransparency(true);
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLineShaded = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HiddenLineShaded);
@@ -427,10 +427,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLineShaded->setEntryName("HiddenLineShaded");
     HiddenLineShaded->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLineShowOutline = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HiddenLineShowOutline);
@@ -438,10 +438,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLineShowOutline->setEntryName("HiddenLineShowOutline");
     HiddenLineShowOutline->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLinePerFaceOutline = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HiddenLinePerFaceOutline);
@@ -449,10 +449,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLinePerFaceOutline->setEntryName("HiddenLinePerFaceOutline");
     HiddenLinePerFaceOutline->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLineSceneOutline = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HiddenLineSceneOutline);
@@ -460,10 +460,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLineSceneOutline->setEntryName("HiddenLineSceneOutline");
     HiddenLineSceneOutline->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     labelHiddenLineOutlineWidth = new QLabel(this);
     layoutRow->addWidget(labelHiddenLineOutlineWidth);
@@ -472,16 +472,16 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLineOutlineWidth->setValue(Gui::ViewParams::defaultHiddenLineOutlineWidth());
     HiddenLineOutlineWidth->setEntryName("HiddenLineOutlineWidth");
     HiddenLineOutlineWidth->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     HiddenLineOutlineWidth->setMinimum(0.0);
     HiddenLineOutlineWidth->setMaximum(100.0);
     HiddenLineOutlineWidth->setSingleStep(0.5);
     HiddenLineOutlineWidth->setValue(Gui::ViewParams::defaultHiddenLineOutlineWidth());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLineHideFace = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HiddenLineHideFace);
@@ -489,10 +489,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLineHideFace->setEntryName("HiddenLineHideFace");
     HiddenLineHideFace->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLineHideSeam = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HiddenLineHideSeam);
@@ -500,10 +500,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLineHideSeam->setEntryName("HiddenLineHideSeam");
     HiddenLineHideSeam->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLineHideVertex = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HiddenLineHideVertex);
@@ -511,10 +511,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLineHideVertex->setEntryName("HiddenLineHideVertex");
     HiddenLineHideVertex->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     HiddenLineTransparency = new Gui::PrefDoubleSpinBox(this);
     layoutRow->addWidget(HiddenLineTransparency);
@@ -529,10 +529,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLineTransparency->setEnabled(HiddenLineOverrideTransparency->isChecked());
     connect(HiddenLineOverrideTransparency, SIGNAL(toggled(bool)), HiddenLineTransparency, SLOT(setEnabled(bool)));
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     labelHiddenLineWidth = new QLabel(this);
     layoutRow->addWidget(labelHiddenLineWidth);
@@ -543,10 +543,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLineWidth->setEntryName("HiddenLineWidth");
     HiddenLineWidth->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutHiddenLines->addLayout(layoutRow);
     labelHiddenLinePointSize = new QLabel(this);
     layoutRow->addWidget(labelHiddenLinePointSize);
@@ -558,7 +558,7 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     HiddenLinePointSize->setParamGrpPath("View");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupShadow = new QGroupBox(this);
     layout->addWidget(groupShadow);
     auto layoutHorizShadow = new QHBoxLayout(groupShadow);
@@ -566,10 +566,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     layoutHorizShadow->addLayout(layoutShadow);
     layoutHorizShadow->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowSync = new QLabel(this);
     layoutRow->addWidget(labelShadowSync);
@@ -577,14 +577,14 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     layoutRow->addWidget(ShadowSync);
     ShadowSync->setEntryName("ShadowSync");
     ShadowSync->setParamGrpPath("View");
-    for (int i=0; i<4; ++i) // Auto generated code (Tools/params_utils.py:1312)
+    for (int i=0; i<4; ++i) // Auto generated code (Tools/params_utils.py:init_widget)
         ShadowSync->addItem(QString());
     ShadowSync->setCurrentIndex(Gui::ViewParams::defaultShadowSync());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     ShadowShowGround = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ShadowShowGround);
@@ -592,10 +592,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowShowGround->setEntryName("ShadowShowGround");
     ShadowShowGround->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     ShadowGroundBackFaceCull = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ShadowGroundBackFaceCull);
@@ -603,10 +603,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowGroundBackFaceCull->setEntryName("ShadowGroundBackFaceCull");
     ShadowGroundBackFaceCull->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowGroundColor = new QLabel(this);
     layoutRow->addWidget(labelShadowGroundColor);
@@ -617,10 +617,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowGroundColor->setParamGrpPath("View");
     ShadowGroundColor->setAllowTransparency(true);
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowGroundScale = new QLabel(this);
     layoutRow->addWidget(labelShadowGroundScale);
@@ -629,16 +629,16 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowGroundScale->setValue(Gui::ViewParams::defaultShadowGroundScale());
     ShadowGroundScale->setEntryName("ShadowGroundScale");
     ShadowGroundScale->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     ShadowGroundScale->setMinimum(0.0);
     ShadowGroundScale->setMaximum(10000000.0);
     ShadowGroundScale->setSingleStep(0.5);
     ShadowGroundScale->setValue(Gui::ViewParams::defaultShadowGroundScale());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowGroundTransparency = new QLabel(this);
     layoutRow->addWidget(labelShadowGroundTransparency);
@@ -647,16 +647,16 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowGroundTransparency->setValue(Gui::ViewParams::defaultShadowGroundTransparency());
     ShadowGroundTransparency->setEntryName("ShadowGroundTransparency");
     ShadowGroundTransparency->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     ShadowGroundTransparency->setMinimum(0.0);
     ShadowGroundTransparency->setMaximum(1.0);
     ShadowGroundTransparency->setSingleStep(0.1);
     ShadowGroundTransparency->setValue(Gui::ViewParams::defaultShadowGroundTransparency());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowGroundTexture = new QLabel(this);
     layoutRow->addWidget(labelShadowGroundTexture);
@@ -666,10 +666,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowGroundTexture->setEntryName("ShadowGroundTexture");
     ShadowGroundTexture->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowGroundTextureSize = new QLabel(this);
     layoutRow->addWidget(labelShadowGroundTextureSize);
@@ -678,16 +678,16 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowGroundTextureSize->setValue(Gui::ViewParams::defaultShadowGroundTextureSize());
     ShadowGroundTextureSize->setEntryName("ShadowGroundTextureSize");
     ShadowGroundTextureSize->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     ShadowGroundTextureSize->setMinimum(0.0);
     ShadowGroundTextureSize->setMaximum(10000000.0);
     ShadowGroundTextureSize->setSingleStep(10.0);
     ShadowGroundTextureSize->setValue(Gui::ViewParams::defaultShadowGroundTextureSize());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowGroundBumpMap = new QLabel(this);
     layoutRow->addWidget(labelShadowGroundBumpMap);
@@ -697,10 +697,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowGroundBumpMap->setEntryName("ShadowGroundBumpMap");
     ShadowGroundBumpMap->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     ShadowGroundShading = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ShadowGroundShading);
@@ -708,10 +708,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowGroundShading->setEntryName("ShadowGroundShading");
     ShadowGroundShading->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowPrecision = new QLabel(this);
     layoutRow->addWidget(labelShadowPrecision);
@@ -720,16 +720,16 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowPrecision->setValue(Gui::ViewParams::defaultShadowPrecision());
     ShadowPrecision->setEntryName("ShadowPrecision");
     ShadowPrecision->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     ShadowPrecision->setMinimum(0.0);
     ShadowPrecision->setMaximum(1.0);
     ShadowPrecision->setSingleStep(0.1);
     ShadowPrecision->setValue(Gui::ViewParams::defaultShadowPrecision());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowSmoothBorder = new QLabel(this);
     layoutRow->addWidget(labelShadowSmoothBorder);
@@ -740,10 +740,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowSmoothBorder->setEntryName("ShadowSmoothBorder");
     ShadowSmoothBorder->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowSpreadSize = new QLabel(this);
     layoutRow->addWidget(labelShadowSpreadSize);
@@ -752,16 +752,16 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowSpreadSize->setValue(Gui::ViewParams::defaultShadowSpreadSize());
     ShadowSpreadSize->setEntryName("ShadowSpreadSize");
     ShadowSpreadSize->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     ShadowSpreadSize->setMinimum(0);
     ShadowSpreadSize->setMaximum(10000000.0);
     ShadowSpreadSize->setSingleStep(500);
     ShadowSpreadSize->setValue(Gui::ViewParams::defaultShadowSpreadSize());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowSpreadSampleSize = new QLabel(this);
     layoutRow->addWidget(labelShadowSpreadSampleSize);
@@ -772,10 +772,10 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowSpreadSampleSize->setEntryName("ShadowSpreadSampleSize");
     ShadowSpreadSampleSize->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowEpsilon = new QLabel(this);
     layoutRow->addWidget(labelShadowEpsilon);
@@ -784,17 +784,17 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowEpsilon->setValue(Gui::ViewParams::defaultShadowEpsilon());
     ShadowEpsilon->setEntryName("ShadowEpsilon");
     ShadowEpsilon->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     ShadowEpsilon->setMinimum(0.0);
     ShadowEpsilon->setMaximum(1.0);
     ShadowEpsilon->setSingleStep(1e-05);
     ShadowEpsilon->setDecimals(10);
     ShadowEpsilon->setValue(Gui::ViewParams::defaultShadowEpsilon());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutShadow->addLayout(layoutRow);
     labelShadowThreshold = new QLabel(this);
     layoutRow->addWidget(labelShadowThreshold);
@@ -803,28 +803,28 @@ DlgSettingsDrawStyles::DlgSettingsDrawStyles(QWidget* parent)
     ShadowThreshold->setValue(Gui::ViewParams::defaultShadowThreshold());
     ShadowThreshold->setEntryName("ShadowThreshold");
     ShadowThreshold->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     ShadowThreshold->setMinimum(0.0);
     ShadowThreshold->setMaximum(1.0);
     ShadowThreshold->setSingleStep(0.1);
     ShadowThreshold->setValue(Gui::ViewParams::defaultShadowThreshold());
     layout->addItem(new QSpacerItem(40, 20, QSizePolicy::Fixed, QSizePolicy::Expanding));
     retranslateUi();
-    // Auto generated code (Tools/params_utils.py:709)
+    // Auto generated code (Tools/params_utils.py:preference_dialog_define)
     snapshot();
     Active = true;
 }
 
-// Auto generated code (Tools/params_utils.py:716)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 DlgSettingsDrawStyles::~DlgSettingsDrawStyles()
 {
     Active = false;
 }
 
-// Auto generated code (Tools/params_utils.py:725)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsDrawStyles::saveSettings()
 {
-    // Auto generated code (Tools/params_utils.py:561)
+    // Auto generated code (Tools/params_utils.py:widgets_save)
     DefaultDrawStyle->onSave();
     ForceSolidSingleSideLighting->onSave();
     TransparencyOnTop->onSave();
@@ -879,10 +879,10 @@ void DlgSettingsDrawStyles::saveSettings()
     ShadowThreshold->onSave();
 }
 
-// Auto generated code (Tools/params_utils.py:734)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsDrawStyles::loadSettings()
 {
-    // Auto generated code (Tools/params_utils.py:548)
+    // Auto generated code (Tools/params_utils.py:widgets_restore)
     DefaultDrawStyle->onRestore();
     ForceSolidSingleSideLighting->onRestore();
     TransparencyOnTop->onRestore();
@@ -937,7 +937,7 @@ void DlgSettingsDrawStyles::loadSettings()
     ShadowThreshold->onRestore();
 }
 
-// Auto generated code (Tools/params_utils.py:743)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsDrawStyles::retranslateUi()
 {
     setWindowTitle(QObject::tr("Display styles"));
@@ -945,7 +945,7 @@ void DlgSettingsDrawStyles::retranslateUi()
     DefaultDrawStyle->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docDefaultDrawStyle()));
     labelDefaultDrawStyle->setText(QObject::tr("Default display style"));
     labelDefaultDrawStyle->setToolTip(DefaultDrawStyle->toolTip());
-    // Auto generated code (Tools/params_utils.py:1337)
+    // Auto generated code (Tools/params_utils.py:retranslate)
     DefaultDrawStyle->setItemText(0, QObject::tr("As Is"));
     DefaultDrawStyle->setItemData(0, QObject::tr("Display style, normal display mode"), Qt::ToolTipRole);
     DefaultDrawStyle->setItemText(1, QObject::tr("Points"));
@@ -1013,7 +1013,7 @@ void DlgSettingsDrawStyles::retranslateUi()
     HiddenLineSync->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docHiddenLineSync()));
     labelHiddenLineSync->setText(QObject::tr("Synchronize"));
     labelHiddenLineSync->setToolTip(HiddenLineSync->toolTip());
-    // Auto generated code (Tools/params_utils.py:1337)
+    // Auto generated code (Tools/params_utils.py:retranslate)
     HiddenLineSync->setItemText(0, QObject::tr("None"));
     HiddenLineSync->setItemData(0, QObject::tr("No change to opened document"), Qt::ToolTipRole);
     HiddenLineSync->setItemText(1, QObject::tr("Apply to active view"));
@@ -1061,7 +1061,7 @@ void DlgSettingsDrawStyles::retranslateUi()
     ShadowSync->setToolTip(QApplication::translate("ViewParams", Gui::ViewParams::docShadowSync()));
     labelShadowSync->setText(QObject::tr("Synchronize"));
     labelShadowSync->setToolTip(ShadowSync->toolTip());
-    // Auto generated code (Tools/params_utils.py:1337)
+    // Auto generated code (Tools/params_utils.py:retranslate)
     ShadowSync->setItemText(0, QObject::tr("None"));
     ShadowSync->setItemData(0, QObject::tr("No change to opened document"), Qt::ToolTipRole);
     ShadowSync->setItemText(1, QObject::tr("Apply to active view"));
@@ -1114,7 +1114,7 @@ void DlgSettingsDrawStyles::retranslateUi()
     labelShadowThreshold->setToolTip(ShadowThreshold->toolTip());
 }
 
-// Auto generated code (Tools/params_utils.py:761)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsDrawStyles::changeEvent(QEvent *e)
 {
     if (e->type() == QEvent::LanguageChange) {
@@ -1123,10 +1123,10 @@ void DlgSettingsDrawStyles::changeEvent(QEvent *e)
     QWidget::changeEvent(e);
 }
 
-// Auto generated code (Tools/params_utils.py:774)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #include "moc_DlgSettingsDrawStyles.cpp"
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:203)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:define_begin)
 bool DlgSettingsDrawStyles::Active;
 //[[[end]]]
 
@@ -1144,10 +1144,10 @@ import DlgSettingsDrawStyles
 DlgSettingsDrawStyles.define_end()
 ]]]*/
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:209)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:define_end)
 DlgSettingsDrawStyles::Synced DlgSettingsDrawStyles::synced;
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:212)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:define_end)
 void DlgSettingsDrawStyles::snapshot()
 {
     synced.HiddenLineSync = ViewParams::getHiddenLineSync();
@@ -1183,7 +1183,7 @@ void DlgSettingsDrawStyles::snapshot()
     synced.ShadowThreshold = ViewParams::getShadowThreshold();
 }
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:224)
+// Auto generated code (Gui/PreferencePages/DlgSettingsDrawStyles.py:define_end)
 void DlgSettingsDrawStyles::onParamChanged(const char *sReason)
 {
     // Only a change reaches a view: OK writes every setting of the dialog,

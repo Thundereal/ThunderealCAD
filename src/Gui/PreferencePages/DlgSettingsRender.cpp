@@ -30,7 +30,7 @@ import DlgSettingsRender
 DlgSettingsRender.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:669)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #ifndef _PreComp_
 #   include <QApplication>
 #   include <QLabel>
@@ -40,12 +40,12 @@ DlgSettingsRender.define()
 #   include <QHBoxLayout>
 #endif
 #include <Gui/RenderParams.h>
-// Auto generated code (Tools/params_utils.py:691)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #include "Gui/PreferencePages/DlgSettingsRender.h"
 using namespace Gui::Dialog;
 /* TRANSLATOR Gui::Dialog::DlgSettingsRender */
 
-// Auto generated code (Tools/params_utils.py:700)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     : PreferencePage( parent )
 {
@@ -54,7 +54,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     auto layout = new QVBoxLayout(this);
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupGeneral = new QGroupBox(this);
     layout->addWidget(groupGeneral);
     auto layoutHorizGeneral = new QHBoxLayout(groupGeneral);
@@ -62,10 +62,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizGeneral->addLayout(layoutGeneral);
     layoutHorizGeneral->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGeneral->addLayout(layoutRow);
     labelSync = new QLabel(this);
     layoutRow->addWidget(labelSync);
@@ -73,14 +73,14 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutRow->addWidget(Sync);
     Sync->setEntryName("Sync");
     Sync->setParamGrpPath("View/Render");
-    for (int i=0; i<4; ++i) // Auto generated code (Tools/params_utils.py:1312)
+    for (int i=0; i<4; ++i) // Auto generated code (Tools/params_utils.py:init_widget)
         Sync->addItem(QString());
     Sync->setCurrentIndex(Gui::RenderParams::defaultSync());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGeneral->addLayout(layoutRow);
     labelType = new QLabel(this);
     layoutRow->addWidget(labelType);
@@ -89,7 +89,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     Type->setEntryName("Type");
     Type->setParamGrpPath("View/Render");
 
-    // Auto generated code (Gui/RenderParams.py:71)
+    // Auto generated code (Gui/RenderParams.py:init_widget)
     Type->setProperty("prefType", QByteArray());
     Type->addItem(QString(), QByteArray("Default"));
     Type->addItem(QString(), QByteArray("Legacy"));
@@ -98,10 +98,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     Type->setCurrentIndex(Type->findData(QByteArray(
                 Gui::RenderParams::defaultType().c_str())));
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGeneral->addLayout(layoutRow);
     labelOutputTransform = new QLabel(this);
     layoutRow->addWidget(labelOutputTransform);
@@ -109,14 +109,14 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutRow->addWidget(OutputTransform);
     OutputTransform->setEntryName("OutputTransform");
     OutputTransform->setParamGrpPath("View/Render");
-    for (int i=0; i<2; ++i) // Auto generated code (Tools/params_utils.py:1312)
+    for (int i=0; i<2; ++i) // Auto generated code (Tools/params_utils.py:init_widget)
         OutputTransform->addItem(QString());
     OutputTransform->setCurrentIndex(Gui::RenderParams::defaultOutputTransform());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGeneral->addLayout(layoutRow);
     labelExposure = new QLabel(this);
     layoutRow->addWidget(labelExposure);
@@ -128,7 +128,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     Exposure->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupIdlerefinement = new QGroupBox(this);
     layout->addWidget(groupIdlerefinement);
     auto layoutHorizIdlerefinement = new QHBoxLayout(groupIdlerefinement);
@@ -136,10 +136,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizIdlerefinement->addLayout(layoutIdlerefinement);
     layoutHorizIdlerefinement->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutIdlerefinement->addLayout(layoutRow);
     TemporalAccum = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(TemporalAccum);
@@ -147,10 +147,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     TemporalAccum->setEntryName("TemporalAccum");
     TemporalAccum->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutIdlerefinement->addLayout(layoutRow);
     labelTemporalAccumSamples = new QLabel(this);
     layoutRow->addWidget(labelTemporalAccumSamples);
@@ -162,7 +162,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     TemporalAccumSamples->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupScenestreaming = new QGroupBox(this);
     layout->addWidget(groupScenestreaming);
     auto layoutHorizScenestreaming = new QHBoxLayout(groupScenestreaming);
@@ -170,10 +170,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizScenestreaming->addLayout(layoutScenestreaming);
     layoutHorizScenestreaming->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutScenestreaming->addLayout(layoutRow);
     labelCoarseTessellation = new QLabel(this);
     layoutRow->addWidget(labelCoarseTessellation);
@@ -184,10 +184,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     CoarseTessellation->setEntryName("CoarseTessellation");
     CoarseTessellation->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutScenestreaming->addLayout(layoutRow);
     labelLevelTolerance = new QLabel(this);
     layoutRow->addWidget(labelLevelTolerance);
@@ -198,10 +198,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     LevelTolerance->setEntryName("LevelTolerance");
     LevelTolerance->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutScenestreaming->addLayout(layoutRow);
     labelLevelThreads = new QLabel(this);
     layoutRow->addWidget(labelLevelThreads);
@@ -212,10 +212,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     LevelThreads->setEntryName("LevelThreads");
     LevelThreads->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutScenestreaming->addLayout(layoutRow);
     labelLevelMemoryFloorMB = new QLabel(this);
     layoutRow->addWidget(labelLevelMemoryFloorMB);
@@ -226,10 +226,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     LevelMemoryFloorMB->setEntryName("LevelMemoryFloorMB");
     LevelMemoryFloorMB->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutScenestreaming->addLayout(layoutRow);
     labelGpuMemoryBudgetMB = new QLabel(this);
     layoutRow->addWidget(labelGpuMemoryBudgetMB);
@@ -241,7 +241,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     GpuMemoryBudgetMB->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupAmbientocclusion = new QGroupBox(this);
     layout->addWidget(groupAmbientocclusion);
     auto layoutHorizAmbientocclusion = new QHBoxLayout(groupAmbientocclusion);
@@ -249,10 +249,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizAmbientocclusion->addLayout(layoutAmbientocclusion);
     layoutHorizAmbientocclusion->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutAmbientocclusion->addLayout(layoutRow);
     AO = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(AO);
@@ -260,10 +260,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     AO->setEntryName("AO");
     AO->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutAmbientocclusion->addLayout(layoutRow);
     labelAOMethod = new QLabel(this);
     layoutRow->addWidget(labelAOMethod);
@@ -271,14 +271,14 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutRow->addWidget(AOMethod);
     AOMethod->setEntryName("AOMethod");
     AOMethod->setParamGrpPath("View/Render");
-    for (int i=0; i<2; ++i) // Auto generated code (Tools/params_utils.py:1312)
+    for (int i=0; i<2; ++i) // Auto generated code (Tools/params_utils.py:init_widget)
         AOMethod->addItem(QString());
     AOMethod->setCurrentIndex(Gui::RenderParams::defaultAOMethod());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutAmbientocclusion->addLayout(layoutRow);
     labelAOSlices = new QLabel(this);
     layoutRow->addWidget(labelAOSlices);
@@ -289,10 +289,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     AOSlices->setEntryName("AOSlices");
     AOSlices->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutAmbientocclusion->addLayout(layoutRow);
     labelAOSteps = new QLabel(this);
     layoutRow->addWidget(labelAOSteps);
@@ -303,10 +303,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     AOSteps->setEntryName("AOSteps");
     AOSteps->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutAmbientocclusion->addLayout(layoutRow);
     labelAORadius = new QLabel(this);
     layoutRow->addWidget(labelAORadius);
@@ -317,10 +317,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     AORadius->setEntryName("AORadius");
     AORadius->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutAmbientocclusion->addLayout(layoutRow);
     labelAOIntensity = new QLabel(this);
     layoutRow->addWidget(labelAOIntensity);
@@ -332,7 +332,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     AOIntensity->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupPhysicallybasedshading = new QGroupBox(this);
     layout->addWidget(groupPhysicallybasedshading);
     auto layoutHorizPhysicallybasedshading = new QHBoxLayout(groupPhysicallybasedshading);
@@ -340,10 +340,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizPhysicallybasedshading->addLayout(layoutPhysicallybasedshading);
     layoutHorizPhysicallybasedshading->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPhysicallybasedshading->addLayout(layoutRow);
     PBR = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(PBR);
@@ -351,10 +351,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     PBR->setEntryName("PBR");
     PBR->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPhysicallybasedshading->addLayout(layoutRow);
     labelPBRMetallic = new QLabel(this);
     layoutRow->addWidget(labelPBRMetallic);
@@ -365,10 +365,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     PBRMetallic->setEntryName("PBRMetallic");
     PBRMetallic->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPhysicallybasedshading->addLayout(layoutRow);
     labelPBRRoughness = new QLabel(this);
     layoutRow->addWidget(labelPBRRoughness);
@@ -379,10 +379,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     PBRRoughness->setEntryName("PBRRoughness");
     PBRRoughness->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPhysicallybasedshading->addLayout(layoutRow);
     PBRFromSpecular = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(PBRFromSpecular);
@@ -390,10 +390,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     PBRFromSpecular->setEntryName("PBRFromSpecular");
     PBRFromSpecular->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPhysicallybasedshading->addLayout(layoutRow);
     labelShininessMapping = new QLabel(this);
     layoutRow->addWidget(labelShininessMapping);
@@ -401,14 +401,14 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutRow->addWidget(ShininessMapping);
     ShininessMapping->setEntryName("ShininessMapping");
     ShininessMapping->setParamGrpPath("View/Render");
-    for (int i=0; i<2; ++i) // Auto generated code (Tools/params_utils.py:1312)
+    for (int i=0; i<2; ++i) // Auto generated code (Tools/params_utils.py:init_widget)
         ShininessMapping->addItem(QString());
     ShininessMapping->setCurrentIndex(Gui::RenderParams::defaultShininessMapping());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPhysicallybasedshading->addLayout(layoutRow);
     labelPBREnvIntensity = new QLabel(this);
     layoutRow->addWidget(labelPBREnvIntensity);
@@ -420,7 +420,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     PBREnvIntensity->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupBumpmapping = new QGroupBox(this);
     layout->addWidget(groupBumpmapping);
     auto layoutHorizBumpmapping = new QHBoxLayout(groupBumpmapping);
@@ -428,10 +428,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizBumpmapping->addLayout(layoutBumpmapping);
     layoutHorizBumpmapping->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutBumpmapping->addLayout(layoutRow);
     labelBumpScale = new QLabel(this);
     layoutRow->addWidget(labelBumpScale);
@@ -442,10 +442,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     BumpScale->setEntryName("BumpScale");
     BumpScale->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutBumpmapping->addLayout(layoutRow);
     Parallax = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(Parallax);
@@ -454,7 +454,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     Parallax->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupVolumetriclighting = new QGroupBox(this);
     layout->addWidget(groupVolumetriclighting);
     auto layoutHorizVolumetriclighting = new QHBoxLayout(groupVolumetriclighting);
@@ -462,10 +462,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizVolumetriclighting->addLayout(layoutVolumetriclighting);
     layoutHorizVolumetriclighting->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutVolumetriclighting->addLayout(layoutRow);
     Volumetric = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(Volumetric);
@@ -473,10 +473,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     Volumetric->setEntryName("Volumetric");
     Volumetric->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutVolumetriclighting->addLayout(layoutRow);
     labelVolumetricIntensity = new QLabel(this);
     layoutRow->addWidget(labelVolumetricIntensity);
@@ -487,10 +487,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     VolumetricIntensity->setEntryName("VolumetricIntensity");
     VolumetricIntensity->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutVolumetriclighting->addLayout(layoutRow);
     labelVolumetricDensity = new QLabel(this);
     layoutRow->addWidget(labelVolumetricDensity);
@@ -501,10 +501,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     VolumetricDensity->setEntryName("VolumetricDensity");
     VolumetricDensity->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutVolumetriclighting->addLayout(layoutRow);
     Caustics = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(Caustics);
@@ -512,10 +512,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     Caustics->setEntryName("Caustics");
     Caustics->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutVolumetriclighting->addLayout(layoutRow);
     labelCausticsIntensity = new QLabel(this);
     layoutRow->addWidget(labelCausticsIntensity);
@@ -526,10 +526,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     CausticsIntensity->setEntryName("CausticsIntensity");
     CausticsIntensity->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutVolumetriclighting->addLayout(layoutRow);
     labelCausticsScale = new QLabel(this);
     layoutRow->addWidget(labelCausticsScale);
@@ -540,10 +540,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     CausticsScale->setEntryName("CausticsScale");
     CausticsScale->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutVolumetriclighting->addLayout(layoutRow);
     labelCausticsSpeed = new QLabel(this);
     layoutRow->addWidget(labelCausticsSpeed);
@@ -555,7 +555,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     CausticsSpeed->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupWatersurface = new QGroupBox(this);
     layout->addWidget(groupWatersurface);
     auto layoutHorizWatersurface = new QHBoxLayout(groupWatersurface);
@@ -563,10 +563,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizWatersurface->addLayout(layoutWatersurface);
     layoutHorizWatersurface->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutWatersurface->addLayout(layoutRow);
     WaterSurface = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(WaterSurface);
@@ -574,10 +574,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     WaterSurface->setEntryName("WaterSurface");
     WaterSurface->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutWatersurface->addLayout(layoutRow);
     labelWaterWaveStrength = new QLabel(this);
     layoutRow->addWidget(labelWaterWaveStrength);
@@ -588,10 +588,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     WaterWaveStrength->setEntryName("WaterWaveStrength");
     WaterWaveStrength->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutWatersurface->addLayout(layoutRow);
     labelWaterWaveScale = new QLabel(this);
     layoutRow->addWidget(labelWaterWaveScale);
@@ -602,10 +602,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     WaterWaveScale->setEntryName("WaterWaveScale");
     WaterWaveScale->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutWatersurface->addLayout(layoutRow);
     labelWaterWaveSpeed = new QLabel(this);
     layoutRow->addWidget(labelWaterWaveSpeed);
@@ -617,7 +617,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     WaterWaveSpeed->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupBloom = new QGroupBox(this);
     layout->addWidget(groupBloom);
     auto layoutHorizBloom = new QHBoxLayout(groupBloom);
@@ -625,10 +625,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizBloom->addLayout(layoutBloom);
     layoutHorizBloom->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutBloom->addLayout(layoutRow);
     Bloom = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(Bloom);
@@ -636,10 +636,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     Bloom->setEntryName("Bloom");
     Bloom->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutBloom->addLayout(layoutRow);
     labelBloomThreshold = new QLabel(this);
     layoutRow->addWidget(labelBloomThreshold);
@@ -650,10 +650,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     BloomThreshold->setEntryName("BloomThreshold");
     BloomThreshold->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutBloom->addLayout(layoutRow);
     labelBloomIntensity = new QLabel(this);
     layoutRow->addWidget(labelBloomIntensity);
@@ -664,10 +664,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     BloomIntensity->setEntryName("BloomIntensity");
     BloomIntensity->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutBloom->addLayout(layoutRow);
     labelBloomRadius = new QLabel(this);
     layoutRow->addWidget(labelBloomRadius);
@@ -679,7 +679,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     BloomRadius->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupScenelightextras = new QGroupBox(this);
     layout->addWidget(groupScenelightextras);
     auto layoutHorizScenelightextras = new QHBoxLayout(groupScenelightextras);
@@ -687,10 +687,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizScenelightextras->addLayout(layoutScenelightextras);
     layoutHorizScenelightextras->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutScenelightextras->addLayout(layoutRow);
     SunDisc = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(SunDisc);
@@ -698,10 +698,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     SunDisc->setEntryName("SunDisc");
     SunDisc->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutScenelightextras->addLayout(layoutRow);
     labelSunDiscSize = new QLabel(this);
     layoutRow->addWidget(labelSunDiscSize);
@@ -713,7 +713,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     SunDiscSize->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupGroundreflection = new QGroupBox(this);
     layout->addWidget(groupGroundreflection);
     auto layoutHorizGroundreflection = new QHBoxLayout(groupGroundreflection);
@@ -721,10 +721,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizGroundreflection->addLayout(layoutGroundreflection);
     layoutHorizGroundreflection->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGroundreflection->addLayout(layoutRow);
     GroundReflection = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(GroundReflection);
@@ -732,10 +732,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     GroundReflection->setEntryName("GroundReflection");
     GroundReflection->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGroundreflection->addLayout(layoutRow);
     labelGroundReflectionIntensity = new QLabel(this);
     layoutRow->addWidget(labelGroundReflectionIntensity);
@@ -747,7 +747,7 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     GroundReflectionIntensity->setParamGrpPath("View/Render");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupExternalshadingCycles = new QGroupBox(this);
     layout->addWidget(groupExternalshadingCycles);
     auto layoutHorizExternalshadingCycles = new QHBoxLayout(groupExternalshadingCycles);
@@ -755,10 +755,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     layoutHorizExternalshadingCycles->addLayout(layoutExternalshadingCycles);
     layoutHorizExternalshadingCycles->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutExternalshadingCycles->addLayout(layoutRow);
     labelCyclesDevice = new QLabel(this);
     layoutRow->addWidget(labelCyclesDevice);
@@ -768,10 +768,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     CyclesDevice->setEntryName("CyclesDevice");
     CyclesDevice->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutExternalshadingCycles->addLayout(layoutRow);
     labelCyclesSamples = new QLabel(this);
     layoutRow->addWidget(labelCyclesSamples);
@@ -782,10 +782,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     CyclesSamples->setEntryName("CyclesSamples");
     CyclesSamples->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutExternalshadingCycles->addLayout(layoutRow);
     labelCyclesTimeLimit = new QLabel(this);
     layoutRow->addWidget(labelCyclesTimeLimit);
@@ -796,10 +796,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     CyclesTimeLimit->setEntryName("CyclesTimeLimit");
     CyclesTimeLimit->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutExternalshadingCycles->addLayout(layoutRow);
     CyclesDenoise = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(CyclesDenoise);
@@ -807,10 +807,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     CyclesDenoise->setEntryName("CyclesDenoise");
     CyclesDenoise->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutExternalshadingCycles->addLayout(layoutRow);
     labelCyclesPixelSize = new QLabel(this);
     layoutRow->addWidget(labelCyclesPixelSize);
@@ -821,10 +821,10 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     CyclesPixelSize->setEntryName("CyclesPixelSize");
     CyclesPixelSize->setParamGrpPath("View/Render");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutExternalshadingCycles->addLayout(layoutRow);
     labelCyclesMaxStreams = new QLabel(this);
     layoutRow->addWidget(labelCyclesMaxStreams);
@@ -836,21 +836,21 @@ DlgSettingsRender::DlgSettingsRender(QWidget* parent)
     CyclesMaxStreams->setParamGrpPath("View/Render");
     layout->addItem(new QSpacerItem(40, 20, QSizePolicy::Fixed, QSizePolicy::Expanding));
     retranslateUi();
-    // Auto generated code (Tools/params_utils.py:709)
+    // Auto generated code (Tools/params_utils.py:preference_dialog_define)
     snapshot();
     Active = true;
 }
 
-// Auto generated code (Tools/params_utils.py:716)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 DlgSettingsRender::~DlgSettingsRender()
 {
     Active = false;
 }
 
-// Auto generated code (Tools/params_utils.py:725)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsRender::saveSettings()
 {
-    // Auto generated code (Tools/params_utils.py:561)
+    // Auto generated code (Tools/params_utils.py:widgets_save)
     Sync->onSave();
     Type->onSave();
     OutputTransform->onSave();
@@ -903,10 +903,10 @@ void DlgSettingsRender::saveSettings()
     CyclesMaxStreams->onSave();
 }
 
-// Auto generated code (Tools/params_utils.py:734)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsRender::loadSettings()
 {
-    // Auto generated code (Tools/params_utils.py:548)
+    // Auto generated code (Tools/params_utils.py:widgets_restore)
     Sync->onRestore();
     Type->onRestore();
     OutputTransform->onRestore();
@@ -959,7 +959,7 @@ void DlgSettingsRender::loadSettings()
     CyclesMaxStreams->onRestore();
 }
 
-// Auto generated code (Tools/params_utils.py:743)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsRender::retranslateUi()
 {
     setWindowTitle(QObject::tr("Render engine"));
@@ -967,7 +967,7 @@ void DlgSettingsRender::retranslateUi()
     Sync->setToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docSync()));
     labelSync->setText(QObject::tr("Synchronize"));
     labelSync->setToolTip(Sync->toolTip());
-    // Auto generated code (Tools/params_utils.py:1337)
+    // Auto generated code (Tools/params_utils.py:retranslate)
     Sync->setItemText(0, QObject::tr("None"));
     Sync->setItemData(0, QObject::tr("No change to opened document"), Qt::ToolTipRole);
     Sync->setItemText(1, QObject::tr("Apply to active view"));
@@ -979,13 +979,13 @@ void DlgSettingsRender::retranslateUi()
     Type->setToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docType()));
     labelType->setText(QObject::tr("Renderer type"));
     labelType->setToolTip(Type->toolTip());
-    // Auto generated code (Gui/RenderParams.py:85)
+    // Auto generated code (Gui/RenderParams.py:retranslate)
     Type->setItemText(0, QObject::tr("Default (the render engine)"));
     Type->setItemText(1, QObject::tr("Legacy (Coin, without the render engine)"));
     OutputTransform->setToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docOutputTransform()));
     labelOutputTransform->setText(QObject::tr("Output colour transform"));
     labelOutputTransform->setToolTip(OutputTransform->toolTip());
-    // Auto generated code (Tools/params_utils.py:1337)
+    // Auto generated code (Tools/params_utils.py:retranslate)
     OutputTransform->setItemText(0, QObject::tr("Off"));
     OutputTransform->setItemText(1, QObject::tr("sRGB"));
     Exposure->setToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docExposure()));
@@ -1019,7 +1019,7 @@ void DlgSettingsRender::retranslateUi()
     AOMethod->setToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docAOMethod()));
     labelAOMethod->setText(QObject::tr("AO method"));
     labelAOMethod->setToolTip(AOMethod->toolTip());
-    // Auto generated code (Tools/params_utils.py:1337)
+    // Auto generated code (Tools/params_utils.py:retranslate)
     AOMethod->setItemText(0, QObject::tr("SSAO (hemisphere)"));
     AOMethod->setItemText(1, QObject::tr("GTAO (horizon)"));
     AOSlices->setToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docAOSlices()));
@@ -1048,7 +1048,7 @@ void DlgSettingsRender::retranslateUi()
     ShininessMapping->setToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docShininessMapping()));
     labelShininessMapping->setText(QObject::tr("Shininess mapping"));
     labelShininessMapping->setToolTip(ShininessMapping->toolTip());
-    // Auto generated code (Tools/params_utils.py:1337)
+    // Auto generated code (Tools/params_utils.py:retranslate)
     ShininessMapping->setItemText(0, QObject::tr("GL exponent"));
     ShininessMapping->setItemText(1, QObject::tr("Full range"));
     PBREnvIntensity->setToolTip(QApplication::translate("RenderParams", Gui::RenderParams::docPBREnvIntensity()));
@@ -1136,7 +1136,7 @@ void DlgSettingsRender::retranslateUi()
     labelCyclesMaxStreams->setToolTip(CyclesMaxStreams->toolTip());
 }
 
-// Auto generated code (Tools/params_utils.py:761)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsRender::changeEvent(QEvent *e)
 {
     if (e->type() == QEvent::LanguageChange) {
@@ -1145,14 +1145,14 @@ void DlgSettingsRender::changeEvent(QEvent *e)
     QWidget::changeEvent(e);
 }
 
-// Auto generated code (Tools/params_utils.py:774)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #include "moc_DlgSettingsRender.cpp"
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:220)
+// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:define)
 DlgSettingsRender::Synced DlgSettingsRender::synced;
 bool DlgSettingsRender::Active;
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:224)
+// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:define)
 void DlgSettingsRender::snapshot()
 {
     synced.Sync = RenderParams::getSync();
@@ -1201,7 +1201,7 @@ void DlgSettingsRender::snapshot()
     synced.CyclesPixelSize = RenderParams::getCyclesPixelSize();
 }
 
-// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:234)
+// Auto generated code (Gui/PreferencePages/DlgSettingsRender.py:define)
 void DlgSettingsRender::onParamChanged(const char *sReason)
 {
     if (!Active || !sReason)

@@ -28,11 +28,11 @@ import MainWindowParams
 MainWindowParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 #include <fastsignals/signal.h>
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain the main window and theme settings
 
@@ -71,7 +71,7 @@ public:
     static fastsignals::signal<void (const char*)> &signalParamChanged();
     static void signalAll();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ColorScheme
     ///
@@ -85,7 +85,7 @@ public:
     static const char *docColorScheme();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StyleSheet
     ///
@@ -98,7 +98,7 @@ public:
     static const char *docStyleSheet();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayActiveStyleSheet
     ///
@@ -112,7 +112,7 @@ public:
     static const char *docOverlayActiveStyleSheet();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MenuStyleSheet
     ///
@@ -126,7 +126,7 @@ public:
     static const char *docMenuStyleSheet();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IconSet
     ///
@@ -140,7 +140,7 @@ public:
     static const char *docIconSet();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ThemeIconSetPolicy
     ///
@@ -154,7 +154,7 @@ public:
     static const char *docThemeIconSetPolicy();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TiledBackground
     ///
@@ -167,7 +167,7 @@ public:
     static const char *docTiledBackground();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter QtStyle
     ///
@@ -181,7 +181,7 @@ public:
     static const char *docQtStyle();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ThemeAuto
     ///
@@ -195,7 +195,7 @@ public:
     static const char *docThemeAuto();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ThemeStyleParametersFile
     ///
@@ -209,7 +209,7 @@ public:
     static const char *docThemeStyleParametersFile();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CustomTitleBar
     ///
@@ -223,7 +223,7 @@ public:
     static const char *docCustomTitleBar();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TitleBarToolBars
     ///
@@ -237,7 +237,7 @@ public:
     static const char *docTitleBarToolBars();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FoldTitleBarMenu
     ///
@@ -251,7 +251,7 @@ public:
     static const char *docFoldTitleBarMenu();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TitleBarMenuClickGuard
     ///
@@ -265,7 +265,7 @@ public:
     static const char *docTitleBarMenuClickGuard();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultToolBarArea
     ///
@@ -279,7 +279,7 @@ public:
     static const char *docDefaultToolBarArea();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GlobalToolBarArea
     ///
@@ -293,7 +293,7 @@ public:
     static const char *docGlobalToolBarArea();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WSPosition
     ///
@@ -306,7 +306,7 @@ public:
     static const char *docWSPosition();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockableWindowShortcut
     ///
@@ -320,7 +320,7 @@ public:
     static const char *docDockableWindowShortcut();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ClearMenuBar
     ///
@@ -334,7 +334,7 @@ public:
     static const char *docClearMenuBar();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Geometry
     ///
@@ -347,7 +347,7 @@ public:
     static const char *docGeometry();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Maximized
     ///
@@ -360,7 +360,7 @@ public:
     static const char *docMaximized();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MainWindowState
     ///
@@ -375,7 +375,7 @@ public:
     static const char *docMainWindowState();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StatusBar
     ///
@@ -388,7 +388,7 @@ public:
     static const char *docStatusBar();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WindowStateRestored
     ///
@@ -402,7 +402,7 @@ public:
     static const char *docWindowStateRestored();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Theme
     ///
@@ -416,7 +416,7 @@ public:
     static const char *docTheme();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ThemeAutoApplied
     ///
@@ -429,7 +429,7 @@ public:
     static const char *docThemeAutoApplied();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class MainWindowParams
 } // namespace Gui
 //[[[end]]]

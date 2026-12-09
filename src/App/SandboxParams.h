@@ -28,11 +28,11 @@ import SandboxParams
 SandboxParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace App {
 /** Convenient class to obtain the settings of the expression sandbox
 
@@ -68,7 +68,7 @@ class AppExport SandboxParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Evaluate
     ///
@@ -83,7 +83,7 @@ public:
     static const char *docEvaluate();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Runtime
     ///
@@ -97,7 +97,7 @@ public:
     static const char *docRuntime();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BudgetMs
     ///
@@ -110,7 +110,7 @@ public:
     static const char *docBudgetMs();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GraceMs
     ///
@@ -124,7 +124,7 @@ public:
     static const char *docGraceMs();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MemoryMB
     ///
@@ -138,7 +138,7 @@ public:
     static const char *docMemoryMB();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EngineHeapMB
     ///
@@ -152,7 +152,7 @@ public:
     static const char *docEngineHeapMB();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ImagePath
     ///
@@ -166,7 +166,7 @@ public:
     static const char *docImagePath();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StdlibPath
     ///
@@ -180,7 +180,7 @@ public:
     static const char *docStdlibPath();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PyodideDir
     ///
@@ -195,7 +195,7 @@ public:
     static const char *docPyodideDir();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PyodideWheel
     ///
@@ -209,7 +209,7 @@ public:
     static const char *docPyodideWheel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PyodideUserDir
     ///
@@ -223,7 +223,7 @@ public:
     static const char *docPyodideUserDir();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PyodidePackages
     ///
@@ -237,7 +237,7 @@ public:
     static const char *docPyodidePackages();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PyodideUnpinned
     ///
@@ -252,7 +252,7 @@ public:
     static const char *docPyodideUnpinned();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Enforce
     ///
@@ -267,7 +267,7 @@ public:
     static const char *docEnforce();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class SandboxParams
 } // namespace App
 //[[[end]]]

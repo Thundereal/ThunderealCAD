@@ -27,7 +27,7 @@ import MainWindowParams
 MainWindowParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -38,13 +38,13 @@ MainWindowParams.define()
 #include "MainWindowParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class MainWindowParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(MainWindowParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    // Auto generated code (Tools/params_utils.py:231)
+    // Auto generated code (Tools/params_utils.py:define)
     fastsignals::signal<void (const char*)> signalParamChanged;
     void signalAll()
     {
@@ -75,7 +75,7 @@ public:
         signalParamChanged("Theme");
         signalParamChanged("ThemeAutoApplied");
 
-    // Auto generated code (Tools/params_utils.py:244)
+    // Auto generated code (Tools/params_utils.py:define)
     }
     std::string ColorScheme;
     std::string StyleSheet;
@@ -105,7 +105,7 @@ public:
     std::string ThemeAutoApplied;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     MainWindowParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/MainWindow");
         handle->Attach(this);
@@ -164,10 +164,10 @@ public:
         funcs["ThemeAutoApplied"] = &MainWindowParamsP::updateThemeAutoApplied;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~MainWindowParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -179,137 +179,137 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateColorScheme(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("ColorScheme", "Light");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->ColorScheme = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStyleSheet(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("StyleSheet", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->StyleSheet = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayActiveStyleSheet(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("OverlayActiveStyleSheet", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->OverlayActiveStyleSheet = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMenuStyleSheet(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("MenuStyleSheet", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->MenuStyleSheet = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIconSet(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("IconSet", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->IconSet = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateThemeIconSetPolicy(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("ThemeIconSetPolicy", "Reset");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->ThemeIconSetPolicy = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTiledBackground(MainWindowParamsP *self) {
         self->TiledBackground = self->handle->GetBool("TiledBackground", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateQtStyle(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("QtStyle", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->QtStyle = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateThemeAuto(MainWindowParamsP *self) {
         self->ThemeAuto = self->handle->GetBool("ThemeAuto", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateThemeStyleParametersFile(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("ThemeStyleParametersFile", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->ThemeStyleParametersFile = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCustomTitleBar(MainWindowParamsP *self) {
         self->CustomTitleBar = self->handle->GetBool("CustomTitleBar", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTitleBarToolBars(MainWindowParamsP *self) {
         self->TitleBarToolBars = self->handle->GetBool("TitleBarToolBars", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFoldTitleBarMenu(MainWindowParamsP *self) {
         self->FoldTitleBarMenu = self->handle->GetBool("FoldTitleBarMenu", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTitleBarMenuClickGuard(MainWindowParamsP *self) {
         self->TitleBarMenuClickGuard = self->handle->GetInt("TitleBarMenuClickGuard", 1000);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultToolBarArea(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("DefaultToolBarArea", "Top");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->DefaultToolBarArea = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGlobalToolBarArea(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("GlobalToolBarArea", "Top");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->GlobalToolBarArea = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateWSPosition(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("WSPosition", "WSToolbar");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->WSPosition = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDockableWindowShortcut(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("DockableWindowShortcut", "D, D");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->DockableWindowShortcut = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateClearMenuBar(MainWindowParamsP *self) {
         self->ClearMenuBar = self->handle->GetBool("ClearMenuBar", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGeometry(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("Geometry", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Geometry = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMaximized(MainWindowParamsP *self) {
         self->Maximized = self->handle->GetBool("Maximized", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMainWindowState(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("MainWindowState", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->MainWindowState = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStatusBar(MainWindowParamsP *self) {
         self->StatusBar = self->handle->GetBool("StatusBar", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateWindowStateRestored(MainWindowParamsP *self) {
         self->WindowStateRestored = self->handle->GetBool("WindowStateRestored", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTheme(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("Theme", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Theme = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateThemeAutoApplied(MainWindowParamsP *self) {
         auto v = self->handle->GetASCII("ThemeAutoApplied", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
@@ -317,7 +317,7 @@ public:
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 MainWindowParamsP *instance() {
     static MainWindowParamsP *inst = new MainWindowParamsP;
     return inst;
@@ -325,7 +325,7 @@ MainWindowParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _MainWindowParamsRegistrar({
     App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "ColorScheme", "ColorScheme", App::ParamInfo::String, "Light")
         .setTitle("Colour scheme")
@@ -453,23 +453,23 @@ static const App::ParamRegistry::Registrar _MainWindowParamsRegistrar({
 "while a theme is chosen by hand. Kept by the theme manager."),
 }, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle MainWindowParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:419)
+// Auto generated code (Tools/params_utils.py:define)
 fastsignals::signal<void (const char*)> &
 MainWindowParams::signalParamChanged() {
     return instance()->signalParamChanged;
 }
 
-// Auto generated code (Tools/params_utils.py:428)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::signalAll() {
     instance()->signalAll();
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docColorScheme() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Palette the interface is drawn with: Light, Dark, or empty to\n"
@@ -477,20 +477,20 @@ const char *MainWindowParams::docColorScheme() {
 "theme follows the desktop. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getColorScheme() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ColorScheme;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultColorScheme() {
     const static std::string def = "Light";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setColorScheme(const std::string &v) {
     instance()->handle->SetASCII("ColorScheme",v);
     auto inst = instance();
@@ -498,32 +498,32 @@ void MainWindowParams::setColorScheme(const std::string &v) {
     inst->ColorScheme = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeColorScheme() {
     instance()->handle->RemoveASCII("ColorScheme");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docStyleSheet() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Style sheet of the interface: a file of the 'qss' search path, or\n"
 "a full path. Empty means none. Applied shortly after a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getStyleSheet() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->StyleSheet;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultStyleSheet() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setStyleSheet(const std::string &v) {
     instance()->handle->SetASCII("StyleSheet",v);
     auto inst = instance();
@@ -531,12 +531,12 @@ void MainWindowParams::setStyleSheet(const std::string &v) {
     inst->StyleSheet = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeStyleSheet() {
     instance()->handle->RemoveASCII("StyleSheet");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docOverlayActiveStyleSheet() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Style sheet of the overlay dock panels: a file of the 'overlay'\n"
@@ -544,20 +544,20 @@ const char *MainWindowParams::docOverlayActiveStyleSheet() {
 "sheet to match the interface. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getOverlayActiveStyleSheet() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->OverlayActiveStyleSheet;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultOverlayActiveStyleSheet() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setOverlayActiveStyleSheet(const std::string &v) {
     instance()->handle->SetASCII("OverlayActiveStyleSheet",v);
     auto inst = instance();
@@ -565,12 +565,12 @@ void MainWindowParams::setOverlayActiveStyleSheet(const std::string &v) {
     inst->OverlayActiveStyleSheet = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeOverlayActiveStyleSheet() {
     instance()->handle->RemoveASCII("OverlayActiveStyleSheet");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docMenuStyleSheet() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Style sheet of the menus that pop up over the 3D view: a file of\n"
@@ -578,20 +578,20 @@ const char *MainWindowParams::docMenuStyleSheet() {
 "Read each time such a menu is set up.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getMenuStyleSheet() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->MenuStyleSheet;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultMenuStyleSheet() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setMenuStyleSheet(const std::string &v) {
     instance()->handle->SetASCII("MenuStyleSheet",v);
     auto inst = instance();
@@ -599,12 +599,12 @@ void MainWindowParams::setMenuStyleSheet(const std::string &v) {
     inst->MenuStyleSheet = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeMenuStyleSheet() {
     instance()->handle->RemoveASCII("MenuStyleSheet");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docIconSet() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Icon set that replaces built-in icons: a file of the 'iconset'\n"
@@ -612,20 +612,20 @@ const char *MainWindowParams::docIconSet() {
 "none. Applied with the style sheet shortly after a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getIconSet() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->IconSet;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultIconSet() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setIconSet(const std::string &v) {
     instance()->handle->SetASCII("IconSet",v);
     auto inst = instance();
@@ -633,12 +633,12 @@ void MainWindowParams::setIconSet(const std::string &v) {
     inst->IconSet = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeIconSet() {
     instance()->handle->RemoveASCII("IconSet");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docThemeIconSetPolicy() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "What applying a theme does to the icon set: Reset takes the\n"
@@ -646,20 +646,20 @@ const char *MainWindowParams::docThemeIconSetPolicy() {
 "user's, Keep leaves it alone.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getThemeIconSetPolicy() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ThemeIconSetPolicy;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultThemeIconSetPolicy() {
     const static std::string def = "Reset";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setThemeIconSetPolicy(const std::string &v) {
     instance()->handle->SetASCII("ThemeIconSetPolicy",v);
     auto inst = instance();
@@ -667,41 +667,41 @@ void MainWindowParams::setThemeIconSetPolicy(const std::string &v) {
     inst->ThemeIconSetPolicy = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeThemeIconSetPolicy() {
     instance()->handle->RemoveASCII("ThemeIconSetPolicy");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docTiledBackground() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Fill the empty area of the main window with a tiled image instead\n"
 "of plain grey. Drawn only while no style sheet is chosen.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MainWindowParams::getTiledBackground() {
     return instance()->TiledBackground.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MainWindowParams::defaultTiledBackground() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setTiledBackground(const bool &v) {
     instance()->handle->SetBool("TiledBackground",v);
     instance()->TiledBackground = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeTiledBackground() {
     instance()->handle->RemoveBool("TiledBackground");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docQtStyle() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Qt widget style the interface is drawn with: FreeCAD for the\n"
@@ -709,20 +709,20 @@ const char *MainWindowParams::docQtStyle() {
 "knows. Empty leaves the style as it is. Themes set it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getQtStyle() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->QtStyle;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultQtStyle() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setQtStyle(const std::string &v) {
     instance()->handle->SetASCII("QtStyle",v);
     auto inst = instance();
@@ -730,12 +730,12 @@ void MainWindowParams::setQtStyle(const std::string &v) {
     inst->QtStyle = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeQtStyle() {
     instance()->handle->RemoveASCII("QtStyle");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docThemeAuto() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Follow the desktop's light or dark mode: the Light or the Dark\n"
@@ -743,29 +743,29 @@ const char *MainWindowParams::docThemeAuto() {
 "Match Desktop on the Start page; cleared when a theme is applied.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MainWindowParams::getThemeAuto() {
     return instance()->ThemeAuto.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MainWindowParams::defaultThemeAuto() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setThemeAuto(const bool &v) {
     instance()->handle->SetBool("ThemeAuto",v);
     instance()->ThemeAuto = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeThemeAuto() {
     instance()->handle->RemoveBool("ThemeAuto");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docThemeStyleParametersFile() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Path of a YAML file of style parameters used instead of the\n"
@@ -773,20 +773,20 @@ const char *MainWindowParams::docThemeStyleParametersFile() {
 "each time the style sheet is applied.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getThemeStyleParametersFile() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ThemeStyleParametersFile;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultThemeStyleParametersFile() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setThemeStyleParametersFile(const std::string &v) {
     instance()->handle->SetASCII("ThemeStyleParametersFile",v);
     auto inst = instance();
@@ -794,12 +794,12 @@ void MainWindowParams::setThemeStyleParametersFile(const std::string &v) {
     inst->ThemeStyleParametersFile = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeThemeStyleParametersFile() {
     instance()->handle->RemoveASCII("ThemeStyleParametersFile");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docCustomTitleBar() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Draw the title bar inside the application instead of the\n"
@@ -807,29 +807,29 @@ const char *MainWindowParams::docCustomTitleBar() {
 "Themes set it. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MainWindowParams::getCustomTitleBar() {
     return instance()->CustomTitleBar.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MainWindowParams::defaultCustomTitleBar() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setCustomTitleBar(const bool &v) {
     instance()->handle->SetBool("CustomTitleBar",v);
     instance()->CustomTitleBar = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeCustomTitleBar() {
     instance()->handle->RemoveBool("CustomTitleBar");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docTitleBarToolBars() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "With the custom title bar, put the workbench tool bar into the\n"
@@ -837,29 +837,29 @@ const char *MainWindowParams::docTitleBarToolBars() {
 "platform's title bar. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MainWindowParams::getTitleBarToolBars() {
     return instance()->TitleBarToolBars.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MainWindowParams::defaultTitleBarToolBars() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setTitleBarToolBars(const bool &v) {
     instance()->handle->SetBool("TitleBarToolBars",v);
     instance()->TitleBarToolBars = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeTitleBarToolBars() {
     instance()->handle->RemoveBool("TitleBarToolBars");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docFoldTitleBarMenu() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "With the custom title bar, hide the menu bar behind the logo\n"
@@ -867,29 +867,29 @@ const char *MainWindowParams::docFoldTitleBarMenu() {
 "effect with the platform's title bar or on macOS.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MainWindowParams::getFoldTitleBarMenu() {
     return instance()->FoldTitleBarMenu.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MainWindowParams::defaultFoldTitleBarMenu() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setFoldTitleBarMenu(const bool &v) {
     instance()->handle->SetBool("FoldTitleBarMenu",v);
     instance()->FoldTitleBarMenu = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeFoldTitleBarMenu() {
     instance()->handle->RemoveBool("FoldTitleBarMenu");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docTitleBarMenuClickGuard() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "How long, in milliseconds, a click on the title bar's logo is\n"
@@ -897,29 +897,29 @@ const char *MainWindowParams::docTitleBarMenuClickGuard() {
 "habitual click does not close it again. 0 turns the guard off.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MainWindowParams::getTitleBarMenuClickGuard() {
     return instance()->TitleBarMenuClickGuard.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MainWindowParams::defaultTitleBarMenuClickGuard() {
     const static long def = 1000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setTitleBarMenuClickGuard(const long &v) {
     instance()->handle->SetInt("TitleBarMenuClickGuard",v);
     instance()->TitleBarMenuClickGuard = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeTitleBarMenuClickGuard() {
     instance()->handle->RemoveInt("TitleBarMenuClickGuard");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docDefaultToolBarArea() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Side of the main window where workbench tool bars are docked by\n"
@@ -927,20 +927,20 @@ const char *MainWindowParams::docDefaultToolBarArea() {
 "tool bars are moved shortly after a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getDefaultToolBarArea() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->DefaultToolBarArea;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultDefaultToolBarArea() {
     const static std::string def = "Top";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setDefaultToolBarArea(const std::string &v) {
     instance()->handle->SetASCII("DefaultToolBarArea",v);
     auto inst = instance();
@@ -948,12 +948,12 @@ void MainWindowParams::setDefaultToolBarArea(const std::string &v) {
     inst->DefaultToolBarArea = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeDefaultToolBarArea() {
     instance()->handle->RemoveASCII("DefaultToolBarArea");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docGlobalToolBarArea() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Side of the main window where the global tool bars (File,\n"
@@ -961,20 +961,20 @@ const char *MainWindowParams::docGlobalToolBarArea() {
 "default: Top, Left, Right or Bottom. Anything else means Top.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getGlobalToolBarArea() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->GlobalToolBarArea;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultGlobalToolBarArea() {
     const static std::string def = "Top";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setGlobalToolBarArea(const std::string &v) {
     instance()->handle->SetASCII("GlobalToolBarArea",v);
     auto inst = instance();
@@ -982,32 +982,32 @@ void MainWindowParams::setGlobalToolBarArea(const std::string &v) {
     inst->GlobalToolBarArea = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeGlobalToolBarArea() {
     instance()->handle->RemoveASCII("GlobalToolBarArea");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docWSPosition() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Where the workbench selector goes. WSToolbar puts it into a tool\n"
 "bar of its own. Read each time a workbench sets its tool bars up.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getWSPosition() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->WSPosition;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultWSPosition() {
     const static std::string def = "WSToolbar";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setWSPosition(const std::string &v) {
     instance()->handle->SetASCII("WSPosition",v);
     auto inst = instance();
@@ -1015,12 +1015,12 @@ void MainWindowParams::setWSPosition(const std::string &v) {
     inst->WSPosition = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeWSPosition() {
     instance()->handle->RemoveASCII("WSPosition");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docDockableWindowShortcut() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Key sequence the entries of the dockable window menu get as a\n"
@@ -1028,20 +1028,20 @@ const char *MainWindowParams::docDockableWindowShortcut() {
 "off. Read each time the menu opens.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getDockableWindowShortcut() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->DockableWindowShortcut;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultDockableWindowShortcut() {
     const static std::string def = "D, D";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setDockableWindowShortcut(const std::string &v) {
     instance()->handle->SetASCII("DockableWindowShortcut",v);
     auto inst = instance();
@@ -1049,12 +1049,12 @@ void MainWindowParams::setDockableWindowShortcut(const std::string &v) {
     inst->DockableWindowShortcut = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeDockableWindowShortcut() {
     instance()->handle->RemoveASCII("DockableWindowShortcut");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docClearMenuBar() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Empties the menu bar each time a workbench sets its menus up: a\n"
@@ -1062,49 +1062,49 @@ const char *MainWindowParams::docClearMenuBar() {
 "It can break access to the menu bar from Python. On no page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MainWindowParams::getClearMenuBar() {
     return instance()->ClearMenuBar.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MainWindowParams::defaultClearMenuBar() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setClearMenuBar(const bool &v) {
     instance()->handle->SetBool("ClearMenuBar",v);
     instance()->ClearMenuBar = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeClearMenuBar() {
     instance()->handle->RemoveBool("ClearMenuBar");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docGeometry() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Where the main window last was and how large, as 'x y width\n"
 "height'. Stored by the program when the window closes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getGeometry() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Geometry;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultGeometry() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setGeometry(const std::string &v) {
     instance()->handle->SetASCII("Geometry",v);
     auto inst = instance();
@@ -1112,41 +1112,41 @@ void MainWindowParams::setGeometry(const std::string &v) {
     inst->Geometry = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeGeometry() {
     instance()->handle->RemoveASCII("Geometry");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docMaximized() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "The main window was last maximized. Stored by the program when\n"
 "the window closes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MainWindowParams::getMaximized() {
     return instance()->Maximized.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MainWindowParams::defaultMaximized() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setMaximized(const bool &v) {
     instance()->handle->SetBool("Maximized",v);
     instance()->Maximized = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeMaximized() {
     instance()->handle->RemoveBool("Maximized");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docMainWindowState() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Where the tool bars and the dock windows last were, as Qt packs\n"
@@ -1155,20 +1155,20 @@ const char *MainWindowParams::docMainWindowState() {
 "change. Not for editing by hand.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getMainWindowState() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->MainWindowState;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultMainWindowState() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setMainWindowState(const std::string &v) {
     instance()->handle->SetASCII("MainWindowState",v);
     auto inst = instance();
@@ -1176,41 +1176,41 @@ void MainWindowParams::setMainWindowState(const std::string &v) {
     inst->MainWindowState = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeMainWindowState() {
     instance()->handle->RemoveASCII("MainWindowState");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docStatusBar() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "The status bar was last shown. Stored by the program when the\n"
 "window closes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MainWindowParams::getStatusBar() {
     return instance()->StatusBar.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MainWindowParams::defaultStatusBar() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setStatusBar(const bool &v) {
     instance()->handle->SetBool("StatusBar",v);
     instance()->StatusBar = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeStatusBar() {
     instance()->handle->RemoveBool("StatusBar");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docWindowStateRestored() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Flipped by the program each time it has put the layout of the\n"
@@ -1218,29 +1218,29 @@ const char *MainWindowParams::docWindowStateRestored() {
 "Its value means nothing.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MainWindowParams::getWindowStateRestored() {
     return instance()->WindowStateRestored.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MainWindowParams::defaultWindowStateRestored() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setWindowStateRestored(const bool &v) {
     instance()->handle->SetBool("WindowStateRestored",v);
     instance()->WindowStateRestored = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeWindowStateRestored() {
     instance()->handle->RemoveBool("WindowStateRestored");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docTheme() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Name of the theme last applied, kept by the theme manager so that\n"
@@ -1248,20 +1248,20 @@ const char *MainWindowParams::docTheme() {
 "page, not here.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getTheme() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Theme;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultTheme() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setTheme(const std::string &v) {
     instance()->handle->SetASCII("Theme",v);
     auto inst = instance();
@@ -1269,32 +1269,32 @@ void MainWindowParams::setTheme(const std::string &v) {
     inst->Theme = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeTheme() {
     instance()->handle->RemoveASCII("Theme");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docThemeAutoApplied() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
 "Dark or Light, as following the desktop last came out; empty\n"
 "while a theme is chosen by hand. Kept by the theme manager.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MainWindowParams::getThemeAutoApplied() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ThemeAutoApplied;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MainWindowParams::defaultThemeAutoApplied() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::setThemeAutoApplied(const std::string &v) {
     instance()->handle->SetASCII("ThemeAutoApplied",v);
     auto inst = instance();
@@ -1302,7 +1302,7 @@ void MainWindowParams::setThemeAutoApplied(const std::string &v) {
     inst->ThemeAutoApplied = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeThemeAutoApplied() {
     instance()->handle->RemoveASCII("ThemeAutoApplied");
 }

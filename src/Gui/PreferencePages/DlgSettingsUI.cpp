@@ -35,7 +35,7 @@ import DlgSettingsUI
 DlgSettingsUI.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:669)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #ifndef _PreComp_
 #   include <QApplication>
 #   include <QLabel>
@@ -49,12 +49,12 @@ DlgSettingsUI.define()
 #include <Gui/TreeParams.h>
 #include <Gui/ExprParams.h>
 #include <Gui/OverlayParams.h>
-// Auto generated code (Tools/params_utils.py:691)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #include "Gui/PreferencePages/DlgSettingsUI.h"
 using namespace Gui::Dialog;
 /* TRANSLATOR Gui::Dialog::DlgSettingsUI */
 
-// Auto generated code (Tools/params_utils.py:700)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     : PreferencePage( parent )
 {
@@ -63,7 +63,7 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     auto layout = new QVBoxLayout(this);
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupGeneral = new QGroupBox(this);
     layout->addWidget(groupGeneral);
     auto layoutHorizGeneral = new QHBoxLayout(groupGeneral);
@@ -71,10 +71,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     layoutHorizGeneral->addLayout(layoutGeneral);
     layoutHorizGeneral->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGeneral->addLayout(layoutRow);
     labelTextCursorWidth = new QLabel(this);
     layoutRow->addWidget(labelTextCursorWidth);
@@ -83,14 +83,14 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     TextCursorWidth->setValue(Gui::ViewParams::defaultTextCursorWidth());
     TextCursorWidth->setEntryName("TextCursorWidth");
     TextCursorWidth->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     TextCursorWidth->setMinimum(1);
     TextCursorWidth->setMaximum(100);
     TextCursorWidth->setSingleStep(1);
     TextCursorWidth->setValue(Gui::ViewParams::defaultTextCursorWidth());
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupViews = new QGroupBox(this);
     layout->addWidget(groupViews);
     auto layoutHorizViews = new QHBoxLayout(groupViews);
@@ -98,10 +98,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     layoutHorizViews->addLayout(layoutViews);
     layoutHorizViews->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutViews->addLayout(layoutRow);
     UseViewArea = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(UseViewArea);
@@ -109,10 +109,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     UseViewArea->setEntryName("UseViewArea");
     UseViewArea->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutViews->addLayout(layoutRow);
     PerViewEdit = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(PerViewEdit);
@@ -120,10 +120,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PerViewEdit->setEntryName("PerViewEdit");
     PerViewEdit->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutViews->addLayout(layoutRow);
     PerViewSelection = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(PerViewSelection);
@@ -131,10 +131,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PerViewSelection->setEntryName("PerViewSelection");
     PerViewSelection->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutViews->addLayout(layoutRow);
     TaskPanelInView = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(TaskPanelInView);
@@ -142,10 +142,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     TaskPanelInView->setEntryName("TaskPanelInView");
     TaskPanelInView->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutViews->addLayout(layoutRow);
     labelDocumentTarget = new QLabel(this);
     layoutRow->addWidget(labelDocumentTarget);
@@ -154,7 +154,7 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DocumentTarget->setEntryName("DocumentTarget");
     DocumentTarget->setParamGrpPath("View/OpenView");
 
-    // Auto generated code (Gui/OpenViewParams.py:78)
+    // Auto generated code (Gui/OpenViewParams.py:init_widget)
     DocumentTarget->setProperty("prefType", QByteArray());
     DocumentTarget->addItem(QString(), QByteArray("Tab"));
     DocumentTarget->addItem(QString(), QByteArray("Split"));
@@ -162,10 +162,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DocumentTarget->setCurrentIndex(DocumentTarget->findData(QByteArray(
                 Gui::OpenViewParams::defaultDocumentTarget().c_str())));
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutViews->addLayout(layoutRow);
     labelDocViewTarget = new QLabel(this);
     layoutRow->addWidget(labelDocViewTarget);
@@ -174,7 +174,7 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DocViewTarget->setEntryName("DocViewTarget");
     DocViewTarget->setParamGrpPath("View/OpenView");
 
-    // Auto generated code (Gui/OpenViewParams.py:78)
+    // Auto generated code (Gui/OpenViewParams.py:init_widget)
     DocViewTarget->setProperty("prefType", QByteArray());
     DocViewTarget->addItem(QString(), QByteArray("Tab"));
     DocViewTarget->addItem(QString(), QByteArray("Split"));
@@ -183,10 +183,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DocViewTarget->setCurrentIndex(DocViewTarget->findData(QByteArray(
                 Gui::OpenViewParams::defaultDocViewTarget().c_str())));
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutViews->addLayout(layoutRow);
     labelUtilityTarget = new QLabel(this);
     layoutRow->addWidget(labelUtilityTarget);
@@ -195,7 +195,7 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     UtilityTarget->setEntryName("UtilityTarget");
     UtilityTarget->setParamGrpPath("View/OpenView");
 
-    // Auto generated code (Gui/OpenViewParams.py:78)
+    // Auto generated code (Gui/OpenViewParams.py:init_widget)
     UtilityTarget->setProperty("prefType", QByteArray());
     UtilityTarget->addItem(QString(), QByteArray("Tab"));
     UtilityTarget->addItem(QString(), QByteArray("Split"));
@@ -203,10 +203,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     UtilityTarget->setCurrentIndex(UtilityTarget->findData(QByteArray(
                 Gui::OpenViewParams::defaultUtilityTarget().c_str())));
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutViews->addLayout(layoutRow);
     labelSplitDirection = new QLabel(this);
     layoutRow->addWidget(labelSplitDirection);
@@ -215,7 +215,7 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     SplitDirection->setEntryName("SplitDirection");
     SplitDirection->setParamGrpPath("View/OpenView");
 
-    // Auto generated code (Gui/OpenViewParams.py:78)
+    // Auto generated code (Gui/OpenViewParams.py:init_widget)
     SplitDirection->setProperty("prefType", QByteArray());
     SplitDirection->addItem(QString(), QByteArray("Auto"));
     SplitDirection->addItem(QString(), QByteArray("Right"));
@@ -226,10 +226,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     hintSplitDirection->setWordWrap(true);
     layoutViews->addWidget(hintSplitDirection);
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutViews->addLayout(layoutRow);
     labelMinimumCellSize = new QLabel(this);
     layoutRow->addWidget(labelMinimumCellSize);
@@ -238,14 +238,14 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     MinimumCellSize->setValue(Gui::OpenViewParams::defaultMinimumCellSize());
     MinimumCellSize->setEntryName("MinimumCellSize");
     MinimumCellSize->setParamGrpPath("View/OpenView");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     MinimumCellSize->setMinimum(0);
     MinimumCellSize->setMaximum(2000);
     MinimumCellSize->setSingleStep(10);
     MinimumCellSize->setValue(Gui::OpenViewParams::defaultMinimumCellSize());
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupTreeview = new QGroupBox(this);
     layout->addWidget(groupTreeview);
     auto layoutHorizTreeview = new QHBoxLayout(groupTreeview);
@@ -253,10 +253,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     layoutHorizTreeview->addLayout(layoutTreeview);
     layoutHorizTreeview->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutTreeview->addLayout(layoutRow);
     labelItemBackgroundPadding = new QLabel(this);
     layoutRow->addWidget(labelItemBackgroundPadding);
@@ -265,16 +265,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     ItemBackgroundPadding->setValue(Gui::TreeParams::defaultItemBackgroundPadding());
     ItemBackgroundPadding->setEntryName("ItemBackgroundPadding");
     ItemBackgroundPadding->setParamGrpPath("TreeView");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     ItemBackgroundPadding->setMinimum(0);
     ItemBackgroundPadding->setMaximum(100);
     ItemBackgroundPadding->setSingleStep(1);
     ItemBackgroundPadding->setValue(Gui::TreeParams::defaultItemBackgroundPadding());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutTreeview->addLayout(layoutRow);
     ResizableColumn = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ResizableColumn);
@@ -282,10 +282,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     ResizableColumn->setEntryName("ResizableColumn");
     ResizableColumn->setParamGrpPath("TreeView");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutTreeview->addLayout(layoutRow);
     CheckBoxesSelection = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(CheckBoxesSelection);
@@ -293,10 +293,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     CheckBoxesSelection->setEntryName("CheckBoxesSelection");
     CheckBoxesSelection->setParamGrpPath("TreeView");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutTreeview->addLayout(layoutRow);
     HideColumn = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HideColumn);
@@ -304,10 +304,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     HideColumn->setEntryName("HideColumn");
     HideColumn->setParamGrpPath("TreeView");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutTreeview->addLayout(layoutRow);
     HideScrollBarInOverlay = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HideScrollBarInOverlay);
@@ -315,10 +315,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     HideScrollBarInOverlay->setEntryName("HideScrollBarInOverlay");
     HideScrollBarInOverlay->setParamGrpPath("TreeView");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutTreeview->addLayout(layoutRow);
     HideHeaderView = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(HideHeaderView);
@@ -326,10 +326,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     HideHeaderView->setEntryName("HideHeaderView");
     HideHeaderView->setParamGrpPath("TreeView");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutTreeview->addLayout(layoutRow);
     TreeToolTipIcon = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(TreeToolTipIcon);
@@ -338,7 +338,7 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     TreeToolTipIcon->setParamGrpPath("TreeView");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupExpression = new QGroupBox(this);
     layout->addWidget(groupExpression);
     auto layoutHorizExpression = new QHBoxLayout(groupExpression);
@@ -346,10 +346,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     layoutHorizExpression->addLayout(layoutExpression);
     layoutHorizExpression->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutExpression->addLayout(layoutRow);
     AutoHideEditorIcon = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(AutoHideEditorIcon);
@@ -357,10 +357,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     AutoHideEditorIcon->setEntryName("AutoHideEditorIcon");
     AutoHideEditorIcon->setParamGrpPath("Expression");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutExpression->addLayout(layoutRow);
     labelEditorTrigger = new QLabel(this);
     layoutRow->addWidget(labelEditorTrigger);
@@ -370,10 +370,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     EditorTrigger->setEntryName("EditorTrigger");
     EditorTrigger->setParamGrpPath("Expression");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutExpression->addLayout(layoutRow);
     NoSystemBackground = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(NoSystemBackground);
@@ -381,10 +381,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     NoSystemBackground->setEntryName("NoSystemBackground");
     NoSystemBackground->setParamGrpPath("Expression");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutExpression->addLayout(layoutRow);
     labelEditDialogBGAlpha = new QLabel(this);
     layoutRow->addWidget(labelEditDialogBGAlpha);
@@ -393,14 +393,14 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     EditDialogBGAlpha->setValue(Gui::ExprParams::defaultEditDialogBGAlpha());
     EditDialogBGAlpha->setEntryName("EditDialogBGAlpha");
     EditDialogBGAlpha->setParamGrpPath("Expression");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     EditDialogBGAlpha->setMinimum(0);
     EditDialogBGAlpha->setMaximum(255);
     EditDialogBGAlpha->setSingleStep(1);
     EditDialogBGAlpha->setValue(Gui::ExprParams::defaultEditDialogBGAlpha());
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupPiemenu = new QGroupBox(this);
     layout->addWidget(groupPiemenu);
     auto layoutHorizPiemenu = new QHBoxLayout(groupPiemenu);
@@ -408,10 +408,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     layoutHorizPiemenu->addLayout(layoutPiemenu);
     layoutHorizPiemenu->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPiemenu->addLayout(layoutRow);
     labelPieMenuIconSize = new QLabel(this);
     layoutRow->addWidget(labelPieMenuIconSize);
@@ -420,16 +420,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PieMenuIconSize->setValue(Gui::ViewParams::defaultPieMenuIconSize());
     PieMenuIconSize->setEntryName("PieMenuIconSize");
     PieMenuIconSize->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     PieMenuIconSize->setMinimum(0);
     PieMenuIconSize->setMaximum(64);
     PieMenuIconSize->setSingleStep(1);
     PieMenuIconSize->setValue(Gui::ViewParams::defaultPieMenuIconSize());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPiemenu->addLayout(layoutRow);
     labelPieMenuRadius = new QLabel(this);
     layoutRow->addWidget(labelPieMenuRadius);
@@ -438,16 +438,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PieMenuRadius->setValue(Gui::ViewParams::defaultPieMenuRadius());
     PieMenuRadius->setEntryName("PieMenuRadius");
     PieMenuRadius->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     PieMenuRadius->setMinimum(10);
     PieMenuRadius->setMaximum(500);
     PieMenuRadius->setSingleStep(10);
     PieMenuRadius->setValue(Gui::ViewParams::defaultPieMenuRadius());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPiemenu->addLayout(layoutRow);
     labelPieMenuTriggerRadius = new QLabel(this);
     layoutRow->addWidget(labelPieMenuTriggerRadius);
@@ -456,16 +456,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PieMenuTriggerRadius->setValue(Gui::ViewParams::defaultPieMenuTriggerRadius());
     PieMenuTriggerRadius->setEntryName("PieMenuTriggerRadius");
     PieMenuTriggerRadius->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     PieMenuTriggerRadius->setMinimum(10);
     PieMenuTriggerRadius->setMaximum(500);
     PieMenuTriggerRadius->setSingleStep(10);
     PieMenuTriggerRadius->setValue(Gui::ViewParams::defaultPieMenuTriggerRadius());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPiemenu->addLayout(layoutRow);
     labelPieMenuCenterRadius = new QLabel(this);
     layoutRow->addWidget(labelPieMenuCenterRadius);
@@ -474,16 +474,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PieMenuCenterRadius->setValue(Gui::ViewParams::defaultPieMenuCenterRadius());
     PieMenuCenterRadius->setEntryName("PieMenuCenterRadius");
     PieMenuCenterRadius->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     PieMenuCenterRadius->setMinimum(0);
     PieMenuCenterRadius->setMaximum(250);
     PieMenuCenterRadius->setSingleStep(1);
     PieMenuCenterRadius->setValue(Gui::ViewParams::defaultPieMenuCenterRadius());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPiemenu->addLayout(layoutRow);
     labelPieMenuFontSize = new QLabel(this);
     layoutRow->addWidget(labelPieMenuFontSize);
@@ -492,16 +492,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PieMenuFontSize->setValue(Gui::ViewParams::defaultPieMenuFontSize());
     PieMenuFontSize->setEntryName("PieMenuFontSize");
     PieMenuFontSize->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     PieMenuFontSize->setMinimum(0);
     PieMenuFontSize->setMaximum(32);
     PieMenuFontSize->setSingleStep(1);
     PieMenuFontSize->setValue(Gui::ViewParams::defaultPieMenuFontSize());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPiemenu->addLayout(layoutRow);
     labelPieMenuTriggerDelay = new QLabel(this);
     layoutRow->addWidget(labelPieMenuTriggerDelay);
@@ -510,16 +510,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PieMenuTriggerDelay->setValue(Gui::ViewParams::defaultPieMenuTriggerDelay());
     PieMenuTriggerDelay->setEntryName("PieMenuTriggerDelay");
     PieMenuTriggerDelay->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     PieMenuTriggerDelay->setMinimum(0);
     PieMenuTriggerDelay->setMaximum(10000);
     PieMenuTriggerDelay->setSingleStep(100);
     PieMenuTriggerDelay->setValue(Gui::ViewParams::defaultPieMenuTriggerDelay());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPiemenu->addLayout(layoutRow);
     PieMenuTriggerAction = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(PieMenuTriggerAction);
@@ -527,10 +527,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PieMenuTriggerAction->setEntryName("PieMenuTriggerAction");
     PieMenuTriggerAction->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPiemenu->addLayout(layoutRow);
     labelPieMenuAnimationDuration = new QLabel(this);
     layoutRow->addWidget(labelPieMenuAnimationDuration);
@@ -539,16 +539,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PieMenuAnimationDuration->setValue(Gui::ViewParams::defaultPieMenuAnimationDuration());
     PieMenuAnimationDuration->setEntryName("PieMenuAnimationDuration");
     PieMenuAnimationDuration->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     PieMenuAnimationDuration->setMinimum(0);
     PieMenuAnimationDuration->setMaximum(5000);
     PieMenuAnimationDuration->setSingleStep(100);
     PieMenuAnimationDuration->setValue(Gui::ViewParams::defaultPieMenuAnimationDuration());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPiemenu->addLayout(layoutRow);
     labelPieMenuAnimationCurve = new QLabel(this);
     layoutRow->addWidget(labelPieMenuAnimationCurve);
@@ -556,15 +556,15 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     layoutRow->addWidget(PieMenuAnimationCurve);
     PieMenuAnimationCurve->setEntryName("PieMenuAnimationCurve");
     PieMenuAnimationCurve->setParamGrpPath("View");
-    // Auto generated code (Gui/ViewParams.py:152)
+    // Auto generated code (Gui/ViewParams.py:init_widget)
     for (const auto &item : ViewParams::AnimationCurveTypes)
         PieMenuAnimationCurve->addItem(item);
     PieMenuAnimationCurve->setCurrentIndex(Gui::ViewParams::defaultPieMenuAnimationCurve());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutPiemenu->addLayout(layoutRow);
     PieMenuPopup = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(PieMenuPopup);
@@ -573,7 +573,7 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     PieMenuPopup->setParamGrpPath("View");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupOverlay = new QGroupBox(this);
     layout->addWidget(groupOverlay);
     auto layoutHorizOverlay = new QHBoxLayout(groupOverlay);
@@ -581,10 +581,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     layoutHorizOverlay->addLayout(layoutOverlay);
     layoutHorizOverlay->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     DockOverlayHideTabBar = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(DockOverlayHideTabBar);
@@ -592,10 +592,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHideTabBar->setEntryName("DockOverlayHideTabBar");
     DockOverlayHideTabBar->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     DockOverlayHidePropertyViewScrollBar = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(DockOverlayHidePropertyViewScrollBar);
@@ -603,10 +603,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHidePropertyViewScrollBar->setEntryName("DockOverlayHidePropertyViewScrollBar");
     DockOverlayHidePropertyViewScrollBar->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     DockOverlayAutoView = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(DockOverlayAutoView);
@@ -614,10 +614,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayAutoView->setEntryName("DockOverlayAutoView");
     DockOverlayAutoView->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     DockOverlayAutoMouseThrough = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(DockOverlayAutoMouseThrough);
@@ -625,10 +625,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayAutoMouseThrough->setEntryName("DockOverlayAutoMouseThrough");
     DockOverlayAutoMouseThrough->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     DockOverlayWheelPassThrough = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(DockOverlayWheelPassThrough);
@@ -636,10 +636,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayWheelPassThrough->setEntryName("DockOverlayWheelPassThrough");
     DockOverlayWheelPassThrough->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayWheelDelay = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayWheelDelay);
@@ -648,16 +648,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayWheelDelay->setValue(Gui::OverlayParams::defaultDockOverlayWheelDelay());
     DockOverlayWheelDelay->setEntryName("DockOverlayWheelDelay");
     DockOverlayWheelDelay->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayWheelDelay->setMinimum(0);
     DockOverlayWheelDelay->setMaximum(99999);
     DockOverlayWheelDelay->setSingleStep(1);
     DockOverlayWheelDelay->setValue(Gui::OverlayParams::defaultDockOverlayWheelDelay());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayAlphaRadius = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayAlphaRadius);
@@ -666,16 +666,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayAlphaRadius->setValue(Gui::OverlayParams::defaultDockOverlayAlphaRadius());
     DockOverlayAlphaRadius->setEntryName("DockOverlayAlphaRadius");
     DockOverlayAlphaRadius->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayAlphaRadius->setMinimum(1);
     DockOverlayAlphaRadius->setMaximum(100);
     DockOverlayAlphaRadius->setSingleStep(1);
     DockOverlayAlphaRadius->setValue(Gui::OverlayParams::defaultDockOverlayAlphaRadius());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     DockOverlayMoveNaviCube = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(DockOverlayMoveNaviCube);
@@ -683,10 +683,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayMoveNaviCube->setEntryName("DockOverlayMoveNaviCube");
     DockOverlayMoveNaviCube->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayAlpha = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayAlpha);
@@ -695,16 +695,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayAlpha->setValue(Gui::OverlayParams::defaultDockOverlayAlpha());
     DockOverlayAlpha->setEntryName("DockOverlayAlpha");
     DockOverlayAlpha->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayAlpha->setMinimum(0);
     DockOverlayAlpha->setMaximum(255);
     DockOverlayAlpha->setSingleStep(5);
     DockOverlayAlpha->setValue(Gui::OverlayParams::defaultDockOverlayAlpha());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintTriggerSize = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintTriggerSize);
@@ -713,16 +713,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintTriggerSize->setValue(Gui::OverlayParams::defaultDockOverlayHintTriggerSize());
     DockOverlayHintTriggerSize->setEntryName("DockOverlayHintTriggerSize");
     DockOverlayHintTriggerSize->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintTriggerSize->setMinimum(1);
     DockOverlayHintTriggerSize->setMaximum(100);
     DockOverlayHintTriggerSize->setSingleStep(1);
     DockOverlayHintTriggerSize->setValue(Gui::OverlayParams::defaultDockOverlayHintTriggerSize());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintSize = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintSize);
@@ -731,16 +731,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintSize->setValue(Gui::OverlayParams::defaultDockOverlayHintSize());
     DockOverlayHintSize->setEntryName("DockOverlayHintSize");
     DockOverlayHintSize->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintSize->setMinimum(1);
     DockOverlayHintSize->setMaximum(100);
     DockOverlayHintSize->setSingleStep(1);
     DockOverlayHintSize->setValue(Gui::OverlayParams::defaultDockOverlayHintSize());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintLeftOffset = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintLeftOffset);
@@ -749,16 +749,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintLeftOffset->setValue(Gui::OverlayParams::defaultDockOverlayHintLeftOffset());
     DockOverlayHintLeftOffset->setEntryName("DockOverlayHintLeftOffset");
     DockOverlayHintLeftOffset->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintLeftOffset->setMinimum(0);
     DockOverlayHintLeftOffset->setMaximum(10000);
     DockOverlayHintLeftOffset->setSingleStep(10);
     DockOverlayHintLeftOffset->setValue(Gui::OverlayParams::defaultDockOverlayHintLeftOffset());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintLeftLength = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintLeftLength);
@@ -767,16 +767,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintLeftLength->setValue(Gui::OverlayParams::defaultDockOverlayHintLeftLength());
     DockOverlayHintLeftLength->setEntryName("DockOverlayHintLeftLength");
     DockOverlayHintLeftLength->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintLeftLength->setMinimum(0);
     DockOverlayHintLeftLength->setMaximum(10000);
     DockOverlayHintLeftLength->setSingleStep(10);
     DockOverlayHintLeftLength->setValue(Gui::OverlayParams::defaultDockOverlayHintLeftLength());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintRightOffset = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintRightOffset);
@@ -785,16 +785,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintRightOffset->setValue(Gui::OverlayParams::defaultDockOverlayHintRightOffset());
     DockOverlayHintRightOffset->setEntryName("DockOverlayHintRightOffset");
     DockOverlayHintRightOffset->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintRightOffset->setMinimum(0);
     DockOverlayHintRightOffset->setMaximum(10000);
     DockOverlayHintRightOffset->setSingleStep(10);
     DockOverlayHintRightOffset->setValue(Gui::OverlayParams::defaultDockOverlayHintRightOffset());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintRightLength = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintRightLength);
@@ -803,16 +803,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintRightLength->setValue(Gui::OverlayParams::defaultDockOverlayHintRightLength());
     DockOverlayHintRightLength->setEntryName("DockOverlayHintRightLength");
     DockOverlayHintRightLength->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintRightLength->setMinimum(0);
     DockOverlayHintRightLength->setMaximum(10000);
     DockOverlayHintRightLength->setSingleStep(10);
     DockOverlayHintRightLength->setValue(Gui::OverlayParams::defaultDockOverlayHintRightLength());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintTopOffset = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintTopOffset);
@@ -821,16 +821,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintTopOffset->setValue(Gui::OverlayParams::defaultDockOverlayHintTopOffset());
     DockOverlayHintTopOffset->setEntryName("DockOverlayHintTopOffset");
     DockOverlayHintTopOffset->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintTopOffset->setMinimum(0);
     DockOverlayHintTopOffset->setMaximum(10000);
     DockOverlayHintTopOffset->setSingleStep(10);
     DockOverlayHintTopOffset->setValue(Gui::OverlayParams::defaultDockOverlayHintTopOffset());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintTopLength = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintTopLength);
@@ -839,16 +839,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintTopLength->setValue(Gui::OverlayParams::defaultDockOverlayHintTopLength());
     DockOverlayHintTopLength->setEntryName("DockOverlayHintTopLength");
     DockOverlayHintTopLength->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintTopLength->setMinimum(0);
     DockOverlayHintTopLength->setMaximum(10000);
     DockOverlayHintTopLength->setSingleStep(10);
     DockOverlayHintTopLength->setValue(Gui::OverlayParams::defaultDockOverlayHintTopLength());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintBottomOffset = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintBottomOffset);
@@ -857,16 +857,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintBottomOffset->setValue(Gui::OverlayParams::defaultDockOverlayHintBottomOffset());
     DockOverlayHintBottomOffset->setEntryName("DockOverlayHintBottomOffset");
     DockOverlayHintBottomOffset->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintBottomOffset->setMinimum(0);
     DockOverlayHintBottomOffset->setMaximum(10000);
     DockOverlayHintBottomOffset->setSingleStep(10);
     DockOverlayHintBottomOffset->setValue(Gui::OverlayParams::defaultDockOverlayHintBottomOffset());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintBottomLength = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintBottomLength);
@@ -875,16 +875,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintBottomLength->setValue(Gui::OverlayParams::defaultDockOverlayHintBottomLength());
     DockOverlayHintBottomLength->setEntryName("DockOverlayHintBottomLength");
     DockOverlayHintBottomLength->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintBottomLength->setMinimum(0);
     DockOverlayHintBottomLength->setMaximum(10000);
     DockOverlayHintBottomLength->setSingleStep(10);
     DockOverlayHintBottomLength->setValue(Gui::OverlayParams::defaultDockOverlayHintBottomLength());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     DockOverlayHintTabBar = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(DockOverlayHintTabBar);
@@ -892,10 +892,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintTabBar->setEntryName("DockOverlayHintTabBar");
     DockOverlayHintTabBar->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayHintDelay = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayHintDelay);
@@ -904,16 +904,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayHintDelay->setValue(Gui::OverlayParams::defaultDockOverlayHintDelay());
     DockOverlayHintDelay->setEntryName("DockOverlayHintDelay");
     DockOverlayHintDelay->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayHintDelay->setMinimum(0);
     DockOverlayHintDelay->setMaximum(1000);
     DockOverlayHintDelay->setSingleStep(100);
     DockOverlayHintDelay->setValue(Gui::OverlayParams::defaultDockOverlayHintDelay());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlaySplitterHandleTimeout = new QLabel(this);
     layoutRow->addWidget(labelDockOverlaySplitterHandleTimeout);
@@ -922,16 +922,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlaySplitterHandleTimeout->setValue(Gui::OverlayParams::defaultDockOverlaySplitterHandleTimeout());
     DockOverlaySplitterHandleTimeout->setEntryName("DockOverlaySplitterHandleTimeout");
     DockOverlaySplitterHandleTimeout->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlaySplitterHandleTimeout->setMinimum(0);
     DockOverlaySplitterHandleTimeout->setMaximum(99999);
     DockOverlaySplitterHandleTimeout->setSingleStep(100);
     DockOverlaySplitterHandleTimeout->setValue(Gui::OverlayParams::defaultDockOverlaySplitterHandleTimeout());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     DockOverlayActivateOnHover = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(DockOverlayActivateOnHover);
@@ -939,10 +939,10 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayActivateOnHover->setEntryName("DockOverlayActivateOnHover");
     DockOverlayActivateOnHover->setParamGrpPath("View");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayDelay = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayDelay);
@@ -951,16 +951,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayDelay->setValue(Gui::OverlayParams::defaultDockOverlayDelay());
     DockOverlayDelay->setEntryName("DockOverlayDelay");
     DockOverlayDelay->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayDelay->setMinimum(0);
     DockOverlayDelay->setMaximum(5000);
     DockOverlayDelay->setSingleStep(100);
     DockOverlayDelay->setValue(Gui::OverlayParams::defaultDockOverlayDelay());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayAnimationDuration = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayAnimationDuration);
@@ -969,16 +969,16 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     DockOverlayAnimationDuration->setValue(Gui::OverlayParams::defaultDockOverlayAnimationDuration());
     DockOverlayAnimationDuration->setEntryName("DockOverlayAnimationDuration");
     DockOverlayAnimationDuration->setParamGrpPath("View");
-    // Auto generated code (Tools/params_utils.py:1427)
+    // Auto generated code (Tools/params_utils.py:init_widget)
     DockOverlayAnimationDuration->setMinimum(0);
     DockOverlayAnimationDuration->setMaximum(5000);
     DockOverlayAnimationDuration->setSingleStep(100);
     DockOverlayAnimationDuration->setValue(Gui::OverlayParams::defaultDockOverlayAnimationDuration());
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutOverlay->addLayout(layoutRow);
     labelDockOverlayAnimationCurve = new QLabel(this);
     layoutRow->addWidget(labelDockOverlayAnimationCurve);
@@ -986,26 +986,26 @@ DlgSettingsUI::DlgSettingsUI(QWidget* parent)
     layoutRow->addWidget(DockOverlayAnimationCurve);
     DockOverlayAnimationCurve->setEntryName("DockOverlayAnimationCurve");
     DockOverlayAnimationCurve->setParamGrpPath("View");
-    // Auto generated code (Gui/OverlayParams.py:94)
+    // Auto generated code (Gui/OverlayParams.py:init_widget)
     for (const auto &item : OverlayParams::AnimationCurveTypes)
         DockOverlayAnimationCurve->addItem(item);
     DockOverlayAnimationCurve->setCurrentIndex(Gui::OverlayParams::defaultDockOverlayAnimationCurve());
     layout->addItem(new QSpacerItem(40, 20, QSizePolicy::Fixed, QSizePolicy::Expanding));
     retranslateUi();
-    // Auto generated code (Tools/params_utils.py:709)
+    // Auto generated code (Tools/params_utils.py:preference_dialog_define)
     init();
 }
 
-// Auto generated code (Tools/params_utils.py:716)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 DlgSettingsUI::~DlgSettingsUI()
 {
     
 }
 
-// Auto generated code (Tools/params_utils.py:725)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsUI::saveSettings()
 {
-    // Auto generated code (Tools/params_utils.py:561)
+    // Auto generated code (Tools/params_utils.py:widgets_save)
     TextCursorWidth->onSave();
     UseViewArea->onSave();
     PerViewEdit->onSave();
@@ -1065,10 +1065,10 @@ void DlgSettingsUI::saveSettings()
     DockOverlayAnimationCurve->onSave();
 }
 
-// Auto generated code (Tools/params_utils.py:734)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsUI::loadSettings()
 {
-    // Auto generated code (Tools/params_utils.py:548)
+    // Auto generated code (Tools/params_utils.py:widgets_restore)
     TextCursorWidth->onRestore();
     UseViewArea->onRestore();
     PerViewEdit->onRestore();
@@ -1128,7 +1128,7 @@ void DlgSettingsUI::loadSettings()
     DockOverlayAnimationCurve->onRestore();
 }
 
-// Auto generated code (Tools/params_utils.py:743)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsUI::retranslateUi()
 {
     setWindowTitle(QObject::tr("UI"));
@@ -1148,14 +1148,14 @@ void DlgSettingsUI::retranslateUi()
     DocumentTarget->setToolTip(QApplication::translate("OpenViewParams", Gui::OpenViewParams::docDocumentTarget()));
     labelDocumentTarget->setText(QObject::tr("New documents open in"));
     labelDocumentTarget->setToolTip(DocumentTarget->toolTip());
-    // Auto generated code (Gui/OpenViewParams.py:95)
+    // Auto generated code (Gui/OpenViewParams.py:retranslate)
     DocumentTarget->setItemText(0, QObject::tr("Their own tab"));
     DocumentTarget->setItemText(1, QObject::tr("A split beside the current view"));
     DocumentTarget->setItemText(2, QObject::tr("A floating window"));
     DocViewTarget->setToolTip(QApplication::translate("OpenViewParams", Gui::OpenViewParams::docDocViewTarget()));
     labelDocViewTarget->setText(QObject::tr("Additional views of a document open in"));
     labelDocViewTarget->setToolTip(DocViewTarget->toolTip());
-    // Auto generated code (Gui/OpenViewParams.py:95)
+    // Auto generated code (Gui/OpenViewParams.py:retranslate)
     DocViewTarget->setItemText(0, QObject::tr("Their own tab"));
     DocViewTarget->setItemText(1, QObject::tr("A split beside the current view"));
     DocViewTarget->setItemText(2, QObject::tr("A new split, never reusing a cell"));
@@ -1163,14 +1163,14 @@ void DlgSettingsUI::retranslateUi()
     UtilityTarget->setToolTip(QApplication::translate("OpenViewParams", Gui::OpenViewParams::docUtilityTarget()));
     labelUtilityTarget->setText(QObject::tr("Utility windows open in"));
     labelUtilityTarget->setToolTip(UtilityTarget->toolTip());
-    // Auto generated code (Gui/OpenViewParams.py:95)
+    // Auto generated code (Gui/OpenViewParams.py:retranslate)
     UtilityTarget->setItemText(0, QObject::tr("Their own tab"));
     UtilityTarget->setItemText(1, QObject::tr("A split beside the current view"));
     UtilityTarget->setItemText(2, QObject::tr("A floating window"));
     SplitDirection->setToolTip(QApplication::translate("OpenViewParams", Gui::OpenViewParams::docSplitDirection()));
     labelSplitDirection->setText(QObject::tr("New splits go"));
     labelSplitDirection->setToolTip(SplitDirection->toolTip());
-    // Auto generated code (Gui/OpenViewParams.py:95)
+    // Auto generated code (Gui/OpenViewParams.py:retranslate)
     SplitDirection->setItemText(0, QObject::tr("Along the longer side"));
     SplitDirection->setItemText(1, QObject::tr("To the right"));
     SplitDirection->setItemText(2, QObject::tr("Below"));
@@ -1307,7 +1307,7 @@ void DlgSettingsUI::retranslateUi()
     labelDockOverlayAnimationCurve->setToolTip(DockOverlayAnimationCurve->toolTip());
 }
 
-// Auto generated code (Tools/params_utils.py:761)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsUI::changeEvent(QEvent *e)
 {
     if (e->type() == QEvent::LanguageChange) {
@@ -1316,7 +1316,7 @@ void DlgSettingsUI::changeEvent(QEvent *e)
     QWidget::changeEvent(e);
 }
 
-// Auto generated code (Tools/params_utils.py:774)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #include "moc_DlgSettingsUI.cpp"
 //[[[end]]]
 

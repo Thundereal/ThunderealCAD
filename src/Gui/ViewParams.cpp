@@ -50,7 +50,7 @@ import ViewParams
 ViewParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -61,7 +61,7 @@ ViewParams.define()
 #include "ViewParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class ViewParamsP: public ParameterGrp::ObserverType {
 public:
@@ -331,7 +331,7 @@ public:
     std::atomic<double> HeadlightRotationW;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     ViewParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/View");
         handle->Attach(this);
@@ -862,10 +862,10 @@ public:
         funcs["HeadlightRotationW"] = &ViewParamsP::updateHeadlightRotationW;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~ViewParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -877,621 +877,621 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseViewArea(ViewParamsP *self) {
         self->UseViewArea = self->handle->GetBool("UseViewArea", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseNewSelection(ViewParamsP *self) {
         self->UseNewSelection = self->handle->GetBool("UseNewSelection", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseSelectionRoot(ViewParamsP *self) {
         self->UseSelectionRoot = self->handle->GetBool("UseSelectionRoot", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableSelection(ViewParamsP *self) {
         self->EnableSelection = self->handle->GetBool("EnableSelection", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnablePreselection(ViewParamsP *self) {
         self->EnablePreselection = self->handle->GetBool("EnablePreselection", true);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderCache(ViewParamsP *self) {
         auto v = self->handle->GetInt("RenderCache", 3);
         if (self->RenderCache.exchange(v) != v) {
             ViewParams::onRenderCacheChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUnifiedCanvas(ViewParamsP *self) {
         auto v = self->handle->GetBool("UnifiedCanvas", false);
         if (self->UnifiedCanvas.exchange(v) != v) {
             ViewParams::onUnifiedCanvasChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRandomColor(ViewParamsP *self) {
         self->RandomColor = self->handle->GetBool("RandomColor", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBoundingBoxColor(ViewParamsP *self) {
         self->BoundingBoxColor = self->handle->GetUnsigned("BoundingBoxColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAnnotationTextColor(ViewParamsP *self) {
         self->AnnotationTextColor = self->handle->GetUnsigned("AnnotationTextColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCursorCrosshairColor(ViewParamsP *self) {
         self->CursorCrosshairColor = self->handle->GetUnsigned("CursorCrosshairColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHighlightColor(ViewParamsP *self) {
         self->HighlightColor = self->handle->GetUnsigned("HighlightColor", 0xE1E114FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionColor(ViewParamsP *self) {
         self->SelectionColor = self->handle->GetUnsigned("SelectionColor", 0x1CAD1CFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMarkerSize(ViewParamsP *self) {
         self->MarkerSize = self->handle->GetInt("MarkerSize", 7);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultLinkColor(ViewParamsP *self) {
         self->DefaultLinkColor = self->handle->GetUnsigned("DefaultLinkColor", 0x66FFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultShapeLineColor(ViewParamsP *self) {
         self->DefaultShapeLineColor = self->handle->GetUnsigned("DefaultShapeLineColor", 0x191919FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultShapeVertexColor(ViewParamsP *self) {
         self->DefaultShapeVertexColor = self->handle->GetUnsigned("DefaultShapeVertexColor", 0x191919FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultShapeColor(ViewParamsP *self) {
         self->DefaultShapeColor = self->handle->GetUnsigned("DefaultShapeColor", 0xCCCCE6FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultShapeTransparency(ViewParamsP *self) {
         self->DefaultShapeTransparency = self->handle->GetInt("DefaultShapeTransparency", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultShapeLineWidth(ViewParamsP *self) {
         self->DefaultShapeLineWidth = self->handle->GetInt("DefaultShapeLineWidth", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultShapePointSize(ViewParamsP *self) {
         self->DefaultShapePointSize = self->handle->GetInt("DefaultShapePointSize", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCoinCycleCheck(ViewParamsP *self) {
         self->CoinCycleCheck = self->handle->GetBool("CoinCycleCheck", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnablePropertyViewForInactiveDocument(ViewParamsP *self) {
         self->EnablePropertyViewForInactiveDocument = self->handle->GetBool("EnablePropertyViewForInactiveDocument", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowSelectionBoundingBox(ViewParamsP *self) {
         self->ShowSelectionBoundingBox = self->handle->GetBool("ShowSelectionBoundingBox", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowSelectionBoundingBoxThreshold(ViewParamsP *self) {
         self->ShowSelectionBoundingBoxThreshold = self->handle->GetInt("ShowSelectionBoundingBoxThreshold", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUpdateSelectionVisual(ViewParamsP *self) {
         self->UpdateSelectionVisual = self->handle->GetBool("UpdateSelectionVisual", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLinkChildrenDirect(ViewParamsP *self) {
         self->LinkChildrenDirect = self->handle->GetBool("LinkChildrenDirect", true);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowSelectionOnTop(ViewParamsP *self) {
         auto v = self->handle->GetBool("ShowSelectionOnTop", true);
         if (self->ShowSelectionOnTop.exchange(v) != v) {
             ViewParams::onShowSelectionOnTopChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowPreSelectedFaceOnTop(ViewParamsP *self) {
         self->ShowPreSelectedFaceOnTop = self->handle->GetBool("ShowPreSelectedFaceOnTop", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowPreSelectedFaceOutline(ViewParamsP *self) {
         self->ShowPreSelectedFaceOutline = self->handle->GetBool("ShowPreSelectedFaceOutline", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowSelectedFaceOutline(ViewParamsP *self) {
         self->ShowSelectedFaceOutline = self->handle->GetBool("ShowSelectedFaceOutline", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOutlineThicken(ViewParamsP *self) {
         self->OutlineThicken = self->handle->GetFloat("OutlineThicken", 4);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNoSelFaceHighlightWithOutline(ViewParamsP *self) {
         self->NoSelFaceHighlightWithOutline = self->handle->GetBool("NoSelFaceHighlightWithOutline", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNoPreSelFaceHighlightWithOutline(ViewParamsP *self) {
         self->NoPreSelFaceHighlightWithOutline = self->handle->GetBool("NoPreSelFaceHighlightWithOutline", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoTransparentPick(ViewParamsP *self) {
         self->AutoTransparentPick = self->handle->GetBool("AutoTransparentPick", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectElementOnTop(ViewParamsP *self) {
         self->SelectElementOnTop = self->handle->GetBool("SelectElementOnTop", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransparencyOnTop(ViewParamsP *self) {
         self->TransparencyOnTop = self->handle->GetFloat("TransparencyOnTop", 0.5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineSync(ViewParamsP *self) {
         self->HiddenLineSync = self->handle->GetInt("HiddenLineSync", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineSelectionOnTop(ViewParamsP *self) {
         self->HiddenLineSelectionOnTop = self->handle->GetBool("HiddenLineSelectionOnTop", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePartialHighlightOnFullSelect(ViewParamsP *self) {
         self->PartialHighlightOnFullSelect = self->handle->GetBool("PartialHighlightOnFullSelect", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionLineThicken(ViewParamsP *self) {
         self->SelectionLineThicken = self->handle->GetFloat("SelectionLineThicken", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionLineMaxWidth(ViewParamsP *self) {
         self->SelectionLineMaxWidth = self->handle->GetFloat("SelectionLineMaxWidth", 4.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionPointScale(ViewParamsP *self) {
         self->SelectionPointScale = self->handle->GetFloat("SelectionPointScale", 1.5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionPointMaxSize(ViewParamsP *self) {
         self->SelectionPointMaxSize = self->handle->GetFloat("SelectionPointMaxSize", 6.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePickRadius(ViewParamsP *self) {
         self->PickRadius = self->handle->GetFloat("PickRadius", 5.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTouchLoupeLift(ViewParamsP *self) {
         self->TouchLoupeLift = self->handle->GetFloat("TouchLoupeLift", 28.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionTransparency(ViewParamsP *self) {
         self->SelectionTransparency = self->handle->GetFloat("SelectionTransparency", 0.5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionLinePattern(ViewParamsP *self) {
         self->SelectionLinePattern = self->handle->GetInt("SelectionLinePattern", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionLinePatternScale(ViewParamsP *self) {
         self->SelectionLinePatternScale = self->handle->GetInt("SelectionLinePatternScale", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionHiddenLineWidth(ViewParamsP *self) {
         self->SelectionHiddenLineWidth = self->handle->GetFloat("SelectionHiddenLineWidth", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionBBoxLineWidth(ViewParamsP *self) {
         self->SelectionBBoxLineWidth = self->handle->GetFloat("SelectionBBoxLineWidth", 3.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowHighlightEdgeOnly(ViewParamsP *self) {
         self->ShowHighlightEdgeOnly = self->handle->GetBool("ShowHighlightEdgeOnly", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreSelectionDelay(ViewParamsP *self) {
         self->PreSelectionDelay = self->handle->GetFloat("PreSelectionDelay", 0.1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePickBackFaceDelay(ViewParamsP *self) {
         self->PickBackFaceDelay = self->handle->GetInt("PickBackFaceDelay", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseNewRayPick(ViewParamsP *self) {
         self->UseNewRayPick = self->handle->GetBool("UseNewRayPick", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateViewSelectionExtendFactor(ViewParamsP *self) {
         self->ViewSelectionExtendFactor = self->handle->GetFloat("ViewSelectionExtendFactor", 0.5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseTightBoundingBox(ViewParamsP *self) {
         self->UseTightBoundingBox = self->handle->GetBool("UseTightBoundingBox", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseBoundingBoxCache(ViewParamsP *self) {
         self->UseBoundingBoxCache = self->handle->GetBool("UseBoundingBoxCache", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderProjectedBBox(ViewParamsP *self) {
         self->RenderProjectedBBox = self->handle->GetBool("RenderProjectedBBox", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionFaceWire(ViewParamsP *self) {
         self->SelectionFaceWire = self->handle->GetBool("SelectionFaceWire", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNewDocumentCameraScale(ViewParamsP *self) {
         self->NewDocumentCameraScale = self->handle->GetFloat("NewDocumentCameraScale", 100.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMaxOnTopSelections(ViewParamsP *self) {
         self->MaxOnTopSelections = self->handle->GetInt("MaxOnTopSelections", 100);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMaxViewSelections(ViewParamsP *self) {
         self->MaxViewSelections = self->handle->GetInt("MaxViewSelections", 100);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMaxSelectionNotification(ViewParamsP *self) {
         self->MaxSelectionNotification = self->handle->GetInt("MaxSelectionNotification", 100);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMapChildrenPlacement(ViewParamsP *self) {
         auto v = self->handle->GetBool("MapChildrenPlacement", false);
         if (self->MapChildrenPlacement.exchange(v) != v) {
             ViewParams::onMapChildrenPlacementChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditingTransparency(ViewParamsP *self) {
         self->EditingTransparency = self->handle->GetFloat("EditingTransparency", 0.5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePerViewEdit(ViewParamsP *self) {
         self->PerViewEdit = self->handle->GetBool("PerViewEdit", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditStepEachChange(ViewParamsP *self) {
         self->EditStepEachChange = self->handle->GetBool("EditStepEachChange", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePerViewSelection(ViewParamsP *self) {
         self->PerViewSelection = self->handle->GetBool("PerViewSelection", false);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTaskPanelInView(ViewParamsP *self) {
         auto v = self->handle->GetBool("TaskPanelInView", false);
         if (self->TaskPanelInView.exchange(v) != v) {
             ViewParams::onTaskPanelInViewChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDraggerScale(ViewParamsP *self) {
         self->DraggerScale = self->handle->GetFloat("DraggerScale", 0.03);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineTransparency(ViewParamsP *self) {
         self->HiddenLineTransparency = self->handle->GetFloat("HiddenLineTransparency", 0.4);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineOverrideTransparency(ViewParamsP *self) {
         self->HiddenLineOverrideTransparency = self->handle->GetBool("HiddenLineOverrideTransparency", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineFaceColor(ViewParamsP *self) {
         self->HiddenLineFaceColor = self->handle->GetUnsigned("HiddenLineFaceColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineOverrideFaceColor(ViewParamsP *self) {
         self->HiddenLineOverrideFaceColor = self->handle->GetBool("HiddenLineOverrideFaceColor", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineColor(ViewParamsP *self) {
         self->HiddenLineColor = self->handle->GetUnsigned("HiddenLineColor", 0x000000FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineOverrideColor(ViewParamsP *self) {
         self->HiddenLineOverrideColor = self->handle->GetBool("HiddenLineOverrideColor", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineBackground(ViewParamsP *self) {
         self->HiddenLineBackground = self->handle->GetUnsigned("HiddenLineBackground", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineOverrideBackground(ViewParamsP *self) {
         self->HiddenLineOverrideBackground = self->handle->GetBool("HiddenLineOverrideBackground", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineShaded(ViewParamsP *self) {
         self->HiddenLineShaded = self->handle->GetBool("HiddenLineShaded", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineShowOutline(ViewParamsP *self) {
         self->HiddenLineShowOutline = self->handle->GetBool("HiddenLineShowOutline", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLinePerFaceOutline(ViewParamsP *self) {
         self->HiddenLinePerFaceOutline = self->handle->GetBool("HiddenLinePerFaceOutline", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineSceneOutline(ViewParamsP *self) {
         self->HiddenLineSceneOutline = self->handle->GetBool("HiddenLineSceneOutline", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineOutlineWidth(ViewParamsP *self) {
         self->HiddenLineOutlineWidth = self->handle->GetFloat("HiddenLineOutlineWidth", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineWidth(ViewParamsP *self) {
         self->HiddenLineWidth = self->handle->GetFloat("HiddenLineWidth", 1.5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLinePointSize(ViewParamsP *self) {
         self->HiddenLinePointSize = self->handle->GetFloat("HiddenLinePointSize", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineHideSeam(ViewParamsP *self) {
         self->HiddenLineHideSeam = self->handle->GetBool("HiddenLineHideSeam", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineHideVertex(ViewParamsP *self) {
         self->HiddenLineHideVertex = self->handle->GetBool("HiddenLineHideVertex", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenLineHideFace(ViewParamsP *self) {
         self->HiddenLineHideFace = self->handle->GetBool("HiddenLineHideFace", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStatusMessageTimeout(ViewParamsP *self) {
         self->StatusMessageTimeout = self->handle->GetInt("StatusMessageTimeout", 5000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowSync(ViewParamsP *self) {
         self->ShadowSync = self->handle->GetInt("ShadowSync", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowFlatLines(ViewParamsP *self) {
         self->ShadowFlatLines = self->handle->GetBool("ShadowFlatLines", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowDisplayMode(ViewParamsP *self) {
         self->ShadowDisplayMode = self->handle->GetInt("ShadowDisplayMode", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowLightDirectionX(ViewParamsP *self) {
         self->ShadowLightDirectionX = self->handle->GetFloat("ShadowLightDirectionX", -1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowLightDirectionY(ViewParamsP *self) {
         self->ShadowLightDirectionY = self->handle->GetFloat("ShadowLightDirectionY", -1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowLightDirectionZ(ViewParamsP *self) {
         self->ShadowLightDirectionZ = self->handle->GetFloat("ShadowLightDirectionZ", -1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowShowGround(ViewParamsP *self) {
         self->ShadowShowGround = self->handle->GetBool("ShadowShowGround", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowGroundBackFaceCull(ViewParamsP *self) {
         self->ShadowGroundBackFaceCull = self->handle->GetBool("ShadowGroundBackFaceCull", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowGroundScale(ViewParamsP *self) {
         self->ShadowGroundScale = self->handle->GetFloat("ShadowGroundScale", 2.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowGroundColor(ViewParamsP *self) {
         self->ShadowGroundColor = self->handle->GetUnsigned("ShadowGroundColor", 0x7D7D7DFF);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowGroundBumpMap(ViewParamsP *self) {
         auto v = self->handle->GetASCII("ShadowGroundBumpMap", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->ShadowGroundBumpMap = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowGroundTexture(ViewParamsP *self) {
         auto v = self->handle->GetASCII("ShadowGroundTexture", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->ShadowGroundTexture = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowGroundTextureSize(ViewParamsP *self) {
         self->ShadowGroundTextureSize = self->handle->GetFloat("ShadowGroundTextureSize", 100.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowTransparency(ViewParamsP *self) {
         self->ShadowTransparency = self->handle->GetFloat("ShadowTransparency", 0.2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowGroundTransparency(ViewParamsP *self) {
         self->ShadowGroundTransparency = self->handle->GetFloat("ShadowGroundTransparency", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowGroundShading(ViewParamsP *self) {
         self->ShadowGroundShading = self->handle->GetBool("ShadowGroundShading", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowExtraRedraw(ViewParamsP *self) {
         self->ShadowExtraRedraw = self->handle->GetBool("ShadowExtraRedraw", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowSmoothBorder(ViewParamsP *self) {
         self->ShadowSmoothBorder = self->handle->GetInt("ShadowSmoothBorder", 40);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowSpreadSize(ViewParamsP *self) {
         self->ShadowSpreadSize = self->handle->GetInt("ShadowSpreadSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowSpreadSampleSize(ViewParamsP *self) {
         self->ShadowSpreadSampleSize = self->handle->GetInt("ShadowSpreadSampleSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowPrecision(ViewParamsP *self) {
         self->ShadowPrecision = self->handle->GetFloat("ShadowPrecision", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowEpsilon(ViewParamsP *self) {
         self->ShadowEpsilon = self->handle->GetFloat("ShadowEpsilon", 1e-05);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowEpsilonMinimum(ViewParamsP *self) {
         self->ShadowEpsilonMinimum = self->handle->GetFloat("ShadowEpsilonMinimum", 1e-06);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowThreshold(ViewParamsP *self) {
         self->ShadowThreshold = self->handle->GetFloat("ShadowThreshold", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowBoundBoxScale(ViewParamsP *self) {
         self->ShadowBoundBoxScale = self->handle->GetFloat("ShadowBoundBoxScale", 1.2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowMaxDistance(ViewParamsP *self) {
         self->ShadowMaxDistance = self->handle->GetFloat("ShadowMaxDistance", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowTransparentShadow(ViewParamsP *self) {
         self->ShadowTransparentShadow = self->handle->GetBool("ShadowTransparentShadow", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShadowUpdateGround(ViewParamsP *self) {
         self->ShadowUpdateGround = self->handle->GetBool("ShadowUpdateGround", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewTimer(ViewParamsP *self) {
         self->PropertyViewTimer = self->handle->GetUnsigned("PropertyViewTimer", 100);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHierarchyAscend(ViewParamsP *self) {
         self->HierarchyAscend = self->handle->GetBool("HierarchyAscend", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCommandHistorySize(ViewParamsP *self) {
         self->CommandHistorySize = self->handle->GetInt("CommandHistorySize", 20);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePieMenuIconSize(ViewParamsP *self) {
         self->PieMenuIconSize = self->handle->GetInt("PieMenuIconSize", 24);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePieMenuRadius(ViewParamsP *self) {
         self->PieMenuRadius = self->handle->GetInt("PieMenuRadius", 100);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePieMenuTriggerRadius(ViewParamsP *self) {
         self->PieMenuTriggerRadius = self->handle->GetInt("PieMenuTriggerRadius", 60);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePieMenuFontSize(ViewParamsP *self) {
         self->PieMenuFontSize = self->handle->GetInt("PieMenuFontSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePieMenuTriggerDelay(ViewParamsP *self) {
         self->PieMenuTriggerDelay = self->handle->GetInt("PieMenuTriggerDelay", 200);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePieMenuTriggerAction(ViewParamsP *self) {
         self->PieMenuTriggerAction = self->handle->GetBool("PieMenuTriggerAction", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePieMenuAnimationDuration(ViewParamsP *self) {
         self->PieMenuAnimationDuration = self->handle->GetInt("PieMenuAnimationDuration", 250);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePieMenuAnimationCurve(ViewParamsP *self) {
         self->PieMenuAnimationCurve = self->handle->GetInt("PieMenuAnimationCurve", 38);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePieMenuCenterRadius(ViewParamsP *self) {
         self->PieMenuCenterRadius = self->handle->GetInt("PieMenuCenterRadius", 10);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePieMenuPopup(ViewParamsP *self) {
         self->PieMenuPopup = self->handle->GetBool("PieMenuPopup", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStickyTaskControl(ViewParamsP *self) {
         self->StickyTaskControl = self->handle->GetBool("StickyTaskControl", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateColorOnTop(ViewParamsP *self) {
         self->ColorOnTop = self->handle->GetBool("ColorOnTop", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoSortWBList(ViewParamsP *self) {
         self->AutoSortWBList = self->handle->GetBool("AutoSortWBList", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMaxCameraAnimatePeriod(ViewParamsP *self) {
         self->MaxCameraAnimatePeriod = self->handle->GetInt("MaxCameraAnimatePeriod", 3000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTaskNoWheelFocus(ViewParamsP *self) {
         self->TaskNoWheelFocus = self->handle->GetBool("TaskNoWheelFocus", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGestureLongPressRotationCenter(ViewParamsP *self) {
         self->GestureLongPressRotationCenter = self->handle->GetBool("GestureLongPressRotationCenter", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckWidgetPlacementOnRestore(ViewParamsP *self) {
         self->CheckWidgetPlacementOnRestore = self->handle->GetBool("CheckWidgetPlacementOnRestore", true);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTextCursorWidth(ViewParamsP *self) {
         auto v = self->handle->GetInt("TextCursorWidth", 1);
         if (self->TextCursorWidth.exchange(v) != v) {
             ViewParams::onTextCursorWidthChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreselectionToolTipCorner(ViewParamsP *self) {
         self->PreselectionToolTipCorner = self->handle->GetInt("PreselectionToolTipCorner", 3);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreselectionToolTipOffsetX(ViewParamsP *self) {
         self->PreselectionToolTipOffsetX = self->handle->GetInt("PreselectionToolTipOffsetX", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreselectionToolTipOffsetY(ViewParamsP *self) {
         self->PreselectionToolTipOffsetY = self->handle->GetInt("PreselectionToolTipOffsetY", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreselectionToolTipFontSize(ViewParamsP *self) {
         self->PreselectionToolTipFontSize = self->handle->GetInt("PreselectionToolTipFontSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSectionFill(ViewParamsP *self) {
         self->SectionFill = self->handle->GetBool("SectionFill", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSectionFillInvert(ViewParamsP *self) {
         self->SectionFillInvert = self->handle->GetBool("SectionFillInvert", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSectionConcave(ViewParamsP *self) {
         self->SectionConcave = self->handle->GetBool("SectionConcave", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNoSectionOnTop(ViewParamsP *self) {
         self->NoSectionOnTop = self->handle->GetBool("NoSectionOnTop", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSectionHatchTextureScale(ViewParamsP *self) {
         self->SectionHatchTextureScale = self->handle->GetFloat("SectionHatchTextureScale", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:334)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSectionHatchTexture(ViewParamsP *self) {
         auto v = self->handle->GetASCII("SectionHatchTexture", ":icons/section-hatch.png");
         {
@@ -1503,490 +1503,490 @@ public:
         }
         ViewParams::onSectionHatchTextureChanged();
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSectionHatchTextureEnable(ViewParamsP *self) {
         self->SectionHatchTextureEnable = self->handle->GetBool("SectionHatchTextureEnable", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSectionFillGroup(ViewParamsP *self) {
         self->SectionFillGroup = self->handle->GetBool("SectionFillGroup", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowClipPlane(ViewParamsP *self) {
         self->ShowClipPlane = self->handle->GetBool("ShowClipPlane", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateClipPlaneSize(ViewParamsP *self) {
         self->ClipPlaneSize = self->handle->GetFloat("ClipPlaneSize", 40.0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateClipPlaneColor(ViewParamsP *self) {
         auto v = self->handle->GetASCII("ClipPlaneColor", "cyan");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->ClipPlaneColor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateClipPlaneLineWidth(ViewParamsP *self) {
         self->ClipPlaneLineWidth = self->handle->GetFloat("ClipPlaneLineWidth", 2.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransformOnTop(ViewParamsP *self) {
         self->TransformOnTop = self->handle->GetBool("TransformOnTop", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionColorDifference(ViewParamsP *self) {
         self->SelectionColorDifference = self->handle->GetFloat("SelectionColorDifference", 25.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderCacheMergeCount(ViewParamsP *self) {
         self->RenderCacheMergeCount = self->handle->GetInt("RenderCacheMergeCount", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderCacheMergeCountMin(ViewParamsP *self) {
         self->RenderCacheMergeCountMin = self->handle->GetInt("RenderCacheMergeCountMin", 10);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderCacheMergeCountMax(ViewParamsP *self) {
         self->RenderCacheMergeCountMax = self->handle->GetInt("RenderCacheMergeCountMax", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderCacheMergeDepthMax(ViewParamsP *self) {
         self->RenderCacheMergeDepthMax = self->handle->GetInt("RenderCacheMergeDepthMax", -1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderCacheMergeDepthMin(ViewParamsP *self) {
         self->RenderCacheMergeDepthMin = self->handle->GetInt("RenderCacheMergeDepthMin", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderCacheKeepMax(ViewParamsP *self) {
         self->RenderCacheKeepMax = self->handle->GetInt("RenderCacheKeepMax", 32);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderCacheIncremental(ViewParamsP *self) {
         self->RenderCacheIncremental = self->handle->GetInt("RenderCacheIncremental", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderCacheMeshReuse(ViewParamsP *self) {
         self->RenderCacheMeshReuse = self->handle->GetInt("RenderCacheMeshReuse", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLiveImportRedrawInterval(ViewParamsP *self) {
         self->LiveImportRedrawInterval = self->handle->GetInt("LiveImportRedrawInterval", 200);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLiveImportRedrawBudget(ViewParamsP *self) {
         self->LiveImportRedrawBudget = self->handle->GetInt("LiveImportRedrawBudget", 10);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLiveImportPumpInterval(ViewParamsP *self) {
         self->LiveImportPumpInterval = self->handle->GetInt("LiveImportPumpInterval", 50);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderHighlightPolygonOffsetFactor(ViewParamsP *self) {
         self->RenderHighlightPolygonOffsetFactor = self->handle->GetFloat("RenderHighlightPolygonOffsetFactor", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRenderHighlightPolygonOffsetUnits(ViewParamsP *self) {
         self->RenderHighlightPolygonOffsetUnits = self->handle->GetFloat("RenderHighlightPolygonOffsetUnits", 1);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateForceSolidSingleSideLighting(ViewParamsP *self) {
         auto v = self->handle->GetBool("ForceSolidSingleSideLighting", true);
         if (self->ForceSolidSingleSideLighting.exchange(v) != v) {
             ViewParams::onForceSolidSingleSideLightingChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultFontSize(ViewParamsP *self) {
         auto v = self->handle->GetInt("DefaultFontSize", 0);
         if (self->DefaultFontSize.exchange(v) != v) {
             ViewParams::onDefaultFontSizeChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableTaskPanelKeyTranslate(ViewParamsP *self) {
         auto v = self->handle->GetBool("EnableTaskPanelKeyTranslate", false);
         if (self->EnableTaskPanelKeyTranslate.exchange(v) != v) {
             ViewParams::onEnableTaskPanelKeyTranslateChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEscapeEndsEdit(ViewParamsP *self) {
         self->EscapeEndsEdit = self->handle->GetBool("EscapeEndsEdit", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEscapeEndsEditNoticeShown(ViewParamsP *self) {
         self->EscapeEndsEditNoticeShown = self->handle->GetInt("EscapeEndsEditNoticeShown", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableMenuBarCheckBox(ViewParamsP *self) {
         self->EnableMenuBarCheckBox = self->handle->GetBool("EnableMenuBarCheckBox", FC_ENABLE_MENUBAR_CHECKBOX);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableBacklight(ViewParamsP *self) {
         self->EnableBacklight = self->handle->GetBool("EnableBacklight", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBacklightColor(ViewParamsP *self) {
         self->BacklightColor = self->handle->GetUnsigned("BacklightColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBacklightIntensity(ViewParamsP *self) {
         self->BacklightIntensity = self->handle->GetInt("BacklightIntensity", 100);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverrideSelectability(ViewParamsP *self) {
         self->OverrideSelectability = self->handle->GetBool("OverrideSelectability", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionStackSize(ViewParamsP *self) {
         self->SelectionStackSize = self->handle->GetUnsigned("SelectionStackSize", 30);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultDrawStyle(ViewParamsP *self) {
         self->DefaultDrawStyle = self->handle->GetInt("DefaultDrawStyle", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateToolTipIconSize(ViewParamsP *self) {
         self->ToolTipIconSize = self->handle->GetInt("ToolTipIconSize", 64);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateToolTipDisable(ViewParamsP *self) {
         self->ToolTipDisable = self->handle->GetBool("ToolTipDisable", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAxisXColor(ViewParamsP *self) {
         self->AxisXColor = self->handle->GetUnsigned("AxisXColor", 0xCC333300);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAxisYColor(ViewParamsP *self) {
         self->AxisYColor = self->handle->GetUnsigned("AxisYColor", 0x33CC3300);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAxisZColor(ViewParamsP *self) {
         self->AxisZColor = self->handle->GetUnsigned("AxisZColor", 0x3333CC00);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDatumScreenSize(ViewParamsP *self) {
         self->DatumScreenSize = self->handle->GetBool("DatumScreenSize", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDatumScale(ViewParamsP *self) {
         self->DatumScale = self->handle->GetFloat("DatumScale", 200.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDatumPlaneSize(ViewParamsP *self) {
         self->DatumPlaneSize = self->handle->GetFloat("DatumPlaneSize", 62.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDatumLineSize(ViewParamsP *self) {
         self->DatumLineSize = self->handle->GetFloat("DatumLineSize", 70.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDatumTemporaryScaleFactor(ViewParamsP *self) {
         self->DatumTemporaryScaleFactor = self->handle->GetFloat("DatumTemporaryScaleFactor", 2.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDatumShowThrough(ViewParamsP *self) {
         self->DatumShowThrough = self->handle->GetBool("DatumShowThrough", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEyeDistance(ViewParamsP *self) {
         self->EyeDistance = self->handle->GetFloat("EyeDistance", 5.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCornerCoordSystem(ViewParamsP *self) {
         self->CornerCoordSystem = self->handle->GetBool("CornerCoordSystem", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCornerCoordSystemSize(ViewParamsP *self) {
         self->CornerCoordSystemSize = self->handle->GetInt("CornerCoordSystemSize", 10);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowAxisCross(ViewParamsP *self) {
         self->ShowAxisCross = self->handle->GetBool("ShowAxisCross", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowFPS(ViewParamsP *self) {
         self->ShowFPS = self->handle->GetBool("ShowFPS", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseVBO(ViewParamsP *self) {
         self->UseVBO = self->handle->GetBool("UseVBO", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOrthographic(ViewParamsP *self) {
         self->Orthographic = self->handle->GetBool("Orthographic", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePerspective(ViewParamsP *self) {
         self->Perspective = self->handle->GetBool("Perspective", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateApplyCameraTypeToAll(ViewParamsP *self) {
         self->ApplyCameraTypeToAll = self->handle->GetBool("ApplyCameraTypeToAll", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAntiAliasing(ViewParamsP *self) {
         self->AntiAliasing = self->handle->GetInt("AntiAliasing", 3);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransparentObjectRenderType(ViewParamsP *self) {
         self->TransparentObjectRenderType = self->handle->GetInt("TransparentObjectRenderType", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateInternalTextureFormat(ViewParamsP *self) {
         auto v = self->handle->GetASCII("InternalTextureFormat", "Default");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->InternalTextureFormat = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGradient(ViewParamsP *self) {
         self->Gradient = self->handle->GetBool("Gradient", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRadialGradient(ViewParamsP *self) {
         self->RadialGradient = self->handle->GetBool("RadialGradient", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSimple(ViewParamsP *self) {
         self->Simple = self->handle->GetBool("Simple", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBackgroundColor(ViewParamsP *self) {
         self->BackgroundColor = self->handle->GetUnsigned("BackgroundColor", 0xEAE5DCFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBackgroundColor2(ViewParamsP *self) {
         self->BackgroundColor2 = self->handle->GetUnsigned("BackgroundColor2", 0x333365FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBackgroundColor3(ViewParamsP *self) {
         self->BackgroundColor3 = self->handle->GetUnsigned("BackgroundColor3", 0xABABC1FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBackgroundColor4(ViewParamsP *self) {
         self->BackgroundColor4 = self->handle->GetUnsigned("BackgroundColor4", 0x6F6F93FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseBackgroundColorMid(ViewParamsP *self) {
         self->UseBackgroundColorMid = self->handle->GetBool("UseBackgroundColorMid", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableHeadlight(ViewParamsP *self) {
         self->EnableHeadlight = self->handle->GetBool("EnableHeadlight", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHeadlightColor(ViewParamsP *self) {
         self->HeadlightColor = self->handle->GetUnsigned("HeadlightColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHeadlightIntensity(ViewParamsP *self) {
         self->HeadlightIntensity = self->handle->GetInt("HeadlightIntensity", 100);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHeadlightDirection(ViewParamsP *self) {
         auto v = self->handle->GetASCII("HeadlightDirection", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->HeadlightDirection = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBacklightDirection(ViewParamsP *self) {
         auto v = self->handle->GetASCII("BacklightDirection", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->BacklightDirection = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableFillLight(ViewParamsP *self) {
         self->EnableFillLight = self->handle->GetBool("EnableFillLight", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFillLightColor(ViewParamsP *self) {
         self->FillLightColor = self->handle->GetUnsigned("FillLightColor", 0xE6FAFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFillLightIntensity(ViewParamsP *self) {
         self->FillLightIntensity = self->handle->GetInt("FillLightIntensity", 60);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFillLightDirection(ViewParamsP *self) {
         auto v = self->handle->GetASCII("FillLightDirection", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->FillLightDirection = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAmbientLightColor(ViewParamsP *self) {
         self->AmbientLightColor = self->handle->GetUnsigned("AmbientLightColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAmbientLightIntensity(ViewParamsP *self) {
         self->AmbientLightIntensity = self->handle->GetInt("AmbientLightIntensity", 20);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNavigationStyle(ViewParamsP *self) {
         auto v = self->handle->GetASCII("NavigationStyle", "Gui::CADNavigationStyle");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->NavigationStyle = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSameStyleForAllViews(ViewParamsP *self) {
         self->SameStyleForAllViews = self->handle->GetBool("SameStyleForAllViews", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOrbitStyle(ViewParamsP *self) {
         self->OrbitStyle = self->handle->GetInt("OrbitStyle", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRotationMode(ViewParamsP *self) {
         self->RotationMode = self->handle->GetInt("RotationMode", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSensitivity(ViewParamsP *self) {
         self->Sensitivity = self->handle->GetFloat("Sensitivity", 2.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateResetCursorPosition(ViewParamsP *self) {
         self->ResetCursorPosition = self->handle->GetBool("ResetCursorPosition", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateInvertZoom(ViewParamsP *self) {
         self->InvertZoom = self->handle->GetBool("InvertZoom", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateZoomAtCursor(ViewParamsP *self) {
         self->ZoomAtCursor = self->handle->GetBool("ZoomAtCursor", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateZoomStep(ViewParamsP *self) {
         self->ZoomStep = self->handle->GetFloat("ZoomStep", 0.2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseNavigationAnimations(ViewParamsP *self) {
         self->UseNavigationAnimations = self->handle->GetBool("UseNavigationAnimations", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseSpinningAnimations(ViewParamsP *self) {
         self->UseSpinningAnimations = self->handle->GetBool("UseSpinningAnimations", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAnimationDuration(ViewParamsP *self) {
         self->AnimationDuration = self->handle->GetInt("AnimationDuration", 250);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatestopAnimatingIfDeactivated(ViewParamsP *self) {
         self->stopAnimatingIfDeactivated = self->handle->GetInt("stopAnimatingIfDeactivated", 3000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowRotationCenter(ViewParamsP *self) {
         self->ShowRotationCenter = self->handle->GetBool("ShowRotationCenter", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRotationCenterSize(ViewParamsP *self) {
         self->RotationCenterSize = self->handle->GetFloat("RotationCenterSize", 5.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRotationCenterColor(ViewParamsP *self) {
         self->RotationCenterColor = self->handle->GetUnsigned("RotationCenterColor", 0xFF000033);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNewDocumentCameraOrientation(ViewParamsP *self) {
         auto v = self->handle->GetASCII("NewDocumentCameraOrientation", "Trimetric");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->NewDocumentCameraOrientation = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoFitToView(ViewParamsP *self) {
         self->AutoFitToView = self->handle->GetBool("AutoFitToView", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowNaviCube(ViewParamsP *self) {
         self->ShowNaviCube = self->handle->GetBool("ShowNaviCube", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDisableTouchTilt(ViewParamsP *self) {
         self->DisableTouchTilt = self->handle->GetBool("DisableTouchTilt", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNavigationDebug(ViewParamsP *self) {
         self->NavigationDebug = self->handle->GetBool("NavigationDebug", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGestureRollFwdCommand(ViewParamsP *self) {
         auto v = self->handle->GetASCII("GestureRollFwdCommand", "Std_SelForward");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->GestureRollFwdCommand = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGestureRollBackCommand(ViewParamsP *self) {
         auto v = self->handle->GetASCII("GestureRollBackCommand", "Std_SelBack");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->GestureRollBackCommand = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSaveWBbyTab(ViewParamsP *self) {
         self->SaveWBbyTab = self->handle->GetBool("SaveWBbyTab", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCbLabelColor(ViewParamsP *self) {
         self->CbLabelColor = self->handle->GetUnsigned("CbLabelColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCbLabelTextSize(ViewParamsP *self) {
         self->CbLabelTextSize = self->handle->GetInt("CbLabelTextSize", 13);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBoundingBoxFontSize(ViewParamsP *self) {
         self->BoundingBoxFontSize = self->handle->GetFloat("BoundingBoxFontSize", 10.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDatumPointSize(ViewParamsP *self) {
         self->DatumPointSize = self->handle->GetFloat("DatumPointSize", 2.5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLocalCoordinateSystemSize(ViewParamsP *self) {
         self->LocalCoordinateSystemSize = self->handle->GetFloat("LocalCoordinateSystemSize", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultShapeShininess(ViewParamsP *self) {
         self->DefaultShapeShininess = self->handle->GetInt("DefaultShapeShininess", 37);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionsVisible(ViewParamsP *self) {
         self->DimensionsVisible = self->handle->GetBool("DimensionsVisible", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensions3dVisible(ViewParamsP *self) {
         self->Dimensions3dVisible = self->handle->GetBool("Dimensions3dVisible", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionsDeltaVisible(ViewParamsP *self) {
         self->DimensionsDeltaVisible = self->handle->GetBool("DimensionsDeltaVisible", true);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSavePicture(ViewParamsP *self) {
         auto v = self->handle->GetASCII("SavePicture", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->SavePicture = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHeadlightRotationX(ViewParamsP *self) {
         self->HeadlightRotationX = self->handle->GetFloat("HeadlightRotationX", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHeadlightRotationY(ViewParamsP *self) {
         self->HeadlightRotationY = self->handle->GetFloat("HeadlightRotationY", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHeadlightRotationZ(ViewParamsP *self) {
         self->HeadlightRotationZ = self->handle->GetFloat("HeadlightRotationZ", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHeadlightRotationW(ViewParamsP *self) {
         self->HeadlightRotationW = self->handle->GetFloat("HeadlightRotationW", 1.0);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 ViewParamsP *instance() {
     static ViewParamsP *inst = new ViewParamsP;
     return inst;
@@ -1994,7 +1994,7 @@ ViewParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "UseViewArea", "UseViewArea", App::ParamInfo::Bool, true)
         .setTitle("Tile views inside one tab")
@@ -3162,12 +3162,12 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
 "sources page."),
 }, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle ViewParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUseViewArea() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Host views in a split-capable view area, so that several views\n"
@@ -3175,29 +3175,29 @@ const char *ViewParams::docUseViewArea() {
 "and the split placement choices below do not apply.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUseViewArea() {
     return instance()->UseViewArea.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUseViewArea() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUseViewArea(const bool &v) {
     instance()->handle->SetBool("UseViewArea",v);
     instance()->UseViewArea = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUseViewArea() {
     instance()->handle->RemoveBool("UseViewArea");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUseNewSelection() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Highlight selection and preselection through the selection root of\n"
@@ -3205,29 +3205,29 @@ const char *ViewParams::docUseNewSelection() {
 "links. When off, only objects that ask for it are handled that way.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUseNewSelection() {
     return instance()->UseNewSelection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUseNewSelection() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUseNewSelection(const bool &v) {
     instance()->handle->SetBool("UseNewSelection",v);
     instance()->UseNewSelection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUseNewSelection() {
     instance()->handle->RemoveBool("UseNewSelection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUseSelectionRoot() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Give the visual copy a link makes of its linked object a selection\n"
@@ -3235,85 +3235,85 @@ const char *ViewParams::docUseSelectionRoot() {
 "off, a plain group without render caching is used.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUseSelectionRoot() {
     return instance()->UseSelectionRoot.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUseSelectionRoot() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUseSelectionRoot(const bool &v) {
     instance()->handle->SetBool("UseSelectionRoot",v);
     instance()->UseSelectionRoot = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUseSelectionRoot() {
     instance()->handle->RemoveBool("UseSelectionRoot");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEnableSelection() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Enable selection, highlighted with specified color");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getEnableSelection() {
     return instance()->EnableSelection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultEnableSelection() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEnableSelection(const bool &v) {
     instance()->handle->SetBool("EnableSelection",v);
     instance()->EnableSelection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEnableSelection() {
     instance()->handle->RemoveBool("EnableSelection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEnablePreselection() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Enable preselection, highlighted with specified color");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getEnablePreselection() {
     return instance()->EnablePreselection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultEnablePreselection() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEnablePreselection(const bool &v) {
     instance()->handle->SetBool("EnablePreselection",v);
     instance()->EnablePreselection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEnablePreselection() {
     instance()->handle->RemoveBool("EnablePreselection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCache() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Which render path draws a 3D view: 0 auto, 1 distributed,\n"
@@ -3323,29 +3323,29 @@ const char *ViewParams::docRenderCache() {
 "by 3 whatever this holds. Not on a preferences page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getRenderCache() {
     return instance()->RenderCache.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultRenderCache() {
     const static long def = 3;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderCache(const long &v) {
     instance()->handle->SetInt("RenderCache",v);
     instance()->RenderCache = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderCache() {
     instance()->handle->RemoveInt("RenderCache");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUnifiedCanvas() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Draw all the 3D cells of a split view (ViewArea) into ONE\n"
@@ -3356,115 +3356,115 @@ const char *ViewParams::docUnifiedCanvas() {
 "mode 3). See docs/SplitViews.md sec 13.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUnifiedCanvas() {
     return instance()->UnifiedCanvas.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUnifiedCanvas() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUnifiedCanvas(const bool &v) {
     instance()->handle->SetBool("UnifiedCanvas",v);
     instance()->UnifiedCanvas = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUnifiedCanvas() {
     instance()->handle->RemoveBool("UnifiedCanvas");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRandomColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Give every new object a random shape colour instead of the default\n"
 "shape colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getRandomColor() {
     return instance()->RandomColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultRandomColor() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRandomColor(const bool &v) {
     instance()->handle->SetBool("RandomColor",v);
     instance()->RandomColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRandomColor() {
     instance()->handle->RemoveBool("RandomColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docBoundingBoxColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the bounding box drawn for an object that has its bounding\n"
 "box display turned on.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getBoundingBoxColor() {
     return instance()->BoundingBoxColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultBoundingBoxColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setBoundingBoxColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("BoundingBoxColor",v);
     instance()->BoundingBoxColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeBoundingBoxColor() {
     instance()->handle->RemoveUnsigned("BoundingBoxColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAnnotationTextColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Default text colour of new annotation objects.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getAnnotationTextColor() {
     return instance()->AnnotationTextColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultAnnotationTextColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAnnotationTextColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("AnnotationTextColor",v);
     instance()->AnnotationTextColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAnnotationTextColor() {
     instance()->handle->RemoveUnsigned("AnnotationTextColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docCursorCrosshairColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the crosshair the drawing tools of the Sketcher put in\n"
@@ -3472,313 +3472,313 @@ const char *ViewParams::docCursorCrosshairColor() {
 "it. Takes effect at the next tool started.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getCursorCrosshairColor() {
     return instance()->CursorCrosshairColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultCursorCrosshairColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setCursorCrosshairColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("CursorCrosshairColor",v);
     instance()->CursorCrosshairColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeCursorCrosshairColor() {
     instance()->handle->RemoveUnsigned("CursorCrosshairColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHighlightColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pre-selection highlight color");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getHighlightColor() {
     return instance()->HighlightColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultHighlightColor() {
     const static unsigned long def = 0xE1E114FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHighlightColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("HighlightColor",v);
     instance()->HighlightColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHighlightColor() {
     instance()->handle->RemoveUnsigned("HighlightColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Selection highlight color");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getSelectionColor() {
     return instance()->SelectionColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultSelectionColor() {
     const static unsigned long def = 0x1CAD1CFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("SelectionColor",v);
     instance()->SelectionColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionColor() {
     instance()->handle->RemoveUnsigned("SelectionColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docMarkerSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Size in pixels of the point markers drawn in the 3D view, such as\n"
 "sketch vertices and the end points of a measurement.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getMarkerSize() {
     return instance()->MarkerSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultMarkerSize() {
     const static long def = 7;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setMarkerSize(const long &v) {
     instance()->handle->SetInt("MarkerSize",v);
     instance()->MarkerSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeMarkerSize() {
     instance()->handle->RemoveInt("MarkerSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDefaultLinkColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Default colour of the material of a new link, which is used when the\n"
 "link overrides the material of its linked object.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getDefaultLinkColor() {
     return instance()->DefaultLinkColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultDefaultLinkColor() {
     const static unsigned long def = 0x66FFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDefaultLinkColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("DefaultLinkColor",v);
     instance()->DefaultLinkColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDefaultLinkColor() {
     instance()->handle->RemoveUnsigned("DefaultLinkColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDefaultShapeLineColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Default line colour of new shapes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getDefaultShapeLineColor() {
     return instance()->DefaultShapeLineColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultDefaultShapeLineColor() {
     const static unsigned long def = 0x191919FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDefaultShapeLineColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("DefaultShapeLineColor",v);
     instance()->DefaultShapeLineColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDefaultShapeLineColor() {
     instance()->handle->RemoveUnsigned("DefaultShapeLineColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDefaultShapeVertexColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Default vertex colour of new shapes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getDefaultShapeVertexColor() {
     return instance()->DefaultShapeVertexColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultDefaultShapeVertexColor() {
     const static unsigned long def = 0x191919FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDefaultShapeVertexColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("DefaultShapeVertexColor",v);
     instance()->DefaultShapeVertexColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDefaultShapeVertexColor() {
     instance()->handle->RemoveUnsigned("DefaultShapeVertexColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDefaultShapeColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Default face colour of new shapes. Not used while random colours are\n"
 "turned on.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getDefaultShapeColor() {
     return instance()->DefaultShapeColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultDefaultShapeColor() {
     const static unsigned long def = 0xCCCCE6FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDefaultShapeColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("DefaultShapeColor",v);
     instance()->DefaultShapeColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDefaultShapeColor() {
     instance()->handle->RemoveUnsigned("DefaultShapeColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDefaultShapeTransparency() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Default transparency of new shapes in percent. 0 is opaque, 100 is\n"
 "fully transparent.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getDefaultShapeTransparency() {
     return instance()->DefaultShapeTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultDefaultShapeTransparency() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDefaultShapeTransparency(const long &v) {
     instance()->handle->SetInt("DefaultShapeTransparency",v);
     instance()->DefaultShapeTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDefaultShapeTransparency() {
     instance()->handle->RemoveInt("DefaultShapeTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDefaultShapeLineWidth() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Default line width of new shapes, in pixels.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getDefaultShapeLineWidth() {
     return instance()->DefaultShapeLineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultDefaultShapeLineWidth() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDefaultShapeLineWidth(const long &v) {
     instance()->handle->SetInt("DefaultShapeLineWidth",v);
     instance()->DefaultShapeLineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDefaultShapeLineWidth() {
     instance()->handle->RemoveInt("DefaultShapeLineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDefaultShapePointSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Default vertex size of new shapes, in pixels.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getDefaultShapePointSize() {
     return instance()->DefaultShapePointSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultDefaultShapePointSize() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDefaultShapePointSize(const long &v) {
     instance()->handle->SetInt("DefaultShapePointSize",v);
     instance()->DefaultShapePointSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDefaultShapePointSize() {
     instance()->handle->RemoveInt("DefaultShapePointSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docCoinCycleCheck() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Check the 3D scene for an object that contains itself while the\n"
@@ -3786,29 +3786,29 @@ const char *ViewParams::docCoinCycleCheck() {
 "followed without end.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getCoinCycleCheck() {
     return instance()->CoinCycleCheck.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultCoinCycleCheck() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setCoinCycleCheck(const bool &v) {
     instance()->handle->SetBool("CoinCycleCheck",v);
     instance()->CoinCycleCheck = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeCoinCycleCheck() {
     instance()->handle->RemoveBool("CoinCycleCheck");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEnablePropertyViewForInactiveDocument() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Keep the property view usable when the selected objects belong to a\n"
@@ -3816,114 +3816,114 @@ const char *ViewParams::docEnablePropertyViewForInactiveDocument() {
 "disabled for such a selection.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getEnablePropertyViewForInactiveDocument() {
     return instance()->EnablePropertyViewForInactiveDocument.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultEnablePropertyViewForInactiveDocument() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEnablePropertyViewForInactiveDocument(const bool &v) {
     instance()->handle->SetBool("EnablePropertyViewForInactiveDocument",v);
     instance()->EnablePropertyViewForInactiveDocument = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEnablePropertyViewForInactiveDocument() {
     instance()->handle->RemoveBool("EnablePropertyViewForInactiveDocument");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowSelectionBoundingBox() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show selection bounding box instead of highlight");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowSelectionBoundingBox() {
     return instance()->ShowSelectionBoundingBox.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowSelectionBoundingBox() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowSelectionBoundingBox(const bool &v) {
     instance()->handle->SetBool("ShowSelectionBoundingBox",v);
     instance()->ShowSelectionBoundingBox = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowSelectionBoundingBox() {
     instance()->handle->RemoveBool("ShowSelectionBoundingBox");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowSelectionBoundingBoxThreshold() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Threshold for showing bounding box instead of selection highlight");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getShowSelectionBoundingBoxThreshold() {
     return instance()->ShowSelectionBoundingBoxThreshold.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultShowSelectionBoundingBoxThreshold() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowSelectionBoundingBoxThreshold(const long &v) {
     instance()->handle->SetInt("ShowSelectionBoundingBoxThreshold",v);
     instance()->ShowSelectionBoundingBoxThreshold = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowSelectionBoundingBoxThreshold() {
     instance()->handle->RemoveInt("ShowSelectionBoundingBoxThreshold");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUpdateSelectionVisual() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Bring back the selection highlight of a selected object when it is\n"
 "shown again after being hidden.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUpdateSelectionVisual() {
     return instance()->UpdateSelectionVisual.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUpdateSelectionVisual() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUpdateSelectionVisual(const bool &v) {
     instance()->handle->SetBool("UpdateSelectionVisual",v);
     instance()->UpdateSelectionVisual = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUpdateSelectionVisual() {
     instance()->handle->RemoveBool("UpdateSelectionVisual");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docLinkChildrenDirect() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show the children of a group with its own coordinate system, such as\n"
@@ -3931,535 +3931,535 @@ const char *ViewParams::docLinkChildrenDirect() {
 "the children's visuals directly.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getLinkChildrenDirect() {
     return instance()->LinkChildrenDirect.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultLinkChildrenDirect() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setLinkChildrenDirect(const bool &v) {
     instance()->handle->SetBool("LinkChildrenDirect",v);
     instance()->LinkChildrenDirect = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeLinkChildrenDirect() {
     instance()->handle->RemoveBool("LinkChildrenDirect");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowSelectionOnTop() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show selection always on top");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowSelectionOnTop() {
     return instance()->ShowSelectionOnTop.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowSelectionOnTop() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowSelectionOnTop(const bool &v) {
     instance()->handle->SetBool("ShowSelectionOnTop",v);
     instance()->ShowSelectionOnTop = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowSelectionOnTop() {
     instance()->handle->RemoveBool("ShowSelectionOnTop");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowPreSelectedFaceOnTop() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show pre-selected face always on top");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowPreSelectedFaceOnTop() {
     return instance()->ShowPreSelectedFaceOnTop.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowPreSelectedFaceOnTop() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowPreSelectedFaceOnTop(const bool &v) {
     instance()->handle->SetBool("ShowPreSelectedFaceOnTop",v);
     instance()->ShowPreSelectedFaceOnTop = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowPreSelectedFaceOnTop() {
     instance()->handle->RemoveBool("ShowPreSelectedFaceOnTop");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowPreSelectedFaceOutline() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show pre-selected face outline");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowPreSelectedFaceOutline() {
     return instance()->ShowPreSelectedFaceOutline.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowPreSelectedFaceOutline() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowPreSelectedFaceOutline(const bool &v) {
     instance()->handle->SetBool("ShowPreSelectedFaceOutline",v);
     instance()->ShowPreSelectedFaceOutline = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowPreSelectedFaceOutline() {
     instance()->handle->RemoveBool("ShowPreSelectedFaceOutline");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowSelectedFaceOutline() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show selected face outline");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowSelectedFaceOutline() {
     return instance()->ShowSelectedFaceOutline.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowSelectedFaceOutline() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowSelectedFaceOutline(const bool &v) {
     instance()->handle->SetBool("ShowSelectedFaceOutline",v);
     instance()->ShowSelectedFaceOutline = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowSelectedFaceOutline() {
     instance()->handle->RemoveBool("ShowSelectedFaceOutline");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docOutlineThicken() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Muplication factor to increase outline width of the selected face.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getOutlineThicken() {
     return instance()->OutlineThicken.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultOutlineThicken() {
     const static double def = 4;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setOutlineThicken(const double &v) {
     instance()->handle->SetFloat("OutlineThicken",v);
     instance()->OutlineThicken = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeOutlineThicken() {
     instance()->handle->RemoveFloat("OutlineThicken");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docNoSelFaceHighlightWithOutline() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Do not highlight selected face if outline is enabled");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getNoSelFaceHighlightWithOutline() {
     return instance()->NoSelFaceHighlightWithOutline.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultNoSelFaceHighlightWithOutline() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setNoSelFaceHighlightWithOutline(const bool &v) {
     instance()->handle->SetBool("NoSelFaceHighlightWithOutline",v);
     instance()->NoSelFaceHighlightWithOutline = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeNoSelFaceHighlightWithOutline() {
     instance()->handle->RemoveBool("NoSelFaceHighlightWithOutline");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docNoPreSelFaceHighlightWithOutline() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Do not highlight pre-selected face if outline is enabled");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getNoPreSelFaceHighlightWithOutline() {
     return instance()->NoPreSelFaceHighlightWithOutline.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultNoPreSelFaceHighlightWithOutline() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setNoPreSelFaceHighlightWithOutline(const bool &v) {
     instance()->handle->SetBool("NoPreSelFaceHighlightWithOutline",v);
     instance()->NoPreSelFaceHighlightWithOutline = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeNoPreSelFaceHighlightWithOutline() {
     instance()->handle->RemoveBool("NoPreSelFaceHighlightWithOutline");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAutoTransparentPick() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Make pre-selected object transparent for picking hidden lines");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getAutoTransparentPick() {
     return instance()->AutoTransparentPick.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultAutoTransparentPick() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAutoTransparentPick(const bool &v) {
     instance()->handle->SetBool("AutoTransparentPick",v);
     instance()->AutoTransparentPick = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAutoTransparentPick() {
     instance()->handle->RemoveBool("AutoTransparentPick");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectElementOnTop() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Do box/lasso element selection on already selected objects if SelectionOnTop is enabled.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getSelectElementOnTop() {
     return instance()->SelectElementOnTop.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultSelectElementOnTop() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectElementOnTop(const bool &v) {
     instance()->handle->SetBool("SelectElementOnTop",v);
     instance()->SelectElementOnTop = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectElementOnTop() {
     instance()->handle->RemoveBool("SelectElementOnTop");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docTransparencyOnTop() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Transparency for the selected object when being shown on top.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getTransparencyOnTop() {
     return instance()->TransparencyOnTop.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultTransparencyOnTop() {
     const static double def = 0.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setTransparencyOnTop(const double &v) {
     instance()->handle->SetFloat("TransparencyOnTop",v);
     instance()->TransparencyOnTop = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeTransparencyOnTop() {
     instance()->handle->RemoveFloat("TransparencyOnTop");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineSync() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Specifies how to sync hidden line display style settings to opened document");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getHiddenLineSync() {
     return instance()->HiddenLineSync.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultHiddenLineSync() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineSync(const long &v) {
     instance()->handle->SetInt("HiddenLineSync",v);
     instance()->HiddenLineSync = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineSync() {
     instance()->handle->RemoveInt("HiddenLineSync");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineSelectionOnTop() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Enable hidden line/point selection when SelectionOnTop is active.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineSelectionOnTop() {
     return instance()->HiddenLineSelectionOnTop.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineSelectionOnTop() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineSelectionOnTop(const bool &v) {
     instance()->handle->SetBool("HiddenLineSelectionOnTop",v);
     instance()->HiddenLineSelectionOnTop = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineSelectionOnTop() {
     instance()->handle->RemoveBool("HiddenLineSelectionOnTop");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPartialHighlightOnFullSelect() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Enable partial highlight on full selection for object that supports it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getPartialHighlightOnFullSelect() {
     return instance()->PartialHighlightOnFullSelect.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultPartialHighlightOnFullSelect() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPartialHighlightOnFullSelect(const bool &v) {
     instance()->handle->SetBool("PartialHighlightOnFullSelect",v);
     instance()->PartialHighlightOnFullSelect = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePartialHighlightOnFullSelect() {
     instance()->handle->RemoveBool("PartialHighlightOnFullSelect");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionLineThicken() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Muplication factor to increase the width of the selected line.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getSelectionLineThicken() {
     return instance()->SelectionLineThicken.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultSelectionLineThicken() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionLineThicken(const double &v) {
     instance()->handle->SetFloat("SelectionLineThicken",v);
     instance()->SelectionLineThicken = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionLineThicken() {
     instance()->handle->RemoveFloat("SelectionLineThicken");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionLineMaxWidth() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Limit the selected line width when applying line thickening.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getSelectionLineMaxWidth() {
     return instance()->SelectionLineMaxWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultSelectionLineMaxWidth() {
     const static double def = 4.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionLineMaxWidth(const double &v) {
     instance()->handle->SetFloat("SelectionLineMaxWidth",v);
     instance()->SelectionLineMaxWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionLineMaxWidth() {
     instance()->handle->RemoveFloat("SelectionLineMaxWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionPointScale() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Muplication factor to increase the size of the selected point.\n"
 "If zero, then use line multiplication factor.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getSelectionPointScale() {
     return instance()->SelectionPointScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultSelectionPointScale() {
     const static double def = 1.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionPointScale(const double &v) {
     instance()->handle->SetFloat("SelectionPointScale",v);
     instance()->SelectionPointScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionPointScale() {
     instance()->handle->RemoveFloat("SelectionPointScale");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionPointMaxSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Limit the selected point size when applying size scale.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getSelectionPointMaxSize() {
     return instance()->SelectionPointMaxSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultSelectionPointMaxSize() {
     const static double def = 6.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionPointMaxSize(const double &v) {
     instance()->handle->SetFloat("SelectionPointMaxSize",v);
     instance()->SelectionPointMaxSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionPointMaxSize() {
     instance()->handle->RemoveFloat("SelectionPointMaxSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPickRadius() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Area for picking elements in 3D view. Larger value make it easy to pick things,\n"
 "but can also make small features impossible to select.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getPickRadius() {
     return instance()->PickRadius.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultPickRadius() {
     const static double def = 5.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPickRadius(const double &v) {
     instance()->handle->SetFloat("PickRadius",v);
     instance()->PickRadius = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePickRadius() {
     instance()->handle->RemoveFloat("PickRadius");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docTouchLoupeLift() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "How far above the fingertip the touch loupe picks, in CSS pixels.\n"
@@ -4467,29 +4467,29 @@ const char *ViewParams::docTouchLoupeLift() {
 "point so the finger never covers what it is aiming at.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getTouchLoupeLift() {
     return instance()->TouchLoupeLift.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultTouchLoupeLift() {
     const static double def = 28.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setTouchLoupeLift(const double &v) {
     instance()->handle->SetFloat("TouchLoupeLift",v);
     instance()->TouchLoupeLift = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeTouchLoupeLift() {
     instance()->handle->RemoveFloat("TouchLoupeLift");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionTransparency() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Transparency given to a selected face so that what lies behind it\n"
@@ -4497,58 +4497,58 @@ const char *ViewParams::docSelectionTransparency() {
 "highlight is drawn on top. 0 is opaque, 1 is invisible.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getSelectionTransparency() {
     return instance()->SelectionTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultSelectionTransparency() {
     const static double def = 0.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionTransparency(const double &v) {
     instance()->handle->SetFloat("SelectionTransparency",v);
     instance()->SelectionTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionTransparency() {
     instance()->handle->RemoveFloat("SelectionTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionLinePattern() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Dash pattern of the hidden part of a selected line that is shown on\n"
 "top of the scene, as a 16 bit mask. 0 draws it solid.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getSelectionLinePattern() {
     return instance()->SelectionLinePattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultSelectionLinePattern() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionLinePattern(const long &v) {
     instance()->handle->SetInt("SelectionLinePattern",v);
     instance()->SelectionLinePattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionLinePattern() {
     instance()->handle->RemoveInt("SelectionLinePattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionLinePatternScale() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Number of times each bit of the dash pattern of a selected hidden\n"
@@ -4556,143 +4556,143 @@ const char *ViewParams::docSelectionLinePatternScale() {
 "the pattern as it is.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getSelectionLinePatternScale() {
     return instance()->SelectionLinePatternScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultSelectionLinePatternScale() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionLinePatternScale(const long &v) {
     instance()->handle->SetInt("SelectionLinePatternScale",v);
     instance()->SelectionLinePatternScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionLinePatternScale() {
     instance()->handle->RemoveInt("SelectionLinePatternScale");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionHiddenLineWidth() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Width of the hidden line.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getSelectionHiddenLineWidth() {
     return instance()->SelectionHiddenLineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultSelectionHiddenLineWidth() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionHiddenLineWidth(const double &v) {
     instance()->handle->SetFloat("SelectionHiddenLineWidth",v);
     instance()->SelectionHiddenLineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionHiddenLineWidth() {
     instance()->handle->RemoveFloat("SelectionHiddenLineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionBBoxLineWidth() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Line width in pixels of the bounding box drawn around a selected\n"
 "object when selection is shown by bounding box.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getSelectionBBoxLineWidth() {
     return instance()->SelectionBBoxLineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultSelectionBBoxLineWidth() {
     const static double def = 3.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionBBoxLineWidth(const double &v) {
     instance()->handle->SetFloat("SelectionBBoxLineWidth",v);
     instance()->SelectionBBoxLineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionBBoxLineWidth() {
     instance()->handle->RemoveFloat("SelectionBBoxLineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowHighlightEdgeOnly() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show pre-selection highlight edge only");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowHighlightEdgeOnly() {
     return instance()->ShowHighlightEdgeOnly.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowHighlightEdgeOnly() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowHighlightEdgeOnly(const bool &v) {
     instance()->handle->SetBool("ShowHighlightEdgeOnly",v);
     instance()->ShowHighlightEdgeOnly = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowHighlightEdgeOnly() {
     instance()->handle->RemoveBool("ShowHighlightEdgeOnly");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPreSelectionDelay() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Shortest time in seconds between two preselection picks in the 3D\n"
 "view while the mouse moves. 0 picks on every mouse move.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getPreSelectionDelay() {
     return instance()->PreSelectionDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultPreSelectionDelay() {
     const static double def = 0.1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPreSelectionDelay(const double &v) {
     instance()->handle->SetFloat("PreSelectionDelay",v);
     instance()->PreSelectionDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePreSelectionDelay() {
     instance()->handle->RemoveFloat("PreSelectionDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPickBackFaceDelay() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Number of mouse wheel steps, with Shift and Ctrl held, that it takes\n"
@@ -4700,29 +4700,29 @@ const char *ViewParams::docPickBackFaceDelay() {
 "front.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPickBackFaceDelay() {
     return instance()->PickBackFaceDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPickBackFaceDelay() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPickBackFaceDelay(const long &v) {
     instance()->handle->SetInt("PickBackFaceDelay",v);
     instance()->PickBackFaceDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePickBackFaceDelay() {
     instance()->handle->RemoveInt("PickBackFaceDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUseNewRayPick() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Stop a single pick in the 3D view at the nearest hit instead of\n"
@@ -4730,29 +4730,29 @@ const char *ViewParams::docUseNewRayPick() {
 "slower way.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUseNewRayPick() {
     return instance()->UseNewRayPick.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUseNewRayPick() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUseNewRayPick(const bool &v) {
     instance()->handle->SetBool("UseNewRayPick",v);
     instance()->UseNewRayPick = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUseNewRayPick() {
     instance()->handle->RemoveBool("UseNewRayPick");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docViewSelectionExtendFactor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Scale applied to the bounding box of the selection when testing\n"
@@ -4760,143 +4760,143 @@ const char *ViewParams::docViewSelectionExtendFactor() {
 "include it. Currently has no effect.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getViewSelectionExtendFactor() {
     return instance()->ViewSelectionExtendFactor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultViewSelectionExtendFactor() {
     const static double def = 0.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setViewSelectionExtendFactor(const double &v) {
     instance()->handle->SetFloat("ViewSelectionExtendFactor",v);
     instance()->ViewSelectionExtendFactor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeViewSelectionExtendFactor() {
     instance()->handle->RemoveFloat("ViewSelectionExtendFactor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUseTightBoundingBox() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show more accurate bounds when using bounding box selection style");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUseTightBoundingBox() {
     return instance()->UseTightBoundingBox.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUseTightBoundingBox() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUseTightBoundingBox(const bool &v) {
     instance()->handle->SetBool("UseTightBoundingBox",v);
     instance()->UseTightBoundingBox = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUseTightBoundingBox() {
     instance()->handle->RemoveBool("UseTightBoundingBox");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUseBoundingBoxCache() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Remember the bounding boxes of objects instead of computing them\n"
 "again on every request.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUseBoundingBoxCache() {
     return instance()->UseBoundingBoxCache.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUseBoundingBoxCache() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUseBoundingBoxCache(const bool &v) {
     instance()->handle->SetBool("UseBoundingBoxCache",v);
     instance()->UseBoundingBoxCache = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUseBoundingBoxCache() {
     instance()->handle->RemoveBool("UseBoundingBoxCache");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderProjectedBBox() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show projected bounding box that is aligned to axes of\n"
 "global coordinate space");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getRenderProjectedBBox() {
     return instance()->RenderProjectedBBox.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultRenderProjectedBBox() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderProjectedBBox(const bool &v) {
     instance()->handle->SetBool("RenderProjectedBBox",v);
     instance()->RenderProjectedBBox = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderProjectedBBox() {
     instance()->handle->RemoveBool("RenderProjectedBBox");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionFaceWire() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show hidden tirangulation wires for selected face");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getSelectionFaceWire() {
     return instance()->SelectionFaceWire.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultSelectionFaceWire() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionFaceWire(const bool &v) {
     instance()->handle->SetBool("SelectionFaceWire",v);
     instance()->SelectionFaceWire = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionFaceWire() {
     instance()->handle->RemoveBool("SelectionFaceWire");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docNewDocumentCameraScale() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Camera zoom of a new document, as the diameter of the sphere that\n"
@@ -4904,29 +4904,29 @@ const char *ViewParams::docNewDocumentCameraScale() {
 "coordinate system.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getNewDocumentCameraScale() {
     return instance()->NewDocumentCameraScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultNewDocumentCameraScale() {
     const static double def = 100.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setNewDocumentCameraScale(const double &v) {
     instance()->handle->SetFloat("NewDocumentCameraScale",v);
     instance()->NewDocumentCameraScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeNewDocumentCameraScale() {
     instance()->handle->RemoveFloat("NewDocumentCameraScale");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docMaxOnTopSelections() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Largest number of selected objects that are drawn on top of the\n"
@@ -4934,58 +4934,58 @@ const char *ViewParams::docMaxOnTopSelections() {
 "does not expand to show its items.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getMaxOnTopSelections() {
     return instance()->MaxOnTopSelections.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultMaxOnTopSelections() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setMaxOnTopSelections(const long &v) {
     instance()->handle->SetInt("MaxOnTopSelections",v);
     instance()->MaxOnTopSelections = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeMaxOnTopSelections() {
     instance()->handle->RemoveInt("MaxOnTopSelections");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docMaxViewSelections() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Largest number of selected objects taken into account when the view\n"
 "is fitted or aligned to the selection.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getMaxViewSelections() {
     return instance()->MaxViewSelections.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultMaxViewSelections() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setMaxViewSelections(const long &v) {
     instance()->handle->SetInt("MaxViewSelections",v);
     instance()->MaxViewSelections = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeMaxViewSelections() {
     instance()->handle->RemoveInt("MaxViewSelections");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docMaxSelectionNotification() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Number of pending add and remove selection notices after which they\n"
@@ -4993,29 +4993,29 @@ const char *ViewParams::docMaxSelectionNotification() {
 "no limit.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getMaxSelectionNotification() {
     return instance()->MaxSelectionNotification.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultMaxSelectionNotification() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setMaxSelectionNotification(const long &v) {
     instance()->handle->SetInt("MaxSelectionNotification",v);
     instance()->MaxSelectionNotification = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeMaxSelectionNotification() {
     instance()->handle->RemoveInt("MaxSelectionNotification");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docMapChildrenPlacement() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Map child object into parent's coordinate space when showing on top.\n"
@@ -5023,57 +5023,57 @@ const char *ViewParams::docMapChildrenPlacement() {
 "WARNING! This is an experimental option. Please use with caution.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getMapChildrenPlacement() {
     return instance()->MapChildrenPlacement.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultMapChildrenPlacement() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setMapChildrenPlacement(const bool &v) {
     instance()->handle->SetBool("MapChildrenPlacement",v);
     instance()->MapChildrenPlacement = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeMapChildrenPlacement() {
     instance()->handle->RemoveBool("MapChildrenPlacement");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEditingTransparency() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Automatically make all object transparent except the one in edit");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getEditingTransparency() {
     return instance()->EditingTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultEditingTransparency() {
     const static double def = 0.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEditingTransparency(const double &v) {
     instance()->handle->SetFloat("EditingTransparency",v);
     instance()->EditingTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEditingTransparency() {
     instance()->handle->RemoveFloat("EditingTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPerViewEdit() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Run an edit in the one view it is started in. The other 3D views of\n"
@@ -5083,29 +5083,29 @@ const char *ViewParams::docPerViewEdit() {
 "the next edit.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getPerViewEdit() {
     return instance()->PerViewEdit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultPerViewEdit() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPerViewEdit(const bool &v) {
     instance()->handle->SetBool("PerViewEdit",v);
     instance()->PerViewEdit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePerViewEdit() {
     instance()->handle->RemoveBool("PerViewEdit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEditStepEachChange() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Make each change in an edit's task panel an undo step of its own, so\n"
@@ -5114,29 +5114,29 @@ const char *ViewParams::docEditStepEachChange() {
 "with PerViewEdit. Takes effect with the next edit.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getEditStepEachChange() {
     return instance()->EditStepEachChange.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultEditStepEachChange() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEditStepEachChange(const bool &v) {
     instance()->handle->SetBool("EditStepEachChange",v);
     instance()->EditStepEachChange = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEditStepEachChange() {
     instance()->handle->RemoveBool("EditStepEachChange");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPerViewSelection() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Give every view a selection of its own. What is selected in one view\n"
@@ -5147,29 +5147,29 @@ const char *ViewParams::docPerViewSelection() {
 "afterwards.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getPerViewSelection() {
     return instance()->PerViewSelection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultPerViewSelection() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPerViewSelection(const bool &v) {
     instance()->handle->SetBool("PerViewSelection",v);
     instance()->PerViewSelection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePerViewSelection() {
     instance()->handle->RemoveBool("PerViewSelection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docTaskPanelInView() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show a task panel inside the view it belongs to, where it stays\n"
@@ -5180,568 +5180,568 @@ const char *ViewParams::docTaskPanelInView() {
 "preference page moves them all.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getTaskPanelInView() {
     return instance()->TaskPanelInView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultTaskPanelInView() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setTaskPanelInView(const bool &v) {
     instance()->handle->SetBool("TaskPanelInView",v);
     instance()->TaskPanelInView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeTaskPanelInView() {
     instance()->handle->RemoveBool("TaskPanelInView");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDraggerScale() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Size of the transform dragger relative to the viewport.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getDraggerScale() {
     return instance()->DraggerScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultDraggerScale() {
     const static double def = 0.03;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDraggerScale(const double &v) {
     instance()->handle->SetFloat("DraggerScale",v);
     instance()->DraggerScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDraggerScale() {
     instance()->handle->RemoveFloat("DraggerScale");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineTransparency() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Overridden transparency value of all objects in the scene.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getHiddenLineTransparency() {
     return instance()->HiddenLineTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultHiddenLineTransparency() {
     const static double def = 0.4;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineTransparency(const double &v) {
     instance()->handle->SetFloat("HiddenLineTransparency",v);
     instance()->HiddenLineTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineTransparency() {
     instance()->handle->RemoveFloat("HiddenLineTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineOverrideTransparency() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Whether to override transparency of all objects in the scene.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineOverrideTransparency() {
     return instance()->HiddenLineOverrideTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineOverrideTransparency() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineOverrideTransparency(const bool &v) {
     instance()->handle->SetBool("HiddenLineOverrideTransparency",v);
     instance()->HiddenLineOverrideTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineOverrideTransparency() {
     instance()->handle->RemoveBool("HiddenLineOverrideTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineFaceColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour all faces are drawn in by the hidden line display style when\n"
 "it overrides the face colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getHiddenLineFaceColor() {
     return instance()->HiddenLineFaceColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultHiddenLineFaceColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineFaceColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("HiddenLineFaceColor",v);
     instance()->HiddenLineFaceColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineFaceColor() {
     instance()->handle->RemoveUnsigned("HiddenLineFaceColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineOverrideFaceColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Enable preselection and highlight by specified color.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineOverrideFaceColor() {
     return instance()->HiddenLineOverrideFaceColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineOverrideFaceColor() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineOverrideFaceColor(const bool &v) {
     instance()->handle->SetBool("HiddenLineOverrideFaceColor",v);
     instance()->HiddenLineOverrideFaceColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineOverrideFaceColor() {
     instance()->handle->RemoveBool("HiddenLineOverrideFaceColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour all lines and outlines are drawn in by the hidden line\n"
 "display style when it overrides the line colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getHiddenLineColor() {
     return instance()->HiddenLineColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultHiddenLineColor() {
     const static unsigned long def = 0x000000FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("HiddenLineColor",v);
     instance()->HiddenLineColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineColor() {
     instance()->handle->RemoveUnsigned("HiddenLineColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineOverrideColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Enable selection highlighting and use specified color");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineOverrideColor() {
     return instance()->HiddenLineOverrideColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineOverrideColor() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineOverrideColor(const bool &v) {
     instance()->handle->SetBool("HiddenLineOverrideColor",v);
     instance()->HiddenLineOverrideColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineOverrideColor() {
     instance()->handle->RemoveBool("HiddenLineOverrideColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineBackground() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Background colour of a 3D view in the hidden line display style,\n"
 "used when overriding the background is turned on.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getHiddenLineBackground() {
     return instance()->HiddenLineBackground.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultHiddenLineBackground() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineBackground(const unsigned long &v) {
     instance()->handle->SetUnsigned("HiddenLineBackground",v);
     instance()->HiddenLineBackground = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineBackground() {
     instance()->handle->RemoveUnsigned("HiddenLineBackground");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineOverrideBackground() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Replace the background of a 3D view with the hidden line background\n"
 "colour while the hidden line display style is active.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineOverrideBackground() {
     return instance()->HiddenLineOverrideBackground.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineOverrideBackground() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineOverrideBackground(const bool &v) {
     instance()->handle->SetBool("HiddenLineOverrideBackground",v);
     instance()->HiddenLineOverrideBackground = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineOverrideBackground() {
     instance()->handle->RemoveBool("HiddenLineOverrideBackground");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineShaded() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Whether to enable shading in hidden line display style");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineShaded() {
     return instance()->HiddenLineShaded.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineShaded() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineShaded(const bool &v) {
     instance()->handle->SetBool("HiddenLineShaded",v);
     instance()->HiddenLineShaded = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineShaded() {
     instance()->handle->RemoveBool("HiddenLineShaded");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineShowOutline() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show outline in hidden line display style (only works in experiemental renderer),.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineShowOutline() {
     return instance()->HiddenLineShowOutline.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineShowOutline() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineShowOutline(const bool &v) {
     instance()->handle->SetBool("HiddenLineShowOutline",v);
     instance()->HiddenLineShowOutline = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineShowOutline() {
     instance()->handle->RemoveBool("HiddenLineShowOutline");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLinePerFaceOutline() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Render per face outline in hidden line display style (Warning! this may cause slow down),.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLinePerFaceOutline() {
     return instance()->HiddenLinePerFaceOutline.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLinePerFaceOutline() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLinePerFaceOutline(const bool &v) {
     instance()->handle->SetBool("HiddenLinePerFaceOutline",v);
     instance()->HiddenLinePerFaceOutline = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLinePerFaceOutline() {
     instance()->handle->RemoveBool("HiddenLinePerFaceOutline");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineSceneOutline() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Render outline of the whole scene.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineSceneOutline() {
     return instance()->HiddenLineSceneOutline.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineSceneOutline() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineSceneOutline(const bool &v) {
     instance()->handle->SetBool("HiddenLineSceneOutline",v);
     instance()->HiddenLineSceneOutline = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineSceneOutline() {
     instance()->handle->RemoveBool("HiddenLineSceneOutline");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineOutlineWidth() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Width in pixels of the outlines drawn by the hidden line display\n"
 "style. 0 uses the default width.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getHiddenLineOutlineWidth() {
     return instance()->HiddenLineOutlineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultHiddenLineOutlineWidth() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineOutlineWidth(const double &v) {
     instance()->handle->SetFloat("HiddenLineOutlineWidth",v);
     instance()->HiddenLineOutlineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineOutlineWidth() {
     instance()->handle->RemoveFloat("HiddenLineOutlineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineWidth() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Width in pixels of the lines of all objects in the hidden line\n"
 "display style. A value below 1 keeps each object's own line width.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getHiddenLineWidth() {
     return instance()->HiddenLineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultHiddenLineWidth() {
     const static double def = 1.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineWidth(const double &v) {
     instance()->handle->SetFloat("HiddenLineWidth",v);
     instance()->HiddenLineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineWidth() {
     instance()->handle->RemoveFloat("HiddenLineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLinePointSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Size in pixels of the vertices of all objects in the hidden line\n"
 "display style. A value below 1 keeps each object's own point size.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getHiddenLinePointSize() {
     return instance()->HiddenLinePointSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultHiddenLinePointSize() {
     const static double def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLinePointSize(const double &v) {
     instance()->handle->SetFloat("HiddenLinePointSize",v);
     instance()->HiddenLinePointSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLinePointSize() {
     instance()->handle->RemoveFloat("HiddenLinePointSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineHideSeam() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Hide seam edges in hidden line display style.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineHideSeam() {
     return instance()->HiddenLineHideSeam.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineHideSeam() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineHideSeam(const bool &v) {
     instance()->handle->SetBool("HiddenLineHideSeam",v);
     instance()->HiddenLineHideSeam = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineHideSeam() {
     instance()->handle->RemoveBool("HiddenLineHideSeam");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineHideVertex() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Hide vertex in hidden line display style.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineHideVertex() {
     return instance()->HiddenLineHideVertex.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineHideVertex() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineHideVertex(const bool &v) {
     instance()->handle->SetBool("HiddenLineHideVertex",v);
     instance()->HiddenLineHideVertex = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineHideVertex() {
     instance()->handle->RemoveBool("HiddenLineHideVertex");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHiddenLineHideFace() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Hide face in hidden line display style.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHiddenLineHideFace() {
     return instance()->HiddenLineHideFace.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHiddenLineHideFace() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHiddenLineHideFace(const bool &v) {
     instance()->handle->SetBool("HiddenLineHideFace",v);
     instance()->HiddenLineHideFace = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHiddenLineHideFace() {
     instance()->handle->RemoveBool("HiddenLineHideFace");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docStatusMessageTimeout() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Milliseconds a message stays in the status bar when the command\n"
@@ -5749,197 +5749,197 @@ const char *ViewParams::docStatusMessageTimeout() {
 "message.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getStatusMessageTimeout() {
     return instance()->StatusMessageTimeout.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultStatusMessageTimeout() {
     const static long def = 5000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setStatusMessageTimeout(const long &v) {
     instance()->handle->SetInt("StatusMessageTimeout",v);
     instance()->StatusMessageTimeout = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeStatusMessageTimeout() {
     instance()->handle->RemoveInt("StatusMessageTimeout");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowSync() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Specifies how to sync shadow display style settings to opened document");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getShadowSync() {
     return instance()->ShadowSync.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultShadowSync() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowSync(const long &v) {
     instance()->handle->SetInt("ShadowSync",v);
     instance()->ShadowSync = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowSync() {
     instance()->handle->RemoveInt("ShadowSync");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowFlatLines() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Draw object with 'Flat lines' style when shadow is enabled.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShadowFlatLines() {
     return instance()->ShadowFlatLines.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShadowFlatLines() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowFlatLines(const bool &v) {
     instance()->handle->SetBool("ShadowFlatLines",v);
     instance()->ShadowFlatLines = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowFlatLines() {
     instance()->handle->RemoveBool("ShadowFlatLines");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowDisplayMode() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Override view object display mode when shadow is enabled.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getShadowDisplayMode() {
     return instance()->ShadowDisplayMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultShadowDisplayMode() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowDisplayMode(const long &v) {
     instance()->handle->SetInt("ShadowDisplayMode",v);
     instance()->ShadowDisplayMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowDisplayMode() {
     instance()->handle->RemoveInt("ShadowDisplayMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowLightDirectionX() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "X component of the direction of the light that casts the shadow.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowLightDirectionX() {
     return instance()->ShadowLightDirectionX.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowLightDirectionX() {
     const static double def = -1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowLightDirectionX(const double &v) {
     instance()->handle->SetFloat("ShadowLightDirectionX",v);
     instance()->ShadowLightDirectionX = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowLightDirectionX() {
     instance()->handle->RemoveFloat("ShadowLightDirectionX");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowLightDirectionY() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Y component of the direction of the light that casts the shadow.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowLightDirectionY() {
     return instance()->ShadowLightDirectionY.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowLightDirectionY() {
     const static double def = -1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowLightDirectionY(const double &v) {
     instance()->handle->SetFloat("ShadowLightDirectionY",v);
     instance()->ShadowLightDirectionY = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowLightDirectionY() {
     instance()->handle->RemoveFloat("ShadowLightDirectionY");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowLightDirectionZ() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Z component of the direction of the light that casts the shadow.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowLightDirectionZ() {
     return instance()->ShadowLightDirectionZ.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowLightDirectionZ() {
     const static double def = -1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowLightDirectionZ(const double &v) {
     instance()->handle->SetFloat("ShadowLightDirectionZ",v);
     instance()->ShadowLightDirectionZ = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowLightDirectionZ() {
     instance()->handle->RemoveFloat("ShadowLightDirectionZ");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowShowGround() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Whether to show auto generated ground face. You can specify you own ground\n"
@@ -5947,134 +5947,134 @@ const char *ViewParams::docShadowShowGround() {
 "that it will only receive but not cast shadow.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShadowShowGround() {
     return instance()->ShadowShowGround.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShadowShowGround() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowShowGround(const bool &v) {
     instance()->handle->SetBool("ShadowShowGround",v);
     instance()->ShadowShowGround = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowShowGround() {
     instance()->handle->RemoveBool("ShadowShowGround");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowGroundBackFaceCull() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Whether to show the ground when viewing from under the ground face");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShadowGroundBackFaceCull() {
     return instance()->ShadowGroundBackFaceCull.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShadowGroundBackFaceCull() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowGroundBackFaceCull(const bool &v) {
     instance()->handle->SetBool("ShadowGroundBackFaceCull",v);
     instance()->ShadowGroundBackFaceCull = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowGroundBackFaceCull() {
     instance()->handle->RemoveBool("ShadowGroundBackFaceCull");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowGroundScale() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "The auto generated ground face is determined by the scene bounding box\n"
 "multiplied by this scale");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowGroundScale() {
     return instance()->ShadowGroundScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowGroundScale() {
     const static double def = 2.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowGroundScale(const double &v) {
     instance()->handle->SetFloat("ShadowGroundScale",v);
     instance()->ShadowGroundScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowGroundScale() {
     instance()->handle->RemoveFloat("ShadowGroundScale");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowGroundColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the ground that receives the shadow.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getShadowGroundColor() {
     return instance()->ShadowGroundColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultShadowGroundColor() {
     const static unsigned long def = 0x7D7D7DFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowGroundColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("ShadowGroundColor",v);
     instance()->ShadowGroundColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowGroundColor() {
     instance()->handle->RemoveUnsigned("ShadowGroundColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowGroundBumpMap() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Image file used as a bump map that gives the shadow ground a surface\n"
 "relief. Empty for a flat ground.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getShadowGroundBumpMap() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ShadowGroundBumpMap;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultShadowGroundBumpMap() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowGroundBumpMap(const std::string &v) {
     instance()->handle->SetASCII("ShadowGroundBumpMap",v);
     auto inst = instance();
@@ -6082,32 +6082,32 @@ void ViewParams::setShadowGroundBumpMap(const std::string &v) {
     inst->ShadowGroundBumpMap = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowGroundBumpMap() {
     instance()->handle->RemoveASCII("ShadowGroundBumpMap");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowGroundTexture() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Image file drawn as a texture on the ground that receives the\n"
 "shadow. Empty for a ground of plain colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getShadowGroundTexture() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ShadowGroundTexture;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultShadowGroundTexture() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowGroundTexture(const std::string &v) {
     instance()->handle->SetASCII("ShadowGroundTexture",v);
     auto inst = instance();
@@ -6115,41 +6115,41 @@ void ViewParams::setShadowGroundTexture(const std::string &v) {
     inst->ShadowGroundTexture = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowGroundTexture() {
     instance()->handle->RemoveASCII("ShadowGroundTexture");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowGroundTextureSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Specifies the physcal length of the ground texture image size.\n"
 "Texture mappings beyond this size will be wrapped around");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowGroundTextureSize() {
     return instance()->ShadowGroundTextureSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowGroundTextureSize() {
     const static double def = 100.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowGroundTextureSize(const double &v) {
     instance()->handle->SetFloat("ShadowGroundTextureSize",v);
     instance()->ShadowGroundTextureSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowGroundTextureSize() {
     instance()->handle->RemoveFloat("ShadowGroundTextureSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowTransparency() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "How transparent the shadow itself is, where the ground carries the\n"
@@ -6162,29 +6162,29 @@ const char *ViewParams::docShadowTransparency() {
 "and how dark it goes is a matter of the light.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowTransparency() {
     return instance()->ShadowTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowTransparency() {
     const static double def = 0.2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowTransparency(const double &v) {
     instance()->handle->SetFloat("ShadowTransparency",v);
     instance()->ShadowTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowTransparency() {
     instance()->handle->RemoveFloat("ShadowTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowGroundTransparency() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Transparency of the ground that receives the shadow. 1 (the default)\n"
@@ -6193,58 +6193,58 @@ const char *ViewParams::docShadowGroundTransparency() {
 "the ground.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowGroundTransparency() {
     return instance()->ShadowGroundTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowGroundTransparency() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowGroundTransparency(const double &v) {
     instance()->handle->SetFloat("ShadowGroundTransparency",v);
     instance()->ShadowGroundTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowGroundTransparency() {
     instance()->handle->RemoveFloat("ShadowGroundTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowGroundShading() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Render ground with shading. If disabled, the ground and the shadow casted\n"
 "on ground will not change shading when viewing in different angle.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShadowGroundShading() {
     return instance()->ShadowGroundShading.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShadowGroundShading() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowGroundShading(const bool &v) {
     instance()->handle->SetBool("ShadowGroundShading",v);
     instance()->ShadowGroundShading = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowGroundShading() {
     instance()->handle->RemoveBool("ShadowGroundShading");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowExtraRedraw() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Redraw the 3D view once more after a change while shadows are shown,\n"
@@ -6252,29 +6252,29 @@ const char *ViewParams::docShadowExtraRedraw() {
 "effect.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShadowExtraRedraw() {
     return instance()->ShadowExtraRedraw.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShadowExtraRedraw() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowExtraRedraw(const bool &v) {
     instance()->handle->SetBool("ShadowExtraRedraw",v);
     instance()->ShadowExtraRedraw = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowExtraRedraw() {
     instance()->handle->RemoveBool("ShadowExtraRedraw");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowSmoothBorder() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Specifies the blur raidus of the shadow edge. Higher number will result in\n"
@@ -6282,58 +6282,58 @@ const char *ViewParams::docShadowSmoothBorder() {
 "counter the effect.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getShadowSmoothBorder() {
     return instance()->ShadowSmoothBorder.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultShadowSmoothBorder() {
     const static long def = 40;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowSmoothBorder(const long &v) {
     instance()->handle->SetInt("ShadowSmoothBorder",v);
     instance()->ShadowSmoothBorder = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowSmoothBorder() {
     instance()->handle->RemoveInt("ShadowSmoothBorder");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowSpreadSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Specifies the spread size for a soft shadow. The resulting spread size is\n"
 "dependent on the model scale");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getShadowSpreadSize() {
     return instance()->ShadowSpreadSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultShadowSpreadSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowSpreadSize(const long &v) {
     instance()->handle->SetInt("ShadowSpreadSize",v);
     instance()->ShadowSpreadSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowSpreadSize() {
     instance()->handle->RemoveInt("ShadowSpreadSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowSpreadSampleSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Specifies the sample size used for rendering shadow spread. A value 0\n"
@@ -6342,29 +6342,29 @@ const char *ViewParams::docShadowSpreadSampleSize() {
 "'Precision' value to counter the effect.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getShadowSpreadSampleSize() {
     return instance()->ShadowSpreadSampleSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultShadowSpreadSampleSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowSpreadSampleSize(const long &v) {
     instance()->handle->SetInt("ShadowSpreadSampleSize",v);
     instance()->ShadowSpreadSampleSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowSpreadSampleSize() {
     instance()->handle->RemoveInt("ShadowSpreadSampleSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowPrecision() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Specifies shadow precision. This parameter affects the internal texture\n"
@@ -6372,29 +6372,29 @@ const char *ViewParams::docShadowPrecision() {
 "you want a hard shadow but a smaller one for soft shadow.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowPrecision() {
     return instance()->ShadowPrecision.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowPrecision() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowPrecision(const double &v) {
     instance()->handle->SetFloat("ShadowPrecision",v);
     instance()->ShadowPrecision = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowPrecision() {
     instance()->handle->RemoveFloat("ShadowPrecision");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowEpsilon() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Epsilon is used to offset the shadow map depth from the model depth.\n"
@@ -6402,29 +6402,29 @@ const char *ViewParams::docShadowEpsilon() {
 "in the shadows or on non-shadowed objects.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowEpsilon() {
     return instance()->ShadowEpsilon.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowEpsilon() {
     const static double def = 1e-05;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowEpsilon(const double &v) {
     instance()->handle->SetFloat("ShadowEpsilon",v);
     instance()->ShadowEpsilon = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowEpsilon() {
     instance()->handle->RemoveFloat("ShadowEpsilon");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowEpsilonMinimum() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Lower bound enforced on the shadow Epsilon (both the per-view\n"
@@ -6434,57 +6434,57 @@ const char *ViewParams::docShadowEpsilonMinimum() {
 "self-shadowed side of curved surfaces. Zero disables the floor.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowEpsilonMinimum() {
     return instance()->ShadowEpsilonMinimum.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowEpsilonMinimum() {
     const static double def = 1e-06;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowEpsilonMinimum(const double &v) {
     instance()->handle->SetFloat("ShadowEpsilonMinimum",v);
     instance()->ShadowEpsilonMinimum = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowEpsilonMinimum() {
     instance()->handle->RemoveFloat("ShadowEpsilonMinimum");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowThreshold() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Can be used to avoid light bleeding in merged shadows cast from different objects.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowThreshold() {
     return instance()->ShadowThreshold.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowThreshold() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowThreshold(const double &v) {
     instance()->handle->SetFloat("ShadowThreshold",v);
     instance()->ShadowThreshold = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowThreshold() {
     instance()->handle->RemoveFloat("ShadowThreshold");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowBoundBoxScale() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Scene bounding box is used to determine the scale of the shadow texture.\n"
@@ -6492,29 +6492,29 @@ const char *ViewParams::docShadowBoundBoxScale() {
 "shadows when viewing up close in certain angle.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowBoundBoxScale() {
     return instance()->ShadowBoundBoxScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowBoundBoxScale() {
     const static double def = 1.2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowBoundBoxScale(const double &v) {
     instance()->handle->SetFloat("ShadowBoundBoxScale",v);
     instance()->ShadowBoundBoxScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowBoundBoxScale() {
     instance()->handle->RemoveFloat("ShadowBoundBoxScale");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowMaxDistance() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Specifics the clipping distance for when rendering shadows.\n"
@@ -6522,947 +6522,947 @@ const char *ViewParams::docShadowMaxDistance() {
 "clipping of shadows when viewing up close in certain angle.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getShadowMaxDistance() {
     return instance()->ShadowMaxDistance.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultShadowMaxDistance() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowMaxDistance(const double &v) {
     instance()->handle->SetFloat("ShadowMaxDistance",v);
     instance()->ShadowMaxDistance = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowMaxDistance() {
     instance()->handle->RemoveFloat("ShadowMaxDistance");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowTransparentShadow() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Whether to cast shadow from transparent objects.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShadowTransparentShadow() {
     return instance()->ShadowTransparentShadow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShadowTransparentShadow() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowTransparentShadow(const bool &v) {
     instance()->handle->SetBool("ShadowTransparentShadow",v);
     instance()->ShadowTransparentShadow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowTransparentShadow() {
     instance()->handle->RemoveBool("ShadowTransparentShadow");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShadowUpdateGround() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Auto update shadow ground on scene changes. You can manually\n"
 "update the ground by using the 'Fit view' command");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShadowUpdateGround() {
     return instance()->ShadowUpdateGround.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShadowUpdateGround() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShadowUpdateGround(const bool &v) {
     instance()->handle->SetBool("ShadowUpdateGround",v);
     instance()->ShadowUpdateGround = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShadowUpdateGround() {
     instance()->handle->RemoveBool("ShadowUpdateGround");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPropertyViewTimer() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Milliseconds the property view waits before it refreshes after the\n"
 "selection or a property changes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getPropertyViewTimer() {
     return instance()->PropertyViewTimer.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultPropertyViewTimer() {
     const static unsigned long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPropertyViewTimer(const unsigned long &v) {
     instance()->handle->SetUnsigned("PropertyViewTimer",v);
     instance()->PropertyViewTimer = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePropertyViewTimer() {
     instance()->handle->RemoveUnsigned("PropertyViewTimer");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHierarchyAscend() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Enable selection of upper hierarchy by repeatedly click some already\n"
 "selected sub-element.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getHierarchyAscend() {
     return instance()->HierarchyAscend.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultHierarchyAscend() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHierarchyAscend(const bool &v) {
     instance()->handle->SetBool("HierarchyAscend",v);
     instance()->HierarchyAscend = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHierarchyAscend() {
     instance()->handle->RemoveBool("HierarchyAscend");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docCommandHistorySize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Maximum number of commands saved in history");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getCommandHistorySize() {
     return instance()->CommandHistorySize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultCommandHistorySize() {
     const static long def = 20;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setCommandHistorySize(const long &v) {
     instance()->handle->SetInt("CommandHistorySize",v);
     instance()->CommandHistorySize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeCommandHistorySize() {
     instance()->handle->RemoveInt("CommandHistorySize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPieMenuIconSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pie menu icon size");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPieMenuIconSize() {
     return instance()->PieMenuIconSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPieMenuIconSize() {
     const static long def = 24;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPieMenuIconSize(const long &v) {
     instance()->handle->SetInt("PieMenuIconSize",v);
     instance()->PieMenuIconSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePieMenuIconSize() {
     instance()->handle->RemoveInt("PieMenuIconSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPieMenuRadius() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pie menu radius");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPieMenuRadius() {
     return instance()->PieMenuRadius.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPieMenuRadius() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPieMenuRadius(const long &v) {
     instance()->handle->SetInt("PieMenuRadius",v);
     instance()->PieMenuRadius = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePieMenuRadius() {
     instance()->handle->RemoveInt("PieMenuRadius");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPieMenuTriggerRadius() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pie menu hover trigger radius");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPieMenuTriggerRadius() {
     return instance()->PieMenuTriggerRadius.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPieMenuTriggerRadius() {
     const static long def = 60;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPieMenuTriggerRadius(const long &v) {
     instance()->handle->SetInt("PieMenuTriggerRadius",v);
     instance()->PieMenuTriggerRadius = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePieMenuTriggerRadius() {
     instance()->handle->RemoveInt("PieMenuTriggerRadius");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPieMenuFontSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pie menu font size");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPieMenuFontSize() {
     return instance()->PieMenuFontSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPieMenuFontSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPieMenuFontSize(const long &v) {
     instance()->handle->SetInt("PieMenuFontSize",v);
     instance()->PieMenuFontSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePieMenuFontSize() {
     instance()->handle->RemoveInt("PieMenuFontSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPieMenuTriggerDelay() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pie menu sub-menu hover trigger delay, 0 to disable");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPieMenuTriggerDelay() {
     return instance()->PieMenuTriggerDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPieMenuTriggerDelay() {
     const static long def = 200;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPieMenuTriggerDelay(const long &v) {
     instance()->handle->SetInt("PieMenuTriggerDelay",v);
     instance()->PieMenuTriggerDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePieMenuTriggerDelay() {
     instance()->handle->RemoveInt("PieMenuTriggerDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPieMenuTriggerAction() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pie menu action trigger on hover");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getPieMenuTriggerAction() {
     return instance()->PieMenuTriggerAction.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultPieMenuTriggerAction() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPieMenuTriggerAction(const bool &v) {
     instance()->handle->SetBool("PieMenuTriggerAction",v);
     instance()->PieMenuTriggerAction = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePieMenuTriggerAction() {
     instance()->handle->RemoveBool("PieMenuTriggerAction");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPieMenuAnimationDuration() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pie menu animation duration, 0 to disable");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPieMenuAnimationDuration() {
     return instance()->PieMenuAnimationDuration.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPieMenuAnimationDuration() {
     const static long def = 250;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPieMenuAnimationDuration(const long &v) {
     instance()->handle->SetInt("PieMenuAnimationDuration",v);
     instance()->PieMenuAnimationDuration = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePieMenuAnimationDuration() {
     instance()->handle->RemoveInt("PieMenuAnimationDuration");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPieMenuAnimationCurve() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pie menu animation curve type");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPieMenuAnimationCurve() {
     return instance()->PieMenuAnimationCurve.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPieMenuAnimationCurve() {
     const static long def = 38;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPieMenuAnimationCurve(const long &v) {
     instance()->handle->SetInt("PieMenuAnimationCurve",v);
     instance()->PieMenuAnimationCurve = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePieMenuAnimationCurve() {
     instance()->handle->RemoveInt("PieMenuAnimationCurve");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPieMenuCenterRadius() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pie menu center circle radius, 0 to disable");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPieMenuCenterRadius() {
     return instance()->PieMenuCenterRadius.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPieMenuCenterRadius() {
     const static long def = 10;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPieMenuCenterRadius(const long &v) {
     instance()->handle->SetInt("PieMenuCenterRadius",v);
     instance()->PieMenuCenterRadius = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePieMenuCenterRadius() {
     instance()->handle->RemoveInt("PieMenuCenterRadius");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPieMenuPopup() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show pie menu as a popup widget, disable it to work around some graphics driver problem");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getPieMenuPopup() {
     return instance()->PieMenuPopup.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultPieMenuPopup() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPieMenuPopup(const bool &v) {
     instance()->handle->SetBool("PieMenuPopup",v);
     instance()->PieMenuPopup = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePieMenuPopup() {
     instance()->handle->RemoveBool("PieMenuPopup");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docStickyTaskControl() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Makes the task dialog buttons stay at top or bottom of task view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getStickyTaskControl() {
     return instance()->StickyTaskControl.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultStickyTaskControl() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setStickyTaskControl(const bool &v) {
     instance()->handle->SetBool("StickyTaskControl",v);
     instance()->StickyTaskControl = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeStickyTaskControl() {
     instance()->handle->RemoveBool("StickyTaskControl");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docColorOnTop() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show object on top when editing its color.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getColorOnTop() {
     return instance()->ColorOnTop.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultColorOnTop() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setColorOnTop(const bool &v) {
     instance()->handle->SetBool("ColorOnTop",v);
     instance()->ColorOnTop = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeColorOnTop() {
     instance()->handle->RemoveBool("ColorOnTop");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAutoSortWBList() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Sort workbench entries by their names in the combo box.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getAutoSortWBList() {
     return instance()->AutoSortWBList.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultAutoSortWBList() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAutoSortWBList(const bool &v) {
     instance()->handle->SetBool("AutoSortWBList",v);
     instance()->AutoSortWBList = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAutoSortWBList() {
     instance()->handle->RemoveBool("AutoSortWBList");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docMaxCameraAnimatePeriod() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Maximum camera move animation duration in milliseconds.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getMaxCameraAnimatePeriod() {
     return instance()->MaxCameraAnimatePeriod.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultMaxCameraAnimatePeriod() {
     const static long def = 3000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setMaxCameraAnimatePeriod(const long &v) {
     instance()->handle->SetInt("MaxCameraAnimatePeriod",v);
     instance()->MaxCameraAnimatePeriod = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeMaxCameraAnimatePeriod() {
     instance()->handle->RemoveInt("MaxCameraAnimatePeriod");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docTaskNoWheelFocus() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Do not accept wheel focus on input fields in task panels.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getTaskNoWheelFocus() {
     return instance()->TaskNoWheelFocus.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultTaskNoWheelFocus() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setTaskNoWheelFocus(const bool &v) {
     instance()->handle->SetBool("TaskNoWheelFocus",v);
     instance()->TaskNoWheelFocus = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeTaskNoWheelFocus() {
     instance()->handle->RemoveBool("TaskNoWheelFocus");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docGestureLongPressRotationCenter() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Set rotation center on press in gesture navigation mode.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getGestureLongPressRotationCenter() {
     return instance()->GestureLongPressRotationCenter.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultGestureLongPressRotationCenter() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setGestureLongPressRotationCenter(const bool &v) {
     instance()->handle->SetBool("GestureLongPressRotationCenter",v);
     instance()->GestureLongPressRotationCenter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeGestureLongPressRotationCenter() {
     instance()->handle->RemoveBool("GestureLongPressRotationCenter");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docCheckWidgetPlacementOnRestore() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Check widget position and size on restore to make sure it is within the current screen.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getCheckWidgetPlacementOnRestore() {
     return instance()->CheckWidgetPlacementOnRestore.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultCheckWidgetPlacementOnRestore() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setCheckWidgetPlacementOnRestore(const bool &v) {
     instance()->handle->SetBool("CheckWidgetPlacementOnRestore",v);
     instance()->CheckWidgetPlacementOnRestore = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeCheckWidgetPlacementOnRestore() {
     instance()->handle->RemoveBool("CheckWidgetPlacementOnRestore");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docTextCursorWidth() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Text cursor width in pixel.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getTextCursorWidth() {
     return instance()->TextCursorWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultTextCursorWidth() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setTextCursorWidth(const long &v) {
     instance()->handle->SetInt("TextCursorWidth",v);
     instance()->TextCursorWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeTextCursorWidth() {
     instance()->handle->RemoveInt("TextCursorWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPreselectionToolTipCorner() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Preselection tool tip docking corner.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPreselectionToolTipCorner() {
     return instance()->PreselectionToolTipCorner.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPreselectionToolTipCorner() {
     const static long def = 3;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPreselectionToolTipCorner(const long &v) {
     instance()->handle->SetInt("PreselectionToolTipCorner",v);
     instance()->PreselectionToolTipCorner = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePreselectionToolTipCorner() {
     instance()->handle->RemoveInt("PreselectionToolTipCorner");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPreselectionToolTipOffsetX() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Preselection tool tip x offset relative to its docking corner.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPreselectionToolTipOffsetX() {
     return instance()->PreselectionToolTipOffsetX.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPreselectionToolTipOffsetX() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPreselectionToolTipOffsetX(const long &v) {
     instance()->handle->SetInt("PreselectionToolTipOffsetX",v);
     instance()->PreselectionToolTipOffsetX = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePreselectionToolTipOffsetX() {
     instance()->handle->RemoveInt("PreselectionToolTipOffsetX");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPreselectionToolTipOffsetY() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Preselection tool tip y offset relative to its docking corner.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPreselectionToolTipOffsetY() {
     return instance()->PreselectionToolTipOffsetY.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPreselectionToolTipOffsetY() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPreselectionToolTipOffsetY(const long &v) {
     instance()->handle->SetInt("PreselectionToolTipOffsetY",v);
     instance()->PreselectionToolTipOffsetY = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePreselectionToolTipOffsetY() {
     instance()->handle->RemoveInt("PreselectionToolTipOffsetY");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPreselectionToolTipFontSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Preselection tool tip font size. Set to 0 to use system default.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getPreselectionToolTipFontSize() {
     return instance()->PreselectionToolTipFontSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultPreselectionToolTipFontSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPreselectionToolTipFontSize(const long &v) {
     instance()->handle->SetInt("PreselectionToolTipFontSize",v);
     instance()->PreselectionToolTipFontSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePreselectionToolTipFontSize() {
     instance()->handle->RemoveInt("PreselectionToolTipFontSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSectionFill() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Fill cross section plane.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getSectionFill() {
     return instance()->SectionFill.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultSectionFill() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSectionFill(const bool &v) {
     instance()->handle->SetBool("SectionFill",v);
     instance()->SectionFill = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSectionFill() {
     instance()->handle->RemoveBool("SectionFill");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSectionFillInvert() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Invert cross section plane fill color.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getSectionFillInvert() {
     return instance()->SectionFillInvert.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultSectionFillInvert() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSectionFillInvert(const bool &v) {
     instance()->handle->SetBool("SectionFillInvert",v);
     instance()->SectionFillInvert = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSectionFillInvert() {
     instance()->handle->RemoveBool("SectionFillInvert");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSectionConcave() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Cross section in concave.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getSectionConcave() {
     return instance()->SectionConcave.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultSectionConcave() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSectionConcave(const bool &v) {
     instance()->handle->SetBool("SectionConcave",v);
     instance()->SectionConcave = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSectionConcave() {
     instance()->handle->RemoveBool("SectionConcave");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docNoSectionOnTop() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Ignore section clip planes when rendering on top.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getNoSectionOnTop() {
     return instance()->NoSectionOnTop.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultNoSectionOnTop() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setNoSectionOnTop(const bool &v) {
     instance()->handle->SetBool("NoSectionOnTop",v);
     instance()->NoSectionOnTop = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeNoSectionOnTop() {
     instance()->handle->RemoveBool("NoSectionOnTop");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSectionHatchTextureScale() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Section filling texture image scale.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getSectionHatchTextureScale() {
     return instance()->SectionHatchTextureScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultSectionHatchTextureScale() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSectionHatchTextureScale(const double &v) {
     instance()->handle->SetFloat("SectionHatchTextureScale",v);
     instance()->SectionHatchTextureScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSectionHatchTextureScale() {
     instance()->handle->RemoveFloat("SectionHatchTextureScale");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSectionHatchTexture() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Section filling texture image path.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getSectionHatchTexture() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->SectionHatchTexture;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultSectionHatchTexture() {
     const static std::string def = ":icons/section-hatch.png";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSectionHatchTexture(const std::string &v) {
     instance()->handle->SetASCII("SectionHatchTexture",v);
     auto inst = instance();
@@ -7470,144 +7470,144 @@ void ViewParams::setSectionHatchTexture(const std::string &v) {
     inst->SectionHatchTexture = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSectionHatchTexture() {
     instance()->handle->RemoveASCII("SectionHatchTexture");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSectionHatchTextureEnable() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Enable section fill texture.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getSectionHatchTextureEnable() {
     return instance()->SectionHatchTextureEnable.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultSectionHatchTextureEnable() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSectionHatchTextureEnable(const bool &v) {
     instance()->handle->SetBool("SectionHatchTextureEnable",v);
     instance()->SectionHatchTextureEnable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSectionHatchTextureEnable() {
     instance()->handle->RemoveBool("SectionHatchTextureEnable");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSectionFillGroup() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Render cross section filling of objects with similar materials together.\n"
 "Intersecting objects will act as boolean cut operation");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getSectionFillGroup() {
     return instance()->SectionFillGroup.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultSectionFillGroup() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSectionFillGroup(const bool &v) {
     instance()->handle->SetBool("SectionFillGroup",v);
     instance()->SectionFillGroup = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSectionFillGroup() {
     instance()->handle->RemoveBool("SectionFillGroup");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowClipPlane() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show clip plane");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowClipPlane() {
     return instance()->ShowClipPlane.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowClipPlane() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowClipPlane(const bool &v) {
     instance()->handle->SetBool("ShowClipPlane",v);
     instance()->ShowClipPlane = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowClipPlane() {
     instance()->handle->RemoveBool("ShowClipPlane");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docClipPlaneSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Clip plane visual size");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getClipPlaneSize() {
     return instance()->ClipPlaneSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultClipPlaneSize() {
     const static double def = 40.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setClipPlaneSize(const double &v) {
     instance()->handle->SetFloat("ClipPlaneSize",v);
     instance()->ClipPlaneSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeClipPlaneSize() {
     instance()->handle->RemoveFloat("ClipPlaneSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docClipPlaneColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Clip plane color");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getClipPlaneColor() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ClipPlaneColor;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultClipPlaneColor() {
     const static std::string def = "cyan";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setClipPlaneColor(const std::string &v) {
     instance()->handle->SetASCII("ClipPlaneColor",v);
     auto inst = instance();
@@ -7615,98 +7615,98 @@ void ViewParams::setClipPlaneColor(const std::string &v) {
     inst->ClipPlaneColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeClipPlaneColor() {
     instance()->handle->RemoveASCII("ClipPlaneColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docClipPlaneLineWidth() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Clip plane line width");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getClipPlaneLineWidth() {
     return instance()->ClipPlaneLineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultClipPlaneLineWidth() {
     const static double def = 2.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setClipPlaneLineWidth(const double &v) {
     instance()->handle->SetFloat("ClipPlaneLineWidth",v);
     instance()->ClipPlaneLineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeClipPlaneLineWidth() {
     instance()->handle->RemoveFloat("ClipPlaneLineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docTransformOnTop() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show an object on top of the scene while it is moved with the\n"
 "transform dragger. Currently has no effect.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getTransformOnTop() {
     return instance()->TransformOnTop.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultTransformOnTop() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setTransformOnTop(const bool &v) {
     instance()->handle->SetBool("TransformOnTop",v);
     instance()->TransformOnTop = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeTransformOnTop() {
     instance()->handle->RemoveBool("TransformOnTop");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionColorDifference() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Color difference threshold for auto making distinct\n"
 "selection highlight color");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getSelectionColorDifference() {
     return instance()->SelectionColorDifference.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultSelectionColorDifference() {
     const static double def = 25.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionColorDifference(const double &v) {
     instance()->handle->SetFloat("SelectionColorDifference",v);
     instance()->SelectionColorDifference = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionColorDifference() {
     instance()->handle->RemoveFloat("SelectionColorDifference");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCacheMergeCount() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Merge draw caches of multiple objects to reduce number of draw\n"
@@ -7714,141 +7714,141 @@ const char *ViewParams::docRenderCacheMergeCount() {
 "effective when using experimental render cache.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getRenderCacheMergeCount() {
     return instance()->RenderCacheMergeCount.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultRenderCacheMergeCount() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderCacheMergeCount(const long &v) {
     instance()->handle->SetInt("RenderCacheMergeCount",v);
     instance()->RenderCacheMergeCount = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderCacheMergeCount() {
     instance()->handle->RemoveInt("RenderCacheMergeCount");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCacheMergeCountMin() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Internal use to limit the render cache merge count");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getRenderCacheMergeCountMin() {
     return instance()->RenderCacheMergeCountMin.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultRenderCacheMergeCountMin() {
     const static long def = 10;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderCacheMergeCountMin(const long &v) {
     instance()->handle->SetInt("RenderCacheMergeCountMin",v);
     instance()->RenderCacheMergeCountMin = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderCacheMergeCountMin() {
     instance()->handle->RemoveInt("RenderCacheMergeCountMin");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCacheMergeCountMax() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Maximum draw crash merges on any hierarchy. Zero means no limit.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getRenderCacheMergeCountMax() {
     return instance()->RenderCacheMergeCountMax.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultRenderCacheMergeCountMax() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderCacheMergeCountMax(const long &v) {
     instance()->handle->SetInt("RenderCacheMergeCountMax",v);
     instance()->RenderCacheMergeCountMax = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderCacheMergeCountMax() {
     instance()->handle->RemoveInt("RenderCacheMergeCountMax");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCacheMergeDepthMax() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Maximum hierarchy depth that the cache merge can happen. Less than 0 means no limit.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getRenderCacheMergeDepthMax() {
     return instance()->RenderCacheMergeDepthMax.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultRenderCacheMergeDepthMax() {
     const static long def = -1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderCacheMergeDepthMax(const long &v) {
     instance()->handle->SetInt("RenderCacheMergeDepthMax",v);
     instance()->RenderCacheMergeDepthMax = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderCacheMergeDepthMax() {
     instance()->handle->RemoveInt("RenderCacheMergeDepthMax");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCacheMergeDepthMin() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Minimum hierarchy depth that the cache merge can happen.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getRenderCacheMergeDepthMin() {
     return instance()->RenderCacheMergeDepthMin.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultRenderCacheMergeDepthMin() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderCacheMergeDepthMin(const long &v) {
     instance()->handle->SetInt("RenderCacheMergeDepthMin",v);
     instance()->RenderCacheMergeDepthMin = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderCacheMergeDepthMin() {
     instance()->handle->RemoveInt("RenderCacheMergeDepthMin");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCacheKeepMax() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Largest render cache, in entries, an object keeps after its parent has\n"
@@ -7856,29 +7856,29 @@ const char *ViewParams::docRenderCacheKeepMax() {
 "0 keeps none.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getRenderCacheKeepMax() {
     return instance()->RenderCacheKeepMax.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultRenderCacheKeepMax() {
     const static long def = 32;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderCacheKeepMax(const long &v) {
     instance()->handle->SetInt("RenderCacheKeepMax",v);
     instance()->RenderCacheKeepMax = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderCacheKeepMax() {
     instance()->handle->RemoveInt("RenderCacheKeepMax");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCacheIncremental() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Update a container's render cache from its previous one instead of\n"
@@ -7887,29 +7887,29 @@ const char *ViewParams::docRenderCacheIncremental() {
 "(slow, for checking).");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getRenderCacheIncremental() {
     return instance()->RenderCacheIncremental.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultRenderCacheIncremental() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderCacheIncremental(const long &v) {
     instance()->handle->SetInt("RenderCacheIncremental",v);
     instance()->RenderCacheIncremental = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderCacheIncremental() {
     instance()->handle->RemoveInt("RenderCacheIncremental");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCacheMeshReuse() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Reuse the mesh a render cache was converted to for the render backend\n"
@@ -7917,29 +7917,29 @@ const char *ViewParams::docRenderCacheMeshReuse() {
 "logs any difference (slow, for checking).");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getRenderCacheMeshReuse() {
     return instance()->RenderCacheMeshReuse.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultRenderCacheMeshReuse() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderCacheMeshReuse(const long &v) {
     instance()->handle->SetInt("RenderCacheMeshReuse",v);
     instance()->RenderCacheMeshReuse = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderCacheMeshReuse() {
     instance()->handle->RemoveInt("RenderCacheMeshReuse");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docLiveImportRedrawInterval() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Minimum interval in milliseconds between 3D view redraws while a\n"
@@ -7948,29 +7948,29 @@ const char *ViewParams::docLiveImportRedrawInterval() {
 "to redraw on every change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getLiveImportRedrawInterval() {
     return instance()->LiveImportRedrawInterval.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultLiveImportRedrawInterval() {
     const static long def = 200;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setLiveImportRedrawInterval(const long &v) {
     instance()->handle->SetInt("LiveImportRedrawInterval",v);
     instance()->LiveImportRedrawInterval = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeLiveImportRedrawInterval() {
     instance()->handle->RemoveInt("LiveImportRedrawInterval");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docLiveImportRedrawBudget() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Percentage of time the 3D view may spend redrawing while a progressive\n"
@@ -7979,29 +7979,29 @@ const char *ViewParams::docLiveImportRedrawBudget() {
 "plain interval.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getLiveImportRedrawBudget() {
     return instance()->LiveImportRedrawBudget.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultLiveImportRedrawBudget() {
     const static long def = 10;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setLiveImportRedrawBudget(const long &v) {
     instance()->handle->SetInt("LiveImportRedrawBudget",v);
     instance()->LiveImportRedrawBudget = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeLiveImportRedrawBudget() {
     instance()->handle->RemoveInt("LiveImportRedrawBudget");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docLiveImportPumpInterval() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Minimum milliseconds between two chances for the window to process\n"
@@ -8009,29 +8009,29 @@ const char *ViewParams::docLiveImportPumpInterval() {
 "at every opportunity.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getLiveImportPumpInterval() {
     return instance()->LiveImportPumpInterval.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultLiveImportPumpInterval() {
     const static long def = 50;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setLiveImportPumpInterval(const long &v) {
     instance()->handle->SetInt("LiveImportPumpInterval",v);
     instance()->LiveImportPumpInterval = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeLiveImportPumpInterval() {
     instance()->handle->RemoveInt("LiveImportPumpInterval");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderHighlightPolygonOffsetFactor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Slope scaled depth offset that pulls selection and preselection\n"
@@ -8039,29 +8039,29 @@ const char *ViewParams::docRenderHighlightPolygonOffsetFactor() {
 "hide them. Preselection gets twice the offset.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getRenderHighlightPolygonOffsetFactor() {
     return instance()->RenderHighlightPolygonOffsetFactor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultRenderHighlightPolygonOffsetFactor() {
     const static double def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderHighlightPolygonOffsetFactor(const double &v) {
     instance()->handle->SetFloat("RenderHighlightPolygonOffsetFactor",v);
     instance()->RenderHighlightPolygonOffsetFactor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderHighlightPolygonOffsetFactor() {
     instance()->handle->RemoveFloat("RenderHighlightPolygonOffsetFactor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderHighlightPolygonOffsetUnits() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Constant depth offset, in depth buffer units, that pulls selection\n"
@@ -8069,116 +8069,116 @@ const char *ViewParams::docRenderHighlightPolygonOffsetUnits() {
 "under them do not hide them. Preselection gets twice the offset.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getRenderHighlightPolygonOffsetUnits() {
     return instance()->RenderHighlightPolygonOffsetUnits.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultRenderHighlightPolygonOffsetUnits() {
     const static double def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRenderHighlightPolygonOffsetUnits(const double &v) {
     instance()->handle->SetFloat("RenderHighlightPolygonOffsetUnits",v);
     instance()->RenderHighlightPolygonOffsetUnits = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRenderHighlightPolygonOffsetUnits() {
     instance()->handle->RemoveFloat("RenderHighlightPolygonOffsetUnits");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docForceSolidSingleSideLighting() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Force single side lighting on solid. This can help visualizing invalid\n"
 "solid shapes with flipped normals.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getForceSolidSingleSideLighting() {
     return instance()->ForceSolidSingleSideLighting.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultForceSolidSingleSideLighting() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setForceSolidSingleSideLighting(const bool &v) {
     instance()->handle->SetBool("ForceSolidSingleSideLighting",v);
     instance()->ForceSolidSingleSideLighting = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeForceSolidSingleSideLighting() {
     instance()->handle->RemoveBool("ForceSolidSingleSideLighting");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDefaultFontSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Point size of the application font. 0 uses the system default.\n"
 "Sizes from 1 to 7 are raised to 8.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getDefaultFontSize() {
     return instance()->DefaultFontSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultDefaultFontSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDefaultFontSize(const long &v) {
     instance()->handle->SetInt("DefaultFontSize",v);
     instance()->DefaultFontSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDefaultFontSize() {
     instance()->handle->RemoveInt("DefaultFontSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEnableTaskPanelKeyTranslate() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Let the Up and Down arrow keys move the keyboard focus through the\n"
 "task panel, the way Shift+Tab and Tab do.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getEnableTaskPanelKeyTranslate() {
     return instance()->EnableTaskPanelKeyTranslate.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultEnableTaskPanelKeyTranslate() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEnableTaskPanelKeyTranslate(const bool &v) {
     instance()->handle->SetBool("EnableTaskPanelKeyTranslate",v);
     instance()->EnableTaskPanelKeyTranslate = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEnableTaskPanelKeyTranslate() {
     instance()->handle->RemoveBool("EnableTaskPanelKeyTranslate");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEscapeEndsEdit() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Let a plain Escape end the edit in progress, the way it did before\n"
@@ -8187,29 +8187,29 @@ const char *ViewParams::docEscapeEndsEdit() {
 "not an edit still takes its Cancel on it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getEscapeEndsEdit() {
     return instance()->EscapeEndsEdit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultEscapeEndsEdit() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEscapeEndsEdit(const bool &v) {
     instance()->handle->SetBool("EscapeEndsEdit",v);
     instance()->EscapeEndsEdit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEscapeEndsEdit() {
     instance()->handle->RemoveBool("EscapeEndsEdit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEscapeEndsEditNoticeShown() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "How many times the notice that Escape no longer ends an edit has\n"
@@ -8217,29 +8217,29 @@ const char *ViewParams::docEscapeEndsEditNoticeShown() {
 "its 'Do not show again' sets it to 3.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getEscapeEndsEditNoticeShown() {
     return instance()->EscapeEndsEditNoticeShown.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultEscapeEndsEditNoticeShown() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEscapeEndsEditNoticeShown(const long &v) {
     instance()->handle->SetInt("EscapeEndsEditNoticeShown",v);
     instance()->EscapeEndsEditNoticeShown = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEscapeEndsEditNoticeShown() {
     instance()->handle->RemoveInt("EscapeEndsEditNoticeShown");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEnableMenuBarCheckBox() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show the entries of the toolbar and dock window menus of the menu\n"
@@ -8247,87 +8247,87 @@ const char *ViewParams::docEnableMenuBarCheckBox() {
 "shows them. Off by default on macOS.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getEnableMenuBarCheckBox() {
     return instance()->EnableMenuBarCheckBox.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultEnableMenuBarCheckBox() {
     const static bool def = FC_ENABLE_MENUBAR_CHECKBOX;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEnableMenuBarCheckBox(const bool &v) {
     instance()->handle->SetBool("EnableMenuBarCheckBox",v);
     instance()->EnableMenuBarCheckBox = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEnableMenuBarCheckBox() {
     instance()->handle->RemoveBool("EnableMenuBarCheckBox");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEnableBacklight() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Turn on the backlight of the 3D view, a second light that shines on\n"
 "the faces turned away from the viewer.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getEnableBacklight() {
     return instance()->EnableBacklight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultEnableBacklight() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEnableBacklight(const bool &v) {
     instance()->handle->SetBool("EnableBacklight",v);
     instance()->EnableBacklight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEnableBacklight() {
     instance()->handle->RemoveBool("EnableBacklight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docBacklightColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the backlight, the light that shines on the faces turned\n"
 "away from the viewer.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getBacklightColor() {
     return instance()->BacklightColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultBacklightColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setBacklightColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("BacklightColor",v);
     instance()->BacklightColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeBacklightColor() {
     instance()->handle->RemoveUnsigned("BacklightColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docBacklightIntensity() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Backlight intensity, as a percentage. An integer because that is the\n"
@@ -8337,113 +8337,113 @@ const char *ViewParams::docBacklightIntensity() {
 "separate slot that nothing ever wrote; see ViewParams::migrate().");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getBacklightIntensity() {
     return instance()->BacklightIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultBacklightIntensity() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setBacklightIntensity(const long &v) {
     instance()->handle->SetInt("BacklightIntensity",v);
     instance()->BacklightIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeBacklightIntensity() {
     instance()->handle->RemoveInt("BacklightIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docOverrideSelectability() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Override object selectability to enable selection");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getOverrideSelectability() {
     return instance()->OverrideSelectability.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultOverrideSelectability() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setOverrideSelectability(const bool &v) {
     instance()->handle->SetBool("OverrideSelectability",v);
     instance()->OverrideSelectability = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeOverrideSelectability() {
     instance()->handle->RemoveBool("OverrideSelectability");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSelectionStackSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Maximum selection history record size");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getSelectionStackSize() {
     return instance()->SelectionStackSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultSelectionStackSize() {
     const static unsigned long def = 30;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSelectionStackSize(const unsigned long &v) {
     instance()->handle->SetUnsigned("SelectionStackSize",v);
     instance()->SelectionStackSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSelectionStackSize() {
     instance()->handle->RemoveUnsigned("SelectionStackSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDefaultDrawStyle() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Default display style of a new document");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getDefaultDrawStyle() {
     return instance()->DefaultDrawStyle.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultDefaultDrawStyle() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDefaultDrawStyle(const long &v) {
     instance()->handle->SetInt("DefaultDrawStyle",v);
     instance()->DefaultDrawStyle = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDefaultDrawStyle() {
     instance()->handle->RemoveInt("DefaultDrawStyle");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docToolTipIconSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Specifies the size of static icon image in tooltip. GIF animation\n"
@@ -8451,145 +8451,145 @@ const char *ViewParams::docToolTipIconSize() {
 "the tooltip by setting this option to zero.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getToolTipIconSize() {
     return instance()->ToolTipIconSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultToolTipIconSize() {
     const static long def = 64;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setToolTipIconSize(const long &v) {
     instance()->handle->SetInt("ToolTipIconSize",v);
     instance()->ToolTipIconSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeToolTipIconSize() {
     instance()->handle->RemoveInt("ToolTipIconSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docToolTipDisable() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Turn off the tool tips of the application. Tips shown as an overlay\n"
 "in the 3D view, such as the preselection tip, still appear.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getToolTipDisable() {
     return instance()->ToolTipDisable.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultToolTipDisable() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setToolTipDisable(const bool &v) {
     instance()->handle->SetBool("ToolTipDisable",v);
     instance()->ToolTipDisable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeToolTipDisable() {
     instance()->handle->RemoveBool("ToolTipDisable");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAxisXColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the X axis of the transform dragger and of other axis\n"
 "markers in the 3D view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getAxisXColor() {
     return instance()->AxisXColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultAxisXColor() {
     const static unsigned long def = 0xCC333300;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAxisXColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("AxisXColor",v);
     instance()->AxisXColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAxisXColor() {
     instance()->handle->RemoveUnsigned("AxisXColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAxisYColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the Y axis of the transform dragger and of other axis\n"
 "markers in the 3D view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getAxisYColor() {
     return instance()->AxisYColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultAxisYColor() {
     const static unsigned long def = 0x33CC3300;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAxisYColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("AxisYColor",v);
     instance()->AxisYColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAxisYColor() {
     instance()->handle->RemoveUnsigned("AxisYColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAxisZColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the Z axis of the transform dragger and of other axis\n"
 "markers in the 3D view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getAxisZColor() {
     return instance()->AxisZColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultAxisZColor() {
     const static unsigned long def = 0x3333CC00;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAxisZColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("AxisZColor",v);
     instance()->AxisZColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAxisZColor() {
     instance()->handle->RemoveUnsigned("AxisZColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDatumScreenSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Draw origins, coordinate systems and datum elements at a constant size on\n"
@@ -8597,142 +8597,142 @@ const char *ViewParams::docDatumScreenSize() {
 "objects of its body or part.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getDatumScreenSize() {
     return instance()->DatumScreenSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultDatumScreenSize() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDatumScreenSize(const bool &v) {
     instance()->handle->SetBool("DatumScreenSize",v);
     instance()->DatumScreenSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDatumScreenSize() {
     instance()->handle->RemoveBool("DatumScreenSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDatumScale() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Size in percent of origins, coordinate systems and datum elements drawn\n"
 "at a constant size on screen.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getDatumScale() {
     return instance()->DatumScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultDatumScale() {
     const static double def = 200.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDatumScale(const double &v) {
     instance()->handle->SetFloat("DatumScale",v);
     instance()->DatumScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDatumScale() {
     instance()->handle->RemoveFloat("DatumScale");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDatumPlaneSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "On-screen size of a datum plane, before the datum scale.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getDatumPlaneSize() {
     return instance()->DatumPlaneSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultDatumPlaneSize() {
     const static double def = 62.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDatumPlaneSize(const double &v) {
     instance()->handle->SetFloat("DatumPlaneSize",v);
     instance()->DatumPlaneSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDatumPlaneSize() {
     instance()->handle->RemoveFloat("DatumPlaneSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDatumLineSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "On-screen length of a datum axis, before the datum scale.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getDatumLineSize() {
     return instance()->DatumLineSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultDatumLineSize() {
     const static double def = 70.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDatumLineSize(const double &v) {
     instance()->handle->SetFloat("DatumLineSize",v);
     instance()->DatumLineSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDatumLineSize() {
     instance()->handle->RemoveFloat("DatumLineSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDatumTemporaryScaleFactor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "How much datum planes grow while a reference is picked from them.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getDatumTemporaryScaleFactor() {
     return instance()->DatumTemporaryScaleFactor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultDatumTemporaryScaleFactor() {
     const static double def = 2.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDatumTemporaryScaleFactor(const double &v) {
     instance()->handle->SetFloat("DatumTemporaryScaleFactor",v);
     instance()->DatumTemporaryScaleFactor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDatumTemporaryScaleFactor() {
     instance()->handle->RemoveFloat("DatumTemporaryScaleFactor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDatumShowThrough() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Draw PartDesign datum points, lines, planes and coordinate systems\n"
@@ -8741,173 +8741,173 @@ const char *ViewParams::docDatumShowThrough() {
 "axes, planes and point of an origin always are.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getDatumShowThrough() {
     return instance()->DatumShowThrough.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultDatumShowThrough() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDatumShowThrough(const bool &v) {
     instance()->handle->SetBool("DatumShowThrough",v);
     instance()->DatumShowThrough = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDatumShowThrough() {
     instance()->handle->RemoveBool("DatumShowThrough");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEyeDistance() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Offset between the left and the right eye image of a stereo 3D\n"
 "view. 0.1 to 1000. Applies at once to all open 3D views.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getEyeDistance() {
     return instance()->EyeDistance.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultEyeDistance() {
     const static double def = 5.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEyeDistance(const double &v) {
     instance()->handle->SetFloat("EyeDistance",v);
     instance()->EyeDistance = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEyeDistance() {
     instance()->handle->RemoveFloat("EyeDistance");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docCornerCoordSystem() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show the small coordinate system in the corner of every 3D view.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getCornerCoordSystem() {
     return instance()->CornerCoordSystem.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultCornerCoordSystem() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setCornerCoordSystem(const bool &v) {
     instance()->handle->SetBool("CornerCoordSystem",v);
     instance()->CornerCoordSystem = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeCornerCoordSystem() {
     instance()->handle->RemoveBool("CornerCoordSystem");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docCornerCoordSystemSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Size of the coordinate system in the corner of the 3D views, 2 to\n"
 "100. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getCornerCoordSystemSize() {
     return instance()->CornerCoordSystemSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultCornerCoordSystemSize() {
     const static long def = 10;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setCornerCoordSystemSize(const long &v) {
     instance()->handle->SetInt("CornerCoordSystemSize",v);
     instance()->CornerCoordSystemSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeCornerCoordSystemSize() {
     instance()->handle->RemoveInt("CornerCoordSystemSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowAxisCross() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show the axis cross at the origin of the 3D views. Applies at once\n"
 "to the open views and to new ones.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowAxisCross() {
     return instance()->ShowAxisCross.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowAxisCross() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowAxisCross(const bool &v) {
     instance()->handle->SetBool("ShowAxisCross",v);
     instance()->ShowAxisCross = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowAxisCross() {
     instance()->handle->RemoveBool("ShowAxisCross");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowFPS() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show a frames per second counter in the 3D views. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowFPS() {
     return instance()->ShowFPS.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowFPS() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowFPS(const bool &v) {
     instance()->handle->SetBool("ShowFPS",v);
     instance()->ShowFPS = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowFPS() {
     instance()->handle->RemoveBool("ShowFPS");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUseVBO() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Let Coin draw with vertex buffer objects. Applies at once to the\n"
@@ -8915,58 +8915,58 @@ const char *ViewParams::docUseVBO() {
 "with it is set at startup only.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUseVBO() {
     return instance()->UseVBO.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUseVBO() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUseVBO(const bool &v) {
     instance()->handle->SetBool("UseVBO",v);
     instance()->UseVBO = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUseVBO() {
     instance()->handle->RemoveBool("UseVBO");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docOrthographic() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Use an orthographic camera in the 3D views; the opposite of\n"
 "Perspective.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getOrthographic() {
     return instance()->Orthographic.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultOrthographic() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setOrthographic(const bool &v) {
     instance()->handle->SetBool("Orthographic",v);
     instance()->Orthographic = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeOrthographic() {
     instance()->handle->RemoveBool("Orthographic");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docPerspective() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Use a perspective camera in the 3D views. Read when a view is\n"
@@ -8974,58 +8974,58 @@ const char *ViewParams::docPerspective() {
 "views too.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getPerspective() {
     return instance()->Perspective.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultPerspective() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setPerspective(const bool &v) {
     instance()->handle->SetBool("Perspective",v);
     instance()->Perspective = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removePerspective() {
     instance()->handle->RemoveBool("Perspective");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docApplyCameraTypeToAll() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "When the camera type setting changes, switch every open 3D view\n"
 "to it as well.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getApplyCameraTypeToAll() {
     return instance()->ApplyCameraTypeToAll.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultApplyCameraTypeToAll() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setApplyCameraTypeToAll(const bool &v) {
     instance()->handle->SetBool("ApplyCameraTypeToAll",v);
     instance()->ApplyCameraTypeToAll = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeApplyCameraTypeToAll() {
     instance()->handle->RemoveBool("ApplyCameraTypeToAll");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAntiAliasing() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Anti-aliasing of the 3D views: 0 none, 1 line smoothing, 2 MSAA\n"
@@ -9034,29 +9034,29 @@ const char *ViewParams::docAntiAliasing() {
 "by the open views at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getAntiAliasing() {
     return instance()->AntiAliasing.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultAntiAliasing() {
     const static long def = 3;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAntiAliasing(const long &v) {
     instance()->handle->SetInt("AntiAliasing",v);
     instance()->AntiAliasing = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAntiAliasing() {
     instance()->handle->RemoveInt("AntiAliasing");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docTransparentObjectRenderType() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "How Coin draws transparent objects: 0 in one pass, 1 with the back\n"
@@ -9064,29 +9064,29 @@ const char *ViewParams::docTransparentObjectRenderType() {
 "to the open 3D views except split views.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getTransparentObjectRenderType() {
     return instance()->TransparentObjectRenderType.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultTransparentObjectRenderType() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setTransparentObjectRenderType(const long &v) {
     instance()->handle->SetInt("TransparentObjectRenderType",v);
     instance()->TransparentObjectRenderType = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeTransparentObjectRenderType() {
     instance()->handle->RemoveInt("TransparentObjectRenderType");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docInternalTextureFormat() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Pixel format of the offscreen buffer a 3D view is drawn into:\n"
@@ -9095,20 +9095,20 @@ const char *ViewParams::docInternalTextureFormat() {
 "each time a buffer is created.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getInternalTextureFormat() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->InternalTextureFormat;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultInternalTextureFormat() {
     const static std::string def = "Default";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setInternalTextureFormat(const std::string &v) {
     instance()->handle->SetASCII("InternalTextureFormat",v);
     auto inst = instance();
@@ -9116,12 +9116,12 @@ void ViewParams::setInternalTextureFormat(const std::string &v) {
     inst->InternalTextureFormat = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeInternalTextureFormat() {
     instance()->handle->RemoveASCII("InternalTextureFormat");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docGradient() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Fill the background of the 3D views with a linear gradient from\n"
@@ -9129,29 +9129,29 @@ const char *ViewParams::docGradient() {
 "RadialGradient. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getGradient() {
     return instance()->Gradient.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultGradient() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setGradient(const bool &v) {
     instance()->handle->SetBool("Gradient",v);
     instance()->Gradient = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeGradient() {
     instance()->handle->RemoveBool("Gradient");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRadialGradient() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Fill the background of the 3D views with a radial gradient; used\n"
@@ -9159,29 +9159,29 @@ const char *ViewParams::docRadialGradient() {
 "used. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getRadialGradient() {
     return instance()->RadialGradient.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultRadialGradient() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRadialGradient(const bool &v) {
     instance()->handle->SetBool("RadialGradient",v);
     instance()->RadialGradient = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRadialGradient() {
     instance()->handle->RemoveBool("RadialGradient");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSimple() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "The 'Simple color' choice of the Colors page. The views use a\n"
@@ -9189,260 +9189,260 @@ const char *ViewParams::docSimple() {
 "off, whatever this says.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getSimple() {
     return instance()->Simple.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultSimple() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSimple(const bool &v) {
     instance()->handle->SetBool("Simple",v);
     instance()->Simple = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSimple() {
     instance()->handle->RemoveBool("Simple");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docBackgroundColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the 3D view background when no gradient is used.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getBackgroundColor() {
     return instance()->BackgroundColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultBackgroundColor() {
     const static unsigned long def = 0xEAE5DCFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setBackgroundColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("BackgroundColor",v);
     instance()->BackgroundColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeBackgroundColor() {
     instance()->handle->RemoveUnsigned("BackgroundColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docBackgroundColor2() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "First colour of the background gradient of the 3D views: the top\n"
 "of a linear one, the centre of a radial one. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getBackgroundColor2() {
     return instance()->BackgroundColor2.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultBackgroundColor2() {
     const static unsigned long def = 0x333365FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setBackgroundColor2(const unsigned long &v) {
     instance()->handle->SetUnsigned("BackgroundColor2",v);
     instance()->BackgroundColor2 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeBackgroundColor2() {
     instance()->handle->RemoveUnsigned("BackgroundColor2");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docBackgroundColor3() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Last colour of the background gradient of the 3D views: the\n"
 "bottom of a linear one, the rim of a radial one. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getBackgroundColor3() {
     return instance()->BackgroundColor3.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultBackgroundColor3() {
     const static unsigned long def = 0xABABC1FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setBackgroundColor3(const unsigned long &v) {
     instance()->handle->SetUnsigned("BackgroundColor3",v);
     instance()->BackgroundColor3 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeBackgroundColor3() {
     instance()->handle->RemoveUnsigned("BackgroundColor3");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docBackgroundColor4() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Middle colour of the background gradient of the 3D views; used\n"
 "only with UseBackgroundColorMid on. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getBackgroundColor4() {
     return instance()->BackgroundColor4.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultBackgroundColor4() {
     const static unsigned long def = 0x6F6F93FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setBackgroundColor4(const unsigned long &v) {
     instance()->handle->SetUnsigned("BackgroundColor4",v);
     instance()->BackgroundColor4 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeBackgroundColor4() {
     instance()->handle->RemoveUnsigned("BackgroundColor4");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUseBackgroundColorMid() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Give the background gradient of the 3D views a third, middle\n"
 "colour (BackgroundColor4). Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUseBackgroundColorMid() {
     return instance()->UseBackgroundColorMid.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUseBackgroundColorMid() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUseBackgroundColorMid(const bool &v) {
     instance()->handle->SetBool("UseBackgroundColorMid",v);
     instance()->UseBackgroundColorMid = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUseBackgroundColorMid() {
     instance()->handle->RemoveBool("UseBackgroundColorMid");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEnableHeadlight() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Light the 3D views with the headlight, which follows the camera.\n"
 "Applies at once to every view with no light setting of its own.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getEnableHeadlight() {
     return instance()->EnableHeadlight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultEnableHeadlight() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEnableHeadlight(const bool &v) {
     instance()->handle->SetBool("EnableHeadlight",v);
     instance()->EnableHeadlight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEnableHeadlight() {
     instance()->handle->RemoveBool("EnableHeadlight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHeadlightColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the headlight of the 3D views. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getHeadlightColor() {
     return instance()->HeadlightColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultHeadlightColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHeadlightColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("HeadlightColor",v);
     instance()->HeadlightColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHeadlightColor() {
     instance()->handle->RemoveUnsigned("HeadlightColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHeadlightIntensity() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Intensity of the headlight of the 3D views in percent, 0 to 100.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getHeadlightIntensity() {
     return instance()->HeadlightIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultHeadlightIntensity() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHeadlightIntensity(const long &v) {
     instance()->handle->SetInt("HeadlightIntensity",v);
     instance()->HeadlightIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHeadlightIntensity() {
     instance()->handle->RemoveInt("HeadlightIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHeadlightDirection() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Direction of the headlight relative to the camera, as (x,y,z).\n"
@@ -9451,20 +9451,20 @@ const char *ViewParams::docHeadlightDirection() {
 "default. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getHeadlightDirection() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->HeadlightDirection;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultHeadlightDirection() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHeadlightDirection(const std::string &v) {
     instance()->handle->SetASCII("HeadlightDirection",v);
     auto inst = instance();
@@ -9472,32 +9472,32 @@ void ViewParams::setHeadlightDirection(const std::string &v) {
     inst->HeadlightDirection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHeadlightDirection() {
     instance()->handle->RemoveASCII("HeadlightDirection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docBacklightDirection() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Direction of the backlight relative to the camera, as (x,y,z).\n"
 "Empty keeps the built-in direction. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getBacklightDirection() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->BacklightDirection;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultBacklightDirection() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setBacklightDirection(const std::string &v) {
     instance()->handle->SetASCII("BacklightDirection",v);
     auto inst = instance();
@@ -9505,118 +9505,118 @@ void ViewParams::setBacklightDirection(const std::string &v) {
     inst->BacklightDirection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeBacklightDirection() {
     instance()->handle->RemoveASCII("BacklightDirection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEnableFillLight() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Light the 3D views with an extra fill light from the side.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getEnableFillLight() {
     return instance()->EnableFillLight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultEnableFillLight() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setEnableFillLight(const bool &v) {
     instance()->handle->SetBool("EnableFillLight",v);
     instance()->EnableFillLight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEnableFillLight() {
     instance()->handle->RemoveBool("EnableFillLight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docFillLightColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the fill light of the 3D views. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getFillLightColor() {
     return instance()->FillLightColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultFillLightColor() {
     const static unsigned long def = 0xE6FAFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setFillLightColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("FillLightColor",v);
     instance()->FillLightColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeFillLightColor() {
     instance()->handle->RemoveUnsigned("FillLightColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docFillLightIntensity() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Intensity of the fill light of the 3D views in percent, 0 to 100.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getFillLightIntensity() {
     return instance()->FillLightIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultFillLightIntensity() {
     const static long def = 60;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setFillLightIntensity(const long &v) {
     instance()->handle->SetInt("FillLightIntensity",v);
     instance()->FillLightIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeFillLightIntensity() {
     instance()->handle->RemoveInt("FillLightIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docFillLightDirection() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Direction of the fill light relative to the camera, as (x,y,z).\n"
 "Empty keeps the built-in direction. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getFillLightDirection() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->FillLightDirection;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultFillLightDirection() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setFillLightDirection(const std::string &v) {
     instance()->handle->SetASCII("FillLightDirection",v);
     auto inst = instance();
@@ -9624,69 +9624,69 @@ void ViewParams::setFillLightDirection(const std::string &v) {
     inst->FillLightDirection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeFillLightDirection() {
     instance()->handle->RemoveASCII("FillLightDirection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAmbientLightColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the ambient light of the 3D views. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getAmbientLightColor() {
     return instance()->AmbientLightColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultAmbientLightColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAmbientLightColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("AmbientLightColor",v);
     instance()->AmbientLightColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAmbientLightColor() {
     instance()->handle->RemoveUnsigned("AmbientLightColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAmbientLightIntensity() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Intensity of the ambient light of the 3D views in percent, 0 to\n"
 "100. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getAmbientLightIntensity() {
     return instance()->AmbientLightIntensity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultAmbientLightIntensity() {
     const static long def = 20;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAmbientLightIntensity(const long &v) {
     instance()->handle->SetInt("AmbientLightIntensity",v);
     instance()->AmbientLightIntensity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAmbientLightIntensity() {
     instance()->handle->RemoveInt("AmbientLightIntensity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docNavigationStyle() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Mouse navigation style of the 3D views, as a class name such as\n"
@@ -9694,20 +9694,20 @@ const char *ViewParams::docNavigationStyle() {
 "TechDraw pages follow it as well.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getNavigationStyle() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->NavigationStyle;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultNavigationStyle() {
     const static std::string def = "Gui::CADNavigationStyle";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setNavigationStyle(const std::string &v) {
     instance()->handle->SetASCII("NavigationStyle",v);
     auto inst = instance();
@@ -9715,12 +9715,12 @@ void ViewParams::setNavigationStyle(const std::string &v) {
     inst->NavigationStyle = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeNavigationStyle() {
     instance()->handle->RemoveASCII("NavigationStyle");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSameStyleForAllViews() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "A navigation style picked from a 3D view's context menu becomes\n"
@@ -9728,58 +9728,58 @@ const char *ViewParams::docSameStyleForAllViews() {
 "it changes that view only.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getSameStyleForAllViews() {
     return instance()->SameStyleForAllViews.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultSameStyleForAllViews() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSameStyleForAllViews(const bool &v) {
     instance()->handle->SetBool("SameStyleForAllViews",v);
     instance()->SameStyleForAllViews = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSameStyleForAllViews() {
     instance()->handle->RemoveBool("SameStyleForAllViews");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docOrbitStyle() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "How dragging rotates the 3D view: 0 turntable, 1 trackball, 2 free\n"
 "turntable. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getOrbitStyle() {
     return instance()->OrbitStyle.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultOrbitStyle() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setOrbitStyle(const long &v) {
     instance()->handle->SetInt("OrbitStyle",v);
     instance()->OrbitStyle = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeOrbitStyle() {
     instance()->handle->RemoveInt("OrbitStyle");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRotationMode() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Centre of rotation in the 3D views: 0 the window centre, 1 the\n"
@@ -9787,87 +9787,87 @@ const char *ViewParams::docRotationMode() {
 "once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getRotationMode() {
     return instance()->RotationMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultRotationMode() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRotationMode(const long &v) {
     instance()->handle->SetInt("RotationMode",v);
     instance()->RotationMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRotationMode() {
     instance()->handle->RemoveInt("RotationMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSensitivity() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "A value above 1 multiplies the angle of a mouse rotation of the 3D\n"
 "view. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getSensitivity() {
     return instance()->Sensitivity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultSensitivity() {
     const static double def = 2.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSensitivity(const double &v) {
     instance()->handle->SetFloat("Sensitivity",v);
     instance()->Sensitivity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSensitivity() {
     instance()->handle->RemoveFloat("Sensitivity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docResetCursorPosition() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Move the mouse cursor to the rotation centre when a rotation of\n"
 "the 3D view starts. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getResetCursorPosition() {
     return instance()->ResetCursorPosition.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultResetCursorPosition() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setResetCursorPosition(const bool &v) {
     instance()->handle->SetBool("ResetCursorPosition",v);
     instance()->ResetCursorPosition = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeResetCursorPosition() {
     instance()->handle->RemoveBool("ResetCursorPosition");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docInvertZoom() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Invert the direction of zooming with the mouse wheel. The 3D\n"
@@ -9875,290 +9875,290 @@ const char *ViewParams::docInvertZoom() {
 "reads it when it is opened.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getInvertZoom() {
     return instance()->InvertZoom.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultInvertZoom() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setInvertZoom(const bool &v) {
     instance()->handle->SetBool("InvertZoom",v);
     instance()->InvertZoom = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeInvertZoom() {
     instance()->handle->RemoveBool("InvertZoom");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docZoomAtCursor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Zoom towards the point under the mouse cursor instead of the\n"
 "centre of the view. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getZoomAtCursor() {
     return instance()->ZoomAtCursor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultZoomAtCursor() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setZoomAtCursor(const bool &v) {
     instance()->handle->SetBool("ZoomAtCursor",v);
     instance()->ZoomAtCursor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeZoomAtCursor() {
     instance()->handle->RemoveBool("ZoomAtCursor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docZoomStep() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Zoom factor of one step of the mouse wheel, 0.01 to 1. Applies at\n"
 "once to the 3D views and TechDraw pages.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getZoomStep() {
     return instance()->ZoomStep.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultZoomStep() {
     const static double def = 0.2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setZoomStep(const double &v) {
     instance()->handle->SetFloat("ZoomStep",v);
     instance()->ZoomStep = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeZoomStep() {
     instance()->handle->RemoveFloat("ZoomStep");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUseNavigationAnimations() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Animate camera moves such as switching to a standard view.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUseNavigationAnimations() {
     return instance()->UseNavigationAnimations.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUseNavigationAnimations() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUseNavigationAnimations(const bool &v) {
     instance()->handle->SetBool("UseNavigationAnimations",v);
     instance()->UseNavigationAnimations = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUseNavigationAnimations() {
     instance()->handle->RemoveBool("UseNavigationAnimations");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUseSpinningAnimations() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Let the model keep spinning when the mouse button is released\n"
 "during a rotation. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getUseSpinningAnimations() {
     return instance()->UseSpinningAnimations.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultUseSpinningAnimations() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setUseSpinningAnimations(const bool &v) {
     instance()->handle->SetBool("UseSpinningAnimations",v);
     instance()->UseSpinningAnimations = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeUseSpinningAnimations() {
     instance()->handle->RemoveBool("UseSpinningAnimations");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAnimationDuration() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Duration of an animated camera move in milliseconds, 100 to\n"
 "10000. Read each time an animation starts.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getAnimationDuration() {
     return instance()->AnimationDuration.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultAnimationDuration() {
     const static long def = 250;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAnimationDuration(const long &v) {
     instance()->handle->SetInt("AnimationDuration",v);
     instance()->AnimationDuration = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAnimationDuration() {
     instance()->handle->RemoveInt("AnimationDuration");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docstopAnimatingIfDeactivated() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Milliseconds after which a spinning 3D view stops once it is\n"
 "hidden or minimized. A negative value never stops it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getstopAnimatingIfDeactivated() {
     return instance()->stopAnimatingIfDeactivated.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultstopAnimatingIfDeactivated() {
     const static long def = 3000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setstopAnimatingIfDeactivated(const long &v) {
     instance()->handle->SetInt("stopAnimatingIfDeactivated",v);
     instance()->stopAnimatingIfDeactivated = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removestopAnimatingIfDeactivated() {
     instance()->handle->RemoveInt("stopAnimatingIfDeactivated");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowRotationCenter() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show a marker at the centre of rotation while a 3D view is\n"
 "rotated. Read at each rotation.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowRotationCenter() {
     return instance()->ShowRotationCenter.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowRotationCenter() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowRotationCenter(const bool &v) {
     instance()->handle->SetBool("ShowRotationCenter",v);
     instance()->ShowRotationCenter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowRotationCenter() {
     instance()->handle->RemoveBool("ShowRotationCenter");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRotationCenterSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Size of the rotation centre marker, 1 to 100. Read when the marker\n"
 "is next created.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getRotationCenterSize() {
     return instance()->RotationCenterSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultRotationCenterSize() {
     const static double def = 5.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRotationCenterSize(const double &v) {
     instance()->handle->SetFloat("RotationCenterSize",v);
     instance()->RotationCenterSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRotationCenterSize() {
     instance()->handle->RemoveFloat("RotationCenterSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRotationCenterColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour and opacity of the rotation centre marker: red and mostly\n"
 "see-through unless set. Read when the marker is next created.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getRotationCenterColor() {
     return instance()->RotationCenterColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultRotationCenterColor() {
     const static unsigned long def = 0xFF000033;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setRotationCenterColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("RotationCenterColor",v);
     instance()->RotationCenterColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeRotationCenterColor() {
     instance()->handle->RemoveUnsigned("RotationCenterColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docNewDocumentCameraOrientation() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Camera orientation of a new document: Isometric, Dimetric,\n"
@@ -10167,20 +10167,20 @@ const char *ViewParams::docNewDocumentCameraOrientation() {
 "each use.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getNewDocumentCameraOrientation() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->NewDocumentCameraOrientation;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultNewDocumentCameraOrientation() {
     const static std::string def = "Trimetric";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setNewDocumentCameraOrientation(const std::string &v) {
     instance()->handle->SetASCII("NewDocumentCameraOrientation",v);
     auto inst = instance();
@@ -10188,145 +10188,145 @@ void ViewParams::setNewDocumentCameraOrientation(const std::string &v) {
     inst->NewDocumentCameraOrientation = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeNewDocumentCameraOrientation() {
     instance()->handle->RemoveASCII("NewDocumentCameraOrientation");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAutoFitToView() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Fit the 3D view to the model after a file is opened or imported.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getAutoFitToView() {
     return instance()->AutoFitToView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultAutoFitToView() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setAutoFitToView(const bool &v) {
     instance()->handle->SetBool("AutoFitToView",v);
     instance()->AutoFitToView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeAutoFitToView() {
     instance()->handle->RemoveBool("AutoFitToView");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docShowNaviCube() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Show the navigation cube in the 3D views. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getShowNaviCube() {
     return instance()->ShowNaviCube.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultShowNaviCube() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setShowNaviCube(const bool &v) {
     instance()->handle->SetBool("ShowNaviCube",v);
     instance()->ShowNaviCube = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeShowNaviCube() {
     instance()->handle->RemoveBool("ShowNaviCube");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDisableTouchTilt() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Gesture navigation: ignore the rotation part of a two-finger\n"
 "gesture on a touchscreen. Read at the start of each gesture.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getDisableTouchTilt() {
     return instance()->DisableTouchTilt.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultDisableTouchTilt() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDisableTouchTilt(const bool &v) {
     instance()->handle->SetBool("DisableTouchTilt",v);
     instance()->DisableTouchTilt = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDisableTouchTilt() {
     instance()->handle->RemoveBool("DisableTouchTilt");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docNavigationDebug() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Gesture navigation: write its state changes to the log. Read when\n"
 "the Gesture style is created.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getNavigationDebug() {
     return instance()->NavigationDebug.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultNavigationDebug() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setNavigationDebug(const bool &v) {
     instance()->handle->SetBool("NavigationDebug",v);
     instance()->NavigationDebug = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeNavigationDebug() {
     instance()->handle->RemoveBool("NavigationDebug");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docGestureRollFwdCommand() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Gesture navigation: command run by the forward roll gesture.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getGestureRollFwdCommand() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->GestureRollFwdCommand;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultGestureRollFwdCommand() {
     const static std::string def = "Std_SelForward";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setGestureRollFwdCommand(const std::string &v) {
     instance()->handle->SetASCII("GestureRollFwdCommand",v);
     auto inst = instance();
@@ -10334,31 +10334,31 @@ void ViewParams::setGestureRollFwdCommand(const std::string &v) {
     inst->GestureRollFwdCommand = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeGestureRollFwdCommand() {
     instance()->handle->RemoveASCII("GestureRollFwdCommand");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docGestureRollBackCommand() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Gesture navigation: command run by the backward roll gesture.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getGestureRollBackCommand() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->GestureRollBackCommand;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultGestureRollBackCommand() {
     const static std::string def = "Std_SelBack";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setGestureRollBackCommand(const std::string &v) {
     instance()->handle->SetASCII("GestureRollBackCommand",v);
     auto inst = instance();
@@ -10366,214 +10366,214 @@ void ViewParams::setGestureRollBackCommand(const std::string &v) {
     inst->GestureRollBackCommand = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeGestureRollBackCommand() {
     instance()->handle->RemoveASCII("GestureRollBackCommand");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSaveWBbyTab() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Remember the active workbench separately for each view tab and\n"
 "switch back to it when the tab is activated.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getSaveWBbyTab() {
     return instance()->SaveWBbyTab.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultSaveWBbyTab() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSaveWBbyTab(const bool &v) {
     instance()->handle->SetBool("SaveWBbyTab",v);
     instance()->SaveWBbyTab = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSaveWBbyTab() {
     instance()->handle->RemoveBool("SaveWBbyTab");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docCbLabelColor() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Colour of the value labels of a colour bar in the 3D view. Read\n"
 "when the labels are next rebuilt.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long ViewParams::getCbLabelColor() {
     return instance()->CbLabelColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & ViewParams::defaultCbLabelColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setCbLabelColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("CbLabelColor",v);
     instance()->CbLabelColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeCbLabelColor() {
     instance()->handle->RemoveUnsigned("CbLabelColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docCbLabelTextSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Text size of the value labels of a colour bar in the 3D view, 4 to\n"
 "36. Read when the labels are next rebuilt.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getCbLabelTextSize() {
     return instance()->CbLabelTextSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultCbLabelTextSize() {
     const static long def = 13;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setCbLabelTextSize(const long &v) {
     instance()->handle->SetInt("CbLabelTextSize",v);
     instance()->CbLabelTextSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeCbLabelTextSize() {
     instance()->handle->RemoveInt("CbLabelTextSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docBoundingBoxFontSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Font size of the dimension labels on an object's bounding box, 2\n"
 "to 64. Read when a bounding box is first shown for an object.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getBoundingBoxFontSize() {
     return instance()->BoundingBoxFontSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultBoundingBoxFontSize() {
     const static double def = 10.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setBoundingBoxFontSize(const double &v) {
     instance()->handle->SetFloat("BoundingBoxFontSize",v);
     instance()->BoundingBoxFontSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeBoundingBoxFontSize() {
     instance()->handle->RemoveFloat("BoundingBoxFontSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDatumPointSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Radius of the sphere drawn for a datum point.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getDatumPointSize() {
     return instance()->DatumPointSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultDatumPointSize() {
     const static double def = 2.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDatumPointSize(const double &v) {
     instance()->handle->SetFloat("DatumPointSize",v);
     instance()->DatumPointSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDatumPointSize() {
     instance()->handle->RemoveFloat("DatumPointSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docLocalCoordinateSystemSize() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Scale factor of datum objects -- origin axes, planes, points --\n"
 "when they are drawn at a fixed size on screen.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getLocalCoordinateSystemSize() {
     return instance()->LocalCoordinateSystemSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultLocalCoordinateSystemSize() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setLocalCoordinateSystemSize(const double &v) {
     instance()->handle->SetFloat("LocalCoordinateSystemSize",v);
     instance()->LocalCoordinateSystemSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeLocalCoordinateSystemSize() {
     instance()->handle->RemoveFloat("LocalCoordinateSystemSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDefaultShapeShininess() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Shininess of the appearance given to new objects, in percent.\n"
 "Read each time a default appearance is made.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ViewParams::getDefaultShapeShininess() {
     return instance()->DefaultShapeShininess.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ViewParams::defaultDefaultShapeShininess() {
     const static long def = 37;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDefaultShapeShininess(const long &v) {
     instance()->handle->SetInt("DefaultShapeShininess",v);
     instance()->DefaultShapeShininess = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDefaultShapeShininess() {
     instance()->handle->RemoveInt("DefaultShapeShininess");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDimensionsVisible() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "The measurements made with the measure tools are shown in the 3D\n"
@@ -10581,58 +10581,58 @@ const char *ViewParams::docDimensionsVisible() {
 "at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getDimensionsVisible() {
     return instance()->DimensionsVisible.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultDimensionsVisible() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDimensionsVisible(const bool &v) {
     instance()->handle->SetBool("DimensionsVisible",v);
     instance()->DimensionsVisible = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDimensionsVisible() {
     instance()->handle->RemoveBool("DimensionsVisible");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDimensions3dVisible() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "The direct, 3D, lines of the measurements are shown. Stored by\n"
 "the command that toggles them; the views follow at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getDimensions3dVisible() {
     return instance()->Dimensions3dVisible.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultDimensions3dVisible() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDimensions3dVisible(const bool &v) {
     instance()->handle->SetBool("Dimensions3dVisible",v);
     instance()->Dimensions3dVisible = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDimensions3dVisible() {
     instance()->handle->RemoveBool("Dimensions3dVisible");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docDimensionsDeltaVisible() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "The lines of the measurements along the three axes are shown.\n"
@@ -10640,29 +10640,29 @@ const char *ViewParams::docDimensionsDeltaVisible() {
 "once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ViewParams::getDimensionsDeltaVisible() {
     return instance()->DimensionsDeltaVisible.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ViewParams::defaultDimensionsDeltaVisible() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setDimensionsDeltaVisible(const bool &v) {
     instance()->handle->SetBool("DimensionsDeltaVisible",v);
     instance()->DimensionsDeltaVisible = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeDimensionsDeltaVisible() {
     instance()->handle->RemoveBool("DimensionsDeltaVisible");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docSavePicture() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "How the Save picture dialog last made its picture:\n"
@@ -10671,20 +10671,20 @@ const char *ViewParams::docSavePicture() {
 "the dialog's options, and used for every picture saved.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ViewParams::getSavePicture() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->SavePicture;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ViewParams::defaultSavePicture() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setSavePicture(const std::string &v) {
     instance()->handle->SetASCII("SavePicture",v);
     auto inst = instance();
@@ -10692,12 +10692,12 @@ void ViewParams::setSavePicture(const std::string &v) {
     inst->SavePicture = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeSavePicture() {
     instance()->handle->RemoveASCII("SavePicture");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHeadlightRotationX() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "First component of the rotation the dragger of the Light\n"
@@ -10705,116 +10705,116 @@ const char *ViewParams::docHeadlightRotationX() {
 "direction, which the page stores with it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getHeadlightRotationX() {
     return instance()->HeadlightRotationX.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultHeadlightRotationX() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHeadlightRotationX(const double &v) {
     instance()->handle->SetFloat("HeadlightRotationX",v);
     instance()->HeadlightRotationX = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHeadlightRotationX() {
     instance()->handle->RemoveFloat("HeadlightRotationX");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHeadlightRotationY() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Second component of the rotation of the dragger of the Light\n"
 "sources page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getHeadlightRotationY() {
     return instance()->HeadlightRotationY.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultHeadlightRotationY() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHeadlightRotationY(const double &v) {
     instance()->handle->SetFloat("HeadlightRotationY",v);
     instance()->HeadlightRotationY = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHeadlightRotationY() {
     instance()->handle->RemoveFloat("HeadlightRotationY");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHeadlightRotationZ() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Third component of the rotation of the dragger of the Light\n"
 "sources page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getHeadlightRotationZ() {
     return instance()->HeadlightRotationZ.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultHeadlightRotationZ() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHeadlightRotationZ(const double &v) {
     instance()->handle->SetFloat("HeadlightRotationZ",v);
     instance()->HeadlightRotationZ = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHeadlightRotationZ() {
     instance()->handle->RemoveFloat("HeadlightRotationZ");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docHeadlightRotationW() {
     return QT_TRANSLATE_NOOP("ViewParams",
 "Fourth component of the rotation of the dragger of the Light\n"
 "sources page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double ViewParams::getHeadlightRotationW() {
     return instance()->HeadlightRotationW.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & ViewParams::defaultHeadlightRotationW() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::setHeadlightRotationW(const double &v) {
     instance()->handle->SetFloat("HeadlightRotationW",v);
     instance()->HeadlightRotationW = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHeadlightRotationW() {
     instance()->handle->RemoveFloat("HeadlightRotationW");
 }
 
-// Auto generated code (Gui/ViewParams.py:1130)
+// Auto generated code (Gui/ViewParams.py:define)
 const std::vector<QString> ViewParams::AnimationCurveTypes = {
     QStringLiteral("Linear"),
     QStringLiteral("InQuad"),
@@ -10859,7 +10859,7 @@ const std::vector<QString> ViewParams::AnimationCurveTypes = {
     QStringLiteral("OutInBounce"),
 };
 
-// Auto generated code (Gui/ViewParams.py:1138)
+// Auto generated code (Gui/ViewParams.py:define)
 static const char *DrawStyleNames[] = {
     QT_TRANSLATE_NOOP("DrawStyle", "As Is"),
     QT_TRANSLATE_NOOP("DrawStyle", "Points"),
@@ -10872,7 +10872,7 @@ static const char *DrawStyleNames[] = {
     nullptr,
 };
 
-// Auto generated code (Gui/ViewParams.py:1148)
+// Auto generated code (Gui/ViewParams.py:define)
 static const char *DrawStyleDocs[] = {
     QT_TRANSLATE_NOOP("DrawStyle", "Display style, normal display mode"),
     QT_TRANSLATE_NOOP("DrawStyle", "Display style, show points only"),
@@ -10885,13 +10885,13 @@ static const char *DrawStyleDocs[] = {
 };
 
 namespace Gui {
-// Auto generated code (Gui/ViewParams.py:1158)
+// Auto generated code (Gui/ViewParams.py:define)
 const char **drawStyleNames()
 {
     return DrawStyleNames;
 }
 
-// Auto generated code (Gui/ViewParams.py:1165)
+// Auto generated code (Gui/ViewParams.py:define)
 const char *drawStyleNameFromIndex(int i)
 {
     if (i < 0 || i>= 8)
@@ -10899,7 +10899,7 @@ const char *drawStyleNameFromIndex(int i)
     return DrawStyleNames[i];
 }
 
-// Auto generated code (Gui/ViewParams.py:1174)
+// Auto generated code (Gui/ViewParams.py:define)
 int drawStyleIndexFromName(const char *name)
 {
     if (!name)
@@ -10911,7 +10911,7 @@ int drawStyleIndexFromName(const char *name)
     return -1;
 }
 
-// Auto generated code (Gui/ViewParams.py:1187)
+// Auto generated code (Gui/ViewParams.py:define)
 const char *drawStyleDocumentation(int i)
 {
     if (i < 0 || i>= 8)

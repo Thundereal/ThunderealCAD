@@ -28,11 +28,11 @@ import MiscParams
 MiscParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain the settings of several small parameter groups
 
@@ -68,7 +68,7 @@ class GuiExport MiscParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecentMacros
     ///
@@ -80,7 +80,7 @@ public:
     static const char *docRecentMacros();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShortcutCount
     ///
@@ -93,7 +93,7 @@ public:
     static const char *docShortcutCount();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShortcutModifiers
     ///
@@ -106,7 +106,7 @@ public:
     static const char *docShortcutModifiers();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CoarseLinearSnapMultiplier
     ///
@@ -119,7 +119,7 @@ public:
     static const char *docCoarseLinearSnapMultiplier();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CoarseRotationSnapMultiplier
     ///
@@ -132,7 +132,7 @@ public:
     static const char *docCoarseRotationSnapMultiplier();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CacheLimit
     ///
@@ -145,7 +145,7 @@ public:
     static const char *docCacheLimit();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CachePeriod
     ///
@@ -158,7 +158,7 @@ public:
     static const char *docCachePeriod();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShortcutTimeout
     ///
@@ -171,7 +171,7 @@ public:
     static const char *docShortcutTimeout();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowTabBar
     ///
@@ -184,7 +184,7 @@ public:
     static const char *docShowTabBar();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TabBarShowText
     ///
@@ -196,7 +196,7 @@ public:
     static const char *docTabBarShowText();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TabBarMaxLength
     ///
@@ -209,7 +209,7 @@ public:
     static const char *docTabBarMaxLength();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DisableDpiScaling
     ///
@@ -222,7 +222,7 @@ public:
     static const char *docDisableDpiScaling();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseSoftwareOpenGL
     ///
@@ -235,7 +235,7 @@ public:
     static const char *docUseSoftwareOpenGL();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Unflatten
     ///
@@ -248,7 +248,7 @@ public:
     static const char *docUnflatten();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GeoFeatureSubgraphs
     ///
@@ -262,7 +262,7 @@ public:
     static const char *docGeoFeatureSubgraphs();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableGizmos
     ///
@@ -276,7 +276,7 @@ public:
     static const char *docEnableGizmos();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DelayedGizmoUpdate
     ///
@@ -290,7 +290,7 @@ public:
     static const char *docDelayedGizmoUpdate();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableCoarseSnap
     ///
@@ -302,7 +302,7 @@ public:
     static const char *docEnableCoarseSnap();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FineSnapModifier
     ///
@@ -316,7 +316,7 @@ public:
     static const char *docFineSnapModifier();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultCoarseDragBehavior
     ///
@@ -329,7 +329,7 @@ public:
     static const char *docDefaultCoarseDragBehavior();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PropertyViewAutoTransactionView
     ///
@@ -343,7 +343,7 @@ public:
     static const char *docPropertyViewAutoTransactionView();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PropertyViewAutoTransactionData
     ///
@@ -356,7 +356,7 @@ public:
     static const char *docPropertyViewAutoTransactionData();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PropertyViewAutoExpandView
     ///
@@ -371,7 +371,7 @@ public:
     static const char *docPropertyViewAutoExpandView();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PropertyViewAutoExpandData
     ///
@@ -386,7 +386,7 @@ public:
     static const char *docPropertyViewAutoExpandData();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PropertyViewHideHeader
     ///
@@ -399,7 +399,7 @@ public:
     static const char *docPropertyViewHideHeader();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PropertyViewViewSectionSize
     ///
@@ -412,7 +412,7 @@ public:
     static const char *docPropertyViewViewSectionSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PropertyViewDataSectionSize
     ///
@@ -425,7 +425,7 @@ public:
     static const char *docPropertyViewDataSectionSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PropertyViewLastTabIndex
     ///
@@ -438,7 +438,7 @@ public:
     static const char *docPropertyViewLastTabIndex();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NewPropertyType
     ///
@@ -451,7 +451,7 @@ public:
     static const char *docNewPropertyType();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NewPropertyGroup
     ///
@@ -464,7 +464,7 @@ public:
     static const char *docNewPropertyGroup();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NewPropertyAppend
     ///
@@ -478,7 +478,7 @@ public:
     static const char *docNewPropertyAppend();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PanelMirror
     ///
@@ -492,7 +492,7 @@ public:
     static const char *docPanelMirror();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PanelPollMs
     ///
@@ -507,7 +507,7 @@ public:
     static const char *docPanelPollMs();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoShowSelectionView
     ///
@@ -521,7 +521,7 @@ public:
     static const char *docAutoShowSelectionView();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SingleClickFeatureSelect
     ///
@@ -535,7 +535,7 @@ public:
     static const char *docSingleClickFeatureSelect();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DAGViewSelectionMode
     ///
@@ -549,7 +549,7 @@ public:
     static const char *docDAGViewSelectionMode();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DAGViewFontPointSize
     ///
@@ -562,7 +562,7 @@ public:
     static const char *docDAGViewFontPointSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DAGViewDirection
     ///
@@ -576,7 +576,7 @@ public:
     static const char *docDAGViewDirection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CustomViewQ0
     ///
@@ -590,7 +590,7 @@ public:
     static const char *docCustomViewQ0();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CustomViewQ1
     ///
@@ -603,7 +603,7 @@ public:
     static const char *docCustomViewQ1();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CustomViewQ2
     ///
@@ -616,7 +616,7 @@ public:
     static const char *docCustomViewQ2();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CustomViewQ3
     ///
@@ -629,7 +629,7 @@ public:
     static const char *docCustomViewQ3();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecentFiles
     ///
@@ -643,7 +643,7 @@ public:
     static const char *docRecentFiles();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DonatePage
     ///
@@ -656,7 +656,7 @@ public:
     static const char *docDonatePage();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Graphviz
     ///
@@ -671,7 +671,7 @@ public:
     static const char *docGraphviz();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IconThemeName
     ///
@@ -684,7 +684,7 @@ public:
     static const char *docIconThemeName();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IconThemeSearchPath
     ///
@@ -697,7 +697,7 @@ public:
     static const char *docIconThemeSearchPath();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IconThemeSearchPaths
     ///
@@ -712,7 +712,7 @@ public:
     static const char *docIconThemeSearchPaths();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TreeViewEnabled
     ///
@@ -727,7 +727,7 @@ public:
     static const char *docTreeViewEnabled();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PropertyViewEnabled
     ///
@@ -741,7 +741,7 @@ public:
     static const char *docPropertyViewEnabled();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ComboViewEnabled
     ///
@@ -754,7 +754,7 @@ public:
     static const char *docComboViewEnabled();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TaskWatcherEnabled
     ///
@@ -768,7 +768,7 @@ public:
     static const char *docTaskWatcherEnabled();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DAGViewEnabled
     ///
@@ -782,7 +782,7 @@ public:
     static const char *docDAGViewEnabled();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ComboViewTreeViewSize
     ///
@@ -795,7 +795,7 @@ public:
     static const char *docComboViewTreeViewSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ComboViewPropertyViewSize
     ///
@@ -808,7 +808,7 @@ public:
     static const char *docComboViewPropertyViewSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PlacementRotationMethod
     ///
@@ -821,7 +821,7 @@ public:
     static const char *docPlacementRotationMethod();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SharePort
     ///
@@ -833,7 +833,7 @@ public:
     static const char *docSharePort();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShareDoor
     ///
@@ -847,7 +847,7 @@ public:
     static const char *docShareDoor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShareExternalHost
     ///
@@ -860,7 +860,7 @@ public:
     static const char *docShareExternalHost();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShareViewerPage
     ///
@@ -873,7 +873,7 @@ public:
     static const char *docShareViewerPage();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShareTrustProxy
     ///
@@ -887,7 +887,7 @@ public:
     static const char *docShareTrustProxy();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShareDoorsSeeded
     ///
@@ -900,7 +900,7 @@ public:
     static const char *docShareDoorsSeeded();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShareGrantsMigrated
     ///
@@ -914,7 +914,7 @@ public:
     static const char *docShareGrantsMigrated();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DraggerLastTranslationIncrement
     ///
@@ -927,7 +927,7 @@ public:
     static const char *docDraggerLastTranslationIncrement();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DraggerLastRotationIncrement
     ///
@@ -940,7 +940,7 @@ public:
     static const char *docDraggerLastRotationIncrement();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ActivateOverlay
     ///
@@ -954,7 +954,7 @@ public:
     static const char *docActivateOverlay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockCursorMargin
     ///
@@ -968,7 +968,7 @@ public:
     static const char *docDockCursorMargin();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockStdTreeView
     ///
@@ -982,7 +982,7 @@ public:
     static const char *docDockStdTreeView();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockStdPropertyView
     ///
@@ -996,7 +996,7 @@ public:
     static const char *docDockStdPropertyView();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftWidgets
     ///
@@ -1009,7 +1009,7 @@ public:
     static const char *docOverlayLeftWidgets();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftWidth
     ///
@@ -1022,7 +1022,7 @@ public:
     static const char *docOverlayLeftWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftHeight
     ///
@@ -1035,7 +1035,7 @@ public:
     static const char *docOverlayLeftHeight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftOffset1
     ///
@@ -1048,7 +1048,7 @@ public:
     static const char *docOverlayLeftOffset1();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftOffset3
     ///
@@ -1061,7 +1061,7 @@ public:
     static const char *docOverlayLeftOffset3();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftOffset2
     ///
@@ -1073,7 +1073,7 @@ public:
     static const char *docOverlayLeftOffset2();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftSizes
     ///
@@ -1086,7 +1086,7 @@ public:
     static const char *docOverlayLeftSizes();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftAutoHide
     ///
@@ -1100,7 +1100,7 @@ public:
     static const char *docOverlayLeftAutoHide();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftEditHide
     ///
@@ -1112,7 +1112,7 @@ public:
     static const char *docOverlayLeftEditHide();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftEditShow
     ///
@@ -1125,7 +1125,7 @@ public:
     static const char *docOverlayLeftEditShow();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftTaskShow
     ///
@@ -1138,7 +1138,7 @@ public:
     static const char *docOverlayLeftTaskShow();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftClosed
     ///
@@ -1151,7 +1151,7 @@ public:
     static const char *docOverlayLeftClosed();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayLeftTransparent
     ///
@@ -1163,7 +1163,7 @@ public:
     static const char *docOverlayLeftTransparent();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightWidgets
     ///
@@ -1176,7 +1176,7 @@ public:
     static const char *docOverlayRightWidgets();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightWidth
     ///
@@ -1189,7 +1189,7 @@ public:
     static const char *docOverlayRightWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightHeight
     ///
@@ -1202,7 +1202,7 @@ public:
     static const char *docOverlayRightHeight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightOffset1
     ///
@@ -1215,7 +1215,7 @@ public:
     static const char *docOverlayRightOffset1();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightOffset3
     ///
@@ -1228,7 +1228,7 @@ public:
     static const char *docOverlayRightOffset3();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightOffset2
     ///
@@ -1240,7 +1240,7 @@ public:
     static const char *docOverlayRightOffset2();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightSizes
     ///
@@ -1253,7 +1253,7 @@ public:
     static const char *docOverlayRightSizes();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightAutoHide
     ///
@@ -1267,7 +1267,7 @@ public:
     static const char *docOverlayRightAutoHide();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightEditHide
     ///
@@ -1279,7 +1279,7 @@ public:
     static const char *docOverlayRightEditHide();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightEditShow
     ///
@@ -1292,7 +1292,7 @@ public:
     static const char *docOverlayRightEditShow();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightTaskShow
     ///
@@ -1305,7 +1305,7 @@ public:
     static const char *docOverlayRightTaskShow();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightClosed
     ///
@@ -1318,7 +1318,7 @@ public:
     static const char *docOverlayRightClosed();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayRightTransparent
     ///
@@ -1330,7 +1330,7 @@ public:
     static const char *docOverlayRightTransparent();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopWidgets
     ///
@@ -1343,7 +1343,7 @@ public:
     static const char *docOverlayTopWidgets();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopWidth
     ///
@@ -1356,7 +1356,7 @@ public:
     static const char *docOverlayTopWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopHeight
     ///
@@ -1369,7 +1369,7 @@ public:
     static const char *docOverlayTopHeight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopOffset1
     ///
@@ -1382,7 +1382,7 @@ public:
     static const char *docOverlayTopOffset1();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopOffset3
     ///
@@ -1395,7 +1395,7 @@ public:
     static const char *docOverlayTopOffset3();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopOffset2
     ///
@@ -1407,7 +1407,7 @@ public:
     static const char *docOverlayTopOffset2();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopSizes
     ///
@@ -1420,7 +1420,7 @@ public:
     static const char *docOverlayTopSizes();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopAutoHide
     ///
@@ -1434,7 +1434,7 @@ public:
     static const char *docOverlayTopAutoHide();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopEditHide
     ///
@@ -1446,7 +1446,7 @@ public:
     static const char *docOverlayTopEditHide();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopEditShow
     ///
@@ -1459,7 +1459,7 @@ public:
     static const char *docOverlayTopEditShow();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopTaskShow
     ///
@@ -1472,7 +1472,7 @@ public:
     static const char *docOverlayTopTaskShow();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopClosed
     ///
@@ -1485,7 +1485,7 @@ public:
     static const char *docOverlayTopClosed();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayTopTransparent
     ///
@@ -1497,7 +1497,7 @@ public:
     static const char *docOverlayTopTransparent();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomWidgets
     ///
@@ -1510,7 +1510,7 @@ public:
     static const char *docOverlayBottomWidgets();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomWidth
     ///
@@ -1523,7 +1523,7 @@ public:
     static const char *docOverlayBottomWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomHeight
     ///
@@ -1536,7 +1536,7 @@ public:
     static const char *docOverlayBottomHeight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomOffset1
     ///
@@ -1549,7 +1549,7 @@ public:
     static const char *docOverlayBottomOffset1();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomOffset3
     ///
@@ -1562,7 +1562,7 @@ public:
     static const char *docOverlayBottomOffset3();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomOffset2
     ///
@@ -1574,7 +1574,7 @@ public:
     static const char *docOverlayBottomOffset2();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomSizes
     ///
@@ -1587,7 +1587,7 @@ public:
     static const char *docOverlayBottomSizes();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomAutoHide
     ///
@@ -1601,7 +1601,7 @@ public:
     static const char *docOverlayBottomAutoHide();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomEditHide
     ///
@@ -1613,7 +1613,7 @@ public:
     static const char *docOverlayBottomEditHide();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomEditShow
     ///
@@ -1626,7 +1626,7 @@ public:
     static const char *docOverlayBottomEditShow();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomTaskShow
     ///
@@ -1639,7 +1639,7 @@ public:
     static const char *docOverlayBottomTaskShow();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomClosed
     ///
@@ -1652,7 +1652,7 @@ public:
     static const char *docOverlayBottomClosed();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OverlayBottomTransparent
     ///
@@ -1664,7 +1664,7 @@ public:
     static const char *docOverlayBottomTransparent();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class MiscParams
 } // namespace Gui
 //[[[end]]]

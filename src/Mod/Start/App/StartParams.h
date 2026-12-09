@@ -30,11 +30,11 @@ import StartParams
 StartParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Start {
 /** Convenient class to obtain the settings of the Start page
 
@@ -70,7 +70,7 @@ class StartExport StartParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowOnStartup
     ///
@@ -83,7 +83,7 @@ public:
     static const char *docShowOnStartup();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoloadModule
     ///
@@ -97,7 +97,7 @@ public:
     static const char *docAutoloadModule();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter closeStart
     ///
@@ -110,7 +110,7 @@ public:
     static const char *doccloseStart();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileThumbnailIconsSize
     ///
@@ -123,7 +123,7 @@ public:
     static const char *docFileThumbnailIconsSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileCardSpacing
     ///
@@ -138,7 +138,7 @@ public:
     static const char *docFileCardSpacing();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NewFileIconSize
     ///
@@ -151,7 +151,7 @@ public:
     static const char *docNewFileIconSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileCardLabelWith
     ///
@@ -164,7 +164,7 @@ public:
     static const char *docFileCardLabelWith();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileCardDescriptionLines
     ///
@@ -178,7 +178,7 @@ public:
     static const char *docFileCardDescriptionLines();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileCardUseStyleSheet
     ///
@@ -193,7 +193,7 @@ public:
     static const char *docFileCardUseStyleSheet();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileCardBackgroundColor
     ///
@@ -207,7 +207,7 @@ public:
     static const char *docFileCardBackgroundColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileCardBorderColor
     ///
@@ -221,7 +221,7 @@ public:
     static const char *docFileCardBorderColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileCardSelectionColor
     ///
@@ -235,7 +235,7 @@ public:
     static const char *docFileCardSelectionColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileThumbnailBackgroundColor
     ///
@@ -249,7 +249,7 @@ public:
     static const char *docFileThumbnailBackgroundColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileThumbnailBorderColor
     ///
@@ -263,7 +263,7 @@ public:
     static const char *docFileThumbnailBorderColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileThumbnailSelectionColor
     ///
@@ -277,7 +277,7 @@ public:
     static const char *docFileThumbnailSelectionColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FirstStart2024
     ///
@@ -291,7 +291,7 @@ public:
     static const char *docFirstStart2024();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class StartParams
 } // namespace Start
 //[[[end]]]

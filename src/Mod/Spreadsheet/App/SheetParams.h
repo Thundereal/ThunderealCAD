@@ -30,11 +30,11 @@ import SheetParams
 SheetParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Spreadsheet {
 /** Convenient class to obtain spreadsheet related parameters
 
@@ -70,7 +70,7 @@ class SpreadsheetExport SheetParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter showAliasName
     ///
@@ -83,7 +83,7 @@ public:
     static const char *docshowAliasName();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DisplayAliasFormatString
     ///
@@ -96,7 +96,7 @@ public:
     static const char *docDisplayAliasFormatString();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AliasedCellBackgroundColor
     ///
@@ -109,7 +109,7 @@ public:
     static const char *docAliasedCellBackgroundColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AliasedCellForegroundColor
     ///
@@ -122,7 +122,7 @@ public:
     static const char *docAliasedCellForegroundColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LockedAliasedCellColor
     ///
@@ -135,7 +135,7 @@ public:
     static const char *docLockedAliasedCellColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TextColor
     ///
@@ -148,7 +148,7 @@ public:
     static const char *docTextColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PositiveNumberColor
     ///
@@ -162,7 +162,7 @@ public:
     static const char *docPositiveNumberColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NegativeNumberColor
     ///
@@ -175,7 +175,7 @@ public:
     static const char *docNegativeNumberColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter VerticalConfTable
     ///
@@ -189,7 +189,7 @@ public:
     static const char *docVerticalConfTable();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DoubleBindConfTable
     ///
@@ -203,7 +203,7 @@ public:
     static const char *docDoubleBindConfTable();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ImportExportDelimiter
     ///
@@ -218,7 +218,7 @@ public:
     static const char *docImportExportDelimiter();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ImportExportQuoteCharacter
     ///
@@ -232,7 +232,7 @@ public:
     static const char *docImportExportQuoteCharacter();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ImportExportEscapeCharacter
     ///
@@ -246,7 +246,7 @@ public:
     static const char *docImportExportEscapeCharacter();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class SheetParams
 } // namespace Spreadsheet
 //[[[end]]]

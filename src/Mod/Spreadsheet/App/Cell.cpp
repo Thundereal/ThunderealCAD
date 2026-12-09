@@ -1389,11 +1389,13 @@ App::Color Cell::decodeColor(const std::string& color, const App::Color& default
 }
 
 /*[[[cog
+import os, sys
+sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(cog.inFile)), '.')))
 import SheetParams
 SheetParams.define_edit_modes()
 ]]]*/
 
-// Auto generated code (Mod/Spreadsheet/App/SheetParams.py:134)
+// Auto generated code (Mod/Spreadsheet/App/SheetParams.py:define_edit_modes)
 const char *Cell::editModeName(EditMode mode)
 {
     switch(mode) {
@@ -1420,7 +1422,7 @@ const char *Cell::editModeName(EditMode mode)
     }
 }
 
-// Auto generated code (Mod/Spreadsheet/App/SheetParams.py:151)
+// Auto generated code (Mod/Spreadsheet/App/SheetParams.py:define_edit_modes)
 const char *Cell::editModeLabel(EditMode mode)
 {
     switch(mode) {
@@ -1447,7 +1449,7 @@ const char *Cell::editModeLabel(EditMode mode)
     }
 }
 
-// Auto generated code (Mod/Spreadsheet/App/SheetParams.py:168)
+// Auto generated code (Mod/Spreadsheet/App/SheetParams.py:define_edit_modes)
 const char *Cell::editModeToolTips(EditMode mode)
 {
     switch(mode) {
@@ -1515,7 +1517,7 @@ const char *Cell::editModeToolTips(EditMode mode)
     }
 }
 
-// Auto generated code (Mod/Spreadsheet/App/SheetParams.py:186)
+// Auto generated code (Mod/Spreadsheet/App/SheetParams.py:define_edit_modes)
 bool Cell::setEditMode(const char *name, bool silent)
 {
     EditMode mode;

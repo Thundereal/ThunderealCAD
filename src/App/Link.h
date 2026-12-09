@@ -101,7 +101,7 @@ public:
     Link.declare_link_base_extension()
     ]]]*/
 
-    // Auto generated code (App/Link.py:216)
+    // Auto generated code (App/Link.py:declare_link_base_extension)
     /// Indices for predefined properties
     enum PropIndex {
         PropLinkPlacement = 0,
@@ -135,7 +135,7 @@ public:
         PropMax
     };
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property LinkPlacement
     Base::Placement getLinkPlacementValue() const {
@@ -151,7 +151,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property Placement
     Base::Placement getPlacementValue() const {
@@ -167,7 +167,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property LinkedObject
     App::DocumentObject* getLinkedObjectValue() const {
@@ -183,7 +183,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property LinkTransform
     bool getLinkTransformValue() const {
@@ -199,7 +199,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property LinkClaimChild
     bool getLinkClaimChildValue() const {
@@ -215,7 +215,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property LinkCopyOnChange
     long getLinkCopyOnChangeValue() const {
@@ -231,7 +231,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property LinkCopyOnChangeSource
     App::DocumentObject* getLinkCopyOnChangeSourceValue() const {
@@ -247,7 +247,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property LinkCopyOnChangeGroup
     App::DocumentObject* getLinkCopyOnChangeGroupValue() const {
@@ -263,7 +263,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property LinkCopyOnChangeTouched
     bool getLinkCopyOnChangeTouchedValue() const {
@@ -279,7 +279,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property SyncGroupVisibility
     bool getSyncGroupVisibilityValue() const {
@@ -295,7 +295,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property Scale
     double getScaleValue() const {
@@ -311,7 +311,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property ScaleVector
     Base::Vector3d getScaleVectorValue() const {
@@ -327,7 +327,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property Matrix
     Base::Matrix4D getMatrixValue() const {
@@ -343,7 +343,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property PlacementList
     std::vector<Base::Placement> getPlacementListValue() const {
@@ -359,7 +359,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property AutoPlacement
     bool getAutoPlacementValue() const {
@@ -375,7 +375,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property ScaleList
     std::vector<Base::Vector3d> getScaleListValue() const {
@@ -391,7 +391,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property MatrixList
     std::vector<Base::Matrix4D> getMatrixListValue() const {
@@ -407,7 +407,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property VisibilityList
     boost::dynamic_bitset<> getVisibilityListValue() const {
@@ -423,7 +423,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property ElementCount
     int getElementCountValue() const {
@@ -439,7 +439,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property ElementList
     std::vector<App::DocumentObject*> getElementListValue() const {
@@ -455,7 +455,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property ShowElement
     bool getShowElementValue() const {
@@ -471,7 +471,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property AutoLinkLabel
     bool getAutoLinkLabelValue() const {
@@ -487,7 +487,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property LinkMode
     long getLinkModeValue() const {
@@ -503,7 +503,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property LinkExecute
     const char* getLinkExecuteValue() const {
@@ -519,7 +519,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property ColoredElements
     App::DocumentObject* getColoredElementsValue() const {
@@ -535,7 +535,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:101)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property ElementAppearance
     const App::PropertyElementAppearance *getElementAppearanceProperty() const {
@@ -546,7 +546,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:72)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property OverrideMaterial
     bool getOverrideMaterialValue() const {
@@ -562,7 +562,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:101)
+    // Auto generated code (App/Link.py:declare_accessor)
     //@{
     /// Accessor for property ShapeAppearance
     const App::PropertyAppearanceList *getShapeAppearanceProperty() const {
@@ -573,7 +573,7 @@ public:
     }
     //@}
 
-    // Auto generated code (App/Link.py:230)
+    // Auto generated code (App/Link.py:declare_link_base_extension)
     static const std::vector<PropInfo> &getPropertyInfo();
     //[[[end]]]
 
@@ -813,7 +813,7 @@ public:
     Link.declare_link_extension()
     ]]]*/
 
-    // Auto generated code (App/Link.py:266)
+    // Auto generated code (App/Link.py:declare_link_extension)
     App::PropertyFloat Scale;
     App::PropertyVector ScaleVector;
     App::PropertyMatrix Matrix;
@@ -824,7 +824,7 @@ public:
     App::PropertyBool AutoPlacement;
     App::PropertyLinkList ElementList;
 
-    // Auto generated code (App/Link.py:273)
+    // Auto generated code (App/Link.py:declare_link_extension)
     void registerProperties();
     void onExtendedDocumentRestored() override;
     //[[[end]]]
@@ -849,7 +849,7 @@ public:
     Link.declare_link()
     ]]]*/
 
-    // Auto generated code (App/Link.py:309)
+    // Auto generated code (App/Link.py:_declare_link)
     App::PropertyXLink LinkedObject;
     App::PropertyBool LinkClaimChild;
     App::PropertyBool LinkTransform;
@@ -869,7 +869,7 @@ public:
     App::PropertyBool LinkCopyOnChangeTouched;
     App::PropertyBool AutoLinkLabel;
 
-    // Auto generated code (App/Link.py:316)
+    // Auto generated code (App/Link.py:_declare_link)
     void registerProperties();
     void onDocumentRestored() override;
     //[[[end]]]
@@ -909,7 +909,7 @@ public:
     Link.declare_link_element()
     ]]]*/
 
-    // Auto generated code (App/Link.py:309)
+    // Auto generated code (App/Link.py:_declare_link)
     App::PropertyFloat Scale;
     App::PropertyVector ScaleVector;
     App::PropertyMatrix Matrix;
@@ -926,7 +926,7 @@ public:
     App::PropertyBool OverrideMaterial;
     App::PropertyAppearanceList ShapeAppearance;
 
-    // Auto generated code (App/Link.py:316)
+    // Auto generated code (App/Link.py:_declare_link)
     void registerProperties();
     void onDocumentRestored() override;
     //[[[end]]]
@@ -964,7 +964,7 @@ public:
     Link.declare_link_group()
     ]]]*/
 
-    // Auto generated code (App/Link.py:309)
+    // Auto generated code (App/Link.py:_declare_link)
     App::PropertyLinkList ElementList;
     App::PropertyPlacement Placement;
     App::PropertyBoolList VisibilityList;
@@ -974,7 +974,7 @@ public:
     App::PropertyBool OverrideMaterial;
     App::PropertyAppearanceList ShapeAppearance;
 
-    // Auto generated code (App/Link.py:316)
+    // Auto generated code (App/Link.py:_declare_link)
     void registerProperties();
     void onDocumentRestored() override;
     //[[[end]]]

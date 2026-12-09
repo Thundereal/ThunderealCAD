@@ -458,7 +458,7 @@ public:
     PartParams.declare_properties()
     ]]]*/
 
-    // Auto generated code (Tools/params_utils.py:1526)
+    // Auto generated code (Tools/params_utils.py:declare_properties)
     App::PropertyLinkList *getShapeContentsProperty(bool force=false);
     App::PropertyBool *getShapeContentSuppressedProperty(bool force=false);
     App::PropertyLinkHidden *getShapeContentReplacementProperty(bool force=false);

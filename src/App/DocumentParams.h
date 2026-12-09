@@ -28,11 +28,11 @@ import DocumentParams
 DocumentParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 #include <fastsignals/signal.h>
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace App {
 /** Convenient class to obtain App::Document related parameters
 
@@ -71,7 +71,7 @@ public:
     static fastsignals::signal<void (const char*)> &signalParamChanged();
     static void signalAll();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter prefAuthor
     ///
@@ -85,7 +85,7 @@ public:
     static const char *docprefAuthor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter prefSetAuthorOnSave
     ///
@@ -98,7 +98,7 @@ public:
     static const char *docprefSetAuthorOnSave();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter prefCompany
     ///
@@ -110,7 +110,7 @@ public:
     static const char *docprefCompany();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter prefLicenseType
     ///
@@ -125,7 +125,7 @@ public:
     static const char *docprefLicenseType();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter prefLicenseUrl
     ///
@@ -138,7 +138,7 @@ public:
     static const char *docprefLicenseUrl();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CompressionLevel
     ///
@@ -152,7 +152,7 @@ public:
     static const char *docCompressionLevel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CheckExtension
     ///
@@ -166,7 +166,7 @@ public:
     static const char *docCheckExtension();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ForceXML
     ///
@@ -180,7 +180,7 @@ public:
     static const char *docForceXML();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BlobCompression
     ///
@@ -196,7 +196,7 @@ public:
     static const char *docBlobCompression();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FolderSaveSync
     ///
@@ -211,7 +211,7 @@ public:
     static const char *docFolderSaveSync();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SplitXML
     ///
@@ -225,7 +225,7 @@ public:
     static const char *docSplitXML();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreferBinary
     ///
@@ -239,7 +239,7 @@ public:
     static const char *docPreferBinary();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter InlineListSize
     ///
@@ -253,7 +253,7 @@ public:
     static const char *docInlineListSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ArchiveRandomAccess
     ///
@@ -270,7 +270,7 @@ public:
     static const char *docArchiveRandomAccess();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ArchiveBlobStore
     ///
@@ -285,7 +285,7 @@ public:
     static const char *docArchiveBlobStore();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BlobSegmentSize
     ///
@@ -300,7 +300,7 @@ public:
     static const char *docBlobSegmentSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BlobAppendSize
     ///
@@ -316,7 +316,7 @@ public:
     static const char *docBlobAppendSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DeferShapeLoad
     ///
@@ -331,7 +331,7 @@ public:
     static const char *docDeferShapeLoad();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SaveMaterialCards
     ///
@@ -346,7 +346,7 @@ public:
     static const char *docSaveMaterialCards();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DedupShapePCurves
     ///
@@ -360,7 +360,7 @@ public:
     static const char *docDedupShapePCurves();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StableShapeBytes
     ///
@@ -376,7 +376,7 @@ public:
     static const char *docStableShapeBytes();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DedupCongruentShapes
     ///
@@ -390,7 +390,7 @@ public:
     static const char *docDedupCongruentShapes();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DedupCrossFileGeometry
     ///
@@ -405,7 +405,7 @@ public:
     static const char *docDedupCrossFileGeometry();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoRemoveFile
     ///
@@ -419,7 +419,7 @@ public:
     static const char *docAutoRemoveFile();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoNameDynamicProperty
     ///
@@ -433,7 +433,7 @@ public:
     static const char *docAutoNameDynamicProperty();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BackupPolicy
     ///
@@ -447,7 +447,7 @@ public:
     static const char *docBackupPolicy();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CreateBackupFiles
     ///
@@ -461,7 +461,7 @@ public:
     static const char *docCreateBackupFiles();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseFCBakExtension
     ///
@@ -476,7 +476,7 @@ public:
     static const char *docUseFCBakExtension();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SaveBackupDateFormat
     ///
@@ -489,7 +489,7 @@ public:
     static const char *docSaveBackupDateFormat();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CountBackupFiles
     ///
@@ -502,7 +502,7 @@ public:
     static const char *docCountBackupFiles();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OptimizeRecompute
     ///
@@ -516,7 +516,7 @@ public:
     static const char *docOptimizeRecompute();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CanAbortRecompute
     ///
@@ -529,7 +529,7 @@ public:
     static const char *docCanAbortRecompute();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseHasher
     ///
@@ -543,7 +543,7 @@ public:
     static const char *docUseHasher();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ViewObjectTransaction
     ///
@@ -557,7 +557,7 @@ public:
     static const char *docViewObjectTransaction();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WarnRecomputeOnRestore
     ///
@@ -571,7 +571,7 @@ public:
     static const char *docWarnRecomputeOnRestore();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NoPartialLoading
     ///
@@ -586,7 +586,7 @@ public:
     static const char *docNoPartialLoading();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SaveThumbnail
     ///
@@ -599,7 +599,7 @@ public:
     static const char *docSaveThumbnail();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ThumbnailNoBackground
     ///
@@ -612,7 +612,7 @@ public:
     static const char *docThumbnailNoBackground();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AddThumbnailLogo
     ///
@@ -625,7 +625,7 @@ public:
     static const char *docAddThumbnailLogo();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ThumbnailSampleSize
     ///
@@ -638,7 +638,7 @@ public:
     static const char *docThumbnailSampleSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ThumbnailSize
     ///
@@ -651,7 +651,7 @@ public:
     static const char *docThumbnailSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DuplicateLabels
     ///
@@ -664,7 +664,7 @@ public:
     static const char *docDuplicateLabels();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UndoGroupByInput
     ///
@@ -680,7 +680,7 @@ public:
     static const char *docUndoGroupByInput();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionOnRecompute
     ///
@@ -693,7 +693,7 @@ public:
     static const char *docTransactionOnRecompute();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UndoImplicitLogOff
     ///
@@ -708,7 +708,7 @@ public:
     static const char *docUndoImplicitLogOff();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecomputeOnUndo
     ///
@@ -723,7 +723,7 @@ public:
     static const char *docRecomputeOnUndo();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLog
     ///
@@ -739,7 +739,7 @@ public:
     static const char *docTransactionLog();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogIdentity
     ///
@@ -752,7 +752,7 @@ public:
     static const char *docTransactionLogIdentity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogDerived
     ///
@@ -766,7 +766,7 @@ public:
     static const char *docTransactionLogDerived();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogSnapshotTransactions
     ///
@@ -782,7 +782,7 @@ public:
     static const char *docTransactionLogSnapshotTransactions();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogKeepVersions
     ///
@@ -797,7 +797,7 @@ public:
     static const char *docTransactionLogKeepVersions();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogCacheSize
     ///
@@ -813,7 +813,7 @@ public:
     static const char *docTransactionLogCacheSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogCacheValues
     ///
@@ -825,7 +825,7 @@ public:
     static const char *docTransactionLogCacheValues();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogPullOnSave
     ///
@@ -840,7 +840,7 @@ public:
     static const char *docTransactionLogPullOnSave();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileOpenerExpiryDays
     ///
@@ -856,7 +856,7 @@ public:
     static const char *docFileOpenerExpiryDays();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogCoalesceSeconds
     ///
@@ -872,7 +872,7 @@ public:
     static const char *docTransactionLogCoalesceSeconds();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogKeepNamed
     ///
@@ -889,7 +889,7 @@ public:
     static const char *docTransactionLogKeepNamed();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogCompactSize
     ///
@@ -905,7 +905,7 @@ public:
     static const char *docTransactionLogCompactSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ClosePinnedVersion
     ///
@@ -920,7 +920,7 @@ public:
     static const char *docClosePinnedVersion();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogDeltaHops
     ///
@@ -935,7 +935,7 @@ public:
     static const char *docTransactionLogDeltaHops();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogDeltaRatio
     ///
@@ -949,7 +949,7 @@ public:
     static const char *docTransactionLogDeltaRatio();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TransactionLogVerify
     ///
@@ -964,7 +964,7 @@ public:
     static const char *docTransactionLogVerify();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MergeConflictSide
     ///
@@ -981,7 +981,7 @@ public:
     static const char *docMergeConflictSide();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RelativeStringID
     ///
@@ -995,7 +995,7 @@ public:
     static const char *docRelativeStringID();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HashIndexedName
     ///
@@ -1010,7 +1010,7 @@ public:
     static const char *docHashIndexedName();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableMaterialEdit
     ///
@@ -1024,7 +1024,7 @@ public:
     static const char *docEnableMaterialEdit();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MCPServerAutoStart
     ///
@@ -1037,7 +1037,7 @@ public:
     static const char *docMCPServerAutoStart();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MCPServerPort
     ///
@@ -1052,7 +1052,7 @@ public:
     static const char *docMCPServerPort();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoSaveEnabled
     ///
@@ -1065,7 +1065,7 @@ public:
     static const char *docAutoSaveEnabled();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoSaveTimeout
     ///
@@ -1078,7 +1078,7 @@ public:
     static const char *docAutoSaveTimeout();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoSaveCompressed
     ///
@@ -1092,7 +1092,7 @@ public:
     static const char *docAutoSaveCompressed();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SaveBinaryBrep
     ///
@@ -1105,7 +1105,7 @@ public:
     static const char *docSaveBinaryBrep();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecoveryEnabled
     ///
@@ -1118,7 +1118,7 @@ public:
     static const char *docRecoveryEnabled();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CreateNewDoc
     ///
@@ -1131,7 +1131,7 @@ public:
     static const char *docCreateNewDoc();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UsingUndo
     ///
@@ -1144,7 +1144,7 @@ public:
     static const char *docUsingUndo();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaxUndoSize
     ///
@@ -1157,7 +1157,7 @@ public:
     static const char *docMaxUndoSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ChangeViewProviderTouchDocument
     ///
@@ -1171,7 +1171,7 @@ public:
     static const char *docChangeViewProviderTouchDocument();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter JsonIndent
     ///
@@ -1184,7 +1184,7 @@ public:
     static const char *docJsonIndent();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreferCompactFormat
     ///
@@ -1198,7 +1198,7 @@ public:
     static const char *docPreferCompactFormat();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WarnCompactFormat
     ///
@@ -1212,7 +1212,7 @@ public:
     static const char *docWarnCompactFormat();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class DocumentParams
 } // namespace App
 //[[[end]]]

@@ -27,7 +27,7 @@ import FemParams
 FemParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -38,7 +38,7 @@ FemParams.define()
 #include "FemParams.h"
 using namespace Fem;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class FemParamsP: public ParameterGrp::ObserverType {
 public:
@@ -55,7 +55,7 @@ public:
     std::string Z88Solver;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     FemParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Fem");
         handle->Attach(this);
@@ -89,10 +89,10 @@ public:
         funcs["Solver"] = &FemParamsP::updateZ88Solver;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~FemParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -103,39 +103,39 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePostAutoRecompute(FemParamsP *self) {
         self->PostAutoRecompute = self->handle->GetBool("PostAutoRecompute", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultSolver(FemParamsP *self) {
         self->DefaultSolver = self->subHandles[0]->GetInt("DefaultSolver", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMeshExportLevel(FemParamsP *self) {
         auto v = self->subHandles[1]->GetASCII("MeshExportLevel", "Highest");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->MeshExportLevel = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAbaqusElementChoice(FemParamsP *self) {
         self->AbaqusElementChoice = self->subHandles[2]->GetInt("AbaqusElementChoice", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAbaqusWriteGroups(FemParamsP *self) {
         self->AbaqusWriteGroups = self->subHandles[2]->GetBool("AbaqusWriteGroups", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGmshNumOfThreads(FemParamsP *self) {
         self->GmshNumOfThreads = self->subHandles[3]->GetInt("NumOfThreads", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGmshLogVerbosity(FemParamsP *self) {
         auto v = self->subHandles[3]->GetASCII("LogVerbosity", "3");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->GmshLogVerbosity = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateZ88Solver(FemParamsP *self) {
         auto v = self->subHandles[4]->GetASCII("Solver", "sorcg");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
@@ -143,7 +143,7 @@ public:
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 FemParamsP *instance() {
     static FemParamsP *inst = new FemParamsP;
     return inst;
@@ -151,7 +151,7 @@ FemParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _FemParamsRegistrar({
     App::ParamInfo("Fem", "FemParams", "User parameter:BaseApp/Preferences/Mod/Fem", "PostAutoRecompute", "PostAutoRecompute", App::ParamInfo::Bool, true)
         .setTitle("Apply changes automatically")
@@ -192,41 +192,41 @@ static const App::ParamRegistry::Registrar _FemParamsRegistrar({
 "objects created afterwards."),
 }, [] { (void)instance(); }, false);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle FemParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *FemParams::docPostAutoRecompute() {
     return QT_TRANSLATE_NOOP("FemParams",
 "Recomputes a post-processing object as soon as one of its settings\n"
 "is changed in a task panel. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool FemParams::getPostAutoRecompute() {
     return instance()->PostAutoRecompute.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & FemParams::defaultPostAutoRecompute() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::setPostAutoRecompute(const bool &v) {
     instance()->handle->SetBool("PostAutoRecompute",v);
     instance()->PostAutoRecompute = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::removePostAutoRecompute() {
     instance()->handle->RemoveBool("PostAutoRecompute");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *FemParams::docDefaultSolver() {
     return QT_TRANSLATE_NOOP("FemParams",
 "Solver added to a new analysis container: 0 none, 1 CalculiX, 2\n"
@@ -234,29 +234,29 @@ const char *FemParams::docDefaultSolver() {
 "created.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long FemParams::getDefaultSolver() {
     return instance()->DefaultSolver.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & FemParams::defaultDefaultSolver() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::setDefaultSolver(const long &v) {
     instance()->subHandles[0]->SetInt("DefaultSolver",v);
     instance()->DefaultSolver = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::removeDefaultSolver() {
     instance()->subHandles[0]->RemoveInt("DefaultSolver");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *FemParams::docMeshExportLevel() {
     return QT_TRANSLATE_NOOP("FemParams",
 "Which mesh elements are written to a VTK file: All, or Highest for\n"
@@ -264,20 +264,20 @@ const char *FemParams::docMeshExportLevel() {
 "export.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string FemParams::getMeshExportLevel() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->MeshExportLevel;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & FemParams::defaultMeshExportLevel() {
     const static std::string def = "Highest";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::setMeshExportLevel(const std::string &v) {
     instance()->subHandles[1]->SetASCII("MeshExportLevel",v);
     auto inst = instance();
@@ -285,12 +285,12 @@ void FemParams::setMeshExportLevel(const std::string &v) {
     inst->MeshExportLevel = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::removeMeshExportLevel() {
     instance()->subHandles[1]->RemoveASCII("MeshExportLevel");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *FemParams::docAbaqusElementChoice() {
     return QT_TRANSLATE_NOOP("FemParams",
 "Which mesh elements are written to an Abaqus INP file: 0 all, 1\n"
@@ -298,58 +298,58 @@ const char *FemParams::docAbaqusElementChoice() {
 "next export.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long FemParams::getAbaqusElementChoice() {
     return instance()->AbaqusElementChoice.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & FemParams::defaultAbaqusElementChoice() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::setAbaqusElementChoice(const long &v) {
     instance()->subHandles[2]->SetInt("AbaqusElementChoice",v);
     instance()->AbaqusElementChoice = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::removeAbaqusElementChoice() {
     instance()->subHandles[2]->RemoveInt("AbaqusElementChoice");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *FemParams::docAbaqusWriteGroups() {
     return QT_TRANSLATE_NOOP("FemParams",
 "Writes the mesh groups as well when a mesh is exported to an\n"
 "Abaqus INP file. Takes effect at the next export.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool FemParams::getAbaqusWriteGroups() {
     return instance()->AbaqusWriteGroups.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & FemParams::defaultAbaqusWriteGroups() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::setAbaqusWriteGroups(const bool &v) {
     instance()->subHandles[2]->SetBool("AbaqusWriteGroups",v);
     instance()->AbaqusWriteGroups = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::removeAbaqusWriteGroups() {
     instance()->subHandles[2]->RemoveBool("AbaqusWriteGroups");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *FemParams::docGmshNumOfThreads() {
     return QT_TRANSLATE_NOOP("FemParams",
 "Number of threads Gmsh meshes with. 0, the value while it is not\n"
@@ -357,29 +357,29 @@ const char *FemParams::docGmshNumOfThreads() {
 "next meshing.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long FemParams::getGmshNumOfThreads() {
     return instance()->GmshNumOfThreads.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & FemParams::defaultGmshNumOfThreads() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::setGmshNumOfThreads(const long &v) {
     instance()->subHandles[3]->SetInt("NumOfThreads",v);
     instance()->GmshNumOfThreads = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::removeGmshNumOfThreads() {
     instance()->subHandles[3]->RemoveInt("NumOfThreads");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *FemParams::docGmshLogVerbosity() {
     return QT_TRANSLATE_NOOP("FemParams",
 "How much Gmsh reports in the task panel while it meshes, as its\n"
@@ -387,20 +387,20 @@ const char *FemParams::docGmshLogVerbosity() {
 "next meshing run.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string FemParams::getGmshLogVerbosity() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->GmshLogVerbosity;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & FemParams::defaultGmshLogVerbosity() {
     const static std::string def = "3";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::setGmshLogVerbosity(const std::string &v) {
     instance()->subHandles[3]->SetASCII("LogVerbosity",v);
     auto inst = instance();
@@ -408,32 +408,32 @@ void FemParams::setGmshLogVerbosity(const std::string &v) {
     inst->GmshLogVerbosity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::removeGmshLogVerbosity() {
     instance()->subHandles[3]->RemoveASCII("LogVerbosity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *FemParams::docZ88Solver() {
     return QT_TRANSLATE_NOOP("FemParams",
 "Solver method given to a new Z88 solver object. Applies to solver\n"
 "objects created afterwards.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string FemParams::getZ88Solver() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Z88Solver;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & FemParams::defaultZ88Solver() {
     const static std::string def = "sorcg";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::setZ88Solver(const std::string &v) {
     instance()->subHandles[4]->SetASCII("Solver",v);
     auto inst = instance();
@@ -441,7 +441,7 @@ void FemParams::setZ88Solver(const std::string &v) {
     inst->Z88Solver = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void FemParams::removeZ88Solver() {
     instance()->subHandles[4]->RemoveASCII("Solver");
 }

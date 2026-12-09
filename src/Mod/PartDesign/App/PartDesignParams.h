@@ -30,11 +30,11 @@ import PartDesignParams
 PartDesignParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace PartDesign {
 /** Convenient class to obtain the settings of PartDesign
 
@@ -70,7 +70,7 @@ class PartDesignExport PartDesignParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RefineModel
     ///
@@ -84,7 +84,7 @@ public:
     static const char *docRefineModel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter defaultBaseTypeHole
     ///
@@ -97,7 +97,7 @@ public:
     static const char *docdefaultBaseTypeHole();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NewSketchUseAttachmentDialog
     ///
@@ -111,7 +111,7 @@ public:
     static const char *docNewSketchUseAttachmentDialog();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BooleanDeleteOnRemove
     ///
@@ -124,7 +124,7 @@ public:
     static const char *docBooleanDeleteOnRemove();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SwitchToWB
     ///
@@ -136,7 +136,7 @@ public:
     static const char *docSwitchToWB();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SwitchToTask
     ///
@@ -149,7 +149,7 @@ public:
     static const char *docSwitchToTask();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CoordinateSystemFontSize
     ///
@@ -161,7 +161,7 @@ public:
     static const char *docCoordinateSystemFontSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CoordinateSystemZoom
     ///
@@ -173,7 +173,7 @@ public:
     static const char *docCoordinateSystemZoom();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CoordinateSystemShowLabel
     ///
@@ -185,7 +185,7 @@ public:
     static const char *docCoordinateSystemShowLabel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CoordinateSystemSelectOnTop
     ///
@@ -198,7 +198,7 @@ public:
     static const char *docCoordinateSystemSelectOnTop();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class PartDesignParams
 } // namespace PartDesign
 //[[[end]]]

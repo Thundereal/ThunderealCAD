@@ -28,10 +28,10 @@ import DlgSettingsObjects
 DlgSettingsObjects.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:583)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_begin)
 #include <Gui/PropertyPage.h>
 #include <Gui/PrefWidgets.h>
-// Auto generated code (Tools/params_utils.py:590)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_begin)
 class QLabel;
 class QGroupBox;
 
@@ -68,21 +68,21 @@ protected:
 
 private:
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupGroupobjects = nullptr;
     Gui::PrefCheckBox *ClaimAllChildren = nullptr;
     Gui::PrefCheckBox *KeepHiddenChildren = nullptr;
     Gui::PrefCheckBox *ExportChildren = nullptr;
     Gui::PrefCheckBox *CreateOrigin = nullptr;
-    // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:59)
+    // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:declare_widget)
     QPushButton *buttonCreateOrigin = nullptr;
     Gui::PrefCheckBox *GeoGroupAllowCrossLink = nullptr;
     Gui::PrefCheckBox *CreateGroupInGroup = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupAppLink = nullptr;
     Gui::PrefCheckBox *ShowElement = nullptr;
-// Auto generated code (Tools/params_utils.py:637)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_end)
 };
 } // namespace Dialog
 } // namespace Gui

@@ -38,7 +38,7 @@ ExprParams.define()
 #   define FC_EXPR_PARAM_EDIT_BG_ALPHA 1
 #endif
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -49,7 +49,7 @@ ExprParams.define()
 #include "ExprParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class ExprParamsP: public ParameterGrp::ObserverType {
 public:
@@ -69,7 +69,7 @@ public:
     std::atomic<long> EditDialogBGAlpha;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     ExprParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Expression");
         handle->Attach(this);
@@ -100,10 +100,10 @@ public:
         funcs["EditDialogBGAlpha"] = &ExprParamsP::updateEditDialogBGAlpha;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~ExprParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -114,59 +114,59 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCompleterCaseSensitive(ExprParamsP *self) {
         self->CompleterCaseSensitive = self->handle->GetBool("CompleterCaseSensitive", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCompleterMatchExact(ExprParamsP *self) {
         self->CompleterMatchExact = self->handle->GetBool("CompleterMatchExact", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCompleterUnfiltered(ExprParamsP *self) {
         self->CompleterUnfiltered = self->handle->GetBool("CompleterUnfiltered", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNoSystemBackground(ExprParamsP *self) {
         self->NoSystemBackground = self->handle->GetBool("NoSystemBackground", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditorTrigger(ExprParamsP *self) {
         auto v = self->handle->GetASCII("EditorTrigger", "=");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->EditorTrigger = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoHideEditorIcon(ExprParamsP *self) {
         self->AutoHideEditorIcon = self->handle->GetBool("AutoHideEditorIcon", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAllowReturn(ExprParamsP *self) {
         self->AllowReturn = self->handle->GetBool("AllowReturn", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEvalFuncOnEdit(ExprParamsP *self) {
         self->EvalFuncOnEdit = self->handle->GetBool("EvalFuncOnEdit", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditDialogWidth(ExprParamsP *self) {
         self->EditDialogWidth = self->handle->GetInt("EditDialogWidth", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditDialogHeight(ExprParamsP *self) {
         self->EditDialogHeight = self->handle->GetInt("EditDialogHeight", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditDialogTextHeight(ExprParamsP *self) {
         self->EditDialogTextHeight = self->handle->GetInt("EditDialogTextHeight", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditDialogBGAlpha(ExprParamsP *self) {
         self->EditDialogBGAlpha = self->handle->GetInt("EditDialogBGAlpha", FC_EXPR_PARAM_EDIT_BG_ALPHA);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 ExprParamsP *instance() {
     static ExprParamsP *inst = new ExprParamsP;
     return inst;
@@ -174,7 +174,7 @@ ExprParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _ExprParamsRegistrar({
     App::ParamInfo("Gui", "ExprParams", "User parameter:BaseApp/Preferences/Expression", "CompleterCaseSensitive", "CompleterCaseSensitive", App::ParamInfo::Bool, false)
         .setTitle("Expression completer with case sensitive")
@@ -221,143 +221,143 @@ static const App::ParamRegistry::Registrar _ExprParamsRegistrar({
         .setRange(0, 255, 1, 0),
 }, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle ExprParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docCompleterCaseSensitive() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Expression completer with case sensitive");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ExprParams::getCompleterCaseSensitive() {
     return instance()->CompleterCaseSensitive.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ExprParams::defaultCompleterCaseSensitive() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setCompleterCaseSensitive(const bool &v) {
     instance()->handle->SetBool("CompleterCaseSensitive",v);
     instance()->CompleterCaseSensitive = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeCompleterCaseSensitive() {
     instance()->handle->RemoveBool("CompleterCaseSensitive");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docCompleterMatchExact() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Expression completer match exact");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ExprParams::getCompleterMatchExact() {
     return instance()->CompleterMatchExact.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ExprParams::defaultCompleterMatchExact() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setCompleterMatchExact(const bool &v) {
     instance()->handle->SetBool("CompleterMatchExact",v);
     instance()->CompleterMatchExact = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeCompleterMatchExact() {
     instance()->handle->RemoveBool("CompleterMatchExact");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docCompleterUnfiltered() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Expression completer unfiltered completion mode");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ExprParams::getCompleterUnfiltered() {
     return instance()->CompleterUnfiltered.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ExprParams::defaultCompleterUnfiltered() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setCompleterUnfiltered(const bool &v) {
     instance()->handle->SetBool("CompleterUnfiltered",v);
     instance()->CompleterUnfiltered = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeCompleterUnfiltered() {
     instance()->handle->RemoveBool("CompleterUnfiltered");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docNoSystemBackground() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Enable in place expression editing");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ExprParams::getNoSystemBackground() {
     return instance()->NoSystemBackground.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ExprParams::defaultNoSystemBackground() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setNoSystemBackground(const bool &v) {
     instance()->handle->SetBool("NoSystemBackground",v);
     instance()->NoSystemBackground = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeNoSystemBackground() {
     instance()->handle->RemoveBool("NoSystemBackground");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docEditorTrigger() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Expression editor trigger character");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string ExprParams::getEditorTrigger() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->EditorTrigger;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & ExprParams::defaultEditorTrigger() {
     const static std::string def = "=";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setEditorTrigger(const std::string &v) {
     instance()->handle->SetASCII("EditorTrigger",v);
     auto inst = instance();
@@ -365,154 +365,154 @@ void ExprParams::setEditorTrigger(const std::string &v) {
     inst->EditorTrigger = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeEditorTrigger() {
     instance()->handle->RemoveASCII("EditorTrigger");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docAutoHideEditorIcon() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Only show editor icon on mouse over");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ExprParams::getAutoHideEditorIcon() {
     return instance()->AutoHideEditorIcon.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ExprParams::defaultAutoHideEditorIcon() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setAutoHideEditorIcon(const bool &v) {
     instance()->handle->SetBool("AutoHideEditorIcon",v);
     instance()->AutoHideEditorIcon = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeAutoHideEditorIcon() {
     instance()->handle->RemoveBool("AutoHideEditorIcon");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docAllowReturn() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Allow return key in expression edit box");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ExprParams::getAllowReturn() {
     return instance()->AllowReturn.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ExprParams::defaultAllowReturn() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setAllowReturn(const bool &v) {
     instance()->handle->SetBool("AllowReturn",v);
     instance()->AllowReturn = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeAllowReturn() {
     instance()->handle->RemoveBool("AllowReturn");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docEvalFuncOnEdit() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Auto evaluate function call when editing expression");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool ExprParams::getEvalFuncOnEdit() {
     return instance()->EvalFuncOnEdit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & ExprParams::defaultEvalFuncOnEdit() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setEvalFuncOnEdit(const bool &v) {
     instance()->handle->SetBool("EvalFuncOnEdit",v);
     instance()->EvalFuncOnEdit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeEvalFuncOnEdit() {
     instance()->handle->RemoveBool("EvalFuncOnEdit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docEditDialogWidth() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Width in pixels the expression editor dialog had when it was last\n"
 "closed. The dialog opens at least this wide. 0 uses the default.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ExprParams::getEditDialogWidth() {
     return instance()->EditDialogWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ExprParams::defaultEditDialogWidth() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setEditDialogWidth(const long &v) {
     instance()->handle->SetInt("EditDialogWidth",v);
     instance()->EditDialogWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeEditDialogWidth() {
     instance()->handle->RemoveInt("EditDialogWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docEditDialogHeight() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Height in pixels the expression editor dialog had when it was last\n"
 "closed. The dialog opens at least this tall. 0 uses the default.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ExprParams::getEditDialogHeight() {
     return instance()->EditDialogHeight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ExprParams::defaultEditDialogHeight() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setEditDialogHeight(const long &v) {
     instance()->handle->SetInt("EditDialogHeight",v);
     instance()->EditDialogHeight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeEditDialogHeight() {
     instance()->handle->RemoveInt("EditDialogHeight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docEditDialogTextHeight() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Height in pixels the text box of the expression editor dialog had\n"
@@ -520,52 +520,52 @@ const char *ExprParams::docEditDialogTextHeight() {
 "it to the text, between four and eight lines.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ExprParams::getEditDialogTextHeight() {
     return instance()->EditDialogTextHeight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ExprParams::defaultEditDialogTextHeight() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setEditDialogTextHeight(const long &v) {
     instance()->handle->SetInt("EditDialogTextHeight",v);
     instance()->EditDialogTextHeight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeEditDialogTextHeight() {
     instance()->handle->RemoveInt("EditDialogTextHeight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *ExprParams::docEditDialogBGAlpha() {
     return QT_TRANSLATE_NOOP("ExprParams",
 "Expression editor background opacity value when using in place editing");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long ExprParams::getEditDialogBGAlpha() {
     return instance()->EditDialogBGAlpha.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & ExprParams::defaultEditDialogBGAlpha() {
     const static long def = FC_EXPR_PARAM_EDIT_BG_ALPHA;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::setEditDialogBGAlpha(const long &v) {
     instance()->handle->SetInt("EditDialogBGAlpha",v);
     instance()->EditDialogBGAlpha = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void ExprParams::removeEditDialogBGAlpha() {
     instance()->handle->RemoveInt("EditDialogBGAlpha");
 }

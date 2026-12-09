@@ -30,11 +30,11 @@ import PointsParams
 PointsParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Points {
 /** Convenient class to obtain the settings of the Points module
 
@@ -70,7 +70,7 @@ class PointsExport PointsParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseColor
     ///
@@ -83,7 +83,7 @@ public:
     static const char *docUseColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CheckInvalidState
     ///
@@ -96,7 +96,7 @@ public:
     static const char *docCheckInvalidState();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MinDistance
     ///
@@ -110,7 +110,7 @@ public:
     static const char *docMinDistance();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class PointsParams
 } // namespace Points
 //[[[end]]]

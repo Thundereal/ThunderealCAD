@@ -27,7 +27,7 @@ import AssemblyParams
 AssemblyParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -38,7 +38,7 @@ AssemblyParams.define()
 #include "AssemblyParams.h"
 using namespace Assembly;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class AssemblyParamsP: public ParameterGrp::ObserverType {
 public:
@@ -55,7 +55,7 @@ public:
     std::string BomMirroredSuffix;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     AssemblyParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Assembly");
         handle->Attach(this);
@@ -80,10 +80,10 @@ public:
         funcs["BomMirroredSuffix"] = &AssemblyParamsP::updateBomMirroredSuffix;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~AssemblyParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -94,41 +94,41 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSolveOnRecompute(AssemblyParamsP *self) {
         self->SolveOnRecompute = self->handle->GetBool("SolveOnRecompute", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSolveOnMove(AssemblyParamsP *self) {
         self->SolveOnMove = self->handle->GetBool("SolveOnMove", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDragCollision(AssemblyParamsP *self) {
         self->DragCollision = self->handle->GetInt("DragCollision", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDragCollisionTolerance(AssemblyParamsP *self) {
         self->DragCollisionTolerance = self->handle->GetFloat("DragCollisionTolerance", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSwitchToWB(AssemblyParamsP *self) {
         self->SwitchToWB = self->handle->GetBool("SwitchToWB", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateJointHighlightColor(AssemblyParamsP *self) {
         self->JointHighlightColor = self->handle->GetUnsigned("JointHighlightColor", 0x00000000);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSolverBackend(AssemblyParamsP *self) {
         auto v = self->handle->GetASCII("SolverBackend", "Ondsel");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->SolverBackend = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLogSolverDebug(AssemblyParamsP *self) {
         self->LogSolverDebug = self->handle->GetBool("LogSolverDebug", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBomMirroredSuffix(AssemblyParamsP *self) {
         auto v = self->handle->GetASCII("BomMirroredSuffix", " (mirrored)");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
@@ -136,7 +136,7 @@ public:
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 AssemblyParamsP *instance() {
     static AssemblyParamsP *inst = new AssemblyParamsP;
     return inst;
@@ -144,7 +144,7 @@ AssemblyParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _AssemblyParamsRegistrar({
     App::ParamInfo("Assembly", "AssemblyParams", "User parameter:BaseApp/Preferences/Mod/Assembly", "SolveOnRecompute", "SolveOnRecompute", App::ParamInfo::Bool, true)
         .setTitle("Solve on recompute")
@@ -195,41 +195,41 @@ static const App::ParamRegistry::Registrar _AssemblyParamsRegistrar({
 "generated."),
 }, [] { (void)instance(); }, false);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle AssemblyParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docSolveOnRecompute() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
 "Solves the joints of an assembly every time the assembly is\n"
 "recomputed. Takes effect at the next recompute.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool AssemblyParams::getSolveOnRecompute() {
     return instance()->SolveOnRecompute.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & AssemblyParams::defaultSolveOnRecompute() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::setSolveOnRecompute(const bool &v) {
     instance()->handle->SetBool("SolveOnRecompute",v);
     instance()->SolveOnRecompute = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::removeSolveOnRecompute() {
     instance()->handle->RemoveBool("SolveOnRecompute");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docSolveOnMove() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
 "Solves the joints continuously while a part is dragged, so that\n"
@@ -237,29 +237,29 @@ const char *AssemblyParams::docSolveOnMove() {
 "redrawn during the drag. Takes effect at the next drag.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool AssemblyParams::getSolveOnMove() {
     return instance()->SolveOnMove.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & AssemblyParams::defaultSolveOnMove() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::setSolveOnMove(const bool &v) {
     instance()->handle->SetBool("SolveOnMove",v);
     instance()->SolveOnMove = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::removeSolveOnMove() {
     instance()->handle->RemoveBool("SolveOnMove");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docDragCollision() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
 "What a drag does when it brings two components into collision\n"
@@ -268,29 +268,29 @@ const char *AssemblyParams::docDragCollision() {
 "when the drag starts are left out. Takes effect at the next drag.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long AssemblyParams::getDragCollision() {
     return instance()->DragCollision.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & AssemblyParams::defaultDragCollision() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::setDragCollision(const long &v) {
     instance()->handle->SetInt("DragCollision",v);
     instance()->DragCollision = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::removeDragCollision() {
     instance()->handle->RemoveInt("DragCollision");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docDragCollisionTolerance() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
 "mm. Components closer than this touch while dragging, and only\n"
@@ -298,58 +298,58 @@ const char *AssemblyParams::docDragCollisionTolerance() {
 "the meshes the check uses. Takes effect at the next drag.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double AssemblyParams::getDragCollisionTolerance() {
     return instance()->DragCollisionTolerance.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & AssemblyParams::defaultDragCollisionTolerance() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::setDragCollisionTolerance(const double &v) {
     instance()->handle->SetFloat("DragCollisionTolerance",v);
     instance()->DragCollisionTolerance = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::removeDragCollisionTolerance() {
     instance()->handle->RemoveFloat("DragCollisionTolerance");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docSwitchToWB() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
 "Switches to the Assembly workbench when an assembly is double-\n"
 "clicked for editing. Takes effect at the next double-click.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool AssemblyParams::getSwitchToWB() {
     return instance()->SwitchToWB.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & AssemblyParams::defaultSwitchToWB() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::setSwitchToWB(const bool &v) {
     instance()->handle->SetBool("SwitchToWB",v);
     instance()->SwitchToWB = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::removeSwitchToWB() {
     instance()->handle->RemoveBool("SwitchToWB");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docJointHighlightColor() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
 "Colour the elements a joint connects are shown in while the\n"
@@ -358,29 +358,29 @@ const char *AssemblyParams::docJointHighlightColor() {
 "is stored, a red until then. Takes effect at the next highlight.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long AssemblyParams::getJointHighlightColor() {
     return instance()->JointHighlightColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & AssemblyParams::defaultJointHighlightColor() {
     const static unsigned long def = 0x00000000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::setJointHighlightColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("JointHighlightColor",v);
     instance()->JointHighlightColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::removeJointHighlightColor() {
     instance()->handle->RemoveUnsigned("JointHighlightColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docSolverBackend() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
 "The solver backend assemblies are solved with, by name\n"
@@ -388,20 +388,20 @@ const char *AssemblyParams::docSolverBackend() {
 "property, when set, takes precedence. Takes effect at the next solve.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string AssemblyParams::getSolverBackend() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->SolverBackend;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & AssemblyParams::defaultSolverBackend() {
     const static std::string def = "Ondsel";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::setSolverBackend(const std::string &v) {
     instance()->handle->SetASCII("SolverBackend",v);
     auto inst = instance();
@@ -409,12 +409,12 @@ void AssemblyParams::setSolverBackend(const std::string &v) {
     inst->SolverBackend = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::removeSolverBackend() {
     instance()->handle->RemoveASCII("SolverBackend");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docLogSolverDebug() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
 "Writes the dragging steps of the solver to the files\n"
@@ -422,29 +422,29 @@ const char *AssemblyParams::docLogSolverDebug() {
 "solver problem. Takes effect the next time the assembly is solved.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool AssemblyParams::getLogSolverDebug() {
     return instance()->LogSolverDebug.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & AssemblyParams::defaultLogSolverDebug() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::setLogSolverDebug(const bool &v) {
     instance()->handle->SetBool("LogSolverDebug",v);
     instance()->LogSolverDebug = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::removeLogSolverDebug() {
     instance()->handle->RemoveBool("LogSolverDebug");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docBomMirroredSuffix() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
 "Text appended to the name of a mirrored part in a bill of\n"
@@ -452,20 +452,20 @@ const char *AssemblyParams::docBomMirroredSuffix() {
 "generated.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string AssemblyParams::getBomMirroredSuffix() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->BomMirroredSuffix;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & AssemblyParams::defaultBomMirroredSuffix() {
     const static std::string def = " (mirrored)";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::setBomMirroredSuffix(const std::string &v) {
     instance()->handle->SetASCII("BomMirroredSuffix",v);
     auto inst = instance();
@@ -473,7 +473,7 @@ void AssemblyParams::setBomMirroredSuffix(const std::string &v) {
     inst->BomMirroredSuffix = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void AssemblyParams::removeBomMirroredSuffix() {
     instance()->handle->RemoveASCII("BomMirroredSuffix");
 }

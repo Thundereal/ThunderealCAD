@@ -91,7 +91,7 @@ import Link
 Link.define_link_base_extension()
 ]]]*/
 
-// Auto generated code (App/Link.py:236)
+// Auto generated code (App/Link.py:define_link_base_extension)
 const std::vector<LinkBaseExtension::PropInfo> &
 LinkBaseExtension::getPropertyInfo()
 {
@@ -2907,7 +2907,7 @@ LinkExtension::LinkExtension()
     Link.init_link_extension()
     ]]]*/
 
-    // Auto generated code (App/Link.py:280)
+    // Auto generated code (App/Link.py:init_link_extension)
     EXTENSION_ADD_PROPERTY_TYPE(Scale, (1.0), " Link", App::Prop_None, getPropertyInfo()[PropIndex::PropScale].doc);
     EXTENSION_ADD_PROPERTY_TYPE(ScaleVector, (Base::Vector3d(1.0, 1.0 ,1.0)), " Link", App::Prop_None, getPropertyInfo()[PropIndex::PropScaleVector].doc);
     EXTENSION_ADD_PROPERTY_TYPE(Matrix, (Base::Matrix4D{}), " Link", App::Prop_Hidden, getPropertyInfo()[PropIndex::PropMatrix].doc);
@@ -2928,7 +2928,7 @@ import Link
 Link.define_link_extension()
 ]]]*/
 
-// Auto generated code (App/Link.py:289)
+// Auto generated code (App/Link.py:define_link_extension)
 void LinkExtension::registerProperties()
 {
     this->setProperty(PropIndex::PropScale, &Scale);
@@ -2942,7 +2942,7 @@ void LinkExtension::registerProperties()
     this->setProperty(PropIndex::PropElementList, &ElementList);
 }
 
-// Auto generated code (App/Link.py:299)
+// Auto generated code (App/Link.py:define_link_extension)
 void LinkExtension::onExtendedDocumentRestored()
 {
     registerProperties();
@@ -2966,7 +2966,7 @@ Link.define_link()
 ]]]*/
 
 //////////////////////////////////////////////////////////////////////////////////////////
-// Auto generated code (App/Link.py:327)
+// Auto generated code (App/Link.py:_define_link)
 namespace App {
 PROPERTY_SOURCE_TEMPLATE(App::LinkPython, App::Link)
 template<> const char* App::LinkPython::getViewProviderName() const {
@@ -2976,7 +2976,7 @@ template class AppExport FeaturePythonT<App::Link>;
 } // namespace App
 
 //////////////////////////////////////////////////////////////////////////////////////////
-// Auto generated code (App/Link.py:338)
+// Auto generated code (App/Link.py:_define_link)
 PROPERTY_SOURCE_WITH_EXTENSIONS(App::Link, App::DocumentObject)
 Link::Link()
 {
@@ -2988,7 +2988,7 @@ Link::Link()
     ADD_PROPERTY_TYPE(ShowElement, (true), " Link", App::Prop_None, getPropertyInfo()[PropIndex::PropShowElement].doc);
     ADD_PROPERTY_TYPE(SyncGroupVisibility, (false), " Link", App::Prop_None, getPropertyInfo()[PropIndex::PropSyncGroupVisibility].doc);
     ADD_PROPERTY_TYPE(ElementCount, (0), " Link", App::Prop_None, getPropertyInfo()[PropIndex::PropElementCount].doc);
-    {// Auto generated code (App/Link.py:122)
+    {// Auto generated code (App/Link.py:init_property)
         static const PropertyIntegerConstraint::Constraints s_constraints = {0, INT_MAX, 1};
         ElementCount.setConstraints(&s_constraints);
     }
@@ -3006,7 +3006,7 @@ Link::Link()
     inherited_extension::initExtension(this);
 }
 
-// Auto generated code (App/Link.py:350)
+// Auto generated code (App/Link.py:_define_link)
 void Link::registerProperties()
 {
     this->setProperty(PropIndex::PropLinkedObject, &LinkedObject);
@@ -3029,7 +3029,7 @@ void Link::registerProperties()
     this->setProperty(PropIndex::PropAutoLinkLabel, &AutoLinkLabel);
 }
 
-// Auto generated code (App/Link.py:360)
+// Auto generated code (App/Link.py:_define_link)
 void Link::onDocumentRestored()
 {
     registerProperties();
@@ -3062,7 +3062,7 @@ Link.define_link_element()
 ]]]*/
 
 //////////////////////////////////////////////////////////////////////////////////////////
-// Auto generated code (App/Link.py:327)
+// Auto generated code (App/Link.py:_define_link)
 namespace App {
 PROPERTY_SOURCE_TEMPLATE(App::LinkElementPython, App::LinkElement)
 template<> const char* App::LinkElementPython::getViewProviderName() const {
@@ -3072,7 +3072,7 @@ template class AppExport FeaturePythonT<App::LinkElement>;
 } // namespace App
 
 //////////////////////////////////////////////////////////////////////////////////////////
-// Auto generated code (App/Link.py:338)
+// Auto generated code (App/Link.py:_define_link)
 PROPERTY_SOURCE_WITH_EXTENSIONS(App::LinkElement, App::DocumentObject)
 LinkElement::LinkElement()
 {
@@ -3095,7 +3095,7 @@ LinkElement::LinkElement()
     inherited_extension::initExtension(this);
 }
 
-// Auto generated code (App/Link.py:350)
+// Auto generated code (App/Link.py:_define_link)
 void LinkElement::registerProperties()
 {
     this->setProperty(PropIndex::PropScale, &Scale);
@@ -3115,7 +3115,7 @@ void LinkElement::registerProperties()
     this->setProperty(PropIndex::PropShapeAppearance, &ShapeAppearance);
 }
 
-// Auto generated code (App/Link.py:360)
+// Auto generated code (App/Link.py:_define_link)
 void LinkElement::onDocumentRestored()
 {
     registerProperties();
@@ -3150,7 +3150,7 @@ Link.define_link_group()
 ]]]*/
 
 //////////////////////////////////////////////////////////////////////////////////////////
-// Auto generated code (App/Link.py:327)
+// Auto generated code (App/Link.py:_define_link)
 namespace App {
 PROPERTY_SOURCE_TEMPLATE(App::LinkGroupPython, App::LinkGroup)
 template<> const char* App::LinkGroupPython::getViewProviderName() const {
@@ -3160,7 +3160,7 @@ template class AppExport FeaturePythonT<App::LinkGroup>;
 } // namespace App
 
 //////////////////////////////////////////////////////////////////////////////////////////
-// Auto generated code (App/Link.py:338)
+// Auto generated code (App/Link.py:_define_link)
 PROPERTY_SOURCE_WITH_EXTENSIONS(App::LinkGroup, App::DocumentObject)
 LinkGroup::LinkGroup()
 {
@@ -3176,7 +3176,7 @@ LinkGroup::LinkGroup()
     inherited_extension::initExtension(this);
 }
 
-// Auto generated code (App/Link.py:350)
+// Auto generated code (App/Link.py:_define_link)
 void LinkGroup::registerProperties()
 {
     this->setProperty(PropIndex::PropElementList, &ElementList);
@@ -3189,7 +3189,7 @@ void LinkGroup::registerProperties()
     this->setProperty(PropIndex::PropShapeAppearance, &ShapeAppearance);
 }
 
-// Auto generated code (App/Link.py:360)
+// Auto generated code (App/Link.py:_define_link)
 void LinkGroup::onDocumentRestored()
 {
     registerProperties();

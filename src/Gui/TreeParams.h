@@ -28,11 +28,11 @@ import TreeParams
 TreeParams.declare_begin()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain tree view related parameters
 
@@ -68,7 +68,7 @@ class GuiExport TreeParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SyncSelection
     ///
@@ -83,7 +83,7 @@ public:
     static void onSyncSelectionChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CheckBoxesSelection
     ///
@@ -97,7 +97,7 @@ public:
     static void onCheckBoxesSelectionChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SyncView
     ///
@@ -110,7 +110,7 @@ public:
     static const char *docSyncView();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreSelection
     ///
@@ -123,7 +123,7 @@ public:
     static const char *docPreSelection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SyncPlacement
     ///
@@ -137,7 +137,7 @@ public:
     static const char *docSyncPlacement();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecordSelection
     ///
@@ -150,7 +150,7 @@ public:
     static const char *docRecordSelection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DocumentMode
     ///
@@ -165,7 +165,7 @@ public:
     static void onDocumentModeChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StatusTimeout
     ///
@@ -178,7 +178,7 @@ public:
     static const char *docStatusTimeout();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectionTimeout
     ///
@@ -191,7 +191,7 @@ public:
     static const char *docSelectionTimeout();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreSelectionTimeout
     ///
@@ -205,7 +205,7 @@ public:
     static const char *docPreSelectionTimeout();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreSelectionDelay
     ///
@@ -219,7 +219,7 @@ public:
     static const char *docPreSelectionDelay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreSelectionMinDelay
     ///
@@ -233,7 +233,7 @@ public:
     static const char *docPreSelectionMinDelay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecomputeOnDrop
     ///
@@ -246,7 +246,7 @@ public:
     static const char *docRecomputeOnDrop();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter KeepRootOrder
     ///
@@ -260,7 +260,7 @@ public:
     static const char *docKeepRootOrder();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TreeActiveAutoExpand
     ///
@@ -274,7 +274,7 @@ public:
     static const char *docTreeActiveAutoExpand();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TreeActiveColor
     ///
@@ -288,7 +288,7 @@ public:
     static void onTreeActiveColorChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TreeEditColor
     ///
@@ -301,7 +301,7 @@ public:
     static void onTreeEditColorChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectingGroupColor
     ///
@@ -316,7 +316,7 @@ public:
     static void onSelectingGroupColorChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TreeActiveBold
     ///
@@ -330,7 +330,7 @@ public:
     static void onTreeActiveBoldChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TreeActiveItalic
     ///
@@ -344,7 +344,7 @@ public:
     static void onTreeActiveItalicChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TreeActiveUnderlined
     ///
@@ -358,7 +358,7 @@ public:
     static void onTreeActiveUnderlinedChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TreeActiveOverlined
     ///
@@ -372,7 +372,7 @@ public:
     static void onTreeActiveOverlinedChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Indentation
     ///
@@ -387,7 +387,7 @@ public:
     static void onIndentationChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LabelExpression
     ///
@@ -400,7 +400,7 @@ public:
     static const char *docLabelExpression();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IconSize
     ///
@@ -414,7 +414,7 @@ public:
     static void onIconSizeChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FontSize
     ///
@@ -428,7 +428,7 @@ public:
     static void onFontSizeChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ItemSpacing
     ///
@@ -441,7 +441,7 @@ public:
     static void onItemSpacingChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ItemBackground
     ///
@@ -457,7 +457,7 @@ public:
     static void onItemBackgroundChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ItemBackgroundPadding
     ///
@@ -470,7 +470,7 @@ public:
     static void onItemBackgroundPaddingChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HideColumn
     ///
@@ -483,7 +483,7 @@ public:
     static void onHideColumnChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HideScrollBarInOverlay
     ///
@@ -496,7 +496,7 @@ public:
     static const char *docHideScrollBarInOverlay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HideHeaderView
     ///
@@ -508,7 +508,7 @@ public:
     static const char *docHideHeaderView();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ResizableColumn
     ///
@@ -521,7 +521,7 @@ public:
     static void onResizableColumnChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ColumnSize1
     ///
@@ -535,7 +535,7 @@ public:
     static const char *docColumnSize1();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ColumnSize2
     ///
@@ -549,7 +549,7 @@ public:
     static const char *docColumnSize2();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TreeToolTipIcon
     ///
@@ -568,7 +568,7 @@ public:
 TreeParams.declare_end()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class TreeParams
 } // namespace Gui
 //[[[end]]]

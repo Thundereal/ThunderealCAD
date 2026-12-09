@@ -114,6 +114,7 @@
 #include <App/ElementNamingUtils.h>
 #include <App/MappedElement.h>
 #include <Gui/Application.h>
+#include <Gui/DragAbort.h>
 #include <Gui/WorkerRecomputeGui.h>
 #include <Gui/BitmapFactory.h>
 #include <Gui/Document.h>
@@ -324,6 +325,9 @@ struct EditData {
     }
 
     ~EditData() {
+        // the edit ends under a label drag: no abort, only no registration
+        // left calling back into a view provider whose edit is gone
+        Gui::DragAbort::end(DragConstraintToken);
         hView->Detach(master);
         hPart->Detach(master);
         hSketchGeneral->Detach(master);
@@ -461,6 +465,12 @@ struct EditData {
     // dragged constraints
     std::set<int> DragConstraintSet;
     int DragConstraintTransactionId = 0;
+    // the label drag's registration with Gui::DragAbort, and what an abort
+    // puts back: each dragged constraint's label as at the press, and
+    // whether the sketch was marked for recompute then
+    Gui::DragAbort::Token DragConstraintToken = 0;
+    std::map<int, std::pair<float, float>> DragConstraintLabels;
+    bool DragConstraintTouched = false;
 
     SbColor PreselectOldColor;
     int PreselectPoint;
@@ -911,6 +921,10 @@ void ViewProviderSketch::setSketchMode(SketchMode mode)
             edit->DragPreselectPoint = -1;
             edit->DragPreselectCurve = -1;
             edit->DragConstraintSet.clear();
+            // a label drag over, by its release or anything else
+            Gui::DragAbort::end(edit->DragConstraintToken);
+            edit->DragConstraintToken = 0;
+            edit->DragConstraintLabels.clear();
         }
         Gui::getMainWindow()->updateActions();
     }
@@ -1190,8 +1204,10 @@ bool ViewProviderSketch::keyPressed(bool pressed, int key)
                 return true;
             }
             if (edit && (edit->DragConstraintSet.empty() == false)) {
+                // Gui::DragAbort takes a label drag's Esc first; this is
+                // for an Esc that reaches the sketch anyway
                 if (!pressed) {
-                    edit->DragConstraintSet.clear();
+                    abortConstraintDrag();
                 }
                 return true;
             }
@@ -2130,6 +2146,7 @@ bool ViewProviderSketch::mouseMove(const SbVec2s &cursorPos, Gui::ViewerContext 
         case STATUS_SELECT_Constraint:
             setSketchMode(STATUS_SKETCH_DragConstraint);
             edit->DragConstraintSet = edit->PreselectConstraintSet;
+            beginConstraintDrag();
             resetPreselectPoint();
             edit->PreselectCurve = -1;
             edit->PreselectCross = -1;
@@ -2532,6 +2549,67 @@ void ViewProviderSketch::commitDragMove(double x, double y)
     }
 
     resetPositionText();
+}
+
+void ViewProviderSketch::beginConstraintDrag()
+{
+    if (!edit || edit->DragConstraintToken)
+        return;
+    auto sketch = getSketchObject();
+    const auto &constraints = sketch->Constraints.getValues();
+    edit->DragConstraintLabels.clear();
+    for (int id : edit->DragConstraintSet) {
+        if (id >= 0 && id < static_cast<int>(constraints.size()))
+            edit->DragConstraintLabels[id] = {constraints[id]->LabelDistance,
+                                              constraints[id]->LabelPosition};
+    }
+    edit->DragConstraintTouched = sketch->isTouched();
+
+    Gui::DragAbort::Drag drag;
+    drag.button = Qt::LeftButton;
+    drag.abort = [this] { abortConstraintDrag(); };
+    drag.name = "Sketcher constraint label";
+    edit->DragConstraintToken = Gui::DragAbort::begin(std::move(drag));
+}
+
+void ViewProviderSketch::abortConstraintDrag()
+{
+    if (!edit)
+        return;
+    Gui::DragAbort::end(edit->DragConstraintToken);
+    edit->DragConstraintToken = 0;
+    auto labels = std::move(edit->DragConstraintLabels);
+    edit->DragConstraintLabels.clear();
+    edit->DragConstraintSet.clear();
+
+    auto sketch = getSketchObject();
+    // the moves' writes taken back with the step they opened
+    if (edit->DragConstraintTransactionId) {
+        App::GetApplication().closeActiveTransaction(true, edit->DragConstraintTransactionId);
+        edit->DragConstraintTransactionId = 0;
+    }
+    // what that did not take back -- undo off, no step to abort: the
+    // labels as at the press
+    const auto &constraints = sketch->Constraints.getValues();
+    for (const auto &[id, label] : labels) {
+        if (id >= static_cast<int>(constraints.size()))
+            continue;
+        const Constraint *c = constraints[id];
+        if (c->LabelDistance == label.first && c->LabelPosition == label.second)
+            continue;
+        std::unique_ptr<Constraint> back(c->clone());
+        back->LabelDistance = label.first;
+        back->LabelPosition = label.second;
+        sketch->Constraints.set1Value(id, std::move(back));
+    }
+    // no recompute mark the drag alone made
+    if (!edit->DragConstraintTouched && sketch->isTouched())
+        sketch->purgeTouched();
+
+    setSketchMode(STATUS_NONE);
+    resetPositionText();
+    // drawn back as well as stored back
+    draw(true, false);
 }
 
 void ViewProviderSketch::cancelDragMove()

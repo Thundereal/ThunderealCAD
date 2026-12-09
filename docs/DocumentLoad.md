@@ -3943,4 +3943,12 @@ re-entries above come from. The open's own version, taken at the first
 commit after an open, is not put off: it is where undo stops, and the
 refusals above cover it.
 
+`Document.Loading` (read-only) says when a read in place would be refused as
+still loading: true from the start of a read until the GUI has restored the
+view providers and visuals (Restoring or LiveLoad), false after; in a
+program without the GUI only while the file is read. The refusal then says
+"try again when Document.Loading is False". A script that must revert or
+reload polls it; nothing is offered for the two re-entry cases, which last
+only as long as a pump inside a snapshot or a drain slice.
+
 Tests: GuiRestoreRefusedMidRead (`tests/gui/restore-refused-mid-read.py`).

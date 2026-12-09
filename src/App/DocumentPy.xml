@@ -1381,6 +1381,13 @@ Reorder object(s) in the tree view before a given object
     <Parameter Name="Restoring" Type="Boolean" />
     <Sandbox tier="value"/>
   </Attribute>
+  <Attribute Name="Loading" ReadOnly="true">
+    <Documentation>
+          <UserDocu>Indicate if the document is still loading: true from the start of a read of its file until the GUI has restored its view providers and visuals, false after. In a program without the GUI it is true only while the file is read. While it is true, restore() and load() raise RuntimeError: try again when it is false.</UserDocu>
+    </Documentation>
+    <Parameter Name="Loading" Type="Boolean" />
+    <Sandbox tier="value"/>
+  </Attribute>
   <Attribute Name="Partial" ReadOnly="true">
     <Documentation>
           <UserDocu>Indicate if the document is partially loaded</UserDocu>

@@ -272,8 +272,10 @@ PyObject*  DocumentPy::load(PyObject * args)
     // Not while it is being read, still loading, or snapshotted (report 293)
     const std::string busy = getDocumentPtr()->whyNoRestoreNow();
     if (!busy.empty()) {
-        PyErr_Format(PyExc_RuntimeError, "Cannot read the document again now: %s, try again",
-                     busy.c_str());
+        const bool loading = getDocumentPtr()->testStatus(Document::Status::Restoring)
+            || getDocumentPtr()->testStatus(Document::Status::LiveLoad);
+        PyErr_Format(PyExc_RuntimeError, "Cannot read the document again now: %s, try again%s",
+                     busy.c_str(), loading ? " when Document.Loading is False" : "");
         return nullptr;
     }
 
@@ -305,8 +307,10 @@ PyObject*  DocumentPy::restore(PyObject * args)
     // place deletes every object under whatever walks them (report 293)
     const std::string busy = getDocumentPtr()->whyNoRestoreNow();
     if (!busy.empty()) {
-        PyErr_Format(PyExc_RuntimeError, "Cannot read the document again now: %s, try again",
-                     busy.c_str());
+        const bool loading = getDocumentPtr()->testStatus(Document::Status::Restoring)
+            || getDocumentPtr()->testStatus(Document::Status::LiveLoad);
+        PyErr_Format(PyExc_RuntimeError, "Cannot read the document again now: %s, try again%s",
+                     busy.c_str(), loading ? " when Document.Loading is False" : "");
         return nullptr;
     }
     Base::FileInfo fi(filename);
@@ -3068,6 +3072,15 @@ PyObject* DocumentPy::reorderObjects(PyObject *args)
 Py::Boolean DocumentPy::getRestoring() const
 {
     return {getDocumentPtr()->testStatus(Document::Status::Restoring)};
+}
+
+Py::Boolean DocumentPy::getLoading() const
+{
+    // From the start of a read until the GUI has restored the view
+    // providers and visuals (LiveLoad): what restore() and load() refuse
+    // as "still loading" (report 293)
+    return {getDocumentPtr()->testStatus(Document::Status::Restoring)
+            || getDocumentPtr()->testStatus(Document::Status::LiveLoad)};
 }
 
 Py::Boolean DocumentPy::getPartial() const

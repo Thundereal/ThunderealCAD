@@ -13,6 +13,7 @@ failure before the hook fails the test and not the test run.
 """
 
 import ast
+import importlib.machinery
 import os
 import shutil
 import subprocess
@@ -44,6 +45,22 @@ def consoleExe():
         exe = os.path.join(FreeCAD.getHomePath(), "bin", name + ext)
         if os.path.isfile(exe):
             return exe
+    return None
+
+
+def moduleDir():
+    """The directory FreeCAD's own module file is in, as this program has it:
+    lib in a Linux or macOS build, bin in a Windows one, wherever an install
+    puts it -- the one a plain Python is to import it from. Its __file__
+    where the module has one, else the first of this program's sys.path
+    holding a FreeCAD extension module file (FreeCAD.so, FreeCAD.pyd, ...)"""
+    where = getattr(FreeCAD, "__file__", None)
+    if where and os.path.isfile(where):
+        return os.path.dirname(os.path.abspath(where))
+    for folder in sys.path:
+        for suffix in importlib.machinery.EXTENSION_SUFFIXES:
+            if folder and os.path.isfile(os.path.join(folder, "FreeCAD" + suffix)):
+                return os.path.abspath(folder)
     return None
 
 
@@ -117,7 +134,9 @@ class PyCxxExceptions(unittest.TestCase):
         python = plainPython()
         if not python:
             self.skipTest("no plain Python interpreter found")
-        lib = os.path.join(FreeCAD.getHomePath(), "lib")
+        lib = moduleDir()
+        # every build has the module: none found is a wrong lookup, not a skip
+        self.assertIsNotNone(lib, "no FreeCAD module file on %s" % sys.path)
         # The bare import first, in a child of its own. Where that alone dies
         # by a signal, the interpreter cannot load FreeCAD at all -- on macOS
         # conda's python3 has the interpreter built in while FreeCAD.so links

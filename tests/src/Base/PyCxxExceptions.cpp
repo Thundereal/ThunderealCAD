@@ -331,8 +331,11 @@ TEST_F(PyCxxExceptionsTest, theMessagesAreAsBefore)
     ASSERT_EQ(msgs.size(), 6U);
     EXPECT_EQ(Py::String(msgs[0]).as_std_string(), "std");
     EXPECT_EQ(Py::String(msgs[1]).as_std_string(), "std");
-    EXPECT_EQ(Py::String(msgs[2]).as_std_string(), "std::bad_alloc");
-    EXPECT_EQ(Py::String(msgs[3]).as_std_string(), "std::bad_alloc");
+    // what() of std::bad_alloc is the library's own text: "std::bad_alloc"
+    // in libstdc++ and libc++, "bad allocation" in MSVC's
+    const std::string badAlloc = std::bad_alloc().what();
+    EXPECT_EQ(Py::String(msgs[2]).as_std_string(), badAlloc);
+    EXPECT_EQ(Py::String(msgs[3]).as_std_string(), badAlloc);
     EXPECT_EQ(Py::String(msgs[4]).as_std_string(), "Unknown C++ exception");
     EXPECT_EQ(Py::String(msgs[5]).as_std_string(), "Unknown C++ exception");
 }

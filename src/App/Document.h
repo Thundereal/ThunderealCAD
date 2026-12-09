@@ -531,13 +531,17 @@ public:
     int64_t snapshotToLog();
     /** Why the document cannot be read again from its file in place now --
      * File > Revert, Document.restore(), Document.load() -- or empty when it
-     * can: it is still being read, the GUI is still restoring its view
-     * providers (LiveLoad), or a snapshot of it is being taken. A read in
-     * place deletes every object under whatever is walking them: run by a
-     * queued call that a snapshot's view-provider drain let through, it
-     * crashed in the drain's next object (report 293).
+     * can. Only on re-entry: a snapshot of it is being taken, the call comes
+     * from inside the event pump of its view-provider drain, or it is being
+     * read already (a read inside a read). A read in place deletes every
+     * object under whatever is walking them: run by a queued call that a
+     * snapshot's drain let through, it crashed in the drain's next object
+     * (report 293). Not while it merely loads (LiveLoad): a read between the
+     * drain's slices drops what the drain had left, and is the file again
+     * (tests/gui/progressive-load-diff.py). `whileRead`, when given, is set
+     * when the reason is the read, which Document.Loading says the end of.
      */
-    std::string whyNoRestoreNow() const;
+    std::string whyNoRestoreNow(bool* whileRead = nullptr) const;
     /// A snapshot of the document is being taken (_snapshotToLog())
     bool isSnapshotting() const;
     /** Something of the document is on the stack, using it: a recompute, a

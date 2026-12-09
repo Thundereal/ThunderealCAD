@@ -89,14 +89,35 @@ def loadingAndLoaded(path):
     # Right after the open: the drain has not run (it is the event loop's
     # next turn)
     doc = FreeCAD.openDocument(path)
+    # The user's File > Revert while it loads: refused by the command gate
+    # (it alters the document), by name, untouched by commit 6
+    box = doc.getObject("Box000")
+    box.Length = 99
+    seen = {"box": 0}
+
+    def sweepRevert():
+        w = QtWidgets.QApplication.activeModalWidget()
+        if isinstance(w, QtWidgets.QMessageBox) and "discard" in w.text():
+            seen["box"] += 1
+            w.button(QtWidgets.QMessageBox.Yes).click()
+
+    sweeper = QtCore.QTimer()
+    sweeper.timeout.connect(sweepRevert)
+    sweeper.start(50)
+    FreeCAD.setActiveDocument(doc.Name)
+    FreeCADGui.setActiveDocument(doc.Name)
+    FreeCADGui.runCommand("Std_Revert")
+    sweeper.stop()
+    check("right after the open, the user's File > Revert is refused by the command gate: "
+          "no question, nothing reverted",
+          seen["box"] == 0 and abs(doc.getObject("Box000").Length.Value - 99) < 1e-6,
+          (seen, doc.getObject("Box000").Length.Value))
+    loading = doc.Loading
     said = tryRestore(doc)
-    check("right after the open, a restore is refused, saying it is still loading",
-          said is not None and "loading" in said, said)
-    check("... and Document.Loading is True, the refusal naming it",
-          doc.Loading is True and said is not None and "Document.Loading is False" in said,
-          (doc.Loading, said))
-    check("... and the document keeps its objects", len(doc.Objects) == COUNT,
-          len(doc.Objects))
+    check("right after the open, still loading, a restore reads it again (commit 6: not "
+          "refused while it merely loads)",
+          loading is True and said is None and len(doc.Objects) == COUNT,
+          (loading, said, len(doc.Objects)))
     pump(5)
     FreeCAD.closeDocument(doc.Name)
     pump(1)
@@ -218,11 +239,12 @@ def cadenceWhileLoading(path):
             return len(doc.getTransactionVersions())
 
         first = commit(11)
-        loading = tryRestore(doc)
+        # Still loading, read from Document.Loading: since commit 6 a restore
+        # here would read the file again, not tell
+        loading = doc.Loading
         second = commit(12)
         check("a cadence version is not taken while the document is still loading",
-              loading is not None and "loading" in loading and second == first,
-              (loading, first, second))
+              loading is True and second == first, (loading, first, second))
         pump(8)
         third = commit(13)
         check("... and is taken at a commit after the load", third == second + 1,

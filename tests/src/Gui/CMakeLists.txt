@@ -326,6 +326,26 @@ if(TARGET FreeCADGui)
     add_test(NAME ViewGLFormat_tests_run
              COMMAND ViewGLFormat_tests_run)
 
+    # Esc or another mouse button aborts a drag, one way everywhere
+    # (src/Gui/DragAbort.h, docs/DragAbort.md): the filter's rules on a
+    # synthetic drag, events sent to widgets never shown, under the
+    # offscreen platform.
+    add_executable(DragAbort_tests_run
+                   ${CMAKE_CURRENT_SOURCE_DIR}/DragAbort.cpp)
+    target_include_directories(DragAbort_tests_run PRIVATE
+        ${CMAKE_SOURCE_DIR}
+        ${CMAKE_SOURCE_DIR}/src
+        ${CMAKE_BINARY_DIR}/src
+        ${Python3_INCLUDE_DIRS}
+        ${XercesC_INCLUDE_DIRS}
+        ${COIN3D_INCLUDE_DIRS}
+        ${Boost_INCLUDE_DIRS})
+    target_link_libraries(DragAbort_tests_run
+                          gtest_main FreeCADGui FreeCADApp FreeCADBase
+                          ${QtCore_LIBRARIES} ${QtWidgets_LIBRARIES})
+    add_test(NAME DragAbort_tests_run
+             COMMAND DragAbort_tests_run)
+
     # The expression editor (src/Gui/ExpressionEditorView.h): the text
     # form's parse, and its dump and apply over a live document, the line
     # diff, and the formats the expression highlighter gives. A highlighter

@@ -6668,7 +6668,7 @@ claims fail. For the bar's test, on the staged build of 39812cf099, which has no
 five claims of what the bar shows fail and the rest pass. TestWorkerPool
 144 OK.
 
-## 104. One switch for all of it, in the status bar (2026-12-09)
+## 106. One switch for all of it, in the status bar (2026-12-09)
 
 The user: "one small feature needed, considering worker is still not as
 reliable as we hoped. add a small button beside the expression sandbox

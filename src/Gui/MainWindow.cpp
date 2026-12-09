@@ -655,7 +655,7 @@ MainWindow::MainWindow(QWidget * parent, Qt::WindowFlags f)
     addStatusBarItem(new Dialog::SandboxIndicator(statusBar()),
                      {"SB_SandboxIndicator", QString(), StatusBarSlot::Right, 910, false, 0});
     // Beside it, the worker processes' master switch (Preferences/Workers:
-    // Enabled, docs/WorkerProcess.md sec 104): lit while work may go to a
+    // Enabled, docs/WorkerProcess.md sec 106): lit while work may go to a
     // worker, a click flips it. Titled, so the status bar's menu can hide it
     addStatusBarItem(new WorkerIndicator(statusBar()),
                      {"SB_WorkerIndicator",

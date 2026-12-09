@@ -714,7 +714,7 @@ class TestWorkerPool(unittest.TestCase):
 
     def testSwitchedOffNoneAvailable(self):
         """The workers' master switch (Workers/Enabled, the status bar's
-        worker button, docs/WorkerProcess.md sec 104): off, none is to be
+        worker button, docs/WorkerProcess.md sec 106): off, none is to be
         had, whatever the pool size says, and the reason says so; on, the
         next start has them again"""
         group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
@@ -732,7 +732,7 @@ class TestWorkerPool(unittest.TestCase):
     def testSwitchedOffLetsWorkersAndCopyGo(self):
         """Switched off, the pool lets its idle workers go at once, a kept
         one with them, drops its copy, and no worker stands by: nothing is
-        left copying for a worker (docs/WorkerProcess.md sec 104)"""
+        left copying for a worker (docs/WorkerProcess.md sec 106)"""
         group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
         self.addCleanup(group.RemBool, "Enabled")
         self.assertTrue(self.pool.start(), self.pool.info()["Reason"])

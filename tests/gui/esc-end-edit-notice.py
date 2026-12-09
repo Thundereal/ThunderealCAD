@@ -157,17 +157,26 @@ def point_drag(sk, with_escape=True):
     x, y = view3d().getPointOnScreen(FreeCAD.Vector(10, 5, 0))
     h = view3d().getSize()[1]
     start = QtCore.QPoint(int(x), int(h - 1 - y))
-    QtTest.QTest.mouseMove(gl(), start)
+    # Through the main window's QWindow, in its coordinates: mouse events
+    # QTest sends to the viewport widget itself never reach Coin (no
+    # preselection, no press on the point), so the drag would be no drag.
+    mw = FreeCADGui.getMainWindow()
+    win = mw.windowHandle()
+
+    def at(p):
+        return gl().mapTo(mw, p)
+
+    QtTest.QTest.mouseMove(win, at(start))
     settle(0.2)
-    QtTest.QTest.mousePress(gl(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start)
+    QtTest.QTest.mousePress(win, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, at(start))
     settle(0.1)
     for i in range(1, 8):
-        QtTest.QTest.mouseMove(gl(), start + QtCore.QPoint(5 * i, 3 * i))
+        QtTest.QTest.mouseMove(win, at(start + QtCore.QPoint(5 * i, 3 * i)))
         settle(0.03)
     if with_escape:
         escape(gl())
-    QtTest.QTest.mouseRelease(gl(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
-                              start + QtCore.QPoint(35, 21))
+    QtTest.QTest.mouseRelease(win, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
+                              at(start + QtCore.QPoint(35, 21)))
     settle(0.5)
     return sk.getPoint(0, 2)
 

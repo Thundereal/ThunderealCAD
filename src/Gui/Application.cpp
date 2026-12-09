@@ -74,6 +74,7 @@
 #include <QLoggingCategory>
 
 #include <App/Document.h>
+#include <App/ParamRegistry.h>
 #include <App/SaveTrigger.h>
 #include <App/Transactions.h>
 #include <optional>
@@ -700,6 +701,12 @@ private:
 
 Application::Application(bool GUIenabled)
 {
+    // The generated parameter classes of the Gui side, made on the main
+    // thread now that the GUI is up, before a pool thread can be the first
+    // to read one (docs/ParamThreads.md)
+    if (GUIenabled) {
+        App::ParamRegistry::openSide(true);
+    }
     //App::GetApplication().Attach(this);
     // What each object's recompute takes, from the start: an edit's
     // recompute expected to be long goes to a worker (docs/WorkerProcess.md

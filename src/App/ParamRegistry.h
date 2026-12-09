@@ -299,8 +299,25 @@ public:
     /// One static instance of this per generated XxxParams.cpp.
     struct AppExport Registrar
     {
-        explicit Registrar(std::vector<ParamInfo>&& infos);
+        /** Register a generated class's entries. `construct` makes the
+         * class (its cached values); it is called on the main thread once
+         * the class's side is open (openSide()), at once when it already
+         * is, so that no pool thread is the first to make it -- making it
+         * reads the parameter documents, which are not guarded
+         * (docs/ParamThreads.md). `guiSide`: the class is a Gui library's,
+         * whose defaults may need the GUI.
+         */
+        explicit Registrar(std::vector<ParamInfo>&& infos,
+                           void (*construct)() = nullptr,
+                           bool guiSide = false);
     };
+
+    /** Make every generated class of a side registered so far, and any
+     * registered later at once. Called on the main thread: the App side
+     * once the application and its parameters exist, the Gui side once
+     * the GUI is up.
+     */
+    static void openSide(bool guiSide);
 
 private:
     ParamRegistry() = default;

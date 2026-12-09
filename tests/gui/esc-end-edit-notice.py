@@ -234,7 +234,11 @@ def run():
         if found:
             n = found[0]
             text = n.findChild(QtWidgets.QLabel, "text").text()
-            check("it names End edit's key", "Shift+Esc" in text, text)
+            # The key as the platform writes it, as the notice does (NativeText):
+            # "Shift+Esc" on Linux and Windows, the modifier and key symbols on
+            # macOS.
+            key = QtGui.QKeySequence("Shift+Esc").toString(QtGui.QKeySequence.NativeText)
+            check("it names End edit's key", key in text, (key, text))
             ok, geo = placed(n)
             check("bottom-centre, clear of the corners", ok, geo)
             check("the focus stays where it was", focus() is had,

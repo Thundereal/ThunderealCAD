@@ -116,9 +116,12 @@ def restarted_reads():
     script = os.path.join(OUT, "restart.py")
     with open(script, "w") as f:
         f.write(code)
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
-    subprocess.run([cmd, "--user-cfg", cfg, script], timeout=120,
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=flags)
+    # Through freecad.hiddenprocess, which keeps a console program's window
+    # off the user's screen on Windows (TestHiddenProcess checks every start)
+    from freecad import hiddenprocess
+
+    hiddenprocess.run([cmd, "--user-cfg", cfg, script], timeout=120,
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         return open(out).read().strip()
     except OSError as e:

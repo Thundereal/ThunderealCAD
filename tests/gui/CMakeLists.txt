@@ -4307,3 +4307,9 @@ fc_add_gui_test(GuiEscEndEditNotice_tests_run
 # follows; End edit's tooltip names the page.
 fc_add_gui_test(GuiEscapeEndsEditCheckbox_tests_run
                 escape-ends-edit-checkbox.py --timeout 300)
+
+# Mesh > Add triangle (Mesh_AddFacet) on a mesh: the program goes on (its
+# helper view provider's property writes reached the command's undo step
+# under an unregistered type and crashed it); the helper's markers and
+# triangle drawn; Add triangle in one step; Esc and Finish in none.
+fc_add_gui_test(GuiMeshAddFacet_tests_run mesh-add-facet.py --timeout 300)

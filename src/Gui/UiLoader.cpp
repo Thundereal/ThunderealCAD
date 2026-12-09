@@ -32,6 +32,8 @@
 #endif
 
 #include <functional>
+#include <set>
+#include <Base/Console.h>
 #include <Base/Interpreter.h>
 
 #include "UiLoader.h"
@@ -516,10 +518,41 @@ UiLoader::~UiLoader() = default;
 QWidget* UiLoader::createWidget(const QString & className, QWidget * parent,
                                 const QString& name)
 {
-    if (this->cw.contains(className))
-        return QUiLoader::createWidget(className, parent, name);
+    QWidget* widget = this->cw.contains(className)
+        ? QUiLoader::createWidget(className, parent, name)
+        : createFromWidgetFactory(className, parent, name);
+    if (!widget && loading)
+        warnDropped(className, name);
+    return widget;
+}
 
-    return createFromWidgetFactory(className, parent, name);
+QWidget* UiLoader::load(QIODevice* device, QWidget* parentWidget)
+{
+    const QString outerSource = source;
+    const bool outerLoading = loading;
+    auto file = qobject_cast<QFile*>(device);
+    source = file ? file->fileName() : QStringLiteral("<a form read from a device>");
+    loading = true;
+    QWidget* form = QUiLoader::load(device, parentWidget);
+    source = outerSource;
+    loading = outerLoading;
+    return form;
+}
+
+void UiLoader::warnDropped(const QString& className, const QString& name) const
+{
+    // The form builder leaves out a widget it is given no object for, and
+    // everything inside it, and says nothing: BIM's IFC export page lost a
+    // box of two settings so, for want of Gui::PrefCheckableGroupBox, and no
+    // one knew. Once for each class and file, however many there are of it.
+    static std::set<std::pair<QString, QString>> warned;
+    if (!warned.emplace(className, source).second)
+        return;
+    Base::Console().Warning("'%s' names a widget of the class %s (object '%s'), which this "
+                            "program cannot make: it is left out of the form, with everything "
+                            "inside it\n",
+                            source.toUtf8().constData(), className.toUtf8().constData(),
+                            name.toUtf8().constData());
 }
 
 // ----------------------------------------------------

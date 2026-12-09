@@ -31,6 +31,7 @@
 #include <QMenu>
 #include <QToolBar>
 #include <QWidgetAction>
+#include <QTemporaryDir>
 #include <QTest>
 
 #include <QLabel>
@@ -44,6 +45,7 @@
 #include <App/ExpressionParser.h>
 #include <App/Placement.h>
 #include <App/PropertyUnits.h>
+#include <Base/Console.h>
 #include <Base/Parameter.h>
 #include <src/App/InitApplication.h>
 
@@ -3000,6 +3002,91 @@ private Q_SLOTS:
         tick();
         QCOMPARE(mirror.dialogCount(), 0);
         QVERIFY(!mirror.isRunning());
+    }
+
+    void test_uiLoaderNamesADroppedWidget()
+    {
+        // A form naming a widget class nothing here can make: the form
+        // builder leaves it out with everything inside it, and the loader
+        // says so -- the class, the object and the file -- once for each
+        // class and file, however many widgets and loads (BIM's IFC export
+        // page lost a box of two settings unsaid, for want of
+        // Gui::PrefCheckableGroupBox)
+        struct Told: Base::ILogger
+        {
+            std::vector<std::string> warnings;
+            void SendLog(const std::string& /*notifiername*/,
+                         const std::string& msg,
+                         Base::LogStyle level,
+                         Base::IntendedRecipient /*recipient*/,
+                         Base::ContentType /*content*/) override
+            {
+                if (level == Base::LogStyle::Warning
+                    && msg.find("Gui::NoSuchBox") != std::string::npos) {
+                    warnings.push_back(msg);
+                }
+            }
+            const char* Name() override
+            {
+                return "UiLoaderDroppedTold";
+            }
+        };
+        static const char ui[] = R"(<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>Form</class>
+ <widget class="QWidget" name="Form">
+  <layout class="QVBoxLayout" name="outer">
+   <item>
+    <widget class="Gui::NoSuchBox" name="lostBox">
+     <layout class="QVBoxLayout" name="inner">
+      <item>
+       <widget class="QCheckBox" name="lostCheck"/>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="Gui::NoSuchBox" name="lostAgain"/>
+   </item>
+   <item>
+    <widget class="QCheckBox" name="keptCheck"/>
+   </item>
+  </layout>
+ </widget>
+</ui>
+)";
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString a = dir.filePath(QStringLiteral("a.ui"));
+        const QString b = dir.filePath(QStringLiteral("b.ui"));
+        for (const QString& path : {a, b}) {
+            QFile out(path);
+            QVERIFY(out.open(QIODevice::WriteOnly));
+            out.write(ui);
+        }
+        Gui::GetWidgetFactorySupplier();
+        auto loader = Gui::UiLoader::newInstance();
+        Told told;
+        Base::Console().AttachObserver(&told);
+        std::vector<std::unique_ptr<QWidget>> forms;
+        for (const QString& path : {a, a, b}) {
+            QFile in(path);
+            QVERIFY(in.open(QIODevice::ReadOnly));
+            forms.emplace_back(loader->load(&in));
+        }
+        Base::Console().DetachObserver(&told);
+        for (const auto& form : forms) {
+            QVERIFY(form);
+            QVERIFY(form->findChild<QCheckBox*>(QStringLiteral("keptCheck")));
+            QVERIFY(!form->findChild<QWidget*>(QStringLiteral("lostBox")));
+            QVERIFY(!form->findChild<QWidget*>(QStringLiteral("lostCheck")));
+        }
+        QCOMPARE(told.warnings.size(), size_t(2));
+        const std::string first = told.warnings[0];
+        QVERIFY2(first.find(a.toStdString()) != std::string::npos, first.c_str());
+        QVERIFY2(first.find("'lostBox'") != std::string::npos, first.c_str());
+        QVERIFY2(told.warnings[1].find(b.toStdString()) != std::string::npos,
+                 told.warnings[1].c_str());
     }
 };
 

@@ -272,6 +272,41 @@ class ParameterTestCase(unittest.TestCase):
         self.assertEqual(Temp.GetFloat("ExTest"), 4711.4711, "ExportImport error")
         Temp = 0
 
+    # A failing call ends as a Python exception the caller's except sees, and
+    # the line after the try runs. Before, the C++ exception (Base::FileException
+    # here) went through the interpreter: the except and every frame up to the
+    # C++ caller were skipped (ParameterGrpPy::guarded, docs/PythonBindings.md)
+    def _reached(self, call):
+        reached = []
+        try:
+            call()
+            reached.append("returned")
+        except Exception as e:
+            reached.append(type(e).__name__)
+        reached.append("after")
+        return reached
+
+    def testImportOfAMissingFileRaisesInPython(self):
+        missing = _temp.folder() + os.sep + "NoSuchFile.FCParam"
+        reached = self._reached(lambda: self.TestPar.GetGroup("Missing").Import(missing))
+        self.assertEqual(len(reached), 2, reached)
+        self.assertNotEqual(reached[0], "returned", reached)
+        self.assertEqual(reached[1], "after", reached)
+
+    def testInsertOfAMissingFileRaisesInPython(self):
+        missing = _temp.folder() + os.sep + "NoSuchFile.FCParam"
+        reached = self._reached(lambda: self.TestPar.GetGroup("Missing").Insert(missing))
+        self.assertEqual(len(reached), 2, reached)
+        self.assertNotEqual(reached[0], "returned", reached)
+        self.assertEqual(reached[1], "after", reached)
+
+    def testExportToAnUnwritablePathReturns(self):
+        # the save says it failed in the report and returns: nothing to raise
+        unwritable = _temp.folder() + os.sep + "no-such-dir" + os.sep + "Export.FCParam"
+        reached = self._reached(lambda: self.TestPar.Export(unwritable))
+        self.assertEqual(reached[-1], "after", reached)
+        self.assertFalse(os.path.exists(unwritable))
+
     def tearDown(self):
         # remove all
         TestPar = FreeCAD.ParamGet("System parameter:Test")

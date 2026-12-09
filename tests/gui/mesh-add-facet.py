@@ -68,10 +68,20 @@ def gl():
     return view3d().graphicsView().viewport()
 
 
+def win():
+    """The main window's QWindow, where the pointer goes in: a mouse event
+    sent to the viewport widget never reaches Coin on Windows (as
+    tests/gui/drag-keeps-the-view.py found); the window takes the
+    platform's path on every system"""
+    return FreeCADGui.getMainWindow().windowHandle()
+
+
 def at(world):
-    """A world point's place in the viewport widget"""
-    p = view3d().getPointOnViewport(FreeCAD.Vector(*world))
-    return QtCore.QPoint(int(p[0]), int(gl().height() - 1 - p[1]))
+    """A world point's place in the main window's coordinates"""
+    x, y = view3d().getPointOnViewport(FreeCAD.Vector(*world))
+    h = view3d().getSize()[1]
+    g = gl().mapToGlobal(QtCore.QPoint(int(round(x)), int(round(h - 1 - y))))
+    return FreeCADGui.getMainWindow().mapFromGlobal(g)
 
 
 def nodes(kind, all_children):
@@ -137,7 +147,7 @@ class Popups:
 def hover(world):
     p = at(world)
     for k in (6, 3, 0):
-        QtTest.QTest.mouseMove(gl(), p + QtCore.QPoint(k, k))
+        QtTest.QTest.mouseMove(win(), p + QtCore.QPoint(k, k))
         settle(0.05)
     settle(0.2)
     return p
@@ -148,9 +158,9 @@ def pick(world, menu_pick=None):
     settle(0.8)  # past the double-click interval
     p = hover(world)
     with Popups(menu_pick) as pops:
-        QtTest.QTest.mousePress(gl(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, p)
+        QtTest.QTest.mousePress(win(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, p)
         settle(0.1)
-        QtTest.QTest.mouseRelease(gl(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, p)
+        QtTest.QTest.mouseRelease(win(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, p)
     return pops.seen
 
 
@@ -158,9 +168,9 @@ def right_click(world, menu_pick):
     settle(0.8)
     p = hover(world)
     with Popups(menu_pick) as pops:
-        QtTest.QTest.mousePress(gl(), QtCore.Qt.RightButton, QtCore.Qt.NoModifier, p)
+        QtTest.QTest.mousePress(win(), QtCore.Qt.RightButton, QtCore.Qt.NoModifier, p)
         settle(0.1)
-        QtTest.QTest.mouseRelease(gl(), QtCore.Qt.RightButton, QtCore.Qt.NoModifier, p)
+        QtTest.QTest.mouseRelease(win(), QtCore.Qt.RightButton, QtCore.Qt.NoModifier, p)
     return pops.seen
 
 
@@ -243,7 +253,8 @@ def run():
             viewer().setRedirectToSceneGraph(True)
             settle(0.2)
 
-        seen = right_click((40, 20, 0), "Finish")
+        # inside the view, between the two triangles (off the mesh)
+        seen = right_click((15, 8, 0), "Finish")
         check("the right-click menu offers Finish", any("Finish" in s for s in seen), seen)
         settle(1.0)
         check("Finish leaves no undo step", doc.UndoCount == steps, doc.UndoNames)

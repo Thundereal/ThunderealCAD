@@ -152,7 +152,7 @@ public:
                 )
         cog.out(
             f"""
-    static const {param.C_Type} & get{param.name}();
+    static {param.C_Type} get{param.name}();
     static const {param.C_Type} & default{param.name}();
     static void remove{param.name}();
     static void set{param.name}(const {param.C_Type} &v);
@@ -196,6 +196,9 @@ def define(module, header=True):
         cog.out(
             f"""
 {trace_comment()}
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -242,10 +245,17 @@ public:
     }}"""
         )
 
+    # Read from any thread: a scalar is an atomic, a string is guarded by
+    # valueLock (docs/ParamThreads.md); the getters hand out copies.
     for param in params:
         cog.out(
             f"""
-    {param.C_Type} {param.name};"""
+    {param.member_type} {param.name};"""
+        )
+    if any(param.is_text for param in params):
+        cog.out(
+            f"""
+    mutable std::shared_mutex valueLock;"""
         )
 
     cog.out(
@@ -308,7 +318,33 @@ public:
     )
 
     for param in params:
-        if not param.on_change:
+        if param.is_text and not param.on_change:
+            cog.out(
+                f"""
+    {trace_comment()}
+    static void update{param.name}({class_name}P *self) {{
+        auto v = {param.getter('self')};
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->{param.name} = std::move(v);
+    }}"""
+            )
+        elif param.is_text:
+            cog.out(
+                f"""
+    {trace_comment()}
+    static void update{param.name}({class_name}P *self) {{
+        auto v = {param.getter('self')};
+        {{
+            std::unique_lock<std::shared_mutex> guard(self->valueLock);
+            if (self->{param.name} == v) {{
+                return;
+            }}
+            self->{param.name} = std::move(v);
+        }}
+        {class_name}::on{param.name}Changed();
+    }}"""
+            )
+        elif not param.on_change:
             cog.out(
                 f"""
     {trace_comment()}
@@ -322,8 +358,7 @@ public:
     {trace_comment()}
     static void update{param.name}({class_name}P *self) {{
         auto v = {param.getter('self')};
-        if (self->{param.name} != v) {{
-            self->{param.name} = v;
+        if (self->{param.name}.exchange(v) != v) {{
             {class_name}::on{param.name}Changed();
         }}
     }}"""
@@ -357,9 +392,15 @@ static const App::ParamRegistry::Registrar _{class_name}Registrar({{"""
             f"""
     {param.registry_entry(namespace, class_name, param_path)},"""
         )
+    # The class is made on the main thread once the parameters are loaded --
+    # with the application for a library's App side, once the GUI is up for
+    # a Gui side -- never first by a pool thread (docs/ParamThreads.md).
+    module_dir = get_module_path(module).replace("\\", "/")
+    gui_side = "true" if (module_dir == "Gui" or module_dir.endswith("/Gui")
+                          or "/Gui/" in module_dir) else "false"
     cog.out(
         f"""
-}});
+}}, [] {{ (void)instance(); }}, {gui_side});
 """
     )
 
@@ -403,8 +444,7 @@ const char *{class_name}::doc{param.name}() {{
         cog.out(
             f"""
 {trace_comment()}
-const {param.C_Type} & {class_name}::get{param.name}() {{
-    return instance()->{param.name};
+{param.C_Type} {class_name}::get{param.name}() {{{param.get_body}
 }}
 """
         )
@@ -421,8 +461,7 @@ const {param.C_Type} & {class_name}::default{param.name}() {{
             f"""
 {trace_comment()}
 void {class_name}::set{param.name}(const {param.C_Type} &v) {{
-    {param.setter()};
-    instance()->{param.name} = v;
+    {param.setter()};{param.set_body}
 }}
 """
         )
@@ -776,6 +815,34 @@ class Param:
             if '::' not in property_type:
                 property_type = 'App::'+property_type
             self.PropertyType = property_type
+
+    @property
+    def is_text(self):
+        return self.C_Type in ("std::string", "QString")
+
+    @property
+    def member_type(self):
+        return self.C_Type if self.is_text else f"std::atomic<{self.C_Type}>"
+
+    @property
+    def get_body(self):
+        if self.is_text:
+            return f"""
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->{self.name};"""
+        return f"""
+    return instance()->{self.name}.load();"""
+
+    @property
+    def set_body(self):
+        if self.is_text:
+            return f"""
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->{self.name} = v;"""
+        return f"""
+    instance()->{self.name} = v;"""
 
     def handle(self, prefix):
         if self.subpath:

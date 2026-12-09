@@ -26,6 +26,7 @@
 #include <cctype>
 #include <cerrno>
 #include <cstdio>
+#include <mutex>
 #include <cstdlib>
 #include <cstring>
 #include <sstream>
@@ -460,7 +461,54 @@ bool ParamRegistry::isSet(const ParamInfo& info) const
     return false;
 }
 
-ParamRegistry::Registrar::Registrar(std::vector<ParamInfo>&& infos)
+namespace
+{
+// The generated classes waiting for their side to open, and which sides
+// are open. Registrars run at a library's load: before main for the linked
+// libraries, on the thread that loads a module for the rest.
+struct Sides
+{
+    std::mutex mutex;
+    bool open[2] = {false, false};
+    std::vector<void (*)()> pending[2];
+};
+
+Sides& sides()
+{
+    static Sides* inst = new Sides;
+    return *inst;
+}
+}  // namespace
+
+ParamRegistry::Registrar::Registrar(std::vector<ParamInfo>&& infos,
+                                    void (*construct)(),
+                                    bool guiSide)
 {
     ParamRegistry::instance().add(std::move(infos));
+    if (!construct) {
+        return;
+    }
+    auto& s = sides();
+    {
+        std::lock_guard<std::mutex> guard(s.mutex);
+        if (!s.open[guiSide]) {
+            s.pending[guiSide].push_back(construct);
+            return;
+        }
+    }
+    construct();
+}
+
+void ParamRegistry::openSide(bool guiSide)
+{
+    auto& s = sides();
+    std::vector<void (*)()> todo;
+    {
+        std::lock_guard<std::mutex> guard(s.mutex);
+        s.open[guiSide] = true;
+        todo.swap(s.pending[guiSide]);
+    }
+    for (auto construct : todo) {
+        construct();
+    }
 }

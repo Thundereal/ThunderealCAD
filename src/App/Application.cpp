@@ -99,6 +99,7 @@
 
 #include "Annotation.h"
 #include "Application.h"
+#include "ParamRegistry.h"
 #include "ServiceWorkers.h"
 #include "WorkerPool.h"
 #include "ShuttingDown.h"
@@ -3724,6 +3725,10 @@ void Application::initApplication()
     if (!(mConfig["Verbose"] == "Strict"))
         Base::Console().Log("Create Application\n");
     Application::_pcSingleton = new Application(mConfig);
+    // The generated parameter classes of the App side, made here on the
+    // main thread before any pool thread can be the first to read one
+    // (docs/ParamThreads.md)
+    ParamRegistry::openSide(false);
 #ifdef FC_EXPR_IMAGE_HOST
     // the expression surface's record on save and open (docs/Sandbox.md
     // 7.17 (b)); it connects application signals, so not before this

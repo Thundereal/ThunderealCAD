@@ -702,6 +702,12 @@ fc_add_gui_test(GuiToolbarMenuButtons_tests_run
                 toolbar-menu-buttons.py
                 --timeout 180)
 
+# A button of the Edit tool bar that has no menu (Refresh, Share document) is
+# as wide as any plain button; Undo and Redo keep the width of a menu button.
+fc_add_gui_test(GuiEditToolbarPlainWidth_tests_run
+                edit-toolbar-plain-width.py
+                --timeout 180)
+
 # Entry 215: every change in a chamfer's panel an undo step of its own, as
 # the fillet's (entry 136); Cancel takes the edit back.
 fc_add_gui_test(GuiChamferUndoSteps_tests_run chamfer-undo-steps.py

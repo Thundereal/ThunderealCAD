@@ -32,6 +32,7 @@ SET(Test_SRCS
     UserPaths.py
     CrashHandlerBound.py
     CrashExit.py
+    PyCxxExceptions.py
     SandboxPyodide.py
     SandboxGui.py
     SandboxWidgets.py

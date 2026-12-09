@@ -278,6 +278,11 @@ namespace Py
             {
                 return 0;
             }
+            catch( ... )
+            {
+                Py::handleUnknownException();
+                return 0;
+            }
         }
 
         static PyObject *method_varargs_call_handler( PyObject *_self_and_name_tuple, PyObject *_args )
@@ -315,6 +320,11 @@ namespace Py
             {
                 return 0;
             }
+            catch( ... )
+            {
+                Py::handleUnknownException();
+                return 0;
+            }
         }
 
         static PyObject *method_keyword_call_handler( PyObject *_self_and_name_tuple, PyObject *_args, PyObject *_keywords )
@@ -341,6 +351,11 @@ namespace Py
             }
             catch( BaseException & )
             {
+                return 0;
+            }
+            catch( ... )
+            {
+                Py::handleUnknownException();
                 return 0;
             }
         }

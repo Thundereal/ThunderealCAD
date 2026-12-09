@@ -510,36 +510,32 @@ BaseExport extern PyObject* PyExc_FC_PropertyError;
  */
 #define PY_TRY	try
 
-#define __PY_CATCH(R)                                               \
-    catch(Base::Exception &e)                                       \
-    {                                                               \
-        auto pye = e.getPyExceptionType();                          \
-        if(!pye)                                                    \
-            pye = Base::PyExc_FC_GeneralError;                      \
-        _Py_ErrorObj(R,pye,e.getPyObject());                        \
-    }                                                               \
-    catch(const std::exception &e)                                  \
-    {                                                               \
-        _Py_Error(R,Base::PyExc_FC_GeneralError, e.what());         \
-    }                                                               \
-    catch(const Py::Exception&)                                     \
-    {                                                               \
-        R;                                                          \
-    }                                                               \
+/** Set the Python error for the C++ exception being handled, the way
+ * _PY_CATCH always has: a Base::Exception as its getPyExceptionType() (else
+ * Base.FreeCADError) carrying getPyObject(), a std::exception as
+ * Base.FreeCADError(what()), a Py::Exception as it is (its error is already
+ * set), anything else as Base.FreeCADError("Unknown C++ exception") -- unless
+ * DONT_CATCH_CXX_EXCEPTIONS is defined (debug builds), when anything else is
+ * rethrown. Call it only inside a catch block. The one body of _PY_CATCH and
+ * of PyCXX's unknown-exception hook (docs/PythonBindings.md).
+ */
+BaseExport void setPyExceptionFromCurrent();
 
-#ifndef DONT_CATCH_CXX_EXCEPTIONS
+/** A converter for exceptions Base does not know, tried by the PyCXX hook
+ * before setPyExceptionFromCurrent(): called inside a catch block, it sets
+ * the Python error and returns true for an exception it knows (rethrow it
+ * with try { throw; } to look), false for any other. Not used by _PY_CATCH.
+ */
+using PyExceptionConverter = bool (*)();
+BaseExport void addPyExceptionConverter(PyExceptionConverter converter);
+
 /// see docu of PY_TRY
-#  define _PY_CATCH(R)                                              \
-    __PY_CATCH(R)                                                   \
+#define _PY_CATCH(R)                                                \
     catch(...)                                                      \
     {                                                               \
-        _Py_Error(R,Base::PyExc_FC_GeneralError,"Unknown C++ exception"); \
+        Base::setPyExceptionFromCurrent();                          \
+        R;                                                          \
     }
-
-#else
-/// see docu of PY_TRY
-#  define _PY_CATCH(R) __PY_CATCH(R)
-#endif  // DONT_CATCH_CXX_EXCEPTIONS
 
 #define PY_CATCH _PY_CATCH(return(nullptr))
 

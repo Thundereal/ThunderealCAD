@@ -56,6 +56,11 @@
         { \
             return 0; \
         } \
+        catch( ... ) \
+        { \
+            Py::handleUnknownException(); \
+            return 0; \
+        } \
     }
 #define PYCXX_VARARGS_METHOD_DECL( CLS, NAME ) \
     static PyObject *PYCXX_VARARGS_METHOD_NAME( NAME )( PyObject *_self, PyObject *_a, PyObject * ) \
@@ -70,6 +75,11 @@
         } \
         catch( Py::BaseException & ) \
         { \
+            return 0; \
+        } \
+        catch( ... ) \
+        { \
+            Py::handleUnknownException(); \
             return 0; \
         } \
     }
@@ -89,6 +99,11 @@
         } \
         catch( Py::BaseException & ) \
         { \
+            return 0; \
+        } \
+        catch( ... ) \
+        { \
+            Py::handleUnknownException(); \
             return 0; \
         } \
     }
@@ -296,6 +311,11 @@ namespace Py
             }
             catch( BaseException & )
             {
+                return -1;
+            }
+            catch( ... )
+            {
+                Py::handleUnknownException();
                 return -1;
             }
             return 0;

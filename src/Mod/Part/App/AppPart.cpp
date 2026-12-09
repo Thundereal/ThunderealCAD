@@ -213,6 +213,36 @@ PyObject* Part::PartExceptionOCCRangeError;
 PyObject* Part::PartExceptionOCCConstructionError;
 PyObject* Part::PartExceptionOCCDimensionError;
 
+namespace
+{
+/** For PyCXX's exception hook (Base::addPyExceptionConverter): an OCCT failure
+ * thrown from a PyCXX method becomes Part.OCCError with the text PY_CATCH_OCC
+ * gives it (OCCError.h). Generated bindings and PY_CATCH_OCC map their own.
+ */
+bool convertOccFailure()
+{
+    try {
+        throw;
+    }
+    catch (const Standard_Failure& e) {
+        std::string str = typeid(e).name();
+        str += " ";
+        Standard_CString msg = e.GetMessageString();
+        if (msg) {
+            str += msg;
+        }
+        else {
+            str += "No OCCT Exception Message";
+        }
+        PyErr_SetString(Part::PartExceptionOCCError, str.c_str());
+        return true;
+    }
+    catch (...) {
+        return false;
+    }
+}
+}  // namespace
+
 #include "OCCTFork.h" // the fillet settings handed to the OCCT fork
 #include "MeshService.h"
 
@@ -292,6 +322,7 @@ PyMOD_INIT_FUNC(Part)
     Py_INCREF(OCCError);
     PyModule_AddObject(partModule, "OCCError", OCCError);
     PartExceptionOCCError = OCCError; //set global variable ;(
+    Base::addPyExceptionConverter(&convertOccFailure);
 
     // domain error
     PartExceptionOCCDomainError = PyErr_NewException("Part.OCCDomainError", PartExceptionOCCError, nullptr);

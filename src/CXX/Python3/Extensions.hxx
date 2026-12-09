@@ -62,6 +62,21 @@ namespace Py
 {
     class ExtensionModuleBase;
 
+    // FreeCAD (not upstream PyCXX): every dispatcher in this directory that
+    // calls a C++ method or slot for Python catches Py::BaseException and,
+    // after it, anything else with catch( ... ), from which it calls
+    // handleUnknownException() and returns its error value. Without it a
+    // C++ exception of any other type unwinds through CPython's frames,
+    // past every Python except (docs/PythonBindings.md).
+    //
+    // handleUnknownException() must be called inside a catch block. It calls
+    // the handler set with setUnknownExceptionHandler(), which may rethrow
+    // (throw;) what it does not want converted; with none set, or if the
+    // handler sets no Python error, it raises SystemError.
+    typedef void (*UnknownExceptionHandler)();
+    PYCXX_EXPORT void setUnknownExceptionHandler( UnknownExceptionHandler handler );
+    PYCXX_EXPORT void handleUnknownException();
+
     // Make an Exception Type for use in raising custom exceptions
     class PYCXX_EXPORT ExtensionExceptionType : public Object
     {

@@ -532,9 +532,10 @@ Params = [
               "mouse on a page."),
 
     # --- Line widths, styles and standards. Decorations/LineStyleHighlight
-    # is not listed: the Annotation page stores it and nothing that draws
-    # reads it, here or upstream. What draws reads HighlightStyle, which no
-    # page stores. LineStyleSection is the default of a new view's section
+    # is retired: the Annotation page stored its detail highlight style there
+    # and nothing that draws read it, so the choice never took. The page
+    # stores HighlightStyle now, which is what draws; a LineStyleHighlight
+    # left in a profile is not read. LineStyleSection is the default of a new view's section
     # line, as upstream; the key SectionLine, a pen style no page stored,
     # is gone. General/EdgeCapStyle was read with
     # 0x20, which is none of its three values and was taken as round, as 0 is.
@@ -569,9 +570,8 @@ Params = [
     ParamInt('HighlightStyle', 2, subpath='Decorations',
         title = "Detail highlight style",
         doc = "Line style of the detail highlight in new views, as the number of\n"
-              "a line of the active line standard. Applies to views created\n"
-              "afterwards. The Detail Highlight Style list of the Annotation page\n"
-              "stores another key, which nothing that draws reads."),
+              "a line of the active line standard, counted from 1. Applies to views\n"
+              "created afterwards."),
     ParamInt('CenterLine', 2, subpath='Decorations',
         title = "Centre line pen style",
         doc = "Pen style of centre line items: 1 solid, 2 dashed, 3 dotted, 4\n"

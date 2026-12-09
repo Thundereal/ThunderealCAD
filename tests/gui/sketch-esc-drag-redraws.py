@@ -67,9 +67,20 @@ def gl():
     return view3d().graphicsView().viewport()
 
 
+def win():
+    """The main window's QWindow, where the pointer goes in: a mouse event
+    sent to the viewport widget never reaches Coin on Windows, so nothing
+    preselects and a press takes no point (as tests/gui/drag-keeps-the-view.py
+    found); the window takes the platform's path on every system"""
+    return FreeCADGui.getMainWindow().windowHandle()
+
+
 def at(world):
-    p = view3d().getPointOnViewport(world)
-    return QtCore.QPoint(int(p[0]), int(gl().height() - 1 - p[1]))
+    """A world point's place in the main window's coordinates"""
+    x, y = view3d().getPointOnViewport(world)
+    h = view3d().getSize()[1]
+    g = gl().mapToGlobal(QtCore.QPoint(int(round(x)), int(round(h - 1 - y))))
+    return FreeCADGui.getMainWindow().mapFromGlobal(g)
 
 
 def escape():
@@ -90,7 +101,7 @@ def hover(world):
     """Come to a sketch point from a little way off, as a pointer does"""
     p = at(world)
     for k in (12, 8, 4, 0):
-        QtTest.QTest.mouseMove(gl(), p + QtCore.QPoint(k, k))
+        QtTest.QTest.mouseMove(win(), p + QtCore.QPoint(k, k))
         settle(0.05)
     settle(0.3)
     return p
@@ -101,21 +112,22 @@ def drag(world, with_escape):
     asked, release"""
     settle(0.8)  # past the double-click interval
     start = hover(world)
-    QtTest.QTest.mousePress(gl(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start)
+    QtTest.QTest.mousePress(win(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier, start)
     settle(0.1)
     for i in range(1, 8):
-        QtTest.QTest.mouseMove(gl(), start + QtCore.QPoint(5 * i, 3 * i))
-        settle(0.03)
+        QtTest.QTest.mouseMove(win(), start + QtCore.QPoint(5 * i, 3 * i))
+        settle(0.05)
     if with_escape:
         escape()
-    QtTest.QTest.mouseRelease(gl(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
+    QtTest.QTest.mouseRelease(win(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
                               start + QtCore.QPoint(35, 21))
     settle(0.6)
 
 
 def away():
     """The pointer off the sketch, the preselection gone"""
-    QtTest.QTest.mouseMove(gl(), QtCore.QPoint(40, gl().height() - 40))
+    corner = gl().mapToGlobal(QtCore.QPoint(40, gl().height() - 40))
+    QtTest.QTest.mouseMove(win(), FreeCADGui.getMainWindow().mapFromGlobal(corner))
     settle(0.3)
 
 

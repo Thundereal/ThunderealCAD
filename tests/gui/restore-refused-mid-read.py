@@ -92,6 +92,9 @@ def loadingAndLoaded(path):
     said = tryRestore(doc)
     check("right after the open, a restore is refused, saying it is still loading",
           said is not None and "loading" in said, said)
+    check("... and Document.Loading is True, the refusal naming it",
+          doc.Loading is True and said is not None and "Document.Loading is False" in said,
+          (doc.Loading, said))
     check("... and the document keeps its objects", len(doc.Objects) == COUNT,
           len(doc.Objects))
     pump(5)
@@ -101,9 +104,11 @@ def loadingAndLoaded(path):
     # Once loaded: read again
     doc = FreeCAD.openDocument(path)
     pump(5)
+    loading = doc.Loading
     said = tryRestore(doc)
-    check("once loaded, a restore reads it again", said is None and len(doc.Objects) == COUNT,
-          (said, len(doc.Objects)))
+    check("once loaded, Document.Loading is False and a restore reads it again",
+          loading is False and said is None and len(doc.Objects) == COUNT,
+          (loading, said, len(doc.Objects)))
     FreeCAD.closeDocument(doc.Name)
     pump(1)
 

@@ -282,6 +282,9 @@ private:
     /// The preview switched off in a running session: drop its state
     /// and give the page back to Qt as the constructor set it up.
     void leaveVgPreview();
+    /// Lay the layer's picture of this paint over what is painted so
+    /// far, once (see m_vgPending).
+    void compositeVg(QPainter* painter);
     std::unique_ptr<Render::Page2D> m_vgPage;
     // The read-back's pixels, kept from paint to paint at the viewport's
     // size; given back, with the page's GPU targets, when the view is
@@ -295,7 +298,22 @@ private:
     // what drawItems leaves unpainted, with everything under them.
     // Compared, never dereferenced.
     std::unordered_set<const QGraphicsItem*> m_vgCovered;
-    bool m_vgTemplateCovered = false;
+    // The layer's picture of this paint: made in drawBackground, laid
+    // over the template in drawItems -- the template is Qt's, painted
+    // first there -- or in drawForeground when there was no item to
+    // paint (docs/TechDrawPortAndSection.md sec 39). A GL texture (the
+    // compositor) or m_vgPixels (the read-back).
+    enum class VgPending
+    {
+        None,
+        Texture,
+        Pixels
+    };
+    VgPending m_vgPending = VgPending::None;
+    uintptr_t m_vgTexture = 0;
+    int m_vgPendingW = 0;
+    int m_vgPendingH = 0;
+    qreal m_vgPendingDpr = 1.0;
     // The layer reached the page in the paint under way. Until it
     // does, the Qt items are the page and all of them are painted.
     bool m_vgDrawn = false;
@@ -306,7 +324,6 @@ private:
     int m_vgItemsPainted = 0;
     int m_vgViewFeeds = 0;
     size_t m_vgPageStructure = 0;
-    size_t m_vgTemplateStamp = 0;
     // The GL compositor's state: the blitter lives in the viewport's
     // context, warmup is attempted once, the active log line printed
     // once.

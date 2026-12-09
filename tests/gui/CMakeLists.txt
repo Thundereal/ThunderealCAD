@@ -3316,6 +3316,13 @@ fc_add_gui_test(GuiTechDrawPageBackendHideShow_tests_run
                 techdraw-page-backend-hide-show.py
                 --timeout 300)
 
+# A TechDraw page drawn by the backend shows its template as Qt does: Qt
+# paints it, under the layer. Rasterized into the layer per zoom band, its
+# lines were grey and up to 2 px off.
+fc_add_gui_test(GuiTechDrawPageBackendTemplate_tests_run
+                techdraw-page-backend-template.py
+                --timeout 400)
+
 # "Reset all" in the preferences, on a maximized window under a theme: the
 # workbench toolbar stays shown (the toolbar manager hid it taking it out of
 # the title bar) and the 3D view keeps its render backend.

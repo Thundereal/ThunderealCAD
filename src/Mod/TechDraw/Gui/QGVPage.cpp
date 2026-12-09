@@ -457,6 +457,7 @@ void QGVPage::drawBackground(QPainter* painter, const QRectF&)
     // Settled anew by every paint: whether the backend's layer is the
     // page's picture this time (drawItems asks).
     m_vgDrawn = false;
+    m_vgPending = VgPending::None;
     m_vgItemsCovered = 0;
     m_vgItemsPainted = 0;
 
@@ -515,6 +516,11 @@ void QGVPage::drawBackground(QPainter* painter, const QRectF&)
     if (TechDraw::Preferences::getPreferenceGroup("General")
             ->GetBool("PageRendererVg", TechDraw::TechDrawParams::defaultPageRendererVg())) {
         drawVgPreview(painter);
+        // Items are painted by Qt itself, not by drawItems, until the
+        // view takes their painting over (IndirectPainting, set queued
+        // by drawVgPreview): the layer goes under them here, as before.
+        if (!(optimizationFlags() & QGraphicsView::IndirectPainting))
+            compositeVg(painter);
     }
     else if (m_vgPage) {
         // Switched off in a running session: hand the page back to Qt
@@ -556,11 +562,10 @@ void QGVPage::leaveVgPreview()
     m_vgDirty.clear();
     m_vgState.clear();
     m_vgCovered.clear();
-    m_vgTemplateCovered = false;
+    m_vgPending = VgPending::None;
     m_vgDrawn = false;
     QObject::disconnect(m_vgSceneConnection);
     m_vgPageStructure = 0;
-    m_vgTemplateStamp = 0;
     m_vgPage.reset();
     std::vector<uint8_t>().swap(m_vgPixels);
     m_vgWarmupTried = false;
@@ -604,23 +609,60 @@ void QGVPage::drawItems(QPainter* painter, int numItems, QGraphicsItem* items[],
     // PageRendererVgVerify paints them all over the layer as well, which
     // is how the layer was first looked at: where the two pictures
     // differ, the page shows both.
-    if (!m_vgDrawn
-        || TechDraw::Preferences::getPreferenceGroup("General")
-               ->GetBool("PageRendererVgVerify", TechDraw::TechDrawParams::defaultPageRendererVgVerify())) {
+    if (!m_vgDrawn) {
         m_vgItemsPainted = numItems;
         QGraphicsView::drawItems(painter, numItems, items, options);
+        return;
+    }
+    const QTransform viewTransform = painter->worldTransform();
+
+    // The template first, whole, by Qt -- its picture through the item's
+    // own cache and effects (light on dark) and its fields -- and the
+    // layer laid over it: what is under the template (the sheet, the
+    // backdrop) stays under it, and every view the layer draws is over
+    // it, as in Qt's own stacking (sec 39).
+    std::vector<QGraphicsItem*> templ;
+    std::vector<QStyleOptionGraphicsItem> templOptions;
+    for (int i = 0; i < numItems; ++i) {
+        if (dynamic_cast<const QGITemplate*>(items[i]->topLevelItem())) {
+            templ.push_back(items[i]);
+            templOptions.push_back(options[i]);
+        }
+    }
+    if (!templ.empty()) {
+        QGraphicsView::drawItems(painter, (int)templ.size(), templ.data(),
+                                 templOptions.data());
+        painter->setWorldTransform(viewTransform);
+    }
+    m_vgItemsPainted = (int)templ.size();
+    compositeVg(painter);
+    painter->setWorldTransform(viewTransform);
+
+    if (TechDraw::Preferences::getPreferenceGroup("General")
+            ->GetBool("PageRendererVgVerify", TechDraw::TechDrawParams::defaultPageRendererVgVerify())) {
+        std::vector<QGraphicsItem*> rest;
+        std::vector<QStyleOptionGraphicsItem> restOptions;
+        for (int i = 0; i < numItems; ++i) {
+            if (!dynamic_cast<const QGITemplate*>(items[i]->topLevelItem())) {
+                rest.push_back(items[i]);
+                restOptions.push_back(options[i]);
+            }
+        }
+        m_vgItemsPainted += (int)rest.size();
+        if (!rest.empty())
+            QGraphicsView::drawItems(painter, (int)rest.size(), rest.data(),
+                                     restOptions.data());
         return;
     }
 
     // What the layer holds is not painted a second time: the items of
     // a view it was fed, and the template's picture. The rest is Qt's
-    // as before -- a clip group and what is in it, the fields of the
-    // template, a tracker, a view the layer has not been fed yet.
+    // as before -- a clip group and what is in it, a tracker, a view
+    // the layer has not been fed yet.
     //
     // A top-level item with nothing of the layer's under it goes to
     // Qt whole, children, clipping and all. Under one that is the
     // layer's, an item that is not is painted by itself.
-    const QTransform viewTransform = painter->worldTransform();
     std::unordered_map<const QGraphicsItem*, bool> mixedTop;
     std::unordered_map<const QGraphicsItem*, bool> coveredUnder;
     std::vector<QGraphicsItem*> whole;
@@ -644,11 +686,11 @@ void QGVPage::drawItems(QPainter* painter, int numItems, QGraphicsItem* items[],
     for (int i = 0; i < numItems; ++i) {
         QGraphicsItem* item = items[i];
         const QGraphicsItem* top = item->topLevelItem();
+        if (dynamic_cast<const QGITemplate*>(top))
+            continue;  // painted above, under the layer
         auto memo = mixedTop.find(top);
         if (memo == mixedTop.end()) {
-            const bool mixed = m_vgCovered.count(top) > 0
-                || (m_vgTemplateCovered
-                    && dynamic_cast<const QGISVGTemplate*>(top));
+            const bool mixed = m_vgCovered.count(top) > 0;
             memo = mixedTop.emplace(top, mixed).first;
         }
         if (!memo->second) {
@@ -657,21 +699,9 @@ void QGVPage::drawItems(QPainter* painter, int numItems, QGraphicsItem* items[],
             ++m_vgItemsPainted;
             continue;
         }
-        bool covered = false;
-        if (m_vgCovered.count(item)) {
-            covered = true;
-        }
-        else if (item == top) {
-            covered = false;  // the template's group
-        }
-        else if (m_vgCovered.count(top)) {
-            covered = underCoveredView(item->parentItem());
-        }
-        else {
-            // under the template: its picture, not its fields
-            covered = item->parentItem() == top
-                && dynamic_cast<const QGraphicsSvgItem*>(item);
-        }
+        // under a view the layer holds
+        const bool covered = m_vgCovered.count(item) > 0
+            || underCoveredView(item->parentItem());
         if (covered) {
             ++m_vgItemsCovered;
             continue;
@@ -688,6 +718,54 @@ void QGVPage::drawItems(QPainter* painter, int numItems, QGraphicsItem* items[],
         QGraphicsView::drawItems(painter, (int)whole.size(), whole.data(),
                                  wholeOptions.data());
     }
+}
+
+void QGVPage::compositeVg(QPainter* painter)
+{
+    const VgPending pending = m_vgPending;
+    m_vgPending = VgPending::None;
+    if (pending == VgPending::Pixels) {
+        if (m_vgPixels.size() < (size_t)m_vgPendingW * m_vgPendingH * 4)
+            return;
+        QImage image(m_vgPixels.data(), m_vgPendingW, m_vgPendingH,
+                     m_vgPendingW * 4, QImage::Format_RGBA8888_Premultiplied);
+        image.setDevicePixelRatio(m_vgPendingDpr);
+        painter->save();
+        painter->resetTransform();
+        painter->drawImage(0, 0, image);
+        painter->restore();
+        return;
+    }
+    if (pending != VgPending::Texture || !m_vgTexture)
+        return;
+    auto glvp = qobject_cast<QOpenGLWidget*>(viewport());
+    if (!glvp || painter->paintEngine()->type() != QPaintEngine::OpenGL2)
+        return;
+    painter->beginNativePainting();
+    auto* f = QOpenGLContext::currentContext()->functions();
+    const int pw = m_vgPendingW, ph = m_vgPendingH;
+    // The QPainter GL engine leaves its clip machinery on; this quad is
+    // the whole viewport.
+    f->glDisable(GL_SCISSOR_TEST);
+    f->glDisable(GL_STENCIL_TEST);
+    f->glDisable(GL_DEPTH_TEST);
+    f->glViewport(0, 0, pw, ph);
+    // vg blended onto a transparent clear = premultiplied.
+    f->glEnable(GL_BLEND);
+    f->glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ONE,
+                           GL_ONE_MINUS_SRC_ALPHA);
+    if (!m_vgBlitter)
+        m_vgBlitter = new QOpenGLTextureBlitter;
+    if (!m_vgBlitter->isCreated())
+        m_vgBlitter->create();
+    const QRect all(0, 0, pw, ph);
+    m_vgBlitter->bind();
+    m_vgBlitter->blit((GLuint)m_vgTexture,
+                      QOpenGLTextureBlitter::targetTransform(all, all),
+                      QOpenGLTextureBlitter::OriginBottomLeft);
+    m_vgBlitter->release();
+    f->glDisable(GL_BLEND);
+    painter->endNativePainting();
 }
 
 void QGVPage::drawVgPreview(QPainter* painter)
@@ -751,11 +829,10 @@ void QGVPage::drawVgPreview(QPainter* painter)
     if (structure != m_vgPageStructure) {
         m_vgPageStructure = structure;
         m_vgPage->clear(); // drops the image registry too
-        m_vgTemplateStamp = 0;
         m_vgViews.clear();
         m_vgDirty.clear();
         m_vgState.clear();
-        uint32_t layer = 1; // layer 0 is the template's
+        uint32_t layer = 1; // layer 0 was the template's
         for (App::DocumentObject* obj : page->getAllViews()) {
             auto dv = dynamic_cast<TechDraw::DrawView*>(obj);
             if (dv && dv->getNameInDocument() && !clipped(obj)) {
@@ -905,28 +982,11 @@ void QGVPage::drawVgPreview(QPainter* painter)
             m_vgCovered.insert(v.second.qgiv.data());
     }
 
-    // The template: rasterized SVG, re-fed when its content changes
-    // (template swap, editable text edit) or when the zoom crosses a
-    // band -- the raster tracks the band scale so the sheet stays
-    // sharp. The stamp folds all of that into one comparison.
-    {
-        const float band =
-            Render::Page2D::bandScale((float)transform().m11());
-        size_t stamp = std::hash<float> {}(band);
-        if (App::DocumentObject* tmpl = page->Template.getValue()) {
-            if (const char* tname = tmpl->getNameInDocument())
-                stamp = stamp * 31 + std::hash<std::string> {}(tname);
-            if (auto svgt = dynamic_cast<TechDraw::DrawSVGTemplate*>(tmpl)) {
-                for (const auto& kv : svgt->EditableTexts.getValues())
-                    stamp = stamp * 31 + std::hash<std::string> {}(kv.second);
-            }
-        }
-        if (stamp != m_vgTemplateStamp) {
-            m_vgTemplateStamp = stamp;
-            PageFeed::feedTemplate(page, *m_vgPage, band, /*everyBand*/ true);
-        }
-        m_vgTemplateCovered = PageFeed::hasTemplate(*m_vgPage);
-    }
+    // The template is not the layer's: Qt paints it, first, in
+    // drawItems, and the layer is laid over it there. Rasterized into the
+    // layer it was resampled from a zoom band to the zoom, which drew its
+    // lines grey and up to 2 px off Qt's (sec 39). PageServe, which has no
+    // Qt to paint it, still feeds it (PageFeed::feedTemplate).
 
     // Map the QGraphicsView transform onto the page view: uniform
     // scale, scene origin in viewport coordinates as the pan.
@@ -1008,33 +1068,15 @@ void QGVPage::drawVgPreview(QPainter* painter)
             const uintptr_t tex =
                 m_vgPage->renderToTexture((uint16_t)pw, (uint16_t)ph);
             glvp->makeCurrent();
+            painter->endNativePainting();
             if (tex) {
-                auto* f = QOpenGLContext::currentContext()->functions();
-                // The QPainter GL engine leaves its clip machinery on;
-                // this quad is the whole viewport.
-                f->glDisable(GL_SCISSOR_TEST);
-                f->glDisable(GL_STENCIL_TEST);
-                f->glDisable(GL_DEPTH_TEST);
-                f->glViewport(0, 0, pw, ph);
-                // vg blended onto a transparent clear = premultiplied.
-                f->glEnable(GL_BLEND);
-                f->glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA,
-                                       GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-                if (!m_vgBlitter)
-                    m_vgBlitter = new QOpenGLTextureBlitter;
-                if (!m_vgBlitter->isCreated())
-                    m_vgBlitter->create();
-                const QRect all(0, 0, pw, ph);
-                m_vgBlitter->bind();
-                m_vgBlitter->blit(
-                    (GLuint)tex,
-                    QOpenGLTextureBlitter::targetTransform(all, all),
-                    QOpenGLTextureBlitter::OriginBottomLeft);
-                m_vgBlitter->release();
-                f->glDisable(GL_BLEND);
+                // blitted over the template in drawItems
+                m_vgTexture = tex;
+                m_vgPendingW = pw;
+                m_vgPendingH = ph;
+                m_vgPending = VgPending::Texture;
                 m_vgDrawn = true;
             }
-            painter->endNativePainting();
             if (tex && !m_vgCompositeLogged) {
                 m_vgCompositeLogged = true;
                 Base::Console().Log(
@@ -1064,14 +1106,11 @@ void QGVPage::drawVgPreview(QPainter* painter)
                                    m_vgPixels, true)) {
         return;
     }
-
-    QImage image(m_vgPixels.data(), width, height, width * 4,
-                 QImage::Format_RGBA8888_Premultiplied);
-    image.setDevicePixelRatio(dpr);
-    painter->save();
-    painter->resetTransform();
-    painter->drawImage(0, 0, image);
-    painter->restore();
+    // drawn over the template in drawItems
+    m_vgPendingW = width;
+    m_vgPendingH = height;
+    m_vgPendingDpr = dpr;
+    m_vgPending = VgPending::Pixels;
     m_vgDrawn = true;
 }
 
@@ -1339,6 +1378,9 @@ void QGVPage::zoomOut()
 void QGVPage::drawForeground(QPainter* painter, const QRectF& rect)
 {
     Q_UNUSED(rect);
+    // No item was painted (drawItems not asked): the layer's picture is
+    // laid here, over the sheet.
+    compositeVg(painter);
     if (m_showGrid) {
         QPen gridPen(PreferencesGui::gridQColor());
         QPen savePen = painter->pen();

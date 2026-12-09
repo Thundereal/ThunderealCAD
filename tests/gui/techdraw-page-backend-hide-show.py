@@ -148,6 +148,9 @@ def run():
         v = page_view()
         v.viewport().update()
         pump(1.5)
+        # the count is the last paint's: a whole one, not one a hover asked
+        # for over a part of the template
+        v.viewport().repaint()
         if not check("the backend draws the page: the layer covers the view's items",
                      int(v.property("vgItemsCovered") or 0) > 0,
                      v.property("vgItemsCovered")):

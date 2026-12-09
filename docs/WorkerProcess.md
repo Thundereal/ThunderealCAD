@@ -6613,6 +6613,31 @@ removed before what the end says is said: the status message of the end
 (recomputed by a worker, dropped, recomputing here) comes after the bar has
 gone. A document closed is removed at once.
 
+Esc (the user, 2026-12-09: "esc will prompt a dialog asking user to confirm
+abort. so yes, it shall cancel the recompute regardless where it is done").
+While a document is shown, an application event filter takes Esc and asks
+the progress bar's own question -- "Aborting", "Do you really want to abort
+the operation?" (`ProgressBar::canAbort`'s words), No the default. It is
+opened, not executed: the question runs no event loop of its own, the
+workers and the bar go on while it is asked, and a result that comes
+meanwhile is put in. Yes cancels what is still with the workers
+(`WorkerRecompute::cancel`, "stopped by the user"), every document shown; one
+being put in is left to its put-in, whose own Esc stops it as before (sec 77,
+`putin-stopped-by-worker`). The end is a cancelled recompute's as an edit
+leaves it: what was touched stays touched, Cancelled counted, "dropped
+(stopped by the user)" said, no error box. No, or Esc in the question, leaves
+everything as if the key had not been pressed. A question still open when
+the recompute is over closes itself: nothing is left to abort.
+
+The key is taken only when nothing else wants it: no mouse button held (a
+drag's Esc is the drag's -- `Gui::DragAbort`, coming, takes Esc while a drag
+is registered and goes first; with a button held this filter never acts,
+whoever has the drag), no modal or popup window, no document in edit (a
+sketch's Esc leaves the sketch), no task dialog, no field being typed in (a
+line edit, a spin box, a text edit -- the Python console --, a combo box),
+no blocking sequence running (the put-in's own Esc), and something there to
+cancel.
+
 Cost. Nothing per object on the wire that was not there (`at` is sent per
 object already); a `progress` message only when the count changed, five a
 second at most; no file written; the GUI reads in-memory state at the poll's rate.
@@ -6631,6 +6656,14 @@ bar gone 0.2 s after the end, the result put in. The bar is set at its
 200 ms poll and the script samples every 100 ms: each sample is judged by
 the poll that set the bar, which the status text names. Two documents at once: a
 row each, the bar's range 52, their sum. One dropped by an edit: the bar
-goes with it. On the staged build of 39812cf099, which has no source, the
+goes with it. `tests/gui/worker-progress-esc.py` -- the same chain: Esc
+asks "Do you really want to abort the operation?" titled "Aborting", No the
+default; Yes cancels it (cancelled, "stopped by the user", the chain left
+touched, no error box, the bar gone); No, and Esc in the question, let it go
+on and be put in; unanswered, it is put in and the question closes itself;
+a sketch in edit in another document keeps its Esc (no question, not
+cancelled); two documents with the workers, Yes cancels both and the bar
+goes for both. On the build before the filter no question is asked and its
+claims fail. For the bar's test, on the staged build of 39812cf099, which has no source, the
 five claims of what the bar shows fail and the rest pass. TestWorkerPool
 144 OK.

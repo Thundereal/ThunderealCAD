@@ -2830,3 +2830,77 @@ because their wires happen to start in order. The left edge's view is
 kept as the control. `techdraw-page-backend-clip-group.py`, committed
 with it, checks that a clip group's content is cut the same as Qt cuts
 it (read-back only).
+
+## 39. The template painted by Qt (2026-12-10)
+
+With the layer on, the template's lines were grey, fainter zoomed out, and
+some sat up to 2 px off Qt's. The template was rasterized into the layer
+once per zoom band (`PageFeed::feedTemplate`, a power of two, capped at
+2x the SVG's own size) and drawn resampled to the zoom: a line
+antialiased on the raster's grid, then scaled by 0.74-1.41 with a filtered
+sample. Measured on the A3 ISO 7200 sheet against Qt alone, every line
+crossing 3 rows and 3 columns:
+
+| zoom | raster scale | drawn at | shift px median / p90 / max | darkest Qt vs layer | ink layer/Qt |
+|---|---|---|---|---|---|
+| 0.10 | 0.125 | 0.80 | 0.05 / 1.57 / 1.57 | 173 vs 170 | 0.71 |
+| 0.28 | 0.25 | 1.12 | 0.01 / 0.34 / 1.18 | 66 vs 121 | 1.04 |
+| 0.37 | 0.5 | 0.74 | 0.05 / 0.53 / 1.87 | 32 vs 48 | 1.01 |
+| 0.70 | 0.5 | 1.40 | 0.02 / 0.55 / 0.84 | 0 vs 31 | 1.02 |
+| 1.00 | 0.708 | 1.41 | 0.07 / 0.15 / 0.66 | 0 vs 0 | 1.01 |
+
+(zoom: viewport pixels to the scene unit, 0.1 mm.) Neither the stretch to
+`round(W * scale)` pixels (exact at the bands, 0.99988 under the cap) nor
+the 4096 cap (never reached on A3) has a part in it. The SVG drawn by
+`QSvgRenderer` straight at the view's transform is Qt's picture pixel for
+pixel. That is what `QGISVGTemplate`, a `QGraphicsSvgItem`, is.
+
+**The order now.** `QGVPage` feeds no template into the layer. Each paint:
+
+1. `drawBackground`: the backdrop, the sheet and its outline (as before),
+   then `drawVgPreview` renders the layer -- the texture, or the read-back
+   pixels -- and leaves it pending (`m_vgPending`).
+2. `drawItems`: the template's top-level item first, whole, by Qt's own
+   `drawItems`. That is its picture through the item's cache and its
+   effects (the colorize of light-on-dark), and its editable fields and
+   their underlines. Then `compositeVg` lays the layer over it. Then the
+   rest as before: what the layer holds is not painted again; a clip
+   group, a tracker, a view not fed yet are Qt's.
+3. `drawForeground`: the layer, if `drawItems` was not called (a page with
+   no item in view), then the grid.
+
+Until the view has taken the painting of the items over (`IndirectPainting`,
+set queued on the first paint) the layer goes down in `drawBackground`,
+under all of Qt's, as before. Everything under the template in Qt's own
+stacking (the backdrop, the sheet) stays under it, and every view the
+layer draws is over it. The template is painted once: the layer has none
+of it. With the layer off or failing (`m_vgDrawn` false) `drawItems` paints
+all items as Qt does. Printing and export go through the Qt scene, not
+`QGVPage`, and are untouched. `PageServe` (the wire, the browser page) has
+no Qt to paint the template and still feeds it as a raster.
+
+The test is `tests/gui/techdraw-page-backend-template.py`. The A3 ISO 7200
+sheet and a block over the right end of its title block are read back at
+zooms 0.28, 0.37 and 0.7 against Qt alone. The title block: at most 2 of
+246768 pixels differ by more than 24, every line's shift is 0.00 px, and
+the darkest values are equal. The block over the title block: the lines
+are hidden inside its face in both, and 4 pixels differ by more than 40.
+Light-on-dark (a dark page colour, the template colorized): 0 pixels
+differ. The test fails on the band raster: 4362-7249 pixels of the title
+block differ, lines are lighter by up to 128 and shift up to 1.24 px, the
+block's picture differs in 2475 pixels, and light-on-dark in 6832.
+
+Cost, on the most text-heavy template shipped
+(`ISO/A0_Landscape_ISO5457_advanced.svg`, 115 text elements) at full screen
+(2552 x 1412, read-back), median of 60 paints:
+
+| | Qt alone | layer, band raster | layer, template by Qt |
+|---|---|---|---|
+| a paint, whole sheet | 10.1-10.3 ms | 16.1 ms | 17.6 ms |
+| a paint, title block at 0.6 | 10.8-10.9 ms | 16.1 ms | 18.0 ms |
+| a zoom step, whole sheet | 15.1-15.5 ms | 33.2 ms | 18.0 ms |
+| a zoom step, title block | 16.2 ms | 16.0 ms | 18.9 ms |
+
+That is 1.5-2 ms a paint, the same template draw that Qt alone pays. No
+zoom step re-rasterizes a band (33 -> 18 ms where one did). No cache of
+our own: the template item draws through Qt's.

@@ -26,6 +26,7 @@
 #include <zlib.h>
 #include <App/Application.h>
 #include <App/DocumentParams.h>
+#include <App/WorkerParams.h>
 #include <App/License.h>
 
 #include "DlgSettingsDocumentImp.h"
@@ -79,7 +80,7 @@ DlgSettingsDocumentImp::DlgSettingsDocumentImp( QWidget* parent )
         [this](ParameterGrp* grp, ParameterGrp::ParamType, const char* name, const char*) {
             if (grp && name && std::strcmp(name, "Enabled") == 0
                 && grp->GetPath().find("BaseApp/Preferences/Workers") != std::string::npos) {
-                ui->prefWorkersEnabled->setChecked(grp->GetBool("Enabled", true));
+                ui->prefWorkersEnabled->setChecked(grp->GetBool("Enabled", App::WorkerParams::defaultEnabled()));
             }
         });
 

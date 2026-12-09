@@ -129,6 +129,7 @@
 #include "LocalSockets.h"
 #include "WorkerPool.h"
 #include "WriteScope.h"
+#include <App/WorkerParams.h>
 
 FC_LOG_LEVEL_INIT("Workers", true, true)
 
@@ -286,20 +287,20 @@ bool keepOpenAllowed(std::string* why = nullptr)
         return false;
     }
     auto group = params();
-    if (!group->GetBool("KeepOpen", true)) {
+    if (!App::WorkerParams::getKeepOpen()) {
         if (why) {
             *why = "KeepOpen is off";
         }
         return false;
     }
     // None idle is asked for: one kept before that was set goes too
-    if (group->GetFloat("IdleSeconds", 30.0) <= 0) {
+    if (App::WorkerParams::getIdleSeconds() <= 0) {
         if (why) {
             *why = "IdleSeconds is 0";
         }
         return false;
     }
-    const double most = group->GetFloat("KeepOpenMemoryUse", 85.0);
+    const double most = App::WorkerParams::getKeepOpenMemoryUse();
     const double use = memoryUse();
     if (use >= 0 && use >= most) {
         if (why) {
@@ -310,7 +311,7 @@ bool keepOpenAllowed(std::string* why = nullptr)
         }
         return false;
     }
-    const long at = group->GetInt("KeepOpenPressure", 1);
+    const long at = App::WorkerParams::getKeepOpenPressure();
     const int level = memoryPressure();
     if (at > 0 && level >= at) {
         if (why) {
@@ -326,7 +327,7 @@ bool keepOpenAllowed(std::string* why = nullptr)
 /// Preferences/Workers names
 std::string workerProgram()
 {
-    std::string set = params()->GetASCII("Command", "");
+    std::string set = params()->GetASCII("Command", App::WorkerParams::defaultCommand().c_str());
     if (!set.empty()) {
         return set;
     }
@@ -357,12 +358,12 @@ std::string workerProgram()
 /// with workers off (Enabled), so one whose job ends then goes at once
 double idleSeconds()
 {
-    return WorkerPool::supported() ? params()->GetFloat("IdleSeconds", 30.0) : 0.0;
+    return WorkerPool::supported() ? App::WorkerParams::getIdleSeconds() : 0.0;
 }
 
 int workerLimit()
 {
-    long setting = params()->GetInt("Workers", -1);
+    long setting = params()->GetInt("Workers", App::WorkerParams::defaultWorkers());
     if (setting < 0) {
         return std::clamp(static_cast<int>(std::thread::hardware_concurrency()) - 1, 1, 8);
     }
@@ -827,7 +828,7 @@ public:
         if (stale || (process && process->state() == QProcess::NotRunning)) {
             retire();
         }
-        if (process || !params()->GetBool("Standby", true) || !WorkerPool::supported()) {
+        if (process || !App::WorkerParams::getStandby() || !WorkerPool::supported()) {
             return;
         }
         start(exe);
@@ -840,7 +841,7 @@ public:
             return false;
         }
         if (stale || exe != program || process->state() == QProcess::NotRunning
-            || !params()->GetBool("Standby", true)) {
+            || !App::WorkerParams::getStandby()) {
             retire();
             return false;
         }
@@ -873,7 +874,7 @@ public:
         strangers.clear();
         said.clear();
         server.reset();
-        if (!dir.empty() && !params()->GetBool("KeepJob", false)) {
+        if (!dir.empty() && !App::WorkerParams::getKeepJob()) {
             Base::FileInfo(dir).deleteDirectoryRecursive();
         }
         dir.clear();
@@ -1490,7 +1491,7 @@ struct WorkerPool::Private
     }
     double endAfter() const
     {
-        return std::max(startSeconds(), params()->GetFloat("EndDroppedAfter", 2.0));
+        return std::max(startSeconds(), App::WorkerParams::getEndDroppedAfter());
     }
     Proc* making(JobId id) const;
     void changedNotice()
@@ -1643,7 +1644,7 @@ bool WorkerPool::Private::takeCopy()
         // a save serialises it, with no save -- nothing put back, nothing
         // recomputed, no archive -- written out as an unpacked project with
         // the file's strings, which a version does not carry
-        if (params()->GetBool("FromLog", true)) {
+        if (App::WorkerParams::getFromLog()) {
             try {
                 // What a script or an event that is no command wrote is
                 // committed first, as a save commits it: its row is what a
@@ -1652,7 +1653,7 @@ bool WorkerPool::Private::takeCopy()
                 doc.commitImplicitTransaction();
                 // Not one a write in no row came after: the log's rows say
                 // nothing of it, and the version would be without it
-                num = params()->GetBool("ReuseVersion", true) && !unrecorded
+                num = App::WorkerParams::getReuseVersion() && !unrecorded
                     ? unchangedVersion(doc)
                     : 0;
                 if (num > 0) {
@@ -1670,7 +1671,7 @@ bool WorkerPool::Private::takeCopy()
                             seq = v.seq;
                         }
                     }
-                    if (params()->GetBool("ReadStore", true) && exportBlobs(core, num)) {
+                    if (App::WorkerParams::getReadStore() && exportBlobs(core, num)) {
                         // The workers read the version from this process's
                         // store themselves (sec 3): only the blobs it keeps
                         // in files of its own are put out, once each.
@@ -1878,7 +1879,7 @@ json WorkerPool::Private::setupFor(Proc& proc)
                 {"proxies", proxies},
                 {"name", doc.getName()},
                 {"label", doc.Label.getStrValue()},
-                {"relayLog", params()->GetBool("RelayLog", false)}};
+                {"relayLog", App::WorkerParams::getRelayLog()}};
     if (!store.empty()) {
         // A version read from this process's store, into a folder of its own
         setup["store"] = store;
@@ -1949,7 +1950,7 @@ bool WorkerPool::Private::lease(Proc& proc, json& range, bool stale)
     if (!hasher) {
         return false;
     }
-    const long first = std::max<long>(16, params()->GetInt("IdBlock", 1L << 14));
+    const long first = std::max<long>(16, App::WorkerParams::getIdBlock());
     // A range let go for being below ids the worker has read since, not
     // for want of ids (sec 32): a small one in its place, which doubles
     // again should the job run out of it
@@ -1996,7 +1997,7 @@ void WorkerPool::Private::pruneCopies()
             }
             heldCopies.erase(held);
         }
-        if (!params()->GetBool("KeepJob", false)) {
+        if (!App::WorkerParams::getKeepJob()) {
             Base::FileInfo(*it).deleteDirectoryRecursive();
         }
         it = oldCopies.erase(it);
@@ -2005,7 +2006,7 @@ void WorkerPool::Private::pruneCopies()
 
 void WorkerPool::Private::armMove()
 {
-    const double delay = params()->GetFloat("MoveWhenIdleSeconds", 2.0);
+    const double delay = App::WorkerParams::getMoveWhenIdleSeconds();
     if (delay <= 0 || !stale || copy.empty()) {
         return;
     }
@@ -2291,7 +2292,7 @@ void WorkerPool::Private::dropCopy()
         oldCopies.push_back(dir);
     }
     dir.clear();
-    if (!params()->GetBool("KeepJob", false)) {
+    if (!App::WorkerParams::getKeepJob()) {
         for (auto& old : oldCopies) {
             Base::FileInfo info(old);
             if (info.exists()) {
@@ -2790,7 +2791,7 @@ void WorkerPool::Private::kill(Proc& proc)
 
 void WorkerPool::Private::endDropped(const std::vector<JobId>& ids)
 {
-    if (ids.empty() || !params()->GetBool("EndDropped", true)) {
+    if (ids.empty() || !App::WorkerParams::getEndDropped()) {
         return;
     }
     const double after = endAfter();
@@ -2892,7 +2893,7 @@ std::string WorkerPool::Private::crashOf(const Proc& proc, JobId job, std::strin
     FC_LOG(title.str() << "\n" << stack);
     // The frames' lines take the tools seconds: found away from here, and
     // put in the log when they are
-    if (params()->GetBool("CrashLines", true)) {
+    if (App::WorkerParams::getCrashLines()) {
         if (QThreadPool* threads = QThreadPool::globalInstance()) {
             std::string again = title.str() + ", the frames with their lines";
             threads->start([report, again]() mutable {
@@ -3310,8 +3311,8 @@ void WorkerPool::Private::awaited(Proc& proc)
 void WorkerPool::Private::checkStalled()
 {
     auto group = params();
-    const double ready = group->GetFloat("ReadySeconds", 300.0);
-    const double quit = group->GetFloat("QuitSeconds", 30.0);
+    const double ready = App::WorkerParams::getReadySeconds();
+    const double quit = App::WorkerParams::getQuitSeconds();
     const double t = now();
     bool any = false;
     std::vector<Proc*> list;
@@ -3427,7 +3428,7 @@ void WorkerPool::Private::watchMemory()
         timer = new QTimer();
         QObject::connect(timer, &QTimer::timeout, [] { checkMemory(); });
     }
-    const double seconds = std::max(0.05, params()->GetFloat("KeepOpenCheckSeconds", 2.0));
+    const double seconds = std::max(0.05, App::WorkerParams::getKeepOpenCheckSeconds());
     timer->setInterval(timerMs(seconds));
     if (!timer->isActive()) {
         timer->start();
@@ -3533,7 +3534,7 @@ WorkerPool::~WorkerPool()
     d->strangers.clear();
     d->jobs.clear();
     d->dropCopy();
-    if (!d->root.empty() && !params()->GetBool("KeepJob", false)) {
+    if (!d->root.empty() && !App::WorkerParams::getKeepJob()) {
         Base::FileInfo(d->root).deleteDirectoryRecursive();
     }
     keptResults().erase(this);
@@ -3577,13 +3578,13 @@ bool WorkerPool::supported(std::string* why)
     // The master switch (Preferences/Workers: Enabled, the status bar's
     // worker button): off, no work goes to a worker process, whatever each
     // command's own switch says (docs/WorkerProcess.md sec 106)
-    if (!params()->GetBool("Enabled", true)) {
+    if (!params()->GetBool("Enabled", App::WorkerParams::defaultEnabled())) {
         if (why) {
             *why = "workers are switched off (Enabled of Preferences/Workers)";
         }
         return false;
     }
-    if (params()->GetInt("Workers", -1) == 0) {
+    if (params()->GetInt("Workers", App::WorkerParams::defaultWorkers()) == 0) {
         if (why) {
             *why = "workers are off (Workers of Preferences/Workers)";
         }
@@ -4581,9 +4582,7 @@ int WorkerPool::serve()
     // copied user.cfg; not a number or not above 0, none; at most 30 s
     {
         const double delay =
-            GetApplication()
-                .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                ->GetFloat("DelayHelloSeconds", 0.0);
+            App::WorkerParams::getDelayHelloSeconds();
         if (std::isfinite(delay) && delay > 0.0) {
             std::this_thread::sleep_for(std::chrono::duration<double>(std::min(delay, 30.0)));
         }
@@ -4616,7 +4615,7 @@ int WorkerPool::serve()
             }
         }
     } boot;
-    if (params()->GetBool("BootSandbox", true)) {
+    if (App::WorkerParams::getBootSandbox()) {
 #ifdef FC_EXPR_IMAGE_HOST
         // Made here, on this thread: their first use reads the sandbox's
         // parameters (SandboxParams' copy, the host's budget), and the
@@ -4670,7 +4669,7 @@ int WorkerPool::serve()
         held = 0;
         // Gone with the document, unless kept, as the pool keeps its own,
         // for a look
-        if (!folder.empty() && !params()->GetBool("KeepJob", false)) {
+        if (!folder.empty() && !App::WorkerParams::getKeepJob()) {
             Base::FileInfo(folder).deleteDirectoryRecursive();
         }
         folder.clear();
@@ -5041,9 +5040,7 @@ int WorkerPool::serve()
                 if (firstReady) {
                     firstReady = false;
                     const double delay =
-                        GetApplication()
-                            .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
-                            ->GetFloat("DelayFirstReadySeconds", 0.0);
+                        App::WorkerParams::getDelayFirstReadySeconds();
                     if (std::isfinite(delay) && delay > 0.0) {
                         std::this_thread::sleep_for(
                             std::chrono::duration<double>(std::min(delay, 30.0)));

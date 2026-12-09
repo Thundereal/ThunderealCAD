@@ -47,6 +47,7 @@
 #include "Macro.h"
 #include "MainWindow.h"
 #include "WorkerExportGui.h"
+#include <App/WorkerParams.h>
 
 FC_LOG_LEVEL_INIT("Workers", true, true)
 
@@ -66,12 +67,6 @@ struct Pending
     bool changed = false;
     std::vector<fastsignals::scoped_connection> watch;
 };
-
-ParameterGrp::handle params()
-{
-    return App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/Workers");
-}
 
 void say(const QString& text, int ms = 0)
 {
@@ -110,7 +105,7 @@ void addRecent(const std::string& file)
 /// only view providers have. Empty: not a worker's
 std::string workerModule(const std::string& module, const std::string& file)
 {
-    std::stringstream list(params()->GetASCII("ExportModules", "Import;ImportGui;Part;Mesh"));
+    std::stringstream list(App::WorkerParams::getExportModules());
     std::string item;
     bool listed = false;
     while (std::getline(list, item, ';')) {
@@ -220,7 +215,7 @@ bool Gui::exportByWorkers(App::Document& doc, const std::vector<App::DocumentObj
                           const std::string& module, const std::string& file,
                           const std::string& code)
 {
-    if (!params()->GetBool("ExportCommand", true) || objs.empty()) {
+    if (!App::WorkerParams::getExportCommand() || objs.empty()) {
         return false;
     }
     const std::string runner = workerModule(module, file);

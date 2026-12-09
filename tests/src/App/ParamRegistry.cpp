@@ -119,6 +119,34 @@ TEST_F(ParamRegistryTest, searchRunsOverPathNameAndDoc)
     EXPECT_TRUE(reg.search({"no-such-keyword-anywhere"}).empty());
 }
 
+// The settings of the worker processes are in the omni search (report 290):
+// the first class generated at build time, App::WorkerParams, registers every
+// entry of Preferences/Workers -- among them the master switch, the entries
+// defined ahead of their readers, and the test-only ones.
+TEST_F(ParamRegistryTest, workerSettingsAreListed)
+{
+    auto& reg = ParamRegistry::instance();
+    const char* path = "User parameter:BaseApp/Preferences/Workers";
+    for (const char* name : {"Enabled", "Workers", "RecomputeCommand", "ExportCommand",
+                             "CheckCommand", "RecomputeEdits", "MeshInWorker", "IdleSeconds",
+                             "CopyInBackground", "CopyDelaySeconds", "DelayHelloSeconds",
+                             "PutInFault"}) {
+        const ParamInfo* info = reg.find(path, name);
+        ASSERT_NE(info, nullptr) << name;
+        EXPECT_STREQ(info->className, "WorkerParams") << name;
+        auto hits = reg.search({"Preferences/Workers", name});
+        bool listed = false;
+        for (auto hit : hits) {
+            listed = listed || hit == info;
+        }
+        EXPECT_TRUE(listed) << name << " is not found by the search";
+    }
+    EXPECT_EQ(reg.find(path, "Enabled")->type, ParamInfo::Bool);
+    EXPECT_GE(reg.search({"WorkerParams::"}).size(), 45u);
+    // What the animation's workers read lives in Preferences/Animation
+    EXPECT_EQ(reg.find(path, "CacheDiskLimitMB"), nullptr);
+}
+
 // A setting's documentation is what the omni search lists beside it, and its
 // tool tip. Every setting has some, and none of it is a page: what belongs
 // in a design document stays out of here (or above the setting, as a comment

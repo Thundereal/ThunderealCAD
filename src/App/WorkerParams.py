@@ -1,0 +1,287 @@
+# -*- coding: utf-8 -*-
+# ***************************************************************************
+# *   Copyright (c) 2026 Zheng Lei (realthunder) <realthunder.dev@gmail.com>*
+# *                                                                         *
+# *   This program is free software; you can redistribute it and/or modify  *
+# *   it under the terms of the GNU Lesser General Public License (LGPL)    *
+# *   as published by the Free Software Foundation; either version 2 of     *
+# *   the License, or (at your option) any later version.                   *
+# *   for detail see the LICENCE text file.                                 *
+# *                                                                         *
+# *   This program is distributed in the hope that it will be useful,       *
+# *   but WITHOUT ANY WARRANTY; without even the implied warranty of        *
+# *   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the         *
+# *   GNU Library General Public License for more details.                  *
+# *                                                                         *
+# *   You should have received a copy of the GNU Library General Public     *
+# *   License along with this program; if not, write to the Free Software   *
+# *   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  *
+# *   USA                                                                   *
+# *                                                                         *
+# ***************************************************************************
+'''Auto code generator for the settings of the worker processes, in
+Preferences/Workers (docs/WorkerProcess.md).
+
+The first table generated at build time: the class is written into the build
+tree by generate_from_cog() (src/App/CMakeLists.txt) out of
+WorkerParams.cog.h and WorkerParams.cog.cpp, and nothing generated is
+committed.
+'''
+import os
+import sys
+
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'Tools'))
+import params_utils
+
+from params_utils import ParamBool, ParamInt, ParamFloat, ParamString
+
+NameSpace = 'App'
+ClassName = 'WorkerParams'
+ParamPath = 'User parameter:BaseApp/Preferences/Workers'
+ClassDoc = 'Convenient class to obtain the settings of the worker processes'
+
+# Defaults are the ones every reader used before this table, one for each
+# entry (docs/ParamThreads.md). Entries whose doc starts "Test only:" are set
+# by tests and by no page. CacheDiskLimitMB, CacheDiskLimitBytes and
+# WorkerMinSeconds are read by the animation's workers from
+# Preferences/Animation, not from here.
+Params = [
+    # The switches, on the Document preferences page and the status bar
+    ParamBool('Enabled', True,
+        title='Use worker processes',
+        doc="Hands work to worker processes. Off, everything runs in this\n"
+            "process: no recompute, edit, export, check or mesh goes to a\n"
+            "worker, and standing workers are let go with their copies at once;\n"
+            "a job already running finishes and is put in. The status bar's\n"
+            "worker button switches it."),
+    ParamInt('Workers', -1,
+        title='Worker processes per document',
+        doc="Most worker processes a document may run at once. -1: the\n"
+            "machine's thread count less one, from 1 to 8; 0 switches workers\n"
+            "off; at most 64. Read when a document's workers start."),
+    ParamString('Command', '',
+        title='Worker console program',
+        doc="Path of the console program run as a worker or helper process.\n"
+            "Empty: the console program beside this one. Read when a document's\n"
+            "workers take a copy, and by the helpers at each change of this group."),
+    ParamBool('RecomputeCommand', True,
+        title='Recompute in a worker process',
+        doc="Refresh, and the recompute after loading a document that needs one,\n"
+            "recompute in a worker process: the window stays usable meanwhile,\n"
+            "and the result is put in when it is ready."),
+    ParamBool('RecomputeEdits', True,
+        title='Recompute long edits in a worker process',
+        doc="A property edit whose recompute is expected to take at least\n"
+            "RecomputeEditSeconds recomputes in a worker process, the window\n"
+            "staying usable; a shorter one is made at once, as before."),
+    ParamFloat('RecomputeEditSeconds', 0.5,
+        title='Long edit threshold (s)',
+        doc="Seconds an edit's recompute is expected to take, from the last time\n"
+            "it was made, before it goes to a worker (RecomputeEdits on). An edit\n"
+            "reaching an object that crashed a worker goes to one however short."),
+    ParamBool('ExportCommand', True,
+        title='Export in a worker process',
+        doc="Export writes STEP, IGES, BREP and mesh files in a worker process,\n"
+            "from the design as it was when asked for: the window stays usable,\n"
+            "and the status bar says when the file is written."),
+    ParamString('ExportModules', 'Import;ImportGui;Part;Mesh',
+        title='Modules that export in a worker',
+        doc="Export modules, separated by semicolons, whose exports may go to a\n"
+            "worker process; any other exports here. Of ImportGui, only STEP and\n"
+            "IGES go to a worker."),
+    ParamBool('CheckCommand', True,
+        title='Check geometry in a worker process',
+        doc="Check Geometry runs its checks in a worker process: the window stays\n"
+            "usable meanwhile, and the results are shown when they are ready."),
+
+    # Meshing helpers (Part's mesh service)
+    ParamBool('MeshInWorker', True,
+        title='Mesh shapes in a helper process',
+        doc="Shapes are meshed for display in a helper process, so a crash in\n"
+            "the mesher does not take this process down; a shape that ends its\n"
+            "helper or runs past MeshTimeout is left unmeshed. Off, meshing runs\n"
+            "here. Takes effect at once."),
+    ParamFloat('MeshTimeout', 120.0,
+        title='Mesh helper time limit (s)',
+        doc="Seconds a helper may take to mesh one shape before it is ended; the\n"
+            "shape is then left unmeshed and not tried again. Takes effect at once."),
+    ParamInt('ServiceWorkers', 0,
+        title='Helper processes at most',
+        doc="Most helper processes (meshing) running at once. 0: one for each\n"
+            "thread the machine runs at once, at least 2. None while Enabled is\n"
+            "off. Read again at each change of this group."),
+    ParamInt('ServiceWorkersKept', 2,
+        title='Helper processes kept when idle',
+        doc="Helper processes kept running however long they are idle; the\n"
+            "others end once idle for ServiceIdleSeconds."),
+    ParamFloat('ServiceIdleSeconds', 30.0,
+        title='Helper idle time before ending (s)',
+        doc="Seconds an idle helper beyond ServiceWorkersKept stays before it\n"
+            "ends; it is started again when wanted."),
+
+    # How long workers stay
+    ParamFloat('IdleSeconds', 30.0,
+        title='Worker idle time before quitting (s)',
+        doc="Seconds an idle worker process stays before it quits. 0 asks for no\n"
+            "idle worker and keeps none open (KeepOpen)."),
+    ParamBool('KeepOpen', True,
+        title='Keep the last worker with the document open',
+        doc="A document's last worker, idle past IdleSeconds, stays with its copy\n"
+            "of the document open, so the next job starts sooner, while memory\n"
+            "allows (KeepOpenMemoryUse, KeepOpenPressure). Off, it quits too."),
+    ParamFloat('KeepOpenMemoryUse', 85.0,
+        title='Keep-open memory limit (percent)',
+        doc="A worker is kept open only while the machine's memory in use is\n"
+            "below this percent; above it, kept workers go one at a time."),
+    ParamInt('KeepOpenPressure', 1,
+        title='Keep-open memory pressure level',
+        doc="A worker is kept open only while the system reports its memory\n"
+            "pressure below this level: 1 low, 2 critical. 0 does not ask."),
+    ParamFloat('KeepOpenCheckSeconds', 2.0,
+        title='Keep-open memory check interval (s)',
+        doc="Seconds between the checks, while a worker is kept open, that\n"
+            "memory still allows it. At least 0.05."),
+    ParamBool('Standby', True,
+        title='Start a standby worker ahead of need',
+        doc="One worker process is started ahead of need and stands by, ready,\n"
+            "for the first document that wants a worker. Off, none stands by."),
+    ParamBool('BootSandbox', True,
+        title='Boot the expression sandbox in workers',
+        doc="A worker boots the expression sandbox while it waits for work,\n"
+            "instead of at the first expression of its first job. Read as a\n"
+            "worker starts; a change retires the standby worker."),
+    ParamBool('EndDropped', True,
+        title='End workers on dropped jobs',
+        doc="A worker making a job that was dropped (an edit made it stale) is\n"
+            "ended once it has run longer than EndDroppedAfter. Off, every worker\n"
+            "finishes its job."),
+    ParamFloat('EndDroppedAfter', 2.0,
+        title='Least run before a dropped job ends (s)',
+        doc="Seconds a worker must have run on a dropped job before it is ended;\n"
+            "the larger of this and the average worker start time."),
+    ParamFloat('MoveWhenIdleSeconds', 2.0,
+        title='Update workers after quiet time (s)',
+        doc="Seconds a document stays quiet after a change before its running\n"
+            "workers move to the newer copy of the design. 0: off."),
+    ParamFloat('ReadySeconds', 300.0,
+        title='Worker ready timeout (s)',
+        doc="Seconds a worker started, or told to open or move, may take to say\n"
+            "it is ready before it is ended. 0: never. Not counted in a job."),
+    ParamFloat('QuitSeconds', 30.0,
+        title='Worker quit timeout (s)',
+        doc="Seconds a worker told to quit may take before it is ended. 0: never."),
+
+    # How a recompute is shared out
+    ParamFloat('SplitSeconds', 2.0,
+        title='Split recompute saving threshold (s)',
+        doc="A recompute is split over several workers only when that saves at\n"
+            "least this many seconds. 0 never splits."),
+    ParamFloat('JoinSeconds', 0.05,
+        title='Cheap join threshold (s)',
+        doc="Objects expected to take at most this many seconds, used only by\n"
+            "joins, are made here rather than in a split's parts, so that what\n"
+            "they gather can split. 0: off."),
+    ParamString('RecomputeHereTypes', '',
+        title='Types always recomputed here',
+        doc="Type name prefixes, separated by spaces, of objects never recomputed\n"
+            "in a worker; they are made in this process. \"TechDraw::\" gives the\n"
+            "old behaviour for TechDraw."),
+    ParamBool('RecomputeMeshes', True,
+        title='Workers mesh recompute results',
+        doc="A recompute's job carries how the view meshes each object, so the\n"
+            "worker meshes the results and this process does not."),
+    ParamBool('HandOverRisky', True,
+        title='Send crash-prone recomputes to workers',
+        doc="A recompute asked by a script or the console that reaches an object\n"
+            "which crashed a worker before is made by a worker first and waited\n"
+            "for. Off, it is made here."),
+    ParamInt('RiskyClearAfter', 3,
+        title='Clean recomputes to clear a crash mark',
+        doc="After this many recomputes put in without a crash, an object that\n"
+            "once crashed a worker is trusted again. 0 keeps the mark for good."),
+    ParamBool('FrameMeshes', True,
+        title='Workers mesh animation frames',
+        doc="An animation's frame jobs carry how the view meshes each object, so\n"
+            "the worker meshes the frames as the view would."),
+
+    # The copy workers take
+    ParamBool('FromLog', True,
+        title='Workers copy from the transaction log',
+        doc="Workers get the design as a version of the document's transaction\n"
+            "log, without a save. Off, a saved copy is used, for comparison."),
+    ParamBool('ReuseVersion', True,
+        title='Reuse an unchanged log version',
+        doc="When nothing changed since a log version (an open or a save),\n"
+            "workers take that version instead of a new one."),
+    ParamBool('ReadStore', True,
+        title="Workers read from the log's store",
+        doc="Workers read the design's version from this process's log store\n"
+            "themselves. Off, it is written out as a folder for them to open."),
+    # Defined ahead of use: read by the background copy (docs/WorkerProcess.md
+    # sec 105) once that lands; a check for entries nobody reads must not
+    # count these two
+    ParamBool('CopyInBackground', True,
+        title='Make the workers\' copy in the background',
+        doc="The copy the workers move to when the document is quiet is made off\n"
+            "the GUI thread: the wait for the log's thread and the blobs put out\n"
+            "run on a thread of their own, only the commit and the snapshot here.\n"
+            "Off: made whole on the GUI thread, as before."),
+    ParamFloat('CopyDelaySeconds', 0.0,
+        title='Background copy delay (s)',
+        doc="Test only: the copy thread waits this long before it writes a\n"
+            "background copy's blobs, so a test can cut the copy short (at most\n"
+            "30 s; 0 or below, none)."),
+    ParamInt('IdBlock', 16384,
+        title='String id block per worker',
+        doc="Size of the first block of string ids lent to each worker; it\n"
+            "doubles at each further ask, up to 2^20. At least 16."),
+
+    # Diagnostics
+    ParamBool('KeepJob', False,
+        title='Keep worker files on disk',
+        doc="Keeps the worker pool's directories (document copies, logs,\n"
+            "results) on disk when they would be deleted, for a look."),
+    ParamBool('CrashLines', True,
+        title='Add source lines to worker crashes',
+        doc="When a worker crashes, a second crash log entry gives its stack with\n"
+            "source lines, looked up in the background."),
+    ParamBool('SystemCrashReport', False,
+        title='System crash report for workers',
+        doc="A crashing worker or helper hands the crash on to the system (a\n"
+            "macOS report, a core file, Windows Error Reporting) after writing\n"
+            "its own report. Read as the process starts."),
+    ParamBool('RelayLog', False,
+        title='Relay worker log lines',
+        doc="Workers also send their log messages to this process; warnings and\n"
+            "errors are always sent. Sent to a worker with each setup."),
+    ParamBool('NoteGuiUp', False,
+        title='Note GuiUp reads in workers',
+        doc="Test only: in a worker, each read of FreeCAD.GuiUp inside an execute\n"
+            "is reported, to find code that skips work without a GUI. Read as\n"
+            "the worker starts."),
+    ParamFloat('DelayHelloSeconds', 0.0,
+        title='Delay worker hello (s)',
+        doc="Test only: a worker says hello this many seconds late, so its start\n"
+            "can be seen. Read in the worker; 0 or less, none; at most 30."),
+    ParamFloat('DelayFirstReadySeconds', 0.0,
+        title='Delay first worker ready (s)',
+        doc="Test only: a worker's first ready is sent this many seconds late, a\n"
+            "slow start on demand. Read in the worker; 0 or less, none; at most 30."),
+    ParamFloat('WeighStartSeconds', 0.0,
+        title='Assumed worker start time (s)',
+        doc="Test only: the worker start time weighed when deciding a split, in\n"
+            "place of the measured one. 0 or less: the measured one."),
+    ParamString('PutInFault', '',
+        title='Fault injection object',
+        doc="Test only: names an object whose execute hook throws, as a real\n"
+            "fault would, once it was put in from a worker's result. Empty: none."),
+]
+
+
+def declare():
+    params_utils.declare_begin(sys.modules[__name__])
+    params_utils.declare_end(sys.modules[__name__])
+
+
+def define():
+    params_utils.define(sys.modules[__name__])

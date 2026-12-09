@@ -3899,3 +3899,40 @@ after it (10 x 10 eagerly and 50 x 50 progressively before the fix,
 60 x 30 saved), and a plane over an unbounded binder with 300 boxes
 ahead of it in the visual queue, its box asked during the drain, five
 opens per mode (one progressive open in three failed before).
+
+## 20. What the drain's pump lets through cannot re-enter the document (2026-12-09)
+
+Report 293. A slice of the view-provider drain reports its progress through
+a `KeepInteractive` sequencer, whose bar pumps the event loop every 200 ms
+(`SequencerBar::setValue` -> `pumpEvents()`). So any posted event runs
+inside the slice: a timer, a queued call, a macro's. The same pump runs
+inside a snapshot: `App::Document::_snapshotToLog()` emits
+`signalSaveDocument`, the GUI's `Save` flushes the drain
+(`flushDeferredRestore()`), and the slices pump there too. Found by a
+script: a queued `Document.restore()` ran inside such a snapshot and
+deleted every object under the drain, which crashed on its next one.
+
+Refused now, with a Python `RuntimeError`, when called on the document from
+inside a snapshot of it or from inside its drain's pump:
+- `Document.restore()`, `Document.load()`: "Cannot read the document again
+  now: <why>, try again" -- also while it is still being read or still
+  loading (`Document::whyNoRestoreNow()`: snapshotting, Restoring,
+  LiveLoad), since a read in place replaces every object;
+- `Document.recompute()`, `undo()`, `redo()`, `save()`, `saveAs()`,
+  `saveCopy()`: "Cannot <verb> the document now: <why>, try again"
+  (`Document::whyNotNow()`: snapshotting, or a `Document::DrainPumpScope`
+  around the drain's pump).
+
+Only re-entry: not merely while the document is `Restoring`. An open
+recomputes, and the workers' result is put in, while the drain still runs;
+none of that goes through the pump. A close from inside the pump was
+already deferred until the slice unwinds (`RestoreDrain`, the drain's
+burial); the burial now also waits until a snapshot of the document is
+over, which a close through the snapshot's pump would otherwise outlive.
+
+Not refused: a plain property write by a queued script inside the pump.
+`Document::UserEditGuard` throws only inside a user's edit, and its own
+note stands -- a caller must refuse such writes by name. A user's commands
+are refused during a load already (`Command::invoke`, the live load).
+
+Tests: GuiRestoreRefusedMidRead (`tests/gui/restore-refused-mid-read.py`).

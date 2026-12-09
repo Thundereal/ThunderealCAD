@@ -180,10 +180,29 @@ std::string App::SaveTrigger::pythonCaller()
     return out;
 }
 
+namespace
+{
+/// A recompute, undo, redo or save re-entered from inside the document's
+/// snapshot or the event pump of its view-provider drain: refused with a
+/// Python RuntimeError (report 293). True when refused
+bool refusedNow(App::Document* doc, const char* verb)
+{
+    const std::string why = doc->whyNotNow();
+    if (why.empty()) {
+        return false;
+    }
+    PyErr_Format(PyExc_RuntimeError, "Cannot %s the document now: %s, try again", verb,
+                 why.c_str());
+    return true;
+}
+}  // namespace
+
 PyObject*  DocumentPy::save(PyObject * args)
 {
     PythonSaveTrigger trigger;
     if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    if (refusedNow(getDocumentPtr(), "save"))
         return nullptr;
 
     PY_TRY {
@@ -216,6 +235,8 @@ PyObject*  DocumentPy::saveAs(PyObject * args)
 
     std::string utf8Name = fn;
     PyMem_Free(fn);
+    if (refusedNow(getDocumentPtr(), "save"))
+        return nullptr;
 
     PY_TRY {
         getDocumentPtr()->saveAs(utf8Name.c_str());
@@ -229,6 +250,8 @@ PyObject*  DocumentPy::saveCopy(PyObject * args)
     char* fn;
     PyObject* withHistory = Py_True;
     if (!PyArg_ParseTuple(args, "s|O!", &fn, &PyBool_Type, &withHistory))
+        return nullptr;
+    if (refusedNow(getDocumentPtr(), "save a copy of"))
         return nullptr;
 
     PY_TRY {
@@ -659,6 +682,8 @@ PyObject*  DocumentPy::undo(PyObject * args)
     int skip = 0;
     if (!PyArg_ParseTuple(args, "|i", &skip))
         return nullptr;
+    if (refusedNow(getDocumentPtr(), "undo in"))
+        return nullptr;
     PY_TRY {
         if (skip > 0)
             getDocumentPtr()->undoSkipping(skip);
@@ -774,6 +799,8 @@ PyObject*  DocumentPy::redo(PyObject * args)
     int skip = 0;
     if (!PyArg_ParseTuple(args, "|i", &skip))
         return nullptr;
+    if (refusedNow(getDocumentPtr(), "redo in"))
+        return nullptr;
     PY_TRY {
         if (skip > 0)
             getDocumentPtr()->redoSkipping(skip);
@@ -824,6 +851,8 @@ PyObject*  DocumentPy::recompute(PyObject * args)
     PyObject *checkCycle = Py_False;
     if (!PyArg_ParseTuple(args, "|OO!O!",&pyobjs,
                 &PyBool_Type,&force,&PyBool_Type,&checkCycle))
+        return nullptr;
+    if (refusedNow(getDocumentPtr(), "recompute"))
         return nullptr;
 
     PY_TRY {

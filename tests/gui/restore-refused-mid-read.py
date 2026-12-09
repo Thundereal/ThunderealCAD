@@ -18,9 +18,16 @@ bar lets events through: it does every 200 ms), the transaction log on. Claims:
     is still pending runs INSIDE the snapshot -- the scenario is reached --
     and is refused, saying a snapshot is being taken; the snapshot is
     taken; the document keeps its objects; the program goes on.
-The last is last: on the build before the guard the program crashes there,
-and what was claimed before it stays in the result. GT_VARIANT=snapshot
-runs it alone (the fail-first run).
+  - the same for what else re-enters the document there (report 293,
+    commit 2): recompute(), undo(), redo(), save(), saveCopy(), saveAs()
+    queued before such a snapshot each run inside it and are refused with
+    "Cannot <verb> the document now: <why>, try again", and run once it is
+    over; a closeDocument() queued there closes it after the snapshot ends,
+    nothing crashing.
+The restore is last: on the build before the guard the program crashes
+there, and what was claimed before it stays in the result. GT_VARIANT=
+snapshot runs it alone, GT_VARIANT=verbs the re-entries alone (the
+fail-first runs).
 """
 import os
 import time
@@ -122,15 +129,94 @@ def inSnapshot(path):
           num > 0 and len(doc.Objects) == COUNT, (num, len(doc.Objects)))
 
 
+def verbInSnapshot(path, verb, call, ok):
+    """`call(doc)` queued before a snapshot with the drain pending: it runs
+    inside the snapshot and is refused saying so; called again once the
+    snapshot is over, it runs (`ok(result)`)"""
+    doc = FreeCAD.openDocument(path)
+    state = {"inside": False, "ranInside": None, "said": "not run"}
+
+    def queued():
+        state["ranInside"] = state["inside"]
+        try:
+            call(doc)
+            state["said"] = None
+        except RuntimeError as e:
+            state["said"] = str(e)
+        except Exception as e:
+            state["said"] = "other: %r" % (e,)
+
+    QtCore.QTimer.singleShot(0, queued)
+    state["inside"] = True
+    num = doc.snapshotTransactionLog()
+    state["inside"] = False
+    pump(1)
+    check("%s queued before a snapshot runs inside it and is refused, saying why" % verb,
+          state["ranInside"] is True and state["said"] is not None
+          and state["said"].startswith("Cannot ") and "snapshot" in state["said"],
+          (state, num))
+    try:
+        result = call(doc)
+        good = ok(result)
+        said = result
+    except Exception as e:
+        good = False
+        said = "raised %r" % (e,)
+    check("... and runs once the snapshot is over", good, said)
+    FreeCAD.closeDocument(doc.Name)
+    pump(1)
+
+
+def closeInSnapshot(path):
+    """A close queued before a snapshot with the drain pending: the document
+    goes, the snapshot ends first, nothing crashes"""
+    doc = FreeCAD.openDocument(path)
+    name = doc.Name
+    state = {"inside": False, "ranInside": None, "closed": None}
+
+    def queued():
+        state["ranInside"] = state["inside"]
+        FreeCAD.closeDocument(name)
+        state["closed"] = name not in FreeCAD.listDocuments()
+
+    QtCore.QTimer.singleShot(0, queued)
+    state["inside"] = True
+    num = doc.snapshotTransactionLog()
+    state["inside"] = False
+    pump(2)
+    check("a close queued before a snapshot runs inside it, the snapshot is taken, the "
+          "document is gone after it",
+          state["ranInside"] is True and num > 0 and name not in FreeCAD.listDocuments(),
+          (state, num))
+
+
+def verbs(path):
+    out = os.path.join(OUT, "saved-as.FCStd")
+    copy = os.path.join(OUT, "copy.FCStd")
+    verbInSnapshot(path, "recompute", lambda d: d.recompute(), lambda r: r is not None)
+    verbInSnapshot(path, "undo", lambda d: d.undo(), lambda r: True)
+    verbInSnapshot(path, "redo", lambda d: d.redo(), lambda r: True)
+    verbInSnapshot(path, "save", lambda d: d.save(), lambda r: True)
+    verbInSnapshot(path, "saveCopy", lambda d: d.saveCopy(copy),
+                   lambda r: os.path.exists(copy))
+    # Last of the saves: it moves the document to another file
+    verbInSnapshot(path, "saveAs", lambda d: d.saveAs(out), lambda r: os.path.exists(out))
+    closeInSnapshot(path)
+
+
 def run():
     log = PARAM.GetInt("TransactionLog", -1)
     try:
         PARAM.SetInt("TransactionLog", 2)
         path = os.path.join(OUT, "midread.FCStd")
         make(path)
-        if os.environ.get("GT_VARIANT", "") != "snapshot":
+        variant = os.environ.get("GT_VARIANT", "")
+        if variant not in ("snapshot", "verbs"):
             loadingAndLoaded(path)
-        inSnapshot(path)
+        if variant != "snapshot":
+            verbs(path)
+        if variant != "verbs":
+            inSnapshot(path)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

@@ -8571,6 +8571,37 @@ std::string Document::whyNoRestoreNow() const
     return {};
 }
 
+bool Document::isSnapshotting() const
+{
+    return d->snapshotting;
+}
+
+std::string Document::whyNotNow() const
+{
+    if (d->snapshotting) {
+        return std::string("a snapshot of '") + getName() + "' is being taken";
+    }
+    if (d->drainPumping > 0) {
+        return std::string("the view of '") + getName() + "' is still being restored";
+    }
+    return {};
+}
+
+Document::DrainPumpScope::DrainPumpScope(Document* doc)
+    : doc(doc)
+{
+    if (doc) {
+        ++doc->d->drainPumping;
+    }
+}
+
+Document::DrainPumpScope::~DrainPumpScope()
+{
+    if (doc) {
+        --doc->d->drainPumping;
+    }
+}
+
 int64_t Document::snapshotToLog()
 {
     checkNotFrozen("take a snapshot");

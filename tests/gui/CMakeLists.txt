@@ -1917,7 +1917,7 @@ fc_add_gui_test(GuiMigrationRecomputeByWorkerEnds_tests_run
 # queued call run crashed in the drain's next object (report 293).
 fc_add_gui_test(GuiRestoreRefusedMidRead_tests_run
                 restore-refused-mid-read.py
-                --timeout 300)
+                --timeout 900)
 
 # A Part object keeps the tessellation it was saved with when a view's
 # renderer attaches or goes away: the instancing gate re-ran reload(),

@@ -4911,9 +4911,18 @@ void Document::runDeferredRestoreSlice()
             if (!dp->_deferClosedUnder || dp->_deferBurialPosted)
                 return;
             dp->_deferBurialPosted = true;
-            Document *guiDoc = doc;
-            App::Document *appDoc = dp->_pcDocument;
-            QTimer::singleShot(0, QCoreApplication::instance(), [guiDoc, appDoc]() {
+            buryWhenFree(doc, dp->_pcDocument);
+        }
+        // Not while a snapshot of it is still on the stack -- the close came
+        // through the drain's pump inside the snapshot's GUI save (report
+        // 293): looked at again shortly
+        static void buryWhenFree(Document* guiDoc, App::Document* appDoc) {
+            QTimer::singleShot(appDoc->isSnapshotting() ? 50 : 0,
+                               QCoreApplication::instance(), [guiDoc, appDoc]() {
+                if (appDoc->isSnapshotting()) {
+                    buryWhenFree(guiDoc, appDoc);
+                    return;
+                }
                 delete guiDoc;
                 delete appDoc;
             });
@@ -5054,8 +5063,12 @@ void Document::runDeferredRestoreSlice()
         if (!d->_deferCreated) {
             Base::StateLocker phase1(d->_deferPhase1);
             while (auto obj = d->_deferCreate.next(d->_pcDocument)) {
-                if (d->_deferSeq)
+                if (d->_deferSeq) {
+                    // What the pump lets through is not the drain's own work: a
+                    // recompute, undo or save of this document is refused there
+                    App::Document::DrainPumpScope pumping(d->_pcDocument);
                     d->_deferSeq->next();
+                }
                 if (closedUnder())
                     return;
                 if (!getViewProvider(obj)) {
@@ -5107,8 +5120,12 @@ void Document::runDeferredRestoreSlice()
                 }
             }
             while (auto obj = d->_deferSweep.next(d->_pcDocument)) {
-                if (d->_deferSeq)
+                if (d->_deferSeq) {
+                    // What the pump lets through is not the drain's own work: a
+                    // recompute, undo or save of this document is refused there
+                    App::Document::DrainPumpScope pumping(d->_pcDocument);
                     d->_deferSeq->next();
+                }
                 if (closedUnder())
                     return;
                 auto vpd = Base::freecad_dynamic_cast<ViewProviderDocumentObject>(
@@ -5222,8 +5239,12 @@ void Document::runDeferredRestoreSlice()
         }
         while (d->_deferCount) {
             --d->_deferCount;
-            if (d->_deferSeq)
+            if (d->_deferSeq) {
+                // What the pump lets through is not the drain's own work: a
+                // recompute, undo or save of this document is refused there
+                App::Document::DrainPumpScope pumping(d->_pcDocument);
                 d->_deferSeq->next();
+            }
             // The reader is gone with the close, and the count with it
             if (closedUnder())
                 return;
@@ -5274,8 +5295,12 @@ void Document::runDeferredRestoreSlice()
             d->_deferReader.reset();
             d->_deferStream.reset();
             while (auto obj = d->_deferFinish.next(d->_pcDocument)) {
-                if (d->_deferSeq)
+                if (d->_deferSeq) {
+                    // What the pump lets through is not the drain's own work: a
+                    // recompute, undo or save of this document is refused there
+                    App::Document::DrainPumpScope pumping(d->_pcDocument);
                     d->_deferSeq->next();
+                }
                 if (closedUnder())
                     return;
                 auto vpd = Base::freecad_dynamic_cast<ViewProviderDocumentObject>(

@@ -1547,6 +1547,7 @@ SET(FreeCADGui_CPP_SRCS
     DocumentPyImp.cpp
     DocumentObserver.cpp
     DocumentObserverPython.cpp
+    DragAbort.cpp
     DatumValueEditor.cpp
     EditableDatumLabel.cpp
     OnViewValue.cpp
@@ -1594,6 +1595,7 @@ SET(FreeCADGui_SRCS
     Document.h
     DocumentModel.h
     DocumentObserver.h
+    DragAbort.h
     DocumentObserverPython.h
     DatumValueEditor.h
     EditableDatumLabel.h

@@ -21,6 +21,7 @@ On a build where Esc is not taken while the workers work, no question is
 asked: the first three claims fail.
 """
 import os
+import sys
 import time
 import traceback
 
@@ -69,6 +70,12 @@ def boxes():
             seen.add(id(t[2]))
             out.append(t)
     return out
+
+
+# The question's title. Qt's QMessageBox::setWindowTitle ignores the title on
+# macOS (Apple's guidelines give message boxes none), so there the box has
+# none to judge; its text and its default button are judged everywhere.
+TITLES = ("Aborting", "") if sys.platform == "darwin" else ("Aborting",)
 
 
 def abortBox():
@@ -195,7 +202,7 @@ class Run:
             check("Esc while the worker makes it asks the progress bar's abort question, "
                   "No the default",
                   self.asked == "Do you really want to abort the operation?"
-                  and getattr(self, "title", "") == "Aborting"
+                  and getattr(self, "title", "") in TITLES
                   and getattr(self, "defaultNo", False),
                   (self.asked, getattr(self, "title", None), getattr(self, "defaultNo", None),
                    self.focus))
@@ -254,11 +261,18 @@ class Run:
                 ev = QtGui.QKeyEvent(QtCore.QEvent.KeyPress, QtCore.Qt.Key_Escape,
                                      QtCore.Qt.NoModifier)
                 QtWidgets.QApplication.sendEvent(box, ev)
+                self.escAt = time.time()
                 self.closedByEsc = None
             elif time.time() - self.t0 > 30 or not self.pool.recomputing():
                 self.answered = "none"
             return None
         if self.answered == "Esc" and self.closedByEsc is None:
+            # Up to 1 s for the box to go: on macOS QMessageBox answers Esc
+            # with an animated click of its escape button, so the box closes
+            # some 0.4 s after the key, not at once. Polled, not slept: where
+            # it closes at once this is judged at the next poll, as before.
+            if abortBox() is not None and time.time() - self.escAt < 1.0:
+                return None
             self.closedByEsc = abortBox() is None and self.pool.recomputing()
             return None
         if self.answered and not self.pool.recomputing():

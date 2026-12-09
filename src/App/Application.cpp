@@ -909,6 +909,21 @@ Document* Application::openDocument(const char * FileName, bool createView) {
     return nullptr;
 }
 
+void Application::restoreDocument(Document& doc)
+{
+    if (_isRestoring) {
+        // Inside an open: its end is said once, by the open
+        doc.restore();
+        return;
+    }
+    // As openDocuments() brackets its files: the program filling the
+    // document in, and the end of it said -- also when the read throws
+    Document::UserEditSuspend loading;
+    DocOpenGuard guard(_isRestoring, signalFinishOpenDocument);
+    signalStartOpenDocument();
+    doc.restore();
+}
+
 Document *Application::getDocumentByPath(const char *path, PathMatchMode checkCanonical) const {
     if(!path || !path[0])
         return nullptr;

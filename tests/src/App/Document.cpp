@@ -395,4 +395,72 @@ TEST_F(DocumentTest, aBackupHeldOpenByAnotherProgramIsStillAnError)
 }
 #endif
 
+TEST_F(DocumentTest, aDocumentReadAgainInPlaceEndsAsAnOpen)
+{
+    // File > Revert reads the document again in place (Document::restore());
+    // Application::restoreDocument() brackets it as an open, so what hangs on
+    // the end of an open -- the migration question above all (report 289) --
+    // reaches it once. Inside an open it only reads: the open's end is said
+    // once
+    auto& app = App::GetApplication();
+#ifdef _WIN32
+    const auto pid = std::to_string(_getpid());
+#else
+    const auto pid = std::to_string(getpid());
+#endif
+    const std::string dir = Base::FileInfo::getTempPath() + "revert-ends-as-open-" + pid + "/";
+    ASSERT_TRUE(Base::FileInfo(dir).createDirectories());
+    const std::string path = dir + "a.FCStd";
+    doc()->addObject("App::FeatureTest", "Thing");
+    ASSERT_TRUE(doc()->saveAs(path.c_str()));
+
+    int started = 0;
+    int finished = 0;
+    bool restoringAtEnd = true;
+    fastsignals::scoped_connection onStart = app.signalStartOpenDocument.connect([&]() {
+        ++started;
+    });
+    fastsignals::scoped_connection onFinish = app.signalFinishOpenDocument.connect([&]() {
+        ++finished;
+        restoringAtEnd = app.isRestoring();
+    });
+
+    // Read again in place: started and finished once, and no longer
+    // restoring when the end is said
+    app.restoreDocument(*doc());
+    EXPECT_EQ(started, 1);
+    EXPECT_EQ(finished, 1);
+    EXPECT_FALSE(restoringAtEnd);
+    EXPECT_NE(doc()->getObject("Thing"), nullptr);
+
+    // Nested inside an open of another file: the open's end only
+    auto other = app.newDocument("revertNestedOther", "testUser");
+    const std::string otherPath = dir + "b.FCStd";
+    ASSERT_TRUE(other->saveAs(otherPath.c_str()));
+    const std::string otherName = other->getName();
+    app.closeDocument(otherName.c_str());
+    bool nested = false;
+    int finishedInside = -1;
+    fastsignals::scoped_connection inside = app.signalStartOpenDocument.connect([&]() {
+        if (nested) {
+            return;
+        }
+        nested = true;
+        app.restoreDocument(*doc());
+        finishedInside = finished;
+    });
+    started = finished = 0;
+    App::Document* opened = app.openDocument(otherPath.c_str());
+    ASSERT_NE(opened, nullptr);
+    EXPECT_TRUE(nested);
+    EXPECT_EQ(finishedInside, 0);
+    EXPECT_EQ(started, 1);
+    EXPECT_EQ(finished, 1);
+    app.closeDocument(opened->getName());
+    inside.disconnect();
+    onStart.disconnect();
+    onFinish.disconnect();
+    Base::FileInfo(dir).deleteDirectoryRecursive();
+}
+
 // NOLINTEND(readability-magic-numbers)

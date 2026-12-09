@@ -4539,8 +4539,16 @@ void Document::slotFinishRestoreDocument(const App::Document& doc)
     // The load is out of the way; hand the parked view providers to the
     // event loop. Also with nothing parked: the drain's finish pass is
     // what defaults the objects the file carried no record for.
-    if (d->_deferVPs)
-        scheduleDeferredRestore();
+    // View/TestDrainHoldMS, a test's: the drain starts that much later, so
+    // that the document stays loading -- Refresh grey -- for that long on
+    // any box (tests/gui/revert-asks-migration.py). Not above 0, none; at
+    // most 30 s
+    if (d->_deferVPs) {
+        const long hold = App::GetApplication()
+                              .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
+                              ->GetInt("TestDrainHoldMS", 0);
+        scheduleDeferredRestore(hold > 0 ? static_cast<int>(std::min(hold, 30000L)) : 0);
+    }
 
     // With nothing parked this is where the load ends, so the claim on the
     // input has to be given back here or it is never given back at all.

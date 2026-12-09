@@ -2055,8 +2055,8 @@ StdCmdResetEdit::StdCmdResetEdit()
     sGroup        = "Edit";
     sMenuText     = QT_TR_NOOP("E&nd edit");
     sToolTipText  = QT_TR_NOOP("Ends the edit in progress in the current view.\n"
-                               "Plain Escape no longer does (see the 3D view preference\n"
-                               "'Escape ends the edit').");
+                               "Plain Escape no longer does, unless 'Escape ends the edit'\n"
+                               "is ticked (Preferences > Display > Navigation).");
     sWhatsThis    = "Std_ResetEdit";
     sStatusTip    = sToolTipText;
     // Shift+Esc is also the 3D view's own selection clear

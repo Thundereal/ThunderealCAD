@@ -4363,13 +4363,14 @@ std::string unfitFor(Document& doc, const json& proxies)
 
 /** A worker's own progress, told to its pool for the progress bar there
  * (docs/WorkerProcess.md sec 104): the sequencer this process reports to,
- * put on top for as long as it serves. What its top sequence counts -- the
- * copy's restore, the job's recompute -- goes to the pool as `progress
- * {job, done, of}`, job 0 for the open: at most once a percent and once
- * every 200 ms, from this thread only (another thread's sequence that came
- * to the top is not said: the socket is this thread's), and only while a
- * setup or a job is being made. Otherwise it is the console sequencer a
- * worker had before: what that prints and does, it does.
+ * put on top for as long as it serves. What this thread's outermost
+ * sequence counts -- the copy's restore and reading its files, the job's
+ * recompute -- goes to the pool as `progress {job, done, of}`, job 0 for the
+ * open: when the top sequence steps, at most once every 200 ms and only when
+ * it changed, from this thread only (another thread's sequence that came to
+ * the top is not said: the socket is this thread's), and only while a setup
+ * or a job is being made. Otherwise it is the console sequencer a worker
+ * had before: what that prints and does, it does.
  */
 class ProgressRelay: public Base::ConsoleSequencer
 {
@@ -4382,6 +4383,8 @@ public:
     {
         job = id;
         last = 0;
+        lastDone = -1;
+        lastOf = -1;
     }
     /// track() for as long as it lives
     struct Tracking
@@ -4404,36 +4407,74 @@ protected:
     void startStep(bool blocking) override
     {
         ConsoleSequencer::startStep(blocking);
-        say(true);
+        say();
     }
     void nextStep(bool canAbort) override
     {
         ConsoleSequencer::nextStep(canAbort);
-        say(false);
+        say();
     }
 
 private:
-    void say(bool first)
+    /** What is said is this thread's outermost sequence -- the open's, the
+     * job's recompute -- not the one at the top: a shape read in the open
+     * starts an indicator of its own (Part's ProgressIndicator, 100 steps)
+     * that takes the top beside a sequence that keeps the input, and said
+     * as it is, each began at 0 of 100. Its steps are what call here; the
+     * count said is the outer one's, as the manager has it
+     */
+    void say()
     {
-        if (job < 0 || nTotalSteps == 0 || QThread::currentThread() != socket.thread()
+        if (job < 0 || QThread::currentThread() != socket.thread()
             || socket.state() != QLocalSocket::ConnectedState) {
             return;
         }
         const double t = now();
-        if (!first && t - last < 0.2) {
+        if (t - last < 0.2) {
+            return;
+        }
+        auto snap = Base::SequencerManager::snapshot(1);
+        const Base::SequencerManager::Info* outer = nullptr;
+        for (auto& info : snap.sequences) {
+            if (info.depth == 0 && info.mainThread && info.total > 0) {
+                outer = &info;
+                break;
+            }
+        }
+        // Only the document's own sequences are a count of what the user
+        // waits on: the restore, reading its files, loading its shapes, the
+        // recompute. Another left the outermost -- a shape read's OCCT
+        // indicator, 100 steps, named by its scope -- sat at 0 of 100 for
+        // the last 8 s of the reporter's open. Said as nothing counted: the
+        // bar busy with its seconds
+        static const char* const counted[] = {"Restoring document",
+                                              "Importing project files",
+                                              "Loading shapes",
+                                              "Recompute"};
+        bool known = false;
+        for (auto name : counted) {
+            known = known || (outer && outer->text.rfind(name, 0) == 0);
+        }
+        long done = 0;
+        long of = 0;
+        if (known) {
+            done = static_cast<long>(std::min(outer->progress, outer->total));
+            of = static_cast<long>(outer->total);
+        }
+        if (done == lastDone && of == lastOf) {
             return;
         }
         last = t;
-        send(socket,
-             json {{"type", "progress"},
-                   {"job", job},
-                   {"done", static_cast<long>(std::min(nProgress, nTotalSteps))},
-                   {"of", static_cast<long>(nTotalSteps)}});
+        lastDone = done;
+        lastOf = of;
+        send(socket, json {{"type", "progress"}, {"job", job}, {"done", done}, {"of", of}});
     }
 
     QLocalSocket& socket;
     WorkerPool::JobId job = -1;
     double last = 0;
+    long lastDone = -1;
+    long lastOf = -1;
 };
 
 }  // namespace
@@ -4659,6 +4700,9 @@ int WorkerPool::serve()
             break;
         }
         if (type == "setup") {
+            // The open's own count said while it runs: the copy's restore
+            // (sec 104)
+            ProgressRelay::Tracking tracking(progress, 0);
             std::string why;
             const bool later = doc != nullptr;
             bool moved = false;

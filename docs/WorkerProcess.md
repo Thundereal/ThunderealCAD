@@ -6571,21 +6571,37 @@ stage. `WorkerRecompute::progress(doc)` takes the document's jobs from it,
 and while one waits the workers starting or opening (what it waits on), with
 whether its results came and whether they are being put in. The count is the
 worker's own: a worker reports to a `ProgressRelay`, the console sequencer it
-had before with one thing added -- what its top sequence counts is sent to the
-pool as `progress {job, done, of}`. For a job that is the worker's
-"Recompute..." over its topologically sorted objects: the same count the bar
-shows for a recompute here. It is sent from the worker's main thread only (a
-sequence on another thread that comes to the top is not said: the socket is
-that thread's), at most once a percent and once every 200 ms, and only while
-a job is made. `at` is unchanged -- what a worker's death is put down to (sec
+had before with one thing added -- what its outermost sequence on its main
+thread counts is sent to the pool as `progress {job, done, of}`. For a job
+that is the worker's "Recompute..." over its topologically sorted objects:
+the same count the bar shows for a recompute here. For the open (job 0 in
+the message, shown as "a worker opening its copy") it is the copy's restore,
+then the reading of its shapes (the reporter's open is 25 of the 32 s before
+a job runs). The outermost, not the top: a shape read starts an indicator of
+its own (Part's `ProgressIndicator`, 100 steps) that takes the top beside a
+sequence that keeps the input, and the first build said those -- "0 of 100"
+for the whole of the reporter's open. The top's steps are what call the
+relay; the count it sends is the outer one's as `SequencerManager` has it,
+when it changed, at most once every 200 ms -- and only the document's own:
+"Restoring document...", "Importing project files...", "Loading
+shapes...", "Recompute...". Another left the outermost is no count of what
+the user waits on -- an OCCT indicator of a shape read, 100 steps, named by
+its scope, sat at 0 of 100 for the last 8 s of the reporter's open -- and is
+said as nothing counted: busy, with the seconds. Measured there (dev build,
+the user's addons): the open counted 0, 933, 1016 of 1372 (686 objects, the
+restore's two passes), then 30 of 269 files, then the shapes' reading. It is sent from the worker's main
+thread only (a sequence on another thread that comes to the top is not said:
+the socket is that thread's), and only while a job is made or the copy
+opened. `at` is unchanged -- what a worker's death is put down to (sec
 34) -- and a pool that gets no `progress` shows the stage busy with its
 seconds, never a number it does not have. An older pool drops the message
 kind (`handle()` passes over a type it does not know); the result's format
 (`FCWRCP04`) is untouched.
 
 What it shows (`Gui/WorkerRecomputeGui.cpp`). A row for each document, named
-by its label: "waiting for a worker", "starting a worker", "a worker opening
-its copy" -- busy, with the seconds -- then "recomputing in N worker(s)",
+by its label: "waiting for a worker", "starting a worker" -- busy, with the
+seconds -- "a worker opening its copy", counting its open, then
+"recomputing in N worker(s)",
 counting the sum of the workers' counts; "reading the result", "putting the
 result in", and after a put-in, "drawing views, N left" while a drawing's
 views are still being made on their threads (`Document::getLateWork`).
@@ -6598,18 +6614,22 @@ removed before what the end says is said: the status message of the end
 gone. A document closed is removed at once.
 
 Cost. Nothing per object on the wire that was not there (`at` is sent per
-object already); one `progress` message per percent at most, five a second
-at most; no file written; the GUI reads in-memory state at the poll's rate.
+object already); a `progress` message only when the count changed, five a
+second at most; no file written; the GUI reads in-memory state at the poll's rate.
 
 Tests: `tests/gui/worker-progress-bar.py` -- forty chained Python features of
 0.25 s each (`TestWorkerPool._Counted`) recomputed by Std_Refresh, the
 worker's first ready delayed 3 s; the script drives itself from timers and
 never runs the event loop. The bar shows within 3 s of the hand-over, busy
-with "starting a worker -- 2 s" while nothing is counted; it counts 40 while
-the job runs, never going back, to 39 of 40 at the last sample; its hover
+with "starting a worker -- 2 s" while nothing is counted; it counts the
+worker's open, 80 of 80 (forty objects, the restore's two passes), while the
+first ready is held back; it counts 40 while the job runs, never going back,
+to 39 or 40 of 40 at the last sample; its hover
 display has the document's row and "worker 0: Step003", then "Step011" two
 seconds later; no gap over 0.5 s between a 50 ms timer's ticks (0.08 s); the
-bar gone 0.2 s after the end, the result put in. Two documents at once: a
+bar gone 0.2 s after the end, the result put in. The bar is set at its
+200 ms poll and the script samples every 100 ms: each sample is judged by
+the poll that set the bar, which the status text names. Two documents at once: a
 row each, the bar's range 52, their sum. One dropped by an edit: the bar
 goes with it. On the staged build of 39812cf099, which has no source, the
 five claims of what the bar shows fail and the rest pass. TestWorkerPool

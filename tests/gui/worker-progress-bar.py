@@ -11,9 +11,11 @@ imports), each sleeping 0.25 s, recomputed by Std_Refresh; the worker's
 first "ready" delayed 3 s (Workers/DelayFirstReadySeconds, a test's), so
 that the wait before anything is made is long enough to be seen. Claims:
   - the recompute is handed to a worker (the precondition);
-  - the bar shows within 3 s of the hand-over, and while the worker opens
-    its copy it is busy, the stage and its seconds named in the status text
-    -- no number it does not have;
+  - the bar shows within 3 s of the hand-over; while a worker starts it is
+    busy, the stage and its seconds named in the status text -- no number
+    it does not have;
+  - while the worker opens its copy the bar counts the open, the restore's
+    own steps as the worker counts them;
   - while the worker makes the chain it counts: a range of the chain's
     length, a value that never goes back, ending at or near its total;
   - its hover display has the document's row and a row for the worker,
@@ -238,26 +240,51 @@ class Run:
             w = s["progress"][0]["Workers"]
             return sorted(set(x["Stage"] for x in w))
 
-        waiting = [s for s in shown if s["progress"][0]["Running"]
-                   and not any(x["Stage"] == "Making" for x in s["progress"][0]["Workers"])
-                   and not s["progress"][0]["Applying"]
-                   and s["progress"][0]["Results"] == 0]
+        def counted(s):
+            return any(x["Stage"] in ("Making", "Opening") and x["Of"] > 0
+                       for x in s["progress"][0]["Workers"])
+
+        # The bar is set at its own poll (200 ms), the samples read the pool
+        # every 100 ms: a sample is judged by the poll that set the bar, which
+        # the status text names -- the bar's range and its text are set
+        # together, shown or not yet shown
+        def said(s, words):
+            return any(t.startswith("Progress chain:") and words in t and " s" in t
+                       for t in s["status"])
+
+        def opener(s):
+            w = [x for x in s["progress"][0]["Workers"] if x["Stage"] == "Opening"]
+            return w[0] if w else None
+
+        S1 = [s for s in S if s["t"] - self.t0 > 0.3 and s["progress"][0]["Running"]]
+        waiting = [s for s in S1 if (said(s, "starting a worker") or said(s, "waiting for a worker")
+                                     or said(s, "opening its copy")) and not counted(s)]
         check("... busy while nothing is counted yet, the stage named with its seconds",
-              waiting and all(s["max"] == 0 for s in waiting)
-              and any(any(("opening its copy" in t or "starting a worker" in t
-                           or "waiting for a worker" in t) and " s" in t
-                          for t in s["status"]) for s in waiting),
-              [(round(s["t"] - self.t0, 1), s["max"], s["status"][:2], stage(s))
+              waiting and all(s["max"] == 0 for s in waiting),
+              [(round(s["t"] - self.t0, 1), s["max"], s["status"][:1], stage(s))
                for s in waiting[:4]])
-        counting = [s for s in shown if s["max"] > 0
-                    and any(x["Stage"] == "Making" for x in s["progress"][0]["Workers"])]
-        values = [s["value"] for s in counting]
-        maxes = sorted(set(s["max"] for s in counting))
+        opening = [s for s in S1 if said(s, "opening its copy") and opener(s)
+                   and opener(s)["Of"] > 0]
+        check("while the worker opens its copy the bar counts the open: its restore's "
+              "steps, named with its seconds",
+              opening and all(s["max"] in (0, opener(s)["Of"]) for s in opening)
+              and any(s["max"] == opener(s)["Of"] and 0 <= s["value"] <= opener(s)["Done"]
+                      for s in opening),
+              [(round(s["t"] - self.t0, 1), s["value"], s["max"], opener(s)["Done"],
+                opener(s)["Of"], s["status"][:1]) for s in opening[:3]])
+
+        def making(s):
+            return sum(x["Of"] for x in s["progress"][0]["Workers"] if x["Stage"] == "Making")
+
+        counting = [s for s in S1 if said(s, "recomputing in")]
+        same = [s for s in counting if making(s) > 0 and s["max"] == making(s)]
+        values = [s["value"] for s in same]
         check("while the worker makes the chain the bar counts: the chain's length, "
               "never going back, ending at or near the total",
-              counting and maxes and maxes[-1] >= CHAIN and values == sorted(values)
-              and values[-1] >= 0.8 * maxes[-1],
-              (maxes, values[:3], values[-3:], len(counting)))
+              same and len(same) >= len(counting) - 2 and same[-1]["max"] >= CHAIN
+              and values == sorted(values) and values[-1] >= 0.8 * same[-1]["max"],
+              (len(counting), len(same), sorted(set(s["max"] for s in counting)),
+               values[:3], values[-3:]))
         rows = [r for r in self.hovers if r]
         objs = []
         for r in rows:
@@ -304,18 +331,21 @@ class Run:
               self.pool.recomputing() and self.poolB.recomputing(),
               (self.pool.recomputeInfo()["Reason"], self.poolB.recomputeInfo()["Reason"]))
         self.twoRows = []
-        self.twoMax = 0
+        self.twoRanges = []
         return self.watchTwo
 
     def watchTwo(self):
         s = self.sample([self.pool, self.poolB])
         both = all(any(w["Stage"] == "Making" and w["Of"] > 0 for w in p["Workers"])
                    for p in s["progress"])
+        if both:
+            # The bar is set at its own poll: some sample while both count
+            # has the range of their sum
+            of = sum(w["Of"] for p in s["progress"] for w in p["Workers"]
+                     if w["Stage"] == "Making")
+            self.twoRanges.append((theBar().maximum(), of))
         if both and not self.twoRows and theBar().isVisible():
             hover(theBar(), True)
-            self.twoMax = theBar().maximum()
-            self.twoOf = sum(w["Of"] for p in s["progress"] for w in p["Workers"]
-                             if w["Stage"] == "Making")
             self.twoRows = [None]
             return None
         if self.twoRows == [None]:
@@ -326,8 +356,9 @@ class Run:
             check("... a row each, the bar's range their sum",
                   sum(1 for t, _, _ in self.twoRows if t.startswith("Progress chain:")) == 1
                   and sum(1 for t, _, _ in self.twoRows if t.startswith("Progress other:")) == 1
-                  and self.twoMax == self.twoOf and self.twoMax >= CHAIN + 12,
-                  (self.twoMax, getattr(self, "twoOf", None), self.twoRows))
+                  and any(m == of and of >= CHAIN + 12 for m, of in self.twoRanges)
+                  and any(t == "Total" and m == CHAIN + 12 for t, _, m in self.twoRows),
+                  (sorted(set(self.twoRanges))[-3:], self.twoRows))
             return self.startDrop
         if time.time() - self.t0 > 180:
             note("ABORT two documents did not end in 180 s")

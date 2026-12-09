@@ -1560,10 +1560,7 @@ public:
     //@{
     /// Accessor for parameter HighlightStyle
     ///
-    /// Line style of the detail highlight in new views, as the number of
-    /// a line of the active line standard. Applies to views created
-    /// afterwards. The Detail Highlight Style list of the Annotation page
-    /// stores another key, which nothing that draws reads.
+    /// Line style of the detail highlight in new views: the number of a line of the active line standard, counted from 1. Applies to views created afterwards.
     static long getHighlightStyle();
     static const long & defaultHighlightStyle();
     static void removeHighlightStyle();

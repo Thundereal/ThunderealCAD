@@ -61,6 +61,25 @@ FC_LOG_LEVEL_INIT("Gui", true, true);
 using Base::Console;
 using namespace Gui;
 
+namespace {
+int autoSaveSuspensions = 0;
+}
+
+PrefAutoSaveSuspender::PrefAutoSaveSuspender()
+{
+  ++autoSaveSuspensions;
+}
+
+PrefAutoSaveSuspender::~PrefAutoSaveSuspender()
+{
+  --autoSaveSuspensions;
+}
+
+bool PrefWidget::autoSaveSuspended()
+{
+  return autoSaveSuspensions > 0;
+}
+
 PrefParam::PrefParam() {
   hGrp = App::GetApplication().GetParameterGroupByPath(
       "User parameter:BaseApp/Preferences/General");

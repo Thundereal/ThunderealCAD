@@ -28,8 +28,12 @@ Claims, on a fresh profile, after the start has settled:
 
 Then with every workbench loaded, so that every page is there:
 
-  - every page visited, nothing touched: Cancel asks nothing (what the
-    pages wrote meanwhile is named, as INFO);
+  - every page visited, nothing touched: nothing is written below
+    Preferences while the dialog is open (no page stores what it merely
+    shows; what is written at close is named, as INFO), and Cancel asks
+    nothing;
+  - a check box clicked as soon as the dialog shows is stored, and Cancel
+    asks about it;
   - a check box, a list, a number, a colour and a path each changed, alone:
     Cancel asks, once, and Yes puts the entry back;
   - a check box changed and changed back: Cancel asks nothing.
@@ -155,7 +159,7 @@ def changed_keys(before, after):
     return sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
 
 
-def drive(steps, answer=QtWidgets.QMessageBox.No):
+def drive(steps, answer=QtWidgets.QMessageBox.No, wait_ticks=3, interval=300):
     """Opens the preferences and runs `steps` on the dialog, one per tick.
 
     A step takes the dialog and returns True when it is done; the last one
@@ -175,7 +179,7 @@ def drive(steps, answer=QtWidgets.QMessageBox.No):
             state["boxes"].append(widget.text())
             QtCore.QTimer.singleShot(0, lambda: widget.button(answer).click())
             return
-        if state["ticks"] < 3:
+        if state["ticks"] < wait_ticks:
             return
         if state["step"] < len(steps):
             try:
@@ -189,7 +193,7 @@ def drive(steps, answer=QtWidgets.QMessageBox.No):
             press_cancel(widget)
 
     timer.timeout.connect(act)
-    timer.start(300)
+    timer.start(interval)
     FreeCADGui.showPreferences()
     timer.stop()
     settle(0.5)
@@ -232,6 +236,7 @@ def visit_every_page(record):
                 record.append((progress["name"], written))
         if progress["i"] >= len(pages):
             record.append(("pages", len(pages)))
+            record.append(("inside", now))
             return True
         index = pages[progress["i"]]
         progress["name"] = "%s / %s" % (index.parent().data() or "", index.data())
@@ -394,10 +399,59 @@ def every_page_and_changes():
     pages = dict(r for r in record if r[0] == "pages").get("pages", 0)
     check("every page was visited", done and pages >= 70, pages)
     for name, written in record:
-        if name != "pages":
+        if name not in ("pages", "inside"):
             note("INFO page %s wrote %s" % (name, written))
-    note("INFO written in all: %s" % changed_keys(before, snapshot())[:40])
+    inside = dict(r for r in record if r[0] == "inside").get("inside", {})
+    written = changed_keys(before, inside)
+    check(
+        "every page visited, nothing touched: nothing is written while the dialog is open",
+        done and not written,
+        written[:12],
+    )
+    note("INFO written when the dialog closed: %s" % changed_keys(inside, snapshot())[:12])
     check("every page visited, nothing touched: Cancel asks nothing", not boxes, boxes)
+
+    # A change the user makes as soon as the dialog shows is still stored:
+    # the pages store nothing they show while they load, and that holds
+    # until the dialog's first turn of the event loop, not past it.
+    found = {}
+
+    def click_first(dialog):
+        for w in dialog.findChildren(QtWidgets.QWidget):
+            if (
+                w.metaObject().className() == "Gui::PrefCheckBox"
+                and w.property("prefEntry")
+                and w.isVisible()
+                and w.isEnabled()
+            ):
+                found["class"] = "Gui::PrefCheckBox"
+                found["key"] = entry_of(w)
+                found["before"] = snapshot().get(found["key"])
+                toggle(w)
+                return True
+        raise RuntimeError("no check box on the page shown first")
+
+    def stored_now(dialog):
+        found["stored"] = snapshot().get(found["key"])
+        return True
+
+    boxes, done = drive(
+        [click_first, lambda d: True, lambda d: True, stored_now, press_cancel],
+        answer=QtWidgets.QMessageBox.Yes,
+        wait_ticks=0,
+        interval=50,
+    )
+    check(
+        "a check box clicked as the dialog shows is stored at once",
+        done and found.get("stored") not in (None, found.get("before")),
+        (found.get("key"), found.get("before"), found.get("stored")),
+    )
+    check("and Cancel asks about it", len(boxes) == 1, boxes)
+    check(
+        "and Yes puts it back",
+        snapshot().get(found.get("key")) == found.get("before"),
+        (found.get("key"), found.get("before"), snapshot().get(found.get("key"))),
+    )
 
     for class_name, change, usable in CHANGES:
         found, boxes, done = change_and_cancel(class_name, change, usable)

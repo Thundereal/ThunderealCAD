@@ -1808,6 +1808,13 @@ public:
     bool mustExecute() const;
     /// returns all touched objects
     std::vector<App::DocumentObject *> getTouched() const;
+    /** Whether `obj` was touched when the file this document last read was
+     * saved: its Object entry's Touched attribute. While the document is
+     * restored every object is touched by the properties it reads, until
+     * afterRestore() purges it -- after its onDocumentRestored() -- so
+     * isTouched() cannot say that there.
+     */
+    bool wasSavedTouched(const DocumentObject* obj) const;
     /// set the document to be closable, this is on by default.
     void setClosable(bool);
     /// check whether the document can be closed

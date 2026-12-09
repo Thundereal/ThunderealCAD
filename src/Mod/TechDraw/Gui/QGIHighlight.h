@@ -81,6 +81,7 @@ protected:
     void setPrettySel() override;
     void setupEventFilter() override;
     void onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphicsSceneMouseEvent *) override;
+    bool canAbortDrag(QGraphicsItem *item) const override;
 
 private:
     QString            m_refText;

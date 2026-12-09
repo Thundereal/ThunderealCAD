@@ -673,6 +673,46 @@ bool QGISectionLine::isDrag(const QGraphicsSceneMouseEvent *ev)
     return m_dragStarted;
 }
 
+bool QGISectionLine::isChangePointMark(const QGraphicsItem *item) const
+{
+    return std::find(m_changePointMarks.begin(), m_changePointMarks.end(), item)
+        != m_changePointMarks.end();
+}
+
+// the two-point line follows its points
+void QGISectionLine::followChangePoints()
+{
+    if (m_changePointData.size() != 2)
+        return;
+    setEnds(Rez::guiX(m_changePointData[0].getLocation()),
+            Rez::guiX(m_changePointData[1].getLocation()));
+    if (m_arrowMode == SINGLEDIRECTIONMODE) {
+        QPointF dir = m_changePointData[0].getPostDirection();
+        setDirection(dir.y(), dir.x());
+    }
+}
+
+// Esc or another mouse button aborts a drag of the line or of a change
+// point mark (docs/DragAbort.md): neither writes before its release. The
+// symbols write their offsets as they move, and are not aborted.
+bool QGISectionLine::canAbortDrag(QGraphicsItem *item) const
+{
+    return item == m_line || isChangePointMark(item);
+}
+
+// The line is back where it was at the press (QGIDecoration::abortDrag); a
+// mark's drag also turned the points, which go back as they were.
+void QGISectionLine::onDragAborted(QGraphicsItem *item)
+{
+    m_dragStarted = false;
+    if (item != m_line && m_markDragging) {
+        m_markDragging = false;
+        m_changePointData = m_changePointsAtPress;
+        followChangePoints();
+        draw();
+    }
+}
+
 void QGISectionLine::onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphicsSceneMouseEvent *ev)
 {
     auto doneMoving = [this](const char *msg,
@@ -741,17 +781,6 @@ void QGISectionLine::onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphics
         int index = pointItem->getProjIndex();
         int count = static_cast<int>(m_changePointData.size());
         if (index >= 0 && index < count) {
-            // the two-point line follows its points
-            auto followPoints = [this]() {
-                if (m_changePointData.size() != 2)
-                    return;
-                setEnds(Rez::guiX(m_changePointData[0].getLocation()),
-                        Rez::guiX(m_changePointData[1].getLocation()));
-                if (m_arrowMode == SINGLEDIRECTIONMODE) {
-                    QPointF dir = m_changePointData[0].getPostDirection();
-                    setDirection(dir.y(), dir.x());
-                }
-            };
             const bool released = ev->type() == QEvent::GraphicsSceneMouseRelease;
             if (!m_markDragging) {
                 m_markDragging = true;
@@ -763,7 +792,7 @@ void QGISectionLine::onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphics
                     // a click on the mark, or the hand shaking over it:
                     // as it was, and nothing for the section to do
                     m_changePointData = m_changePointsAtPress;
-                    followPoints();
+                    followChangePoints();
                     draw();
                     return;
                 }
@@ -794,7 +823,7 @@ void QGISectionLine::onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphics
             point.setPostDirection(DrawUtil::normalize(postPoint.getLocation() - point.getLocation()));
             prePoint.setPostDirection(-point.getPreDirection());
             postPoint.setPreDirection(-point.getPostDirection());
-            followPoints();
+            followChangePoints();
             oldPos = pointItem->pos();
             if (!released)
                 draw();

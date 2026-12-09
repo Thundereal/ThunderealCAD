@@ -57,7 +57,7 @@ class TechDrawGuiExport QGIDecoration : public QGraphicsItemGroup
     using inherited = QGraphicsItemGroup;
 public:
     explicit QGIDecoration();
-    ~QGIDecoration() override = default;
+    ~QGIDecoration() override;
     enum {Type = QGraphicsItem::UserType + 173};
     int type() const override { return Type;}
 
@@ -108,6 +108,15 @@ protected:
     void clearMovableItems();
     virtual void onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphicsSceneMouseEvent *);
 
+    //! Esc or another mouse button aborts a drag (Gui::DragAbort,
+    //! docs/DragAbort.md): whether this item's drag -- the move proxy, or a
+    //! movable item -- can be put back as it was at the press. One that
+    //! writes as it goes cannot be, and is not registered.
+    virtual bool canAbortDrag(QGraphicsItem *item) const;
+    //! the drag aborted, the item put back where it was at the press: what
+    //! else it changed goes back too. Nothing is written.
+    virtual void onDragAborted(QGraphicsItem *item);
+
     bool sceneEventFilter(QGraphicsItem *watched, QEvent *event) override;
     QVariant itemChange(GraphicsItemChange change, const QVariant &value) override;
     void hoverEnterEvent(QGraphicsSceneHoverEvent *event) override;
@@ -137,6 +146,18 @@ protected:
 
     std::unordered_map<QGraphicsItem*, QPointF> m_moveableItems;
     QPointF m_oldPos;
+
+private:
+    void dragPressed(QGraphicsItem *item);
+    void dragMoved(QGraphicsItem *item);
+    void dragEnded();
+    void abortDrag();
+
+    // the item pressed, where it was then, and the drag's registration once
+    // it moved (Gui::DragAbort)
+    QGraphicsItem *m_dragItem = nullptr;
+    QPointF m_dragStart;
+    quint64 m_dragToken = 0;
 
 private:
     bool m_busy = false;

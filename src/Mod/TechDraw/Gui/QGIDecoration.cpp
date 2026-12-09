@@ -31,6 +31,8 @@
 # include <QGraphicsSceneHoverEvent>
 #endif
 
+#include <Gui/DragAbort.h>
+
 #include "QGIDecoration.h"
 #include "QGICMark.h"
 #include "PreferencesGui.h"
@@ -133,6 +135,12 @@ void QGIDecoration::makeMark(Base::Vector3d v)
     makeMark(v.x, v.y);
 }
 
+QGIDecoration::~QGIDecoration()
+{
+    // a drag still registered calls back into this item no more
+    Gui::DragAbort::end(m_dragToken);
+}
+
 void QGIDecoration::mousePressEvent(QGraphicsSceneMouseEvent * event)
 {
 //    Base::Console().Message("QGID::mousePressEvent() - %s\n", getViewName());
@@ -187,15 +195,18 @@ bool QGIDecoration::sceneEventFilter(QGraphicsItem *watched, QEvent *event)
         switch(event->type()) {
         case QEvent::GraphicsSceneMousePress:
             m_oldPos = this->pos();
+            dragPressed(watched);
             mousePressEvent(static_cast<QGraphicsSceneMouseEvent*>(event));
             return true;
         case QEvent::GraphicsSceneMouseMove:
+            dragMoved(watched);
             mouseMoveEvent(static_cast<QGraphicsSceneMouseEvent*>(event));
             onItemMoved(watched, m_oldPos, static_cast<QGraphicsSceneMouseEvent*>(event));
             return true;
         case QEvent::GraphicsSceneMouseRelease:
             mouseReleaseEvent(static_cast<QGraphicsSceneMouseEvent*>(event));
             onItemMoved(watched, m_oldPos, static_cast<QGraphicsSceneMouseEvent*>(event));
+            dragEnded();
             return true;
         case QEvent::GraphicsSceneHoverEnter:
             hoverEnterEvent(static_cast<QGraphicsSceneHoverEvent*>(event));
@@ -213,13 +224,24 @@ bool QGIDecoration::sceneEventFilter(QGraphicsItem *watched, QEvent *event)
             return false;
 
         switch(event->type()) {
+        case QEvent::GraphicsSceneMousePress:
+            if (!m_busy) {
+                dragPressed(watched);
+            }
+            break;
         case QEvent::GraphicsSceneMouseMove:
         case QEvent::GraphicsSceneMouseRelease:
             if (!m_busy) {
                 Base::StateLocker guard(m_busy);
+                if (event->type() == QEvent::GraphicsSceneMouseMove) {
+                    dragMoved(watched);
+                }
                 it->second = watched->pos();
                 scene()->sendEvent(watched, event);
                 onItemMoved(watched, it->second, static_cast<QGraphicsSceneMouseEvent*>(event));
+                if (event->type() == QEvent::GraphicsSceneMouseRelease) {
+                    dragEnded();
+                }
                 return true;
             }
             break;
@@ -284,6 +306,73 @@ void QGIDecoration::clearMovableItems()
 
 void QGIDecoration::onItemMoved(QGraphicsItem *, QPointF &, QGraphicsSceneMouseEvent *)
 {
+}
+
+bool QGIDecoration::canAbortDrag(QGraphicsItem *) const
+{
+    return false;
+}
+
+void QGIDecoration::onDragAborted(QGraphicsItem *)
+{
+}
+
+//! a press on the move proxy or a movable item: a click until it moves
+void QGIDecoration::dragPressed(QGraphicsItem *item)
+{
+    Gui::DragAbort::end(m_dragToken);
+    m_dragToken = 0;
+    m_dragItem = item;
+    m_dragStart = item == m_moveProxy ? pos() : item->pos();
+}
+
+//! the first move of the item pressed: a drag, registered so that Esc or
+//! another mouse button aborts it (docs/DragAbort.md)
+void QGIDecoration::dragMoved(QGraphicsItem *item)
+{
+    if (m_dragToken || item != m_dragItem || !canAbortDrag(item)) {
+        return;
+    }
+    Gui::DragAbort::Drag drag;
+    drag.button = Qt::LeftButton;
+    drag.abort = [this] { abortDrag(); };
+    drag.name = "TechDraw decoration";
+    m_dragToken = Gui::DragAbort::begin(std::move(drag));
+}
+
+//! released: what the release did (onItemMoved) is the drag's end
+void QGIDecoration::dragEnded()
+{
+    Gui::DragAbort::end(m_dragToken);
+    m_dragToken = 0;
+    m_dragItem = nullptr;
+}
+
+//! Esc or another mouse button during the drag: the item back where it was
+//! at the press and let go of. The release that would have committed it is
+//! taken by Gui::DragAbort, so nothing is written, no transaction opened,
+//! and no deferred commit armed.
+void QGIDecoration::abortDrag()
+{
+    QGraphicsItem *item = m_dragItem;
+    m_dragToken = 0;
+    m_dragItem = nullptr;
+    if (!item) {
+        return;
+    }
+    if (item == m_moveProxy) {
+        setPos(m_dragStart);
+    }
+    else {
+        item->setPos(m_dragStart);
+    }
+    m_dragState = DECORNODRAG;
+    if (scene()) {
+        if (QGraphicsItem *grabber = scene()->mouseGrabberItem()) {
+            grabber->ungrabMouse();
+        }
+    }
+    onDragAborted(item);
 }
 
 void QGIDecoration::hoverEnterEvent(QGraphicsSceneHoverEvent *event)

@@ -4499,6 +4499,21 @@ int WorkerPool::serve()
                               socket.errorString().toStdString().c_str());
         return 2;
     }
+    // Workers/DelayHelloSeconds, a test's: this process's hello said that
+    // much later, so that its pool sees it starting for that long -- the
+    // progress bar's "starting a worker", busy with nothing counted
+    // (docs/WorkerProcess.md sec 104), made long enough to be seen on a
+    // fast box. As DelayFirstReadySeconds: read from this worker's own
+    // copied user.cfg; not a number or not above 0, none; at most 30 s
+    {
+        const double delay =
+            GetApplication()
+                .GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers")
+                ->GetFloat("DelayHelloSeconds", 0.0);
+        if (std::isfinite(delay) && delay > 0.0) {
+            std::this_thread::sleep_for(std::chrono::duration<double>(std::min(delay, 30.0)));
+        }
+    }
     send(socket, json {{"type", "hello"},
                        {"token", token.toStdString()},
                        {"pid", static_cast<long>(QCoreApplication::applicationPid())}});

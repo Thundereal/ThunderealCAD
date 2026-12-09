@@ -9,7 +9,10 @@ what it measures of the GUI's turns is the GUI's.
 A chain of forty Python features (TestWorkerPool._Counted, which a worker
 imports), each sleeping 0.25 s, recomputed by Std_Refresh; the worker's
 first "ready" delayed 3 s (Workers/DelayFirstReadySeconds, a test's), so
-that the wait before anything is made is long enough to be seen. Claims:
+that the wait before anything is made is long enough to be seen, and its
+hello 1.5 s (Workers/DelayHelloSeconds, a test's), so that the pool sees it
+starting -- nothing counted -- for that long whatever the box: on a fast
+one the start alone is over before the bar's first poll. Claims:
   - the recompute is handed to a worker (the precondition);
   - the bar shows within 3 s of the hand-over; while a worker starts it is
     busy, the stage and its seconds named in the status text -- no number
@@ -173,6 +176,7 @@ class Run:
     def start(self):
         WORKERS.RemBool("RecomputeCommand")
         WORKERS.SetFloat("DelayFirstReadySeconds", 3.0)
+        WORKERS.SetFloat("DelayHelloSeconds", 1.5)
         self.doc = FreeCAD.newDocument("ProgressChain")
         self.doc.Label = "Progress chain"
         self.objs = chain(self.doc, CHAIN, SLEEP)
@@ -262,10 +266,14 @@ class Run:
         waiting = [s for s in S1 if (said(s, "starting a worker") or said(s, "waiting for a worker")
                                      or said(s, "opening its copy")) and not counted(s)
                    and not any(x["Stage"] == "Making" for x in s["progress"][0]["Workers"])]
+        # The worker's hello held 1.5 s: the samples from 0.3 s to about
+        # 1.5 s are in the window on any box. Said when it fails: the
+        # samples judged, or the first ones there were when none was
         check("... busy while nothing is counted yet, the stage named with its seconds",
-              waiting and all(s["max"] == 0 for s in waiting),
-              [(round(s["t"] - self.t0, 1), s["max"], s["status"][:1], stage(s))
-               for s in waiting[:4]])
+              len(waiting) >= 3 and all(s["max"] == 0 for s in waiting),
+              (len(waiting),
+               [(round(s["t"] - self.t0, 1), s["max"], s["status"][:1], stage(s))
+                for s in (waiting or S1)[:4]]))
         opening = [s for s in S1 if said(s, "opening its copy") and opener(s)
                    and opener(s)["Of"] > 0]
         check("while the worker opens its copy the bar counts the open: its restore's "
@@ -316,6 +324,7 @@ class Run:
                [o.Name for o in self.doc.Objects if "Touched" in o.State
                 or "Invalid" in o.State][:5]))
         WORKERS.RemFloat("DelayFirstReadySeconds")
+        WORKERS.RemFloat("DelayHelloSeconds")
         return self.startTwo
 
     # -- two documents at once
@@ -406,6 +415,7 @@ class Run:
         self.timer.stop()
         self.ticker.stop()
         WORKERS.RemFloat("DelayFirstReadySeconds")
+        WORKERS.RemFloat("DelayHelloSeconds")
         WORKERS.RemBool("RecomputeCommand")
         for name in list(FreeCAD.listDocuments().keys()):
             FreeCAD.closeDocument(name)

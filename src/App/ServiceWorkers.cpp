@@ -1017,7 +1017,8 @@ void ServiceWorkers::init()
     static fastsignals::scoped_connection workersChanged;
     // On the thread that changed it: the application's, the one that may
     // read the groups. The helpers copy every group, keys of no table
-    // included, so any change makes the copies stale; the helpers' own
+    // included, so any change makes the copies stale -- on the user
+    // parameter's signal, safe as it reads no generated getter; the helpers' own
     // settings are read again through their class's signal, which comes after
     // its values are current -- the user parameter's signal comes before
     // (docs/ParamThreads.md sec 5)

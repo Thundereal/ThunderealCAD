@@ -8561,16 +8561,23 @@ bool Document::adoptEmbeddedHistory()
     return false;
 }
 
-std::string Document::whyNoRestoreNow() const
+std::string Document::whyNoRestoreNow(bool* whileRead) const
 {
+    if (whileRead) {
+        *whileRead = false;
+    }
     if (d->snapshotting) {
         return std::string("a snapshot of '") + getName() + "' is being taken";
     }
-    if (testStatus(Restoring)) {
-        return std::string("'") + getName() + "' is still being read";
+    // Before Restoring: a drain slice sets it around its own work
+    if (d->drainPumping > 0) {
+        return std::string("the view of '") + getName() + "' is still being restored";
     }
-    if (testStatus(LiveLoad)) {
-        return std::string("'") + getName() + "' is still loading";
+    if (testStatus(Restoring)) {
+        if (whileRead) {
+            *whileRead = true;
+        }
+        return std::string("'") + getName() + "' is still being read";
     }
     return {};
 }

@@ -3915,9 +3915,12 @@ deleted every object under the drain, which crashed on its next one.
 Refused now, with a Python `RuntimeError`, when called on the document from
 inside a snapshot of it or from inside its drain's pump:
 - `Document.restore()`, `Document.load()`: "Cannot read the document again
-  now: <why>, try again" -- also while it is still being read or still
-  loading (`Document::whyNoRestoreNow()`: snapshotting, Restoring,
-  LiveLoad), since a read in place replaces every object;
+  now: <why>, try again" -- also when the document is being read already, a
+  read inside a read (`Document::whyNoRestoreNow()`: snapshotting, the
+  drain's pump, Restoring). Not while it merely loads (LiveLoad): a restore
+  between the drain's slices drops what the drain had left and reads the
+  file again, which tests/gui/progressive-load-diff.py compares against an
+  eager open -- commit 1 of this fix refused that too, and was narrowed;
 - `Document.recompute()`, `undo()`, `redo()`, `save()`, `saveAs()`,
   `saveCopy()`: "Cannot <verb> the document now: <why>, try again"
   (`Document::whyNotNow()`: snapshotting, or a `Document::DrainPumpScope`
@@ -3943,12 +3946,12 @@ re-entries above come from. The open's own version, taken at the first
 commit after an open, is not put off: it is where undo stops, and the
 refusals above cover it.
 
-`Document.Loading` (read-only) says when a read in place would be refused as
-still loading: true from the start of a read until the GUI has restored the
-view providers and visuals (Restoring or LiveLoad), false after; in a
-program without the GUI only while the file is read. The refusal then says
-"try again when Document.Loading is False". A script that must revert or
-reload polls it; nothing is offered for the two re-entry cases, which last
-only as long as a pump inside a snapshot or a drain slice.
+`Document.Loading` (read-only) says whether the document is still loading:
+true from the start of a read until the GUI has restored the view providers
+and visuals (Restoring or LiveLoad), false after; in a program without the
+GUI only while the file is read. A read in place refused because the
+document is being read already says "try again when Document.Loading is
+False"; nothing is offered for the two re-entry cases, which last only as
+long as a pump inside a snapshot or a drain slice.
 
 Tests: GuiRestoreRefusedMidRead (`tests/gui/restore-refused-mid-read.py`).

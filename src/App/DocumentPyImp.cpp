@@ -270,12 +270,11 @@ PyObject*  DocumentPy::load(PyObject * args)
         return nullptr;
     }
     // Not while it is being read, still loading, or snapshotted (report 293)
-    const std::string busy = getDocumentPtr()->whyNoRestoreNow();
+    bool whileRead = false;
+    const std::string busy = getDocumentPtr()->whyNoRestoreNow(&whileRead);
     if (!busy.empty()) {
-        const bool loading = getDocumentPtr()->testStatus(Document::Status::Restoring)
-            || getDocumentPtr()->testStatus(Document::Status::LiveLoad);
         PyErr_Format(PyExc_RuntimeError, "Cannot read the document again now: %s, try again%s",
-                     busy.c_str(), loading ? " when Document.Loading is False" : "");
+                     busy.c_str(), whileRead ? " when Document.Loading is False" : "");
         return nullptr;
     }
 
@@ -305,12 +304,11 @@ PyObject*  DocumentPy::restore(PyObject * args)
     }
     // Not while it is being read, still loading, or snapshotted: a read in
     // place deletes every object under whatever walks them (report 293)
-    const std::string busy = getDocumentPtr()->whyNoRestoreNow();
+    bool whileRead = false;
+    const std::string busy = getDocumentPtr()->whyNoRestoreNow(&whileRead);
     if (!busy.empty()) {
-        const bool loading = getDocumentPtr()->testStatus(Document::Status::Restoring)
-            || getDocumentPtr()->testStatus(Document::Status::LiveLoad);
         PyErr_Format(PyExc_RuntimeError, "Cannot read the document again now: %s, try again%s",
-                     busy.c_str(), loading ? " when Document.Loading is False" : "");
+                     busy.c_str(), whileRead ? " when Document.Loading is False" : "");
         return nullptr;
     }
     Base::FileInfo fi(filename);

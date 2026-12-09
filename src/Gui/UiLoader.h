@@ -141,8 +141,21 @@ public:
     QWidget* createWidget(const QString & className, QWidget * parent=nullptr,
                           const QString& name = QString()) override;
 
+    /**
+     * Loads a form, as QUiLoader::load() does. A widget of a class that
+     * nothing here can make is left out of it, with everything inside it;
+     * the loader says so, naming the class, the object and the file, once
+     * for each class and file.
+     */
+    QWidget* load(QIODevice* device, QWidget* parentWidget = nullptr);
+
 private:
+    void warnDropped(const QString& className, const QString& name) const;
+
     QStringList cw;
+    /// The file load() reads, while it runs; empty otherwise
+    QString source;
+    bool loading = false;
 };
 
 // --------------------------------------------------------------------

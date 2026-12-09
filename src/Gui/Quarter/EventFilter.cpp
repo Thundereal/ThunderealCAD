@@ -160,6 +160,28 @@ EventFilter::eventFilter(QObject * obj, QEvent * qevent)
     break;
   }
 
+  // While a Qt mouse event is handed on, the buttons it says are held are
+  // there to ask (QuarterWidget::mouseEventButtons): a navigation style
+  // lets go of a button whose release it never saw (NavigationStyle::
+  // letGoOfUnheldButtons)
+  struct MouseEventButtons {
+    QuarterWidget * widget;
+    MouseEventButtons(QuarterWidget * w, QEvent * e) : widget(nullptr) {
+      switch (e->type()) {
+      case QEvent::MouseMove:
+      case QEvent::MouseButtonPress:
+      case QEvent::MouseButtonRelease:
+      case QEvent::MouseButtonDblClick:
+        widget = w;
+        widget->setMouseEventButtons(true, static_cast<QMouseEvent *>(e)->buttons());
+        break;
+      default:
+        break;
+      }
+    }
+    ~MouseEventButtons() { if (widget) widget->setMouseEventButtons(false); }
+  } mouseEventButtons(PRIVATE(this)->quarterwidget, qevent);
+
   // translate QEvent into SoEvent and see if it is handled by scene
   // graph
   Q_FOREACH(InputDevice * device, PRIVATE(this)->devices) {

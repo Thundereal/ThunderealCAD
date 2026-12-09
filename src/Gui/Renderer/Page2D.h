@@ -195,6 +195,11 @@ public:
     bool setItemHidden(ItemId id, bool hidden);
     bool itemHidden(ItemId id) const;
     void clear();
+    /// Give back the GPU targets the page keeps between frames -- the
+    /// compositor's (renderToTexture) and the read-back's
+    /// (renderOffscreen) -- and keep everything else. For a host whose
+    /// view is not shown: the next frame makes them again.
+    void releaseTargets();
 
     /// Wire support (sec 24). The page journals which items and images
     /// changed or went away since the last take; one consumer -- the
@@ -329,8 +334,14 @@ public:
 
     /// Offscreen convenience for verification hosts and tools: ensure a
     /// bgfx device exists (bringing one up headless if nothing did),
-    /// render this page once into a private offscreen target and return
-    /// tightly packed RGBA8 pixels, row 0 on top. Not a per-frame path.
+    /// render this page into an offscreen target and return tightly
+    /// packed RGBA8 pixels, row 0 on top, in `rgba` (resized to fit: a
+    /// host painting every frame keeps the vector and allocates once).
+    /// The interactive read-back path calls it on every paint of a
+    /// session whose device is not OpenGL, so the target (colour,
+    /// depth, frame buffer and staging texture) is the page's and kept
+    /// from call to call: made again on a size change, given back by
+    /// releaseTargets() and clear().
     /// Fails when bgfx cannot come up -- or was brought up by someone
     /// else in a state we cannot verify; test hosts run without the 3D
     /// renderer active.

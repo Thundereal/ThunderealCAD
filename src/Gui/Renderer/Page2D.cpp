@@ -168,6 +168,45 @@ struct Page2D::Private
         rtW = rtH = 0;
     }
 
+    // The read-back target (renderOffscreen): kept from one call to the
+    // next, as rtFb is, and made again only when the size changes. Made
+    // and destroyed on every call, as it was, a Direct3D 11 session
+    // painting the page by read-back grew by about one target per paint
+    // until the driver's deferred frees caught up -- some 400 MB on a
+    // full-screen page (docs/TechDrawPortAndSection.md sec 39). Who owns
+    // it: this page. It goes with clear() (and so with the page),
+    // releaseTargets(), a size change, and the device: a generation
+    // other than the page's says the device it lived on is gone.
+    uint16_t rbFb = 0xffff;
+    uint16_t rbColor = 0xffff;
+    uint16_t rbDepth = 0xffff;
+    uint16_t rbStaging = 0xffff;
+    uint16_t rbW = 0;
+    uint16_t rbH = 0;
+
+    void releaseReadback()
+    {
+#ifdef HAVE_BGFX
+        if (Vg2D::instance().initialized()
+            && vgGeneration == Vg2D::instance().generation()) {
+            if (rbFb != 0xffff) {
+                bgfx::FrameBufferHandle h {rbFb};
+                bgfx::destroy(h);
+            }
+            // The frame buffer was made without texture ownership: its
+            // attachments go here, or they leak.
+            for (uint16_t idx : {rbColor, rbDepth, rbStaging}) {
+                if (idx != 0xffff) {
+                    bgfx::TextureHandle h {idx};
+                    bgfx::destroy(h);
+                }
+            }
+        }
+#endif
+        rbFb = rbColor = rbDepth = rbStaging = 0xffff;
+        rbW = rbH = 0;
+    }
+
     void releaseImage(PageImage& img)
     {
 #ifdef HAVE_BGFX
@@ -1138,6 +1177,7 @@ void Page2D::clear()
         d->releaseImage(v.second);
     d->images.clear();
     d->releaseTarget();
+    d->releaseReadback();
     // The journal after a clear describes the state built since it;
     // whatever the consumer held is gone wholesale.
     d->wireItems.clear();
@@ -1145,6 +1185,12 @@ void Page2D::clear()
     d->wireImages.clear();
     d->wireImagesRemoved.clear();
     d->wireCleared = true;
+}
+
+void Page2D::releaseTargets()
+{
+    d->releaseTarget();
+    d->releaseReadback();
 }
 
 void Page2D::setImage(ImageId id, uint16_t width, uint16_t height,
@@ -1714,17 +1760,49 @@ bool Page2D::renderOffscreen(uint16_t width, uint16_t height,
     if (sharedGL && !RendererFactory::deviceMakeCurrent())
         return false;
 
-    const uint64_t rtFlags = BGFX_TEXTURE_RT;
-    bgfx::TextureHandle color = bgfx::createTexture2D(
-        width, height, false, 1, bgfx::TextureFormat::BGRA8, rtFlags);
-    bgfx::TextureHandle depth = bgfx::createTexture2D(
-        width, height, false, 1, bgfx::TextureFormat::D24S8,
-        BGFX_TEXTURE_RT_WRITE_ONLY);
-    bgfx::TextureHandle attachments[] = {color, depth};
-    bgfx::FrameBufferHandle fb = bgfx::createFrameBuffer(2, attachments, false);
-    bgfx::TextureHandle staging = bgfx::createTexture2D(
-        width, height, false, 1, bgfx::TextureFormat::BGRA8,
-        BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_READ_BACK);
+    // The target of the last call, if it is still this size and still
+    // on this device; else a new one.
+    if (Vg2D::instance().generation() != d->vgGeneration) {
+        d->rbFb = d->rbColor = d->rbDepth = d->rbStaging = 0xffff;
+        d->rbW = d->rbH = 0;
+    }
+    if (d->rbFb != 0xffff && (d->rbW != width || d->rbH != height))
+        d->releaseReadback();
+    if (d->rbFb == 0xffff) {
+        bgfx::TextureHandle color = bgfx::createTexture2D(
+            width, height, false, 1, bgfx::TextureFormat::BGRA8, BGFX_TEXTURE_RT);
+        bgfx::TextureHandle depth = bgfx::createTexture2D(
+            width, height, false, 1, bgfx::TextureFormat::D24S8,
+            BGFX_TEXTURE_RT_WRITE_ONLY);
+        bgfx::TextureHandle staging = bgfx::createTexture2D(
+            width, height, false, 1, bgfx::TextureFormat::BGRA8,
+            BGFX_TEXTURE_BLIT_DST | BGFX_TEXTURE_READ_BACK);
+        bgfx::FrameBufferHandle fb = BGFX_INVALID_HANDLE;
+        if (bgfx::isValid(color) && bgfx::isValid(depth)) {
+            bgfx::TextureHandle attachments[] = {color, depth};
+            fb = bgfx::createFrameBuffer(2, attachments, false);
+        }
+        if (!bgfx::isValid(fb) || !bgfx::isValid(staging)) {
+            if (bgfx::isValid(fb))
+                bgfx::destroy(fb);
+            for (bgfx::TextureHandle h : {color, depth, staging}) {
+                if (bgfx::isValid(h))
+                    bgfx::destroy(h);
+            }
+            if (sharedGL)
+                RendererFactory::deviceDoneCurrent();
+            return false;
+        }
+        d->rbFb = fb.idx;
+        d->rbColor = color.idx;
+        d->rbDepth = depth.idx;
+        d->rbStaging = staging.idx;
+        d->rbW = width;
+        d->rbH = height;
+    }
+    bgfx::FrameBufferHandle fb {d->rbFb};
+    bgfx::TextureHandle color {d->rbColor};
+    bgfx::TextureHandle staging {d->rbStaging};
 
     // The page draws on the offscreen view id pair right below bgfx's
     // ceiling. The 3D renderer's block allocator keeps its hands off
@@ -1742,23 +1820,20 @@ bool Page2D::renderOffscreen(uint16_t width, uint16_t height,
     bgfx::touch(viewId);
     bgfx::frame();
 
-    std::vector<uint8_t> raw((size_t)width * height * 4);
+    // Read straight into the caller's buffer -- a host that keeps it
+    // from paint to paint allocates nothing here -- and turn it in place.
+    const size_t rowBytes = (size_t)width * 4;
     if (ok) {
+        rgba.resize(rowBytes * height);
         bgfx::blit((uint16_t)(viewId + 1), staging, 0, 0, color, 0, 0, width,
                    height);
-        uint32_t ready = bgfx::readTexture(staging, raw.data());
+        uint32_t ready = bgfx::readTexture(staging, rgba.data());
         for (uint32_t frameNo = bgfx::frame(); frameNo < ready;)
             frameNo = bgfx::frame();
     }
 
     bgfx::FrameBufferHandle noFb = BGFX_INVALID_HANDLE;
     bgfx::setViewFrameBuffer(viewId, noFb);
-    bgfx::destroy(fb);
-    // The frame buffer was created without texture ownership: the
-    // render targets are destroyed here or they leak per call.
-    bgfx::destroy(color);
-    bgfx::destroy(depth);
-    bgfx::destroy(staging);
     if (sharedGL)
         RendererFactory::deviceDoneCurrent();
 
@@ -1766,19 +1841,13 @@ bool Page2D::renderOffscreen(uint16_t width, uint16_t height,
         return false;
 
     // BGRA rows (bottom-up on GL) -> tight RGBA rows, top-down.
-    const bool flipY = bgfx::getCaps()->originBottomLeft;
-    rgba.resize(raw.size());
-    for (uint32_t y = 0; y < height; ++y) {
-        const uint8_t* src =
-            &raw[(size_t)(flipY ? height - 1 - y : y) * width * 4];
-        uint8_t* dst = &rgba[(size_t)y * width * 4];
-        for (uint32_t x = 0; x < width; ++x, src += 4, dst += 4) {
-            dst[0] = src[2];
-            dst[1] = src[1];
-            dst[2] = src[0];
-            dst[3] = src[3];
-        }
+    if (bgfx::getCaps()->originBottomLeft) {
+        for (uint32_t y = 0; y < height / 2; ++y)
+            std::swap_ranges(&rgba[y * rowBytes], &rgba[(y + 1) * rowBytes],
+                             &rgba[(size_t)(height - 1 - y) * rowBytes]);
     }
+    for (size_t i = 0; i < rgba.size(); i += 4)
+        std::swap(rgba[i], rgba[i + 2]);
     return true;
 }
 

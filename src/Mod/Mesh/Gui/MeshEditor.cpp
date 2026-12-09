@@ -75,6 +75,12 @@ ViewProviderFace::ViewProviderFace()
     pcMeshPick = new SoFCMeshPickNode();
     pcMeshPick->ref();
     // NOLINTEND
+    // A helper drawn over the mesh while Mesh_AddFacet runs, never the
+    // mesh's own view: its property changes stay out of the undo stack
+    // (the helper is deleted when the command ends, before any undo could
+    // restore it), and attaching it neither takes the object's ViewObject
+    // nor sets its Visibility.
+    setStatus(Gui::SecondaryView, true);
 }
 
 ViewProviderFace::~ViewProviderFace()

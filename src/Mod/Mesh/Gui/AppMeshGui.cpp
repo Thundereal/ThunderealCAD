@@ -41,6 +41,7 @@
 #include "DlgEvaluateMeshImp.h"
 #include "DlgSettingsImportExportImp.h"
 #include "DlgSettingsMeshView.h"
+#include "MeshEditor.h"
 #include "PropertyEditorMesh.h"
 #include "SoFCIndexedFaceSet.h"
 #include "SoFCMeshObject.h"
@@ -197,6 +198,7 @@ PyMOD_INIT_FUNC(MeshGui)
     MeshGui::ViewProviderMeshIndices            ::init();
     MeshGui::ViewProviderMeshSelfIntersections  ::init();
     MeshGui::ViewProviderMeshFolds              ::init();
+    MeshGui::ViewProviderFace                   ::init();
     MeshGui::Workbench                          ::init();
     Gui::ViewProviderBuilder::add(
         Mesh::PropertyMeshKernel::getClassTypeId(),

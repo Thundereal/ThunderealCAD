@@ -71,7 +71,7 @@ DlgSettingsDocumentImp::DlgSettingsDocumentImp( QWidget* parent )
             this, &DlgSettingsDocumentImp::onLicenseTypeChanged);
 
     // The master switch of the worker processes (docs/WorkerProcess.md sec
-    // 104): the kinds below it greyed while it is off, and it follows the
+    // 106): the kinds below it greyed while it is off, and it follows the
     // status bar's worker button while the page is open
     connect(ui->prefWorkersEnabled, &QCheckBox::toggled,
             this, &DlgSettingsDocumentImp::showWorkersEnabled);

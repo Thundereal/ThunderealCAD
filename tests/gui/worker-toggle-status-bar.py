@@ -1,5 +1,5 @@
 """The status bar's worker button: the master switch of the worker
-processes (Preferences/Workers: Enabled, docs/WorkerProcess.md sec 104).
+processes (Preferences/Workers: Enabled, docs/WorkerProcess.md sec 106).
 
 Workers are not yet as reliable as hoped, so the user wants them off in
 one click. Off, no work goes to a worker -- each kind keeps its own

@@ -3538,7 +3538,7 @@ bool WorkerPool::supported(std::string* why)
 #else
     // The master switch (Preferences/Workers: Enabled, the status bar's
     // worker button): off, no work goes to a worker process, whatever each
-    // command's own switch says (docs/WorkerProcess.md sec 104)
+    // command's own switch says (docs/WorkerProcess.md sec 106)
     if (!params()->GetBool("Enabled", true)) {
         if (why) {
             *why = "workers are switched off (Enabled of Preferences/Workers)";

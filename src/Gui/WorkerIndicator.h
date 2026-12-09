@@ -37,7 +37,7 @@ namespace Gui
  * of the Workers group on Preferences > General > Document). Lit, work may
  * be handed to a worker process, each kind by its own switch; off, none is,
  * and the pool lets its standing workers and their copies go
- * (docs/WorkerProcess.md sec 104). The program's setting, not a view's.
+ * (docs/WorkerProcess.md sec 106). The program's setting, not a view's.
  */
 class GuiExport WorkerIndicator: public QToolButton
 {

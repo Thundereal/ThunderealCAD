@@ -6535,7 +6535,7 @@ are of the Gui active document.
 
 Tests: GuiRefreshGreyWhenBlocked (`tests/gui/refresh-grey-when-blocked.py`).
 
-## 104. One switch for all of it, in the status bar (2026-12-09)
+## 106. One switch for all of it, in the status bar (2026-12-09)
 
 The user: "one small feature needed, considering worker is still not as
 reliable as we hoped. add a small button beside the expression sandbox

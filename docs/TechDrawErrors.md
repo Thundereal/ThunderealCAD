@@ -499,8 +499,12 @@ and its error was in the report twice. A making that ends inside its view's
 `execute()` now leaves a dimension still in that recompute's queue
 (`PendingRecompute`) to the document (`DrawViewPart::leftToTheRecompute`).
 Threaded, the making ends after the view's recompute and the dimension is
-asked once; by workers, the worker's recompute is put in and the dimension
-is not executed here. The Recompute command shows no box for an error --
+asked once. By workers, the worker makes the view inline and so leaves the
+dimension to its own recompute too: it comes back as an entry of its own,
+not as one the view's `execute()` ran (`Inner`, WorkerProcess.md sec 46),
+and is put in here from it, not executed here -- renamed, with the view's
+value (`TestWorkerPool` `testAViewsDimensionsComeBackWithIt`, which
+counted `Inner` before). The Recompute command shows no box for an error --
 the report and the tree say it; the one "Recompute error" box is the
 migration prompt's (sec 3.5).
 

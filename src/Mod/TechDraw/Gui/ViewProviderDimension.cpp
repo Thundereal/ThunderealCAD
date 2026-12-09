@@ -27,6 +27,7 @@
 #include <Mod/TechDraw/App/TechDrawParams.h>
 
 #ifndef _PreComp_
+# include <algorithm>
 # include <QAction>
 # include <QColor>
 # include <QMenu>
@@ -34,6 +35,7 @@
 
 #include <Base/Parameter.h>
 #include <App/Application.h>
+#include <App/Document.h>
 #include <App/DocumentObject.h>
 #include <Gui/ActionFunction.h>
 #include <Gui/Control.h>
@@ -113,6 +115,36 @@ void ViewProviderDimension::attach(App::DocumentObject *pcFeat)
     setPixmapForType();
     if (getViewObject()->isDerivedFrom(TechDraw::LandmarkDimension::getClassTypeId())) {
         sPixmap = "TechDraw_LandmarkDimension";
+    }
+
+    // Its error is a status, not a property: set after its execute() has
+    // drawn it, and cleared after the one that ends it -- here, from a
+    // worker's put-in, or from its view's making. Drawn again where the page
+    // shows it otherwise (QGIViewDimension::drawnInError())
+    if (auto doc = pcFeat->getDocument()) {
+        connectRecomputedObject =
+            doc->signalRecomputedObject.connect([this](const App::DocumentObject& obj) {
+                if (&obj == getObject()) {
+                    redrawIfErrorChanged();
+                }
+            });
+        connectRecomputed = doc->signalRecomputed.connect(
+            [this](const App::Document&, const std::vector<App::DocumentObject*>& objs) {
+                if (std::find(objs.begin(), objs.end(), getObject()) != objs.end()) {
+                    redrawIfErrorChanged();
+                }
+            });
+    }
+}
+
+void ViewProviderDimension::redrawIfErrorChanged()
+{
+    auto dim = getViewObject();
+    auto qgivd = dynamic_cast<QGIViewDimension*>(getQView());
+    // in error again as well: an execute() that fails paints nothing, and
+    // what was drawn last may be of a view that had nothing drawn then
+    if (dim && qgivd && (dim->isError() || qgivd->drawnInError() != dim->isError())) {
+        qgivd->updateView(true);
     }
 }
 

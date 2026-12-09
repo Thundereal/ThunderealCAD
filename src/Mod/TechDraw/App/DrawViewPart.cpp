@@ -817,6 +817,17 @@ void DrawViewPart::makingFailed()
     }
 }
 
+//! A making ended inside this view's own execute() -- inline -- in a
+//! recompute of the document that has `dim` in its queue still: the document
+//! executes it right after this view, which it depends on. Asked here as
+//! well, it was executed twice in the one recompute, and an error of it said
+//! twice in the report (288)
+bool DrawViewPart::leftToTheRecompute(const App::DocumentObject* dim) const
+{
+    return testStatus(App::Recompute) && dim
+        && dim->testStatus(App::ObjectStatus::PendingRecompute);
+}
+
 //! run any tasks that need to been done after geometry is available
 void DrawViewPart::postHlrTasks()
 {
@@ -852,6 +863,9 @@ void DrawViewPart::postHlrTasks()
         makingSucceeded();
         std::vector<TechDraw::DrawViewDimension*> dims = getDimensions();
         for (auto& d : dims) {
+            if (leftToTheRecompute(d)) {
+                continue;
+            }
             Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, d);
             d->enforceRecompute();
             d->recomputeFeature();
@@ -972,6 +986,9 @@ void DrawViewPart::postFaceExtractionTasks()
     //  until all the geometry (including centerlines dependent on faces) exists.
     std::vector<TechDraw::DrawViewDimension*> dims = getDimensions();
     for (auto& d : dims) {
+        if (leftToTheRecompute(d)) {
+            continue;
+        }
         Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, d);
         d->enforceRecompute();
         d->recomputeFeature();

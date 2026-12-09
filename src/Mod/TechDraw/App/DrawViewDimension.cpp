@@ -85,6 +85,7 @@
 #include "DrawBrokenView.h"
 #include "DrawUtil.h"
 #include "DrawViewPart.h"
+#include "DrawViewSection.h"
 #include "Geometry.h"
 #include "GeometryMatcher.h"
 #include "GeometryObject.h"
@@ -261,9 +262,10 @@ DrawViewDimension::DrawViewDimension()
     SavedGeometryCentres.setStatus(App::Property::Output, true);
     SavedGeometryCentres.setStatus(App::Property::NoModify, true);
     ADD_PROPERTY_TYPE(KeptByNumber, (), "References", (App::PropertyType)(App::Prop_None),
-                      "References kept on their elements by their numbers alone: the view had "
+                      "References left on their elements by their numbers alone: the view had "
                       "nothing drawn when the file was opened, and no element has the geometry "
-                      "they were made on. Cleared when the references are set again");
+                      "they were made on. The dimension is in error while there is one; "
+                      "cleared when the references are set again or find their geometry");
     KeptByNumber.setStatus(App::Property::Output, true);
     KeptByNumber.setStatus(App::Property::ReadOnly, true);
     // not written from Python either: the recompute's to say
@@ -760,9 +762,6 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
         if (!unverified.empty()) {
             references = getEffectiveReferences();
             return described(unverified);
-        }
-        if (!isRestoring()) {
-            noteKeptByNumber();
         }
 
         // record the names of the references we believe in.  that is what gives a
@@ -2150,19 +2149,27 @@ void DrawViewDimension::noteReferences(DrawViewPart* view, bool faces) const
 
 namespace
 {
-//! what a dimension says of references kept by their numbers alone
-std::string keptByNumberText(const QStringList& subs)
+//! what a dimension says of references left on their elements by their
+//! numbers alone, where those elements are not what they were made on
+std::string keptByNumberText(const QStringList& subs, bool section)
 {
+    const QString remedy = section
+        ? QCoreApplication::translate("TechDraw", "put the section plane back")
+        : QCoreApplication::translate("TechDraw", "put the view back as it was");
     return (subs.size() == 1
                 ? QCoreApplication::translate(
-                      "TechDraw", "kept on %1 by its number alone: the view had nothing drawn "
-                                  "when the file was opened and no edge matches the saved "
-                                  "geometry. Check it")
+                      "TechDraw", "kept on %1 by its number alone, and that is not the "
+                                  "element it was made on: no element has its saved geometry, "
+                                  "and the view had nothing drawn when the file was opened to "
+                                  "check the number by. Not measured: re-pick the element, or "
+                                  "%2")
                 : QCoreApplication::translate(
-                      "TechDraw", "kept on %1 by their numbers alone: the view had nothing "
-                                  "drawn when the file was opened and no edge matches the saved "
-                                  "geometry. Check them"))
-        .arg(subs.join(QStringLiteral(", ")))
+                      "TechDraw", "kept on %1 by their numbers alone, and those are not the "
+                                  "elements they were made on: no element has their saved "
+                                  "geometry, and the view had nothing drawn when the file was "
+                                  "opened to check the numbers by. Not measured: re-pick the "
+                                  "elements, or %2"))
+        .arg(subs.join(QStringLiteral(", ")), remedy)
         .toStdString();
 }
 }  // namespace
@@ -2178,69 +2185,72 @@ std::string DrawViewDimension::whyNotVouched()
         return {};
     }
     const std::vector<std::string> names = SavedNames.getValues();
+    const std::vector<std::string> marked = KeptByNumber.getValues();
     QStringList lost;
     QStringList byNumber;
+    std::vector<std::string> kept;
+    bool section = false;
     bool vouched = false;
     for (size_t i = 0; i < references.size(); i++) {
         auto dvp = dynamic_cast<TechDraw::DrawViewPart*>(references.at(i).getObject());
         const std::string subName = references.at(i).getSubName();
         if (!dvp || saved.at(i).isNull() || hasSavedGeometry(int(i), dvp, subName)) {
+            // its geometry is where it is: nothing to vouch for, nothing kept
             continue;
         }
         const std::string name = names.size() == references.size() ? names.at(i) : std::string();
+        // marked before: its number was never checked since, whatever this
+        // drawing says -- the view's next drawing is measured against the
+        // one it was left on, and a file saved and opened has nothing to
+        // measure against at all
+        const bool wasKept = std::find(marked.begin(), marked.end(), subName) != marked.end();
+        if (wasKept
+            || (dvp->nameVouches(name, subName) && dvp->vouchesByNumberAlone(name, subName))) {
+            byNumber << QString::fromStdString(subName);
+            kept.push_back(subName);
+            section = section || dvp->isDerivedFrom(DrawViewSection::getClassTypeId());
+            continue;
+        }
         if (dvp->nameVouches(name, subName)) {
             vouched = true;
-            if (dvp->vouchesByNumberAlone(name, subName)) {
-                byNumber << QString::fromStdString(subName);
-            }
             continue;
         }
         lost << QString::fromStdString(subName);
     }
+    // the mark is what is on its number alone now: one that found its
+    // geometry again (the plane put back) is not marked any more
+    if (kept != marked) {
+        KeptByNumber.setValues(kept);
+    }
+    std::string why;
     if (!lost.isEmpty()) {
-        return QCoreApplication::translate(
-                   "TechDraw", "the reference on %1 is not the element it was made on: this "
-                               "change gave the view's elements other numbers, and no element "
-                               "has the geometry it was made on. Not repointed: edit the "
-                               "dimension and pick the element it is to measure")
-            .arg(lost.join(QStringLiteral(", ")))
-            .toStdString();
+        why = QCoreApplication::translate(
+                  "TechDraw", "the reference on %1 is not the element it was made on: this "
+                              "change gave the view's elements other numbers, and no element "
+                              "has the geometry it was made on. Not repointed: edit the "
+                              "dimension and pick the element it is to measure")
+                  .arg(lost.join(QStringLiteral(", ")))
+                  .toStdString();
+    }
+    if (!byNumber.isEmpty()) {
+        // nothing vouched but the number: the view was not seen to renumber
+        // only because nothing was drawn to see it by. In error, not measured,
+        // and what is saved of it kept as it was made -- recording the
+        // element's geometry here would make the next recompute, or the file
+        // saved, take the wrong element for its own (288: "0.00" on a
+        // horizontal edge, valid; docs/TechDrawErrors.md 4, "Kept by number")
+        why += (why.empty() ? std::string() : std::string("; "))
+            + keptByNumberText(byNumber, section);
+    }
+    if (!why.empty()) {
+        return why;
     }
     if (vouched) {
         // the model changed the element it is on: what it is now is what it
         // is found by from here on -- the next making may renumber the view
         updateSavedGeometry();
     }
-    if (!byNumber.isEmpty()) {
-        // nothing vouched but the number: the view was not seen to renumber
-        // only because nothing was drawn to see it by. Kept and measured --
-        // the common repair puts the view back as it was, and then it is
-        // right -- but said, and marked (docs/TechDrawErrors.md 4, "Kept by
-        // number")
-        std::vector<std::string> kept = KeptByNumber.getValues();
-        for (const QString& sub : byNumber) {
-            if (std::find(kept.begin(), kept.end(), sub.toStdString()) == kept.end()) {
-                kept.push_back(sub.toStdString());
-            }
-        }
-        KeptByNumber.setValues(kept);
-        reportLateWarning(keptByNumberText(byNumber));
-    }
     return {};
-}
-
-void DrawViewDimension::noteKeptByNumber()
-{
-    const std::vector<std::string> kept = KeptByNumber.getValues();
-    DrawViewPart* view = getViewPart();
-    if (kept.empty() || !view || !view->drawingUnchecked()) {
-        return;
-    }
-    QStringList subs;
-    for (const std::string& sub : kept) {
-        subs << QString::fromStdString(sub);
-    }
-    noteLateWarning(keptByNumberText(subs));
 }
 
 std::string DrawViewDimension::whyNameMoved() const

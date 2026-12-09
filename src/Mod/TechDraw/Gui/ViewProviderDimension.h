@@ -100,6 +100,12 @@ protected:
     void handleChangedPropertyType(Base::XMLReader &reader, const char *TypeName, App::Property * prop) override;
 
 private:
+    //! the page's drawing of it again where it is in error, or its error
+    //! status changed
+    void redrawIfErrorChanged();
+
+    Connection connectRecomputedObject;
+    Connection connectRecomputed;
     static const char *StandardAndStyleEnums[];
     static const char *RenderingExtentEnums[];
 

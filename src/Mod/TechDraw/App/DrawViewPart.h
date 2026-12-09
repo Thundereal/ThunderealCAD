@@ -417,6 +417,9 @@ public:
 
     virtual void postHlrTasks();
     void makingFailed() override;
+    //! whether the dimension `dim`, asked again at a making's end, is left
+    //! to the document's recompute this view is executed in (inline)
+    bool leftToTheRecompute(const App::DocumentObject* dim) const;
     //! the view had nothing drawn when its file was opened, and has drawn
     //! nothing since: what a format kept by number alone is put on at its
     //! first drawing cannot be checked (CosmeticExtension::syncGeomFormatNames)

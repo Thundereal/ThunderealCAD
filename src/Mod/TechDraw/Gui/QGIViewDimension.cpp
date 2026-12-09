@@ -695,7 +695,7 @@ void QGIViewDimension::updateView(bool update)
         updateDim();
     }
 
-    if (dim->goodReferenceGeometry()) {
+    if (dim->goodReferenceGeometry() && !dim->isError()) {
         m_refFlag->hide();
     } else {
 //        m_refFlag->setPos(datumLabel->pos());
@@ -714,6 +714,22 @@ void QGIViewDimension::updateDim()
     }
     auto vp = static_cast<ViewProviderDimension*>(getViewProvider(getViewObject()));
     if (!vp) {
+        return;
+    }
+
+    // In error, what it is on is not what it is to measure: a number read
+    // from there would be a wrong one drawn as right (288, "0.00" on the
+    // wrong edge). No number, and no lines (draw()); the reference error
+    // flag says it, the tree and its status why (docs/TechDrawErrors.md 4)
+    m_drawnInError = dim->isError();
+    if (m_drawnInError) {
+        prepareGeometryChange();
+        datumLabel->setDimString(QString());
+        datumLabel->getTolTextOver()->setPlainText(QString());
+        datumLabel->getTolTextOver()->hide();
+        datumLabel->getTolTextUnder()->setPlainText(QString());
+        datumLabel->getTolTextUnder()->hide();
+        datumLabel->setPosFromCenter(datumLabel->X(), datumLabel->Y());
         return;
     }
 
@@ -820,7 +836,10 @@ void QGIViewDimension::draw()
     resetArrows();
     show();
 
-    if (vp->RenderingExtent.getValue() > ViewProviderDimension::REND_EXTENT_NONE) {
+    // in error: no lines -- they would be of what it is on, not of what it
+    // is to measure (updateDim())
+    if (!dim->isError()
+        && vp->RenderingExtent.getValue() > ViewProviderDimension::REND_EXTENT_NONE) {
         // We are expected to draw something, not just display the value
         const char* dimType = dim->Type.getValueAsString();
 

@@ -2546,7 +2546,11 @@ of the renderer type. `Page2D::releaseTargets()` gives both targets back and
 keeps everything else. `QGVPage::hideEvent` calls it and drops the pixels the
 view keeps (`m_vgPixels`, read into straight, with no second buffer). A page
 not shown holds nothing: at 2552 x 1412 the page gives back 33-48 MB when the
-page window is hidden, and take the same back when it is shown. Retained at
+page window is hidden, and takes the same back when it is shown. The first
+paint after it draws the page whole, also at a size changed while it was
+hidden (`tests/gui/techdraw-page-backend-hide-show.py`). Unproven: a
+minimised main window. Whether Qt hides the page view there is not
+measured, and the memory showed no give-back. Retained at
 that size: 3 x 14.4 MB on the device, plus 14.4 MB of pixels. One target
 per page view: two pages shown at once each keep their own and cannot thrash
 one shared target. That is by construction; the probe could not show two

@@ -3309,6 +3309,13 @@ fc_add_gui_test(GuiTechDrawPageBackendClipGroup_tests_run
                 techdraw-page-backend-clip-group.py
                 --timeout 300)
 
+# A TechDraw page drawn by the backend is drawn whole by the first paint after
+# its window shows again, also at a new size: hidden, it gives back the
+# layer's read-back target and pixels.
+fc_add_gui_test(GuiTechDrawPageBackendHideShow_tests_run
+                techdraw-page-backend-hide-show.py
+                --timeout 300)
+
 # "Reset all" in the preferences, on a maximized window under a theme: the
 # workbench toolbar stays shown (the toolbar manager hid it taking it out of
 # the title bar) and the 3D view keeps its render backend.

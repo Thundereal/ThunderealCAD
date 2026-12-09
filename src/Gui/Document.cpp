@@ -204,6 +204,11 @@ struct DocumentP
     int                         _editModePrevious = 0;
     ViewProvider*               _editViewProviderPrevious = nullptr;
     bool                        _editWantsRestorePrevious = false;
+    /// setEdit() is ending the edits the one it starts replaces. Only such
+    /// an end is an interruption a session's wantsRestore asks to come back
+    /// from; one the user asked for (Std_ResetEdit, Escape, a dialog's
+    /// button) is the end of it.
+    bool                        _editInterrupting = false;
 
     /** The session a call acts on.
      *
@@ -962,8 +967,10 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
     // the edits this one cannot run beside that end, once the view it is
     // started in is known (below).
     const bool perView = ViewParams::getPerViewEdit();
-    if (!perView && !d->_editSessions.empty())
+    if (!perView && !d->_editSessions.empty()) {
+        Base::StateLocker interrupting(d->_editInterrupting);
         _resetEdit();
+    }
 
     auto obj = vp->getObject();
     if(!obj->isAttachedToDocument()) {
@@ -1168,8 +1175,11 @@ bool Document::setEdit(Gui::ViewProvider* p, int ModNum, const char *subname)
         }
     }
 
-    for (EditSession *s : ending)
-        _resetEditSession(s);
+    {
+        Base::StateLocker interrupting(d->_editInterrupting);
+        for (EditSession *s : ending)
+            _resetEditSession(s);
+    }
 
     // A feature of an old file opened without its migration recompute: it
     // and what it needs, recomputed alone, so the edit's preview has the
@@ -1567,7 +1577,10 @@ void Document::_resetEditSession(EditSession *s)
         }
         d->_editViewProviderPrevious = s->viewProvider;
         d->_editModePrevious = s->mode;
-        d->_editWantsRestorePrevious = s->wantsRestore;
+        // Restored only after an interruption: an assembly the user left
+        // with Shift+Esc came back by itself when the next, unrelated edit
+        // ended (tests/gui/esc-one-end-edit.py)
+        d->_editWantsRestorePrevious = s->wantsRestore && d->_editInterrupting;
         s->viewProvider = nullptr;
         // The initiating view ended the session as it left; an edit that
         // never had one -- no 3D view to start in -- ends here.

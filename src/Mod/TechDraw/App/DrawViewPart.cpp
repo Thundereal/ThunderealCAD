@@ -769,11 +769,16 @@ App::DocumentObjectExecReturn* DrawViewPart::recompute()
 
 void DrawViewPart::onDocumentRestored()
 {
-    // Read before anything can purge it.  A view written while it was out of
-    // date has to project again whatever it stored, and Document::afterRestore
-    // purges the touched flag as it goes -- in dependency order, so a view is
-    // purged before the page that has to make that decision is reached.
-    m_restoredOutOfDate = isTouched();
+    // A view written while it was out of date has to project again whatever
+    // it stored. Its touched flag cannot say so here: every property the
+    // restore read touched it, and Document::afterRestore purges that only
+    // after this call -- isTouched() was true for every view, and every open
+    // projected every view again (docs/TechDrawStoredGeometry.md sec 10).
+    // What the file says is the document's to answer. A view the restore
+    // itself leaves touched (an expression, a link it had to fix) is still
+    // touched when the page asks (canReuseStoredGeometry).
+    auto doc = getDocument();
+    m_restoredOutOfDate = doc ? doc->wasSavedTouched(this) : isTouched();
     m_drewSinceOpen = false;
     m_emptyAtOpen = false;
     m_drawingUnchecked = false;

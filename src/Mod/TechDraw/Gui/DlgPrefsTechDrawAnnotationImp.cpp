@@ -256,8 +256,20 @@ void DlgPrefsTechDrawAnnotationImp::loadLineStyleBoxes()
     DrawGuiUtil::loadLineStyleChoices(ui->pcbCenterStyle, m_lineGenerator);
     select(ui->pcbCenterStyle, Preferences::CenterLineStyle());
 
-    DrawGuiUtil::loadLineStyleChoices(ui->pcbHighlightStyle, m_lineGenerator);
-    select(ui->pcbHighlightStyle, Preferences::HighlightLineStyle());
+    // The detail highlight's style is stored as the line's number, in
+    // HighlightStyle, which is what a new detail view draws with; each item
+    // carries its number. It is selected in silence: the restore before the
+    // list was filled found nothing to select, and a selection here is the
+    // stored value shown, not a choice to store.
+    {
+        QSignalBlocker quiet(ui->pcbHighlightStyle);
+        DrawGuiUtil::loadLineStyleChoices(ui->pcbHighlightStyle, m_lineGenerator);
+        for (int i = 0; i < ui->pcbHighlightStyle->count(); ++i) {
+            ui->pcbHighlightStyle->setItemData(i, i + 1);
+        }
+        select(ui->pcbHighlightStyle,
+               static_cast<int>(TechDraw::TechDrawParams::getHighlightStyle()));
+    }
 
     DrawGuiUtil::loadLineStyleChoices(ui->pcbHiddenStyle, m_lineGenerator);
     select(ui->pcbHiddenStyle, Preferences::HiddenLineStyle());

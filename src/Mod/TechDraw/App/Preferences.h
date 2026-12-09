@@ -121,7 +121,6 @@ public:
     static int lineGroup();
     static int SectionLineStyle();
     static int CenterLineStyle();
-    static int HighlightLineStyle();
     static int HiddenLineStyle();
     static int BreakLineStyle();
     //! default break type for broken views, as an int to avoid pulling

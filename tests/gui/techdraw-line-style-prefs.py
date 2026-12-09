@@ -1,7 +1,8 @@
 """The TechDraw annotation preference page and its line style boxes.
 
 A line style preference is stored as a place in the list, and read as a line
-number, one more. The page selected a style only when "count > number", so
+number, one more -- all but the detail highlight's, which is stored as the
+number (Decorations/HighlightStyle, what a view draws with). The page selected a style only when "count > number", so
 the LAST style of a list was never selected again -- the box stayed on the
 first, and the next Apply stored that. And a box with no current item stored
 its -1, which code that reads the preference as an index then trusted
@@ -24,8 +25,9 @@ from PySide import QtCore
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 GROUP = "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations"
-BOXES = (("pcbSectionStyle", "LineStyleSection"), ("pcbCenterStyle", "LineStyleCenter"),
-         ("pcbHighlightStyle", "LineStyleHighlight"), ("pcbHiddenStyle", "LineStyleHidden"))
+# box, key, what is stored for a place in the list: the place, or the number
+BOXES = (("pcbSectionStyle", "LineStyleSection", 0), ("pcbCenterStyle", "LineStyleCenter", 0),
+         ("pcbHighlightStyle", "HighlightStyle", 1), ("pcbHiddenStyle", "LineStyleHidden", 0))
 
 
 def note(msg):
@@ -47,7 +49,7 @@ def settle(n=20):
 
 def run():
     param = FreeCAD.ParamGet(GROUP)
-    had = {key: param.GetInt(key, 12345) for _, key in BOXES}
+    had = {key: param.GetInt(key, 12345) for _, key, _ in BOXES}
     page = None
     try:
         import TechDrawGui  # the page's class
@@ -61,12 +63,12 @@ def run():
             return
         QtCore.QMetaObject.invokeMethod(page, "loadSettings")
         settle()
-        for box_name, key in BOXES:
+        for box_name, key, offset in BOXES:
             box = page.findChild(QtWidgets.QComboBox, box_name)
             last = box.count() - 1
             if not check("%s: the list has styles" % box_name, last > 0, box.count()):
                 continue
-            param.SetInt(key, last)
+            param.SetInt(key, last + offset)
             QtCore.QMetaObject.invokeMethod(page, "loadSettings")
             settle()
             check("%s: the last style is selected when the preference names it" % box_name,
@@ -74,12 +76,14 @@ def run():
             QtCore.QMetaObject.invokeMethod(page, "saveSettings")
             settle()
             check("%s: saving leaves the preference on the last style" % box_name,
-                  param.GetInt(key, 12345) == last, (param.GetInt(key, 12345), last))
+                  param.GetInt(key, 12345) == last + offset,
+                  (param.GetInt(key, 12345), last + offset))
             box.setCurrentIndex(-1)
             QtCore.QMetaObject.invokeMethod(page, "saveSettings")
             settle()
             check("%s: no current item stores nothing" % box_name,
-                  param.GetInt(key, 12345) == last, (param.GetInt(key, 12345), last))
+                  param.GetInt(key, 12345) == last + offset,
+                  (param.GetInt(key, 12345), last + offset))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

@@ -1610,10 +1610,7 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "views created afterwards."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations", "HighlightStyle", "HighlightStyle", App::ParamInfo::Int, 2)
         .setTitle("Detail highlight style")
-        .setDoc("Line style of the detail highlight in new views, as the number of\n"
-"a line of the active line standard. Applies to views created\n"
-"afterwards. The Detail Highlight Style list of the Annotation page\n"
-"stores another key, which nothing that draws reads."),
+        .setDoc("Line style of the detail highlight in new views: the number of a line of the active line standard, counted from 1. Applies to views created afterwards."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Decorations", "CenterLine", "CenterLine", App::ParamInfo::Int, 2)
         .setTitle("Centre line pen style")
         .setDoc("Pen style of centre line items: 1 solid, 2 dashed, 3 dotted, 4\n"
@@ -5017,10 +5014,7 @@ void TechDrawParams::removeLineStyleSection() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docHighlightStyle() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Line style of the detail highlight in new views, as the number of\n"
-"a line of the active line standard. Applies to views created\n"
-"afterwards. The Detail Highlight Style list of the Annotation page\n"
-"stores another key, which nothing that draws reads.");
+"Line style of the detail highlight in new views: the number of a line of the active line standard, counted from 1. Applies to views created afterwards.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

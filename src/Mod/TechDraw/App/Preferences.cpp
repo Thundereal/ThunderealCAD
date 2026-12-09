@@ -504,14 +504,6 @@ int Preferences::CenterLineStyle()
     return getPreferenceGroup("Decorations")->GetInt("LineStyleCenter", TechDraw::TechDrawParams::defaultLineStyleCenter()) + 1;
 }
 
-int Preferences::HighlightLineStyle()
-{
-    // default is line #2 dashed, which is index 1
-    // "LineStyleHighlight" is what the preference page writes. This read
-    // "LineStyleHighLight", which nothing writes, so the choice never took.
-    return getPreferenceGroup("Decorations")->GetInt("LineStyleHighlight", 1) + 1;
-}
-
 int Preferences::HiddenLineStyle()
 {
     // default is line #2 dashed, which is index 1

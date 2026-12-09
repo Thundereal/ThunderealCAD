@@ -1029,6 +1029,24 @@ void PrefComboBox::savePreferences()
     return;
   }
 
+  // The value is the current item's data: no current item has none, and
+  // its invalid data stored is a 0, a false or an empty string that no item
+  // of the list stands for.
+  switch(getParamType()) {
+  case QMetaType::Int:
+  case QMetaType::LongLong:
+  case QMetaType::UInt:
+  case QMetaType::ULongLong:
+  case QMetaType::Bool:
+  case QMetaType::Double:
+  case QMetaType::QByteArray:
+    if (currentIndex() < 0)
+      return;
+    break;
+  default:
+    break;
+  }
+
   switch(getParamType()) {
   case QMetaType::Int:
   case QMetaType::LongLong:

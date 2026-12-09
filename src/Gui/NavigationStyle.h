@@ -237,6 +237,9 @@ protected:
     SbBool handleEventInForeground(const SoEvent* const e);
     virtual SbBool processSoEvent(const SoEvent * const ev);
     void syncWithEvent(const SoEvent * const ev);
+    //! Let go of a button held here that Qt does not hold: its release was
+    //! never seen (Gui::DragAbort takes it after an aborted drag).
+    void letGoOfUnheldButtons(const SoEvent * const ev);
     virtual void openPopupMenu(const SbVec2s& position);
 
     void clearLog();

@@ -1475,6 +1475,8 @@ int NavigationStyle::getViewingMode() const
 
 SbBool NavigationStyle::processEvent(const SoEvent * const ev)
 {
+    letGoOfUnheldButtons(ev);
+
     if(this->menuActive)
         return false;
 
@@ -1519,6 +1521,54 @@ SbBool NavigationStyle::processEvent(const SoEvent * const ev)
     }
 
     return processed;
+}
+
+void NavigationStyle::letGoOfUnheldButtons(const SoEvent* const ev)
+{
+    // A release this style never saw leaves its button down here: the next
+    // middle or right drag is taken for a chord with it and does not pan,
+    // and a style still in its rotate mode turns the view at the next move
+    // with no button held. Gui::DragAbort takes the drag button's release
+    // after an aborted drag (docs/DragAbort.md), and a release can be lost
+    // on the way (a dialog, a touch sequence). The Qt mouse event being
+    // handled says which buttons are held: a button held here and not there
+    // is let go -- the button the event itself presses or releases is left
+    // to the event -- and with none held any more the style is idle. A Coin
+    // event with no Qt mouse event behind it (a served view's) is not judged.
+    if (!ev->isOfType(SoLocation2Event::getClassTypeId())
+        && !ev->isOfType(SoMouseButtonEvent::getClassTypeId())) {
+        return;
+    }
+    Qt::MouseButtons held;
+    if (!viewer || !viewer->mouseEventButtons(held)) {
+        return;
+    }
+    const int own = ev->isOfType(SoMouseButtonEvent::getClassTypeId())
+        ? static_cast<const SoMouseButtonEvent*>(ev)->getButton()
+        : SoMouseButtonEvent::ANY;
+    bool lost = false;
+    auto letGo = [&](SbBool& down, int button, Qt::MouseButton qtButton) {
+        if (down && own != button && !(held & qtButton)) {
+            down = false;
+            lost = true;
+        }
+    };
+    letGo(this->button1down, SoMouseButtonEvent::BUTTON1, Qt::LeftButton);
+    letGo(this->button2down, SoMouseButtonEvent::BUTTON2, Qt::RightButton);
+    letGo(this->button3down, SoMouseButtonEvent::BUTTON3, Qt::MiddleButton);
+    if (!lost || this->button1down || this->button2down || this->button3down) {
+        return;
+    }
+    switch (this->currentmode) {
+        case NavigationStyle::SELECTION:
+        case NavigationStyle::DRAGGING:
+        case NavigationStyle::PANNING:
+        case NavigationStyle::ZOOMING:
+            setViewingMode(NavigationStyle::IDLE);
+            break;
+        default:
+            break;
+    }
 }
 
 SbBool NavigationStyle::processSoEvent(const SoEvent * const ev)

@@ -183,6 +183,11 @@ public:
   void removeStateMachine(SoScXMLStateMachine * statemachine);
 
   virtual bool processSoEvent(const SoEvent * event);
+  //! The buttons held as the Qt mouse event being handled now says. False
+  //! while none is: a served view's event, a Coin event sent directly.
+  bool mouseEventButtons(Qt::MouseButtons & buttons) const;
+  //! Set by the event filter around a Qt mouse event's handling
+  void setMouseEventButtons(bool handling, Qt::MouseButtons buttons = Qt::NoButton);
   QSize minimumSizeHint() const override;
 
   QList<QAction *> transparencyTypeActions() const;

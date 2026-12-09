@@ -983,6 +983,22 @@ void QuarterWidget::paintEvent(QPaintEvent* event)
     PRIVATE(this)->processdelayqueue = true;
 }
 
+bool
+QuarterWidget::mouseEventButtons(Qt::MouseButtons & buttons) const
+{
+  if (!PRIVATE(this)->inmouseevent)
+    return false;
+  buttons = PRIVATE(this)->mouseeventbuttons;
+  return true;
+}
+
+void
+QuarterWidget::setMouseEventButtons(bool handling, Qt::MouseButtons buttons)
+{
+  PRIVATE(this)->inmouseevent = handling;
+  PRIVATE(this)->mouseeventbuttons = buttons;
+}
+
 bool QuarterWidget::viewportEvent(QEvent* event)
 {
 

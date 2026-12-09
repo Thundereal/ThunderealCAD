@@ -820,12 +820,41 @@ App::DocumentObjectExecReturn* DrawViewDimension::execute()
     return DrawView::execute();
 }
 
+//! A DistanceX or DistanceY of one edge measures that edge's extent along its
+//! axis. An edge with none there -- a horizontal edge under a DistanceY --
+//! is not what it is to measure: the dimension cannot have been made on it
+//! (the tools refuse it), so it was left there, and "0.00" drawn as a
+//! measurement hides that (288: a DistanceY kept on a horizontal edge).
+//! "None" is within DrawUtil::fpCompare's default tolerance, FLT_EPSILON in
+//! the view's units, the one the dimension tools tell a horizontal or a
+//! vertical edge by (DimensionValidators.cpp). Two vertices, or two edges,
+//! level on the axis are a distance of 0 and stay one.
+void DrawViewDimension::noExtentOnAxis(const ReferenceVector& references) const
+{
+    const bool alongX = Type.isValue("DistanceX");
+    if (!alongX && !Type.isValue("DistanceY")) {
+        return;
+    }
+    const Base::Vector3d span = m_linearPoints.first() - m_linearPoints.second();
+    if (!DrawUtil::fpCompare(alongX ? span.x : span.y, 0.0)) {
+        return;
+    }
+    const QString sub = references.empty() ? QString()
+                                           : QString::fromStdString(references.front().getSubName());
+    THROWM(Base::RuntimeError,
+           (alongX ? QCoreApplication::translate("TechDraw", "%1 has no extent in X")
+                   : QCoreApplication::translate("TechDraw", "%1 has no extent in Y"))
+               .arg(sub.isEmpty() ? QCoreApplication::translate("TechDraw", "the edge") : sub)
+               .toStdString())
+}
+
 //! the points of the references as the view's geometry has them now
 void DrawViewDimension::measure(const ReferenceVector& references)
 {
     if (Type.isValue("Distance") || Type.isValue("DistanceX") || Type.isValue("DistanceY")) {
         if (getRefType() == oneEdge) {
             m_linearPoints = getPointsOneEdge(references);
+            noExtentOnAxis(references);
         }
         else if (getRefType() == twoEdge) {
             m_linearPoints = getPointsTwoEdges(references);

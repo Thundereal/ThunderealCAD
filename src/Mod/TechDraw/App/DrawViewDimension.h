@@ -271,6 +271,9 @@ protected:
     //! (DrawViewPart::nameVouches()), or where only its number does
     //! (KeptByNumber) -- or empty. Where every such reference is vouched for,
     //! what is saved of them is their elements' now.
+    //! throws where a DistanceX or DistanceY of one edge is on an edge with
+    //! no extent along its axis (measure())
+    void noExtentOnAxis(const ReferenceVector& references) const;
     std::string whyNotVouched();
     //! whether the element `subName` of `dvp` has the geometry saved for
     //! 2D reference `iRef`; false when that can not be told

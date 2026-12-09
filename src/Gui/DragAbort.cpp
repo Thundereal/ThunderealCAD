@@ -194,9 +194,29 @@ bool DragAbort::takeRest(QEvent* event)
 
 bool DragAbort::eventFilter(QObject* watched, QEvent* event)
 {
-    Q_UNUSED(watched);
     // An owner that goes ends its registration through its destroyed()
     // signal (begin()); a drag registered without one has nothing to check
+
+    switch (event->type()) {
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonDblClick:
+        case QEvent::MouseMove:
+        case QEvent::MouseButtonRelease:
+        case QEvent::Wheel:
+            // A mouse event comes to the window first (QWidgetWindow), which
+            // keeps Qt's own record of the gesture -- the widget that took
+            // the press, the implicit grab -- and then hands it to the
+            // widget. Taken at the window, that record outlives the gesture:
+            // the next right click's context menu goes to the widget of the
+            // aborted drag and opens nothing. Only the widget's delivery is
+            // judged and taken (docs/DragAbort.md sec 3).
+            if (!watched->isWidgetType()) {
+                return false;
+            }
+            break;
+        default:
+            break;
+    }
 
     if (event->type() == QEvent::ShortcutOverride && m_installed
         && static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {

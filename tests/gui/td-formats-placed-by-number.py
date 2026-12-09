@@ -18,6 +18,11 @@ wrote them: by number only. Claims, threaded and with MakeInline:
     for), the one past the edges is stale, and the view says so;
   - an older file whose view draws at the open: the formats at their
     numbers, none marked, nothing said.
+And by a worker (the Recompute command's, projections stored): recomputed
+as opened -- nothing drawn there either -- then the plane put back, the
+section made by the worker, which says so, and put in here, its projection
+installed: the formats placed and the view saying so, and the report
+saying it once -- the worker's line relayed, not said again by the install.
 """
 import os
 import re
@@ -36,6 +41,7 @@ OUTSIDE = V(-5, 5, 5)
 MADE = V(5, 5, 5)
 ELSEWHERE = V(3, 5, 5)
 SAID = "placed by their numbers alone"
+WORKERS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Workers")
 
 
 def note(msg):
@@ -71,6 +77,31 @@ def settle(doc, most=60):
                 return True
         pump(0.05)
     return False
+
+
+def report():
+    for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTextEdit):
+        if w.metaObject().className() == "Gui::DockWnd::ReportOutput":
+            return w.toPlainText()
+    return ""
+
+
+def busy(doc):
+    try:
+        if FreeCAD.workerPool(doc).recomputing():
+            return True
+    except Exception:
+        pass
+    return bool(waiting(doc)) or doc.Recomputing
+
+
+def settleWorker(doc, most=120):
+    end = time.time() + most
+    quiet = 0
+    pump(0.3)
+    while time.time() < end and quiet < 3:
+        pump(0.5)
+        quiet = 0 if busy(doc) else quiet + 1
 
 
 def ends(view):
@@ -239,6 +270,53 @@ def scenario(tag):
     FreeCAD.closeDocument(doc.Name)
 
 
+def byWorker():
+    """The plane put back, recomputed by a worker: the section made there,
+    put in and installed here"""
+    pref = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+    pref.SetBool("StoreProjectedGeometry", False)
+    path = os.path.join(OUT, "workers-outside.FCStd")
+    picks, made, count = build(path, OUTSIDE)
+    # stored from now on: a view a worker makes is put in, not made here
+    pref.SetBool("StoreProjectedGeometry", True)
+    WORKERS.SetBool("RecomputeCommand", True)
+    doc = FreeCAD.openDocument(path)
+    settleWorker(doc)
+    section = doc.Section
+    FreeCAD.setActiveDocument(doc.Name)
+    # recomputed by a worker as it is, the cut leaving nothing: the worker
+    # keeps the document open, and its view, too, has drawn nothing since
+    section.touch()
+    FreeCADGui.runCommand("Std_Refresh")
+    settleWorker(doc)
+    check("workers: recomputed as opened, nothing drawn, nothing said",
+          not ends(section) and SAID not in section.getLateWarnings(),
+          section.getLateWarnings())
+    section.SectionOrigin = MADE
+    pool = FreeCAD.workerPool(doc)
+    before = pool.recomputeInfo()
+    logged = len(report())
+    FreeCAD.setActiveDocument(doc.Name)
+    FreeCADGui.runCommand("Std_Refresh")
+    settleWorker(doc)
+    pump(2.0)
+    said = report()[logged:]
+    after = pool.recomputeInfo()
+    check("workers: the recompute made by a worker and put in, the section not made here",
+          after["Applied"] == before["Applied"] + 1
+          and "Section" not in after["ExecutedHereNames"], (before, after))
+    got = formats(section)
+    check("workers: the plane put back, each format on its own edge, placed by number",
+          [g[3] for g in got] == made and all(g[1] for g in got), got)
+    check("... and the view says so",
+          "4 line format(s) of this view were " + SAID in section.getLateWarnings(),
+          section.getLateWarnings())
+    lines = [ln for ln in said.splitlines() if SAID in ln]
+    note("INFO workers: report lines %s" % lines)
+    check("... said once in the report", len(lines) == 1, lines)
+    FreeCAD.closeDocument(doc.Name)
+
+
 def run():
     pref = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
     try:
@@ -250,11 +328,14 @@ def run():
         for inline in (False, True):
             pref.SetBool("MakeInline", inline)
             scenario("inline" if inline else "threaded")
+        pref.RemBool("MakeInline")
+        byWorker()
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:
         pref.RemBool("MakeInline")
         pref.RemBool("StoreProjectedGeometry")
+        WORKERS.RemBool("RecomputeCommand")
         for name in list(FreeCAD.listDocuments().keys()):
             FreeCAD.closeDocument(name)
         note("DONE")

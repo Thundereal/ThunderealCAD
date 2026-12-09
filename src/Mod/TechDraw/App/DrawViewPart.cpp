@@ -764,6 +764,7 @@ App::DocumentObjectExecReturn* DrawViewPart::recompute()
                                     Label.getValue());
         }
     }
+    forgetResultNotes();
     return ret;
 }
 

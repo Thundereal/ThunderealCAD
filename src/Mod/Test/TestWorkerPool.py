@@ -3247,14 +3247,17 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(section.getLateWarnings(), "")
 
     def testAViewsDimensionsComeBackWithIt(self):
-        """A TechDraw view recomputes its dimensions in its execute(), and a
-        dimension finds its references again there when the projection
-        numbers its elements otherwise. Put in rather than executed here,
-        the view leaves them to this process's recompute, which does not
-        reach them -- they are not touched: they are recomputed after it,
-        each from what the worker made of it. Found again by the geometry it
-        saved, read by the worker from a version of the document, whose
-        files are named by content too (docs/WorkerProcess.md sec 46)"""
+        """A TechDraw view recomputes its dimensions, and a dimension finds
+        its references again when the projection numbers its elements
+        otherwise. A worker makes the view inline, and a dimension still in
+        that recompute's queue is left to it, made once, as an entry of its
+        own (docs/TechDrawErrors.md, "Said once"); one asked from inside the
+        view's execute() comes back with the view's (Inner, sec 46). Either
+        way it is put in here from what the worker made of it, not executed
+        here: renamed, measuring the view as it is now. Found again by the
+        geometry it saved, read by the worker from a version of the
+        document, whose files are named by content too (docs/WorkerProcess.md
+        sec 46)"""
         import shutil
 
         import TechDraw  # noqa: F401
@@ -3311,7 +3314,9 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(info["Applied"], 1, info)
         self.assertEqual(info["ExecutedHere"], 0, info)
         self.assertEqual(info["Unused"], 0, info)
-        self.assertGreaterEqual(info["Inner"], 1, info)
+        # Which route brought it back is the worker's business: what holds
+        # is that it came back from the worker, renamed, with the value
+        self.assertEqual(info["ExecutedHereNames"], [], info)
         self.assertNotEqual(dim.References2D[0][1], ("Vertex0", "Edge1"))
         self.assertAlmostEqual(dim.getRawValue(), 10.0)
         self.assertEqual(self.touched(), [])

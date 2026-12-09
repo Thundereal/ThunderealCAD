@@ -529,6 +529,15 @@ public:
      * there is no log or the document is not in a state to snapshot.
      */
     int64_t snapshotToLog();
+    /** Why the document cannot be read again from its file in place now --
+     * File > Revert, Document.restore(), Document.load() -- or empty when it
+     * can: it is still being read, the GUI is still restoring its view
+     * providers (LiveLoad), or a snapshot of it is being taken. A read in
+     * place deletes every object under whatever is walking them: run by a
+     * queued call that a snapshot's view-provider drain let through, it
+     * crashed in the drain's next object (report 293).
+     */
+    std::string whyNoRestoreNow() const;
     /// Name version `num` of the log (an empty name makes it unnamed), and
     /// say so: the panels refresh, and with the log embedded the document
     /// is modified. False without a log or such a version.

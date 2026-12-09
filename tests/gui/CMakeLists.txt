@@ -4857,3 +4857,10 @@ fc_add_gui_test(GuiTdPageNavigationSettings_tests_run
 fc_add_gui_test(GuiHintIcons_tests_run
                 gui-hint-icons.py
                 --timeout 200)
+
+# A document is not read again in place while it is being read, still
+# loading, or snapshotted: a restore a snapshot's view-provider drain let a
+# queued call run crashed in the drain's next object (report 293).
+fc_add_gui_test(GuiRestoreRefusedMidRead_tests_run
+                restore-refused-mid-read.py
+                --timeout 300)

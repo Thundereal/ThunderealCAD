@@ -73,7 +73,7 @@ public:
     /// Accessor for parameter CubeSize
     ///
     /// Size of the navigation cube in pixels, 10 to 1024.
-    static const long & getCubeSize();
+    static long getCubeSize();
     static const long & defaultCubeSize();
     static void removeCubeSize();
     static void setCubeSize(const long &v);
@@ -87,7 +87,7 @@ public:
     /// A click on a face of the navigation cube turns the view to that
     /// face in the nearest of its four upright positions. When off the
     /// face is shown the way its text reads.
-    static const bool & getNaviRotateToNearest();
+    static bool getNaviRotateToNearest();
     static const bool & defaultNaviRotateToNearest();
     static void removeNaviRotateToNearest();
     static void setNaviRotateToNearest(const bool &v);
@@ -100,7 +100,7 @@ public:
     ///
     /// Number of steps a full turn is made in with the arrow buttons of
     /// the navigation cube, 4 to 36.
-    static const long & getNaviStepByTurn();
+    static long getNaviStepByTurn();
     static const long & defaultNaviStepByTurn();
     static void removeNaviStepByTurn();
     static void setNaviStepByTurn(const long &v);
@@ -112,7 +112,7 @@ public:
     /// Accessor for parameter ShowCS
     ///
     /// Draw the X, Y and Z axes at a corner of the navigation cube.
-    static const bool & getShowCS();
+    static bool getShowCS();
     static const bool & defaultShowCS();
     static void removeShowCS();
     static void setShowCS(const bool &v);
@@ -125,7 +125,7 @@ public:
     ///
     /// Width in pixels of the lines around the faces of the navigation
     /// cube.
-    static const double & getBorderWidth();
+    static double getBorderWidth();
     static const double & defaultBorderWidth();
     static void removeBorderWidth();
     static void setBorderWidth(const double &v);
@@ -138,7 +138,7 @@ public:
     ///
     /// Size of the edge and corner faces of the navigation cube, as a
     /// fraction of the cube.
-    static const double & getChamferSize();
+    static double getChamferSize();
     static const double & defaultChamferSize();
     static void removeChamferSize();
     static void setChamferSize(const double &v);
@@ -150,7 +150,7 @@ public:
     /// Accessor for parameter AutoHideCube
     ///
     /// Hide the navigation cube while the mouse is away from it.
-    static const bool & getAutoHideCube();
+    static bool getAutoHideCube();
     static const bool & defaultAutoHideCube();
     static void removeAutoHideCube();
     static void setAutoHideCube(const bool &v);
@@ -163,7 +163,7 @@ public:
     ///
     /// Hide the arrow buttons around the navigation cube while the mouse
     /// is away from it.
-    static const bool & getAutoHideButton();
+    static bool getAutoHideButton();
     static const bool & defaultAutoHideButton();
     static void removeAutoHideButton();
     static void setAutoHideButton(const bool &v);
@@ -176,7 +176,7 @@ public:
     ///
     /// Milliseconds the mouse has to be away before the navigation cube
     /// or its buttons are hidden.
-    static const long & getAutoHideTimeout();
+    static long getAutoHideTimeout();
     static const long & defaultAutoHideTimeout();
     static void removeAutoHideTimeout();
     static void setAutoHideTimeout(const long &v);
@@ -189,7 +189,7 @@ public:
     ///
     /// Size the texts on the faces of the navigation cube to the faces,
     /// by FontScale. When off FontSize is used.
-    static const bool & getFontAutoSize();
+    static bool getFontAutoSize();
     static const bool & defaultFontAutoSize();
     static void removeFontAutoSize();
     static void setFontAutoSize(const bool &v);
@@ -202,7 +202,7 @@ public:
     ///
     /// Height of the texts on the navigation cube as a fraction of a
     /// face, with FontAutoSize on.
-    static const double & getFontScale();
+    static double getFontScale();
     static const double & defaultFontScale();
     static void removeFontScale();
     static void setFontScale(const double &v);
@@ -214,7 +214,7 @@ public:
     /// Accessor for parameter FontString
     ///
     /// Font family of the texts on the faces of the navigation cube.
-    static const std::string & getFontString();
+    static std::string getFontString();
     static const std::string & defaultFontString();
     static void removeFontString();
     static void setFontString(const std::string &v);
@@ -227,7 +227,7 @@ public:
     ///
     /// Font size of the texts on the faces of the navigation cube in
     /// points, with FontAutoSize off. 0 sizes them to the faces.
-    static const long & getFontSize();
+    static long getFontSize();
     static const long & defaultFontSize();
     static void removeFontSize();
     static void setFontSize(const long &v);
@@ -239,7 +239,7 @@ public:
     /// Accessor for parameter FontWeight
     ///
     /// Weight of the font on the faces of the navigation cube, 0 to 99.
-    static const long & getFontWeight();
+    static long getFontWeight();
     static const long & defaultFontWeight();
     static void removeFontWeight();
     static void setFontWeight(const long &v);
@@ -251,7 +251,7 @@ public:
     /// Accessor for parameter FontItalic
     ///
     /// Draw the texts on the faces of the navigation cube in italics.
-    static const bool & getFontItalic();
+    static bool getFontItalic();
     static const bool & defaultFontItalic();
     static void removeFontItalic();
     static void setFontItalic(const bool &v);
@@ -264,7 +264,7 @@ public:
     ///
     /// Horizontal stretch of the font on the faces of the navigation
     /// cube in percent; 100 is the width the font has.
-    static const long & getFontStretch();
+    static long getFontStretch();
     static const long & defaultFontStretch();
     static void removeFontStretch();
     static void setFontStretch(const long &v);
@@ -276,7 +276,7 @@ public:
     /// Accessor for parameter AxisFont
     ///
     /// Font family of the axis labels of the navigation cube.
-    static const std::string & getAxisFont();
+    static std::string getAxisFont();
     static const std::string & defaultAxisFont();
     static void removeAxisFont();
     static void setAxisFont(const std::string &v);
@@ -288,7 +288,7 @@ public:
     /// Accessor for parameter AxisFontSize
     ///
     /// Font size of the axis labels of the navigation cube in points.
-    static const long & getAxisFontSize();
+    static long getAxisFontSize();
     static const long & defaultAxisFontSize();
     static void removeAxisFontSize();
     static void setAxisFontSize(const long &v);
@@ -301,7 +301,7 @@ public:
     ///
     /// Weight of the font of the axis labels of the navigation cube, 0
     /// to 99.
-    static const long & getAxisFontWeight();
+    static long getAxisFontWeight();
     static const long & defaultAxisFontWeight();
     static void removeAxisFontWeight();
     static void setAxisFontWeight(const long &v);
@@ -313,7 +313,7 @@ public:
     /// Accessor for parameter AxisFontItalic
     ///
     /// Draw the axis labels of the navigation cube in italics.
-    static const bool & getAxisFontItalic();
+    static bool getAxisFontItalic();
     static const bool & defaultAxisFontItalic();
     static void removeAxisFontItalic();
     static void setAxisFontItalic(const bool &v);
@@ -325,7 +325,7 @@ public:
     /// Accessor for parameter TextColor
     ///
     /// Colour of the texts on the navigation cube, as 0xAARRGGBB.
-    static const unsigned long & getTextColor();
+    static unsigned long getTextColor();
     static const unsigned long & defaultTextColor();
     static void removeTextColor();
     static void setTextColor(const unsigned long &v);
@@ -338,7 +338,7 @@ public:
     ///
     /// Colour of the part of the navigation cube under the mouse, as
     /// 0xAARRGGBB.
-    static const unsigned long & getHiliteColor();
+    static unsigned long getHiliteColor();
     static const unsigned long & defaultHiliteColor();
     static void removeHiliteColor();
     static void setHiliteColor(const unsigned long &v);
@@ -351,7 +351,7 @@ public:
     ///
     /// Colour of the six main faces of the navigation cube, as
     /// 0xAARRGGBB.
-    static const unsigned long & getFrontColor();
+    static unsigned long getFrontColor();
     static const unsigned long & defaultFrontColor();
     static void removeFrontColor();
     static void setFrontColor(const unsigned long &v);
@@ -363,7 +363,7 @@ public:
     /// Accessor for parameter EdgeColor
     ///
     /// Colour of the edge faces of the navigation cube, as 0xAARRGGBB.
-    static const unsigned long & getEdgeColor();
+    static unsigned long getEdgeColor();
     static const unsigned long & defaultEdgeColor();
     static void removeEdgeColor();
     static void setEdgeColor(const unsigned long &v);
@@ -376,7 +376,7 @@ public:
     ///
     /// Colour of the corner faces of the navigation cube, as
     /// 0xAARRGGBB.
-    static const unsigned long & getCornerColor();
+    static unsigned long getCornerColor();
     static const unsigned long & defaultCornerColor();
     static void removeCornerColor();
     static void setCornerColor(const unsigned long &v);
@@ -389,7 +389,7 @@ public:
     ///
     /// Colour of the arrow buttons around the navigation cube, as
     /// 0xAARRGGBB.
-    static const unsigned long & getButtonColor();
+    static unsigned long getButtonColor();
     static const unsigned long & defaultButtonColor();
     static void removeButtonColor();
     static void setButtonColor(const unsigned long &v);
@@ -402,7 +402,7 @@ public:
     ///
     /// Colour of the lines around the faces of the navigation cube, as
     /// 0xAARRGGBB.
-    static const unsigned long & getBorderColor();
+    static unsigned long getBorderColor();
     static const unsigned long & defaultBorderColor();
     static void removeBorderColor();
     static void setBorderColor(const unsigned long &v);
@@ -414,7 +414,7 @@ public:
     /// Accessor for parameter AxisLabelColor
     ///
     /// Colour of the axis labels of the navigation cube, as 0xAARRGGBB.
-    static const unsigned long & getAxisLabelColor();
+    static unsigned long getAxisLabelColor();
     static const unsigned long & defaultAxisLabelColor();
     static void removeAxisLabelColor();
     static void setAxisLabelColor(const unsigned long &v);

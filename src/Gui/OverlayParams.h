@@ -78,7 +78,7 @@ public:
     /// Corner of the 3D view where the navigation cube is shown. 0 top left,
     /// 1 top right, 2 bottom left, 3 bottom right. Overlay dock panels
     /// leave room for the cube in that corner.
-    static const long & getCornerNaviCube();
+    static long getCornerNaviCube();
     static const long & defaultCornerNaviCube();
     static void removeCornerNaviCube();
     static void setCornerNaviCube(const long &v);
@@ -92,7 +92,7 @@ public:
     ///
     /// Hide overlay dock panels automatically while the active view is not
     /// a 3D view.
-    static const bool & getDockOverlayAutoView();
+    static bool getDockOverlayAutoView();
     static const bool & defaultDockOverlayAutoView();
     static void removeDockOverlayAutoView();
     static void setDockOverlayAutoView(const bool &v);
@@ -105,7 +105,7 @@ public:
     /// Accessor for parameter DockOverlayDelay
     ///
     /// Overlay dock (re),layout delay.
-    static const long & getDockOverlayDelay();
+    static long getDockOverlayDelay();
     static const long & defaultDockOverlayDelay();
     static void removeDockOverlayDelay();
     static void setDockOverlayDelay(const long &v);
@@ -118,7 +118,7 @@ public:
     ///
     /// Milliseconds an overlay dock panel stays fully shown after one of
     /// its widgets is switched on or a widget is dropped into it.
-    static const long & getDockOverlayRevealDelay();
+    static long getDockOverlayRevealDelay();
     static const long & defaultDockOverlayRevealDelay();
     static void removeDockOverlayRevealDelay();
     static void setDockOverlayRevealDelay(const long &v);
@@ -130,7 +130,7 @@ public:
     /// Accessor for parameter DockOverlaySplitterHandleTimeout
     ///
     /// Overlay splitter handle auto hide delay. Set zero to disable auto hiding.
-    static const long & getDockOverlaySplitterHandleTimeout();
+    static long getDockOverlaySplitterHandleTimeout();
     static const long & defaultDockOverlaySplitterHandleTimeout();
     static void removeDockOverlaySplitterHandleTimeout();
     static void setDockOverlaySplitterHandleTimeout(const long &v);
@@ -143,7 +143,7 @@ public:
     ///
     /// Show auto hidden dock overlay on mouse over.
     /// If disabled, then show on mouse click.
-    static const bool & getDockOverlayActivateOnHover();
+    static bool getDockOverlayActivateOnHover();
     static const bool & defaultDockOverlayActivateOnHover();
     static void removeDockOverlayActivateOnHover();
     static void setDockOverlayActivateOnHover(const bool &v);
@@ -155,7 +155,7 @@ public:
     /// Accessor for parameter DockOverlayAutoMouseThrough
     ///
     /// Auto mouse click through transparent part of dock overlay.
-    static const bool & getDockOverlayAutoMouseThrough();
+    static bool getDockOverlayAutoMouseThrough();
     static const bool & defaultDockOverlayAutoMouseThrough();
     static void removeDockOverlayAutoMouseThrough();
     static void setDockOverlayAutoMouseThrough(const bool &v);
@@ -167,7 +167,7 @@ public:
     /// Accessor for parameter DockOverlayWheelPassThrough
     ///
     /// Auto pass through mouse wheel event on transparent dock overlay.
-    static const bool & getDockOverlayWheelPassThrough();
+    static bool getDockOverlayWheelPassThrough();
     static const bool & defaultDockOverlayWheelPassThrough();
     static void removeDockOverlayWheelPassThrough();
     static void setDockOverlayWheelPassThrough(const bool &v);
@@ -180,7 +180,7 @@ public:
     ///
     /// Delay capturing mouse wheel event for passing through if it is
     /// previously handled by other widget.
-    static const long & getDockOverlayWheelDelay();
+    static long getDockOverlayWheelDelay();
     static const long & defaultDockOverlayWheelDelay();
     static void removeDockOverlayWheelDelay();
     static void setDockOverlayWheelDelay(const long &v);
@@ -195,7 +195,7 @@ public:
     /// defines a region of alpha test under the mouse cursor.
     /// Auto click through is only activated if all pixels within
     /// the region are non-opaque.
-    static const long & getDockOverlayAlphaRadius();
+    static long getDockOverlayAlphaRadius();
     static const long & defaultDockOverlayAlphaRadius();
     static void removeDockOverlayAlphaRadius();
     static void setDockOverlayAlphaRadius(const long &v);
@@ -209,7 +209,7 @@ public:
     /// Slide the navigation cube along its edge of the view, out from under
     /// an overlaid panel or a task panel shown over the view, and back when
     /// the panel is gone. When off a panel simply covers the cube.
-    static const bool & getDockOverlayMoveNaviCube();
+    static bool getDockOverlayMoveNaviCube();
     static const bool & defaultDockOverlayMoveNaviCube();
     static void removeDockOverlayMoveNaviCube();
     static void setDockOverlayMoveNaviCube(const bool &v);
@@ -226,7 +226,7 @@ public:
     /// colour where the panel lies: a linear gradient's top colour (bottom
     /// for a panel at the bottom), a radial one averaged over the panel.
     /// When off the 'Item background color' is used.
-    static const bool & getDockOverlayThemeItemColor();
+    static bool getDockOverlayThemeItemColor();
     static const bool & defaultDockOverlayThemeItemColor();
     static void removeDockOverlayThemeItemColor();
     static void setDockOverlayThemeItemColor(const bool &v);
@@ -241,7 +241,7 @@ public:
     /// Opacity, 0 to 255, of the backgrounds an overlaid panel keeps: of
     /// the items of the tree view and of the property view, and of a task
     /// panel.
-    static const long & getDockOverlayAlpha();
+    static long getDockOverlayAlpha();
     static const long & defaultDockOverlayAlpha();
     static void removeDockOverlayAlpha();
     static void setDockOverlayAlpha(const long &v);
@@ -254,7 +254,7 @@ public:
     /// Accessor for parameter DockOverlayHintTriggerSize
     ///
     /// Auto hide hint visual display triggering width
-    static const long & getDockOverlayHintTriggerSize();
+    static long getDockOverlayHintTriggerSize();
     static const long & defaultDockOverlayHintTriggerSize();
     static void removeDockOverlayHintTriggerSize();
     static void setDockOverlayHintTriggerSize(const long &v);
@@ -266,7 +266,7 @@ public:
     /// Accessor for parameter DockOverlayHintSize
     ///
     /// Auto hide hint visual display width
-    static const long & getDockOverlayHintSize();
+    static long getDockOverlayHintSize();
     static const long & defaultDockOverlayHintSize();
     static void removeDockOverlayHintSize();
     static void setDockOverlayHintSize(const long &v);
@@ -278,7 +278,7 @@ public:
     /// Accessor for parameter DockOverlayHintLeftLength
     ///
     /// Auto hide hint visual display length for left panel. Set to zero to fill the space.
-    static const long & getDockOverlayHintLeftLength();
+    static long getDockOverlayHintLeftLength();
     static const long & defaultDockOverlayHintLeftLength();
     static void removeDockOverlayHintLeftLength();
     static void setDockOverlayHintLeftLength(const long &v);
@@ -290,7 +290,7 @@ public:
     /// Accessor for parameter DockOverlayHintRightLength
     ///
     /// Auto hide hint visual display length for right panel. Set to zero to fill the space.
-    static const long & getDockOverlayHintRightLength();
+    static long getDockOverlayHintRightLength();
     static const long & defaultDockOverlayHintRightLength();
     static void removeDockOverlayHintRightLength();
     static void setDockOverlayHintRightLength(const long &v);
@@ -302,7 +302,7 @@ public:
     /// Accessor for parameter DockOverlayHintTopLength
     ///
     /// Auto hide hint visual display length for top panel. Set to zero to fill the space.
-    static const long & getDockOverlayHintTopLength();
+    static long getDockOverlayHintTopLength();
     static const long & defaultDockOverlayHintTopLength();
     static void removeDockOverlayHintTopLength();
     static void setDockOverlayHintTopLength(const long &v);
@@ -314,7 +314,7 @@ public:
     /// Accessor for parameter DockOverlayHintBottomLength
     ///
     /// Auto hide hint visual display length for bottom panel. Set to zero to fill the space.
-    static const long & getDockOverlayHintBottomLength();
+    static long getDockOverlayHintBottomLength();
     static const long & defaultDockOverlayHintBottomLength();
     static void removeDockOverlayHintBottomLength();
     static void setDockOverlayHintBottomLength(const long &v);
@@ -326,7 +326,7 @@ public:
     /// Accessor for parameter DockOverlayHintLeftOffset
     ///
     /// Auto hide hint visual display offset for left panel
-    static const long & getDockOverlayHintLeftOffset();
+    static long getDockOverlayHintLeftOffset();
     static const long & defaultDockOverlayHintLeftOffset();
     static void removeDockOverlayHintLeftOffset();
     static void setDockOverlayHintLeftOffset(const long &v);
@@ -338,7 +338,7 @@ public:
     /// Accessor for parameter DockOverlayHintRightOffset
     ///
     /// Auto hide hint visual display offset for right panel
-    static const long & getDockOverlayHintRightOffset();
+    static long getDockOverlayHintRightOffset();
     static const long & defaultDockOverlayHintRightOffset();
     static void removeDockOverlayHintRightOffset();
     static void setDockOverlayHintRightOffset(const long &v);
@@ -350,7 +350,7 @@ public:
     /// Accessor for parameter DockOverlayHintTopOffset
     ///
     /// Auto hide hint visual display offset for top panel
-    static const long & getDockOverlayHintTopOffset();
+    static long getDockOverlayHintTopOffset();
     static const long & defaultDockOverlayHintTopOffset();
     static void removeDockOverlayHintTopOffset();
     static void setDockOverlayHintTopOffset(const long &v);
@@ -362,7 +362,7 @@ public:
     /// Accessor for parameter DockOverlayHintBottomOffset
     ///
     /// Auto hide hint visual display offset for bottom panel
-    static const long & getDockOverlayHintBottomOffset();
+    static long getDockOverlayHintBottomOffset();
     static const long & defaultDockOverlayHintBottomOffset();
     static void removeDockOverlayHintBottomOffset();
     static void setDockOverlayHintBottomOffset(const long &v);
@@ -374,7 +374,7 @@ public:
     /// Accessor for parameter DockOverlayHintTabBar
     ///
     /// Show tab bar on mouse over when auto hide
-    static const bool & getDockOverlayHintTabBar();
+    static bool getDockOverlayHintTabBar();
     static const bool & defaultDockOverlayHintTabBar();
     static void removeDockOverlayHintTabBar();
     static void setDockOverlayHintTabBar(const bool &v);
@@ -386,7 +386,7 @@ public:
     /// Accessor for parameter DockOverlayHideTabBar
     ///
     /// Hide tab bar in dock overlay
-    static const bool & getDockOverlayHideTabBar();
+    static bool getDockOverlayHideTabBar();
     static const bool & defaultDockOverlayHideTabBar();
     static void removeDockOverlayHideTabBar();
     static void setDockOverlayHideTabBar(const bool &v);
@@ -399,7 +399,7 @@ public:
     /// Accessor for parameter DockOverlayHintDelay
     ///
     /// Delay before show hint visual
-    static const long & getDockOverlayHintDelay();
+    static long getDockOverlayHintDelay();
     static const long & defaultDockOverlayHintDelay();
     static void removeDockOverlayHintDelay();
     static void setDockOverlayHintDelay(const long &v);
@@ -411,7 +411,7 @@ public:
     /// Accessor for parameter DockOverlayAnimationDuration
     ///
     /// Auto hide animation duration, 0 to disable
-    static const long & getDockOverlayAnimationDuration();
+    static long getDockOverlayAnimationDuration();
     static const long & defaultDockOverlayAnimationDuration();
     static void removeDockOverlayAnimationDuration();
     static void setDockOverlayAnimationDuration(const long &v);
@@ -423,7 +423,7 @@ public:
     /// Accessor for parameter DockOverlayAnimationCurve
     ///
     /// Auto hide animation curve type
-    static const long & getDockOverlayAnimationCurve();
+    static long getDockOverlayAnimationCurve();
     static const long & defaultDockOverlayAnimationCurve();
     static void removeDockOverlayAnimationCurve();
     static void setDockOverlayAnimationCurve(const long &v);
@@ -435,7 +435,7 @@ public:
     /// Accessor for parameter DockOverlayHidePropertyViewScrollBar
     ///
     /// Hide property view scroll bar in dock overlay
-    static const bool & getDockOverlayHidePropertyViewScrollBar();
+    static bool getDockOverlayHidePropertyViewScrollBar();
     static const bool & defaultDockOverlayHidePropertyViewScrollBar();
     static void removeDockOverlayHidePropertyViewScrollBar();
     static void setDockOverlayHidePropertyViewScrollBar(const bool &v);
@@ -447,7 +447,7 @@ public:
     /// Accessor for parameter DockOverlayMinimumSize
     ///
     /// Minimum overlay dock widget width/height
-    static const long & getDockOverlayMinimumSize();
+    static long getDockOverlayMinimumSize();
     static const long & defaultDockOverlayMinimumSize();
     static void removeDockOverlayMinimumSize();
     static void setDockOverlayMinimumSize(const long &v);

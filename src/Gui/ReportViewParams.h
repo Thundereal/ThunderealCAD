@@ -76,7 +76,7 @@ public:
     /// Accessor for parameter checkMessage
     ///
     /// Show normal messages in the report view.
-    static const bool & getcheckMessage();
+    static bool getcheckMessage();
     static const bool & defaultcheckMessage();
     static void removecheckMessage();
     static void setcheckMessage(const bool &v);
@@ -89,7 +89,7 @@ public:
     ///
     /// Show log messages in the report view. They are many; the log file
     /// has them either way.
-    static const bool & getcheckLogging();
+    static bool getcheckLogging();
     static const bool & defaultcheckLogging();
     static void removecheckLogging();
     static void setcheckLogging(const bool &v);
@@ -101,7 +101,7 @@ public:
     /// Accessor for parameter checkWarning
     ///
     /// Show warnings in the report view.
-    static const bool & getcheckWarning();
+    static bool getcheckWarning();
     static const bool & defaultcheckWarning();
     static void removecheckWarning();
     static void setcheckWarning(const bool &v);
@@ -113,7 +113,7 @@ public:
     /// Accessor for parameter checkError
     ///
     /// Show error messages in the report view.
-    static const bool & getcheckError();
+    static bool getcheckError();
     static const bool & defaultcheckError();
     static void removecheckError();
     static void setcheckError(const bool &v);
@@ -125,7 +125,7 @@ public:
     /// Accessor for parameter checkCritical
     ///
     /// Show critical messages in the report view.
-    static const bool & getcheckCritical();
+    static bool getcheckCritical();
     static const bool & defaultcheckCritical();
     static void removecheckCritical();
     static void setcheckCritical(const bool &v);
@@ -138,7 +138,7 @@ public:
     ///
     /// Colour of normal messages in the report view, and of the status
     /// bar's. 0 uses the window's text colour.
-    static const unsigned long & getcolorText();
+    static unsigned long getcolorText();
     static const unsigned long & defaultcolorText();
     static void removecolorText();
     static void setcolorText(const unsigned long &v);
@@ -150,7 +150,7 @@ public:
     /// Accessor for parameter colorLogging
     ///
     /// Colour of log messages in the report view.
-    static const unsigned long & getcolorLogging();
+    static unsigned long getcolorLogging();
     static const unsigned long & defaultcolorLogging();
     static void removecolorLogging();
     static void setcolorLogging(const unsigned long &v);
@@ -162,7 +162,7 @@ public:
     /// Accessor for parameter colorWarning
     ///
     /// Colour of warnings in the report view and in the status bar.
-    static const unsigned long & getcolorWarning();
+    static unsigned long getcolorWarning();
     static const unsigned long & defaultcolorWarning();
     static void removecolorWarning();
     static void setcolorWarning(const unsigned long &v);
@@ -174,7 +174,7 @@ public:
     /// Accessor for parameter colorError
     ///
     /// Colour of error messages in the report view and in the status bar.
-    static const unsigned long & getcolorError();
+    static unsigned long getcolorError();
     static const unsigned long & defaultcolorError();
     static void removecolorError();
     static void setcolorError(const unsigned long &v);
@@ -187,7 +187,7 @@ public:
     ///
     /// Keep the newest line of the report view in sight as messages
     /// arrive. When off the view stays where it was scrolled to.
-    static const bool & getcheckGoToEnd();
+    static bool getcheckGoToEnd();
     static const bool & defaultcheckGoToEnd();
     static void removecheckGoToEnd();
     static void setcheckGoToEnd(const bool &v);
@@ -200,7 +200,7 @@ public:
     ///
     /// Show what Python code prints (sys.stdout) in the report view. Also
     /// decides where the output of a macro goes.
-    static const bool & getRedirectPythonOutput();
+    static bool getRedirectPythonOutput();
     static const bool & defaultRedirectPythonOutput();
     static void removeRedirectPythonOutput();
     static void setRedirectPythonOutput(const bool &v);
@@ -213,7 +213,7 @@ public:
     ///
     /// Show Python's error output (sys.stderr) in the report view. Also
     /// decides where the errors of a macro go.
-    static const bool & getRedirectPythonErrors();
+    static bool getRedirectPythonErrors();
     static const bool & defaultRedirectPythonErrors();
     static void removeRedirectPythonErrors();
     static void setRedirectPythonErrors(const bool &v);
@@ -226,7 +226,7 @@ public:
     ///
     /// Largest number of lines the report view keeps; older lines are
     /// dropped. 0 means no limit. Also in the view's context menu.
-    static const long & getMaxLines();
+    static long getMaxLines();
     static const long & defaultMaxLines();
     static void removeMaxLines();
     static void setMaxLines(const long &v);
@@ -238,7 +238,7 @@ public:
     /// Accessor for parameter checkShowReportViewOnWarning
     ///
     /// Bring the report view on screen when a warning arrives.
-    static const bool & getcheckShowReportViewOnWarning();
+    static bool getcheckShowReportViewOnWarning();
     static const bool & defaultcheckShowReportViewOnWarning();
     static void removecheckShowReportViewOnWarning();
     static void setcheckShowReportViewOnWarning(const bool &v);
@@ -250,7 +250,7 @@ public:
     /// Accessor for parameter checkShowReportViewOnError
     ///
     /// Bring the report view on screen when an error arrives.
-    static const bool & getcheckShowReportViewOnError();
+    static bool getcheckShowReportViewOnError();
     static const bool & defaultcheckShowReportViewOnError();
     static void removecheckShowReportViewOnError();
     static void setcheckShowReportViewOnError(const bool &v);
@@ -262,7 +262,7 @@ public:
     /// Accessor for parameter checkShowReportViewOnNormalMessage
     ///
     /// Bring the report view on screen when a normal message arrives.
-    static const bool & getcheckShowReportViewOnNormalMessage();
+    static bool getcheckShowReportViewOnNormalMessage();
     static const bool & defaultcheckShowReportViewOnNormalMessage();
     static void removecheckShowReportViewOnNormalMessage();
     static void setcheckShowReportViewOnNormalMessage(const bool &v);
@@ -274,7 +274,7 @@ public:
     /// Accessor for parameter checkShowReportViewOnLogMessage
     ///
     /// Bring the report view on screen when a log message arrives.
-    static const bool & getcheckShowReportViewOnLogMessage();
+    static bool getcheckShowReportViewOnLogMessage();
     static const bool & defaultcheckShowReportViewOnLogMessage();
     static void removecheckShowReportViewOnLogMessage();
     static void setcheckShowReportViewOnLogMessage(const bool &v);
@@ -286,7 +286,7 @@ public:
     /// Accessor for parameter checkShowReportViewOnCritical
     ///
     /// Bring the report view on screen when a critical message arrives.
-    static const bool & getcheckShowReportViewOnCritical();
+    static bool getcheckShowReportViewOnCritical();
     static const bool & defaultcheckShowReportViewOnCritical();
     static void removecheckShowReportViewOnCritical();
     static void setcheckShowReportViewOnCritical(const bool &v);
@@ -299,7 +299,7 @@ public:
     ///
     /// Put the time a message arrived in front of each line of the report
     /// view.
-    static const bool & getcheckShowReportTimecode();
+    static bool getcheckShowReportTimecode();
     static const bool & defaultcheckShowReportTimecode();
     static void removecheckShowReportTimecode();
     static void setcheckShowReportTimecode(const bool &v);
@@ -313,7 +313,7 @@ public:
     /// Largest number of characters of one log message shown in the report
     /// view. A longer message is cut off. 0 uses the built-in limit of 2048
     /// characters.
-    static const long & getLogMessageSize();
+    static long getLogMessageSize();
     static const long & defaultLogMessageSize();
     static void removeLogMessageSize();
     static void setLogMessageSize(const long &v);
@@ -328,7 +328,7 @@ public:
     /// that repeats one of them is held back and shown once with a count (xN)
     /// that can be clicked to expand. 0 shows every line. Affects the Report
     /// view only; the log file and other consoles get every message.
-    static const long & getDuplicateWindow();
+    static long getDuplicateWindow();
     static const long & defaultDuplicateWindow();
     static void removeDuplicateWindow();
     static void setDuplicateWindow(const long &v);
@@ -343,7 +343,7 @@ public:
     /// as the same message. Digits are skipped rather than compared, so the same
     /// sentence carrying a different source line, element index or coordinate
     /// collapses into one entry instead of one entry per number.
-    static const long & getDuplicateKeyLength();
+    static long getDuplicateKeyLength();
     static const long & defaultDuplicateKeyLength();
     static void removeDuplicateKeyLength();
     static void setDuplicateKeyLength(const long &v);
@@ -357,7 +357,7 @@ public:
     /// Milliseconds a held duplicate line waits before it is shown anyway, timed
     /// from the first repeat rather than the last, so a continuous storm still
     /// reports at this interval. Set to 0 to hold until another line arrives.
-    static const long & getDuplicateTimeout();
+    static long getDuplicateTimeout();
     static const long & defaultDuplicateTimeout();
     static void removeDuplicateTimeout();
     static void setDuplicateTimeout(const long &v);
@@ -370,7 +370,7 @@ public:
     ///
     /// Prefix for marking python command in message to be redirected to Python console
     /// This is used as a debug help for output command from external libraries
-    static const QString & getCommandRedirect();
+    static QString getCommandRedirect();
     static const QString & defaultCommandRedirect();
     static void removeCommandRedirect();
     static void setCommandRedirect(const QString &v);

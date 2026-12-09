@@ -77,7 +77,7 @@ public:
     /// When updating of drawings is switched off globally, let a page
     /// whose Keep Updated property is on update anyway. Read each time a
     /// page decides whether to update.
-    static const bool & getAllowPageOverride();
+    static bool getAllowPageOverride();
     static const bool & defaultAllowPageOverride();
     static void removeAllowPageOverride();
     static void setAllowPageOverride(const bool &v);
@@ -91,7 +91,7 @@ public:
     /// New projection groups position their secondary views
     /// automatically. Applies to groups created afterwards; each group
     /// has its own AutoDistribute property.
-    static const bool & getAutoDist();
+    static bool getAutoDist();
     static const bool & defaultAutoDist();
     static void removeAutoDist();
     static void setAutoDist(const bool &v);
@@ -103,7 +103,7 @@ public:
     /// Accessor for parameter DefaultScale
     ///
     /// Scale of a new drawing page. Applies to pages created afterwards.
-    static const double & getDefaultScale();
+    static double getDefaultScale();
     static const double & defaultDefaultScale();
     static void removeDefaultScale();
     static void setDefaultScale(const double &v);
@@ -117,7 +117,7 @@ public:
     /// Scale type of a new view: 0 Page (follow the page scale), 1
     /// Automatic (fit the page), 2 Custom. Applies to views created
     /// afterwards.
-    static const long & getDefaultScaleType();
+    static long getDefaultScaleType();
     static const long & defaultDefaultScaleType();
     static void removeDefaultScaleType();
     static void setDefaultScaleType(const long &v);
@@ -130,7 +130,7 @@ public:
     ///
     /// Scale of a new view whose scale type is Custom. Applies to views
     /// created afterwards.
-    static const double & getDefaultViewScale();
+    static double getDefaultViewScale();
     static const double & defaultDefaultViewScale();
     static void removeDefaultViewScale();
     static void setDefaultViewScale(const double &v);
@@ -143,7 +143,7 @@ public:
     ///
     /// Draw the outline of each detected face in addition to its fill.
     /// Takes effect when a view is redrawn.
-    static const bool & getDrawFaceEdges();
+    static bool getDrawFaceEdges();
     static const bool & defaultDrawFaceEdges();
     static void removeDrawFaceEdges();
     static void setDrawFaceEdges(const bool &v);
@@ -157,7 +157,7 @@ public:
     /// Size of the area around an edge in which a click selects it.
     /// Larger makes edges easier to pick but may catch a neighbouring
     /// edge. the unit.
-    static const double & getEdgeFuzz();
+    static double getEdgeFuzz();
     static const double & defaultEdgeFuzz();
     static void removeEdgeFuzz();
     static void setEdgeFuzz(const double &v);
@@ -171,7 +171,7 @@ public:
     /// When opening a document, read colours stored with zero opacity as
     /// opaque; older files saved an unused transparency of 0. Applies to
     /// documents opened afterwards.
-    static const bool & getFixColorAlphaOnLoad();
+    static bool getFixColorAlphaOnLoad();
     static const bool & defaultFixColorAlphaOnLoad();
     static void removeFixColorAlphaOnLoad();
     static void setFixColorAlphaOnLoad(const bool &v);
@@ -184,7 +184,7 @@ public:
     ///
     /// Focus distance of a new perspective view. Applies to views created
     /// afterwards.
-    static const double & getFocusDistance();
+    static double getFocusDistance();
     static const double & defaultFocusDistance();
     static void removeFocusDistance();
     static void setFocusDistance(const double &v);
@@ -198,7 +198,7 @@ public:
     /// Keep all drawing pages in step with the 3D model. Off stops pages
     /// updating unless page override is allowed. Read each time a page
     /// decides whether to update.
-    static const bool & getGlobalUpdateDrawings();
+    static bool getGlobalUpdateDrawings();
     static const bool & defaultGlobalUpdateDrawings();
     static void removeGlobalUpdateDrawings();
     static void setGlobalUpdateDrawings(const bool &v);
@@ -211,7 +211,7 @@ public:
     ///
     /// Find the faces of each view, needed for hatching and face colours.
     /// Off is faster. Takes effect when a view is recomputed.
-    static const bool & getHandleFaces();
+    static bool getHandleFaces();
     static const bool & defaultHandleFaces();
     static void removeHandleFaces();
     static void setHandleFaces(const bool &v);
@@ -226,7 +226,7 @@ public:
     /// laid over it, clear of the overlay panels, while it scrolls or the
     /// pointer is near them. The page still pans with the mouse, the wheel
     /// and the keys. Applies at once to open pages.
-    static const bool & getHidePageScrollBars();
+    static bool getHidePageScrollBars();
     static const bool & defaultHidePageScrollBars();
     static void removeHidePageScrollBars();
     static void setHidePageScrollBars(const bool &v);
@@ -240,7 +240,7 @@ public:
     /// Direction of horizontal movement of a drawing page with the arrow
     /// keys: 1 normal, -1 reversed (used as a multiplier). Read when a
     /// page view is opened.
-    static const long & getKbPan();
+    static long getKbPan();
     static const long & defaultKbPan();
     static void removeKbPan();
     static void setKbPan(const long &v);
@@ -253,7 +253,7 @@ public:
     ///
     /// Direction of vertical movement of a drawing page with the arrow
     /// keys: 1 normal, -1 reversed. Read when a page view is opened.
-    static const long & getKbScroll();
+    static long getKbScroll();
     static const long & defaultKbScroll();
     static void removeKbScroll();
     static void setKbScroll(const long &v);
@@ -266,7 +266,7 @@ public:
     ///
     /// New pages keep themselves in step with the model. Applies to pages
     /// created afterwards; each page has its own Keep Updated property.
-    static const bool & getKeepPagesUpToDate();
+    static bool getKeepPagesUpToDate();
     static const bool & defaultKeepPagesUpToDate();
     static void removeKeepPagesUpToDate();
     static void setKeepPagesUpToDate(const bool &v);
@@ -279,7 +279,7 @@ public:
     ///
     /// Size of the selection area around a centre mark. Larger makes
     /// marks easier to pick.
-    static const double & getMarkFuzz();
+    static double getMarkFuzz();
     static const double & defaultMarkFuzz();
     static void removeMarkFuzz();
     static void setMarkFuzz(const double &v);
@@ -292,7 +292,7 @@ public:
     ///
     /// Use the newer algorithm to find the faces of a view. Takes effect
     /// when a view is recomputed.
-    static const bool & getNewFaceFinder();
+    static bool getNewFaceFinder();
     static const bool & defaultNewFaceFinder();
     static void removeNewFaceFinder();
     static void setNewFaceFinder(const bool &v);
@@ -305,7 +305,7 @@ public:
     ///
     /// Draw drawing pages with the rendering backend instead of the Qt
     /// scene items. Applies at once to open pages.
-    static const bool & getPageRendererVg();
+    static bool getPageRendererVg();
     static const bool & defaultPageRendererVg();
     static void removePageRendererVg();
     static void setPageRendererVg(const bool &v);
@@ -319,7 +319,7 @@ public:
     /// With the backend page renderer, compose its picture on the
     /// graphics card instead of reading it back as an image. Applies at
     /// once.
-    static const bool & getPageRendererVgComposite();
+    static bool getPageRendererVgComposite();
     static const bool & defaultPageRendererVgComposite();
     static void removePageRendererVgComposite();
     static void setPageRendererVgComposite(const bool &v);
@@ -332,7 +332,7 @@ public:
     ///
     /// Also paint the Qt scene items over the backend's picture of the
     /// page, so that differences between the two show. Applies at once.
-    static const bool & getPageRendererVgVerify();
+    static bool getPageRendererVgVerify();
     static const bool & defaultPageRendererVgVerify();
     static void removePageRendererVgVerify();
     static void setPageRendererVgVerify(const bool &v);
@@ -348,7 +348,7 @@ public:
     /// mm as 0.3. Off, a line is as wide as it is asked to be. Its
     /// dashes are counted in the width it is drawn at. Applies at once
     /// to open pages.
-    static const bool & getPageRendererVgRoundLineWidth();
+    static bool getPageRendererVgRoundLineWidth();
     static const bool & defaultPageRendererVgRoundLineWidth();
     static void removePageRendererVgRoundLineWidth();
     static void setPageRendererVgRoundLineWidth(const bool &v);
@@ -362,7 +362,7 @@ public:
     /// Projection convention of new pages and projection groups: 0 first
     /// angle, 1 third angle, 2 Page: a new projection group follows its
     /// page, and a new page is first angle.
-    static const long & getProjectionAngle();
+    static long getProjectionAngle();
     static const long & defaultProjectionAngle();
     static void removeProjectionAngle();
     static void setProjectionAngle(const long &v);
@@ -376,7 +376,7 @@ public:
     /// Read cosmetic vertices, edges and centre lines when a document is
     /// opened. Off skips them, to open a file whose cosmetic data is
     /// damaged.
-    static const bool & getrestoreCosmetic();
+    static bool getrestoreCosmetic();
     static const bool & defaultrestoreCosmetic();
     static void removerestoreCosmetic();
     static void setrestoreCosmetic(const bool &v);
@@ -389,7 +389,7 @@ public:
     ///
     /// Number of extra clean-up passes over the edges produced by hidden
     /// line removal in a new view. Applies to views created afterwards.
-    static const long & getScrubCount();
+    static long getScrubCount();
     static const long & defaultScrubCount();
     static void removeScrubCount();
     static void setScrubCount(const long &v);
@@ -403,7 +403,7 @@ public:
     /// New section views fuse the source shapes into one before cutting.
     /// Slower, but needed for some overlapping shapes. Applies to
     /// sections created afterwards.
-    static const bool & getSectionFuseFirst();
+    static bool getSectionFuseFirst();
     static const bool & defaultSectionFuseFirst();
     static void removeSectionFuseFirst();
     static void setSectionFuseFirst(const bool &v);
@@ -417,7 +417,7 @@ public:
     /// A new section whose base view is itself a section cuts the already
     /// cut shape instead of the original. Applies to sections created
     /// afterwards.
-    static const bool & getSectionUsePreviousCut();
+    static bool getSectionUsePreviousCut();
     static const bool & defaultSectionUsePreviousCut();
     static void removeSectionUsePreviousCut();
     static void setSectionUsePreviousCut(const bool &v);
@@ -430,7 +430,7 @@ public:
     ///
     /// Render the shaded picture under a view with the rendering backend;
     /// off falls back to capturing it from the 3D view.
-    static const bool & getShadedUnderlayBackend();
+    static bool getShadedUnderlayBackend();
     static const bool & defaultShadedUnderlayBackend();
     static void removeShadedUnderlayBackend();
     static void setShadedUnderlayBackend(const bool &v);
@@ -443,7 +443,7 @@ public:
     ///
     /// Largest number of faces of a shape for which the shaded underlay
     /// works out a colour per face; above it the shape gets one colour.
-    static const long & getShadedUnderlayMaxFaces();
+    static long getShadedUnderlayMaxFaces();
     static const long & defaultShadedUnderlayMaxFaces();
     static void removeShadedUnderlayMaxFaces();
     static void setShadedUnderlayMaxFaces(const long &v);
@@ -456,7 +456,7 @@ public:
     ///
     /// New detail views show the highlight outline in their source view.
     /// Applies to detail views created afterwards.
-    static const bool & getShowDetailHighlight();
+    static bool getShowDetailHighlight();
     static const bool & defaultShowDetailHighlight();
     static void removeShowDetailHighlight();
     static void setShowDetailHighlight(const bool &v);
@@ -469,7 +469,7 @@ public:
     ///
     /// New detail views show the matting, the frame around the detail.
     /// Applies to detail views created afterwards.
-    static const bool & getShowDetailMatting();
+    static bool getShowDetailMatting();
     static const bool & defaultShowDetailMatting();
     static void removeShowDetailMatting();
     static void setShowDetailMatting(const bool &v);
@@ -482,7 +482,7 @@ public:
     ///
     /// Draw the edges of the cut surface in section views. Takes effect
     /// when a section is redrawn.
-    static const bool & getShowSectionEdges();
+    static bool getShowSectionEdges();
     static const bool & defaultShowSectionEdges();
     static void removeShowSectionEdges();
     static void setShowSectionEdges(const bool &v);
@@ -496,7 +496,7 @@ public:
     /// Keep each view's projected geometry in the document so that
     /// reopening it does not project again. Off makes pages rebuild when
     /// opened and keeps files smaller.
-    static const bool & getStoreProjectedGeometry();
+    static bool getStoreProjectedGeometry();
     static const bool & defaultStoreProjectedGeometry();
     static void removeStoreProjectedGeometry();
     static void setStoreProjectedGeometry(const bool &v);
@@ -509,7 +509,7 @@ public:
     ///
     /// Size in mm of the click boxes that mark the editable texts of a
     /// page template. Takes effect when a template is loaded again.
-    static const double & getTemplateDotSize();
+    static double getTemplateDotSize();
     static const double & defaultTemplateDotSize();
     static void removeTemplateDotSize();
     static void setTemplateDotSize(const double &v);
@@ -522,7 +522,7 @@ public:
     ///
     /// Size of vertex dots as a multiple of the visible line width.
     /// Applies to views and cosmetic vertices created afterwards.
-    static const double & getVertexScale();
+    static double getVertexScale();
     static const double & defaultVertexScale();
     static void removeVertexScale();
     static void setVertexScale(const double &v);
@@ -535,7 +535,7 @@ public:
     ///
     /// Spacing in mm of the grid on a new drawing page. Applies to pages
     /// created afterwards; each page has its own Grid Spacing property.
-    static const double & getgridSpacing();
+    static double getgridSpacing();
     static const double & defaultgridSpacing();
     static void removegridSpacing();
     static void setgridSpacing(const double &v);
@@ -548,7 +548,7 @@ public:
     ///
     /// Clicking adds to the selection without holding Ctrl. Applies at
     /// once.
-    static const bool & getmultiSelection();
+    static bool getmultiSelection();
     static const bool & defaultmultiSelection();
     static void removemultiSelection();
     static void setmultiSelection(const bool &v);
@@ -561,7 +561,7 @@ public:
     ///
     /// New drawing pages show a grid. Applies to pages created
     /// afterwards; each page has its own Show Grid property.
-    static const bool & getshowGrid();
+    static bool getshowGrid();
     static const bool & defaultshowGrid();
     static void removeshowGrid();
     static void setshowGrid(const bool &v);
@@ -575,7 +575,7 @@ public:
     /// Arrowhead at the end of a new balloon's leader line, as an index
     /// into the list of arrow styles. Applies to balloons created
     /// afterwards.
-    static const long & getBalloonArrow();
+    static long getBalloonArrow();
     static const long & defaultBalloonArrow();
     static void removeBalloonArrow();
     static void setBalloonArrow(const long &v);
@@ -589,7 +589,7 @@ public:
     /// Shape of a new balloon: 0 circular, 1 none, 2 triangle, 3
     /// inspection, 4 hexagon, 5 square, 6 rectangle, 7 line. Applies to
     /// balloons created afterwards.
-    static const long & getBalloonShape();
+    static long getBalloonShape();
     static const long & defaultBalloonShape();
     static void removeBalloonShape();
     static void setBalloonShape(const long &v);
@@ -602,7 +602,7 @@ public:
     ///
     /// Size of the centre marks of arcs and circles in a new view, as a
     /// factor. Applies to views created afterwards.
-    static const double & getCenterMarkScale();
+    static double getCenterMarkScale();
     static const double & defaultCenterMarkScale();
     static void removeCenterMarkScale();
     static void setCenterMarkScale(const double &v);
@@ -615,7 +615,7 @@ public:
     ///
     /// Distance in mm by which a new cosmetic centre line extends beyond
     /// the geometry it is drawn on.
-    static const double & getCosmoCLExtend();
+    static double getCosmoCLExtend();
     static const double & defaultCosmoCLExtend();
     static void removeCosmoCLExtend();
     static void setCosmoCLExtend(const double &v);
@@ -628,7 +628,7 @@ public:
     ///
     /// How a new section shows its cut surface: 0 hidden, 1 solid colour,
     /// 2 SVG hatch, 3 PAT hatch. Applies to sections created afterwards.
-    static const long & getCutSurfaceDisplay();
+    static long getCutSurfaceDisplay();
     static const long & defaultCutSurfaceDisplay();
     static void removeCutSurfaceDisplay();
     static void setCutSurfaceDisplay(const long &v);
@@ -641,7 +641,7 @@ public:
     ///
     /// Outline of detail views and of their highlight in the source view:
     /// 0 circle, 1 square. Takes effect when detail views are recomputed.
-    static const long & getMattingStyle();
+    static long getMattingStyle();
     static const long & defaultMattingStyle();
     static void removeMattingStyle();
     static void setMattingStyle(const long &v);
@@ -654,7 +654,7 @@ public:
     ///
     /// Largest number of SVG tiles used to hatch one face. 1 to 1000000.
     /// A limit that keeps a very fine hatch from freezing the program.
-    static const long & getMaxSVGTile();
+    static long getMaxSVGTile();
     static const long & defaultMaxSVGTile();
     static void removeMaxSVGTile();
     static void setMaxSVGTile(const long &v);
@@ -667,7 +667,7 @@ public:
     ///
     /// Include centre marks when a page is printed or exported. Takes
     /// effect at the next print or redraw.
-    static const bool & getPrintCenterMarks();
+    static bool getPrintCenterMarks();
     static const bool & defaultPrintCenterMarks();
     static void removePrintCenterMarks();
     static void setPrintCenterMarks(const bool &v);
@@ -681,7 +681,7 @@ public:
     /// Keep a filled-triangle balloon end symbol upright instead of
     /// turning it with the leader line. Takes effect when balloons are
     /// redrawn.
-    static const bool & getPyramidOrtho();
+    static bool getPyramidOrtho();
     static const bool & defaultPyramidOrtho();
     static void removePyramidOrtho();
     static void setPyramidOrtho(const bool &v);
@@ -694,7 +694,7 @@ public:
     ///
     /// New views show marks where the section line of a complex section
     /// changes direction. Applies to views created afterwards.
-    static const bool & getSectionLineMarks();
+    static bool getSectionLineMarks();
     static const bool & defaultSectionLineMarks();
     static void removeSectionLineMarks();
     static void setSectionLineMarks(const bool &v);
@@ -707,7 +707,7 @@ public:
     ///
     /// New views show centre marks on arcs and circles. Applies to views
     /// created afterwards.
-    static const bool & getShowCenterMarks();
+    static bool getShowCenterMarks();
     static const bool & defaultShowCenterMarks();
     static void removeShowCenterMarks();
     static void setShowCenterMarks(const bool &v);
@@ -721,7 +721,7 @@ public:
     /// How far the tiled SVG hatch reaches beyond the face it fills, as a
     /// factor of the face size. Raise it if a hatch leaves gaps at the
     /// edge of a face.
-    static const double & getSvgOverlapFactor();
+    static double getSvgOverlapFactor();
     static const double & defaultSvgOverlapFactor();
     static void removeSvgOverlapFactor();
     static void setSvgOverlapFactor(const double &v);
@@ -734,7 +734,7 @@ public:
     ///
     /// Size factor for welding symbols. Takes effect when welding symbols
     /// are redrawn.
-    static const double & getSymbolFactor();
+    static double getSymbolFactor();
     static const double & defaultSymbolFactor();
     static void removeSymbolFactor();
     static void setSymbolFactor(const double &v);
@@ -747,7 +747,7 @@ public:
     ///
     /// Number of decimals in dimension values when Use Global Decimals is
     /// off. Takes effect when dimensions are recomputed.
-    static const long & getAltDecimals();
+    static long getAltDecimals();
     static const long & defaultAltDecimals();
     static void removeAltDecimals();
     static void setAltDecimals(const long &v);
@@ -760,7 +760,7 @@ public:
     ///
     /// Arrowhead style for dimensions, as an index into the list of arrow
     /// styles. Takes effect when dimensions are redrawn.
-    static const long & getArrowStyle();
+    static long getArrowStyle();
     static const long & defaultArrowStyle();
     static void removeArrowStyle();
     static void setArrowStyle(const long &v);
@@ -774,7 +774,7 @@ public:
     /// When the geometry a dimension refers to has changed, try to find
     /// the matching geometry again. Read each time a dimension is
     /// recomputed.
-    static const bool & getAutoCorrectRefs();
+    static bool getAutoCorrectRefs();
     static const bool & defaultAutoCorrectRefs();
     static void removeAutoCorrectRefs();
     static void setAutoCorrectRefs(const bool &v);
@@ -787,7 +787,7 @@ public:
     ///
     /// Length in mm of the short segment between a new balloon and the
     /// bend of its leader line. Applies to balloons created afterwards.
-    static const double & getBalloonKink();
+    static double getBalloonKink();
     static const double & defaultBalloonKink();
     static void removeBalloonKink();
     static void setBalloonKink(const double &v);
@@ -801,7 +801,7 @@ public:
     /// Gap between the measured point and the start of the extension line
     /// for ASME dimensions, as a factor. Applies to dimensions created
     /// afterwards.
-    static const double & getGapASME();
+    static double getGapASME();
     static const double & defaultGapASME();
     static void removeGapASME();
     static void setGapASME(const double &v);
@@ -815,7 +815,7 @@ public:
     /// Gap between the measured point and the start of the extension line
     /// for ISO dimensions, as a factor. Applies to dimensions created
     /// afterwards.
-    static const double & getGapISO();
+    static double getGapISO();
     static const double & defaultGapISO();
     static void removeGapISO();
     static void setGapISO(const double &v);
@@ -828,7 +828,7 @@ public:
     ///
     /// Append the unit to dimension values. Takes effect when dimensions
     /// are recomputed.
-    static const bool & getShowUnits();
+    static bool getShowUnits();
     static const bool & defaultShowUnits();
     static void removeShowUnits();
     static void setShowUnits(const bool &v);
@@ -842,7 +842,7 @@ public:
     /// Nominal size of the welding symbol pictures; the supplied symbols
     /// are drawn at 64. Change only for a symbol set drawn at another
     /// size.
-    static const double & getSymbolSize();
+    static double getSymbolSize();
     static const double & defaultSymbolSize();
     static void removeSymbolSize();
     static void setSymbolSize(const double &v);
@@ -855,7 +855,7 @@ public:
     ///
     /// Text size of a new welding symbol relative to the dimension font
     /// size. Applies to welding symbols created afterwards.
-    static const double & getTileTextAdjust();
+    static double getTileTextAdjust();
     static const double & defaultTileTextAdjust();
     static void removeTileTextAdjust();
     static void setTileTextAdjust(const double &v);
@@ -868,7 +868,7 @@ public:
     ///
     /// Size of tolerance text relative to the dimension text. Takes
     /// effect when dimensions are redrawn.
-    static const double & getTolSizeAdjust();
+    static double getTolSizeAdjust();
     static const double & defaultTolSizeAdjust();
     static void removeTolSizeAdjust();
     static void setTolSizeAdjust(const double &v);
@@ -881,7 +881,7 @@ public:
     ///
     /// Show dimension values with the number of decimals set for the
     /// whole program. Off uses the alternate decimals instead.
-    static const bool & getUseGlobalDecimals();
+    static bool getUseGlobalDecimals();
     static const bool & defaultUseGlobalDecimals();
     static void removeUseGlobalDecimals();
     static void setUseGlobalDecimals(const bool &v);
@@ -895,7 +895,7 @@ public:
     /// Format of dimension values when global decimals are not used, in
     /// printf style, for example %.2f; with w in place of f trailing
     /// zeros are dropped.
-    static const std::string & getformatSpec();
+    static std::string getformatSpec();
     static const std::string & defaultformatSpec();
     static void removeformatSpec();
     static void setformatSpec(const std::string &v);
@@ -908,7 +908,7 @@ public:
     ///
     /// New views show hidden hard edges. Applies to views created
     /// afterwards; each view has its own property.
-    static const bool & getHardHid();
+    static bool getHardHid();
     static const bool & defaultHardHid();
     static void removeHardHid();
     static void setHardHid(const bool &v);
@@ -921,7 +921,7 @@ public:
     ///
     /// New views show hidden iso-parameter lines. Applies to views
     /// created afterwards.
-    static const bool & getIsoHid();
+    static bool getIsoHid();
     static const bool & defaultIsoHid();
     static void removeIsoHid();
     static void setIsoHid(const bool &v);
@@ -934,7 +934,7 @@ public:
     ///
     /// New views show visible iso-parameter lines. Applies to views
     /// created afterwards.
-    static const bool & getIsoViz();
+    static bool getIsoViz();
     static const bool & defaultIsoViz();
     static void removeIsoViz();
     static void setIsoViz(const bool &v);
@@ -947,7 +947,7 @@ public:
     ///
     /// New views show hidden seam lines. Applies to views created
     /// afterwards.
-    static const bool & getSeamHid();
+    static bool getSeamHid();
     static const bool & defaultSeamHid();
     static void removeSeamHid();
     static void setSeamHid(const bool &v);
@@ -960,7 +960,7 @@ public:
     ///
     /// New views show visible seam lines. Applies to views created
     /// afterwards.
-    static const bool & getSeamViz();
+    static bool getSeamViz();
     static const bool & defaultSeamViz();
     static void removeSeamViz();
     static void setSeamViz(const bool &v);
@@ -973,7 +973,7 @@ public:
     ///
     /// New views show hidden smooth edges, where faces meet tangentially.
     /// Applies to views created afterwards.
-    static const bool & getSmoothHid();
+    static bool getSmoothHid();
     static const bool & defaultSmoothHid();
     static void removeSmoothHid();
     static void setSmoothHid(const bool &v);
@@ -986,7 +986,7 @@ public:
     ///
     /// New views show visible smooth edges, where faces meet
     /// tangentially. Applies to views created afterwards.
-    static const bool & getSmoothViz();
+    static bool getSmoothViz();
     static const bool & defaultSmoothViz();
     static void removeSmoothViz();
     static void setSmoothViz(const bool &v);
@@ -999,7 +999,7 @@ public:
     ///
     /// Line width of the PAT hatch on the cut surface of a new section.
     /// Applies to sections created afterwards.
-    static const double & getGeomWeight();
+    static double getGeomWeight();
     static const double & defaultGeomWeight();
     static void removeGeomWeight();
     static void setGeomWeight(const double &v);
@@ -1013,7 +1013,7 @@ public:
     /// Largest number of line segments used to draw the PAT hatch of one
     /// face. 1 to 1000000. A limit that keeps a very fine hatch from
     /// freezing the program.
-    static const long & getMaxSeg();
+    static long getMaxSeg();
     static const long & defaultMaxSeg();
     static void removeMaxSeg();
     static void setMaxSeg(const long &v);
@@ -1026,7 +1026,7 @@ public:
     ///
     /// Name of the pattern, within the PAT file, used for new geometric
     /// hatches. Applies to hatches created afterwards.
-    static const std::string & getNamePattern();
+    static std::string getNamePattern();
     static const std::string & defaultNamePattern();
     static void removeNamePattern();
     static void setNamePattern(const std::string &v);
@@ -1039,7 +1039,7 @@ public:
     ///
     /// Faces of new views are transparent instead of filled with the face
     /// colour. Applies to views created afterwards.
-    static const bool & getClearFace();
+    static bool getClearFace();
     static const bool & defaultClearFace();
     static void removeClearFace();
     static void setClearFace(const bool &v);
@@ -1053,7 +1053,7 @@ public:
     /// Draw pages in light colours for a dark page background. Printing
     /// and export always use the normal colours. Takes effect when a page
     /// is redrawn.
-    static const bool & getLightOnDark();
+    static bool getLightOnDark();
     static const bool & defaultLightOnDark();
     static void removeLightOnDark();
     static void setLightOnDark(const bool &v);
@@ -1067,7 +1067,7 @@ public:
     /// With Light on dark, draw everything in the single light text
     /// colour instead of lightened colours. Takes effect when a page is
     /// redrawn.
-    static const bool & getMonochrome();
+    static bool getMonochrome();
     static const bool & defaultMonochrome();
     static void removeMonochrome();
     static void setMonochrome(const bool &v);
@@ -1080,7 +1080,7 @@ public:
     ///
     /// Font of view labels, and the font new dimensions, balloons and
     /// annotations start with.
-    static const std::string & getLabelFont();
+    static std::string getLabelFont();
     static const std::string & defaultLabelFont();
     static void removeLabelFont();
     static void setLabelFont(const std::string &v);
@@ -1093,7 +1093,7 @@ public:
     ///
     /// Text size of view labels in mm, and the size new annotations start
     /// with.
-    static const double & getLabelSize();
+    static double getLabelSize();
     static const double & defaultLabelSize();
     static void removeLabelSize();
     static void setLabelSize(const double &v);
@@ -1105,7 +1105,7 @@ public:
     /// Accessor for parameter AutoHorizontal
     ///
     /// New leader lines end in a horizontal segment.
-    static const bool & getAutoHorizontal();
+    static bool getAutoHorizontal();
     static const bool & defaultAutoHorizontal();
     static void removeAutoHorizontal();
     static void setAutoHorizontal(const bool &v);
@@ -1118,7 +1118,7 @@ public:
     ///
     /// Scene units per millimetre of a drawing page. Read once when the
     /// TechDraw user interface is loaded.
-    static const double & getResolution();
+    static double getResolution();
     static const double & defaultResolution();
     static void removeResolution();
     static void setResolution(const double &v);
@@ -1131,7 +1131,7 @@ public:
     ///
     /// Line width of the rubber band lines drawn while a tool tracks the
     /// mouse on a page.
-    static const double & getTrackerWeight();
+    static double getTrackerWeight();
     static const double & defaultTrackerWeight();
     static void removeTrackerWeight();
     static void setTrackerWeight(const double &v);
@@ -1144,7 +1144,7 @@ public:
     ///
     /// Keep edges of unreasonable length that projection sometimes
     /// produces instead of dropping them. For developers.
-    static const bool & getallowCrazyEdge();
+    static bool getallowCrazyEdge();
     static const bool & defaultallowCrazyEdge();
     static void removeallowCrazyEdge();
     static void setallowCrazyEdge(const bool &v);
@@ -1157,7 +1157,7 @@ public:
     ///
     /// Write the intermediate shapes of a detail view to files while it
     /// is recomputed. For developers.
-    static const bool & getdebugDetail();
+    static bool getdebugDetail();
     static const bool & defaultdebugDetail();
     static void removedebugDetail();
     static void setdebugDetail(const bool &v);
@@ -1170,7 +1170,7 @@ public:
     ///
     /// Write the intermediate shapes of a section view to files while it
     /// is recomputed. For developers.
-    static const bool & getdebugSection();
+    static bool getdebugSection();
     static const bool & defaultdebugSection();
     static void removedebugSection();
     static void setdebugSection(const bool &v);
@@ -1184,7 +1184,7 @@ public:
     /// Colour of what the pointer is over in a page view. 0, the value
     /// while it is not set, follows the preselection colour of the 3D
     /// view. Read at each hover.
-    static const unsigned long & getPreSelectColor();
+    static unsigned long getPreSelectColor();
     static const unsigned long & defaultPreSelectColor();
     static void removePreSelectColor();
     static void setPreSelectColor(const unsigned long &v);
@@ -1198,7 +1198,7 @@ public:
     /// Colour of what is selected in a page view. 0, the value while it
     /// is not set, follows the selection colour of the 3D view. Read at
     /// each selection.
-    static const unsigned long & getSelectColor();
+    static unsigned long getSelectColor();
     static const unsigned long & defaultSelectColor();
     static void removeSelectColor();
     static void setSelectColor(const unsigned long &v);
@@ -1211,7 +1211,7 @@ public:
     ///
     /// Colour of the area around the sheet in a page view, where it does
     /// not follow the 3D view (BackgroundAs3DView). Applies at once.
-    static const unsigned long & getBackground();
+    static unsigned long getBackground();
     static const unsigned long & defaultBackground();
     static void removeBackground();
     static void setBackground(const unsigned long &v);
@@ -1226,7 +1226,7 @@ public:
     /// of the 3D view is drawn: its colour or its gradient, following the
     /// theme. Off, it has the page view's own background colour. Applies
     /// at once.
-    static const bool & getBackgroundAs3DView();
+    static bool getBackgroundAs3DView();
     static const bool & defaultBackgroundAs3DView();
     static void removeBackgroundAs3DView();
     static void setBackgroundAs3DView(const bool &v);
@@ -1239,7 +1239,7 @@ public:
     ///
     /// Colour of the cut surface of new sections that show it as a solid
     /// colour. Applies to sections created afterwards.
-    static const unsigned long & getCutSurfaceColor();
+    static unsigned long getCutSurfaceColor();
     static const unsigned long & defaultCutSurfaceColor();
     static void removeCutSurfaceColor();
     static void setCutSurfaceColor(const unsigned long &v);
@@ -1252,7 +1252,7 @@ public:
     ///
     /// Fill colour of the faces of new views. Applies to views created
     /// afterwards; each view has its own Face Color property.
-    static const unsigned long & getFaceColor();
+    static unsigned long getFaceColor();
     static const unsigned long & defaultFaceColor();
     static void removeFaceColor();
     static void setFaceColor(const unsigned long &v);
@@ -1265,7 +1265,7 @@ public:
     ///
     /// Line colour of new geometric (PAT) hatches. Applies to hatches
     /// created afterwards.
-    static const unsigned long & getGeomHatch();
+    static unsigned long getGeomHatch();
     static const unsigned long & defaultGeomHatch();
     static void removeGeomHatch();
     static void setGeomHatch(const unsigned long &v);
@@ -1277,7 +1277,7 @@ public:
     /// Accessor for parameter Hatch
     ///
     /// Colour of new SVG hatches. Applies to hatches created afterwards.
-    static const unsigned long & getHatch();
+    static unsigned long getHatch();
     static const unsigned long & defaultHatch();
     static void removeHatch();
     static void setHatch(const unsigned long &v);
@@ -1289,7 +1289,7 @@ public:
     /// Accessor for parameter HiddenColor
     ///
     /// Colour of hidden lines. Takes effect when a view is redrawn.
-    static const unsigned long & getHiddenColor();
+    static unsigned long getHiddenColor();
     static const unsigned long & defaultHiddenColor();
     static void removeHiddenColor();
     static void setHiddenColor(const unsigned long &v);
@@ -1302,7 +1302,7 @@ public:
     ///
     /// The one colour everything is drawn in while Light on dark and
     /// Monochrome are both on.
-    static const unsigned long & getLightTextColor();
+    static unsigned long getLightTextColor();
     static const unsigned long & defaultLightTextColor();
     static void removeLightTextColor();
     static void setLightTextColor(const unsigned long &v);
@@ -1315,7 +1315,7 @@ public:
     ///
     /// Colour of lines and text that are not selected, and the colour new
     /// cosmetic lines and annotations start with.
-    static const unsigned long & getNormalColor();
+    static unsigned long getNormalColor();
     static const unsigned long & defaultNormalColor();
     static void removeNormalColor();
     static void setNormalColor(const unsigned long &v);
@@ -1327,7 +1327,7 @@ public:
     /// Accessor for parameter PageColor
     ///
     /// Colour of the sheet in a page view.
-    static const unsigned long & getPageColor();
+    static unsigned long getPageColor();
     static const unsigned long & defaultPageColor();
     static void removePageColor();
     static void setPageColor(const unsigned long &v);
@@ -1340,7 +1340,7 @@ public:
     ///
     /// Colour of the click boxes on the editable texts of a template.
     /// Read when a template is loaded.
-    static const unsigned long & getTemplateUnderlineColor();
+    static unsigned long getTemplateUnderlineColor();
     static const unsigned long & defaultTemplateUnderlineColor();
     static void removeTemplateUnderlineColor();
     static void setTemplateUnderlineColor(const unsigned long &v);
@@ -1352,7 +1352,7 @@ public:
     /// Accessor for parameter gridColor
     ///
     /// Colour of the page grid.
-    static const unsigned long & getgridColor();
+    static unsigned long getgridColor();
     static const unsigned long & defaultgridColor();
     static void removegridColor();
     static void setgridColor(const unsigned long &v);
@@ -1364,7 +1364,7 @@ public:
     /// Accessor for parameter BreaklineColor
     ///
     /// Colour of the break lines of broken views.
-    static const unsigned long & getBreaklineColor();
+    static unsigned long getBreaklineColor();
     static const unsigned long & defaultBreaklineColor();
     static void removeBreaklineColor();
     static void setBreaklineColor(const unsigned long &v);
@@ -1376,7 +1376,7 @@ public:
     /// Accessor for parameter CenterColor
     ///
     /// Colour of centre lines and centre marks.
-    static const unsigned long & getCenterColor();
+    static unsigned long getCenterColor();
     static const unsigned long & defaultCenterColor();
     static void removeCenterColor();
     static void setCenterColor(const unsigned long &v);
@@ -1389,7 +1389,7 @@ public:
     ///
     /// Colour of the detail highlight in new views. Applies to views
     /// created afterwards.
-    static const unsigned long & getHighlightColor();
+    static unsigned long getHighlightColor();
     static const unsigned long & defaultHighlightColor();
     static void removeHighlightColor();
     static void setHighlightColor(const unsigned long &v);
@@ -1401,7 +1401,7 @@ public:
     /// Accessor for parameter SectionColor
     ///
     /// Colour of section lines.
-    static const unsigned long & getSectionColor();
+    static unsigned long getSectionColor();
     static const unsigned long & defaultSectionColor();
     static void removeSectionColor();
     static void setSectionColor(const unsigned long &v);
@@ -1414,7 +1414,7 @@ public:
     ///
     /// Colour of vertex dots, and the colour new cosmetic vertices start
     /// with.
-    static const unsigned long & getVertexColor();
+    static unsigned long getVertexColor();
     static const unsigned long & defaultVertexColor();
     static void removeVertexColor();
     static void setVertexColor(const unsigned long &v);
@@ -1426,7 +1426,7 @@ public:
     /// Accessor for parameter DimensionColor
     ///
     /// Colour of dimensions and balloons.
-    static const unsigned long & getDimensionColor();
+    static unsigned long getDimensionColor();
     static const unsigned long & defaultDimensionColor();
     static void removeDimensionColor();
     static void setDimensionColor(const unsigned long &v);
@@ -1439,7 +1439,7 @@ public:
     ///
     /// Colour of leader lines; new leaders and rich annotations start
     /// with it.
-    static const unsigned long & getLeaderLineColor();
+    static unsigned long getLeaderLineColor();
     static const unsigned long & defaultLeaderLineColor();
     static void removeLeaderLineColor();
     static void setLeaderLineColor(const unsigned long &v);
@@ -1452,7 +1452,7 @@ public:
     ///
     /// Colour of the rubber band lines drawn while a tool tracks the
     /// mouse on a page.
-    static const unsigned long & getTrackerColor();
+    static unsigned long getTrackerColor();
     static const unsigned long & defaultTrackerColor();
     static void removeTrackerColor();
     static void setTrackerColor(const unsigned long &v);
@@ -1465,7 +1465,7 @@ public:
     ///
     /// Index of the line group -- a set of thin, graphic and thick line
     /// widths -- in the line group file. Read at each width lookup.
-    static const long & getLineGroup();
+    static long getLineGroup();
     static const long & defaultLineGroup();
     static void removeLineGroup();
     static void setLineGroup(const long &v);
@@ -1479,7 +1479,7 @@ public:
     /// Line style of centre lines, as an index into the lines of the
     /// active line standard, counted from 0. Takes effect when views are
     /// redrawn.
-    static const long & getLineStyleCenter();
+    static long getLineStyleCenter();
     static const long & defaultLineStyleCenter();
     static void removeLineStyleCenter();
     static void setLineStyleCenter(const long &v);
@@ -1493,7 +1493,7 @@ public:
     /// Line style of hidden lines, as an index into the lines of the
     /// active line standard, counted from 0. Takes effect when views are
     /// redrawn.
-    static const long & getLineStyleHidden();
+    static long getLineStyleHidden();
     static const long & defaultLineStyleHidden();
     static void removeLineStyleHidden();
     static void setLineStyleHidden(const long &v);
@@ -1507,7 +1507,7 @@ public:
     /// Line style of the break lines of new broken views, as an index
     /// into the lines of the active line standard, counted from 0.
     /// Applies to views created afterwards.
-    static const long & getLineStyleBreak();
+    static long getLineStyleBreak();
     static const long & defaultLineStyleBreak();
     static void removeLineStyleBreak();
     static void setLineStyleBreak(const long &v);
@@ -1520,7 +1520,7 @@ public:
     ///
     /// How breaks are drawn in new broken views: 0 not at all, 1 zig-zag,
     /// 2 simple. Applies to views created afterwards.
-    static const long & getBreakType();
+    static long getBreakType();
     static const long & defaultBreakType();
     static void removeBreakType();
     static void setBreakType(const long &v);
@@ -1534,7 +1534,7 @@ public:
     /// Line style of the section line of new views, as an index into the
     /// lines of the active line standard, counted from 0. Applies to
     /// views created afterwards.
-    static const long & getLineStyleSection();
+    static long getLineStyleSection();
     static const long & defaultLineStyleSection();
     static void removeLineStyleSection();
     static void setLineStyleSection(const long &v);
@@ -1549,7 +1549,7 @@ public:
     /// a line of the active line standard. Applies to views created
     /// afterwards. The Detail Highlight Style list of the Annotation page
     /// stores another key, which nothing that draws reads.
-    static const long & getHighlightStyle();
+    static long getHighlightStyle();
     static const long & defaultHighlightStyle();
     static void removeHighlightStyle();
     static void setHighlightStyle(const long &v);
@@ -1562,7 +1562,7 @@ public:
     ///
     /// Pen style of centre line items: 1 solid, 2 dashed, 3 dotted, 4
     /// dash-dot, 5 dash-dot-dot. Read as each centre line item is made.
-    static const long & getCenterLine();
+    static long getCenterLine();
     static const long & defaultCenterLine();
     static void removeCenterLine();
     static void setCenterLine(const long &v);
@@ -1576,7 +1576,7 @@ public:
     /// Line style new cosmetic edges and centre lines start with, as the
     /// number of a line of the active line standard. Applies to lines
     /// created afterwards.
-    static const long & getCenterLineStyle();
+    static long getCenterLineStyle();
     static const long & defaultCenterLineStyle();
     static void removeCenterLineStyle();
     static void setCenterLineStyle(const long &v);
@@ -1589,7 +1589,7 @@ public:
     ///
     /// Pen style of an edge marked hidden: 0 solid, 1 dashed, 2 dotted, 3
     /// dash-dot, 4 dash-dot-dot. Read when an edge is marked hidden.
-    static const long & getHiddenLine();
+    static long getHiddenLine();
     static const long & defaultHiddenLine();
     static void removeHiddenLine();
     static void setHiddenLine(const long &v);
@@ -1603,7 +1603,7 @@ public:
     /// Shape of line ends: 0 round, 1 square, 2 flat. Flat or square ends
     /// suit drawings printed 1:1 as cutting guides. Read as pens are
     /// made.
-    static const long & getEdgeCapStyle();
+    static long getEdgeCapStyle();
     static const long & defaultEdgeCapStyle();
     static void removeEdgeCapStyle();
     static void setEdgeCapStyle(const long &v);
@@ -1617,7 +1617,7 @@ public:
     /// Line standard in use, as an index into the standards found in the
     /// line definition folder. Read each time line definitions are
     /// loaded.
-    static const long & getLineStandard();
+    static long getLineStandard();
     static const long & defaultLineStandard();
     static void removeLineStandard();
     static void setLineStandard(const long &v);
@@ -1631,7 +1631,7 @@ public:
     /// Where the arrows and letters of a section line sit: 0 as ANSI and
     /// ASME have them, 1 as ISO has them. Read each time a section line
     /// is drawn.
-    static const long & getSectionLineStandard();
+    static long getSectionLineStandard();
     static const long & defaultSectionLineStandard();
     static void removeSectionLineStandard();
     static void setSectionLineStandard(const long &v);
@@ -1644,7 +1644,7 @@ public:
     ///
     /// Number of iso-parameter lines per face in new views. Applies to
     /// views created afterwards.
-    static const long & getIsoCount();
+    static long getIsoCount();
     static const long & defaultIsoCount();
     static void removeIsoCount();
     static void setIsoCount(const long &v);
@@ -1659,7 +1659,7 @@ public:
     /// quicker, but curves become short straight segments and faces are
     /// not found. Applies to views created afterwards; each view has its
     /// own Coarse View property.
-    static const bool & getCoarseView();
+    static bool getCoarseView();
     static const bool & defaultCoarseView();
     static void removeCoarseView();
     static void setCoarseView(const bool &v);
@@ -1673,7 +1673,7 @@ public:
     /// Space between the dimension line and the text of new ISO
     /// dimensions, as a multiple of the line width. Applies to dimensions
     /// created afterwards.
-    static const double & getLineSpacingFactorISO();
+    static double getLineSpacingFactorISO();
     static const double & defaultLineSpacingFactorISO();
     static void removeLineSpacingFactorISO();
     static void setLineSpacingFactorISO(const double &v);
@@ -1687,7 +1687,7 @@ public:
     /// Time in milliseconds between a change in the section view dialog
     /// and the update of the section while live update is on. At least
     /// 100.
-    static const long & getSectionUpdateDelay();
+    static long getSectionUpdateDelay();
     static const long & defaultSectionUpdateDelay();
     static void removeSectionUpdateDelay();
     static void setSectionUpdateDelay(const long &v);
@@ -1700,7 +1700,7 @@ public:
     ///
     /// Size in mm of dimension arrowheads. Applies to dimensions created
     /// afterwards; each dimension has its own Arrow Size property.
-    static const double & getArrowSize();
+    static double getArrowSize();
     static const double & defaultArrowSize();
     static void removeArrowSize();
     static void setArrowSize(const double &v);
@@ -1713,7 +1713,7 @@ public:
     ///
     /// Text size in mm of dimensions and of other annotation text that
     /// follows it. Applies to dimensions created afterwards.
-    static const double & getFontSize();
+    static double getFontSize();
     static const double & defaultFontSize();
     static void removeFontSize();
     static void setFontSize(const double &v);
@@ -1727,7 +1727,7 @@ public:
     /// Character put in front of diameter dimensions; the diameter sign
     /// unless another is given. Takes effect when dimensions are
     /// recomputed.
-    static const std::string & getDiameterSymbol();
+    static std::string getDiameterSymbol();
     static const std::string & defaultDiameterSymbol();
     static void removeDiameterSymbol();
     static void setDiameterSymbol(const std::string &v);
@@ -1741,7 +1741,7 @@ public:
     /// Standard and text placement of new dimensions: 0 ISO oriented, 1
     /// ISO referencing, 2 ASME inlined, 3 ASME referencing. Applies to
     /// dimensions created afterwards.
-    static const long & getStandardAndStyle();
+    static long getStandardAndStyle();
     static const long & defaultStandardAndStyle();
     static void removeStandardAndStyle();
     static void setStandardAndStyle(const long &v);
@@ -1754,7 +1754,7 @@ public:
     ///
     /// Template of a new page. Empty uses A4_LandscapeTD.svg, supplied
     /// with the program.
-    static const std::string & getTemplateFile();
+    static std::string getTemplateFile();
     static const std::string & defaultTemplateFile();
     static void removeTemplateFile();
     static void setTemplateFile(const std::string &v);
@@ -1767,7 +1767,7 @@ public:
     ///
     /// Folder the template chooser opens in. Empty uses the one supplied
     /// with the program.
-    static const std::string & getTemplateDir();
+    static std::string getTemplateDir();
     static const std::string & defaultTemplateDir();
     static void removeTemplateDir();
     static void setTemplateDir(const std::string &v);
@@ -1780,7 +1780,7 @@ public:
     ///
     /// File of line groups -- sets of line widths. Empty uses the one
     /// supplied with the program.
-    static const std::string & getLineGroupFile();
+    static std::string getLineGroupFile();
     static const std::string & defaultLineGroupFile();
     static void removeLineGroupFile();
     static void setLineGroupFile(const std::string &v);
@@ -1793,7 +1793,7 @@ public:
     ///
     /// SVG file new hatches take their pattern from. Empty uses
     /// simple.svg, supplied with the program.
-    static const std::string & getFileHatch();
+    static std::string getFileHatch();
     static const std::string & defaultFileHatch();
     static void removeFileHatch();
     static void setFileHatch(const std::string &v);
@@ -1806,7 +1806,7 @@ public:
     ///
     /// Folder of welding symbols. Empty uses the AWS symbols supplied
     /// with the program.
-    static const std::string & getWeldingDir();
+    static std::string getWeldingDir();
     static const std::string & defaultWeldingDir();
     static void removeWeldingDir();
     static void setWeldingDir(const std::string &v);
@@ -1819,7 +1819,7 @@ public:
     ///
     /// Folder of the line standard definitions. Empty uses the one
     /// supplied with the program.
-    static const std::string & getLineDefLocation();
+    static std::string getLineDefLocation();
     static const std::string & defaultLineDefLocation();
     static void removeLineDefLocation();
     static void setLineDefLocation(const std::string &v);
@@ -1832,7 +1832,7 @@ public:
     ///
     /// Folder of the line element definitions of the line standards.
     /// Empty uses the one supplied with the program.
-    static const std::string & getLineElementLocation();
+    static std::string getLineElementLocation();
     static const std::string & defaultLineElementLocation();
     static void removeLineElementLocation();
     static void setLineElementLocation(const std::string &v);
@@ -1845,7 +1845,7 @@ public:
     ///
     /// PAT file new geometric hatches take their pattern from. Empty uses
     /// FCPAT.pat, supplied with the program.
-    static const std::string & getFilePattern();
+    static std::string getFilePattern();
     static const std::string & defaultFilePattern();
     static void removeFilePattern();
     static void setFilePattern(const std::string &v);
@@ -1858,7 +1858,7 @@ public:
     ///
     /// Colour the tiles of a welding symbol are drawn in. On no page.
     /// Takes effect when a tile is next drawn.
-    static const unsigned long & getTileColor();
+    static unsigned long getTileColor();
     static const unsigned long & defaultTileColor();
     static void removeTileColor();
     static void setTileColor(const unsigned long &v);
@@ -1872,7 +1872,7 @@ public:
     /// 'Live update' of the section view task was last checked: the
     /// section follows each change in the task at once. Stored when the
     /// box is clicked.
-    static const bool & getSectionLiveUpdate();
+    static bool getSectionLiveUpdate();
     static const bool & defaultSectionLiveUpdate();
     static void removeSectionLiveUpdate();
     static void setSectionLiveUpdate(const bool &v);

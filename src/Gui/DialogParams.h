@@ -78,7 +78,7 @@ public:
     /// Open and save files with Qt's own file dialog instead of the
     /// operating system's. Holding Shift while the dialog is called for
     /// gives the other one. Read each time a file dialog opens.
-    static const bool & getDontUseNativeDialog();
+    static bool getDontUseNativeDialog();
     static const bool & defaultDontUseNativeDialog();
     static void removeDontUseNativeDialog();
     static void setDontUseNativeDialog(const bool &v);
@@ -92,7 +92,7 @@ public:
     /// Pick colours with Qt's own colour dialog instead of the operating
     /// system's. Holding Shift gives the other one. Read each time a
     /// colour dialog opens.
-    static const bool & getDontUseNativeColorDialog();
+    static bool getDontUseNativeColorDialog();
     static const bool & defaultDontUseNativeColorDialog();
     static void removeDontUseNativeColorDialog();
     static void setDontUseNativeColorDialog(const bool &v);

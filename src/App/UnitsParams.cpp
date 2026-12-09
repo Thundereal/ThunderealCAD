@@ -29,6 +29,9 @@ UnitsParams.define()
 ]]]*/
 
 // Auto generated code (Tools/params_utils.py:198)
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -36,13 +39,13 @@ UnitsParams.define()
 #include "UnitsParams.h"
 using namespace App;
 
-// Auto generated code (Tools/params_utils.py:210)
+// Auto generated code (Tools/params_utils.py:213)
 namespace {
 class UnitsParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(UnitsParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    // Auto generated code (Tools/params_utils.py:228)
+    // Auto generated code (Tools/params_utils.py:231)
     fastsignals::signal<void (const char*)> signalParamChanged;
     void signalAll()
     {
@@ -52,15 +55,15 @@ public:
         signalParamChanged("IgnoreProjectSchema");
         signalParamChanged("DecimalsPreSel");
 
-    // Auto generated code (Tools/params_utils.py:241)
+    // Auto generated code (Tools/params_utils.py:244)
     }
-    long UserSchema;
-    long Decimals;
-    long FracInch;
-    bool IgnoreProjectSchema;
-    long DecimalsPreSel;
+    std::atomic<long> UserSchema;
+    std::atomic<long> Decimals;
+    std::atomic<long> FracInch;
+    std::atomic<bool> IgnoreProjectSchema;
+    std::atomic<long> DecimalsPreSel;
 
-    // Auto generated code (Tools/params_utils.py:254)
+    // Auto generated code (Tools/params_utils.py:264)
     UnitsParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Units");
         handle->Attach(this);
@@ -77,10 +80,10 @@ public:
         funcs["DecimalsPreSel"] = &UnitsParamsP::updateDecimalsPreSel;
     }
 
-    // Auto generated code (Tools/params_utils.py:284)
+    // Auto generated code (Tools/params_utils.py:294)
     ~UnitsParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:297)
+    // Auto generated code (Tools/params_utils.py:307)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -92,29 +95,29 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateUserSchema(UnitsParamsP *self) {
         self->UserSchema = self->handle->GetInt("UserSchema", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDecimals(UnitsParamsP *self) {
         self->Decimals = self->handle->GetInt("Decimals", 2);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateFracInch(UnitsParamsP *self) {
         self->FracInch = self->handle->GetInt("FracInch", 8);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateIgnoreProjectSchema(UnitsParamsP *self) {
         self->IgnoreProjectSchema = self->handle->GetBool("IgnoreProjectSchema", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDecimalsPreSel(UnitsParamsP *self) {
         self->DecimalsPreSel = self->handle->GetInt("DecimalsPreSel", -1);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:336)
+// Auto generated code (Tools/params_utils.py:371)
 UnitsParamsP *instance() {
     static UnitsParamsP *inst = new UnitsParamsP;
     return inst;
@@ -122,7 +125,7 @@ UnitsParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:352)
+// Auto generated code (Tools/params_utils.py:387)
 static const App::ParamRegistry::Registrar _UnitsParamsRegistrar({
     App::ParamInfo("App", "UnitsParams", "User parameter:BaseApp/Preferences/Units", "UserSchema", "UserSchema", App::ParamInfo::Int, 0)
         .setTitle("Unit system")
@@ -149,25 +152,25 @@ static const App::ParamRegistry::Registrar _UnitsParamsRegistrar({
         .setDoc("Number of decimals of the coordinates shown in the status bar for\n"
 "the point under the mouse. -1 uses the general number of\n"
 "decimals."),
-});
+}, [] { (void)instance(); }, false);
 
-// Auto generated code (Tools/params_utils.py:368)
+// Auto generated code (Tools/params_utils.py:409)
 ParameterGrp::handle UnitsParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:378)
+// Auto generated code (Tools/params_utils.py:419)
 fastsignals::signal<void (const char*)> &
 UnitsParams::signalParamChanged() {
     return instance()->signalParamChanged;
 }
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:428)
 void UnitsParams::signalAll() {
     instance()->signalAll();
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *UnitsParams::docUserSchema() {
     return QT_TRANSLATE_NOOP("UnitsParams",
 "Unit system quantities are shown in, and the one a new document\n"
@@ -177,29 +180,29 @@ const char *UnitsParams::docUserSchema() {
 "saved document shows its own unless told otherwise.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & UnitsParams::getUserSchema() {
-    return instance()->UserSchema;
+// Auto generated code (Tools/params_utils.py:446)
+long UnitsParams::getUserSchema() {
+    return instance()->UserSchema.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & UnitsParams::defaultUserSchema() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void UnitsParams::setUserSchema(const long &v) {
     instance()->handle->SetInt("UserSchema",v);
     instance()->UserSchema = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void UnitsParams::removeUserSchema() {
     instance()->handle->RemoveInt("UserSchema");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *UnitsParams::docDecimals() {
     return QT_TRANSLATE_NOOP("UnitsParams",
 "Number of decimals numbers and dimensions are shown with. Takes\n"
@@ -207,87 +210,87 @@ const char *UnitsParams::docDecimals() {
 "redrawn.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & UnitsParams::getDecimals() {
-    return instance()->Decimals;
+// Auto generated code (Tools/params_utils.py:446)
+long UnitsParams::getDecimals() {
+    return instance()->Decimals.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & UnitsParams::defaultDecimals() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void UnitsParams::setDecimals(const long &v) {
     instance()->handle->SetInt("Decimals",v);
     instance()->Decimals = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void UnitsParams::removeDecimals() {
     instance()->handle->RemoveInt("Decimals");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *UnitsParams::docFracInch() {
     return QT_TRANSLATE_NOOP("UnitsParams",
 "Smallest fraction of an inch the building US unit system shows,\n"
 "as its denominator: 2, 4, 8, 16, 32, 64 or 128.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & UnitsParams::getFracInch() {
-    return instance()->FracInch;
+// Auto generated code (Tools/params_utils.py:446)
+long UnitsParams::getFracInch() {
+    return instance()->FracInch.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & UnitsParams::defaultFracInch() {
     const static long def = 8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void UnitsParams::setFracInch(const long &v) {
     instance()->handle->SetInt("FracInch",v);
     instance()->FracInch = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void UnitsParams::removeFracInch() {
     instance()->handle->RemoveInt("FracInch");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *UnitsParams::docIgnoreProjectSchema() {
     return QT_TRANSLATE_NOOP("UnitsParams",
 "Show every document in the unit system of the UserSchema setting\n"
 "and ignore the one stored in the document.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & UnitsParams::getIgnoreProjectSchema() {
-    return instance()->IgnoreProjectSchema;
+// Auto generated code (Tools/params_utils.py:446)
+bool UnitsParams::getIgnoreProjectSchema() {
+    return instance()->IgnoreProjectSchema.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & UnitsParams::defaultIgnoreProjectSchema() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void UnitsParams::setIgnoreProjectSchema(const bool &v) {
     instance()->handle->SetBool("IgnoreProjectSchema",v);
     instance()->IgnoreProjectSchema = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void UnitsParams::removeIgnoreProjectSchema() {
     instance()->handle->RemoveBool("IgnoreProjectSchema");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *UnitsParams::docDecimalsPreSel() {
     return QT_TRANSLATE_NOOP("UnitsParams",
 "Number of decimals of the coordinates shown in the status bar for\n"
@@ -295,24 +298,24 @@ const char *UnitsParams::docDecimalsPreSel() {
 "decimals.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & UnitsParams::getDecimalsPreSel() {
-    return instance()->DecimalsPreSel;
+// Auto generated code (Tools/params_utils.py:446)
+long UnitsParams::getDecimalsPreSel() {
+    return instance()->DecimalsPreSel.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & UnitsParams::defaultDecimalsPreSel() {
     const static long def = -1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void UnitsParams::setDecimalsPreSel(const long &v) {
     instance()->handle->SetInt("DecimalsPreSel",v);
     instance()->DecimalsPreSel = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void UnitsParams::removeDecimalsPreSel() {
     instance()->handle->RemoveInt("DecimalsPreSel");
 }

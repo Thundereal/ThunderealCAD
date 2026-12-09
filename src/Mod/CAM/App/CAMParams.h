@@ -76,7 +76,7 @@ public:
     ///
     /// Colour of the feed moves of a toolpath. Path objects take it when
     /// they are created; the CAM simulator follows a change at once.
-    static const unsigned long & getDefaultNormalPathColor();
+    static unsigned long getDefaultNormalPathColor();
     static const unsigned long & defaultDefaultNormalPathColor();
     static void removeDefaultNormalPathColor();
     static void setDefaultNormalPathColor(const unsigned long &v);
@@ -90,7 +90,7 @@ public:
     /// Colour of the rapid moves of a toolpath. Paths in the 3D view pick
     /// it up the next time their colours are rebuilt; the CAM simulator
     /// follows a change at once.
-    static const unsigned long & getDefaultRapidPathColor();
+    static unsigned long getDefaultRapidPathColor();
     static const unsigned long & defaultDefaultRapidPathColor();
     static void removeDefaultRapidPathColor();
     static void setDefaultRapidPathColor(const unsigned long &v);
@@ -103,7 +103,7 @@ public:
     ///
     /// Colour of the probe moves of a toolpath. Paths in the 3D view pick
     /// it up the next time their colours are rebuilt.
-    static const unsigned long & getDefaultProbePathColor();
+    static unsigned long getDefaultProbePathColor();
     static const unsigned long & defaultDefaultProbePathColor();
     static void removeDefaultProbePathColor();
     static void setDefaultProbePathColor(const unsigned long &v);
@@ -116,7 +116,7 @@ public:
     ///
     /// Colour of the node markers of a toolpath. Applies to path objects
     /// created afterwards.
-    static const unsigned long & getDefaultPathMarkerColor();
+    static unsigned long getDefaultPathMarkerColor();
     static const unsigned long & defaultDefaultPathMarkerColor();
     static void removeDefaultPathMarkerColor();
     static void setDefaultPathMarkerColor(const unsigned long &v);
@@ -129,7 +129,7 @@ public:
     ///
     /// Line width in pixels of a toolpath in the 3D view. Applies to path
     /// objects created afterwards.
-    static const long & getDefaultPathLineWidth();
+    static long getDefaultPathLineWidth();
     static const long & defaultDefaultPathLineWidth();
     static void removeDefaultPathLineWidth();
     static void setDefaultPathLineWidth(const long &v);
@@ -142,7 +142,7 @@ public:
     ///
     /// Size factor of the direction arrow drawn on a toolpath. Applies to
     /// path objects created afterwards.
-    static const double & getDefaultArrowScale();
+    static double getDefaultArrowScale();
     static const double & defaultDefaultArrowScale();
     static void removeDefaultArrowScale();
     static void setDefaultArrowScale(const double &v);
@@ -156,7 +156,7 @@ public:
     /// How a toolpath is selected in the 3D view: 0 by its shape, 1 by
     /// its bounding box, 2 not at all. Applies to path objects created
     /// afterwards.
-    static const long & getDefaultSelectionStyle();
+    static long getDefaultSelectionStyle();
     static const long & defaultDefaultSelectionStyle();
     static void removeDefaultSelectionStyle();
     static void setDefaultSelectionStyle(const long &v);
@@ -170,7 +170,7 @@ public:
     /// Colour of the bounding box of a toolpath that is selected by shape
     /// or cannot be selected. Takes effect the next time the bounding box
     /// is drawn.
-    static const unsigned long & getDefaultBBoxNormalColor();
+    static unsigned long getDefaultBBoxNormalColor();
     static const unsigned long & defaultDefaultBBoxNormalColor();
     static void removeDefaultBBoxNormalColor();
     static void setDefaultBBoxNormalColor(const unsigned long &v);
@@ -184,7 +184,7 @@ public:
     /// Colour of the bounding box of a toolpath that is selected by its
     /// bounding box. Takes effect the next time the bounding box is
     /// drawn.
-    static const unsigned long & getDefaultBBoxSelectionColor();
+    static unsigned long getDefaultBBoxSelectionColor();
     static const unsigned long & defaultDefaultBBoxSelectionColor();
     static void removeDefaultBBoxSelectionColor();
     static void setDefaultBBoxSelectionColor(const unsigned long &v);
@@ -198,7 +198,7 @@ public:
     /// Hides the initial rapid move of a toolpath by starting the display
     /// at the first feed move. Takes effect the next time the path
     /// changes.
-    static const bool & getHideFirstRapid();
+    static bool getHideFirstRapid();
     static const bool & defaultHideFirstRapid();
     static void removeHideFirstRapid();
     static void setHideFirstRapid(const bool &v);
@@ -212,7 +212,7 @@ public:
     /// Suppresses the warning that a tool controller has no feed rate
     /// when the cycle time of a toolpath is estimated. Takes effect at
     /// the next estimate.
-    static const bool & getWarningSuppressAllSpeeds();
+    static bool getWarningSuppressAllSpeeds();
     static const bool & defaultWarningSuppressAllSpeeds();
     static void removeWarningSuppressAllSpeeds();
     static void setWarningSuppressAllSpeeds(const bool &v);
@@ -226,7 +226,7 @@ public:
     /// Shows the simulated stock in the 3D view of the document while the
     /// CAM simulator runs. The button in the simulator follows a change
     /// at once; the view is attached at the next simulation.
-    static const bool & getSimulatorShowInDocumentView();
+    static bool getSimulatorShowInDocumentView();
     static const bool & defaultSimulatorShowInDocumentView();
     static void removeSimulatorShowInDocumentView();
     static void setSimulatorShowInDocumentView(const bool &v);
@@ -240,7 +240,7 @@ public:
     /// Makes the CAM simulator draw with its legacy OpenGL renderer
     /// instead of the render backend. Takes effect the next time the
     /// simulator is opened.
-    static const bool & getForceLegacyGLRender();
+    static bool getForceLegacyGLRender();
     static const bool & defaultForceLegacyGLRender();
     static void removeForceLegacyGLRender();
     static void setForceLegacyGLRender(const bool &v);

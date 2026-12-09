@@ -76,7 +76,7 @@ public:
     /// are evaluated in the sandbox instead of the program's own
     /// interpreter, when the sandbox is there. The sandbox indicator of
     /// the status bar switches it. Takes effect at once.
-    static const bool & getEvaluate();
+    static bool getEvaluate();
     static const bool & defaultEvaluate();
     static void removeEvaluate();
     static void setEvaluate(const bool &v);
@@ -90,7 +90,7 @@ public:
     /// Which runtime carries the sandbox: "pyodide" or "wasi". Empty, the
     /// environment variable FCX_RUNTIME decides, and then the build:
     /// pyodide where it has it. Read when the sandbox starts.
-    static const std::string & getRuntime();
+    static std::string getRuntime();
     static const std::string & defaultRuntime();
     static void removeRuntime();
     static void setRuntime(const std::string &v);
@@ -103,7 +103,7 @@ public:
     ///
     /// Milliseconds one evaluation in the sandbox may take before it is
     /// interrupted. Takes effect at the next evaluation.
-    static const long & getBudgetMs();
+    static long getBudgetMs();
     static const long & defaultBudgetMs();
     static void removeBudgetMs();
     static void setBudgetMs(const long &v);
@@ -117,7 +117,7 @@ public:
     /// Milliseconds an interrupted evaluation is given to stop by itself
     /// after its time budget, before the sandbox is stopped. Takes effect
     /// at the next evaluation.
-    static const long & getGraceMs();
+    static long getGraceMs();
     static const long & defaultGraceMs();
     static void removeGraceMs();
     static void setGraceMs(const long &v);
@@ -131,7 +131,7 @@ public:
     /// Megabytes of memory the sandbox may use; an evaluation that takes
     /// it past that stops the sandbox. Takes effect the next time the
     /// sandbox's memory grows.
-    static const long & getMemoryMB();
+    static long getMemoryMB();
     static const long & defaultMemoryMB();
     static void removeMemoryMB();
     static void setMemoryMB(const long &v);
@@ -145,7 +145,7 @@ public:
     /// Megabytes of heap the engine that runs the sandbox may use for
     /// itself; 0 leaves it to the engine. Takes effect when the sandbox
     /// next starts.
-    static const long & getEngineHeapMB();
+    static long getEngineHeapMB();
     static const long & defaultEngineHeapMB();
     static void removeEngineHeapMB();
     static void setEngineHeapMB(const long &v);
@@ -159,7 +159,7 @@ public:
     /// Path of the sandbox image the wasi runtime loads. Empty, the
     /// environment variable FCX_IMAGE is used, and then the image that
     /// comes with the program. Read when the sandbox starts.
-    static const std::string & getImagePath();
+    static std::string getImagePath();
     static const std::string & defaultImagePath();
     static void removeImagePath();
     static void setImagePath(const std::string &v);
@@ -173,7 +173,7 @@ public:
     /// Folder of the Python standard library of the wasi image. Empty,
     /// the environment variable FCX_STDLIB is used, and then the one that
     /// comes with the program. Read when the sandbox starts.
-    static const std::string & getStdlibPath();
+    static std::string getStdlibPath();
     static const std::string & defaultStdlibPath();
     static void removeStdlibPath();
     static void setStdlibPath(const std::string &v);
@@ -188,7 +188,7 @@ public:
     /// environment variable FCX_PYODIDE is used, and then what is
     /// installed for the user or comes with the program. Read when the
     /// sandbox starts.
-    static const std::string & getPyodideDir();
+    static std::string getPyodideDir();
     static const std::string & defaultPyodideDir();
     static void removePyodideDir();
     static void setPyodideDir(const std::string &v);
@@ -202,7 +202,7 @@ public:
     /// Path of the wheel that holds the sandbox's own Python package.
     /// Empty, the environment variable FCX_PYODIDE_WHEEL is used, and then
     /// the one that comes with the runtime. Read when the sandbox starts.
-    static const std::string & getPyodideWheel();
+    static std::string getPyodideWheel();
     static const std::string & defaultPyodideWheel();
     static void removePyodideWheel();
     static void setPyodideWheel(const std::string &v);
@@ -216,7 +216,7 @@ public:
     /// Folder the sandbox keeps what is installed for the user in. Empty,
     /// the environment variable FCX_PYODIDE_USER is used, and then the
     /// folder Pyodide of the user's application data.
-    static const std::string & getPyodideUserDir();
+    static std::string getPyodideUserDir();
     static const std::string & defaultPyodideUserDir();
     static void removePyodideUserDir();
     static void setPyodideUserDir(const std::string &v);
@@ -230,7 +230,7 @@ public:
     /// Folder of the packages installed into the sandbox. Empty, the
     /// environment variable FCX_PYODIDE_PACKAGES is used, and then the
     /// folder packages of the Pyodide user folder.
-    static const std::string & getPyodidePackages();
+    static std::string getPyodidePackages();
     static const std::string & defaultPyodidePackages();
     static void removePyodidePackages();
     static void setPyodidePackages(const std::string &v);
@@ -245,7 +245,7 @@ public:
     /// table of releases the program was pinned to, or whose files differ
     /// from it, and says so at every boot. The environment variable
     /// FCX_PYODIDE_UNPINNED does the same. Read when the sandbox starts.
-    static const bool & getPyodideUnpinned();
+    static bool getPyodideUnpinned();
     static const bool & defaultPyodideUnpinned();
     static void removePyodideUnpinned();
     static void setPyodideUnpinned(const bool &v);
@@ -260,7 +260,7 @@ public:
     /// expressions and Python objects may reach is checked against what
     /// the user granted. Off, nothing is checked. On no page. Takes
     /// effect at once.
-    static const bool & getEnforce();
+    static bool getEnforce();
     static const bool & defaultEnforce();
     static void removeEnforce();
     static void setEnforce(const bool &v);

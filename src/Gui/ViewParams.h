@@ -84,7 +84,7 @@ public:
     /// Host views in a split-capable view area, so that several views
     /// can share one tab side by side. Off, every view gets its own tab
     /// and the split placement choices below do not apply.
-    static const bool & getUseViewArea();
+    static bool getUseViewArea();
     static const bool & defaultUseViewArea();
     static void removeUseViewArea();
     static void setUseViewArea(const bool &v);
@@ -98,7 +98,7 @@ public:
     /// Highlight selection and preselection through the selection root of
     /// the 3D view, which allows picking sub-elements and objects inside
     /// links. When off, only objects that ask for it are handled that way.
-    static const bool & getUseNewSelection();
+    static bool getUseNewSelection();
     static const bool & defaultUseNewSelection();
     static void removeUseNewSelection();
     static void setUseNewSelection(const bool &v);
@@ -112,7 +112,7 @@ public:
     /// Give the visual copy a link makes of its linked object a selection
     /// root of its own, so that each link is highlighted separately. When
     /// off, a plain group without render caching is used.
-    static const bool & getUseSelectionRoot();
+    static bool getUseSelectionRoot();
     static const bool & defaultUseSelectionRoot();
     static void removeUseSelectionRoot();
     static void setUseSelectionRoot(const bool &v);
@@ -124,7 +124,7 @@ public:
     /// Accessor for parameter EnableSelection
     ///
     /// Enable selection, highlighted with specified color
-    static const bool & getEnableSelection();
+    static bool getEnableSelection();
     static const bool & defaultEnableSelection();
     static void removeEnableSelection();
     static void setEnableSelection(const bool &v);
@@ -136,7 +136,7 @@ public:
     /// Accessor for parameter EnablePreselection
     ///
     /// Enable preselection, highlighted with specified color
-    static const bool & getEnablePreselection();
+    static bool getEnablePreselection();
     static const bool & defaultEnablePreselection();
     static void removeEnablePreselection();
     static void setEnablePreselection(const bool &v);
@@ -152,7 +152,7 @@ public:
     /// render engine. Looked at only under the render type 'Legacy'
     /// (View/Render/Type): with the render engine the program draws
     /// by 3 whatever this holds. Not on a preferences page.
-    static const long & getRenderCache();
+    static long getRenderCache();
     static const long & defaultRenderCache();
     static void removeRenderCache();
     static void setRenderCache(const long &v);
@@ -170,7 +170,7 @@ public:
     /// one copy of the GPU scene serve every cell (the browser tier's
     /// model). Experimental; needs the render engine (render cache
     /// mode 3). See docs/SplitViews.md sec 13.
-    static const bool & getUnifiedCanvas();
+    static bool getUnifiedCanvas();
     static const bool & defaultUnifiedCanvas();
     static void removeUnifiedCanvas();
     static void setUnifiedCanvas(const bool &v);
@@ -184,7 +184,7 @@ public:
     ///
     /// Give every new object a random shape colour instead of the default
     /// shape colour.
-    static const bool & getRandomColor();
+    static bool getRandomColor();
     static const bool & defaultRandomColor();
     static void removeRandomColor();
     static void setRandomColor(const bool &v);
@@ -197,7 +197,7 @@ public:
     ///
     /// Colour of the bounding box drawn for an object that has its bounding
     /// box display turned on.
-    static const unsigned long & getBoundingBoxColor();
+    static unsigned long getBoundingBoxColor();
     static const unsigned long & defaultBoundingBoxColor();
     static void removeBoundingBoxColor();
     static void setBoundingBoxColor(const unsigned long &v);
@@ -209,7 +209,7 @@ public:
     /// Accessor for parameter AnnotationTextColor
     ///
     /// Default text colour of new annotation objects.
-    static const unsigned long & getAnnotationTextColor();
+    static unsigned long getAnnotationTextColor();
     static const unsigned long & defaultAnnotationTextColor();
     static void removeAnnotationTextColor();
     static void setAnnotationTextColor(const unsigned long &v);
@@ -223,7 +223,7 @@ public:
     /// Colour of the crosshair the drawing tools of the Sketcher put in
     /// place of the mouse pointer. The Sketcher's Appearance page shows
     /// it. Takes effect at the next tool started.
-    static const unsigned long & getCursorCrosshairColor();
+    static unsigned long getCursorCrosshairColor();
     static const unsigned long & defaultCursorCrosshairColor();
     static void removeCursorCrosshairColor();
     static void setCursorCrosshairColor(const unsigned long &v);
@@ -235,7 +235,7 @@ public:
     /// Accessor for parameter HighlightColor
     ///
     /// Pre-selection highlight color
-    static const unsigned long & getHighlightColor();
+    static unsigned long getHighlightColor();
     static const unsigned long & defaultHighlightColor();
     static void removeHighlightColor();
     static void setHighlightColor(const unsigned long &v);
@@ -247,7 +247,7 @@ public:
     /// Accessor for parameter SelectionColor
     ///
     /// Selection highlight color
-    static const unsigned long & getSelectionColor();
+    static unsigned long getSelectionColor();
     static const unsigned long & defaultSelectionColor();
     static void removeSelectionColor();
     static void setSelectionColor(const unsigned long &v);
@@ -260,7 +260,7 @@ public:
     ///
     /// Size in pixels of the point markers drawn in the 3D view, such as
     /// sketch vertices and the end points of a measurement.
-    static const long & getMarkerSize();
+    static long getMarkerSize();
     static const long & defaultMarkerSize();
     static void removeMarkerSize();
     static void setMarkerSize(const long &v);
@@ -273,7 +273,7 @@ public:
     ///
     /// Default colour of the material of a new link, which is used when the
     /// link overrides the material of its linked object.
-    static const unsigned long & getDefaultLinkColor();
+    static unsigned long getDefaultLinkColor();
     static const unsigned long & defaultDefaultLinkColor();
     static void removeDefaultLinkColor();
     static void setDefaultLinkColor(const unsigned long &v);
@@ -285,7 +285,7 @@ public:
     /// Accessor for parameter DefaultShapeLineColor
     ///
     /// Default line colour of new shapes.
-    static const unsigned long & getDefaultShapeLineColor();
+    static unsigned long getDefaultShapeLineColor();
     static const unsigned long & defaultDefaultShapeLineColor();
     static void removeDefaultShapeLineColor();
     static void setDefaultShapeLineColor(const unsigned long &v);
@@ -297,7 +297,7 @@ public:
     /// Accessor for parameter DefaultShapeVertexColor
     ///
     /// Default vertex colour of new shapes.
-    static const unsigned long & getDefaultShapeVertexColor();
+    static unsigned long getDefaultShapeVertexColor();
     static const unsigned long & defaultDefaultShapeVertexColor();
     static void removeDefaultShapeVertexColor();
     static void setDefaultShapeVertexColor(const unsigned long &v);
@@ -310,7 +310,7 @@ public:
     ///
     /// Default face colour of new shapes. Not used while random colours are
     /// turned on.
-    static const unsigned long & getDefaultShapeColor();
+    static unsigned long getDefaultShapeColor();
     static const unsigned long & defaultDefaultShapeColor();
     static void removeDefaultShapeColor();
     static void setDefaultShapeColor(const unsigned long &v);
@@ -323,7 +323,7 @@ public:
     ///
     /// Default transparency of new shapes in percent. 0 is opaque, 100 is
     /// fully transparent.
-    static const long & getDefaultShapeTransparency();
+    static long getDefaultShapeTransparency();
     static const long & defaultDefaultShapeTransparency();
     static void removeDefaultShapeTransparency();
     static void setDefaultShapeTransparency(const long &v);
@@ -335,7 +335,7 @@ public:
     /// Accessor for parameter DefaultShapeLineWidth
     ///
     /// Default line width of new shapes, in pixels.
-    static const long & getDefaultShapeLineWidth();
+    static long getDefaultShapeLineWidth();
     static const long & defaultDefaultShapeLineWidth();
     static void removeDefaultShapeLineWidth();
     static void setDefaultShapeLineWidth(const long &v);
@@ -347,7 +347,7 @@ public:
     /// Accessor for parameter DefaultShapePointSize
     ///
     /// Default vertex size of new shapes, in pixels.
-    static const long & getDefaultShapePointSize();
+    static long getDefaultShapePointSize();
     static const long & defaultDefaultShapePointSize();
     static void removeDefaultShapePointSize();
     static void setDefaultShapePointSize(const long &v);
@@ -361,7 +361,7 @@ public:
     /// Check the 3D scene for an object that contains itself while the
     /// scene is traversed. A cycle is reported and skipped instead of being
     /// followed without end.
-    static const bool & getCoinCycleCheck();
+    static bool getCoinCycleCheck();
     static const bool & defaultCoinCycleCheck();
     static void removeCoinCycleCheck();
     static void setCoinCycleCheck(const bool &v);
@@ -375,7 +375,7 @@ public:
     /// Keep the property view usable when the selected objects belong to a
     /// document other than the active one. When off, the property view is
     /// disabled for such a selection.
-    static const bool & getEnablePropertyViewForInactiveDocument();
+    static bool getEnablePropertyViewForInactiveDocument();
     static const bool & defaultEnablePropertyViewForInactiveDocument();
     static void removeEnablePropertyViewForInactiveDocument();
     static void setEnablePropertyViewForInactiveDocument(const bool &v);
@@ -387,7 +387,7 @@ public:
     /// Accessor for parameter ShowSelectionBoundingBox
     ///
     /// Show selection bounding box instead of highlight
-    static const bool & getShowSelectionBoundingBox();
+    static bool getShowSelectionBoundingBox();
     static const bool & defaultShowSelectionBoundingBox();
     static void removeShowSelectionBoundingBox();
     static void setShowSelectionBoundingBox(const bool &v);
@@ -399,7 +399,7 @@ public:
     /// Accessor for parameter ShowSelectionBoundingBoxThreshold
     ///
     /// Threshold for showing bounding box instead of selection highlight
-    static const long & getShowSelectionBoundingBoxThreshold();
+    static long getShowSelectionBoundingBoxThreshold();
     static const long & defaultShowSelectionBoundingBoxThreshold();
     static void removeShowSelectionBoundingBoxThreshold();
     static void setShowSelectionBoundingBoxThreshold(const long &v);
@@ -412,7 +412,7 @@ public:
     ///
     /// Bring back the selection highlight of a selected object when it is
     /// shown again after being hidden.
-    static const bool & getUpdateSelectionVisual();
+    static bool getUpdateSelectionVisual();
     static const bool & defaultUpdateSelectionVisual();
     static void removeUpdateSelectionVisual();
     static void setUpdateSelectionVisual(const bool &v);
@@ -426,7 +426,7 @@ public:
     /// Show the children of a group with its own coordinate system, such as
     /// a part or body, through a link view. A link to the group then shows
     /// the children's visuals directly.
-    static const bool & getLinkChildrenDirect();
+    static bool getLinkChildrenDirect();
     static const bool & defaultLinkChildrenDirect();
     static void removeLinkChildrenDirect();
     static void setLinkChildrenDirect(const bool &v);
@@ -438,7 +438,7 @@ public:
     /// Accessor for parameter ShowSelectionOnTop
     ///
     /// Show selection always on top
-    static const bool & getShowSelectionOnTop();
+    static bool getShowSelectionOnTop();
     static const bool & defaultShowSelectionOnTop();
     static void removeShowSelectionOnTop();
     static void setShowSelectionOnTop(const bool &v);
@@ -451,7 +451,7 @@ public:
     /// Accessor for parameter ShowPreSelectedFaceOnTop
     ///
     /// Show pre-selected face always on top
-    static const bool & getShowPreSelectedFaceOnTop();
+    static bool getShowPreSelectedFaceOnTop();
     static const bool & defaultShowPreSelectedFaceOnTop();
     static void removeShowPreSelectedFaceOnTop();
     static void setShowPreSelectedFaceOnTop(const bool &v);
@@ -463,7 +463,7 @@ public:
     /// Accessor for parameter ShowPreSelectedFaceOutline
     ///
     /// Show pre-selected face outline
-    static const bool & getShowPreSelectedFaceOutline();
+    static bool getShowPreSelectedFaceOutline();
     static const bool & defaultShowPreSelectedFaceOutline();
     static void removeShowPreSelectedFaceOutline();
     static void setShowPreSelectedFaceOutline(const bool &v);
@@ -475,7 +475,7 @@ public:
     /// Accessor for parameter ShowSelectedFaceOutline
     ///
     /// Show selected face outline
-    static const bool & getShowSelectedFaceOutline();
+    static bool getShowSelectedFaceOutline();
     static const bool & defaultShowSelectedFaceOutline();
     static void removeShowSelectedFaceOutline();
     static void setShowSelectedFaceOutline(const bool &v);
@@ -487,7 +487,7 @@ public:
     /// Accessor for parameter OutlineThicken
     ///
     /// Muplication factor to increase outline width of the selected face.
-    static const double & getOutlineThicken();
+    static double getOutlineThicken();
     static const double & defaultOutlineThicken();
     static void removeOutlineThicken();
     static void setOutlineThicken(const double &v);
@@ -499,7 +499,7 @@ public:
     /// Accessor for parameter NoSelFaceHighlightWithOutline
     ///
     /// Do not highlight selected face if outline is enabled
-    static const bool & getNoSelFaceHighlightWithOutline();
+    static bool getNoSelFaceHighlightWithOutline();
     static const bool & defaultNoSelFaceHighlightWithOutline();
     static void removeNoSelFaceHighlightWithOutline();
     static void setNoSelFaceHighlightWithOutline(const bool &v);
@@ -511,7 +511,7 @@ public:
     /// Accessor for parameter NoPreSelFaceHighlightWithOutline
     ///
     /// Do not highlight pre-selected face if outline is enabled
-    static const bool & getNoPreSelFaceHighlightWithOutline();
+    static bool getNoPreSelFaceHighlightWithOutline();
     static const bool & defaultNoPreSelFaceHighlightWithOutline();
     static void removeNoPreSelFaceHighlightWithOutline();
     static void setNoPreSelFaceHighlightWithOutline(const bool &v);
@@ -523,7 +523,7 @@ public:
     /// Accessor for parameter AutoTransparentPick
     ///
     /// Make pre-selected object transparent for picking hidden lines
-    static const bool & getAutoTransparentPick();
+    static bool getAutoTransparentPick();
     static const bool & defaultAutoTransparentPick();
     static void removeAutoTransparentPick();
     static void setAutoTransparentPick(const bool &v);
@@ -535,7 +535,7 @@ public:
     /// Accessor for parameter SelectElementOnTop
     ///
     /// Do box/lasso element selection on already selected objects if SelectionOnTop is enabled.
-    static const bool & getSelectElementOnTop();
+    static bool getSelectElementOnTop();
     static const bool & defaultSelectElementOnTop();
     static void removeSelectElementOnTop();
     static void setSelectElementOnTop(const bool &v);
@@ -547,7 +547,7 @@ public:
     /// Accessor for parameter TransparencyOnTop
     ///
     /// Transparency for the selected object when being shown on top.
-    static const double & getTransparencyOnTop();
+    static double getTransparencyOnTop();
     static const double & defaultTransparencyOnTop();
     static void removeTransparencyOnTop();
     static void setTransparencyOnTop(const double &v);
@@ -559,7 +559,7 @@ public:
     /// Accessor for parameter HiddenLineSync
     ///
     /// Specifies how to sync hidden line display style settings to opened document
-    static const long & getHiddenLineSync();
+    static long getHiddenLineSync();
     static const long & defaultHiddenLineSync();
     static void removeHiddenLineSync();
     static void setHiddenLineSync(const long &v);
@@ -571,7 +571,7 @@ public:
     /// Accessor for parameter HiddenLineSelectionOnTop
     ///
     /// Enable hidden line/point selection when SelectionOnTop is active.
-    static const bool & getHiddenLineSelectionOnTop();
+    static bool getHiddenLineSelectionOnTop();
     static const bool & defaultHiddenLineSelectionOnTop();
     static void removeHiddenLineSelectionOnTop();
     static void setHiddenLineSelectionOnTop(const bool &v);
@@ -583,7 +583,7 @@ public:
     /// Accessor for parameter PartialHighlightOnFullSelect
     ///
     /// Enable partial highlight on full selection for object that supports it.
-    static const bool & getPartialHighlightOnFullSelect();
+    static bool getPartialHighlightOnFullSelect();
     static const bool & defaultPartialHighlightOnFullSelect();
     static void removePartialHighlightOnFullSelect();
     static void setPartialHighlightOnFullSelect(const bool &v);
@@ -595,7 +595,7 @@ public:
     /// Accessor for parameter SelectionLineThicken
     ///
     /// Muplication factor to increase the width of the selected line.
-    static const double & getSelectionLineThicken();
+    static double getSelectionLineThicken();
     static const double & defaultSelectionLineThicken();
     static void removeSelectionLineThicken();
     static void setSelectionLineThicken(const double &v);
@@ -607,7 +607,7 @@ public:
     /// Accessor for parameter SelectionLineMaxWidth
     ///
     /// Limit the selected line width when applying line thickening.
-    static const double & getSelectionLineMaxWidth();
+    static double getSelectionLineMaxWidth();
     static const double & defaultSelectionLineMaxWidth();
     static void removeSelectionLineMaxWidth();
     static void setSelectionLineMaxWidth(const double &v);
@@ -620,7 +620,7 @@ public:
     ///
     /// Muplication factor to increase the size of the selected point.
     /// If zero, then use line multiplication factor.
-    static const double & getSelectionPointScale();
+    static double getSelectionPointScale();
     static const double & defaultSelectionPointScale();
     static void removeSelectionPointScale();
     static void setSelectionPointScale(const double &v);
@@ -632,7 +632,7 @@ public:
     /// Accessor for parameter SelectionPointMaxSize
     ///
     /// Limit the selected point size when applying size scale.
-    static const double & getSelectionPointMaxSize();
+    static double getSelectionPointMaxSize();
     static const double & defaultSelectionPointMaxSize();
     static void removeSelectionPointMaxSize();
     static void setSelectionPointMaxSize(const double &v);
@@ -645,7 +645,7 @@ public:
     ///
     /// Area for picking elements in 3D view. Larger value make it easy to pick things,
     /// but can also make small features impossible to select.
-    static const double & getPickRadius();
+    static double getPickRadius();
     static const double & defaultPickRadius();
     static void removePickRadius();
     static void setPickRadius(const double &v);
@@ -659,7 +659,7 @@ public:
     /// How far above the fingertip the touch loupe picks, in CSS pixels.
     /// The pick ring and its centre dot sit this far above the contact
     /// point so the finger never covers what it is aiming at.
-    static const double & getTouchLoupeLift();
+    static double getTouchLoupeLift();
     static const double & defaultTouchLoupeLift();
     static void removeTouchLoupeLift();
     static void setTouchLoupeLift(const double &v);
@@ -673,7 +673,7 @@ public:
     /// Transparency given to a selected face so that what lies behind it
     /// stays visible, used when picking through objects and when the
     /// highlight is drawn on top. 0 is opaque, 1 is invisible.
-    static const double & getSelectionTransparency();
+    static double getSelectionTransparency();
     static const double & defaultSelectionTransparency();
     static void removeSelectionTransparency();
     static void setSelectionTransparency(const double &v);
@@ -686,7 +686,7 @@ public:
     ///
     /// Dash pattern of the hidden part of a selected line that is shown on
     /// top of the scene, as a 16 bit mask. 0 draws it solid.
-    static const long & getSelectionLinePattern();
+    static long getSelectionLinePattern();
     static const long & defaultSelectionLinePattern();
     static void removeSelectionLinePattern();
     static void setSelectionLinePattern(const long &v);
@@ -700,7 +700,7 @@ public:
     /// Number of times each bit of the dash pattern of a selected hidden
     /// line is repeated. Larger values give longer dashes. 1 or less uses
     /// the pattern as it is.
-    static const long & getSelectionLinePatternScale();
+    static long getSelectionLinePatternScale();
     static const long & defaultSelectionLinePatternScale();
     static void removeSelectionLinePatternScale();
     static void setSelectionLinePatternScale(const long &v);
@@ -712,7 +712,7 @@ public:
     /// Accessor for parameter SelectionHiddenLineWidth
     ///
     /// Width of the hidden line.
-    static const double & getSelectionHiddenLineWidth();
+    static double getSelectionHiddenLineWidth();
     static const double & defaultSelectionHiddenLineWidth();
     static void removeSelectionHiddenLineWidth();
     static void setSelectionHiddenLineWidth(const double &v);
@@ -725,7 +725,7 @@ public:
     ///
     /// Line width in pixels of the bounding box drawn around a selected
     /// object when selection is shown by bounding box.
-    static const double & getSelectionBBoxLineWidth();
+    static double getSelectionBBoxLineWidth();
     static const double & defaultSelectionBBoxLineWidth();
     static void removeSelectionBBoxLineWidth();
     static void setSelectionBBoxLineWidth(const double &v);
@@ -737,7 +737,7 @@ public:
     /// Accessor for parameter ShowHighlightEdgeOnly
     ///
     /// Show pre-selection highlight edge only
-    static const bool & getShowHighlightEdgeOnly();
+    static bool getShowHighlightEdgeOnly();
     static const bool & defaultShowHighlightEdgeOnly();
     static void removeShowHighlightEdgeOnly();
     static void setShowHighlightEdgeOnly(const bool &v);
@@ -750,7 +750,7 @@ public:
     ///
     /// Shortest time in seconds between two preselection picks in the 3D
     /// view while the mouse moves. 0 picks on every mouse move.
-    static const double & getPreSelectionDelay();
+    static double getPreSelectionDelay();
     static const double & defaultPreSelectionDelay();
     static void removePreSelectionDelay();
     static void setPreSelectionDelay(const double &v);
@@ -764,7 +764,7 @@ public:
     /// Number of mouse wheel steps, with Shift and Ctrl held, that it takes
     /// to move the pick one object further behind or back toward the
     /// front.
-    static const long & getPickBackFaceDelay();
+    static long getPickBackFaceDelay();
     static const long & defaultPickBackFaceDelay();
     static void removePickBackFaceDelay();
     static void setPickBackFaceDelay(const long &v);
@@ -778,7 +778,7 @@ public:
     /// Stop a single pick in the 3D view at the nearest hit instead of
     /// collecting everything along the pick ray. Off is the older and
     /// slower way.
-    static const bool & getUseNewRayPick();
+    static bool getUseNewRayPick();
     static const bool & defaultUseNewRayPick();
     static void removeUseNewRayPick();
     static void setUseNewRayPick(const bool &v);
@@ -792,7 +792,7 @@ public:
     /// Scale applied to the bounding box of the selection when testing
     /// whether it is already in view, before the view is extended to
     /// include it. Currently has no effect.
-    static const double & getViewSelectionExtendFactor();
+    static double getViewSelectionExtendFactor();
     static const double & defaultViewSelectionExtendFactor();
     static void removeViewSelectionExtendFactor();
     static void setViewSelectionExtendFactor(const double &v);
@@ -804,7 +804,7 @@ public:
     /// Accessor for parameter UseTightBoundingBox
     ///
     /// Show more accurate bounds when using bounding box selection style
-    static const bool & getUseTightBoundingBox();
+    static bool getUseTightBoundingBox();
     static const bool & defaultUseTightBoundingBox();
     static void removeUseTightBoundingBox();
     static void setUseTightBoundingBox(const bool &v);
@@ -817,7 +817,7 @@ public:
     ///
     /// Remember the bounding boxes of objects instead of computing them
     /// again on every request.
-    static const bool & getUseBoundingBoxCache();
+    static bool getUseBoundingBoxCache();
     static const bool & defaultUseBoundingBoxCache();
     static void removeUseBoundingBoxCache();
     static void setUseBoundingBoxCache(const bool &v);
@@ -830,7 +830,7 @@ public:
     ///
     /// Show projected bounding box that is aligned to axes of
     /// global coordinate space
-    static const bool & getRenderProjectedBBox();
+    static bool getRenderProjectedBBox();
     static const bool & defaultRenderProjectedBBox();
     static void removeRenderProjectedBBox();
     static void setRenderProjectedBBox(const bool &v);
@@ -842,7 +842,7 @@ public:
     /// Accessor for parameter SelectionFaceWire
     ///
     /// Show hidden tirangulation wires for selected face
-    static const bool & getSelectionFaceWire();
+    static bool getSelectionFaceWire();
     static const bool & defaultSelectionFaceWire();
     static void removeSelectionFaceWire();
     static void setSelectionFaceWire(const bool &v);
@@ -856,7 +856,7 @@ public:
     /// Camera zoom of a new document, as the diameter of the sphere that
     /// fits on the screen. A quarter of it is the default size of a new
     /// coordinate system.
-    static const double & getNewDocumentCameraScale();
+    static double getNewDocumentCameraScale();
     static const double & defaultNewDocumentCameraScale();
     static void removeNewDocumentCameraScale();
     static void setNewDocumentCameraScale(const double &v);
@@ -870,7 +870,7 @@ public:
     /// Largest number of selected objects that are drawn on top of the
     /// scene. A larger selection is highlighted in place, and the tree view
     /// does not expand to show its items.
-    static const long & getMaxOnTopSelections();
+    static long getMaxOnTopSelections();
     static const long & defaultMaxOnTopSelections();
     static void removeMaxOnTopSelections();
     static void setMaxOnTopSelections(const long &v);
@@ -883,7 +883,7 @@ public:
     ///
     /// Largest number of selected objects taken into account when the view
     /// is fitted or aligned to the selection.
-    static const long & getMaxViewSelections();
+    static long getMaxViewSelections();
     static const long & defaultMaxViewSelections();
     static void removeMaxViewSelections();
     static void setMaxViewSelections(const long &v);
@@ -897,7 +897,7 @@ public:
     /// Number of pending add and remove selection notices after which they
     /// are replaced by one notice that the whole selection changed. 0 sets
     /// no limit.
-    static const long & getMaxSelectionNotification();
+    static long getMaxSelectionNotification();
     static const long & defaultMaxSelectionNotification();
     static void removeMaxSelectionNotification();
     static void setMaxSelectionNotification(const long &v);
@@ -911,7 +911,7 @@ public:
     /// Map child object into parent's coordinate space when showing on top.
     /// Note that once activated, this option will also activate option ShowOnTop.
     /// WARNING! This is an experimental option. Please use with caution.
-    static const bool & getMapChildrenPlacement();
+    static bool getMapChildrenPlacement();
     static const bool & defaultMapChildrenPlacement();
     static void removeMapChildrenPlacement();
     static void setMapChildrenPlacement(const bool &v);
@@ -924,7 +924,7 @@ public:
     /// Accessor for parameter EditingTransparency
     ///
     /// Automatically make all object transparent except the one in edit
-    static const double & getEditingTransparency();
+    static double getEditingTransparency();
     static const double & defaultEditingTransparency();
     static void removeEditingTransparency();
     static void setEditingTransparency(const double &v);
@@ -940,7 +940,7 @@ public:
     /// document as it is and take no input for the edit. When off, every view
     /// of the document joins the edit and can work in it. Takes effect with
     /// the next edit.
-    static const bool & getPerViewEdit();
+    static bool getPerViewEdit();
     static const bool & defaultPerViewEdit();
     static void removePerViewEdit();
     static void setPerViewEdit(const bool &v);
@@ -955,7 +955,7 @@ public:
     /// that it can be undone on its own; Cancel takes back all of the edit's.
     /// When off, an edit's changes are one undo step, made at OK. Always on
     /// with PerViewEdit. Takes effect with the next edit.
-    static const bool & getEditStepEachChange();
+    static bool getEditStepEachChange();
     static const bool & defaultEditStepEachChange();
     static void removeEditStepEachChange();
     static void setEditStepEachChange(const bool &v);
@@ -972,7 +972,7 @@ public:
     /// one selection, and a view selects on its own only while it is in an
     /// edit or has a task panel open. Takes effect for views opened
     /// afterwards.
-    static const bool & getPerViewSelection();
+    static bool getPerViewSelection();
     static const bool & defaultPerViewSelection();
     static void removePerViewSelection();
     static void setPerViewSelection(const bool &v);
@@ -989,7 +989,7 @@ public:
     /// that is open stays where it is, and a view keeps the place chosen
     /// on its own panel's title bar, until "Apply to live views" on the
     /// preference page moves them all.
-    static const bool & getTaskPanelInView();
+    static bool getTaskPanelInView();
     static const bool & defaultTaskPanelInView();
     static void removeTaskPanelInView();
     static void setTaskPanelInView(const bool &v);
@@ -1002,7 +1002,7 @@ public:
     /// Accessor for parameter DraggerScale
     ///
     /// Size of the transform dragger relative to the viewport.
-    static const double & getDraggerScale();
+    static double getDraggerScale();
     static const double & defaultDraggerScale();
     static void removeDraggerScale();
     static void setDraggerScale(const double &v);
@@ -1014,7 +1014,7 @@ public:
     /// Accessor for parameter HiddenLineTransparency
     ///
     /// Overridden transparency value of all objects in the scene.
-    static const double & getHiddenLineTransparency();
+    static double getHiddenLineTransparency();
     static const double & defaultHiddenLineTransparency();
     static void removeHiddenLineTransparency();
     static void setHiddenLineTransparency(const double &v);
@@ -1026,7 +1026,7 @@ public:
     /// Accessor for parameter HiddenLineOverrideTransparency
     ///
     /// Whether to override transparency of all objects in the scene.
-    static const bool & getHiddenLineOverrideTransparency();
+    static bool getHiddenLineOverrideTransparency();
     static const bool & defaultHiddenLineOverrideTransparency();
     static void removeHiddenLineOverrideTransparency();
     static void setHiddenLineOverrideTransparency(const bool &v);
@@ -1039,7 +1039,7 @@ public:
     ///
     /// Colour all faces are drawn in by the hidden line display style when
     /// it overrides the face colour.
-    static const unsigned long & getHiddenLineFaceColor();
+    static unsigned long getHiddenLineFaceColor();
     static const unsigned long & defaultHiddenLineFaceColor();
     static void removeHiddenLineFaceColor();
     static void setHiddenLineFaceColor(const unsigned long &v);
@@ -1051,7 +1051,7 @@ public:
     /// Accessor for parameter HiddenLineOverrideFaceColor
     ///
     /// Enable preselection and highlight by specified color.
-    static const bool & getHiddenLineOverrideFaceColor();
+    static bool getHiddenLineOverrideFaceColor();
     static const bool & defaultHiddenLineOverrideFaceColor();
     static void removeHiddenLineOverrideFaceColor();
     static void setHiddenLineOverrideFaceColor(const bool &v);
@@ -1064,7 +1064,7 @@ public:
     ///
     /// Colour all lines and outlines are drawn in by the hidden line
     /// display style when it overrides the line colour.
-    static const unsigned long & getHiddenLineColor();
+    static unsigned long getHiddenLineColor();
     static const unsigned long & defaultHiddenLineColor();
     static void removeHiddenLineColor();
     static void setHiddenLineColor(const unsigned long &v);
@@ -1076,7 +1076,7 @@ public:
     /// Accessor for parameter HiddenLineOverrideColor
     ///
     /// Enable selection highlighting and use specified color
-    static const bool & getHiddenLineOverrideColor();
+    static bool getHiddenLineOverrideColor();
     static const bool & defaultHiddenLineOverrideColor();
     static void removeHiddenLineOverrideColor();
     static void setHiddenLineOverrideColor(const bool &v);
@@ -1089,7 +1089,7 @@ public:
     ///
     /// Background colour of a 3D view in the hidden line display style,
     /// used when overriding the background is turned on.
-    static const unsigned long & getHiddenLineBackground();
+    static unsigned long getHiddenLineBackground();
     static const unsigned long & defaultHiddenLineBackground();
     static void removeHiddenLineBackground();
     static void setHiddenLineBackground(const unsigned long &v);
@@ -1102,7 +1102,7 @@ public:
     ///
     /// Replace the background of a 3D view with the hidden line background
     /// colour while the hidden line display style is active.
-    static const bool & getHiddenLineOverrideBackground();
+    static bool getHiddenLineOverrideBackground();
     static const bool & defaultHiddenLineOverrideBackground();
     static void removeHiddenLineOverrideBackground();
     static void setHiddenLineOverrideBackground(const bool &v);
@@ -1114,7 +1114,7 @@ public:
     /// Accessor for parameter HiddenLineShaded
     ///
     /// Whether to enable shading in hidden line display style
-    static const bool & getHiddenLineShaded();
+    static bool getHiddenLineShaded();
     static const bool & defaultHiddenLineShaded();
     static void removeHiddenLineShaded();
     static void setHiddenLineShaded(const bool &v);
@@ -1126,7 +1126,7 @@ public:
     /// Accessor for parameter HiddenLineShowOutline
     ///
     /// Show outline in hidden line display style (only works in experiemental renderer),.
-    static const bool & getHiddenLineShowOutline();
+    static bool getHiddenLineShowOutline();
     static const bool & defaultHiddenLineShowOutline();
     static void removeHiddenLineShowOutline();
     static void setHiddenLineShowOutline(const bool &v);
@@ -1138,7 +1138,7 @@ public:
     /// Accessor for parameter HiddenLinePerFaceOutline
     ///
     /// Render per face outline in hidden line display style (Warning! this may cause slow down),.
-    static const bool & getHiddenLinePerFaceOutline();
+    static bool getHiddenLinePerFaceOutline();
     static const bool & defaultHiddenLinePerFaceOutline();
     static void removeHiddenLinePerFaceOutline();
     static void setHiddenLinePerFaceOutline(const bool &v);
@@ -1150,7 +1150,7 @@ public:
     /// Accessor for parameter HiddenLineSceneOutline
     ///
     /// Render outline of the whole scene.
-    static const bool & getHiddenLineSceneOutline();
+    static bool getHiddenLineSceneOutline();
     static const bool & defaultHiddenLineSceneOutline();
     static void removeHiddenLineSceneOutline();
     static void setHiddenLineSceneOutline(const bool &v);
@@ -1163,7 +1163,7 @@ public:
     ///
     /// Width in pixels of the outlines drawn by the hidden line display
     /// style. 0 uses the default width.
-    static const double & getHiddenLineOutlineWidth();
+    static double getHiddenLineOutlineWidth();
     static const double & defaultHiddenLineOutlineWidth();
     static void removeHiddenLineOutlineWidth();
     static void setHiddenLineOutlineWidth(const double &v);
@@ -1176,7 +1176,7 @@ public:
     ///
     /// Width in pixels of the lines of all objects in the hidden line
     /// display style. A value below 1 keeps each object's own line width.
-    static const double & getHiddenLineWidth();
+    static double getHiddenLineWidth();
     static const double & defaultHiddenLineWidth();
     static void removeHiddenLineWidth();
     static void setHiddenLineWidth(const double &v);
@@ -1189,7 +1189,7 @@ public:
     ///
     /// Size in pixels of the vertices of all objects in the hidden line
     /// display style. A value below 1 keeps each object's own point size.
-    static const double & getHiddenLinePointSize();
+    static double getHiddenLinePointSize();
     static const double & defaultHiddenLinePointSize();
     static void removeHiddenLinePointSize();
     static void setHiddenLinePointSize(const double &v);
@@ -1201,7 +1201,7 @@ public:
     /// Accessor for parameter HiddenLineHideSeam
     ///
     /// Hide seam edges in hidden line display style.
-    static const bool & getHiddenLineHideSeam();
+    static bool getHiddenLineHideSeam();
     static const bool & defaultHiddenLineHideSeam();
     static void removeHiddenLineHideSeam();
     static void setHiddenLineHideSeam(const bool &v);
@@ -1213,7 +1213,7 @@ public:
     /// Accessor for parameter HiddenLineHideVertex
     ///
     /// Hide vertex in hidden line display style.
-    static const bool & getHiddenLineHideVertex();
+    static bool getHiddenLineHideVertex();
     static const bool & defaultHiddenLineHideVertex();
     static void removeHiddenLineHideVertex();
     static void setHiddenLineHideVertex(const bool &v);
@@ -1225,7 +1225,7 @@ public:
     /// Accessor for parameter HiddenLineHideFace
     ///
     /// Hide face in hidden line display style.
-    static const bool & getHiddenLineHideFace();
+    static bool getHiddenLineHideFace();
     static const bool & defaultHiddenLineHideFace();
     static void removeHiddenLineHideFace();
     static void setHiddenLineHideFace(const bool &v);
@@ -1239,7 +1239,7 @@ public:
     /// Milliseconds a message stays in the status bar when the command
     /// showing it gives no time of its own. 0 keeps it until the next
     /// message.
-    static const long & getStatusMessageTimeout();
+    static long getStatusMessageTimeout();
     static const long & defaultStatusMessageTimeout();
     static void removeStatusMessageTimeout();
     static void setStatusMessageTimeout(const long &v);
@@ -1251,7 +1251,7 @@ public:
     /// Accessor for parameter ShadowSync
     ///
     /// Specifies how to sync shadow display style settings to opened document
-    static const long & getShadowSync();
+    static long getShadowSync();
     static const long & defaultShadowSync();
     static void removeShadowSync();
     static void setShadowSync(const long &v);
@@ -1263,7 +1263,7 @@ public:
     /// Accessor for parameter ShadowFlatLines
     ///
     /// Draw object with 'Flat lines' style when shadow is enabled.
-    static const bool & getShadowFlatLines();
+    static bool getShadowFlatLines();
     static const bool & defaultShadowFlatLines();
     static void removeShadowFlatLines();
     static void setShadowFlatLines(const bool &v);
@@ -1275,7 +1275,7 @@ public:
     /// Accessor for parameter ShadowDisplayMode
     ///
     /// Override view object display mode when shadow is enabled.
-    static const long & getShadowDisplayMode();
+    static long getShadowDisplayMode();
     static const long & defaultShadowDisplayMode();
     static void removeShadowDisplayMode();
     static void setShadowDisplayMode(const long &v);
@@ -1287,7 +1287,7 @@ public:
     /// Accessor for parameter ShadowLightDirectionX
     ///
     /// X component of the direction of the light that casts the shadow.
-    static const double & getShadowLightDirectionX();
+    static double getShadowLightDirectionX();
     static const double & defaultShadowLightDirectionX();
     static void removeShadowLightDirectionX();
     static void setShadowLightDirectionX(const double &v);
@@ -1299,7 +1299,7 @@ public:
     /// Accessor for parameter ShadowLightDirectionY
     ///
     /// Y component of the direction of the light that casts the shadow.
-    static const double & getShadowLightDirectionY();
+    static double getShadowLightDirectionY();
     static const double & defaultShadowLightDirectionY();
     static void removeShadowLightDirectionY();
     static void setShadowLightDirectionY(const double &v);
@@ -1311,7 +1311,7 @@ public:
     /// Accessor for parameter ShadowLightDirectionZ
     ///
     /// Z component of the direction of the light that casts the shadow.
-    static const double & getShadowLightDirectionZ();
+    static double getShadowLightDirectionZ();
     static const double & defaultShadowLightDirectionZ();
     static void removeShadowLightDirectionZ();
     static void setShadowLightDirectionZ(const double &v);
@@ -1325,7 +1325,7 @@ public:
     /// Whether to show auto generated ground face. You can specify you own ground
     /// object by changing its view property 'ShadowStyle' to 'Shadowed', meaning
     /// that it will only receive but not cast shadow.
-    static const bool & getShadowShowGround();
+    static bool getShadowShowGround();
     static const bool & defaultShadowShowGround();
     static void removeShadowShowGround();
     static void setShadowShowGround(const bool &v);
@@ -1337,7 +1337,7 @@ public:
     /// Accessor for parameter ShadowGroundBackFaceCull
     ///
     /// Whether to show the ground when viewing from under the ground face
-    static const bool & getShadowGroundBackFaceCull();
+    static bool getShadowGroundBackFaceCull();
     static const bool & defaultShadowGroundBackFaceCull();
     static void removeShadowGroundBackFaceCull();
     static void setShadowGroundBackFaceCull(const bool &v);
@@ -1350,7 +1350,7 @@ public:
     ///
     /// The auto generated ground face is determined by the scene bounding box
     /// multiplied by this scale
-    static const double & getShadowGroundScale();
+    static double getShadowGroundScale();
     static const double & defaultShadowGroundScale();
     static void removeShadowGroundScale();
     static void setShadowGroundScale(const double &v);
@@ -1362,7 +1362,7 @@ public:
     /// Accessor for parameter ShadowGroundColor
     ///
     /// Colour of the ground that receives the shadow.
-    static const unsigned long & getShadowGroundColor();
+    static unsigned long getShadowGroundColor();
     static const unsigned long & defaultShadowGroundColor();
     static void removeShadowGroundColor();
     static void setShadowGroundColor(const unsigned long &v);
@@ -1375,7 +1375,7 @@ public:
     ///
     /// Image file used as a bump map that gives the shadow ground a surface
     /// relief. Empty for a flat ground.
-    static const std::string & getShadowGroundBumpMap();
+    static std::string getShadowGroundBumpMap();
     static const std::string & defaultShadowGroundBumpMap();
     static void removeShadowGroundBumpMap();
     static void setShadowGroundBumpMap(const std::string &v);
@@ -1388,7 +1388,7 @@ public:
     ///
     /// Image file drawn as a texture on the ground that receives the
     /// shadow. Empty for a ground of plain colour.
-    static const std::string & getShadowGroundTexture();
+    static std::string getShadowGroundTexture();
     static const std::string & defaultShadowGroundTexture();
     static void removeShadowGroundTexture();
     static void setShadowGroundTexture(const std::string &v);
@@ -1401,7 +1401,7 @@ public:
     ///
     /// Specifies the physcal length of the ground texture image size.
     /// Texture mappings beyond this size will be wrapped around
-    static const double & getShadowGroundTextureSize();
+    static double getShadowGroundTextureSize();
     static const double & defaultShadowGroundTextureSize();
     static void removeShadowGroundTextureSize();
     static void setShadowGroundTextureSize(const double &v);
@@ -1420,7 +1420,7 @@ public:
     /// 
     /// A drawn ground ignores it -- there the shadow is the ground shaded,
     /// and how dark it goes is a matter of the light.
-    static const double & getShadowTransparency();
+    static double getShadowTransparency();
     static const double & defaultShadowTransparency();
     static void removeShadowTransparency();
     static void setShadowTransparency(const double &v);
@@ -1435,7 +1435,7 @@ public:
     /// draws the shadow only, with no ground plane; lower values draw a
     /// shaded ground of that transparency. A ground reflection always draws
     /// the ground.
-    static const double & getShadowGroundTransparency();
+    static double getShadowGroundTransparency();
     static const double & defaultShadowGroundTransparency();
     static void removeShadowGroundTransparency();
     static void setShadowGroundTransparency(const double &v);
@@ -1448,7 +1448,7 @@ public:
     ///
     /// Render ground with shading. If disabled, the ground and the shadow casted
     /// on ground will not change shading when viewing in different angle.
-    static const bool & getShadowGroundShading();
+    static bool getShadowGroundShading();
     static const bool & defaultShadowGroundShading();
     static void removeShadowGroundShading();
     static void setShadowGroundShading(const bool &v);
@@ -1462,7 +1462,7 @@ public:
     /// Redraw the 3D view once more after a change while shadows are shown,
     /// so that the shadow catches up with the scene. Currently has no
     /// effect.
-    static const bool & getShadowExtraRedraw();
+    static bool getShadowExtraRedraw();
     static const bool & defaultShadowExtraRedraw();
     static void removeShadowExtraRedraw();
     static void setShadowExtraRedraw(const bool &v);
@@ -1476,7 +1476,7 @@ public:
     /// Specifies the blur raidus of the shadow edge. Higher number will result in
     /// slower rendering speed on scene change. Use a lower 'Precision' value to
     /// counter the effect.
-    static const long & getShadowSmoothBorder();
+    static long getShadowSmoothBorder();
     static const long & defaultShadowSmoothBorder();
     static void removeShadowSmoothBorder();
     static void setShadowSmoothBorder(const long &v);
@@ -1489,7 +1489,7 @@ public:
     ///
     /// Specifies the spread size for a soft shadow. The resulting spread size is
     /// dependent on the model scale
-    static const long & getShadowSpreadSize();
+    static long getShadowSpreadSize();
     static const long & defaultShadowSpreadSize();
     static void removeShadowSpreadSize();
     static void setShadowSpreadSize(const long &v);
@@ -1504,7 +1504,7 @@ public:
     /// corresponds to a sampling square of 2x2. And 1 corresponds to 3x3, etc.
     /// The bigger the size the slower the rendering speed. You can use a lower
     /// 'Precision' value to counter the effect.
-    static const long & getShadowSpreadSampleSize();
+    static long getShadowSpreadSampleSize();
     static const long & defaultShadowSpreadSampleSize();
     static void removeShadowSpreadSampleSize();
     static void setShadowSpreadSampleSize(const long &v);
@@ -1518,7 +1518,7 @@ public:
     /// Specifies shadow precision. This parameter affects the internal texture
     /// size used to hold the casted shadows. You might want a bigger texture if
     /// you want a hard shadow but a smaller one for soft shadow.
-    static const double & getShadowPrecision();
+    static double getShadowPrecision();
     static const double & defaultShadowPrecision();
     static void removeShadowPrecision();
     static void setShadowPrecision(const double &v);
@@ -1532,7 +1532,7 @@ public:
     /// Epsilon is used to offset the shadow map depth from the model depth.
     /// Should be set to as low a number as possible without causing flickering
     /// in the shadows or on non-shadowed objects.
-    static const double & getShadowEpsilon();
+    static double getShadowEpsilon();
     static const double & defaultShadowEpsilon();
     static void removeShadowEpsilon();
     static void setShadowEpsilon(const double &v);
@@ -1548,7 +1548,7 @@ public:
     /// The variance shadow map needs a small non-zero epsilon or its
     /// Chebyshev bound is numerically unstable and speckles the
     /// self-shadowed side of curved surfaces. Zero disables the floor.
-    static const double & getShadowEpsilonMinimum();
+    static double getShadowEpsilonMinimum();
     static const double & defaultShadowEpsilonMinimum();
     static void removeShadowEpsilonMinimum();
     static void setShadowEpsilonMinimum(const double &v);
@@ -1560,7 +1560,7 @@ public:
     /// Accessor for parameter ShadowThreshold
     ///
     /// Can be used to avoid light bleeding in merged shadows cast from different objects.
-    static const double & getShadowThreshold();
+    static double getShadowThreshold();
     static const double & defaultShadowThreshold();
     static void removeShadowThreshold();
     static void setShadowThreshold(const double &v);
@@ -1574,7 +1574,7 @@ public:
     /// Scene bounding box is used to determine the scale of the shadow texture.
     /// You can increase the bounding box scale to avoid execessive clipping of
     /// shadows when viewing up close in certain angle.
-    static const double & getShadowBoundBoxScale();
+    static double getShadowBoundBoxScale();
     static const double & defaultShadowBoundBoxScale();
     static void removeShadowBoundBoxScale();
     static void setShadowBoundBoxScale(const double &v);
@@ -1588,7 +1588,7 @@ public:
     /// Specifics the clipping distance for when rendering shadows.
     /// You can increase the bounding box scale to avoid execessive
     /// clipping of shadows when viewing up close in certain angle.
-    static const double & getShadowMaxDistance();
+    static double getShadowMaxDistance();
     static const double & defaultShadowMaxDistance();
     static void removeShadowMaxDistance();
     static void setShadowMaxDistance(const double &v);
@@ -1600,7 +1600,7 @@ public:
     /// Accessor for parameter ShadowTransparentShadow
     ///
     /// Whether to cast shadow from transparent objects.
-    static const bool & getShadowTransparentShadow();
+    static bool getShadowTransparentShadow();
     static const bool & defaultShadowTransparentShadow();
     static void removeShadowTransparentShadow();
     static void setShadowTransparentShadow(const bool &v);
@@ -1613,7 +1613,7 @@ public:
     ///
     /// Auto update shadow ground on scene changes. You can manually
     /// update the ground by using the 'Fit view' command
-    static const bool & getShadowUpdateGround();
+    static bool getShadowUpdateGround();
     static const bool & defaultShadowUpdateGround();
     static void removeShadowUpdateGround();
     static void setShadowUpdateGround(const bool &v);
@@ -1626,7 +1626,7 @@ public:
     ///
     /// Milliseconds the property view waits before it refreshes after the
     /// selection or a property changes.
-    static const unsigned long & getPropertyViewTimer();
+    static unsigned long getPropertyViewTimer();
     static const unsigned long & defaultPropertyViewTimer();
     static void removePropertyViewTimer();
     static void setPropertyViewTimer(const unsigned long &v);
@@ -1639,7 +1639,7 @@ public:
     ///
     /// Enable selection of upper hierarchy by repeatedly click some already
     /// selected sub-element.
-    static const bool & getHierarchyAscend();
+    static bool getHierarchyAscend();
     static const bool & defaultHierarchyAscend();
     static void removeHierarchyAscend();
     static void setHierarchyAscend(const bool &v);
@@ -1651,7 +1651,7 @@ public:
     /// Accessor for parameter CommandHistorySize
     ///
     /// Maximum number of commands saved in history
-    static const long & getCommandHistorySize();
+    static long getCommandHistorySize();
     static const long & defaultCommandHistorySize();
     static void removeCommandHistorySize();
     static void setCommandHistorySize(const long &v);
@@ -1663,7 +1663,7 @@ public:
     /// Accessor for parameter PieMenuIconSize
     ///
     /// Pie menu icon size
-    static const long & getPieMenuIconSize();
+    static long getPieMenuIconSize();
     static const long & defaultPieMenuIconSize();
     static void removePieMenuIconSize();
     static void setPieMenuIconSize(const long &v);
@@ -1675,7 +1675,7 @@ public:
     /// Accessor for parameter PieMenuRadius
     ///
     /// Pie menu radius
-    static const long & getPieMenuRadius();
+    static long getPieMenuRadius();
     static const long & defaultPieMenuRadius();
     static void removePieMenuRadius();
     static void setPieMenuRadius(const long &v);
@@ -1687,7 +1687,7 @@ public:
     /// Accessor for parameter PieMenuTriggerRadius
     ///
     /// Pie menu hover trigger radius
-    static const long & getPieMenuTriggerRadius();
+    static long getPieMenuTriggerRadius();
     static const long & defaultPieMenuTriggerRadius();
     static void removePieMenuTriggerRadius();
     static void setPieMenuTriggerRadius(const long &v);
@@ -1699,7 +1699,7 @@ public:
     /// Accessor for parameter PieMenuFontSize
     ///
     /// Pie menu font size
-    static const long & getPieMenuFontSize();
+    static long getPieMenuFontSize();
     static const long & defaultPieMenuFontSize();
     static void removePieMenuFontSize();
     static void setPieMenuFontSize(const long &v);
@@ -1711,7 +1711,7 @@ public:
     /// Accessor for parameter PieMenuTriggerDelay
     ///
     /// Pie menu sub-menu hover trigger delay, 0 to disable
-    static const long & getPieMenuTriggerDelay();
+    static long getPieMenuTriggerDelay();
     static const long & defaultPieMenuTriggerDelay();
     static void removePieMenuTriggerDelay();
     static void setPieMenuTriggerDelay(const long &v);
@@ -1723,7 +1723,7 @@ public:
     /// Accessor for parameter PieMenuTriggerAction
     ///
     /// Pie menu action trigger on hover
-    static const bool & getPieMenuTriggerAction();
+    static bool getPieMenuTriggerAction();
     static const bool & defaultPieMenuTriggerAction();
     static void removePieMenuTriggerAction();
     static void setPieMenuTriggerAction(const bool &v);
@@ -1735,7 +1735,7 @@ public:
     /// Accessor for parameter PieMenuAnimationDuration
     ///
     /// Pie menu animation duration, 0 to disable
-    static const long & getPieMenuAnimationDuration();
+    static long getPieMenuAnimationDuration();
     static const long & defaultPieMenuAnimationDuration();
     static void removePieMenuAnimationDuration();
     static void setPieMenuAnimationDuration(const long &v);
@@ -1747,7 +1747,7 @@ public:
     /// Accessor for parameter PieMenuAnimationCurve
     ///
     /// Pie menu animation curve type
-    static const long & getPieMenuAnimationCurve();
+    static long getPieMenuAnimationCurve();
     static const long & defaultPieMenuAnimationCurve();
     static void removePieMenuAnimationCurve();
     static void setPieMenuAnimationCurve(const long &v);
@@ -1759,7 +1759,7 @@ public:
     /// Accessor for parameter PieMenuCenterRadius
     ///
     /// Pie menu center circle radius, 0 to disable
-    static const long & getPieMenuCenterRadius();
+    static long getPieMenuCenterRadius();
     static const long & defaultPieMenuCenterRadius();
     static void removePieMenuCenterRadius();
     static void setPieMenuCenterRadius(const long &v);
@@ -1771,7 +1771,7 @@ public:
     /// Accessor for parameter PieMenuPopup
     ///
     /// Show pie menu as a popup widget, disable it to work around some graphics driver problem
-    static const bool & getPieMenuPopup();
+    static bool getPieMenuPopup();
     static const bool & defaultPieMenuPopup();
     static void removePieMenuPopup();
     static void setPieMenuPopup(const bool &v);
@@ -1783,7 +1783,7 @@ public:
     /// Accessor for parameter StickyTaskControl
     ///
     /// Makes the task dialog buttons stay at top or bottom of task view.
-    static const bool & getStickyTaskControl();
+    static bool getStickyTaskControl();
     static const bool & defaultStickyTaskControl();
     static void removeStickyTaskControl();
     static void setStickyTaskControl(const bool &v);
@@ -1795,7 +1795,7 @@ public:
     /// Accessor for parameter ColorOnTop
     ///
     /// Show object on top when editing its color.
-    static const bool & getColorOnTop();
+    static bool getColorOnTop();
     static const bool & defaultColorOnTop();
     static void removeColorOnTop();
     static void setColorOnTop(const bool &v);
@@ -1807,7 +1807,7 @@ public:
     /// Accessor for parameter AutoSortWBList
     ///
     /// Sort workbench entries by their names in the combo box.
-    static const bool & getAutoSortWBList();
+    static bool getAutoSortWBList();
     static const bool & defaultAutoSortWBList();
     static void removeAutoSortWBList();
     static void setAutoSortWBList(const bool &v);
@@ -1819,7 +1819,7 @@ public:
     /// Accessor for parameter MaxCameraAnimatePeriod
     ///
     /// Maximum camera move animation duration in milliseconds.
-    static const long & getMaxCameraAnimatePeriod();
+    static long getMaxCameraAnimatePeriod();
     static const long & defaultMaxCameraAnimatePeriod();
     static void removeMaxCameraAnimatePeriod();
     static void setMaxCameraAnimatePeriod(const long &v);
@@ -1831,7 +1831,7 @@ public:
     /// Accessor for parameter TaskNoWheelFocus
     ///
     /// Do not accept wheel focus on input fields in task panels.
-    static const bool & getTaskNoWheelFocus();
+    static bool getTaskNoWheelFocus();
     static const bool & defaultTaskNoWheelFocus();
     static void removeTaskNoWheelFocus();
     static void setTaskNoWheelFocus(const bool &v);
@@ -1843,7 +1843,7 @@ public:
     /// Accessor for parameter GestureLongPressRotationCenter
     ///
     /// Set rotation center on press in gesture navigation mode.
-    static const bool & getGestureLongPressRotationCenter();
+    static bool getGestureLongPressRotationCenter();
     static const bool & defaultGestureLongPressRotationCenter();
     static void removeGestureLongPressRotationCenter();
     static void setGestureLongPressRotationCenter(const bool &v);
@@ -1855,7 +1855,7 @@ public:
     /// Accessor for parameter CheckWidgetPlacementOnRestore
     ///
     /// Check widget position and size on restore to make sure it is within the current screen.
-    static const bool & getCheckWidgetPlacementOnRestore();
+    static bool getCheckWidgetPlacementOnRestore();
     static const bool & defaultCheckWidgetPlacementOnRestore();
     static void removeCheckWidgetPlacementOnRestore();
     static void setCheckWidgetPlacementOnRestore(const bool &v);
@@ -1867,7 +1867,7 @@ public:
     /// Accessor for parameter TextCursorWidth
     ///
     /// Text cursor width in pixel.
-    static const long & getTextCursorWidth();
+    static long getTextCursorWidth();
     static const long & defaultTextCursorWidth();
     static void removeTextCursorWidth();
     static void setTextCursorWidth(const long &v);
@@ -1880,7 +1880,7 @@ public:
     /// Accessor for parameter PreselectionToolTipCorner
     ///
     /// Preselection tool tip docking corner.
-    static const long & getPreselectionToolTipCorner();
+    static long getPreselectionToolTipCorner();
     static const long & defaultPreselectionToolTipCorner();
     static void removePreselectionToolTipCorner();
     static void setPreselectionToolTipCorner(const long &v);
@@ -1892,7 +1892,7 @@ public:
     /// Accessor for parameter PreselectionToolTipOffsetX
     ///
     /// Preselection tool tip x offset relative to its docking corner.
-    static const long & getPreselectionToolTipOffsetX();
+    static long getPreselectionToolTipOffsetX();
     static const long & defaultPreselectionToolTipOffsetX();
     static void removePreselectionToolTipOffsetX();
     static void setPreselectionToolTipOffsetX(const long &v);
@@ -1904,7 +1904,7 @@ public:
     /// Accessor for parameter PreselectionToolTipOffsetY
     ///
     /// Preselection tool tip y offset relative to its docking corner.
-    static const long & getPreselectionToolTipOffsetY();
+    static long getPreselectionToolTipOffsetY();
     static const long & defaultPreselectionToolTipOffsetY();
     static void removePreselectionToolTipOffsetY();
     static void setPreselectionToolTipOffsetY(const long &v);
@@ -1916,7 +1916,7 @@ public:
     /// Accessor for parameter PreselectionToolTipFontSize
     ///
     /// Preselection tool tip font size. Set to 0 to use system default.
-    static const long & getPreselectionToolTipFontSize();
+    static long getPreselectionToolTipFontSize();
     static const long & defaultPreselectionToolTipFontSize();
     static void removePreselectionToolTipFontSize();
     static void setPreselectionToolTipFontSize(const long &v);
@@ -1928,7 +1928,7 @@ public:
     /// Accessor for parameter SectionFill
     ///
     /// Fill cross section plane.
-    static const bool & getSectionFill();
+    static bool getSectionFill();
     static const bool & defaultSectionFill();
     static void removeSectionFill();
     static void setSectionFill(const bool &v);
@@ -1940,7 +1940,7 @@ public:
     /// Accessor for parameter SectionFillInvert
     ///
     /// Invert cross section plane fill color.
-    static const bool & getSectionFillInvert();
+    static bool getSectionFillInvert();
     static const bool & defaultSectionFillInvert();
     static void removeSectionFillInvert();
     static void setSectionFillInvert(const bool &v);
@@ -1952,7 +1952,7 @@ public:
     /// Accessor for parameter SectionConcave
     ///
     /// Cross section in concave.
-    static const bool & getSectionConcave();
+    static bool getSectionConcave();
     static const bool & defaultSectionConcave();
     static void removeSectionConcave();
     static void setSectionConcave(const bool &v);
@@ -1964,7 +1964,7 @@ public:
     /// Accessor for parameter NoSectionOnTop
     ///
     /// Ignore section clip planes when rendering on top.
-    static const bool & getNoSectionOnTop();
+    static bool getNoSectionOnTop();
     static const bool & defaultNoSectionOnTop();
     static void removeNoSectionOnTop();
     static void setNoSectionOnTop(const bool &v);
@@ -1976,7 +1976,7 @@ public:
     /// Accessor for parameter SectionHatchTextureScale
     ///
     /// Section filling texture image scale.
-    static const double & getSectionHatchTextureScale();
+    static double getSectionHatchTextureScale();
     static const double & defaultSectionHatchTextureScale();
     static void removeSectionHatchTextureScale();
     static void setSectionHatchTextureScale(const double &v);
@@ -1988,7 +1988,7 @@ public:
     /// Accessor for parameter SectionHatchTexture
     ///
     /// Section filling texture image path.
-    static const std::string & getSectionHatchTexture();
+    static std::string getSectionHatchTexture();
     static const std::string & defaultSectionHatchTexture();
     static void removeSectionHatchTexture();
     static void setSectionHatchTexture(const std::string &v);
@@ -2001,7 +2001,7 @@ public:
     /// Accessor for parameter SectionHatchTextureEnable
     ///
     /// Enable section fill texture.
-    static const bool & getSectionHatchTextureEnable();
+    static bool getSectionHatchTextureEnable();
     static const bool & defaultSectionHatchTextureEnable();
     static void removeSectionHatchTextureEnable();
     static void setSectionHatchTextureEnable(const bool &v);
@@ -2014,7 +2014,7 @@ public:
     ///
     /// Render cross section filling of objects with similar materials together.
     /// Intersecting objects will act as boolean cut operation
-    static const bool & getSectionFillGroup();
+    static bool getSectionFillGroup();
     static const bool & defaultSectionFillGroup();
     static void removeSectionFillGroup();
     static void setSectionFillGroup(const bool &v);
@@ -2026,7 +2026,7 @@ public:
     /// Accessor for parameter ShowClipPlane
     ///
     /// Show clip plane
-    static const bool & getShowClipPlane();
+    static bool getShowClipPlane();
     static const bool & defaultShowClipPlane();
     static void removeShowClipPlane();
     static void setShowClipPlane(const bool &v);
@@ -2038,7 +2038,7 @@ public:
     /// Accessor for parameter ClipPlaneSize
     ///
     /// Clip plane visual size
-    static const double & getClipPlaneSize();
+    static double getClipPlaneSize();
     static const double & defaultClipPlaneSize();
     static void removeClipPlaneSize();
     static void setClipPlaneSize(const double &v);
@@ -2050,7 +2050,7 @@ public:
     /// Accessor for parameter ClipPlaneColor
     ///
     /// Clip plane color
-    static const std::string & getClipPlaneColor();
+    static std::string getClipPlaneColor();
     static const std::string & defaultClipPlaneColor();
     static void removeClipPlaneColor();
     static void setClipPlaneColor(const std::string &v);
@@ -2062,7 +2062,7 @@ public:
     /// Accessor for parameter ClipPlaneLineWidth
     ///
     /// Clip plane line width
-    static const double & getClipPlaneLineWidth();
+    static double getClipPlaneLineWidth();
     static const double & defaultClipPlaneLineWidth();
     static void removeClipPlaneLineWidth();
     static void setClipPlaneLineWidth(const double &v);
@@ -2075,7 +2075,7 @@ public:
     ///
     /// Show an object on top of the scene while it is moved with the
     /// transform dragger. Currently has no effect.
-    static const bool & getTransformOnTop();
+    static bool getTransformOnTop();
     static const bool & defaultTransformOnTop();
     static void removeTransformOnTop();
     static void setTransformOnTop(const bool &v);
@@ -2088,7 +2088,7 @@ public:
     ///
     /// Color difference threshold for auto making distinct
     /// selection highlight color
-    static const double & getSelectionColorDifference();
+    static double getSelectionColorDifference();
     static const double & defaultSelectionColorDifference();
     static void removeSelectionColorDifference();
     static void setSelectionColorDifference(const double &v);
@@ -2102,7 +2102,7 @@ public:
     /// Merge draw caches of multiple objects to reduce number of draw
     /// calls and improve render performance. Set zero to disable. Only
     /// effective when using experimental render cache.
-    static const long & getRenderCacheMergeCount();
+    static long getRenderCacheMergeCount();
     static const long & defaultRenderCacheMergeCount();
     static void removeRenderCacheMergeCount();
     static void setRenderCacheMergeCount(const long &v);
@@ -2114,7 +2114,7 @@ public:
     /// Accessor for parameter RenderCacheMergeCountMin
     ///
     /// Internal use to limit the render cache merge count
-    static const long & getRenderCacheMergeCountMin();
+    static long getRenderCacheMergeCountMin();
     static const long & defaultRenderCacheMergeCountMin();
     static void removeRenderCacheMergeCountMin();
     static void setRenderCacheMergeCountMin(const long &v);
@@ -2126,7 +2126,7 @@ public:
     /// Accessor for parameter RenderCacheMergeCountMax
     ///
     /// Maximum draw crash merges on any hierarchy. Zero means no limit.
-    static const long & getRenderCacheMergeCountMax();
+    static long getRenderCacheMergeCountMax();
     static const long & defaultRenderCacheMergeCountMax();
     static void removeRenderCacheMergeCountMax();
     static void setRenderCacheMergeCountMax(const long &v);
@@ -2138,7 +2138,7 @@ public:
     /// Accessor for parameter RenderCacheMergeDepthMax
     ///
     /// Maximum hierarchy depth that the cache merge can happen. Less than 0 means no limit.
-    static const long & getRenderCacheMergeDepthMax();
+    static long getRenderCacheMergeDepthMax();
     static const long & defaultRenderCacheMergeDepthMax();
     static void removeRenderCacheMergeDepthMax();
     static void setRenderCacheMergeDepthMax(const long &v);
@@ -2150,7 +2150,7 @@ public:
     /// Accessor for parameter RenderCacheMergeDepthMin
     ///
     /// Minimum hierarchy depth that the cache merge can happen.
-    static const long & getRenderCacheMergeDepthMin();
+    static long getRenderCacheMergeDepthMin();
     static const long & defaultRenderCacheMergeDepthMin();
     static void removeRenderCacheMergeDepthMin();
     static void setRenderCacheMergeDepthMin(const long &v);
@@ -2164,7 +2164,7 @@ public:
     /// Largest render cache, in entries, an object keeps after its parent has
     /// merged it. Keeping the small ones avoids rebuilding them every frame.
     /// 0 keeps none.
-    static const long & getRenderCacheKeepMax();
+    static long getRenderCacheKeepMax();
     static const long & defaultRenderCacheKeepMax();
     static void removeRenderCacheKeepMax();
     static void setRenderCacheKeepMax(const long &v);
@@ -2179,7 +2179,7 @@ public:
     /// merging all its children again. Faster on large assemblies, at the
     /// cost of some memory. 0 off, 1 on, 2 does both and logs any difference
     /// (slow, for checking).
-    static const long & getRenderCacheIncremental();
+    static long getRenderCacheIncremental();
     static const long & defaultRenderCacheIncremental();
     static void removeRenderCacheIncremental();
     static void setRenderCacheIncremental(const long &v);
@@ -2193,7 +2193,7 @@ public:
     /// Reuse the mesh a render cache was converted to for the render backend
     /// instead of converting it at every update. 0 off, 1 on, 2 does both and
     /// logs any difference (slow, for checking).
-    static const long & getRenderCacheMeshReuse();
+    static long getRenderCacheMeshReuse();
     static const long & defaultRenderCacheMeshReuse();
     static void removeRenderCacheMeshReuse();
     static void setRenderCacheMeshReuse(const long &v);
@@ -2208,7 +2208,7 @@ public:
     /// progressive import is filling the document, and the window after
     /// any mouse input during which redraws are never held back. Set zero
     /// to redraw on every change.
-    static const long & getLiveImportRedrawInterval();
+    static long getLiveImportRedrawInterval();
     static const long & defaultLiveImportRedrawInterval();
     static void removeLiveImportRedrawInterval();
     static void setLiveImportRedrawInterval(const long &v);
@@ -2223,7 +2223,7 @@ public:
     /// import fills the document. The wait between frames is never shorter
     /// than LiveImportRedrawInterval nor longer than ten times it. 0 uses the
     /// plain interval.
-    static const long & getLiveImportRedrawBudget();
+    static long getLiveImportRedrawBudget();
     static const long & defaultLiveImportRedrawBudget();
     static void removeLiveImportRedrawBudget();
     static void setLiveImportRedrawBudget(const long &v);
@@ -2237,7 +2237,7 @@ public:
     /// Minimum milliseconds between two chances for the window to process
     /// input and repaint while a live import fills the document. 0 offers one
     /// at every opportunity.
-    static const long & getLiveImportPumpInterval();
+    static long getLiveImportPumpInterval();
     static const long & defaultLiveImportPumpInterval();
     static void removeLiveImportPumpInterval();
     static void setLiveImportPumpInterval(const long &v);
@@ -2251,7 +2251,7 @@ public:
     /// Slope scaled depth offset that pulls selection and preselection
     /// highlights toward the viewer, so that the faces under them do not
     /// hide them. Preselection gets twice the offset.
-    static const double & getRenderHighlightPolygonOffsetFactor();
+    static double getRenderHighlightPolygonOffsetFactor();
     static const double & defaultRenderHighlightPolygonOffsetFactor();
     static void removeRenderHighlightPolygonOffsetFactor();
     static void setRenderHighlightPolygonOffsetFactor(const double &v);
@@ -2265,7 +2265,7 @@ public:
     /// Constant depth offset, in depth buffer units, that pulls selection
     /// and preselection highlights toward the viewer, so that the faces
     /// under them do not hide them. Preselection gets twice the offset.
-    static const double & getRenderHighlightPolygonOffsetUnits();
+    static double getRenderHighlightPolygonOffsetUnits();
     static const double & defaultRenderHighlightPolygonOffsetUnits();
     static void removeRenderHighlightPolygonOffsetUnits();
     static void setRenderHighlightPolygonOffsetUnits(const double &v);
@@ -2278,7 +2278,7 @@ public:
     ///
     /// Force single side lighting on solid. This can help visualizing invalid
     /// solid shapes with flipped normals.
-    static const bool & getForceSolidSingleSideLighting();
+    static bool getForceSolidSingleSideLighting();
     static const bool & defaultForceSolidSingleSideLighting();
     static void removeForceSolidSingleSideLighting();
     static void setForceSolidSingleSideLighting(const bool &v);
@@ -2292,7 +2292,7 @@ public:
     ///
     /// Point size of the application font. 0 uses the system default.
     /// Sizes from 1 to 7 are raised to 8.
-    static const long & getDefaultFontSize();
+    static long getDefaultFontSize();
     static const long & defaultDefaultFontSize();
     static void removeDefaultFontSize();
     static void setDefaultFontSize(const long &v);
@@ -2306,7 +2306,7 @@ public:
     ///
     /// Let the Up and Down arrow keys move the keyboard focus through the
     /// task panel, the way Shift+Tab and Tab do.
-    static const bool & getEnableTaskPanelKeyTranslate();
+    static bool getEnableTaskPanelKeyTranslate();
     static const bool & defaultEnableTaskPanelKeyTranslate();
     static void removeEnableTaskPanelKeyTranslate();
     static void setEnableTaskPanelKeyTranslate(const bool &v);
@@ -2322,7 +2322,7 @@ public:
     /// the Std_ResetEdit command (End edit, Shift+Esc). Off: Escape only
     /// cancels what is going on inside the edit, and a task dialog that is
     /// not an edit still takes its Cancel on it.
-    static const bool & getEscapeEndsEdit();
+    static bool getEscapeEndsEdit();
     static const bool & defaultEscapeEndsEdit();
     static void removeEscapeEndsEdit();
     static void setEscapeEndsEdit(const bool &v);
@@ -2336,7 +2336,7 @@ public:
     /// How many times the notice that Escape no longer ends an edit has
     /// shown (Gui::EscapeEndsEditNotice). It shows while this is below 3;
     /// its 'Do not show again' sets it to 3.
-    static const long & getEscapeEndsEditNoticeShown();
+    static long getEscapeEndsEditNoticeShown();
     static const long & defaultEscapeEndsEditNoticeShown();
     static void removeEscapeEndsEditNoticeShown();
     static void setEscapeEndsEditNoticeShown(const long &v);
@@ -2350,7 +2350,7 @@ public:
     /// Show the entries of the toolbar and dock window menus of the menu
     /// bar as checkboxes, the way the right-click menu of the main window
     /// shows them. Off by default on macOS.
-    static const bool & getEnableMenuBarCheckBox();
+    static bool getEnableMenuBarCheckBox();
     static const bool & defaultEnableMenuBarCheckBox();
     static void removeEnableMenuBarCheckBox();
     static void setEnableMenuBarCheckBox(const bool &v);
@@ -2363,7 +2363,7 @@ public:
     ///
     /// Turn on the backlight of the 3D view, a second light that shines on
     /// the faces turned away from the viewer.
-    static const bool & getEnableBacklight();
+    static bool getEnableBacklight();
     static const bool & defaultEnableBacklight();
     static void removeEnableBacklight();
     static void setEnableBacklight(const bool &v);
@@ -2376,7 +2376,7 @@ public:
     ///
     /// Colour of the backlight, the light that shines on the faces turned
     /// away from the viewer.
-    static const unsigned long & getBacklightColor();
+    static unsigned long getBacklightColor();
     static const unsigned long & defaultBacklightColor();
     static void removeBacklightColor();
     static void setBacklightColor(const unsigned long &v);
@@ -2392,7 +2392,7 @@ public:
     /// preference page and the viewer, which divides it by a hundred. This
     /// class used to read a Float fraction from the same name -- a second,
     /// separate slot that nothing ever wrote; see ViewParams::migrate().
-    static const long & getBacklightIntensity();
+    static long getBacklightIntensity();
     static const long & defaultBacklightIntensity();
     static void removeBacklightIntensity();
     static void setBacklightIntensity(const long &v);
@@ -2404,7 +2404,7 @@ public:
     /// Accessor for parameter OverrideSelectability
     ///
     /// Override object selectability to enable selection
-    static const bool & getOverrideSelectability();
+    static bool getOverrideSelectability();
     static const bool & defaultOverrideSelectability();
     static void removeOverrideSelectability();
     static void setOverrideSelectability(const bool &v);
@@ -2416,7 +2416,7 @@ public:
     /// Accessor for parameter SelectionStackSize
     ///
     /// Maximum selection history record size
-    static const unsigned long & getSelectionStackSize();
+    static unsigned long getSelectionStackSize();
     static const unsigned long & defaultSelectionStackSize();
     static void removeSelectionStackSize();
     static void setSelectionStackSize(const unsigned long &v);
@@ -2428,7 +2428,7 @@ public:
     /// Accessor for parameter DefaultDrawStyle
     ///
     /// Default display style of a new document
-    static const long & getDefaultDrawStyle();
+    static long getDefaultDrawStyle();
     static const long & defaultDefaultDrawStyle();
     static void removeDefaultDrawStyle();
     static void setDefaultDrawStyle(const long &v);
@@ -2442,7 +2442,7 @@ public:
     /// Specifies the size of static icon image in tooltip. GIF animation
     /// will be shown in its original size. You can disable all images in
     /// the tooltip by setting this option to zero.
-    static const long & getToolTipIconSize();
+    static long getToolTipIconSize();
     static const long & defaultToolTipIconSize();
     static void removeToolTipIconSize();
     static void setToolTipIconSize(const long &v);
@@ -2455,7 +2455,7 @@ public:
     ///
     /// Turn off the tool tips of the application. Tips shown as an overlay
     /// in the 3D view, such as the preselection tip, still appear.
-    static const bool & getToolTipDisable();
+    static bool getToolTipDisable();
     static const bool & defaultToolTipDisable();
     static void removeToolTipDisable();
     static void setToolTipDisable(const bool &v);
@@ -2468,7 +2468,7 @@ public:
     ///
     /// Colour of the X axis of the transform dragger and of other axis
     /// markers in the 3D view.
-    static const unsigned long & getAxisXColor();
+    static unsigned long getAxisXColor();
     static const unsigned long & defaultAxisXColor();
     static void removeAxisXColor();
     static void setAxisXColor(const unsigned long &v);
@@ -2481,7 +2481,7 @@ public:
     ///
     /// Colour of the Y axis of the transform dragger and of other axis
     /// markers in the 3D view.
-    static const unsigned long & getAxisYColor();
+    static unsigned long getAxisYColor();
     static const unsigned long & defaultAxisYColor();
     static void removeAxisYColor();
     static void setAxisYColor(const unsigned long &v);
@@ -2494,7 +2494,7 @@ public:
     ///
     /// Colour of the Z axis of the transform dragger and of other axis
     /// markers in the 3D view.
-    static const unsigned long & getAxisZColor();
+    static unsigned long getAxisZColor();
     static const unsigned long & defaultAxisZColor();
     static void removeAxisZColor();
     static void setAxisZColor(const unsigned long &v);
@@ -2508,7 +2508,7 @@ public:
     /// Draw origins, coordinate systems and datum elements at a constant size on
     /// screen, the way upstream FreeCAD does. When off, an origin is sized to the
     /// objects of its body or part.
-    static const bool & getDatumScreenSize();
+    static bool getDatumScreenSize();
     static const bool & defaultDatumScreenSize();
     static void removeDatumScreenSize();
     static void setDatumScreenSize(const bool &v);
@@ -2521,7 +2521,7 @@ public:
     ///
     /// Size in percent of origins, coordinate systems and datum elements drawn
     /// at a constant size on screen.
-    static const double & getDatumScale();
+    static double getDatumScale();
     static const double & defaultDatumScale();
     static void removeDatumScale();
     static void setDatumScale(const double &v);
@@ -2533,7 +2533,7 @@ public:
     /// Accessor for parameter DatumPlaneSize
     ///
     /// On-screen size of a datum plane, before the datum scale.
-    static const double & getDatumPlaneSize();
+    static double getDatumPlaneSize();
     static const double & defaultDatumPlaneSize();
     static void removeDatumPlaneSize();
     static void setDatumPlaneSize(const double &v);
@@ -2545,7 +2545,7 @@ public:
     /// Accessor for parameter DatumLineSize
     ///
     /// On-screen length of a datum axis, before the datum scale.
-    static const double & getDatumLineSize();
+    static double getDatumLineSize();
     static const double & defaultDatumLineSize();
     static void removeDatumLineSize();
     static void setDatumLineSize(const double &v);
@@ -2557,7 +2557,7 @@ public:
     /// Accessor for parameter DatumTemporaryScaleFactor
     ///
     /// How much datum planes grow while a reference is picked from them.
-    static const double & getDatumTemporaryScaleFactor();
+    static double getDatumTemporaryScaleFactor();
     static const double & defaultDatumTemporaryScaleFactor();
     static void removeDatumTemporaryScaleFactor();
     static void setDatumTemporaryScaleFactor(const double &v);
@@ -2572,7 +2572,7 @@ public:
     /// through the solids in front of them -- a line, a plane's outline and a
     /// coordinate system's axes dashed -- and let them be picked there. The
     /// axes, planes and point of an origin always are.
-    static const bool & getDatumShowThrough();
+    static bool getDatumShowThrough();
     static const bool & defaultDatumShowThrough();
     static void removeDatumShowThrough();
     static void setDatumShowThrough(const bool &v);
@@ -2585,7 +2585,7 @@ public:
     ///
     /// Offset between the left and the right eye image of a stereo 3D
     /// view. 0.1 to 1000. Applies at once to all open 3D views.
-    static const double & getEyeDistance();
+    static double getEyeDistance();
     static const double & defaultEyeDistance();
     static void removeEyeDistance();
     static void setEyeDistance(const double &v);
@@ -2598,7 +2598,7 @@ public:
     ///
     /// Show the small coordinate system in the corner of every 3D view.
     /// Applies at once.
-    static const bool & getCornerCoordSystem();
+    static bool getCornerCoordSystem();
     static const bool & defaultCornerCoordSystem();
     static void removeCornerCoordSystem();
     static void setCornerCoordSystem(const bool &v);
@@ -2611,7 +2611,7 @@ public:
     ///
     /// Size of the coordinate system in the corner of the 3D views, 2 to
     /// 100. Applies at once.
-    static const long & getCornerCoordSystemSize();
+    static long getCornerCoordSystemSize();
     static const long & defaultCornerCoordSystemSize();
     static void removeCornerCoordSystemSize();
     static void setCornerCoordSystemSize(const long &v);
@@ -2624,7 +2624,7 @@ public:
     ///
     /// Show the axis cross at the origin of the 3D views. Applies at once
     /// to the open views and to new ones.
-    static const bool & getShowAxisCross();
+    static bool getShowAxisCross();
     static const bool & defaultShowAxisCross();
     static void removeShowAxisCross();
     static void setShowAxisCross(const bool &v);
@@ -2636,7 +2636,7 @@ public:
     /// Accessor for parameter ShowFPS
     ///
     /// Show a frames per second counter in the 3D views. Applies at once.
-    static const bool & getShowFPS();
+    static bool getShowFPS();
     static const bool & defaultShowFPS();
     static void removeShowFPS();
     static void setShowFPS(const bool &v);
@@ -2650,7 +2650,7 @@ public:
     /// Let Coin draw with vertex buffer objects. Applies at once to the
     /// open 3D views except split views; the driver override that goes
     /// with it is set at startup only.
-    static const bool & getUseVBO();
+    static bool getUseVBO();
     static const bool & defaultUseVBO();
     static void removeUseVBO();
     static void setUseVBO(const bool &v);
@@ -2663,7 +2663,7 @@ public:
     ///
     /// Use an orthographic camera in the 3D views; the opposite of
     /// Perspective.
-    static const bool & getOrthographic();
+    static bool getOrthographic();
     static const bool & defaultOrthographic();
     static void removeOrthographic();
     static void setOrthographic(const bool &v);
@@ -2677,7 +2677,7 @@ public:
     /// Use a perspective camera in the 3D views. Read when a view is
     /// created; with ApplyCameraTypeToAll on, a change switches the open
     /// views too.
-    static const bool & getPerspective();
+    static bool getPerspective();
     static const bool & defaultPerspective();
     static void removePerspective();
     static void setPerspective(const bool &v);
@@ -2690,7 +2690,7 @@ public:
     ///
     /// When the camera type setting changes, switch every open 3D view
     /// to it as well.
-    static const bool & getApplyCameraTypeToAll();
+    static bool getApplyCameraTypeToAll();
     static const bool & defaultApplyCameraTypeToAll();
     static void removeApplyCameraTypeToAll();
     static void setApplyCameraTypeToAll(const bool &v);
@@ -2705,7 +2705,7 @@ public:
     /// 2x, 3 MSAA 4x, 4 MSAA 8x. Without multisampling the rim of a
     /// face that no edge runs along is a staircase. A change is taken
     /// by the open views at once.
-    static const long & getAntiAliasing();
+    static long getAntiAliasing();
     static const long & defaultAntiAliasing();
     static void removeAntiAliasing();
     static void setAntiAliasing(const long &v);
@@ -2719,7 +2719,7 @@ public:
     /// How Coin draws transparent objects: 0 in one pass, 1 with the back
     /// faces of non-solid objects in a pass of their own. Applies at once
     /// to the open 3D views except split views.
-    static const long & getTransparentObjectRenderType();
+    static long getTransparentObjectRenderType();
     static const long & defaultTransparentObjectRenderType();
     static void removeTransparentObjectRenderType();
     static void setTransparentObjectRenderType(const long &v);
@@ -2734,7 +2734,7 @@ public:
     /// Default, GL_RGB, GL_RGBA, GL_RGB8, GL_RGBA8, GL_RGB10,
     /// GL_RGB10_A2, GL_RGB16, GL_RGBA16, GL_RGB32F or GL_RGBA32F. Read
     /// each time a buffer is created.
-    static const std::string & getInternalTextureFormat();
+    static std::string getInternalTextureFormat();
     static const std::string & defaultInternalTextureFormat();
     static void removeInternalTextureFormat();
     static void setInternalTextureFormat(const std::string &v);
@@ -2748,7 +2748,7 @@ public:
     /// Fill the background of the 3D views with a linear gradient from
     /// BackgroundColor2 (top) to BackgroundColor3 (bottom). Wins over
     /// RadialGradient. Applies at once.
-    static const bool & getGradient();
+    static bool getGradient();
     static const bool & defaultGradient();
     static void removeGradient();
     static void setGradient(const bool &v);
@@ -2762,7 +2762,7 @@ public:
     /// Fill the background of the 3D views with a radial gradient; used
     /// when Gradient is off. With both off the plain BackgroundColor is
     /// used. Applies at once.
-    static const bool & getRadialGradient();
+    static bool getRadialGradient();
     static const bool & defaultRadialGradient();
     static void removeRadialGradient();
     static void setRadialGradient(const bool &v);
@@ -2776,7 +2776,7 @@ public:
     /// The 'Simple color' choice of the Colors page. The views use a
     /// plain background whenever Gradient and RadialGradient are both
     /// off, whatever this says.
-    static const bool & getSimple();
+    static bool getSimple();
     static const bool & defaultSimple();
     static void removeSimple();
     static void setSimple(const bool &v);
@@ -2789,7 +2789,7 @@ public:
     ///
     /// Colour of the 3D view background when no gradient is used.
     /// Applies at once.
-    static const unsigned long & getBackgroundColor();
+    static unsigned long getBackgroundColor();
     static const unsigned long & defaultBackgroundColor();
     static void removeBackgroundColor();
     static void setBackgroundColor(const unsigned long &v);
@@ -2802,7 +2802,7 @@ public:
     ///
     /// First colour of the background gradient of the 3D views: the top
     /// of a linear one, the centre of a radial one. Applies at once.
-    static const unsigned long & getBackgroundColor2();
+    static unsigned long getBackgroundColor2();
     static const unsigned long & defaultBackgroundColor2();
     static void removeBackgroundColor2();
     static void setBackgroundColor2(const unsigned long &v);
@@ -2815,7 +2815,7 @@ public:
     ///
     /// Last colour of the background gradient of the 3D views: the
     /// bottom of a linear one, the rim of a radial one. Applies at once.
-    static const unsigned long & getBackgroundColor3();
+    static unsigned long getBackgroundColor3();
     static const unsigned long & defaultBackgroundColor3();
     static void removeBackgroundColor3();
     static void setBackgroundColor3(const unsigned long &v);
@@ -2828,7 +2828,7 @@ public:
     ///
     /// Middle colour of the background gradient of the 3D views; used
     /// only with UseBackgroundColorMid on. Applies at once.
-    static const unsigned long & getBackgroundColor4();
+    static unsigned long getBackgroundColor4();
     static const unsigned long & defaultBackgroundColor4();
     static void removeBackgroundColor4();
     static void setBackgroundColor4(const unsigned long &v);
@@ -2841,7 +2841,7 @@ public:
     ///
     /// Give the background gradient of the 3D views a third, middle
     /// colour (BackgroundColor4). Applies at once.
-    static const bool & getUseBackgroundColorMid();
+    static bool getUseBackgroundColorMid();
     static const bool & defaultUseBackgroundColorMid();
     static void removeUseBackgroundColorMid();
     static void setUseBackgroundColorMid(const bool &v);
@@ -2854,7 +2854,7 @@ public:
     ///
     /// Light the 3D views with the headlight, which follows the camera.
     /// Applies at once to every view with no light setting of its own.
-    static const bool & getEnableHeadlight();
+    static bool getEnableHeadlight();
     static const bool & defaultEnableHeadlight();
     static void removeEnableHeadlight();
     static void setEnableHeadlight(const bool &v);
@@ -2866,7 +2866,7 @@ public:
     /// Accessor for parameter HeadlightColor
     ///
     /// Colour of the headlight of the 3D views. Applies at once.
-    static const unsigned long & getHeadlightColor();
+    static unsigned long getHeadlightColor();
     static const unsigned long & defaultHeadlightColor();
     static void removeHeadlightColor();
     static void setHeadlightColor(const unsigned long &v);
@@ -2879,7 +2879,7 @@ public:
     ///
     /// Intensity of the headlight of the 3D views in percent, 0 to 100.
     /// Applies at once.
-    static const long & getHeadlightIntensity();
+    static long getHeadlightIntensity();
     static const long & defaultHeadlightIntensity();
     static void removeHeadlightIntensity();
     static void setHeadlightIntensity(const long &v);
@@ -2894,7 +2894,7 @@ public:
     /// Empty keeps the built-in direction. Turned in a 3D view from the
     /// Display style menu (Direction), and stored here by its Save as
     /// default. Applies at once.
-    static const std::string & getHeadlightDirection();
+    static std::string getHeadlightDirection();
     static const std::string & defaultHeadlightDirection();
     static void removeHeadlightDirection();
     static void setHeadlightDirection(const std::string &v);
@@ -2907,7 +2907,7 @@ public:
     ///
     /// Direction of the backlight relative to the camera, as (x,y,z).
     /// Empty keeps the built-in direction. Applies at once.
-    static const std::string & getBacklightDirection();
+    static std::string getBacklightDirection();
     static const std::string & defaultBacklightDirection();
     static void removeBacklightDirection();
     static void setBacklightDirection(const std::string &v);
@@ -2920,7 +2920,7 @@ public:
     ///
     /// Light the 3D views with an extra fill light from the side.
     /// Applies at once.
-    static const bool & getEnableFillLight();
+    static bool getEnableFillLight();
     static const bool & defaultEnableFillLight();
     static void removeEnableFillLight();
     static void setEnableFillLight(const bool &v);
@@ -2932,7 +2932,7 @@ public:
     /// Accessor for parameter FillLightColor
     ///
     /// Colour of the fill light of the 3D views. Applies at once.
-    static const unsigned long & getFillLightColor();
+    static unsigned long getFillLightColor();
     static const unsigned long & defaultFillLightColor();
     static void removeFillLightColor();
     static void setFillLightColor(const unsigned long &v);
@@ -2945,7 +2945,7 @@ public:
     ///
     /// Intensity of the fill light of the 3D views in percent, 0 to 100.
     /// Applies at once.
-    static const long & getFillLightIntensity();
+    static long getFillLightIntensity();
     static const long & defaultFillLightIntensity();
     static void removeFillLightIntensity();
     static void setFillLightIntensity(const long &v);
@@ -2958,7 +2958,7 @@ public:
     ///
     /// Direction of the fill light relative to the camera, as (x,y,z).
     /// Empty keeps the built-in direction. Applies at once.
-    static const std::string & getFillLightDirection();
+    static std::string getFillLightDirection();
     static const std::string & defaultFillLightDirection();
     static void removeFillLightDirection();
     static void setFillLightDirection(const std::string &v);
@@ -2970,7 +2970,7 @@ public:
     /// Accessor for parameter AmbientLightColor
     ///
     /// Colour of the ambient light of the 3D views. Applies at once.
-    static const unsigned long & getAmbientLightColor();
+    static unsigned long getAmbientLightColor();
     static const unsigned long & defaultAmbientLightColor();
     static void removeAmbientLightColor();
     static void setAmbientLightColor(const unsigned long &v);
@@ -2983,7 +2983,7 @@ public:
     ///
     /// Intensity of the ambient light of the 3D views in percent, 0 to
     /// 100. Applies at once.
-    static const long & getAmbientLightIntensity();
+    static long getAmbientLightIntensity();
     static const long & defaultAmbientLightIntensity();
     static void removeAmbientLightIntensity();
     static void setAmbientLightIntensity(const long &v);
@@ -2997,7 +2997,7 @@ public:
     /// Mouse navigation style of the 3D views, as a class name such as
     /// Gui::CADNavigationStyle. Applies at once to all open 3D views;
     /// TechDraw pages follow it as well.
-    static const std::string & getNavigationStyle();
+    static std::string getNavigationStyle();
     static const std::string & defaultNavigationStyle();
     static void removeNavigationStyle();
     static void setNavigationStyle(const std::string &v);
@@ -3011,7 +3011,7 @@ public:
     /// A navigation style picked from a 3D view's context menu becomes
     /// the NavigationStyle setting, so that every view follows. When off
     /// it changes that view only.
-    static const bool & getSameStyleForAllViews();
+    static bool getSameStyleForAllViews();
     static const bool & defaultSameStyleForAllViews();
     static void removeSameStyleForAllViews();
     static void setSameStyleForAllViews(const bool &v);
@@ -3024,7 +3024,7 @@ public:
     ///
     /// How dragging rotates the 3D view: 0 turntable, 1 trackball, 2 free
     /// turntable. Applies at once.
-    static const long & getOrbitStyle();
+    static long getOrbitStyle();
     static const long & defaultOrbitStyle();
     static void removeOrbitStyle();
     static void setOrbitStyle(const long &v);
@@ -3038,7 +3038,7 @@ public:
     /// Centre of rotation in the 3D views: 0 the window centre, 1 the
     /// point under the cursor, 2 the centre of the objects. Applies at
     /// once.
-    static const long & getRotationMode();
+    static long getRotationMode();
     static const long & defaultRotationMode();
     static void removeRotationMode();
     static void setRotationMode(const long &v);
@@ -3051,7 +3051,7 @@ public:
     ///
     /// A value above 1 multiplies the angle of a mouse rotation of the 3D
     /// view. Applies at once.
-    static const double & getSensitivity();
+    static double getSensitivity();
     static const double & defaultSensitivity();
     static void removeSensitivity();
     static void setSensitivity(const double &v);
@@ -3064,7 +3064,7 @@ public:
     ///
     /// Move the mouse cursor to the rotation centre when a rotation of
     /// the 3D view starts. Applies at once.
-    static const bool & getResetCursorPosition();
+    static bool getResetCursorPosition();
     static const bool & defaultResetCursorPosition();
     static void removeResetCursorPosition();
     static void setResetCursorPosition(const bool &v);
@@ -3078,7 +3078,7 @@ public:
     /// Invert the direction of zooming with the mouse wheel. The 3D
     /// views and TechDraw pages follow at once; the dependency graph
     /// reads it when it is opened.
-    static const bool & getInvertZoom();
+    static bool getInvertZoom();
     static const bool & defaultInvertZoom();
     static void removeInvertZoom();
     static void setInvertZoom(const bool &v);
@@ -3091,7 +3091,7 @@ public:
     ///
     /// Zoom towards the point under the mouse cursor instead of the
     /// centre of the view. Applies at once.
-    static const bool & getZoomAtCursor();
+    static bool getZoomAtCursor();
     static const bool & defaultZoomAtCursor();
     static void removeZoomAtCursor();
     static void setZoomAtCursor(const bool &v);
@@ -3104,7 +3104,7 @@ public:
     ///
     /// Zoom factor of one step of the mouse wheel, 0.01 to 1. Applies at
     /// once to the 3D views and TechDraw pages.
-    static const double & getZoomStep();
+    static double getZoomStep();
     static const double & defaultZoomStep();
     static void removeZoomStep();
     static void setZoomStep(const double &v);
@@ -3117,7 +3117,7 @@ public:
     ///
     /// Animate camera moves such as switching to a standard view.
     /// Applies at once.
-    static const bool & getUseNavigationAnimations();
+    static bool getUseNavigationAnimations();
     static const bool & defaultUseNavigationAnimations();
     static void removeUseNavigationAnimations();
     static void setUseNavigationAnimations(const bool &v);
@@ -3130,7 +3130,7 @@ public:
     ///
     /// Let the model keep spinning when the mouse button is released
     /// during a rotation. Applies at once.
-    static const bool & getUseSpinningAnimations();
+    static bool getUseSpinningAnimations();
     static const bool & defaultUseSpinningAnimations();
     static void removeUseSpinningAnimations();
     static void setUseSpinningAnimations(const bool &v);
@@ -3143,7 +3143,7 @@ public:
     ///
     /// Duration of an animated camera move in milliseconds, 100 to
     /// 10000. Read each time an animation starts.
-    static const long & getAnimationDuration();
+    static long getAnimationDuration();
     static const long & defaultAnimationDuration();
     static void removeAnimationDuration();
     static void setAnimationDuration(const long &v);
@@ -3156,7 +3156,7 @@ public:
     ///
     /// Milliseconds after which a spinning 3D view stops once it is
     /// hidden or minimized. A negative value never stops it.
-    static const long & getstopAnimatingIfDeactivated();
+    static long getstopAnimatingIfDeactivated();
     static const long & defaultstopAnimatingIfDeactivated();
     static void removestopAnimatingIfDeactivated();
     static void setstopAnimatingIfDeactivated(const long &v);
@@ -3169,7 +3169,7 @@ public:
     ///
     /// Show a marker at the centre of rotation while a 3D view is
     /// rotated. Read at each rotation.
-    static const bool & getShowRotationCenter();
+    static bool getShowRotationCenter();
     static const bool & defaultShowRotationCenter();
     static void removeShowRotationCenter();
     static void setShowRotationCenter(const bool &v);
@@ -3182,7 +3182,7 @@ public:
     ///
     /// Size of the rotation centre marker, 1 to 100. Read when the marker
     /// is next created.
-    static const double & getRotationCenterSize();
+    static double getRotationCenterSize();
     static const double & defaultRotationCenterSize();
     static void removeRotationCenterSize();
     static void setRotationCenterSize(const double &v);
@@ -3195,7 +3195,7 @@ public:
     ///
     /// Colour and opacity of the rotation centre marker: red and mostly
     /// see-through unless set. Read when the marker is next created.
-    static const unsigned long & getRotationCenterColor();
+    static unsigned long getRotationCenterColor();
     static const unsigned long & defaultRotationCenterColor();
     static void removeRotationCenterColor();
     static void setRotationCenterColor(const unsigned long &v);
@@ -3210,7 +3210,7 @@ public:
     /// Trimetric, Top, Front, Left, Right, Rear, Bottom, or Custom. Once
     /// set, the Home view takes it too; until then Home is Top. Read at
     /// each use.
-    static const std::string & getNewDocumentCameraOrientation();
+    static std::string getNewDocumentCameraOrientation();
     static const std::string & defaultNewDocumentCameraOrientation();
     static void removeNewDocumentCameraOrientation();
     static void setNewDocumentCameraOrientation(const std::string &v);
@@ -3222,7 +3222,7 @@ public:
     /// Accessor for parameter AutoFitToView
     ///
     /// Fit the 3D view to the model after a file is opened or imported.
-    static const bool & getAutoFitToView();
+    static bool getAutoFitToView();
     static const bool & defaultAutoFitToView();
     static void removeAutoFitToView();
     static void setAutoFitToView(const bool &v);
@@ -3234,7 +3234,7 @@ public:
     /// Accessor for parameter ShowNaviCube
     ///
     /// Show the navigation cube in the 3D views. Applies at once.
-    static const bool & getShowNaviCube();
+    static bool getShowNaviCube();
     static const bool & defaultShowNaviCube();
     static void removeShowNaviCube();
     static void setShowNaviCube(const bool &v);
@@ -3247,7 +3247,7 @@ public:
     ///
     /// Gesture navigation: ignore the rotation part of a two-finger
     /// gesture on a touchscreen. Read at the start of each gesture.
-    static const bool & getDisableTouchTilt();
+    static bool getDisableTouchTilt();
     static const bool & defaultDisableTouchTilt();
     static void removeDisableTouchTilt();
     static void setDisableTouchTilt(const bool &v);
@@ -3260,7 +3260,7 @@ public:
     ///
     /// Gesture navigation: write its state changes to the log. Read when
     /// the Gesture style is created.
-    static const bool & getNavigationDebug();
+    static bool getNavigationDebug();
     static const bool & defaultNavigationDebug();
     static void removeNavigationDebug();
     static void setNavigationDebug(const bool &v);
@@ -3272,7 +3272,7 @@ public:
     /// Accessor for parameter GestureRollFwdCommand
     ///
     /// Gesture navigation: command run by the forward roll gesture.
-    static const std::string & getGestureRollFwdCommand();
+    static std::string getGestureRollFwdCommand();
     static const std::string & defaultGestureRollFwdCommand();
     static void removeGestureRollFwdCommand();
     static void setGestureRollFwdCommand(const std::string &v);
@@ -3284,7 +3284,7 @@ public:
     /// Accessor for parameter GestureRollBackCommand
     ///
     /// Gesture navigation: command run by the backward roll gesture.
-    static const std::string & getGestureRollBackCommand();
+    static std::string getGestureRollBackCommand();
     static const std::string & defaultGestureRollBackCommand();
     static void removeGestureRollBackCommand();
     static void setGestureRollBackCommand(const std::string &v);
@@ -3297,7 +3297,7 @@ public:
     ///
     /// Remember the active workbench separately for each view tab and
     /// switch back to it when the tab is activated.
-    static const bool & getSaveWBbyTab();
+    static bool getSaveWBbyTab();
     static const bool & defaultSaveWBbyTab();
     static void removeSaveWBbyTab();
     static void setSaveWBbyTab(const bool &v);
@@ -3310,7 +3310,7 @@ public:
     ///
     /// Colour of the value labels of a colour bar in the 3D view. Read
     /// when the labels are next rebuilt.
-    static const unsigned long & getCbLabelColor();
+    static unsigned long getCbLabelColor();
     static const unsigned long & defaultCbLabelColor();
     static void removeCbLabelColor();
     static void setCbLabelColor(const unsigned long &v);
@@ -3323,7 +3323,7 @@ public:
     ///
     /// Text size of the value labels of a colour bar in the 3D view, 4 to
     /// 36. Read when the labels are next rebuilt.
-    static const long & getCbLabelTextSize();
+    static long getCbLabelTextSize();
     static const long & defaultCbLabelTextSize();
     static void removeCbLabelTextSize();
     static void setCbLabelTextSize(const long &v);
@@ -3336,7 +3336,7 @@ public:
     ///
     /// Font size of the dimension labels on an object's bounding box, 2
     /// to 64. Read when a bounding box is first shown for an object.
-    static const double & getBoundingBoxFontSize();
+    static double getBoundingBoxFontSize();
     static const double & defaultBoundingBoxFontSize();
     static void removeBoundingBoxFontSize();
     static void setBoundingBoxFontSize(const double &v);
@@ -3348,7 +3348,7 @@ public:
     /// Accessor for parameter DatumPointSize
     ///
     /// Radius of the sphere drawn for a datum point.
-    static const double & getDatumPointSize();
+    static double getDatumPointSize();
     static const double & defaultDatumPointSize();
     static void removeDatumPointSize();
     static void setDatumPointSize(const double &v);
@@ -3361,7 +3361,7 @@ public:
     ///
     /// Scale factor of datum objects -- origin axes, planes, points --
     /// when they are drawn at a fixed size on screen.
-    static const double & getLocalCoordinateSystemSize();
+    static double getLocalCoordinateSystemSize();
     static const double & defaultLocalCoordinateSystemSize();
     static void removeLocalCoordinateSystemSize();
     static void setLocalCoordinateSystemSize(const double &v);
@@ -3374,7 +3374,7 @@ public:
     ///
     /// Shininess of the appearance given to new objects, in percent.
     /// Read each time a default appearance is made.
-    static const long & getDefaultShapeShininess();
+    static long getDefaultShapeShininess();
     static const long & defaultDefaultShapeShininess();
     static void removeDefaultShapeShininess();
     static void setDefaultShapeShininess(const long &v);
@@ -3388,7 +3388,7 @@ public:
     /// The measurements made with the measure tools are shown in the 3D
     /// views. Stored by the command that toggles them; the views follow
     /// at once.
-    static const bool & getDimensionsVisible();
+    static bool getDimensionsVisible();
     static const bool & defaultDimensionsVisible();
     static void removeDimensionsVisible();
     static void setDimensionsVisible(const bool &v);
@@ -3401,7 +3401,7 @@ public:
     ///
     /// The direct, 3D, lines of the measurements are shown. Stored by
     /// the command that toggles them; the views follow at once.
-    static const bool & getDimensions3dVisible();
+    static bool getDimensions3dVisible();
     static const bool & defaultDimensions3dVisible();
     static void removeDimensions3dVisible();
     static void setDimensions3dVisible(const bool &v);
@@ -3415,7 +3415,7 @@ public:
     /// The lines of the measurements along the three axes are shown.
     /// Stored by the command that toggles them; the views follow at
     /// once.
-    static const bool & getDimensionsDeltaVisible();
+    static bool getDimensionsDeltaVisible();
     static const bool & defaultDimensionsDeltaVisible();
     static void removeDimensionsDeltaVisible();
     static void setDimensionsDeltaVisible(const bool &v);
@@ -3430,7 +3430,7 @@ public:
     /// FramebufferObject, CoinOffscreenRenderer, GrabFramebuffer, or
     /// empty for the dialog's own way. Stored when a method is chosen in
     /// the dialog's options, and used for every picture saved.
-    static const std::string & getSavePicture();
+    static std::string getSavePicture();
     static const std::string & defaultSavePicture();
     static void removeSavePicture();
     static void setSavePicture(const std::string &v);
@@ -3444,7 +3444,7 @@ public:
     /// First component of the rotation the dragger of the Light
     /// sources page was left with. The view itself uses the headlight
     /// direction, which the page stores with it.
-    static const double & getHeadlightRotationX();
+    static double getHeadlightRotationX();
     static const double & defaultHeadlightRotationX();
     static void removeHeadlightRotationX();
     static void setHeadlightRotationX(const double &v);
@@ -3457,7 +3457,7 @@ public:
     ///
     /// Second component of the rotation of the dragger of the Light
     /// sources page.
-    static const double & getHeadlightRotationY();
+    static double getHeadlightRotationY();
     static const double & defaultHeadlightRotationY();
     static void removeHeadlightRotationY();
     static void setHeadlightRotationY(const double &v);
@@ -3470,7 +3470,7 @@ public:
     ///
     /// Third component of the rotation of the dragger of the Light
     /// sources page.
-    static const double & getHeadlightRotationZ();
+    static double getHeadlightRotationZ();
     static const double & defaultHeadlightRotationZ();
     static void removeHeadlightRotationZ();
     static void setHeadlightRotationZ(const double &v);
@@ -3483,7 +3483,7 @@ public:
     ///
     /// Fourth component of the rotation of the dragger of the Light
     /// sources page.
-    static const double & getHeadlightRotationW();
+    static double getHeadlightRotationW();
     static const double & defaultHeadlightRotationW();
     static void removeHeadlightRotationW();
     static void setHeadlightRotationW(const double &v);

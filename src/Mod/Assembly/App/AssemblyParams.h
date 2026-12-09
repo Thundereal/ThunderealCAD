@@ -76,7 +76,7 @@ public:
     ///
     /// Solves the joints of an assembly every time the assembly is
     /// recomputed. Takes effect at the next recompute.
-    static const bool & getSolveOnRecompute();
+    static bool getSolveOnRecompute();
     static const bool & defaultSolveOnRecompute();
     static void removeSolveOnRecompute();
     static void setSolveOnRecompute(const bool &v);
@@ -90,7 +90,7 @@ public:
     /// Solves the joints continuously while a part is dragged, so that
     /// connected parts follow. When off, only the joint markers are
     /// redrawn during the drag. Takes effect at the next drag.
-    static const bool & getSolveOnMove();
+    static bool getSolveOnMove();
     static const bool & defaultSolveOnMove();
     static void removeSolveOnMove();
     static void setSolveOnMove(const bool &v);
@@ -105,7 +105,7 @@ public:
     /// (docs/AssemblyInterference.md): 0 nothing, 1 highlights them,
     /// 2 stops the drag before they collide. Components interfering
     /// when the drag starts are left out. Takes effect at the next drag.
-    static const long & getDragCollision();
+    static long getDragCollision();
     static const long & defaultDragCollision();
     static void removeDragCollision();
     static void setDragCollision(const long &v);
@@ -119,7 +119,7 @@ public:
     /// mm. Components closer than this touch while dragging, and only
     /// collide when they overlap; taken at least twice the deflection of
     /// the meshes the check uses. Takes effect at the next drag.
-    static const double & getDragCollisionTolerance();
+    static double getDragCollisionTolerance();
     static const double & defaultDragCollisionTolerance();
     static void removeDragCollisionTolerance();
     static void setDragCollisionTolerance(const double &v);
@@ -132,7 +132,7 @@ public:
     ///
     /// Switches to the Assembly workbench when an assembly is double-
     /// clicked for editing. Takes effect at the next double-click.
-    static const bool & getSwitchToWB();
+    static bool getSwitchToWB();
     static const bool & defaultSwitchToWB();
     static void removeSwitchToWB();
     static void setSwitchToWB(const bool &v);
@@ -147,7 +147,7 @@ public:
     /// joint is selected or edited. 0, the value while it is not set,
     /// is as upstream: the preselection colour of the 3D view once that
     /// is stored, a red until then. Takes effect at the next highlight.
-    static const unsigned long & getJointHighlightColor();
+    static unsigned long getJointHighlightColor();
     static const unsigned long & defaultJointHighlightColor();
     static void removeJointHighlightColor();
     static void setJointHighlightColor(const unsigned long &v);
@@ -161,7 +161,7 @@ public:
     /// The solver backend assemblies are solved with, by name
     /// (AssemblyApp.getAvailableSolvers()). An assembly's own SolverBackend
     /// property, when set, takes precedence. Takes effect at the next solve.
-    static const std::string & getSolverBackend();
+    static std::string getSolverBackend();
     static const std::string & defaultSolverBackend();
     static void removeSolverBackend();
     static void setSolverBackend(const std::string &v);
@@ -175,7 +175,7 @@ public:
     /// Writes the dragging steps of the solver to the files
     /// runPreDrag.asmt and dragging.log, which helps when reporting a
     /// solver problem. Takes effect the next time the assembly is solved.
-    static const bool & getLogSolverDebug();
+    static bool getLogSolverDebug();
     static const bool & defaultLogSolverDebug();
     static void removeLogSolverDebug();
     static void setLogSolverDebug(const bool &v);
@@ -189,7 +189,7 @@ public:
     /// Text appended to the name of a mirrored part in a bill of
     /// materials. Takes effect the next time the bill of materials is
     /// generated.
-    static const std::string & getBomMirroredSuffix();
+    static std::string getBomMirroredSuffix();
     static const std::string & defaultBomMirroredSuffix();
     static void removeBomMirroredSuffix();
     static void setBomMirroredSuffix(const std::string &v);

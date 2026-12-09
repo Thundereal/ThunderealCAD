@@ -28,6 +28,9 @@ SheetParams.define()
 ]]]*/
 
 // Auto generated code (Tools/params_utils.py:198)
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -35,13 +38,13 @@ SheetParams.define()
 #include "SheetParams.h"
 using namespace Spreadsheet;
 
-// Auto generated code (Tools/params_utils.py:210)
+// Auto generated code (Tools/params_utils.py:213)
 namespace {
 class SheetParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(SheetParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    bool showAliasName;
+    std::atomic<bool> showAliasName;
     std::string DisplayAliasFormatString;
     std::string AliasedCellBackgroundColor;
     std::string AliasedCellForegroundColor;
@@ -49,13 +52,14 @@ public:
     std::string TextColor;
     std::string PositiveNumberColor;
     std::string NegativeNumberColor;
-    bool VerticalConfTable;
-    bool DoubleBindConfTable;
+    std::atomic<bool> VerticalConfTable;
+    std::atomic<bool> DoubleBindConfTable;
     std::string ImportExportDelimiter;
     std::string ImportExportQuoteCharacter;
     std::string ImportExportEscapeCharacter;
+    mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:254)
+    // Auto generated code (Tools/params_utils.py:264)
     SheetParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Spreadsheet");
         handle->Attach(this);
@@ -88,10 +92,10 @@ public:
         funcs["ImportExportEscapeCharacter"] = &SheetParamsP::updateImportExportEscapeCharacter;
     }
 
-    // Auto generated code (Tools/params_utils.py:284)
+    // Auto generated code (Tools/params_utils.py:294)
     ~SheetParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:297)
+    // Auto generated code (Tools/params_utils.py:307)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -102,61 +106,81 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateshowAliasName(SheetParamsP *self) {
         self->showAliasName = self->handle->GetBool("showAliasName", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateDisplayAliasFormatString(SheetParamsP *self) {
-        self->DisplayAliasFormatString = self->handle->GetASCII("DisplayAliasFormatString", "%V = %A");
+        auto v = self->handle->GetASCII("DisplayAliasFormatString", "%V = %A");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->DisplayAliasFormatString = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateAliasedCellBackgroundColor(SheetParamsP *self) {
-        self->AliasedCellBackgroundColor = self->handle->GetASCII("AliasedCellBackgroundColor", "#feff9e");
+        auto v = self->handle->GetASCII("AliasedCellBackgroundColor", "#feff9e");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->AliasedCellBackgroundColor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateAliasedCellForegroundColor(SheetParamsP *self) {
-        self->AliasedCellForegroundColor = self->handle->GetASCII("AliasedCellForegroundColor", "#242424");
+        auto v = self->handle->GetASCII("AliasedCellForegroundColor", "#242424");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->AliasedCellForegroundColor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateLockedAliasedCellColor(SheetParamsP *self) {
-        self->LockedAliasedCellColor = self->handle->GetASCII("LockedAliasedCellColor", "#9effff");
+        auto v = self->handle->GetASCII("LockedAliasedCellColor", "#9effff");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->LockedAliasedCellColor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateTextColor(SheetParamsP *self) {
-        self->TextColor = self->handle->GetASCII("TextColor", "#000000");
+        auto v = self->handle->GetASCII("TextColor", "#000000");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->TextColor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updatePositiveNumberColor(SheetParamsP *self) {
-        self->PositiveNumberColor = self->handle->GetASCII("PositiveNumberColor", "");
+        auto v = self->handle->GetASCII("PositiveNumberColor", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->PositiveNumberColor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateNegativeNumberColor(SheetParamsP *self) {
-        self->NegativeNumberColor = self->handle->GetASCII("NegativeNumberColor", "");
+        auto v = self->handle->GetASCII("NegativeNumberColor", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->NegativeNumberColor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateVerticalConfTable(SheetParamsP *self) {
         self->VerticalConfTable = self->handle->GetBool("VerticalConfTable", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDoubleBindConfTable(SheetParamsP *self) {
         self->DoubleBindConfTable = self->handle->GetBool("DoubleBindConfTable", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateImportExportDelimiter(SheetParamsP *self) {
-        self->ImportExportDelimiter = self->handle->GetASCII("ImportExportDelimiter", "tab");
+        auto v = self->handle->GetASCII("ImportExportDelimiter", "tab");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->ImportExportDelimiter = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateImportExportQuoteCharacter(SheetParamsP *self) {
-        self->ImportExportQuoteCharacter = self->handle->GetASCII("ImportExportQuoteCharacter", "\"");
+        auto v = self->handle->GetASCII("ImportExportQuoteCharacter", "\"");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->ImportExportQuoteCharacter = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateImportExportEscapeCharacter(SheetParamsP *self) {
-        self->ImportExportEscapeCharacter = self->handle->GetASCII("ImportExportEscapeCharacter", "\\");
+        auto v = self->handle->GetASCII("ImportExportEscapeCharacter", "\\");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->ImportExportEscapeCharacter = std::move(v);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:336)
+// Auto generated code (Tools/params_utils.py:371)
 SheetParamsP *instance() {
     static SheetParamsP *inst = new SheetParamsP;
     return inst;
@@ -164,7 +188,7 @@ SheetParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:352)
+// Auto generated code (Tools/params_utils.py:387)
 static const App::ParamRegistry::Registrar _SheetParamsRegistrar({
     App::ParamInfo("Spreadsheet", "SheetParams", "User parameter:BaseApp/Preferences/Mod/Spreadsheet", "showAliasName", "showAliasName", App::ParamInfo::Bool, false)
         .setTitle("Show alias name")
@@ -225,188 +249,208 @@ static const App::ParamRegistry::Registrar _SheetParamsRegistrar({
         .setDoc("Character that marks special characters when a spreadsheet is\n"
 "imported from or exported to a text file. It must be a single\n"
 "character. Takes effect at the next import or export."),
-});
+}, [] { (void)instance(); }, false);
 
-// Auto generated code (Tools/params_utils.py:368)
+// Auto generated code (Tools/params_utils.py:409)
 ParameterGrp::handle SheetParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docshowAliasName() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Show the alias of a cell together with its value in the\n"
 "spreadsheet, laid out by the alias format string.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & SheetParams::getshowAliasName() {
-    return instance()->showAliasName;
+// Auto generated code (Tools/params_utils.py:446)
+bool SheetParams::getshowAliasName() {
+    return instance()->showAliasName.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & SheetParams::defaultshowAliasName() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setshowAliasName(const bool &v) {
     instance()->handle->SetBool("showAliasName",v);
     instance()->showAliasName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeshowAliasName() {
     instance()->handle->RemoveBool("showAliasName");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docDisplayAliasFormatString() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "How a cell with an alias is shown when aliases are displayed.\n"
 "%V stands for the value and %A for the alias.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & SheetParams::getDisplayAliasFormatString() {
-    return instance()->DisplayAliasFormatString;
+// Auto generated code (Tools/params_utils.py:446)
+std::string SheetParams::getDisplayAliasFormatString() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->DisplayAliasFormatString;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & SheetParams::defaultDisplayAliasFormatString() {
     const static std::string def = "%V = %A";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setDisplayAliasFormatString(const std::string &v) {
     instance()->handle->SetASCII("DisplayAliasFormatString",v);
-    instance()->DisplayAliasFormatString = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->DisplayAliasFormatString = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeDisplayAliasFormatString() {
     instance()->handle->RemoveASCII("DisplayAliasFormatString");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docAliasedCellBackgroundColor() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Background colour of spreadsheet cells that have an alias, as a\n"
 "colour name or #rrggbb.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & SheetParams::getAliasedCellBackgroundColor() {
-    return instance()->AliasedCellBackgroundColor;
+// Auto generated code (Tools/params_utils.py:446)
+std::string SheetParams::getAliasedCellBackgroundColor() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->AliasedCellBackgroundColor;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & SheetParams::defaultAliasedCellBackgroundColor() {
     const static std::string def = "#feff9e";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setAliasedCellBackgroundColor(const std::string &v) {
     instance()->handle->SetASCII("AliasedCellBackgroundColor",v);
-    instance()->AliasedCellBackgroundColor = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->AliasedCellBackgroundColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeAliasedCellBackgroundColor() {
     instance()->handle->RemoveASCII("AliasedCellBackgroundColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docAliasedCellForegroundColor() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Text colour of spreadsheet cells that have an alias, as a colour\n"
 "name or #rrggbb. A style sheet can override it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & SheetParams::getAliasedCellForegroundColor() {
-    return instance()->AliasedCellForegroundColor;
+// Auto generated code (Tools/params_utils.py:446)
+std::string SheetParams::getAliasedCellForegroundColor() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->AliasedCellForegroundColor;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & SheetParams::defaultAliasedCellForegroundColor() {
     const static std::string def = "#242424";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setAliasedCellForegroundColor(const std::string &v) {
     instance()->handle->SetASCII("AliasedCellForegroundColor",v);
-    instance()->AliasedCellForegroundColor = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->AliasedCellForegroundColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeAliasedCellForegroundColor() {
     instance()->handle->RemoveASCII("AliasedCellForegroundColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docLockedAliasedCellColor() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Background colour of spreadsheet cells whose alias is locked, as a\n"
 "colour name or #rrggbb.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & SheetParams::getLockedAliasedCellColor() {
-    return instance()->LockedAliasedCellColor;
+// Auto generated code (Tools/params_utils.py:446)
+std::string SheetParams::getLockedAliasedCellColor() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->LockedAliasedCellColor;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & SheetParams::defaultLockedAliasedCellColor() {
     const static std::string def = "#9effff";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setLockedAliasedCellColor(const std::string &v) {
     instance()->handle->SetASCII("LockedAliasedCellColor",v);
-    instance()->LockedAliasedCellColor = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->LockedAliasedCellColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeLockedAliasedCellColor() {
     instance()->handle->RemoveASCII("LockedAliasedCellColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docTextColor() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Text colour of spreadsheet cells that have no colour of their own,\n"
 "as a colour name or #rrggbb.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & SheetParams::getTextColor() {
-    return instance()->TextColor;
+// Auto generated code (Tools/params_utils.py:446)
+std::string SheetParams::getTextColor() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->TextColor;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & SheetParams::defaultTextColor() {
     const static std::string def = "#000000";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setTextColor(const std::string &v) {
     instance()->handle->SetASCII("TextColor",v);
-    instance()->TextColor = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->TextColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeTextColor() {
     instance()->handle->RemoveASCII("TextColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docPositiveNumberColor() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Text colour of spreadsheet cells holding a number that is not\n"
@@ -414,58 +458,66 @@ const char *SheetParams::docPositiveNumberColor() {
 "colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & SheetParams::getPositiveNumberColor() {
-    return instance()->PositiveNumberColor;
+// Auto generated code (Tools/params_utils.py:446)
+std::string SheetParams::getPositiveNumberColor() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->PositiveNumberColor;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & SheetParams::defaultPositiveNumberColor() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setPositiveNumberColor(const std::string &v) {
     instance()->handle->SetASCII("PositiveNumberColor",v);
-    instance()->PositiveNumberColor = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->PositiveNumberColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removePositiveNumberColor() {
     instance()->handle->RemoveASCII("PositiveNumberColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docNegativeNumberColor() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Text colour of spreadsheet cells holding a negative number, as a\n"
 "colour name or #rrggbb. Empty uses the normal text colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & SheetParams::getNegativeNumberColor() {
-    return instance()->NegativeNumberColor;
+// Auto generated code (Tools/params_utils.py:446)
+std::string SheetParams::getNegativeNumberColor() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->NegativeNumberColor;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & SheetParams::defaultNegativeNumberColor() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setNegativeNumberColor(const std::string &v) {
     instance()->handle->SetASCII("NegativeNumberColor",v);
-    instance()->NegativeNumberColor = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->NegativeNumberColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeNegativeNumberColor() {
     instance()->handle->RemoveASCII("NegativeNumberColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docVerticalConfTable() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Start the configuration table dialog in vertical layout, with one\n"
@@ -473,29 +525,29 @@ const char *SheetParams::docVerticalConfTable() {
 "Follows the Vertical checkbox of that dialog.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & SheetParams::getVerticalConfTable() {
-    return instance()->VerticalConfTable;
+// Auto generated code (Tools/params_utils.py:446)
+bool SheetParams::getVerticalConfTable() {
+    return instance()->VerticalConfTable.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & SheetParams::defaultVerticalConfTable() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setVerticalConfTable(const bool &v) {
     instance()->handle->SetBool("VerticalConfTable",v);
     instance()->VerticalConfTable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeVerticalConfTable() {
     instance()->handle->RemoveBool("VerticalConfTable");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docDoubleBindConfTable() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Tick Double Bind when the configuration table dialog opens on a\n"
@@ -503,29 +555,29 @@ const char *SheetParams::docDoubleBindConfTable() {
 "shows and sets the current configuration.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & SheetParams::getDoubleBindConfTable() {
-    return instance()->DoubleBindConfTable;
+// Auto generated code (Tools/params_utils.py:446)
+bool SheetParams::getDoubleBindConfTable() {
+    return instance()->DoubleBindConfTable.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & SheetParams::defaultDoubleBindConfTable() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setDoubleBindConfTable(const bool &v) {
     instance()->handle->SetBool("DoubleBindConfTable",v);
     instance()->DoubleBindConfTable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeDoubleBindConfTable() {
     instance()->handle->RemoveBool("DoubleBindConfTable");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docImportExportDelimiter() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Character that separates the fields when a spreadsheet is imported\n"
@@ -534,29 +586,33 @@ const char *SheetParams::docImportExportDelimiter() {
 "export.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & SheetParams::getImportExportDelimiter() {
-    return instance()->ImportExportDelimiter;
+// Auto generated code (Tools/params_utils.py:446)
+std::string SheetParams::getImportExportDelimiter() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->ImportExportDelimiter;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & SheetParams::defaultImportExportDelimiter() {
     const static std::string def = "tab";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setImportExportDelimiter(const std::string &v) {
     instance()->handle->SetASCII("ImportExportDelimiter",v);
-    instance()->ImportExportDelimiter = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->ImportExportDelimiter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeImportExportDelimiter() {
     instance()->handle->RemoveASCII("ImportExportDelimiter");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docImportExportQuoteCharacter() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Character that encloses text fields when a spreadsheet is imported\n"
@@ -564,29 +620,33 @@ const char *SheetParams::docImportExportQuoteCharacter() {
 "Takes effect at the next import or export.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & SheetParams::getImportExportQuoteCharacter() {
-    return instance()->ImportExportQuoteCharacter;
+// Auto generated code (Tools/params_utils.py:446)
+std::string SheetParams::getImportExportQuoteCharacter() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->ImportExportQuoteCharacter;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & SheetParams::defaultImportExportQuoteCharacter() {
     const static std::string def = "\"";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setImportExportQuoteCharacter(const std::string &v) {
     instance()->handle->SetASCII("ImportExportQuoteCharacter",v);
-    instance()->ImportExportQuoteCharacter = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->ImportExportQuoteCharacter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeImportExportQuoteCharacter() {
     instance()->handle->RemoveASCII("ImportExportQuoteCharacter");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *SheetParams::docImportExportEscapeCharacter() {
     return QT_TRANSLATE_NOOP("SheetParams",
 "Character that marks special characters when a spreadsheet is\n"
@@ -594,24 +654,28 @@ const char *SheetParams::docImportExportEscapeCharacter() {
 "character. Takes effect at the next import or export.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & SheetParams::getImportExportEscapeCharacter() {
-    return instance()->ImportExportEscapeCharacter;
+// Auto generated code (Tools/params_utils.py:446)
+std::string SheetParams::getImportExportEscapeCharacter() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->ImportExportEscapeCharacter;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & SheetParams::defaultImportExportEscapeCharacter() {
     const static std::string def = "\\";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void SheetParams::setImportExportEscapeCharacter(const std::string &v) {
     instance()->handle->SetASCII("ImportExportEscapeCharacter",v);
-    instance()->ImportExportEscapeCharacter = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->ImportExportEscapeCharacter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void SheetParams::removeImportExportEscapeCharacter() {
     instance()->handle->RemoveASCII("ImportExportEscapeCharacter");
 }

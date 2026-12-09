@@ -74,7 +74,7 @@ public:
     ///
     /// Claim all children objects in tree view. If disabled, then only claim
     /// children that are not claimed by other children.
-    static const bool & getClaimAllChildren();
+    static bool getClaimAllChildren();
     static const bool & defaultClaimAllChildren();
     static void removeClaimAllChildren();
     static void setClaimAllChildren(const bool &v);
@@ -87,7 +87,7 @@ public:
     ///
     /// Remember invisible children objects and keep those objects hidden
     /// when the group is made visible.
-    static const bool & getKeepHiddenChildren();
+    static bool getKeepHiddenChildren();
     static const bool & defaultKeepHiddenChildren();
     static void removeKeepHiddenChildren();
     static void setKeepHiddenChildren(const bool &v);
@@ -100,7 +100,7 @@ public:
     ///
     /// Export visible children (e.g. when doing STEP export). Note, that once this option
     /// is enabled, the group object will be touched when its child toggles visibility.
-    static const bool & getExportChildren();
+    static bool getExportChildren();
     static const bool & defaultExportChildren();
     static void removeExportChildren();
     static void setExportChildren(const bool &v);
@@ -114,7 +114,7 @@ public:
     /// Create all origin features when the origin group is created. If Disabled
     /// The origin features will only be created when the origin group is expanded
     /// for the first time.
-    static const bool & getCreateOrigin();
+    static bool getCreateOrigin();
     static const bool & defaultCreateOrigin();
     static void removeCreateOrigin();
     static void setCreateOrigin(const bool &v);
@@ -128,7 +128,7 @@ public:
     /// Allow objects to be contained in more than one GeoFeatureGroup (e.g. App::Part).
     /// If disabled, adding an object to one group will auto remove it from other groups.
     /// WARNING! Disabling this option may produce an invalid group after changing its children.
-    static const bool & getGeoGroupAllowCrossLink();
+    static bool getGeoGroupAllowCrossLink();
     static const bool & defaultGeoGroupAllowCrossLink();
     static void removeGeoGroupAllowCrossLink();
     static void setGeoGroupAllowCrossLink(const bool &v);
@@ -145,7 +145,7 @@ public:
     /// If the option is enabled, then the new group will be created inside the
     /// selected group. If disabled, then the selected group will be moved into
     /// the newly created group instead.
-    static const bool & getCreateGroupInGroup();
+    static bool getCreateGroupInGroup();
     static const bool & defaultCreateGroupInGroup();
     static void removeCreateGroupInGroup();
     static void setCreateGroupInGroup(const bool &v);

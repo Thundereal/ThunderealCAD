@@ -76,7 +76,7 @@ public:
     ///
     /// Recompute the active document after every sketch action. Set from
     /// the Auto-update box of the solver messages panel; applies at once.
-    static const bool & getAutoRecompute();
+    static bool getAutoRecompute();
     static const bool & defaultAutoRecompute();
     static void removeAutoRecompute();
     static void setAutoRecompute(const bool &v);
@@ -89,7 +89,7 @@ public:
     ///
     /// Remove redundant constraints automatically when they are detected.
     /// Works only while Auto-update is on. Applies at once.
-    static const bool & getAutoRemoveRedundants();
+    static bool getAutoRemoveRedundants();
     static const bool & defaultAutoRemoveRedundants();
     static void removeAutoRemoveRedundants();
     static void setAutoRemoveRedundants(const bool &v);
@@ -102,7 +102,7 @@ public:
     ///
     /// Keep a geometry tool active after it creates an element, so the
     /// next one can be drawn at once. Applies to the next element.
-    static const bool & getContinuousCreationMode();
+    static bool getContinuousCreationMode();
     static const bool & defaultContinuousCreationMode();
     static void removeContinuousCreationMode();
     static void setContinuousCreationMode(const bool &v);
@@ -115,7 +115,7 @@ public:
     ///
     /// Keep a constraint tool active after it creates a constraint.
     /// Applies the next time a constraint tool is started.
-    static const bool & getContinuousConstraintMode();
+    static bool getContinuousConstraintMode();
     static const bool & defaultContinuousConstraintMode();
     static void removeContinuousConstraintMode();
     static void setContinuousConstraintMode(const bool &v);
@@ -128,7 +128,7 @@ public:
     ///
     /// Ask for the value right after a dimensional constraint is created.
     /// Applies to the next constraint.
-    static const bool & getShowDialogOnDistanceConstraint();
+    static bool getShowDialogOnDistanceConstraint();
     static const bool & defaultShowDialogOnDistanceConstraint();
     static void removeShowDialogOnDistanceConstraint();
     static void setShowDialogOnDistanceConstraint(const bool &v);
@@ -141,7 +141,7 @@ public:
     ///
     /// Angle in degrees at which the label of a new radius or diameter
     /// constraint is placed. Applies to new constraints.
-    static const double & getRadiusDiameterConstraintDisplayBaseAngle();
+    static double getRadiusDiameterConstraintDisplayBaseAngle();
     static const double & defaultRadiusDiameterConstraintDisplayBaseAngle();
     static void removeRadiusDiameterConstraintDisplayBaseAngle();
     static void setRadiusDiameterConstraintDisplayBaseAngle(const double &v);
@@ -154,7 +154,7 @@ public:
     ///
     /// Random spread in degrees added around the base angle of new radius
     /// or diameter labels, so labels overlap less.
-    static const double & getRadiusDiameterConstraintDisplayAngleRandomness();
+    static double getRadiusDiameterConstraintDisplayAngleRandomness();
     static const double & defaultRadiusDiameterConstraintDisplayAngleRandomness();
     static void removeRadiusDiameterConstraintDisplayAngleRandomness();
     static void setRadiusDiameterConstraintDisplayAngleRandomness(const double &v);
@@ -168,7 +168,7 @@ public:
     /// How much geometry history a sketch keeps for stable element names:
     /// 0 none, 1 default, above 1 keeps more. Read when a sketch object
     /// is created or loaded.
-    static const long & getGeometryHistoryLevel();
+    static long getGeometryHistoryLevel();
     static const long & defaultGeometryHistoryLevel();
     static void removeGeometryHistoryLevel();
     static void setGeometryHistoryLevel(const long &v);
@@ -181,7 +181,7 @@ public:
     ///
     /// Tolerance used to fit arcs for a new sketch; copied into the
     /// sketch's ArcFitTolerance property when it is created.
-    static const double & getArcFitTolerance();
+    static double getArcFitTolerance();
     static const double & defaultArcFitTolerance();
     static void removeArcFitTolerance();
     static void setArcFitTolerance(const double &v);
@@ -194,7 +194,7 @@ public:
     ///
     /// Maximum degree of B-splines made from external geometry in a new
     /// sketch. Copied into the sketch when it is created.
-    static const long & getExternalBSplineMaxDegree();
+    static long getExternalBSplineMaxDegree();
     static const long & defaultExternalBSplineMaxDegree();
     static void removeExternalBSplineMaxDegree();
     static void setExternalBSplineMaxDegree(const long &v);
@@ -207,7 +207,7 @@ public:
     ///
     /// Tolerance of B-splines made from external geometry in a new
     /// sketch.0001. Copied into the sketch when it is created.
-    static const double & getExternalBSplineTolerance();
+    static double getExternalBSplineTolerance();
     static const double & defaultExternalBSplineTolerance();
     static void removeExternalBSplineTolerance();
     static void setExternalBSplineTolerance(const double &v);
@@ -221,7 +221,7 @@ public:
     /// Generate internal faces from the closed regions of a new sketch.
     /// Copied into the sketch's MakeInternals property when it is
     /// created.
-    static const bool & getMakeInternals();
+    static bool getMakeInternals();
     static const bool & defaultMakeInternals();
     static void removeMakeInternals();
     static void setMakeInternals(const bool &v);
@@ -234,7 +234,7 @@ public:
     ///
     /// Show the Advanced solver control section in the sketch task panel.
     /// Takes effect the next time a sketch is edited.
-    static const bool & getShowSolverAdvancedWidget();
+    static bool getShowSolverAdvancedWidget();
     static const bool & defaultShowSolverAdvancedWidget();
     static void removeShowSolverAdvancedWidget();
     static void setShowSolverAdvancedWidget(const bool &v);
@@ -248,7 +248,7 @@ public:
     /// Recalculate the solver's starting point while a point is dragged,
     /// which improves solving. Takes effect the next time a sketch is
     /// edited.
-    static const bool & getRecalculateInitialSolutionWhileDragging();
+    static bool getRecalculateInitialSolutionWhileDragging();
     static const bool & defaultRecalculateInitialSolutionWhileDragging();
     static void removeRecalculateInitialSolutionWhileDragging();
     static void setRecalculateInitialSolutionWhileDragging(const bool &v);
@@ -261,7 +261,7 @@ public:
     ///
     /// Show extended information for each entry of the constraint list.
     /// Applies at once.
-    static const bool & getExtendedConstraintInformation();
+    static bool getExtendedConstraintInformation();
     static const bool & defaultExtendedConstraintInformation();
     static void removeExtendedConstraintInformation();
     static void setExtendedConstraintInformation(const bool &v);
@@ -274,7 +274,7 @@ public:
     ///
     /// Hide internal alignment constraints in the constraint list.
     /// Applies at once.
-    static const bool & getHideInternalAlignment();
+    static bool getHideInternalAlignment();
     static const bool & defaultHideInternalAlignment();
     static void removeHideInternalAlignment();
     static void setHideInternalAlignment(const bool &v);
@@ -287,7 +287,7 @@ public:
     ///
     /// Show in the 3D view only the constraints that pass the constraint
     /// list filter. Applies at once.
-    static const bool & getVisualisationTrackingFilter();
+    static bool getVisualisationTrackingFilter();
     static const bool & defaultVisualisationTrackingFilter();
     static void removeVisualisationTrackingFilter();
     static void setVisualisationTrackingFilter(const bool &v);
@@ -301,7 +301,7 @@ public:
     /// Hide the base length unit in dimension labels and cursor
     /// coordinates for unit systems that support it. Shown at the next
     /// redraw.
-    static const bool & getHideUnits();
+    static bool getHideUnits();
     static const bool & defaultHideUnits();
     static void removeHideUnits();
     static void setHideUnits(const bool &v);
@@ -314,7 +314,7 @@ public:
     ///
     /// Show the name of a named dimensional constraint in its label,
     /// using the format string. Shown at the next redraw.
-    static const bool & getShowDimensionalName();
+    static bool getShowDimensionalName();
     static const bool & defaultShowDimensionalName();
     static void removeShowDimensionalName();
     static void setShowDimensionalName(const bool &v);
@@ -327,7 +327,7 @@ public:
     ///
     /// Format of a named dimension's label: %N is the constraint name, %V
     /// its value. Shown at the next redraw.
-    static const std::string & getDimensionalStringFormat();
+    static std::string getDimensionalStringFormat();
     static const std::string & defaultDimensionalStringFormat();
     static void removeDimensionalStringFormat();
     static void setDimensionalStringFormat(const std::string &v);
@@ -340,7 +340,7 @@ public:
     ///
     /// Show the coordinates next to the cursor while drawing in a sketch.
     /// Applies at once.
-    static const bool & getShowCursorCoords();
+    static bool getShowCursorCoords();
     static const bool & defaultShowCursorCoords();
     static void removeShowCursorCoords();
     static void setShowCursorCoords(const bool &v);
@@ -353,7 +353,7 @@ public:
     ///
     /// Show cursor coordinates with the number of decimals of the unit
     /// settings instead of a short form. Applies at once.
-    static const bool & getUseSystemDecimals();
+    static bool getUseSystemDecimals();
     static const bool & defaultUseSystemDecimals();
     static void removeUseSystemDecimals();
     static void setUseSystemDecimals(const bool &v);
@@ -366,7 +366,7 @@ public:
     ///
     /// Allow picking a face as external geometry. Set in the Edit
     /// controls of the sketch task panel; applies at once.
-    static const bool & getAllowFaceExternalPick();
+    static bool getAllowFaceExternalPick();
     static const bool & defaultAllowFaceExternalPick();
     static void removeAllowFaceExternalPick();
     static void setAllowFaceExternalPick(const bool &v);
@@ -379,7 +379,7 @@ public:
     ///
     /// Look at the sketch from below instead of from above when it is
     /// edited. Set by the view-sketch-from-bottom commands.
-    static const bool & getViewBottomOnEdit();
+    static bool getViewBottomOnEdit();
     static const bool & defaultViewBottomOnEdit();
     static void removeViewBottomOnEdit();
     static void setViewBottomOnEdit(const bool &v);
@@ -392,7 +392,7 @@ public:
     ///
     /// Turn the camera to face the sketch plane when a sketch is opened
     /// for editing. Applies the next time a sketch is edited.
-    static const bool & getAdjustCamera();
+    static bool getAdjustCamera();
     static const bool & defaultAdjustCamera();
     static void removeAdjustCamera();
     static void setAdjustCamera(const bool &v);
@@ -405,7 +405,7 @@ public:
     ///
     /// Fit the view to the sketch's geometry when it is opened for
     /// editing. Applies the next time a sketch is edited.
-    static const bool & getFitSketchOnEdit();
+    static bool getFitSketchOnEdit();
     static const bool & defaultFitSketchOnEdit();
     static void removeFitSketchOnEdit();
     static void setFitSketchOnEdit(const bool &v);
@@ -418,7 +418,7 @@ public:
     ///
     /// Hide the objects that depend on a sketch while it is edited, for
     /// new sketches.
-    static const bool & getHideDependent();
+    static bool getHideDependent();
     static const bool & defaultHideDependent();
     static void removeHideDependent();
     static void setHideDependent(const bool &v);
@@ -431,7 +431,7 @@ public:
     ///
     /// Keep the objects a sketch links to visible while it is edited, for
     /// new sketches.
-    static const bool & getShowLinks();
+    static bool getShowLinks();
     static const bool & defaultShowLinks();
     static void removeShowLinks();
     static void setShowLinks(const bool &v);
@@ -444,7 +444,7 @@ public:
     ///
     /// Keep the object a sketch is attached to visible while it is
     /// edited, for new sketches.
-    static const bool & getShowSupport();
+    static bool getShowSupport();
     static const bool & defaultShowSupport();
     static void removeShowSupport();
     static void setShowSupport(const bool &v);
@@ -457,7 +457,7 @@ public:
     ///
     /// Put the camera back where it was when editing of a sketch ends,
     /// for new sketches.
-    static const bool & getRestoreCamera();
+    static bool getRestoreCamera();
     static const bool & defaultRestoreCamera();
     static void removeRestoreCamera();
     static void setRestoreCamera(const bool &v);
@@ -471,7 +471,7 @@ public:
     /// Switch the view to an orthographic camera while a sketch is
     /// edited, and back afterwards, for new sketches. Needs
     /// RestoreCamera.
-    static const bool & getForceOrtho();
+    static bool getForceOrtho();
     static const bool & defaultForceOrtho();
     static void removeForceOrtho();
     static void setForceOrtho(const bool &v);
@@ -484,7 +484,7 @@ public:
     ///
     /// Clip everything in front of the sketch plane while a sketch is
     /// edited, for new sketches.
-    static const bool & getSectionView();
+    static bool getSectionView();
     static const bool & defaultSectionView();
     static void removeSectionView();
     static void setSectionView(const bool &v);
@@ -497,7 +497,7 @@ public:
     ///
     /// Suggest and apply automatic constraints while drawing, for new
     /// sketches.
-    static const bool & getAutoConstraints();
+    static bool getAutoConstraints();
     static const bool & defaultAutoConstraints();
     static void removeAutoConstraints();
     static void setAutoConstraints(const bool &v);
@@ -510,7 +510,7 @@ public:
     ///
     /// Do not create automatic constraints that would be redundant, for
     /// new sketches.
-    static const bool & getAvoidRedundantAutoconstraints();
+    static bool getAvoidRedundantAutoconstraints();
     static const bool & defaultAvoidRedundantAutoconstraints();
     static void removeAvoidRedundantAutoconstraints();
     static void setAvoidRedundantAutoconstraints(const bool &v);
@@ -523,7 +523,7 @@ public:
     ///
     /// Draw the sketch in its original colours instead of the constraint-
     /// status colours while editing. Applies at once.
-    static const bool & getShowOriginalColor();
+    static bool getShowOriginalColor();
     static const bool & defaultShowOriginalColor();
     static void removeShowOriginalColor();
     static void setShowOriginalColor(const bool &v);
@@ -537,7 +537,7 @@ public:
     /// While picking external geometry, make objects transparent to
     /// picking so hidden edges can be chosen. Applies at once while the
     /// tool is active.
-    static const bool & getSketchAutoTransparentPick();
+    static bool getSketchAutoTransparentPick();
     static const bool & defaultSketchAutoTransparentPick();
     static void removeSketchAutoTransparentPick();
     static void setSketchAutoTransparentPick(const bool &v);
@@ -551,7 +551,7 @@ public:
     /// Height step between the drawing layers of a sketch in edit mode
     /// (lines, constraints, points). Raise it if elements flicker through
     /// each other. Applies at once.
-    static const double & getZHeight();
+    static double getZHeight();
     static const double & defaultZHeight();
     static void removeZHeight();
     static void setZHeight(const double &v);
@@ -564,7 +564,7 @@ public:
     ///
     /// Transparency of the sketch axes in edit mode, in percent. 0 to
     /// 100. Applies at once.
-    static const long & getAxisTransparency();
+    static long getAxisTransparency();
     static const long & defaultAxisTransparency();
     static void removeAxisTransparency();
     static void setAxisTransparency(const long &v);
@@ -577,7 +577,7 @@ public:
     ///
     /// Colour and opacity of the faces shown inside a sketch's closed
     /// regions. Applies at once to sketches that use automatic colours.
-    static const unsigned long & getFaceColor();
+    static unsigned long getFaceColor();
     static const unsigned long & defaultFaceColor();
     static void removeFaceColor();
     static void setFaceColor(const unsigned long &v);
@@ -590,7 +590,7 @@ public:
     ///
     /// Show a grid in new sketches while they are edited. An existing
     /// sketch keeps its own setting.
-    static const bool & getShowGrid();
+    static bool getShowGrid();
     static const bool & defaultShowGrid();
     static void removeShowGrid();
     static void setShowGrid(const bool &v);
@@ -604,7 +604,7 @@ public:
     /// Distance in millimetres between two grid lines of a new sketch;
     /// with automatic spacing, the spacing it starts from. A sketch that
     /// exists keeps its own.
-    static const double & getGridSize();
+    static double getGridSize();
     static const double & defaultGridSize();
     static void removeGridSize();
     static void setGridSize(const double &v);
@@ -616,7 +616,7 @@ public:
     /// Accessor for parameter GridAuto
     ///
     /// Let the grid spacing of new sketches adapt to the zoom level.
-    static const bool & getGridAuto();
+    static bool getGridAuto();
     static const bool & defaultGridAuto();
     static void removeGridAuto();
     static void setGridAuto(const bool &v);
@@ -630,7 +630,7 @@ public:
     /// With auto spacing, the smallest distance in pixels between two
     /// grid lines before the grid switches to a coarser spacing. 3 to
     /// 10000. Applies at once.
-    static const long & getGridSizePixelThreshold();
+    static long getGridSizePixelThreshold();
     static const long & defaultGridSizePixelThreshold();
     static void removeGridSizePixelThreshold();
     static void setGridSizePixelThreshold(const long &v);
@@ -643,7 +643,7 @@ public:
     ///
     /// Number of grid cells between two major (division) lines. 1 to
     /// 10000. Applies at once.
-    static const long & getGridNumberSubdivision();
+    static long getGridNumberSubdivision();
     static const long & defaultGridNumberSubdivision();
     static void removeGridNumberSubdivision();
     static void setGridNumberSubdivision(const long &v);
@@ -656,7 +656,7 @@ public:
     ///
     /// Line pattern of the minor grid lines, as a 16 bit stipple mask.
     /// Applies at once.
-    static const long & getGridLinePattern();
+    static long getGridLinePattern();
     static const long & defaultGridLinePattern();
     static void removeGridLinePattern();
     static void setGridLinePattern(const long &v);
@@ -669,7 +669,7 @@ public:
     ///
     /// Line pattern of the major grid lines, as a 16 bit stipple mask.
     /// Applies at once.
-    static const long & getGridDivLinePattern();
+    static long getGridDivLinePattern();
     static const long & defaultGridDivLinePattern();
     static void removeGridDivLinePattern();
     static void setGridDivLinePattern(const long &v);
@@ -681,7 +681,7 @@ public:
     /// Accessor for parameter GridLineWidth
     ///
     /// Width of the minor grid lines in pixels. 1 to 99. Applies at once.
-    static const long & getGridLineWidth();
+    static long getGridLineWidth();
     static const long & defaultGridLineWidth();
     static void removeGridLineWidth();
     static void setGridLineWidth(const long &v);
@@ -693,7 +693,7 @@ public:
     /// Accessor for parameter GridDivLineWidth
     ///
     /// Width of the major grid lines in pixels. 1 to 99. Applies at once.
-    static const long & getGridDivLineWidth();
+    static long getGridDivLineWidth();
     static const long & defaultGridDivLineWidth();
     static void removeGridDivLineWidth();
     static void setGridDivLineWidth(const long &v);
@@ -705,7 +705,7 @@ public:
     /// Accessor for parameter GridLineColor
     ///
     /// Colour of the minor grid lines. Applies at once.
-    static const unsigned long & getGridLineColor();
+    static unsigned long getGridLineColor();
     static const unsigned long & defaultGridLineColor();
     static void removeGridLineColor();
     static void setGridLineColor(const unsigned long &v);
@@ -717,7 +717,7 @@ public:
     /// Accessor for parameter GridDivLineColor
     ///
     /// Colour of the major grid lines. Applies at once.
-    static const unsigned long & getGridDivLineColor();
+    static unsigned long getGridDivLineColor();
     static const unsigned long & defaultGridDivLineColor();
     static void removeGridDivLineColor();
     static void setGridDivLineColor(const unsigned long &v);
@@ -730,7 +730,7 @@ public:
     ///
     /// Transparency of the grid lines in percent, 0 is opaque. 0 to 100.
     /// Applies at once.
-    static const long & getGridTransparency();
+    static long getGridTransparency();
     static const long & defaultGridTransparency();
     static void removeGridTransparency();
     static void setGridTransparency(const long &v);
@@ -744,7 +744,7 @@ public:
     /// Which kind of geometry is drawn on top in sketch edit mode: 1
     /// normal, 2 construction, 3 external. Set by dragging in the
     /// Rendering order list; applies at once.
-    static const long & getTopRenderGeometryId();
+    static long getTopRenderGeometryId();
     static const long & defaultTopRenderGeometryId();
     static void removeTopRenderGeometryId();
     static void setTopRenderGeometryId(const long &v);
@@ -757,7 +757,7 @@ public:
     ///
     /// Which kind of geometry is drawn in the middle: 1 normal, 2
     /// construction, 3 external.
-    static const long & getMidRenderGeometryId();
+    static long getMidRenderGeometryId();
     static const long & defaultMidRenderGeometryId();
     static void removeMidRenderGeometryId();
     static void setMidRenderGeometryId(const long &v);
@@ -770,7 +770,7 @@ public:
     ///
     /// Which kind of geometry is drawn at the bottom: 1 normal, 2
     /// construction, 3 external.
-    static const long & getLowRenderGeometryId();
+    static long getLowRenderGeometryId();
     static const long & defaultLowRenderGeometryId();
     static void removeLowRenderGeometryId();
     static void setLowRenderGeometryId(const long &v);
@@ -782,7 +782,7 @@ public:
     /// Accessor for parameter BSplineExternalVisible
     ///
     /// Show the B-spline information overlays for external B-splines too.
-    static const bool & getBSplineExternalVisible();
+    static bool getBSplineExternalVisible();
     static const bool & defaultBSplineExternalVisible();
     static void removeBSplineExternalVisible();
     static void setBSplineExternalVisible(const bool &v);
@@ -795,7 +795,7 @@ public:
     ///
     /// Edit a dimension's value in a field at its label instead of in a
     /// dialog. Applies to the next edit.
-    static const bool & getEditDatumInPlace();
+    static bool getEditDatumInPlace();
     static const bool & defaultEditDatumInPlace();
     static void removeEditDatumInPlace();
     static void setEditDatumInPlace(const bool &v);
@@ -808,7 +808,7 @@ public:
     ///
     /// Esc cancels the dimension value being typed at a label instead of
     /// leaving the field with the value entered.
-    static const bool & getDatumEscapeTakesBack();
+    static bool getDatumEscapeTakesBack();
     static const bool & defaultDatumEscapeTakesBack();
     static void removeDatumEscapeTakesBack();
     static void setDatumEscapeTakesBack(const bool &v);
@@ -822,7 +822,7 @@ public:
     /// Show helper lines for direction based automatic constraints (line
     /// extension, parallel, perpendicular) while drawing. Applies at
     /// once.
-    static const bool & getShowDirectionalAutoConstraintHints();
+    static bool getShowDirectionalAutoConstraintHints();
     static const bool & defaultShowDirectionalAutoConstraintHints();
     static void removeShowDirectionalAutoConstraintHints();
     static void setShowDirectionalAutoConstraintHints(const bool &v);
@@ -835,7 +835,7 @@ public:
     ///
     /// Time in milliseconds the pointer must rest while dragging before
     /// an automatic constraint is offered. 0 to 5000.
-    static const long & getDragAutoConstraintDelay();
+    static long getDragAutoConstraintDelay();
     static const long & defaultDragAutoConstraintDelay();
     static void removeDragAutoConstraintDelay();
     static void setDragAutoConstraintDelay(const long &v);
@@ -849,7 +849,7 @@ public:
     /// Show a message when the Sketcher replaces constraints
     /// automatically, for example a coincident and a tangent by an
     /// endpoint tangency.
-    static const bool & getNotifyConstraintSubstitutions();
+    static bool getNotifyConstraintSubstitutions();
     static const bool & defaultNotifyConstraintSubstitutions();
     static void removeNotifyConstraintSubstitutions();
     static void setNotifyConstraintSubstitutions(const bool &v);
@@ -862,7 +862,7 @@ public:
     ///
     /// Line width of normal geometry in edit mode, in pixels. 1 to 99.
     /// Applies at once.
-    static const long & getEdgeWidth();
+    static long getEdgeWidth();
     static const long & defaultEdgeWidth();
     static void removeEdgeWidth();
     static void setEdgeWidth(const long &v);
@@ -875,7 +875,7 @@ public:
     ///
     /// Line pattern of normal geometry in edit mode, a 16 bit stipple
     /// mask.
-    static const long & getEdgePattern();
+    static long getEdgePattern();
     static const long & defaultEdgePattern();
     static void removeEdgePattern();
     static void setEdgePattern(const long &v);
@@ -887,7 +887,7 @@ public:
     /// Accessor for parameter ConstructionWidth
     ///
     /// Line width of construction geometry in edit mode, in pixels.
-    static const long & getConstructionWidth();
+    static long getConstructionWidth();
     static const long & defaultConstructionWidth();
     static void removeConstructionWidth();
     static void setConstructionWidth(const long &v);
@@ -899,7 +899,7 @@ public:
     /// Accessor for parameter ConstructionPattern
     ///
     /// Line pattern of construction geometry in edit mode.
-    static const long & getConstructionPattern();
+    static long getConstructionPattern();
     static const long & defaultConstructionPattern();
     static void removeConstructionPattern();
     static void setConstructionPattern(const long &v);
@@ -911,7 +911,7 @@ public:
     /// Accessor for parameter InternalWidth
     ///
     /// Line width of internal alignment geometry in edit mode, in pixels.
-    static const long & getInternalWidth();
+    static long getInternalWidth();
     static const long & defaultInternalWidth();
     static void removeInternalWidth();
     static void setInternalWidth(const long &v);
@@ -923,7 +923,7 @@ public:
     /// Accessor for parameter InternalPattern
     ///
     /// Line pattern of internal alignment geometry in edit mode.
-    static const long & getInternalPattern();
+    static long getInternalPattern();
     static const long & defaultInternalPattern();
     static void removeInternalPattern();
     static void setInternalPattern(const long &v);
@@ -935,7 +935,7 @@ public:
     /// Accessor for parameter ExternalWidth
     ///
     /// Line width of external geometry in edit mode, in pixels.
-    static const long & getExternalWidth();
+    static long getExternalWidth();
     static const long & defaultExternalWidth();
     static void removeExternalWidth();
     static void setExternalWidth(const long &v);
@@ -947,7 +947,7 @@ public:
     /// Accessor for parameter ExternalPattern
     ///
     /// Line pattern of external geometry in edit mode.
-    static const long & getExternalPattern();
+    static long getExternalPattern();
     static const long & defaultExternalPattern();
     static void removeExternalPattern();
     static void setExternalPattern(const long &v);
@@ -959,7 +959,7 @@ public:
     /// Accessor for parameter ExternalDefiningWidth
     ///
     /// Line width of defining external geometry in edit mode, in pixels.
-    static const long & getExternalDefiningWidth();
+    static long getExternalDefiningWidth();
     static const long & defaultExternalDefiningWidth();
     static void removeExternalDefiningWidth();
     static void setExternalDefiningWidth(const long &v);
@@ -971,7 +971,7 @@ public:
     /// Accessor for parameter ExternalDefiningPattern
     ///
     /// Line pattern of defining external geometry in edit mode.
-    static const long & getExternalDefiningPattern();
+    static long getExternalDefiningPattern();
     static const long & defaultExternalDefiningPattern();
     static void removeExternalDefiningPattern();
     static void setExternalDefiningPattern(const long &v);
@@ -984,7 +984,7 @@ public:
     ///
     /// Line width of the information layer (B-spline polygons, combs,
     /// hints), in pixels.
-    static const long & getInformationWidth();
+    static long getInformationWidth();
     static const long & defaultInformationWidth();
     static void removeInformationWidth();
     static void setInformationWidth(const long &v);
@@ -996,7 +996,7 @@ public:
     /// Accessor for parameter InformationPattern
     ///
     /// Line pattern of the information layer.
-    static const long & getInformationPattern();
+    static long getInformationPattern();
     static const long & defaultInformationPattern();
     static void removeInformationPattern();
     static void setInformationPattern(const long &v);
@@ -1008,7 +1008,7 @@ public:
     /// Accessor for parameter DimensionalConstraintLineWidth
     ///
     /// Line width of dimensional constraints, in pixels. 1 to 4.
-    static const long & getDimensionalConstraintLineWidth();
+    static long getDimensionalConstraintLineWidth();
     static const long & defaultDimensionalConstraintLineWidth();
     static void removeDimensionalConstraintLineWidth();
     static void setDimensionalConstraintLineWidth(const long &v);
@@ -1020,7 +1020,7 @@ public:
     /// Accessor for parameter DimensionalConstraintLinePattern
     ///
     /// Line pattern of dimensional constraints.
-    static const long & getDimensionalConstraintLinePattern();
+    static long getDimensionalConstraintLinePattern();
     static const long & defaultDimensionalConstraintLinePattern();
     static void removeDimensionalConstraintLinePattern();
     static void setDimensionalConstraintLinePattern(const long &v);
@@ -1032,7 +1032,7 @@ public:
     /// Accessor for parameter AxisLineWidth
     ///
     /// Line width of the sketch axes in edit mode, in pixels.
-    static const long & getAxisLineWidth();
+    static long getAxisLineWidth();
     static const long & defaultAxisLineWidth();
     static void removeAxisLineWidth();
     static void setAxisLineWidth(const long &v);
@@ -1044,7 +1044,7 @@ public:
     /// Accessor for parameter AxisLinePattern
     ///
     /// Line pattern of the sketch axes in edit mode.
-    static const long & getAxisLinePattern();
+    static long getAxisLinePattern();
     static const long & defaultAxisLinePattern();
     static void removeAxisLinePattern();
     static void setAxisLinePattern(const long &v);
@@ -1059,7 +1059,7 @@ public:
     /// with the separated tools option this gives the modes Single tool,
     /// Separated tools, Both. Tool bars are rebuilt when the page is
     /// saved.
-    static const bool & getSingleDimensioningTool();
+    static bool getSingleDimensioningTool();
     static const bool & defaultSingleDimensioningTool();
     static void removeSingleDimensioningTool();
     static void setSingleDimensioningTool(const bool &v);
@@ -1072,7 +1072,7 @@ public:
     ///
     /// Put the separate dimension tools (horizontal, vertical, distance,
     /// radius/diameter, angle, lock) on the Sketcher tool bar.
-    static const bool & getSeparatedDimensioningTools();
+    static bool getSeparatedDimensioningTools();
     static const bool & defaultSeparatedDimensioningTools();
     static void removeSeparatedDimensioningTools();
     static void setSeparatedDimensioningTools(const bool &v);
@@ -1085,7 +1085,7 @@ public:
     ///
     /// Let the Dimension tool create diameters. With radius also on the
     /// tool picks: diameter for circles, radius for arcs.
-    static const bool & getDimensioningDiameter();
+    static bool getDimensioningDiameter();
     static const bool & defaultDimensioningDiameter();
     static void removeDimensioningDiameter();
     static void setDimensioningDiameter(const bool &v);
@@ -1098,7 +1098,7 @@ public:
     ///
     /// Let the Dimension tool create radii. With diameter also on the
     /// tool picks: diameter for circles, radius for arcs.
-    static const bool & getDimensioningRadius();
+    static bool getDimensioningRadius();
     static const bool & defaultDimensioningRadius();
     static void removeDimensioningRadius();
     static void setDimensioningRadius(const bool &v);
@@ -1112,7 +1112,7 @@ public:
     /// Scale the whole sketch to the value of its first dimension: 0
     /// always, 1 never, 2 only when no feature that fixes the scale is
     /// visible. Applies to the next dimension.
-    static const long & getAutoScaleMode();
+    static long getAutoScaleMode();
     static const long & defaultAutoScaleMode();
     static void removeAutoScaleMode();
     static void setAutoScaleMode(const long &v);
@@ -1126,7 +1126,7 @@ public:
     /// Which on-view parameters a drawing tool shows at the cursor: 0
     /// none, 1 dimensions only, 2 position and dimensions. Applies to the
     /// next tool started.
-    static const long & getOnViewParameterVisibility();
+    static long getOnViewParameterVisibility();
     static const long & defaultOnViewParameterVisibility();
     static void removeOnViewParameterVisibility();
     static void setOnViewParameterVisibility(const long &v);
@@ -1140,7 +1140,7 @@ public:
     /// Use one tool for coincident and point-on-object constraints. Tool
     /// bars and menus follow when the page is saved; the shortcuts follow
     /// after a restart.
-    static const bool & getUnifiedCoincident();
+    static bool getUnifiedCoincident();
     static const bool & defaultUnifiedCoincident();
     static void removeUnifiedCoincident();
     static void setUnifiedCoincident(const bool &v);
@@ -1153,7 +1153,7 @@ public:
     ///
     /// Use one tool that chooses between a horizontal and a vertical
     /// constraint. Tool bars follow when the page is saved.
-    static const bool & getAutoHorVer();
+    static bool getAutoHorVer();
     static const bool & defaultAutoHorVer();
     static void removeAutoHorVer();
     static void setAutoHorVer(const bool &v);
@@ -1166,7 +1166,7 @@ public:
     ///
     /// Group the polyline and line commands under one tool bar button.
     /// Tool bars follow when the page is saved.
-    static const bool & getUnifiedLineCommands();
+    static bool getUnifiedLineCommands();
     static const bool & defaultUnifiedLineCommands();
     static void removeUnifiedLineCommands();
     static void setUnifiedLineCommands(const bool &v);
@@ -1179,7 +1179,7 @@ public:
     ///
     /// Master switch for snapping in sketch edit mode. Toggled by the
     /// Snap tool bar button; applies at once.
-    static const bool & getSnap();
+    static bool getSnap();
     static const bool & defaultSnap();
     static void removeSnap();
     static void setSnap(const bool &v);
@@ -1192,7 +1192,7 @@ public:
     ///
     /// Snap new points to the preselected object, and to the middle of
     /// lines and arcs. Applies at once.
-    static const bool & getSnapToObjects();
+    static bool getSnapToObjects();
     static const bool & defaultSnapToObjects();
     static void removeSnapToObjects();
     static void setSnapToObjects(const bool &v);
@@ -1205,7 +1205,7 @@ public:
     ///
     /// Snap new points to the nearest grid line when closer than a fifth
     /// of the grid spacing. Applies at once.
-    static const bool & getSnapToGrid();
+    static bool getSnapToGrid();
     static const bool & defaultSnapToGrid();
     static void removeSnapToGrid();
     static void setSnapToGrid(const bool &v);
@@ -1219,7 +1219,7 @@ public:
     /// Angular step in degrees for tools that snap at an angle while Ctrl
     /// is held, measured from the sketch's positive X axis. Applies at
     /// once.
-    static const double & getSnapAngle();
+    static double getSnapAngle();
     static const double & defaultSnapAngle();
     static void removeSnapAngle();
     static void setSnapAngle(const double &v);
@@ -1232,7 +1232,7 @@ public:
     ///
     /// Size in pixels of the icons in the element list of the sketch task
     /// panel. 16 to 128. Takes effect the next time a sketch is edited.
-    static const long & getElementIconSize();
+    static long getElementIconSize();
     static const long & defaultElementIconSize();
     static void removeElementIconSize();
     static void setElementIconSize(const long &v);
@@ -1245,7 +1245,7 @@ public:
     ///
     /// Font family of the dimension labels in sketch edit mode. Empty
     /// means the labels' own font. Applies at once.
-    static const std::string & getEditSketcherFontName();
+    static std::string getEditSketcherFontName();
     static const std::string & defaultEditSketcherFontName();
     static void removeEditSketcherFontName();
     static void setEditSketcherFontName(const std::string &v);
@@ -1259,7 +1259,7 @@ public:
     /// Size in pixels of the dimension labels in sketch edit mode. 0, the
     /// value while it is not set, means the height of the application's
     /// font. Applies at once.
-    static const long & getEditSketcherFontSize();
+    static long getEditSketcherFontSize();
     static const long & defaultEditSketcherFontSize();
     static void removeEditSketcherFontSize();
     static void setEditSketcherFontSize(const long &v);
@@ -1273,7 +1273,7 @@ public:
     /// Size in pixels of the constraint symbols in sketch edit mode, 6 at
     /// least. 0, the value while it is not set, means the height of the
     /// application's font. Applies at once.
-    static const long & getConstraintSymbolSize();
+    static long getConstraintSymbolSize();
     static const long & defaultConstraintSymbolSize();
     static void removeConstraintSymbolSize();
     static void setConstraintSymbolSize(const long &v);
@@ -1286,7 +1286,7 @@ public:
     ///
     /// How many constraint numbers fit on one line of the label beside a
     /// combined constraint icon, 1 to 100.
-    static const long & getConstraintIconLabelsPerLine();
+    static long getConstraintIconLabelsPerLine();
     static const long & defaultConstraintIconLabelsPerLine();
     static void removeConstraintIconLabelsPerLine();
     static void setConstraintIconLabelsPerLine(const long &v);
@@ -1299,7 +1299,7 @@ public:
     ///
     /// Largest number of lines of the label beside a combined constraint
     /// icon, 1 to 100.
-    static const long & getConstraintIconLabelLines();
+    static long getConstraintIconLabelLines();
     static const long & defaultConstraintIconLabelLines();
     static void removeConstraintIconLabelLines();
     static void setConstraintIconLabelLines(const long &v);
@@ -1312,7 +1312,7 @@ public:
     ///
     /// Scale factor of the fixed pixel sizes of sketch edit mode (points,
     /// constraint lines), 0.5 to 5. Applies at once.
-    static const double & getViewScalingFactor();
+    static double getViewScalingFactor();
     static const double & defaultViewScalingFactor();
     static void removeViewScalingFactor();
     static void setViewScalingFactor(const double &v);
@@ -1325,7 +1325,7 @@ public:
     ///
     /// Number of straight segments a curve is drawn with in sketch edit
     /// mode. Applies at once.
-    static const long & getSegmentsPerGeometry();
+    static long getSegmentsPerGeometry();
     static const long & defaultSegmentsPerGeometry();
     static void removeSegmentsPerGeometry();
     static void setSegmentsPerGeometry(const long &v);
@@ -1338,7 +1338,7 @@ public:
     ///
     /// Colour of the coordinate text shown at the cursor in sketch edit
     /// mode. Takes effect the next time a sketch is edited.
-    static const unsigned long & getCursorTextColor();
+    static unsigned long getCursorTextColor();
     static const unsigned long & defaultCursorTextColor();
     static void removeCursorTextColor();
     static void setCursorTextColor(const unsigned long &v);
@@ -1351,7 +1351,7 @@ public:
     ///
     /// Colour of a sketch's edges outside edit mode, for sketches that
     /// use automatic colours. Applies at once.
-    static const unsigned long & getSketchEdgeColor();
+    static unsigned long getSketchEdgeColor();
     static const unsigned long & defaultSketchEdgeColor();
     static void removeSketchEdgeColor();
     static void setSketchEdgeColor(const unsigned long &v);
@@ -1364,7 +1364,7 @@ public:
     ///
     /// Colour of a sketch's vertices outside edit mode, for sketches that
     /// use automatic colours. Applies at once.
-    static const unsigned long & getSketchVertexColor();
+    static unsigned long getSketchVertexColor();
     static const unsigned long & defaultSketchVertexColor();
     static void removeSketchVertexColor();
     static void setSketchVertexColor(const unsigned long &v);
@@ -1376,7 +1376,7 @@ public:
     /// Accessor for parameter EditedEdgeColor
     ///
     /// Colour of normal geometry in sketch edit mode. Applies at once.
-    static const unsigned long & getEditedEdgeColor();
+    static unsigned long getEditedEdgeColor();
     static const unsigned long & defaultEditedEdgeColor();
     static void removeEditedEdgeColor();
     static void setEditedEdgeColor(const unsigned long &v);
@@ -1389,7 +1389,7 @@ public:
     ///
     /// Colour of construction geometry in sketch edit mode. Applies at
     /// once.
-    static const unsigned long & getConstructionColor();
+    static unsigned long getConstructionColor();
     static const unsigned long & defaultConstructionColor();
     static void removeConstructionColor();
     static void setConstructionColor(const unsigned long &v);
@@ -1402,7 +1402,7 @@ public:
     ///
     /// Colour of internal alignment geometry in sketch edit mode. Applies
     /// at once.
-    static const unsigned long & getInternalAlignedGeoColor();
+    static unsigned long getInternalAlignedGeoColor();
     static const unsigned long & defaultInternalAlignedGeoColor();
     static void removeInternalAlignedGeoColor();
     static void setInternalAlignedGeoColor(const unsigned long &v);
@@ -1415,7 +1415,7 @@ public:
     ///
     /// Colour of a fully constrained element of normal geometry in sketch
     /// edit mode. Applies at once.
-    static const unsigned long & getFullyConstraintElementColor();
+    static unsigned long getFullyConstraintElementColor();
     static const unsigned long & defaultFullyConstraintElementColor();
     static void removeFullyConstraintElementColor();
     static void setFullyConstraintElementColor(const unsigned long &v);
@@ -1428,7 +1428,7 @@ public:
     ///
     /// Colour of a fully constrained element of construction geometry in
     /// sketch edit mode. Applies at once.
-    static const unsigned long & getFullyConstraintConstructionElementColor();
+    static unsigned long getFullyConstraintConstructionElementColor();
     static const unsigned long & defaultFullyConstraintConstructionElementColor();
     static void removeFullyConstraintConstructionElementColor();
     static void setFullyConstraintConstructionElementColor(const unsigned long &v);
@@ -1441,7 +1441,7 @@ public:
     ///
     /// Colour of a fully constrained element of internal alignment
     /// geometry in sketch edit mode. Applies at once.
-    static const unsigned long & getFullyConstraintInternalAlignmentColor();
+    static unsigned long getFullyConstraintInternalAlignmentColor();
     static const unsigned long & defaultFullyConstraintInternalAlignmentColor();
     static void removeFullyConstraintInternalAlignmentColor();
     static void setFullyConstraintInternalAlignmentColor(const unsigned long &v);
@@ -1454,7 +1454,7 @@ public:
     ///
     /// Colour of the geometry of a sketch with conflicting or redundant
     /// constraints in sketch edit mode. Applies at once.
-    static const unsigned long & getInvalidSketchColor();
+    static unsigned long getInvalidSketchColor();
     static const unsigned long & defaultInvalidSketchColor();
     static void removeInvalidSketchColor();
     static void setInvalidSketchColor(const unsigned long &v);
@@ -1467,7 +1467,7 @@ public:
     ///
     /// Colour of the geometry of a fully constrained sketch in sketch
     /// edit mode. Applies at once.
-    static const unsigned long & getFullyConstrainedColor();
+    static unsigned long getFullyConstrainedColor();
     static const unsigned long & defaultFullyConstrainedColor();
     static void removeFullyConstrainedColor();
     static void setFullyConstrainedColor(const unsigned long &v);
@@ -1480,7 +1480,7 @@ public:
     ///
     /// Colour of dimensional constraints in sketch edit mode. Applies at
     /// once.
-    static const unsigned long & getConstrainedDimColor();
+    static unsigned long getConstrainedDimColor();
     static const unsigned long & defaultConstrainedDimColor();
     static void removeConstrainedDimColor();
     static void setConstrainedDimColor(const unsigned long &v);
@@ -1492,7 +1492,7 @@ public:
     /// Accessor for parameter ConstrainedIcoColor
     ///
     /// Colour of constraint symbols in sketch edit mode. Applies at once.
-    static const unsigned long & getConstrainedIcoColor();
+    static unsigned long getConstrainedIcoColor();
     static const unsigned long & defaultConstrainedIcoColor();
     static void removeConstrainedIcoColor();
     static void setConstrainedIcoColor(const unsigned long &v);
@@ -1505,7 +1505,7 @@ public:
     ///
     /// Colour of dimensional constraints in 3D sketch edit mode, the 3D
     /// sketch's light teal, bordered in its outline colour. Applies at once.
-    static const unsigned long & getSketch3DDimColor();
+    static unsigned long getSketch3DDimColor();
     static const unsigned long & defaultSketch3DDimColor();
     static void removeSketch3DDimColor();
     static void setSketch3DDimColor(const unsigned long &v);
@@ -1518,7 +1518,7 @@ public:
     ///
     /// Colour of constraint symbols in 3D sketch edit mode, the 3D
     /// sketch's light teal, bordered in its outline colour. Applies at once.
-    static const unsigned long & getSketch3DIcoColor();
+    static unsigned long getSketch3DIcoColor();
     static const unsigned long & defaultSketch3DIcoColor();
     static void removeSketch3DIcoColor();
     static void setSketch3DIcoColor(const unsigned long &v);
@@ -1532,7 +1532,7 @@ public:
     /// Colour of the border round a 3D sketch's dimensions and constraint
     /// symbols, so they read on a dark background and a light one.
     /// Applies at once.
-    static const unsigned long & getSketch3DOutlineColor();
+    static unsigned long getSketch3DOutlineColor();
     static const unsigned long & defaultSketch3DOutlineColor();
     static void removeSketch3DOutlineColor();
     static void setSketch3DOutlineColor(const unsigned long &v);
@@ -1545,7 +1545,7 @@ public:
     ///
     /// Colour of the border round a sketch's dimensions, constraint
     /// symbols and on-view parameters in edit mode. Applies at once.
-    static const unsigned long & getConstrainedOutlineColor();
+    static unsigned long getConstrainedOutlineColor();
     static const unsigned long & defaultConstrainedOutlineColor();
     static void removeConstrainedOutlineColor();
     static void setConstrainedOutlineColor(const unsigned long &v);
@@ -1558,7 +1558,7 @@ public:
     ///
     /// Colour of dimensional constraints in 3D sketch edit mode when the
     /// view's background is light. Applies at once.
-    static const unsigned long & getSketch3DDimColorLight();
+    static unsigned long getSketch3DDimColorLight();
     static const unsigned long & defaultSketch3DDimColorLight();
     static void removeSketch3DDimColorLight();
     static void setSketch3DDimColorLight(const unsigned long &v);
@@ -1571,7 +1571,7 @@ public:
     ///
     /// Colour of constraint symbols in 3D sketch edit mode when the view's
     /// background is light. Applies at once.
-    static const unsigned long & getSketch3DIcoColorLight();
+    static unsigned long getSketch3DIcoColorLight();
     static const unsigned long & defaultSketch3DIcoColorLight();
     static void removeSketch3DIcoColorLight();
     static void setSketch3DIcoColorLight(const unsigned long &v);
@@ -1584,7 +1584,7 @@ public:
     ///
     /// Colour of the border round a 3D sketch's dimensions and constraint
     /// symbols when the view's background is light. Applies at once.
-    static const unsigned long & getSketch3DOutlineColorLight();
+    static unsigned long getSketch3DOutlineColorLight();
     static const unsigned long & defaultSketch3DOutlineColorLight();
     static void removeSketch3DOutlineColorLight();
     static void setSketch3DOutlineColorLight(const unsigned long &v);
@@ -1597,7 +1597,7 @@ public:
     ///
     /// Colour of dimensional constraints in sketch edit mode when the
     /// view's background is light. Applies at once.
-    static const unsigned long & getConstrainedDimColorLight();
+    static unsigned long getConstrainedDimColorLight();
     static const unsigned long & defaultConstrainedDimColorLight();
     static void removeConstrainedDimColorLight();
     static void setConstrainedDimColorLight(const unsigned long &v);
@@ -1610,7 +1610,7 @@ public:
     ///
     /// Colour of constraint symbols in sketch edit mode when the view's
     /// background is light. Applies at once.
-    static const unsigned long & getConstrainedIcoColorLight();
+    static unsigned long getConstrainedIcoColorLight();
     static const unsigned long & defaultConstrainedIcoColorLight();
     static void removeConstrainedIcoColorLight();
     static void setConstrainedIcoColorLight(const unsigned long &v);
@@ -1624,7 +1624,7 @@ public:
     /// Colour of the border round a sketch's dimensions, constraint symbols
     /// and on-view parameters when the view's background is light. Applies
     /// at once.
-    static const unsigned long & getConstrainedOutlineColorLight();
+    static unsigned long getConstrainedOutlineColorLight();
     static const unsigned long & defaultConstrainedOutlineColorLight();
     static void removeConstrainedOutlineColorLight();
     static void setConstrainedOutlineColorLight(const unsigned long &v);
@@ -1638,7 +1638,7 @@ public:
     /// Width in pixels of the border round the dimensions, constraint
     /// symbols and on-view parameters of 2D and 3D sketches in edit mode;
     /// 0 for none. Applies at once.
-    static const long & getConstraintOutlineWidth();
+    static long getConstraintOutlineWidth();
     static const long & defaultConstraintOutlineWidth();
     static void removeConstraintOutlineWidth();
     static void setConstraintOutlineWidth(const long &v);
@@ -1651,7 +1651,7 @@ public:
     ///
     /// Colour of reference (non-driving) dimensional constraints in
     /// sketch edit mode. Applies at once.
-    static const unsigned long & getNonDrivingConstrDimColor();
+    static unsigned long getNonDrivingConstrDimColor();
     static const unsigned long & defaultNonDrivingConstrDimColor();
     static void removeNonDrivingConstrDimColor();
     static void setNonDrivingConstrDimColor(const unsigned long &v);
@@ -1664,7 +1664,7 @@ public:
     ///
     /// Colour of dimensional constraints whose value is an expression in
     /// sketch edit mode. Applies at once.
-    static const unsigned long & getExprBasedConstrDimColor();
+    static unsigned long getExprBasedConstrDimColor();
     static const unsigned long & defaultExprBasedConstrDimColor();
     static void removeExprBasedConstrDimColor();
     static void setExprBasedConstrDimColor(const unsigned long &v);
@@ -1677,7 +1677,7 @@ public:
     ///
     /// Colour of deactivated constraints in sketch edit mode. Applies at
     /// once.
-    static const unsigned long & getDeactivatedConstrDimColor();
+    static unsigned long getDeactivatedConstrDimColor();
     static const unsigned long & defaultDeactivatedConstrDimColor();
     static void removeDeactivatedConstrDimColor();
     static void setDeactivatedConstrDimColor(const unsigned long &v);
@@ -1689,7 +1689,7 @@ public:
     /// Accessor for parameter ExternalColor
     ///
     /// Colour of external geometry in sketch edit mode. Applies at once.
-    static const unsigned long & getExternalColor();
+    static unsigned long getExternalColor();
     static const unsigned long & defaultExternalColor();
     static void removeExternalColor();
     static void setExternalColor(const unsigned long &v);
@@ -1702,7 +1702,7 @@ public:
     ///
     /// Colour of defining external geometry in sketch edit mode. Applies
     /// at once.
-    static const unsigned long & getExternalDefiningColor();
+    static unsigned long getExternalDefiningColor();
     static const unsigned long & defaultExternalDefiningColor();
     static void removeExternalDefiningColor();
     static void setExternalDefiningColor(const unsigned long &v);
@@ -1715,7 +1715,7 @@ public:
     ///
     /// Colour of the information layer -- B-spline polygons, combs, hints
     /// -- in sketch edit mode. Applies at once.
-    static const unsigned long & getInformationColor();
+    static unsigned long getInformationColor();
     static const unsigned long & defaultInformationColor();
     static void removeInformationColor();
     static void setInformationColor(const unsigned long &v);
@@ -1728,7 +1728,7 @@ public:
     ///
     /// Colour of frozen external geometry in sketch edit mode. Applies at
     /// once.
-    static const unsigned long & getFrozenColor();
+    static unsigned long getFrozenColor();
     static const unsigned long & defaultFrozenColor();
     static void removeFrozenColor();
     static void setFrozenColor(const unsigned long &v);
@@ -1741,7 +1741,7 @@ public:
     ///
     /// Colour of detached external geometry in sketch edit mode. Applies
     /// at once.
-    static const unsigned long & getDetachedColor();
+    static unsigned long getDetachedColor();
     static const unsigned long & defaultDetachedColor();
     static void removeDetachedColor();
     static void setDetachedColor(const unsigned long &v);
@@ -1754,7 +1754,7 @@ public:
     ///
     /// Colour of external geometry whose source is missing in sketch edit
     /// mode. Applies at once.
-    static const unsigned long & getMissingColor();
+    static unsigned long getMissingColor();
     static const unsigned long & defaultMissingColor();
     static void removeMissingColor();
     static void setMissingColor(const unsigned long &v);
@@ -1767,7 +1767,7 @@ public:
     ///
     /// Algorithm a sketch is solved with: 0 BFGS, 1 Levenberg-Marquardt,
     /// 2 DogLeg. Used at the next solve.
-    static const long & getDefaultSolver();
+    static long getDefaultSolver();
     static const long & defaultDefaultSolver();
     static void removeDefaultSolver();
     static void setDefaultSolver(const long &v);
@@ -1780,7 +1780,7 @@ public:
     ///
     /// Gauss step of the DogLeg solver: 0 FullPivLU, 1
     /// LeastNormFullPivLU, 2 LeastNormLdlt.
-    static const long & getDogLegGaussStep();
+    static long getDogLegGaussStep();
     static const long & defaultDogLegGaussStep();
     static void removeDogLegGaussStep();
     static void setDogLegGaussStep(const long &v);
@@ -1792,7 +1792,7 @@ public:
     /// Accessor for parameter MaxIter
     ///
     /// Largest number of iterations of the sketch solver, up to 999.
-    static const long & getMaxIter();
+    static long getMaxIter();
     static const long & defaultMaxIter();
     static void removeMaxIter();
     static void setMaxIter(const long &v);
@@ -1805,7 +1805,7 @@ public:
     ///
     /// Multiply the iteration limit of the sketch solver by the number of
     /// parameters of the sketch.
-    static const bool & getSketchSizeMultiplier();
+    static bool getSketchSizeMultiplier();
     static const bool & defaultSketchSizeMultiplier();
     static void removeSketchSizeMultiplier();
     static void setSketchSizeMultiplier(const bool &v);
@@ -1818,7 +1818,7 @@ public:
     ///
     /// Squared error below which a solution of the sketch solver counts
     /// as converged. Text, read as a number.
-    static const std::string & getConvergence();
+    static std::string getConvergence();
     static const std::string & defaultConvergence();
     static void removeConvergence();
     static void setConvergence(const std::string &v);
@@ -1830,7 +1830,7 @@ public:
     /// Accessor for parameter QRMethod
     ///
     /// QR decomposition used to diagnose a sketch: 0 dense, 1 sparse.
-    static const long & getQRMethod();
+    static long getQRMethod();
     static const long & defaultQRMethod();
     static void removeQRMethod();
     static void setQRMethod(const long &v);
@@ -1843,7 +1843,7 @@ public:
     ///
     /// Values below this are taken for zero while a sketch is diagnosed
     /// by QR decomposition. Text, read as a number.
-    static const std::string & getQRPivotThreshold();
+    static std::string getQRPivotThreshold();
     static const std::string & defaultQRPivotThreshold();
     static void removeQRPivotThreshold();
     static void setQRPivotThreshold(const std::string &v);
@@ -1856,7 +1856,7 @@ public:
     ///
     /// Algorithm used to find redundant constraints: 0 BFGS, 1 Levenberg-
     /// Marquardt, 2 DogLeg.
-    static const long & getRedundantDefaultSolver();
+    static long getRedundantDefaultSolver();
     static const long & defaultRedundantDefaultSolver();
     static void removeRedundantDefaultSolver();
     static void setRedundantDefaultSolver(const long &v);
@@ -1869,7 +1869,7 @@ public:
     ///
     /// Largest number of iterations of the solver that finds redundant
     /// constraints, up to 999.
-    static const long & getRedundantSolverMaxIterations();
+    static long getRedundantSolverMaxIterations();
     static const long & defaultRedundantSolverMaxIterations();
     static void removeRedundantSolverMaxIterations();
     static void setRedundantSolverMaxIterations(const long &v);
@@ -1882,7 +1882,7 @@ public:
     ///
     /// Multiply the iteration limit of the solver that finds redundant
     /// constraints by the number of parameters of the sketch.
-    static const bool & getRedundantSketchSizeMultiplier();
+    static bool getRedundantSketchSizeMultiplier();
     static const bool & defaultRedundantSketchSizeMultiplier();
     static void removeRedundantSketchSizeMultiplier();
     static void setRedundantSketchSizeMultiplier(const bool &v);
@@ -1895,7 +1895,7 @@ public:
     ///
     /// Squared error below which a solution counts as converged, for the
     /// solver that finds redundant constraints. Text, read as a number.
-    static const std::string & getRedundantConvergence();
+    static std::string getRedundantConvergence();
     static const std::string & defaultRedundantConvergence();
     static void removeRedundantConvergence();
     static void setRedundantConvergence(const std::string &v);
@@ -1908,7 +1908,7 @@ public:
     ///
     /// Messages of the sketch solver in the report view: 0 none, 1
     /// minimal, 2 at every iteration.
-    static const long & getDebugMode();
+    static long getDebugMode();
     static const long & defaultDebugMode();
     static void removeDebugMode();
     static void setDebugMode(const long &v);
@@ -1921,7 +1921,7 @@ public:
     ///
     /// Tolerance eps of the Levenberg-Marquardt solver. Text, read as a
     /// number.
-    static const std::string & getLM_eps();
+    static std::string getLM_eps();
     static const std::string & defaultLM_eps();
     static void removeLM_eps();
     static void setLM_eps(const std::string &v);
@@ -1934,7 +1934,7 @@ public:
     ///
     /// Tolerance eps1 of the Levenberg-Marquardt solver. Text, read as a
     /// number.
-    static const std::string & getLM_eps1();
+    static std::string getLM_eps1();
     static const std::string & defaultLM_eps1();
     static void removeLM_eps1();
     static void setLM_eps1(const std::string &v);
@@ -1947,7 +1947,7 @@ public:
     ///
     /// Factor tau of the Levenberg-Marquardt solver. Text, read as a
     /// number.
-    static const std::string & getLM_tau();
+    static std::string getLM_tau();
     static const std::string & defaultLM_tau();
     static void removeLM_tau();
     static void setLM_tau(const std::string &v);
@@ -1959,7 +1959,7 @@ public:
     /// Accessor for parameter DL_tolg
     ///
     /// Tolerance tolg of the DogLeg solver. Text, read as a number.
-    static const std::string & getDL_tolg();
+    static std::string getDL_tolg();
     static const std::string & defaultDL_tolg();
     static void removeDL_tolg();
     static void setDL_tolg(const std::string &v);
@@ -1971,7 +1971,7 @@ public:
     /// Accessor for parameter DL_tolx
     ///
     /// Tolerance tolx of the DogLeg solver. Text, read as a number.
-    static const std::string & getDL_tolx();
+    static std::string getDL_tolx();
     static const std::string & defaultDL_tolx();
     static void removeDL_tolx();
     static void setDL_tolx(const std::string &v);
@@ -1983,7 +1983,7 @@ public:
     /// Accessor for parameter DL_tolf
     ///
     /// Tolerance tolf of the DogLeg solver. Text, read as a number.
-    static const std::string & getDL_tolf();
+    static std::string getDL_tolf();
     static const std::string & defaultDL_tolf();
     static void removeDL_tolf();
     static void setDL_tolf(const std::string &v);
@@ -1996,7 +1996,7 @@ public:
     ///
     /// Tolerance eps of Levenberg-Marquardt when it looks for redundant
     /// constraints. Text, read as a number.
-    static const std::string & getRedundant_LM_eps();
+    static std::string getRedundant_LM_eps();
     static const std::string & defaultRedundant_LM_eps();
     static void removeRedundant_LM_eps();
     static void setRedundant_LM_eps(const std::string &v);
@@ -2009,7 +2009,7 @@ public:
     ///
     /// Tolerance eps1 of Levenberg-Marquardt when it looks for redundant
     /// constraints. Text, read as a number.
-    static const std::string & getRedundant_LM_eps1();
+    static std::string getRedundant_LM_eps1();
     static const std::string & defaultRedundant_LM_eps1();
     static void removeRedundant_LM_eps1();
     static void setRedundant_LM_eps1(const std::string &v);
@@ -2022,7 +2022,7 @@ public:
     ///
     /// Factor tau of Levenberg-Marquardt when it looks for redundant
     /// constraints. Text, read as a number.
-    static const std::string & getRedundant_LM_tau();
+    static std::string getRedundant_LM_tau();
     static const std::string & defaultRedundant_LM_tau();
     static void removeRedundant_LM_tau();
     static void setRedundant_LM_tau(const std::string &v);
@@ -2035,7 +2035,7 @@ public:
     ///
     /// Tolerance tolg of DogLeg when it looks for redundant constraints.
     /// Text, read as a number.
-    static const std::string & getRedundant_DL_tolg();
+    static std::string getRedundant_DL_tolg();
     static const std::string & defaultRedundant_DL_tolg();
     static void removeRedundant_DL_tolg();
     static void setRedundant_DL_tolg(const std::string &v);
@@ -2048,7 +2048,7 @@ public:
     ///
     /// Tolerance tolx of DogLeg when it looks for redundant constraints.
     /// Text, read as a number.
-    static const std::string & getRedundant_DL_tolx();
+    static std::string getRedundant_DL_tolx();
     static const std::string & defaultRedundant_DL_tolx();
     static void removeRedundant_DL_tolx();
     static void setRedundant_DL_tolx(const std::string &v);
@@ -2061,7 +2061,7 @@ public:
     ///
     /// Tolerance tolf of DogLeg when it looks for redundant constraints.
     /// Text, read as a number.
-    static const std::string & getRedundant_DL_tolf();
+    static std::string getRedundant_DL_tolf();
     static const std::string & defaultRedundant_DL_tolf();
     static void removeRedundant_DL_tolf();
     static void setRedundant_DL_tolf(const std::string &v);
@@ -2074,7 +2074,7 @@ public:
     ///
     /// Keep the order of the columns when a sketch's parameters are
     /// diagnosed by QR decomposition. For comparing results.
-    static const bool & getParameterQRKeepsColumnOrder();
+    static bool getParameterQRKeepsColumnOrder();
     static const bool & defaultParameterQRKeepsColumnOrder();
     static void removeParameterQRKeepsColumnOrder();
     static void setParameterQRKeepsColumnOrder(const bool &v);
@@ -2087,7 +2087,7 @@ public:
     ///
     /// Skip the QR decomposition of the constraints when a sketch is
     /// diagnosed and it is not needed. For comparing results.
-    static const bool & getSkipUnneededConstraintQR();
+    static bool getSkipUnneededConstraintQR();
     static const bool & defaultSkipUnneededConstraintQR();
     static void removeSkipUnneededConstraintQR();
     static void setSkipUnneededConstraintQR(const bool &v);
@@ -2100,7 +2100,7 @@ public:
     ///
     /// Fill the Jacobian of a sketch from the parameters each constraint
     /// names instead of from all of them. For comparing results.
-    static const bool & getFillJacobianFromConstraintParams();
+    static bool getFillJacobianFromConstraintParams();
     static const bool & defaultFillJacobianFromConstraintParams();
     static void removeFillJacobianFromConstraintParams();
     static void setFillJacobianFromConstraintParams(const bool &v);
@@ -2113,7 +2113,7 @@ public:
     ///
     /// The Solver messages box of the sketch task panel was open when the
     /// sketch was last left. Stored by the program.
-    static const bool & getExpandedMessagesWidget();
+    static bool getExpandedMessagesWidget();
     static const bool & defaultExpandedMessagesWidget();
     static void removeExpandedMessagesWidget();
     static void setExpandedMessagesWidget(const bool &v);
@@ -2126,7 +2126,7 @@ public:
     ///
     /// The Advanced solver control box of the sketch task panel was open
     /// when the sketch was last left. Stored by the program.
-    static const bool & getExpandedSolverAdvancedWidget();
+    static bool getExpandedSolverAdvancedWidget();
     static const bool & defaultExpandedSolverAdvancedWidget();
     static void removeExpandedSolverAdvancedWidget();
     static void setExpandedSolverAdvancedWidget(const bool &v);
@@ -2139,7 +2139,7 @@ public:
     ///
     /// The Edit controls box of the sketch task panel was open when the
     /// sketch was last left. Stored by the program.
-    static const bool & getExpandedEditControlWidget();
+    static bool getExpandedEditControlWidget();
     static const bool & defaultExpandedEditControlWidget();
     static void removeExpandedEditControlWidget();
     static void setExpandedEditControlWidget(const bool &v);
@@ -2152,7 +2152,7 @@ public:
     ///
     /// The Constraints box of the sketch task panel was open when the
     /// sketch was last left. Stored by the program.
-    static const bool & getExpandedConstraintsWidget();
+    static bool getExpandedConstraintsWidget();
     static const bool & defaultExpandedConstraintsWidget();
     static void removeExpandedConstraintsWidget();
     static void setExpandedConstraintsWidget(const bool &v);
@@ -2165,7 +2165,7 @@ public:
     ///
     /// The Elements box of the sketch task panel was open when the sketch
     /// was last left. Stored by the program.
-    static const bool & getExpandedElementsWidget();
+    static bool getExpandedElementsWidget();
     static const bool & defaultExpandedElementsWidget();
     static void removeExpandedElementsWidget();
     static void setExpandedElementsWidget(const bool &v);
@@ -2179,7 +2179,7 @@ public:
     /// Width in pixels the dialog that asks for the value of a
     /// dimensional constraint last had; used when above 100. Stored by
     /// the program when the dialog closes.
-    static const long & getDatumDialogWidth();
+    static long getDatumDialogWidth();
     static const long & defaultDatumDialogWidth();
     static void removeDatumDialogWidth();
     static void setDatumDialogWidth(const long &v);
@@ -2194,7 +2194,7 @@ public:
     /// geometry outside the sketch, 0 for off; the next constraint tool
     /// starts in it. Stored when an external geometry command is pressed
     /// inside a constraint tool.
-    static const long & getConstraintExternalPick();
+    static long getConstraintExternalPick();
     static const long & defaultConstraintExternalPick();
     static void removeConstraintExternalPick();
     static void setConstraintExternalPick(const long &v);
@@ -2207,7 +2207,7 @@ public:
     ///
     /// The filter of the constraint list of the sketch task panel was
     /// last on. Stored when its box is toggled.
-    static const bool & getConstraintFilterEnabled();
+    static bool getConstraintFilterEnabled();
     static const bool & defaultConstraintFilterEnabled();
     static void removeConstraintFilterEnabled();
     static void setConstraintFilterEnabled(const bool &v);
@@ -2221,7 +2221,7 @@ public:
     /// Which kinds of elements the element list of the sketch task panel
     /// last showed, a bit for each entry of its filter; all of them
     /// while it has not been used. Stored when the filter changes.
-    static const long & getElementFilterState();
+    static long getElementFilterState();
     static const long & defaultElementFilterState();
     static void removeElementFilterState();
     static void setElementFilterState(const long &v);

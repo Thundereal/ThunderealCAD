@@ -28,6 +28,9 @@ GroupParams.define()
 ]]]*/
 
 // Auto generated code (Tools/params_utils.py:198)
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -35,20 +38,20 @@ GroupParams.define()
 #include "GroupParams.h"
 using namespace App;
 
-// Auto generated code (Tools/params_utils.py:210)
+// Auto generated code (Tools/params_utils.py:213)
 namespace {
 class GroupParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(GroupParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    bool ClaimAllChildren;
-    bool KeepHiddenChildren;
-    bool ExportChildren;
-    bool CreateOrigin;
-    bool GeoGroupAllowCrossLink;
-    bool CreateGroupInGroup;
+    std::atomic<bool> ClaimAllChildren;
+    std::atomic<bool> KeepHiddenChildren;
+    std::atomic<bool> ExportChildren;
+    std::atomic<bool> CreateOrigin;
+    std::atomic<bool> GeoGroupAllowCrossLink;
+    std::atomic<bool> CreateGroupInGroup;
 
-    // Auto generated code (Tools/params_utils.py:254)
+    // Auto generated code (Tools/params_utils.py:264)
     GroupParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Group");
         handle->Attach(this);
@@ -67,10 +70,10 @@ public:
         funcs["CreateGroupInGroup"] = &GroupParamsP::updateCreateGroupInGroup;
     }
 
-    // Auto generated code (Tools/params_utils.py:284)
+    // Auto generated code (Tools/params_utils.py:294)
     ~GroupParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:297)
+    // Auto generated code (Tools/params_utils.py:307)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -81,33 +84,33 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateClaimAllChildren(GroupParamsP *self) {
         self->ClaimAllChildren = self->handle->GetBool("ClaimAllChildren", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateKeepHiddenChildren(GroupParamsP *self) {
         self->KeepHiddenChildren = self->handle->GetBool("KeepHiddenChildren", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateExportChildren(GroupParamsP *self) {
         self->ExportChildren = self->handle->GetBool("ExportChildren", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCreateOrigin(GroupParamsP *self) {
         self->CreateOrigin = self->handle->GetBool("CreateOrigin", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateGeoGroupAllowCrossLink(GroupParamsP *self) {
         self->GeoGroupAllowCrossLink = self->handle->GetBool("GeoGroupAllowCrossLink", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCreateGroupInGroup(GroupParamsP *self) {
         self->CreateGroupInGroup = self->handle->GetBool("CreateGroupInGroup", true);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:336)
+// Auto generated code (Tools/params_utils.py:371)
 GroupParamsP *instance() {
     static GroupParamsP *inst = new GroupParamsP;
     return inst;
@@ -115,7 +118,7 @@ GroupParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:352)
+// Auto generated code (Tools/params_utils.py:387)
 static const App::ParamRegistry::Registrar _GroupParamsRegistrar({
     App::ParamInfo("App", "GroupParams", "User parameter:BaseApp/Preferences/Group", "ClaimAllChildren", "ClaimAllChildren", App::ParamInfo::Bool, true)
         .setTitle("Claim all children")
@@ -147,101 +150,101 @@ static const App::ParamRegistry::Registrar _GroupParamsRegistrar({
 "If the option is enabled, then the new group will be created inside the\n"
 "selected group. If disabled, then the selected group will be moved into\n"
 "the newly created group instead."),
-});
+}, [] { (void)instance(); }, false);
 
-// Auto generated code (Tools/params_utils.py:368)
+// Auto generated code (Tools/params_utils.py:409)
 ParameterGrp::handle GroupParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GroupParams::docClaimAllChildren() {
     return QT_TRANSLATE_NOOP("GroupParams",
 "Claim all children objects in tree view. If disabled, then only claim\n"
 "children that are not claimed by other children.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GroupParams::getClaimAllChildren() {
-    return instance()->ClaimAllChildren;
+// Auto generated code (Tools/params_utils.py:446)
+bool GroupParams::getClaimAllChildren() {
+    return instance()->ClaimAllChildren.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GroupParams::defaultClaimAllChildren() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GroupParams::setClaimAllChildren(const bool &v) {
     instance()->handle->SetBool("ClaimAllChildren",v);
     instance()->ClaimAllChildren = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GroupParams::removeClaimAllChildren() {
     instance()->handle->RemoveBool("ClaimAllChildren");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GroupParams::docKeepHiddenChildren() {
     return QT_TRANSLATE_NOOP("GroupParams",
 "Remember invisible children objects and keep those objects hidden\n"
 "when the group is made visible.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GroupParams::getKeepHiddenChildren() {
-    return instance()->KeepHiddenChildren;
+// Auto generated code (Tools/params_utils.py:446)
+bool GroupParams::getKeepHiddenChildren() {
+    return instance()->KeepHiddenChildren.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GroupParams::defaultKeepHiddenChildren() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GroupParams::setKeepHiddenChildren(const bool &v) {
     instance()->handle->SetBool("KeepHiddenChildren",v);
     instance()->KeepHiddenChildren = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GroupParams::removeKeepHiddenChildren() {
     instance()->handle->RemoveBool("KeepHiddenChildren");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GroupParams::docExportChildren() {
     return QT_TRANSLATE_NOOP("GroupParams",
 "Export visible children (e.g. when doing STEP export). Note, that once this option\n"
 "is enabled, the group object will be touched when its child toggles visibility.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GroupParams::getExportChildren() {
-    return instance()->ExportChildren;
+// Auto generated code (Tools/params_utils.py:446)
+bool GroupParams::getExportChildren() {
+    return instance()->ExportChildren.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GroupParams::defaultExportChildren() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GroupParams::setExportChildren(const bool &v) {
     instance()->handle->SetBool("ExportChildren",v);
     instance()->ExportChildren = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GroupParams::removeExportChildren() {
     instance()->handle->RemoveBool("ExportChildren");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GroupParams::docCreateOrigin() {
     return QT_TRANSLATE_NOOP("GroupParams",
 "Create all origin features when the origin group is created. If Disabled\n"
@@ -249,29 +252,29 @@ const char *GroupParams::docCreateOrigin() {
 "for the first time.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GroupParams::getCreateOrigin() {
-    return instance()->CreateOrigin;
+// Auto generated code (Tools/params_utils.py:446)
+bool GroupParams::getCreateOrigin() {
+    return instance()->CreateOrigin.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GroupParams::defaultCreateOrigin() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GroupParams::setCreateOrigin(const bool &v) {
     instance()->handle->SetBool("CreateOrigin",v);
     instance()->CreateOrigin = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GroupParams::removeCreateOrigin() {
     instance()->handle->RemoveBool("CreateOrigin");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GroupParams::docGeoGroupAllowCrossLink() {
     return QT_TRANSLATE_NOOP("GroupParams",
 "Allow objects to be contained in more than one GeoFeatureGroup (e.g. App::Part).\n"
@@ -279,29 +282,29 @@ const char *GroupParams::docGeoGroupAllowCrossLink() {
 "WARNING! Disabling this option may produce an invalid group after changing its children.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GroupParams::getGeoGroupAllowCrossLink() {
-    return instance()->GeoGroupAllowCrossLink;
+// Auto generated code (Tools/params_utils.py:446)
+bool GroupParams::getGeoGroupAllowCrossLink() {
+    return instance()->GeoGroupAllowCrossLink.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GroupParams::defaultGeoGroupAllowCrossLink() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GroupParams::setGeoGroupAllowCrossLink(const bool &v) {
     instance()->handle->SetBool("GeoGroupAllowCrossLink",v);
     instance()->GeoGroupAllowCrossLink = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GroupParams::removeGeoGroupAllowCrossLink() {
     instance()->handle->RemoveBool("GeoGroupAllowCrossLink");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *GroupParams::docCreateGroupInGroup() {
     return QT_TRANSLATE_NOOP("GroupParams",
 "This option only applies to creating a new group when there is a single\n"
@@ -312,24 +315,24 @@ const char *GroupParams::docCreateGroupInGroup() {
 "the newly created group instead.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & GroupParams::getCreateGroupInGroup() {
-    return instance()->CreateGroupInGroup;
+// Auto generated code (Tools/params_utils.py:446)
+bool GroupParams::getCreateGroupInGroup() {
+    return instance()->CreateGroupInGroup.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & GroupParams::defaultCreateGroupInGroup() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void GroupParams::setCreateGroupInGroup(const bool &v) {
     instance()->handle->SetBool("CreateGroupInGroup",v);
     instance()->CreateGroupInGroup = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void GroupParams::removeCreateGroupInGroup() {
     instance()->handle->RemoveBool("CreateGroupInGroup");
 }

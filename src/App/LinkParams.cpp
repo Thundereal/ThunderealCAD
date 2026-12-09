@@ -28,6 +28,9 @@ LinkParams.define()
 ]]]*/
 
 // Auto generated code (Tools/params_utils.py:198)
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -35,20 +38,21 @@ LinkParams.define()
 #include "LinkParams.h"
 using namespace App;
 
-// Auto generated code (Tools/params_utils.py:210)
+// Auto generated code (Tools/params_utils.py:213)
 namespace {
 class LinkParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(LinkParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    bool HideScaleVector;
-    bool CreateInPlace;
-    bool CreateInContainer;
+    std::atomic<bool> HideScaleVector;
+    std::atomic<bool> CreateInPlace;
+    std::atomic<bool> CreateInContainer;
     std::string ActiveContainerKey;
-    bool CopyOnChangeApplyToAll;
-    bool ShowElement;
+    std::atomic<bool> CopyOnChangeApplyToAll;
+    std::atomic<bool> ShowElement;
+    mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:254)
+    // Auto generated code (Tools/params_utils.py:264)
     LinkParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Link");
         handle->Attach(this);
@@ -67,10 +71,10 @@ public:
         funcs["ShowElement"] = &LinkParamsP::updateShowElement;
     }
 
-    // Auto generated code (Tools/params_utils.py:284)
+    // Auto generated code (Tools/params_utils.py:294)
     ~LinkParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:297)
+    // Auto generated code (Tools/params_utils.py:307)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -81,33 +85,35 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateHideScaleVector(LinkParamsP *self) {
         self->HideScaleVector = self->handle->GetBool("HideScaleVector", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCreateInPlace(LinkParamsP *self) {
         self->CreateInPlace = self->handle->GetBool("CreateInPlace", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCreateInContainer(LinkParamsP *self) {
         self->CreateInContainer = self->handle->GetBool("CreateInContainer", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateActiveContainerKey(LinkParamsP *self) {
-        self->ActiveContainerKey = self->handle->GetASCII("ActiveContainerKey", "");
+        auto v = self->handle->GetASCII("ActiveContainerKey", "");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->ActiveContainerKey = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCopyOnChangeApplyToAll(LinkParamsP *self) {
         self->CopyOnChangeApplyToAll = self->handle->GetBool("CopyOnChangeApplyToAll", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateShowElement(LinkParamsP *self) {
         self->ShowElement = self->handle->GetBool("ShowElement", true);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:336)
+// Auto generated code (Tools/params_utils.py:371)
 LinkParamsP *instance() {
     static LinkParamsP *inst = new LinkParamsP;
     return inst;
@@ -115,7 +121,7 @@ LinkParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:352)
+// Auto generated code (Tools/params_utils.py:387)
 static const App::ParamRegistry::Registrar _LinkParamsRegistrar({
     App::ParamInfo("App", "LinkParams", "User parameter:BaseApp/Preferences/Link", "HideScaleVector", "HideScaleVector", App::ParamInfo::Bool, true)
         .setTitle("Hide Scale Vector")
@@ -144,14 +150,14 @@ static const App::ParamRegistry::Registrar _LinkParamsRegistrar({
         .setDoc("Default value of the \"ShowElement\" property in an App::Link object,\n"
 "which specifies whether to show the link array element as individual\n"
 "object in the tree view."),
-});
+}, [] { (void)instance(); }, false);
 
-// Auto generated code (Tools/params_utils.py:368)
+// Auto generated code (Tools/params_utils.py:409)
 ParameterGrp::handle LinkParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *LinkParams::docHideScaleVector() {
     return QT_TRANSLATE_NOOP("LinkParams",
 "Hide the per-axis ScaleVector property of links in the property\n"
@@ -159,29 +165,29 @@ const char *LinkParams::docHideScaleVector() {
 "afterwards.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & LinkParams::getHideScaleVector() {
-    return instance()->HideScaleVector;
+// Auto generated code (Tools/params_utils.py:446)
+bool LinkParams::getHideScaleVector() {
+    return instance()->HideScaleVector.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & LinkParams::defaultHideScaleVector() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void LinkParams::setHideScaleVector(const bool &v) {
     instance()->handle->SetBool("HideScaleVector",v);
     instance()->HideScaleVector = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void LinkParams::removeHideScaleVector() {
     instance()->handle->RemoveBool("HideScaleVector");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *LinkParams::docCreateInPlace() {
     return QT_TRANSLATE_NOOP("LinkParams",
 "Place a new link where the selected object appears in the 3D view,\n"
@@ -189,116 +195,120 @@ const char *LinkParams::docCreateInPlace() {
 "with no placement of its own.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & LinkParams::getCreateInPlace() {
-    return instance()->CreateInPlace;
+// Auto generated code (Tools/params_utils.py:446)
+bool LinkParams::getCreateInPlace() {
+    return instance()->CreateInPlace.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & LinkParams::defaultCreateInPlace() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void LinkParams::setCreateInPlace(const bool &v) {
     instance()->handle->SetBool("CreateInPlace",v);
     instance()->CreateInPlace = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void LinkParams::removeCreateInPlace() {
     instance()->handle->RemoveBool("CreateInPlace");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *LinkParams::docCreateInContainer() {
     return QT_TRANSLATE_NOOP("LinkParams",
 "Create new links inside the active container, such as the active\n"
 "part, instead of at the top level of the document.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & LinkParams::getCreateInContainer() {
-    return instance()->CreateInContainer;
+// Auto generated code (Tools/params_utils.py:446)
+bool LinkParams::getCreateInContainer() {
+    return instance()->CreateInContainer.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & LinkParams::defaultCreateInContainer() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void LinkParams::setCreateInContainer(const bool &v) {
     instance()->handle->SetBool("CreateInContainer",v);
     instance()->CreateInContainer = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void LinkParams::removeCreateInContainer() {
     instance()->handle->RemoveBool("CreateInContainer");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *LinkParams::docActiveContainerKey() {
     return QT_TRANSLATE_NOOP("LinkParams",
 "Name of the active object slot searched for the container that new\n"
 "links are created in. Empty uses the active part.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & LinkParams::getActiveContainerKey() {
-    return instance()->ActiveContainerKey;
+// Auto generated code (Tools/params_utils.py:446)
+std::string LinkParams::getActiveContainerKey() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->ActiveContainerKey;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & LinkParams::defaultActiveContainerKey() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void LinkParams::setActiveContainerKey(const std::string &v) {
     instance()->handle->SetASCII("ActiveContainerKey",v);
-    instance()->ActiveContainerKey = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->ActiveContainerKey = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void LinkParams::removeActiveContainerKey() {
     instance()->handle->RemoveASCII("ActiveContainerKey");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *LinkParams::docCopyOnChangeApplyToAll() {
     return QT_TRANSLATE_NOOP("LinkParams",
 "Stores the last user choice of whether to apply CopyOnChange setup to all link\n"
 "that links to the same configurable object");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & LinkParams::getCopyOnChangeApplyToAll() {
-    return instance()->CopyOnChangeApplyToAll;
+// Auto generated code (Tools/params_utils.py:446)
+bool LinkParams::getCopyOnChangeApplyToAll() {
+    return instance()->CopyOnChangeApplyToAll.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & LinkParams::defaultCopyOnChangeApplyToAll() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void LinkParams::setCopyOnChangeApplyToAll(const bool &v) {
     instance()->handle->SetBool("CopyOnChangeApplyToAll",v);
     instance()->CopyOnChangeApplyToAll = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void LinkParams::removeCopyOnChangeApplyToAll() {
     instance()->handle->RemoveBool("CopyOnChangeApplyToAll");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *LinkParams::docShowElement() {
     return QT_TRANSLATE_NOOP("LinkParams",
 "Default value of the \"ShowElement\" property in an App::Link object,\n"
@@ -306,24 +316,24 @@ const char *LinkParams::docShowElement() {
 "object in the tree view.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & LinkParams::getShowElement() {
-    return instance()->ShowElement;
+// Auto generated code (Tools/params_utils.py:446)
+bool LinkParams::getShowElement() {
+    return instance()->ShowElement.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & LinkParams::defaultShowElement() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void LinkParams::setShowElement(const bool &v) {
     instance()->handle->SetBool("ShowElement",v);
     instance()->ShowElement = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void LinkParams::removeShowElement() {
     instance()->handle->RemoveBool("ShowElement");
 }

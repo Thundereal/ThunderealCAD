@@ -30,6 +30,9 @@ OverlayParams.define()
 ]]]*/
 
 // Auto generated code (Tools/params_utils.py:198)
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -37,44 +40,44 @@ OverlayParams.define()
 #include "OverlayParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:210)
+// Auto generated code (Tools/params_utils.py:213)
 namespace {
 class OverlayParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(OverlayParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    long CornerNaviCube;
-    bool DockOverlayAutoView;
-    long DockOverlayDelay;
-    long DockOverlayRevealDelay;
-    long DockOverlaySplitterHandleTimeout;
-    bool DockOverlayActivateOnHover;
-    bool DockOverlayAutoMouseThrough;
-    bool DockOverlayWheelPassThrough;
-    long DockOverlayWheelDelay;
-    long DockOverlayAlphaRadius;
-    bool DockOverlayMoveNaviCube;
-    bool DockOverlayThemeItemColor;
-    long DockOverlayAlpha;
-    long DockOverlayHintTriggerSize;
-    long DockOverlayHintSize;
-    long DockOverlayHintLeftLength;
-    long DockOverlayHintRightLength;
-    long DockOverlayHintTopLength;
-    long DockOverlayHintBottomLength;
-    long DockOverlayHintLeftOffset;
-    long DockOverlayHintRightOffset;
-    long DockOverlayHintTopOffset;
-    long DockOverlayHintBottomOffset;
-    bool DockOverlayHintTabBar;
-    bool DockOverlayHideTabBar;
-    long DockOverlayHintDelay;
-    long DockOverlayAnimationDuration;
-    long DockOverlayAnimationCurve;
-    bool DockOverlayHidePropertyViewScrollBar;
-    long DockOverlayMinimumSize;
+    std::atomic<long> CornerNaviCube;
+    std::atomic<bool> DockOverlayAutoView;
+    std::atomic<long> DockOverlayDelay;
+    std::atomic<long> DockOverlayRevealDelay;
+    std::atomic<long> DockOverlaySplitterHandleTimeout;
+    std::atomic<bool> DockOverlayActivateOnHover;
+    std::atomic<bool> DockOverlayAutoMouseThrough;
+    std::atomic<bool> DockOverlayWheelPassThrough;
+    std::atomic<long> DockOverlayWheelDelay;
+    std::atomic<long> DockOverlayAlphaRadius;
+    std::atomic<bool> DockOverlayMoveNaviCube;
+    std::atomic<bool> DockOverlayThemeItemColor;
+    std::atomic<long> DockOverlayAlpha;
+    std::atomic<long> DockOverlayHintTriggerSize;
+    std::atomic<long> DockOverlayHintSize;
+    std::atomic<long> DockOverlayHintLeftLength;
+    std::atomic<long> DockOverlayHintRightLength;
+    std::atomic<long> DockOverlayHintTopLength;
+    std::atomic<long> DockOverlayHintBottomLength;
+    std::atomic<long> DockOverlayHintLeftOffset;
+    std::atomic<long> DockOverlayHintRightOffset;
+    std::atomic<long> DockOverlayHintTopOffset;
+    std::atomic<long> DockOverlayHintBottomOffset;
+    std::atomic<bool> DockOverlayHintTabBar;
+    std::atomic<bool> DockOverlayHideTabBar;
+    std::atomic<long> DockOverlayHintDelay;
+    std::atomic<long> DockOverlayAnimationDuration;
+    std::atomic<long> DockOverlayAnimationCurve;
+    std::atomic<bool> DockOverlayHidePropertyViewScrollBar;
+    std::atomic<long> DockOverlayMinimumSize;
 
-    // Auto generated code (Tools/params_utils.py:254)
+    // Auto generated code (Tools/params_utils.py:264)
     OverlayParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/View");
         handle->Attach(this);
@@ -141,10 +144,10 @@ public:
         funcs["DockOverlayMinimumSize"] = &OverlayParamsP::updateDockOverlayMinimumSize;
     }
 
-    // Auto generated code (Tools/params_utils.py:284)
+    // Auto generated code (Tools/params_utils.py:294)
     ~OverlayParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:297)
+    // Auto generated code (Tools/params_utils.py:307)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -155,157 +158,150 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:322)
+    // Auto generated code (Tools/params_utils.py:358)
     static void updateCornerNaviCube(OverlayParamsP *self) {
         auto v = self->handle->GetInt("CornerNaviCube", 1);
-        if (self->CornerNaviCube != v) {
-            self->CornerNaviCube = v;
+        if (self->CornerNaviCube.exchange(v) != v) {
             OverlayParams::onCornerNaviCubeChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:322)
+    // Auto generated code (Tools/params_utils.py:358)
     static void updateDockOverlayAutoView(OverlayParamsP *self) {
         auto v = self->handle->GetBool("DockOverlayAutoView", true);
-        if (self->DockOverlayAutoView != v) {
-            self->DockOverlayAutoView = v;
+        if (self->DockOverlayAutoView.exchange(v) != v) {
             OverlayParams::onDockOverlayAutoViewChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayDelay(OverlayParamsP *self) {
         self->DockOverlayDelay = self->handle->GetInt("DockOverlayDelay", 200);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayRevealDelay(OverlayParamsP *self) {
         self->DockOverlayRevealDelay = self->handle->GetInt("DockOverlayRevealDelay", 2000);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlaySplitterHandleTimeout(OverlayParamsP *self) {
         self->DockOverlaySplitterHandleTimeout = self->handle->GetInt("DockOverlaySplitterHandleTimeout", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayActivateOnHover(OverlayParamsP *self) {
         self->DockOverlayActivateOnHover = self->handle->GetBool("DockOverlayActivateOnHover", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayAutoMouseThrough(OverlayParamsP *self) {
         self->DockOverlayAutoMouseThrough = self->handle->GetBool("DockOverlayAutoMouseThrough", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayWheelPassThrough(OverlayParamsP *self) {
         self->DockOverlayWheelPassThrough = self->handle->GetBool("DockOverlayWheelPassThrough", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayWheelDelay(OverlayParamsP *self) {
         self->DockOverlayWheelDelay = self->handle->GetInt("DockOverlayWheelDelay", 300);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayAlphaRadius(OverlayParamsP *self) {
         self->DockOverlayAlphaRadius = self->handle->GetInt("DockOverlayAlphaRadius", 2);
     }
-    // Auto generated code (Tools/params_utils.py:322)
+    // Auto generated code (Tools/params_utils.py:358)
     static void updateDockOverlayMoveNaviCube(OverlayParamsP *self) {
         auto v = self->handle->GetBool("DockOverlayMoveNaviCube", true);
-        if (self->DockOverlayMoveNaviCube != v) {
-            self->DockOverlayMoveNaviCube = v;
+        if (self->DockOverlayMoveNaviCube.exchange(v) != v) {
             OverlayParams::onDockOverlayMoveNaviCubeChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:322)
+    // Auto generated code (Tools/params_utils.py:358)
     static void updateDockOverlayThemeItemColor(OverlayParamsP *self) {
         auto v = self->handle->GetBool("DockOverlayThemeItemColor", true);
-        if (self->DockOverlayThemeItemColor != v) {
-            self->DockOverlayThemeItemColor = v;
+        if (self->DockOverlayThemeItemColor.exchange(v) != v) {
             OverlayParams::onDockOverlayThemeItemColorChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:322)
+    // Auto generated code (Tools/params_utils.py:358)
     static void updateDockOverlayAlpha(OverlayParamsP *self) {
         auto v = self->handle->GetInt("DockOverlayAlpha", 180);
-        if (self->DockOverlayAlpha != v) {
-            self->DockOverlayAlpha = v;
+        if (self->DockOverlayAlpha.exchange(v) != v) {
             OverlayParams::onDockOverlayAlphaChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintTriggerSize(OverlayParamsP *self) {
         self->DockOverlayHintTriggerSize = self->handle->GetInt("DockOverlayHintTriggerSize", 16);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintSize(OverlayParamsP *self) {
         self->DockOverlayHintSize = self->handle->GetInt("DockOverlayHintSize", 8);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintLeftLength(OverlayParamsP *self) {
         self->DockOverlayHintLeftLength = self->handle->GetInt("DockOverlayHintLeftLength", 100);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintRightLength(OverlayParamsP *self) {
         self->DockOverlayHintRightLength = self->handle->GetInt("DockOverlayHintRightLength", 100);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintTopLength(OverlayParamsP *self) {
         self->DockOverlayHintTopLength = self->handle->GetInt("DockOverlayHintTopLength", 100);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintBottomLength(OverlayParamsP *self) {
         self->DockOverlayHintBottomLength = self->handle->GetInt("DockOverlayHintBottomLength", 100);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintLeftOffset(OverlayParamsP *self) {
         self->DockOverlayHintLeftOffset = self->handle->GetInt("DockOverlayHintLeftOffset", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintRightOffset(OverlayParamsP *self) {
         self->DockOverlayHintRightOffset = self->handle->GetInt("DockOverlayHintRightOffset", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintTopOffset(OverlayParamsP *self) {
         self->DockOverlayHintTopOffset = self->handle->GetInt("DockOverlayHintTopOffset", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintBottomOffset(OverlayParamsP *self) {
         self->DockOverlayHintBottomOffset = self->handle->GetInt("DockOverlayHintBottomOffset", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintTabBar(OverlayParamsP *self) {
         self->DockOverlayHintTabBar = self->handle->GetBool("DockOverlayHintTabBar", false);
     }
-    // Auto generated code (Tools/params_utils.py:322)
+    // Auto generated code (Tools/params_utils.py:358)
     static void updateDockOverlayHideTabBar(OverlayParamsP *self) {
         auto v = self->handle->GetBool("DockOverlayHideTabBar", true);
-        if (self->DockOverlayHideTabBar != v) {
-            self->DockOverlayHideTabBar = v;
+        if (self->DockOverlayHideTabBar.exchange(v) != v) {
             OverlayParams::onDockOverlayHideTabBarChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHintDelay(OverlayParamsP *self) {
         self->DockOverlayHintDelay = self->handle->GetInt("DockOverlayHintDelay", 200);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayAnimationDuration(OverlayParamsP *self) {
         self->DockOverlayAnimationDuration = self->handle->GetInt("DockOverlayAnimationDuration", 200);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayAnimationCurve(OverlayParamsP *self) {
         self->DockOverlayAnimationCurve = self->handle->GetInt("DockOverlayAnimationCurve", 7);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateDockOverlayHidePropertyViewScrollBar(OverlayParamsP *self) {
         self->DockOverlayHidePropertyViewScrollBar = self->handle->GetBool("DockOverlayHidePropertyViewScrollBar", false);
     }
-    // Auto generated code (Tools/params_utils.py:322)
+    // Auto generated code (Tools/params_utils.py:358)
     static void updateDockOverlayMinimumSize(OverlayParamsP *self) {
         auto v = self->handle->GetInt("DockOverlayMinimumSize", 30);
-        if (self->DockOverlayMinimumSize != v) {
-            self->DockOverlayMinimumSize = v;
+        if (self->DockOverlayMinimumSize.exchange(v) != v) {
             OverlayParams::onDockOverlayMinimumSizeChanged();
         }
     }
 };
 
-// Auto generated code (Tools/params_utils.py:336)
+// Auto generated code (Tools/params_utils.py:371)
 OverlayParamsP *instance() {
     static OverlayParamsP *inst = new OverlayParamsP;
     return inst;
@@ -313,7 +309,7 @@ OverlayParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:352)
+// Auto generated code (Tools/params_utils.py:387)
 static const App::ParamRegistry::Registrar _OverlayParamsRegistrar({
     App::ParamInfo("Gui", "OverlayParams", "User parameter:BaseApp/Preferences/View", "CornerNaviCube", "CornerNaviCube", App::ParamInfo::Int, 1)
         .setTitle("Corner Navi Cube")
@@ -464,14 +460,14 @@ static const App::ParamRegistry::Registrar _OverlayParamsRegistrar({
         .setTitle("Minimum dock widget size")
         .setDoc("Minimum overlay dock widget width/height")
         .setOnChange(),
-});
+}, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:368)
+// Auto generated code (Tools/params_utils.py:409)
 ParameterGrp::handle OverlayParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docCornerNaviCube() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Corner of the 3D view where the navigation cube is shown. 0 top left,\n"
@@ -479,257 +475,257 @@ const char *OverlayParams::docCornerNaviCube() {
 "leave room for the cube in that corner.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getCornerNaviCube() {
-    return instance()->CornerNaviCube;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getCornerNaviCube() {
+    return instance()->CornerNaviCube.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultCornerNaviCube() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setCornerNaviCube(const long &v) {
     instance()->handle->SetInt("CornerNaviCube",v);
     instance()->CornerNaviCube = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeCornerNaviCube() {
     instance()->handle->RemoveInt("CornerNaviCube");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayAutoView() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Hide overlay dock panels automatically while the active view is not\n"
 "a 3D view.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & OverlayParams::getDockOverlayAutoView() {
-    return instance()->DockOverlayAutoView;
+// Auto generated code (Tools/params_utils.py:446)
+bool OverlayParams::getDockOverlayAutoView() {
+    return instance()->DockOverlayAutoView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & OverlayParams::defaultDockOverlayAutoView() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayAutoView(const bool &v) {
     instance()->handle->SetBool("DockOverlayAutoView",v);
     instance()->DockOverlayAutoView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayAutoView() {
     instance()->handle->RemoveBool("DockOverlayAutoView");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayDelay() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Overlay dock (re),layout delay.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayDelay() {
-    return instance()->DockOverlayDelay;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayDelay() {
+    return instance()->DockOverlayDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayDelay() {
     const static long def = 200;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayDelay(const long &v) {
     instance()->handle->SetInt("DockOverlayDelay",v);
     instance()->DockOverlayDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayDelay() {
     instance()->handle->RemoveInt("DockOverlayDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayRevealDelay() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Milliseconds an overlay dock panel stays fully shown after one of\n"
 "its widgets is switched on or a widget is dropped into it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayRevealDelay() {
-    return instance()->DockOverlayRevealDelay;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayRevealDelay() {
+    return instance()->DockOverlayRevealDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayRevealDelay() {
     const static long def = 2000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayRevealDelay(const long &v) {
     instance()->handle->SetInt("DockOverlayRevealDelay",v);
     instance()->DockOverlayRevealDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayRevealDelay() {
     instance()->handle->RemoveInt("DockOverlayRevealDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlaySplitterHandleTimeout() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Overlay splitter handle auto hide delay. Set zero to disable auto hiding.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlaySplitterHandleTimeout() {
-    return instance()->DockOverlaySplitterHandleTimeout;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlaySplitterHandleTimeout() {
+    return instance()->DockOverlaySplitterHandleTimeout.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlaySplitterHandleTimeout() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlaySplitterHandleTimeout(const long &v) {
     instance()->handle->SetInt("DockOverlaySplitterHandleTimeout",v);
     instance()->DockOverlaySplitterHandleTimeout = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlaySplitterHandleTimeout() {
     instance()->handle->RemoveInt("DockOverlaySplitterHandleTimeout");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayActivateOnHover() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Show auto hidden dock overlay on mouse over.\n"
 "If disabled, then show on mouse click.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & OverlayParams::getDockOverlayActivateOnHover() {
-    return instance()->DockOverlayActivateOnHover;
+// Auto generated code (Tools/params_utils.py:446)
+bool OverlayParams::getDockOverlayActivateOnHover() {
+    return instance()->DockOverlayActivateOnHover.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & OverlayParams::defaultDockOverlayActivateOnHover() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayActivateOnHover(const bool &v) {
     instance()->handle->SetBool("DockOverlayActivateOnHover",v);
     instance()->DockOverlayActivateOnHover = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayActivateOnHover() {
     instance()->handle->RemoveBool("DockOverlayActivateOnHover");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayAutoMouseThrough() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto mouse click through transparent part of dock overlay.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & OverlayParams::getDockOverlayAutoMouseThrough() {
-    return instance()->DockOverlayAutoMouseThrough;
+// Auto generated code (Tools/params_utils.py:446)
+bool OverlayParams::getDockOverlayAutoMouseThrough() {
+    return instance()->DockOverlayAutoMouseThrough.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & OverlayParams::defaultDockOverlayAutoMouseThrough() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayAutoMouseThrough(const bool &v) {
     instance()->handle->SetBool("DockOverlayAutoMouseThrough",v);
     instance()->DockOverlayAutoMouseThrough = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayAutoMouseThrough() {
     instance()->handle->RemoveBool("DockOverlayAutoMouseThrough");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayWheelPassThrough() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto pass through mouse wheel event on transparent dock overlay.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & OverlayParams::getDockOverlayWheelPassThrough() {
-    return instance()->DockOverlayWheelPassThrough;
+// Auto generated code (Tools/params_utils.py:446)
+bool OverlayParams::getDockOverlayWheelPassThrough() {
+    return instance()->DockOverlayWheelPassThrough.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & OverlayParams::defaultDockOverlayWheelPassThrough() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayWheelPassThrough(const bool &v) {
     instance()->handle->SetBool("DockOverlayWheelPassThrough",v);
     instance()->DockOverlayWheelPassThrough = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayWheelPassThrough() {
     instance()->handle->RemoveBool("DockOverlayWheelPassThrough");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayWheelDelay() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Delay capturing mouse wheel event for passing through if it is\n"
 "previously handled by other widget.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayWheelDelay() {
-    return instance()->DockOverlayWheelDelay;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayWheelDelay() {
+    return instance()->DockOverlayWheelDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayWheelDelay() {
     const static long def = 300;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayWheelDelay(const long &v) {
     instance()->handle->SetInt("DockOverlayWheelDelay",v);
     instance()->DockOverlayWheelDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayWheelDelay() {
     instance()->handle->RemoveInt("DockOverlayWheelDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayAlphaRadius() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "If auto mouse click through is enabled, then this radius\n"
@@ -738,29 +734,29 @@ const char *OverlayParams::docDockOverlayAlphaRadius() {
 "the region are non-opaque.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayAlphaRadius() {
-    return instance()->DockOverlayAlphaRadius;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayAlphaRadius() {
+    return instance()->DockOverlayAlphaRadius.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayAlphaRadius() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayAlphaRadius(const long &v) {
     instance()->handle->SetInt("DockOverlayAlphaRadius",v);
     instance()->DockOverlayAlphaRadius = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayAlphaRadius() {
     instance()->handle->RemoveInt("DockOverlayAlphaRadius");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayMoveNaviCube() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Slide the navigation cube along its edge of the view, out from under\n"
@@ -768,29 +764,29 @@ const char *OverlayParams::docDockOverlayMoveNaviCube() {
 "the panel is gone. When off a panel simply covers the cube.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & OverlayParams::getDockOverlayMoveNaviCube() {
-    return instance()->DockOverlayMoveNaviCube;
+// Auto generated code (Tools/params_utils.py:446)
+bool OverlayParams::getDockOverlayMoveNaviCube() {
+    return instance()->DockOverlayMoveNaviCube.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & OverlayParams::defaultDockOverlayMoveNaviCube() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayMoveNaviCube(const bool &v) {
     instance()->handle->SetBool("DockOverlayMoveNaviCube",v);
     instance()->DockOverlayMoveNaviCube = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayMoveNaviCube() {
     instance()->handle->RemoveBool("DockOverlayMoveNaviCube");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayThemeItemColor() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Back the text of overlaid panels (tree, property view, selection\n"
@@ -800,29 +796,29 @@ const char *OverlayParams::docDockOverlayThemeItemColor() {
 "When off the 'Item background color' is used.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & OverlayParams::getDockOverlayThemeItemColor() {
-    return instance()->DockOverlayThemeItemColor;
+// Auto generated code (Tools/params_utils.py:446)
+bool OverlayParams::getDockOverlayThemeItemColor() {
+    return instance()->DockOverlayThemeItemColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & OverlayParams::defaultDockOverlayThemeItemColor() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayThemeItemColor(const bool &v) {
     instance()->handle->SetBool("DockOverlayThemeItemColor",v);
     instance()->DockOverlayThemeItemColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayThemeItemColor() {
     instance()->handle->RemoveBool("DockOverlayThemeItemColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayAlpha() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Opacity, 0 to 255, of the backgrounds an overlaid panel keeps: of\n"
@@ -830,500 +826,500 @@ const char *OverlayParams::docDockOverlayAlpha() {
 "panel.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayAlpha() {
-    return instance()->DockOverlayAlpha;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayAlpha() {
+    return instance()->DockOverlayAlpha.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayAlpha() {
     const static long def = 180;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayAlpha(const long &v) {
     instance()->handle->SetInt("DockOverlayAlpha",v);
     instance()->DockOverlayAlpha = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayAlpha() {
     instance()->handle->RemoveInt("DockOverlayAlpha");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintTriggerSize() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide hint visual display triggering width");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintTriggerSize() {
-    return instance()->DockOverlayHintTriggerSize;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintTriggerSize() {
+    return instance()->DockOverlayHintTriggerSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintTriggerSize() {
     const static long def = 16;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintTriggerSize(const long &v) {
     instance()->handle->SetInt("DockOverlayHintTriggerSize",v);
     instance()->DockOverlayHintTriggerSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintTriggerSize() {
     instance()->handle->RemoveInt("DockOverlayHintTriggerSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintSize() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide hint visual display width");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintSize() {
-    return instance()->DockOverlayHintSize;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintSize() {
+    return instance()->DockOverlayHintSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintSize() {
     const static long def = 8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintSize(const long &v) {
     instance()->handle->SetInt("DockOverlayHintSize",v);
     instance()->DockOverlayHintSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintSize() {
     instance()->handle->RemoveInt("DockOverlayHintSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintLeftLength() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide hint visual display length for left panel. Set to zero to fill the space.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintLeftLength() {
-    return instance()->DockOverlayHintLeftLength;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintLeftLength() {
+    return instance()->DockOverlayHintLeftLength.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintLeftLength() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintLeftLength(const long &v) {
     instance()->handle->SetInt("DockOverlayHintLeftLength",v);
     instance()->DockOverlayHintLeftLength = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintLeftLength() {
     instance()->handle->RemoveInt("DockOverlayHintLeftLength");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintRightLength() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide hint visual display length for right panel. Set to zero to fill the space.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintRightLength() {
-    return instance()->DockOverlayHintRightLength;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintRightLength() {
+    return instance()->DockOverlayHintRightLength.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintRightLength() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintRightLength(const long &v) {
     instance()->handle->SetInt("DockOverlayHintRightLength",v);
     instance()->DockOverlayHintRightLength = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintRightLength() {
     instance()->handle->RemoveInt("DockOverlayHintRightLength");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintTopLength() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide hint visual display length for top panel. Set to zero to fill the space.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintTopLength() {
-    return instance()->DockOverlayHintTopLength;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintTopLength() {
+    return instance()->DockOverlayHintTopLength.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintTopLength() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintTopLength(const long &v) {
     instance()->handle->SetInt("DockOverlayHintTopLength",v);
     instance()->DockOverlayHintTopLength = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintTopLength() {
     instance()->handle->RemoveInt("DockOverlayHintTopLength");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintBottomLength() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide hint visual display length for bottom panel. Set to zero to fill the space.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintBottomLength() {
-    return instance()->DockOverlayHintBottomLength;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintBottomLength() {
+    return instance()->DockOverlayHintBottomLength.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintBottomLength() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintBottomLength(const long &v) {
     instance()->handle->SetInt("DockOverlayHintBottomLength",v);
     instance()->DockOverlayHintBottomLength = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintBottomLength() {
     instance()->handle->RemoveInt("DockOverlayHintBottomLength");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintLeftOffset() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide hint visual display offset for left panel");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintLeftOffset() {
-    return instance()->DockOverlayHintLeftOffset;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintLeftOffset() {
+    return instance()->DockOverlayHintLeftOffset.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintLeftOffset() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintLeftOffset(const long &v) {
     instance()->handle->SetInt("DockOverlayHintLeftOffset",v);
     instance()->DockOverlayHintLeftOffset = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintLeftOffset() {
     instance()->handle->RemoveInt("DockOverlayHintLeftOffset");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintRightOffset() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide hint visual display offset for right panel");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintRightOffset() {
-    return instance()->DockOverlayHintRightOffset;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintRightOffset() {
+    return instance()->DockOverlayHintRightOffset.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintRightOffset() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintRightOffset(const long &v) {
     instance()->handle->SetInt("DockOverlayHintRightOffset",v);
     instance()->DockOverlayHintRightOffset = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintRightOffset() {
     instance()->handle->RemoveInt("DockOverlayHintRightOffset");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintTopOffset() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide hint visual display offset for top panel");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintTopOffset() {
-    return instance()->DockOverlayHintTopOffset;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintTopOffset() {
+    return instance()->DockOverlayHintTopOffset.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintTopOffset() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintTopOffset(const long &v) {
     instance()->handle->SetInt("DockOverlayHintTopOffset",v);
     instance()->DockOverlayHintTopOffset = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintTopOffset() {
     instance()->handle->RemoveInt("DockOverlayHintTopOffset");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintBottomOffset() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide hint visual display offset for bottom panel");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintBottomOffset() {
-    return instance()->DockOverlayHintBottomOffset;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintBottomOffset() {
+    return instance()->DockOverlayHintBottomOffset.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintBottomOffset() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintBottomOffset(const long &v) {
     instance()->handle->SetInt("DockOverlayHintBottomOffset",v);
     instance()->DockOverlayHintBottomOffset = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintBottomOffset() {
     instance()->handle->RemoveInt("DockOverlayHintBottomOffset");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintTabBar() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Show tab bar on mouse over when auto hide");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & OverlayParams::getDockOverlayHintTabBar() {
-    return instance()->DockOverlayHintTabBar;
+// Auto generated code (Tools/params_utils.py:446)
+bool OverlayParams::getDockOverlayHintTabBar() {
+    return instance()->DockOverlayHintTabBar.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & OverlayParams::defaultDockOverlayHintTabBar() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintTabBar(const bool &v) {
     instance()->handle->SetBool("DockOverlayHintTabBar",v);
     instance()->DockOverlayHintTabBar = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintTabBar() {
     instance()->handle->RemoveBool("DockOverlayHintTabBar");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHideTabBar() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Hide tab bar in dock overlay");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & OverlayParams::getDockOverlayHideTabBar() {
-    return instance()->DockOverlayHideTabBar;
+// Auto generated code (Tools/params_utils.py:446)
+bool OverlayParams::getDockOverlayHideTabBar() {
+    return instance()->DockOverlayHideTabBar.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & OverlayParams::defaultDockOverlayHideTabBar() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHideTabBar(const bool &v) {
     instance()->handle->SetBool("DockOverlayHideTabBar",v);
     instance()->DockOverlayHideTabBar = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHideTabBar() {
     instance()->handle->RemoveBool("DockOverlayHideTabBar");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHintDelay() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Delay before show hint visual");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayHintDelay() {
-    return instance()->DockOverlayHintDelay;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayHintDelay() {
+    return instance()->DockOverlayHintDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayHintDelay() {
     const static long def = 200;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHintDelay(const long &v) {
     instance()->handle->SetInt("DockOverlayHintDelay",v);
     instance()->DockOverlayHintDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHintDelay() {
     instance()->handle->RemoveInt("DockOverlayHintDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayAnimationDuration() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide animation duration, 0 to disable");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayAnimationDuration() {
-    return instance()->DockOverlayAnimationDuration;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayAnimationDuration() {
+    return instance()->DockOverlayAnimationDuration.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayAnimationDuration() {
     const static long def = 200;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayAnimationDuration(const long &v) {
     instance()->handle->SetInt("DockOverlayAnimationDuration",v);
     instance()->DockOverlayAnimationDuration = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayAnimationDuration() {
     instance()->handle->RemoveInt("DockOverlayAnimationDuration");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayAnimationCurve() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Auto hide animation curve type");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayAnimationCurve() {
-    return instance()->DockOverlayAnimationCurve;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayAnimationCurve() {
+    return instance()->DockOverlayAnimationCurve.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayAnimationCurve() {
     const static long def = 7;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayAnimationCurve(const long &v) {
     instance()->handle->SetInt("DockOverlayAnimationCurve",v);
     instance()->DockOverlayAnimationCurve = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayAnimationCurve() {
     instance()->handle->RemoveInt("DockOverlayAnimationCurve");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayHidePropertyViewScrollBar() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Hide property view scroll bar in dock overlay");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & OverlayParams::getDockOverlayHidePropertyViewScrollBar() {
-    return instance()->DockOverlayHidePropertyViewScrollBar;
+// Auto generated code (Tools/params_utils.py:446)
+bool OverlayParams::getDockOverlayHidePropertyViewScrollBar() {
+    return instance()->DockOverlayHidePropertyViewScrollBar.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & OverlayParams::defaultDockOverlayHidePropertyViewScrollBar() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayHidePropertyViewScrollBar(const bool &v) {
     instance()->handle->SetBool("DockOverlayHidePropertyViewScrollBar",v);
     instance()->DockOverlayHidePropertyViewScrollBar = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayHidePropertyViewScrollBar() {
     instance()->handle->RemoveBool("DockOverlayHidePropertyViewScrollBar");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *OverlayParams::docDockOverlayMinimumSize() {
     return QT_TRANSLATE_NOOP("OverlayParams",
 "Minimum overlay dock widget width/height");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & OverlayParams::getDockOverlayMinimumSize() {
-    return instance()->DockOverlayMinimumSize;
+// Auto generated code (Tools/params_utils.py:446)
+long OverlayParams::getDockOverlayMinimumSize() {
+    return instance()->DockOverlayMinimumSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & OverlayParams::defaultDockOverlayMinimumSize() {
     const static long def = 30;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void OverlayParams::setDockOverlayMinimumSize(const long &v) {
     instance()->handle->SetInt("DockOverlayMinimumSize",v);
     instance()->DockOverlayMinimumSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void OverlayParams::removeDockOverlayMinimumSize() {
     instance()->handle->RemoveInt("DockOverlayMinimumSize");
 }

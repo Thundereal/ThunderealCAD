@@ -77,7 +77,7 @@ public:
     /// Material used wherever the default material is asked for, such as
     /// for objects that have none of their own. Takes effect at the next
     /// use.
-    static const std::string & getDefaultMaterial();
+    static std::string getDefaultMaterial();
     static const std::string & defaultDefaultMaterial();
     static void removeDefaultMaterial();
     static void setDefaultMaterial(const std::string &v);
@@ -90,7 +90,7 @@ public:
     ///
     /// Shows the Favourites group in the tree of the materials editor.
     /// Takes effect the next time the editor is opened.
-    static const bool & getEditorShowFavorites();
+    static bool getEditorShowFavorites();
     static const bool & defaultEditorShowFavorites();
     static void removeEditorShowFavorites();
     static void setEditorShowFavorites(const bool &v);
@@ -103,7 +103,7 @@ public:
     ///
     /// Shows the group of recently used materials in the tree of the
     /// materials editor. Takes effect the next time the editor is opened.
-    static const bool & getEditorShowRecent();
+    static bool getEditorShowRecent();
     static const bool & defaultEditorShowRecent();
     static void removeEditorShowRecent();
     static void setEditorShowRecent(const bool &v);
@@ -116,7 +116,7 @@ public:
     ///
     /// Shows folders that hold no material in the tree of the materials
     /// editor. Takes effect the next time the editor is opened.
-    static const bool & getEditorShowEmptyFolders();
+    static bool getEditorShowEmptyFolders();
     static const bool & defaultEditorShowEmptyFolders();
     static void removeEditorShowEmptyFolders();
     static void setEditorShowEmptyFolders(const bool &v);
@@ -129,7 +129,7 @@ public:
     ///
     /// Shows libraries that hold no material in the tree of the materials
     /// editor. Takes effect the next time the editor is opened.
-    static const bool & getEditorShowEmptyLibraries();
+    static bool getEditorShowEmptyLibraries();
     static const bool & defaultEditorShowEmptyLibraries();
     static void removeEditorShowEmptyLibraries();
     static void setEditorShowEmptyLibraries(const bool &v);
@@ -143,7 +143,7 @@ public:
     /// Shows material cards that are still in the old file format in the
     /// tree of the materials editor. Takes effect the next time the
     /// editor is opened.
-    static const bool & getEditorShowLegacy();
+    static bool getEditorShowLegacy();
     static const bool & defaultEditorShowLegacy();
     static void removeEditorShowLegacy();
     static void setEditorShowLegacy(const bool &v);
@@ -156,7 +156,7 @@ public:
     ///
     /// Shows the Favourites group in the list of the material selector.
     /// Takes effect the next time a material selector is created.
-    static const bool & getSelectorShowFavorites();
+    static bool getSelectorShowFavorites();
     static const bool & defaultSelectorShowFavorites();
     static void removeSelectorShowFavorites();
     static void setSelectorShowFavorites(const bool &v);
@@ -170,7 +170,7 @@ public:
     /// Shows the group of recently used materials in the list of the
     /// material selector. Takes effect the next time a material selector
     /// is created.
-    static const bool & getSelectorShowRecent();
+    static bool getSelectorShowRecent();
     static const bool & defaultSelectorShowRecent();
     static void removeSelectorShowRecent();
     static void setSelectorShowRecent(const bool &v);
@@ -184,7 +184,7 @@ public:
     /// Shows folders that hold no material in the list of the material
     /// selector. Takes effect the next time a material selector is
     /// created.
-    static const bool & getSelectorShowEmptyFolders();
+    static bool getSelectorShowEmptyFolders();
     static const bool & defaultSelectorShowEmptyFolders();
     static void removeSelectorShowEmptyFolders();
     static void setSelectorShowEmptyFolders(const bool &v);
@@ -198,7 +198,7 @@ public:
     /// Shows libraries that hold no material in the list of the material
     /// selector. Takes effect the next time a material selector is
     /// created.
-    static const bool & getSelectorShowEmptyLibraries();
+    static bool getSelectorShowEmptyLibraries();
     static const bool & defaultSelectorShowEmptyLibraries();
     static void removeSelectorShowEmptyLibraries();
     static void setSelectorShowEmptyLibraries(const bool &v);
@@ -212,7 +212,7 @@ public:
     /// Shows material cards that are still in the old file format in the
     /// list of the material selector. Takes effect the next time a
     /// material selector is created.
-    static const bool & getSelectorShowLegacy();
+    static bool getSelectorShowLegacy();
     static const bool & defaultSelectorShowLegacy();
     static void removeSelectorShowLegacy();
     static void setSelectorShowLegacy(const bool &v);
@@ -226,7 +226,7 @@ public:
     /// Size in pixels of the material previews in the list of the
     /// material selector, kept within a legible range. Takes effect the
     /// next time a material selector is created.
-    static const long & getSelectorIconSize();
+    static long getSelectorIconSize();
     static const long & defaultSelectorIconSize();
     static void removeSelectorIconSize();
     static void setSelectorIconSize(const long &v);
@@ -240,7 +240,7 @@ public:
     /// Greatest number of recently used materials that is remembered.
     /// Takes effect the next time the materials editor or a material
     /// selector is opened.
-    static const long & getRecentMax();
+    static long getRecentMax();
     static const long & defaultRecentMax();
     static void removeRecentMax();
     static void setRecentMax(const long &v);
@@ -254,7 +254,7 @@ public:
     /// Greatest number of recently used material models that is
     /// remembered. Takes effect the next time the model selection
     /// dialogue is opened.
-    static const long & getModelsRecentMax();
+    static long getModelsRecentMax();
     static const long & defaultModelsRecentMax();
     static void removeModelsRecentMax();
     static void setModelsRecentMax(const long &v);
@@ -267,7 +267,7 @@ public:
     ///
     /// Lists the material cards and models that come with FreeCAD. Takes
     /// effect when the material libraries are next loaded.
-    static const bool & getUseBuiltInMaterials();
+    static bool getUseBuiltInMaterials();
     static const bool & defaultUseBuiltInMaterials();
     static void removeUseBuiltInMaterials();
     static void setUseBuiltInMaterials(const bool &v);
@@ -280,7 +280,7 @@ public:
     ///
     /// Lists the material cards and models added by external workbenches.
     /// Takes effect when the material libraries are next loaded.
-    static const bool & getUseMaterialsFromWorkbenches();
+    static bool getUseMaterialsFromWorkbenches();
     static const bool & defaultUseMaterialsFromWorkbenches();
     static void removeUseMaterialsFromWorkbenches();
     static void setUseMaterialsFromWorkbenches(const bool &v);
@@ -294,7 +294,7 @@ public:
     /// Lists the material cards and models found in the Material and
     /// Models folders of the user's FreeCAD data directory. Takes effect
     /// when the material libraries are next loaded.
-    static const bool & getUseMaterialsFromConfigDir();
+    static bool getUseMaterialsFromConfigDir();
     static const bool & defaultUseMaterialsFromConfigDir();
     static void removeUseMaterialsFromConfigDir();
     static void setUseMaterialsFromConfigDir(const bool &v);
@@ -308,7 +308,7 @@ public:
     /// Lists the material cards and models found in the user-defined
     /// directory. Takes effect when the material libraries are next
     /// loaded.
-    static const bool & getUseMaterialsFromCustomDir();
+    static bool getUseMaterialsFromCustomDir();
     static const bool & defaultUseMaterialsFromCustomDir();
     static void removeUseMaterialsFromCustomDir();
     static void setUseMaterialsFromCustomDir(const bool &v);
@@ -321,7 +321,7 @@ public:
     ///
     /// Directory with the user's own material cards. Takes effect when
     /// the material libraries are next loaded.
-    static const std::string & getCustomMaterialsDir();
+    static std::string getCustomMaterialsDir();
     static const std::string & defaultCustomMaterialsDir();
     static void removeCustomMaterialsDir();
     static void setCustomMaterialsDir(const std::string &v);
@@ -334,7 +334,7 @@ public:
     ///
     /// Uses an external material interface in addition to the local
     /// material libraries. Takes effect at once.
-    static const bool & getUseExternal();
+    static bool getUseExternal();
     static const bool & defaultUseExternal();
     static void removeUseExternal();
     static void setUseExternal(const bool &v);
@@ -348,7 +348,7 @@ public:
     /// Name of the external material interface to use, or None. Takes
     /// effect at once: the connection is made again when the value
     /// changes.
-    static const std::string & getExternalInterface();
+    static std::string getExternalInterface();
     static const std::string & defaultExternalInterface();
     static void removeExternalInterface();
     static void setExternalInterface(const std::string &v);
@@ -361,7 +361,7 @@ public:
     ///
     /// Number of material models kept in the cache of the external
     /// material interface. Takes effect after restart.
-    static const long & getModelCacheSize();
+    static long getModelCacheSize();
     static const long & defaultModelCacheSize();
     static void removeModelCacheSize();
     static void setModelCacheSize(const long &v);
@@ -374,7 +374,7 @@ public:
     ///
     /// Number of materials kept in the cache of the external material
     /// interface. Takes effect after restart.
-    static const long & getMaterialCacheSize();
+    static long getMaterialCacheSize();
     static const long & defaultMaterialCacheSize();
     static void removeMaterialCacheSize();
     static void setMaterialCacheSize(const long &v);
@@ -387,7 +387,7 @@ public:
     ///
     /// Width in pixels the materials editor last had. Stored when the
     /// editor closes.
-    static const long & getEditorWidth();
+    static long getEditorWidth();
     static const long & defaultEditorWidth();
     static void removeEditorWidth();
     static void setEditorWidth(const long &v);
@@ -400,7 +400,7 @@ public:
     ///
     /// Height in pixels the materials editor last had. Stored when the
     /// editor closes.
-    static const long & getEditorHeight();
+    static long getEditorHeight();
     static const long & defaultEditorHeight();
     static void removeEditorHeight();
     static void setEditorHeight(const long &v);
@@ -413,7 +413,7 @@ public:
     ///
     /// How many favourite materials are kept, in the keys beside this
     /// one. Stored by the program with the list.
-    static const long & getFavoritesCount();
+    static long getFavoritesCount();
     static const long & defaultFavoritesCount();
     static void removeFavoritesCount();
     static void setFavoritesCount(const long &v);
@@ -426,7 +426,7 @@ public:
     ///
     /// How many recent materials are kept, in the keys beside this one.
     /// Stored by the program with the list.
-    static const long & getRecentCount();
+    static long getRecentCount();
     static const long & defaultRecentCount();
     static void removeRecentCount();
     static void setRecentCount(const long &v);
@@ -439,7 +439,7 @@ public:
     ///
     /// How many favourite material models are kept, in the keys beside
     /// this one. Stored by the program with the list.
-    static const long & getModelsFavoritesCount();
+    static long getModelsFavoritesCount();
     static const long & defaultModelsFavoritesCount();
     static void removeModelsFavoritesCount();
     static void setModelsFavoritesCount(const long &v);
@@ -452,7 +452,7 @@ public:
     ///
     /// How many recent material models are kept, in the keys beside this
     /// one. Stored by the program with the list.
-    static const long & getModelsRecentCount();
+    static long getModelsRecentCount();
     static const long & defaultModelsRecentCount();
     static void removeModelsRecentCount();
     static void setModelsRecentCount(const long &v);

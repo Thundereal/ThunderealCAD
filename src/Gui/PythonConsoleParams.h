@@ -77,7 +77,7 @@ public:
     ///
     /// Wrap lines of the Python console that are longer than the window
     /// is wide. Also in the console's context menu. Takes effect at once.
-    static const bool & getPythonWordWrap();
+    static bool getPythonWordWrap();
     static const bool & defaultPythonWordWrap();
     static void removePythonWordWrap();
     static void setPythonWordWrap(const bool &v);
@@ -90,7 +90,7 @@ public:
     ///
     /// Draw the Python console's text cursor as a block one character
     /// wide instead of a line. Takes effect at once.
-    static const bool & getPythonBlockCursor();
+    static bool getPythonBlockCursor();
     static const bool & defaultPythonBlockCursor();
     static void removePythonBlockCursor();
     static void setPythonBlockCursor(const bool &v);
@@ -104,7 +104,7 @@ public:
     /// Keep the Python console's command history between sessions: the
     /// last 100 entries, written when the program ends and read at the
     /// next start. Also in the console's context menu.
-    static const bool & getSavePythonHistory();
+    static bool getSavePythonHistory();
     static const bool & defaultSavePythonHistory();
     static void removeSavePythonHistory();
     static void setSavePythonHistory(const bool &v);
@@ -118,7 +118,7 @@ public:
     /// Interval in milliseconds at which running Python code lets the
     /// user interface process events, so that it stays responsive. 0
     /// turns that off. Read when a script or command starts.
-    static const long & getProfilerInterval();
+    static long getProfilerInterval();
     static const long & defaultProfilerInterval();
     static void removeProfilerInterval();
     static void setProfilerInterval(const long &v);
@@ -133,7 +133,7 @@ public:
     /// installing packages with pip or debugging with debugpy. Empty lets
     /// the program look for one when it is needed, and store what it
     /// found.
-    static const std::string & getExternalPythonExecutable();
+    static std::string getExternalPythonExecutable();
     static const std::string & defaultExternalPythonExecutable();
     static void removeExternalPythonExecutable();
     static void setExternalPythonExecutable(const std::string &v);

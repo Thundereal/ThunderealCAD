@@ -28,10 +28,10 @@ import DlgSettingsDrawStyles
 DlgSettingsDrawStyles.declare_begin()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:544)
+// Auto generated code (Tools/params_utils.py:583)
 #include <Gui/PropertyPage.h>
 #include <Gui/PrefWidgets.h>
-// Auto generated code (Tools/params_utils.py:551)
+// Auto generated code (Tools/params_utils.py:590)
 class QLabel;
 class QGroupBox;
 
@@ -68,13 +68,13 @@ protected:
 
 private:
 
-    // Auto generated code (Tools/params_utils.py:451)
+    // Auto generated code (Tools/params_utils.py:490)
     QGroupBox * groupGeneral = nullptr;
     QLabel *labelDefaultDrawStyle = nullptr;
     Gui::PrefComboBox *DefaultDrawStyle = nullptr;
     Gui::PrefCheckBox *ForceSolidSingleSideLighting = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:451)
+    // Auto generated code (Tools/params_utils.py:490)
     QGroupBox * groupSelection = nullptr;
     QLabel *labelTransparencyOnTop = nullptr;
     Gui::PrefDoubleSpinBox *TransparencyOnTop = nullptr;
@@ -95,7 +95,7 @@ private:
     QLabel *labelOutlineThicken = nullptr;
     Gui::PrefDoubleSpinBox *OutlineThicken = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:451)
+    // Auto generated code (Tools/params_utils.py:490)
     QGroupBox * groupDatums = nullptr;
     Gui::PrefCheckBox *DatumScreenSize = nullptr;
     QLabel *labelDatumScale = nullptr;
@@ -108,7 +108,7 @@ private:
     Gui::PrefDoubleSpinBox *DatumTemporaryScaleFactor = nullptr;
     Gui::PrefCheckBox *DatumShowThrough = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:451)
+    // Auto generated code (Tools/params_utils.py:490)
     QGroupBox * groupHiddenLines = nullptr;
     QLabel *labelHiddenLineSync = nullptr;
     Gui::PrefComboBox *HiddenLineSync = nullptr;
@@ -134,7 +134,7 @@ private:
     QLabel *labelHiddenLinePointSize = nullptr;
     Gui::PrefDoubleSpinBox *HiddenLinePointSize = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:451)
+    // Auto generated code (Tools/params_utils.py:490)
     QGroupBox * groupShadow = nullptr;
     QLabel *labelShadowSync = nullptr;
     Gui::PrefComboBox *ShadowSync = nullptr;
@@ -221,7 +221,7 @@ private:
     static Synced synced;
     static void snapshot();
 
-// Auto generated code (Tools/params_utils.py:598)
+// Auto generated code (Tools/params_utils.py:637)
 };
 } // namespace Dialog
 } // namespace Gui

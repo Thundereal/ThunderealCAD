@@ -76,7 +76,7 @@ public:
     ///
     /// Show the alias of a cell together with its value in the
     /// spreadsheet, laid out by the alias format string.
-    static const bool & getshowAliasName();
+    static bool getshowAliasName();
     static const bool & defaultshowAliasName();
     static void removeshowAliasName();
     static void setshowAliasName(const bool &v);
@@ -89,7 +89,7 @@ public:
     ///
     /// How a cell with an alias is shown when aliases are displayed.
     /// %V stands for the value and %A for the alias.
-    static const std::string & getDisplayAliasFormatString();
+    static std::string getDisplayAliasFormatString();
     static const std::string & defaultDisplayAliasFormatString();
     static void removeDisplayAliasFormatString();
     static void setDisplayAliasFormatString(const std::string &v);
@@ -102,7 +102,7 @@ public:
     ///
     /// Background colour of spreadsheet cells that have an alias, as a
     /// colour name or #rrggbb.
-    static const std::string & getAliasedCellBackgroundColor();
+    static std::string getAliasedCellBackgroundColor();
     static const std::string & defaultAliasedCellBackgroundColor();
     static void removeAliasedCellBackgroundColor();
     static void setAliasedCellBackgroundColor(const std::string &v);
@@ -115,7 +115,7 @@ public:
     ///
     /// Text colour of spreadsheet cells that have an alias, as a colour
     /// name or #rrggbb. A style sheet can override it.
-    static const std::string & getAliasedCellForegroundColor();
+    static std::string getAliasedCellForegroundColor();
     static const std::string & defaultAliasedCellForegroundColor();
     static void removeAliasedCellForegroundColor();
     static void setAliasedCellForegroundColor(const std::string &v);
@@ -128,7 +128,7 @@ public:
     ///
     /// Background colour of spreadsheet cells whose alias is locked, as a
     /// colour name or #rrggbb.
-    static const std::string & getLockedAliasedCellColor();
+    static std::string getLockedAliasedCellColor();
     static const std::string & defaultLockedAliasedCellColor();
     static void removeLockedAliasedCellColor();
     static void setLockedAliasedCellColor(const std::string &v);
@@ -141,7 +141,7 @@ public:
     ///
     /// Text colour of spreadsheet cells that have no colour of their own,
     /// as a colour name or #rrggbb.
-    static const std::string & getTextColor();
+    static std::string getTextColor();
     static const std::string & defaultTextColor();
     static void removeTextColor();
     static void setTextColor(const std::string &v);
@@ -155,7 +155,7 @@ public:
     /// Text colour of spreadsheet cells holding a number that is not
     /// negative, as a colour name or #rrggbb. Empty uses the normal text
     /// colour.
-    static const std::string & getPositiveNumberColor();
+    static std::string getPositiveNumberColor();
     static const std::string & defaultPositiveNumberColor();
     static void removePositiveNumberColor();
     static void setPositiveNumberColor(const std::string &v);
@@ -168,7 +168,7 @@ public:
     ///
     /// Text colour of spreadsheet cells holding a negative number, as a
     /// colour name or #rrggbb. Empty uses the normal text colour.
-    static const std::string & getNegativeNumberColor();
+    static std::string getNegativeNumberColor();
     static const std::string & defaultNegativeNumberColor();
     static void removeNegativeNumberColor();
     static void setNegativeNumberColor(const std::string &v);
@@ -182,7 +182,7 @@ public:
     /// Start the configuration table dialog in vertical layout, with one
     /// configuration per column, when a single column is selected.
     /// Follows the Vertical checkbox of that dialog.
-    static const bool & getVerticalConfTable();
+    static bool getVerticalConfTable();
     static const bool & defaultVerticalConfTable();
     static void removeVerticalConfTable();
     static void setVerticalConfTable(const bool &v);
@@ -196,7 +196,7 @@ public:
     /// Tick Double Bind when the configuration table dialog opens on a
     /// single column selection. The top-left cell of the table then both
     /// shows and sets the current configuration.
-    static const bool & getDoubleBindConfTable();
+    static bool getDoubleBindConfTable();
     static const bool & defaultDoubleBindConfTable();
     static void removeDoubleBindConfTable();
     static void setDoubleBindConfTable(const bool &v);
@@ -211,7 +211,7 @@ public:
     /// from or exported to a text file; the words tab, comma and
     /// semicolon are accepted too. Takes effect at the next import or
     /// export.
-    static const std::string & getImportExportDelimiter();
+    static std::string getImportExportDelimiter();
     static const std::string & defaultImportExportDelimiter();
     static void removeImportExportDelimiter();
     static void setImportExportDelimiter(const std::string &v);
@@ -225,7 +225,7 @@ public:
     /// Character that encloses text fields when a spreadsheet is imported
     /// from or exported to a text file. It must be a single character.
     /// Takes effect at the next import or export.
-    static const std::string & getImportExportQuoteCharacter();
+    static std::string getImportExportQuoteCharacter();
     static const std::string & defaultImportExportQuoteCharacter();
     static void removeImportExportQuoteCharacter();
     static void setImportExportQuoteCharacter(const std::string &v);
@@ -239,7 +239,7 @@ public:
     /// Character that marks special characters when a spreadsheet is
     /// imported from or exported to a text file. It must be a single
     /// character. Takes effect at the next import or export.
-    static const std::string & getImportExportEscapeCharacter();
+    static std::string getImportExportEscapeCharacter();
     static const std::string & defaultImportExportEscapeCharacter();
     static void removeImportExportEscapeCharacter();
     static void setImportExportEscapeCharacter(const std::string &v);

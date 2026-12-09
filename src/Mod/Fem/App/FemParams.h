@@ -76,7 +76,7 @@ public:
     ///
     /// Recomputes a post-processing object as soon as one of its settings
     /// is changed in a task panel. Takes effect at once.
-    static const bool & getPostAutoRecompute();
+    static bool getPostAutoRecompute();
     static const bool & defaultPostAutoRecompute();
     static void removePostAutoRecompute();
     static void setPostAutoRecompute(const bool &v);
@@ -90,7 +90,7 @@ public:
     /// Solver added to a new analysis container: 0 none, 1 CalculiX, 2
     /// Elmer, 3 Mystran, 4 Z88. Takes effect when the next analysis is
     /// created.
-    static const long & getDefaultSolver();
+    static long getDefaultSolver();
     static const long & defaultDefaultSolver();
     static void removeDefaultSolver();
     static void setDefaultSolver(const long &v);
@@ -104,7 +104,7 @@ public:
     /// Which mesh elements are written to a VTK file: All, or Highest for
     /// only those of the highest dimension. Takes effect at the next
     /// export.
-    static const std::string & getMeshExportLevel();
+    static std::string getMeshExportLevel();
     static const std::string & defaultMeshExportLevel();
     static void removeMeshExportLevel();
     static void setMeshExportLevel(const std::string &v);
@@ -118,7 +118,7 @@ public:
     /// Which mesh elements are written to an Abaqus INP file: 0 all, 1
     /// only the highest, 2 only the FEM elements. Takes effect at the
     /// next export.
-    static const long & getAbaqusElementChoice();
+    static long getAbaqusElementChoice();
     static const long & defaultAbaqusElementChoice();
     static void removeAbaqusElementChoice();
     static void setAbaqusElementChoice(const long &v);
@@ -131,7 +131,7 @@ public:
     ///
     /// Writes the mesh groups as well when a mesh is exported to an
     /// Abaqus INP file. Takes effect at the next export.
-    static const bool & getAbaqusWriteGroups();
+    static bool getAbaqusWriteGroups();
     static const bool & defaultAbaqusWriteGroups();
     static void removeAbaqusWriteGroups();
     static void setAbaqusWriteGroups(const bool &v);
@@ -145,7 +145,7 @@ public:
     /// Number of threads Gmsh meshes with. 0, the value while it is not
     /// set, means as many as the processor has. Takes effect at the
     /// next meshing.
-    static const long & getGmshNumOfThreads();
+    static long getGmshNumOfThreads();
     static const long & defaultGmshNumOfThreads();
     static void removeGmshNumOfThreads();
     static void setGmshNumOfThreads(const long &v);
@@ -159,7 +159,7 @@ public:
     /// How much Gmsh reports in the task panel while it meshes, as its
     /// verbosity level: from 0, silent, to 99, debug. Takes effect at the
     /// next meshing run.
-    static const std::string & getGmshLogVerbosity();
+    static std::string getGmshLogVerbosity();
     static const std::string & defaultGmshLogVerbosity();
     static void removeGmshLogVerbosity();
     static void setGmshLogVerbosity(const std::string &v);
@@ -172,7 +172,7 @@ public:
     ///
     /// Solver method given to a new Z88 solver object. Applies to solver
     /// objects created afterwards.
-    static const std::string & getZ88Solver();
+    static std::string getZ88Solver();
     static const std::string & defaultZ88Solver();
     static void removeZ88Solver();
     static void setZ88Solver(const std::string &v);

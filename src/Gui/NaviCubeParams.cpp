@@ -28,6 +28,9 @@ NaviCubeParams.define()
 ]]]*/
 
 // Auto generated code (Tools/params_utils.py:198)
+#include <atomic>
+#include <mutex>
+#include <shared_mutex>
 #include <unordered_map>
 #include <App/Application.h>
 #include <App/DynamicProperty.h>
@@ -35,42 +38,43 @@ NaviCubeParams.define()
 #include "NaviCubeParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:210)
+// Auto generated code (Tools/params_utils.py:213)
 namespace {
 class NaviCubeParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(NaviCubeParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    long CubeSize;
-    bool NaviRotateToNearest;
-    long NaviStepByTurn;
-    bool ShowCS;
-    double BorderWidth;
-    double ChamferSize;
-    bool AutoHideCube;
-    bool AutoHideButton;
-    long AutoHideTimeout;
-    bool FontAutoSize;
-    double FontScale;
+    std::atomic<long> CubeSize;
+    std::atomic<bool> NaviRotateToNearest;
+    std::atomic<long> NaviStepByTurn;
+    std::atomic<bool> ShowCS;
+    std::atomic<double> BorderWidth;
+    std::atomic<double> ChamferSize;
+    std::atomic<bool> AutoHideCube;
+    std::atomic<bool> AutoHideButton;
+    std::atomic<long> AutoHideTimeout;
+    std::atomic<bool> FontAutoSize;
+    std::atomic<double> FontScale;
     std::string FontString;
-    long FontSize;
-    long FontWeight;
-    bool FontItalic;
-    long FontStretch;
+    std::atomic<long> FontSize;
+    std::atomic<long> FontWeight;
+    std::atomic<bool> FontItalic;
+    std::atomic<long> FontStretch;
     std::string AxisFont;
-    long AxisFontSize;
-    long AxisFontWeight;
-    bool AxisFontItalic;
-    unsigned long TextColor;
-    unsigned long HiliteColor;
-    unsigned long FrontColor;
-    unsigned long EdgeColor;
-    unsigned long CornerColor;
-    unsigned long ButtonColor;
-    unsigned long BorderColor;
-    unsigned long AxisLabelColor;
+    std::atomic<long> AxisFontSize;
+    std::atomic<long> AxisFontWeight;
+    std::atomic<bool> AxisFontItalic;
+    std::atomic<unsigned long> TextColor;
+    std::atomic<unsigned long> HiliteColor;
+    std::atomic<unsigned long> FrontColor;
+    std::atomic<unsigned long> EdgeColor;
+    std::atomic<unsigned long> CornerColor;
+    std::atomic<unsigned long> ButtonColor;
+    std::atomic<unsigned long> BorderColor;
+    std::atomic<unsigned long> AxisLabelColor;
+    mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:254)
+    // Auto generated code (Tools/params_utils.py:264)
     NaviCubeParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/NaviCube");
         handle->Attach(this);
@@ -133,10 +137,10 @@ public:
         funcs["AxisLabelColor"] = &NaviCubeParamsP::updateAxisLabelColor;
     }
 
-    // Auto generated code (Tools/params_utils.py:284)
+    // Auto generated code (Tools/params_utils.py:294)
     ~NaviCubeParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:297)
+    // Auto generated code (Tools/params_utils.py:307)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -147,121 +151,125 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCubeSize(NaviCubeParamsP *self) {
         self->CubeSize = self->handle->GetInt("CubeSize", 132);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateNaviRotateToNearest(NaviCubeParamsP *self) {
         self->NaviRotateToNearest = self->handle->GetBool("NaviRotateToNearest", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateNaviStepByTurn(NaviCubeParamsP *self) {
         self->NaviStepByTurn = self->handle->GetInt("NaviStepByTurn", 8);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateShowCS(NaviCubeParamsP *self) {
         self->ShowCS = self->handle->GetBool("ShowCS", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateBorderWidth(NaviCubeParamsP *self) {
         self->BorderWidth = self->handle->GetFloat("BorderWidth", 1.5);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateChamferSize(NaviCubeParamsP *self) {
         self->ChamferSize = self->handle->GetFloat("ChamferSize", 0.12);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAutoHideCube(NaviCubeParamsP *self) {
         self->AutoHideCube = self->handle->GetBool("AutoHideCube", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAutoHideButton(NaviCubeParamsP *self) {
         self->AutoHideButton = self->handle->GetBool("AutoHideButton", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAutoHideTimeout(NaviCubeParamsP *self) {
         self->AutoHideTimeout = self->handle->GetInt("AutoHideTimeout", 300);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateFontAutoSize(NaviCubeParamsP *self) {
         self->FontAutoSize = self->handle->GetBool("FontAutoSize", true);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateFontScale(NaviCubeParamsP *self) {
         self->FontScale = self->handle->GetFloat("FontScale", 0.22);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateFontString(NaviCubeParamsP *self) {
-        self->FontString = self->handle->GetASCII("FontString", "Helvetica");
+        auto v = self->handle->GetASCII("FontString", "Helvetica");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->FontString = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateFontSize(NaviCubeParamsP *self) {
         self->FontSize = self->handle->GetInt("FontSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateFontWeight(NaviCubeParamsP *self) {
         self->FontWeight = self->handle->GetInt("FontWeight", 87);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateFontItalic(NaviCubeParamsP *self) {
         self->FontItalic = self->handle->GetBool("FontItalic", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateFontStretch(NaviCubeParamsP *self) {
         self->FontStretch = self->handle->GetInt("FontStretch", 62);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:324)
     static void updateAxisFont(NaviCubeParamsP *self) {
-        self->AxisFont = self->handle->GetASCII("AxisFont", "Monospace");
+        auto v = self->handle->GetASCII("AxisFont", "Monospace");
+        std::unique_lock<std::shared_mutex> guard(self->valueLock);
+        self->AxisFont = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAxisFontSize(NaviCubeParamsP *self) {
         self->AxisFontSize = self->handle->GetInt("AxisFontSize", 8);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAxisFontWeight(NaviCubeParamsP *self) {
         self->AxisFontWeight = self->handle->GetInt("AxisFontWeight", 50);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAxisFontItalic(NaviCubeParamsP *self) {
         self->AxisFontItalic = self->handle->GetBool("AxisFontItalic", false);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateTextColor(NaviCubeParamsP *self) {
         self->TextColor = self->handle->GetUnsigned("TextColor", 0xFF000000);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateHiliteColor(NaviCubeParamsP *self) {
         self->HiliteColor = self->handle->GetUnsigned("HiliteColor", 0xFFAAE2FF);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateFrontColor(NaviCubeParamsP *self) {
         self->FrontColor = self->handle->GetUnsigned("FrontColor", 0xC0E2E9EF);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateEdgeColor(NaviCubeParamsP *self) {
         self->EdgeColor = self->handle->GetUnsigned("EdgeColor", 0xC0A1A6AB);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateCornerColor(NaviCubeParamsP *self) {
         self->CornerColor = self->handle->GetUnsigned("CornerColor", 0xC0CDD4D9);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateButtonColor(NaviCubeParamsP *self) {
         self->ButtonColor = self->handle->GetUnsigned("ButtonColor", 0x80E2E9EF);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateBorderColor(NaviCubeParamsP *self) {
         self->BorderColor = self->handle->GetUnsigned("BorderColor", 0xFF323232);
     }
-    // Auto generated code (Tools/params_utils.py:314)
+    // Auto generated code (Tools/params_utils.py:350)
     static void updateAxisLabelColor(NaviCubeParamsP *self) {
         self->AxisLabelColor = self->handle->GetUnsigned("AxisLabelColor", 0xFF000000);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:336)
+// Auto generated code (Tools/params_utils.py:371)
 NaviCubeParamsP *instance() {
     static NaviCubeParamsP *inst = new NaviCubeParamsP;
     return inst;
@@ -269,7 +277,7 @@ NaviCubeParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:352)
+// Auto generated code (Tools/params_utils.py:387)
 static const App::ParamRegistry::Registrar _NaviCubeParamsRegistrar({
     App::ParamInfo("Gui", "NaviCubeParams", "User parameter:BaseApp/Preferences/NaviCube", "CubeSize", "CubeSize", App::ParamInfo::Int, 132)
         .setTitle("Navigation cube size")
@@ -372,42 +380,42 @@ static const App::ParamRegistry::Registrar _NaviCubeParamsRegistrar({
     App::ParamInfo("Gui", "NaviCubeParams", "User parameter:BaseApp/Preferences/NaviCube", "AxisLabelColor", "AxisLabelColor", App::ParamInfo::Hex, 0xFF000000)
         .setTitle("Axis label colour")
         .setDoc("Colour of the axis labels of the navigation cube, as 0xAARRGGBB."),
-});
+}, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:368)
+// Auto generated code (Tools/params_utils.py:409)
 ParameterGrp::handle NaviCubeParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docCubeSize() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Size of the navigation cube in pixels, 10 to 1024.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NaviCubeParams::getCubeSize() {
-    return instance()->CubeSize;
+// Auto generated code (Tools/params_utils.py:446)
+long NaviCubeParams::getCubeSize() {
+    return instance()->CubeSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NaviCubeParams::defaultCubeSize() {
     const static long def = 132;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setCubeSize(const long &v) {
     instance()->handle->SetInt("CubeSize",v);
     instance()->CubeSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeCubeSize() {
     instance()->handle->RemoveInt("CubeSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docNaviRotateToNearest() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "A click on a face of the navigation cube turns the view to that\n"
@@ -415,767 +423,775 @@ const char *NaviCubeParams::docNaviRotateToNearest() {
 "face is shown the way its text reads.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NaviCubeParams::getNaviRotateToNearest() {
-    return instance()->NaviRotateToNearest;
+// Auto generated code (Tools/params_utils.py:446)
+bool NaviCubeParams::getNaviRotateToNearest() {
+    return instance()->NaviRotateToNearest.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NaviCubeParams::defaultNaviRotateToNearest() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setNaviRotateToNearest(const bool &v) {
     instance()->handle->SetBool("NaviRotateToNearest",v);
     instance()->NaviRotateToNearest = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeNaviRotateToNearest() {
     instance()->handle->RemoveBool("NaviRotateToNearest");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docNaviStepByTurn() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Number of steps a full turn is made in with the arrow buttons of\n"
 "the navigation cube, 4 to 36.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NaviCubeParams::getNaviStepByTurn() {
-    return instance()->NaviStepByTurn;
+// Auto generated code (Tools/params_utils.py:446)
+long NaviCubeParams::getNaviStepByTurn() {
+    return instance()->NaviStepByTurn.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NaviCubeParams::defaultNaviStepByTurn() {
     const static long def = 8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setNaviStepByTurn(const long &v) {
     instance()->handle->SetInt("NaviStepByTurn",v);
     instance()->NaviStepByTurn = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeNaviStepByTurn() {
     instance()->handle->RemoveInt("NaviStepByTurn");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docShowCS() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Draw the X, Y and Z axes at a corner of the navigation cube.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NaviCubeParams::getShowCS() {
-    return instance()->ShowCS;
+// Auto generated code (Tools/params_utils.py:446)
+bool NaviCubeParams::getShowCS() {
+    return instance()->ShowCS.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NaviCubeParams::defaultShowCS() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setShowCS(const bool &v) {
     instance()->handle->SetBool("ShowCS",v);
     instance()->ShowCS = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeShowCS() {
     instance()->handle->RemoveBool("ShowCS");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docBorderWidth() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Width in pixels of the lines around the faces of the navigation\n"
 "cube.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & NaviCubeParams::getBorderWidth() {
-    return instance()->BorderWidth;
+// Auto generated code (Tools/params_utils.py:446)
+double NaviCubeParams::getBorderWidth() {
+    return instance()->BorderWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & NaviCubeParams::defaultBorderWidth() {
     const static double def = 1.5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setBorderWidth(const double &v) {
     instance()->handle->SetFloat("BorderWidth",v);
     instance()->BorderWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeBorderWidth() {
     instance()->handle->RemoveFloat("BorderWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docChamferSize() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Size of the edge and corner faces of the navigation cube, as a\n"
 "fraction of the cube.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & NaviCubeParams::getChamferSize() {
-    return instance()->ChamferSize;
+// Auto generated code (Tools/params_utils.py:446)
+double NaviCubeParams::getChamferSize() {
+    return instance()->ChamferSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & NaviCubeParams::defaultChamferSize() {
     const static double def = 0.12;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setChamferSize(const double &v) {
     instance()->handle->SetFloat("ChamferSize",v);
     instance()->ChamferSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeChamferSize() {
     instance()->handle->RemoveFloat("ChamferSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docAutoHideCube() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Hide the navigation cube while the mouse is away from it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NaviCubeParams::getAutoHideCube() {
-    return instance()->AutoHideCube;
+// Auto generated code (Tools/params_utils.py:446)
+bool NaviCubeParams::getAutoHideCube() {
+    return instance()->AutoHideCube.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NaviCubeParams::defaultAutoHideCube() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setAutoHideCube(const bool &v) {
     instance()->handle->SetBool("AutoHideCube",v);
     instance()->AutoHideCube = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeAutoHideCube() {
     instance()->handle->RemoveBool("AutoHideCube");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docAutoHideButton() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Hide the arrow buttons around the navigation cube while the mouse\n"
 "is away from it.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NaviCubeParams::getAutoHideButton() {
-    return instance()->AutoHideButton;
+// Auto generated code (Tools/params_utils.py:446)
+bool NaviCubeParams::getAutoHideButton() {
+    return instance()->AutoHideButton.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NaviCubeParams::defaultAutoHideButton() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setAutoHideButton(const bool &v) {
     instance()->handle->SetBool("AutoHideButton",v);
     instance()->AutoHideButton = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeAutoHideButton() {
     instance()->handle->RemoveBool("AutoHideButton");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docAutoHideTimeout() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Milliseconds the mouse has to be away before the navigation cube\n"
 "or its buttons are hidden.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NaviCubeParams::getAutoHideTimeout() {
-    return instance()->AutoHideTimeout;
+// Auto generated code (Tools/params_utils.py:446)
+long NaviCubeParams::getAutoHideTimeout() {
+    return instance()->AutoHideTimeout.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NaviCubeParams::defaultAutoHideTimeout() {
     const static long def = 300;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setAutoHideTimeout(const long &v) {
     instance()->handle->SetInt("AutoHideTimeout",v);
     instance()->AutoHideTimeout = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeAutoHideTimeout() {
     instance()->handle->RemoveInt("AutoHideTimeout");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docFontAutoSize() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Size the texts on the faces of the navigation cube to the faces,\n"
 "by FontScale. When off FontSize is used.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NaviCubeParams::getFontAutoSize() {
-    return instance()->FontAutoSize;
+// Auto generated code (Tools/params_utils.py:446)
+bool NaviCubeParams::getFontAutoSize() {
+    return instance()->FontAutoSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NaviCubeParams::defaultFontAutoSize() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setFontAutoSize(const bool &v) {
     instance()->handle->SetBool("FontAutoSize",v);
     instance()->FontAutoSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeFontAutoSize() {
     instance()->handle->RemoveBool("FontAutoSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docFontScale() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Height of the texts on the navigation cube as a fraction of a\n"
 "face, with FontAutoSize on.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const double & NaviCubeParams::getFontScale() {
-    return instance()->FontScale;
+// Auto generated code (Tools/params_utils.py:446)
+double NaviCubeParams::getFontScale() {
+    return instance()->FontScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const double & NaviCubeParams::defaultFontScale() {
     const static double def = 0.22;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setFontScale(const double &v) {
     instance()->handle->SetFloat("FontScale",v);
     instance()->FontScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeFontScale() {
     instance()->handle->RemoveFloat("FontScale");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docFontString() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Font family of the texts on the faces of the navigation cube.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & NaviCubeParams::getFontString() {
-    return instance()->FontString;
+// Auto generated code (Tools/params_utils.py:446)
+std::string NaviCubeParams::getFontString() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->FontString;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & NaviCubeParams::defaultFontString() {
     const static std::string def = "Helvetica";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setFontString(const std::string &v) {
     instance()->handle->SetASCII("FontString",v);
-    instance()->FontString = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->FontString = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeFontString() {
     instance()->handle->RemoveASCII("FontString");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docFontSize() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Font size of the texts on the faces of the navigation cube in\n"
 "points, with FontAutoSize off. 0 sizes them to the faces.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NaviCubeParams::getFontSize() {
-    return instance()->FontSize;
+// Auto generated code (Tools/params_utils.py:446)
+long NaviCubeParams::getFontSize() {
+    return instance()->FontSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NaviCubeParams::defaultFontSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setFontSize(const long &v) {
     instance()->handle->SetInt("FontSize",v);
     instance()->FontSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeFontSize() {
     instance()->handle->RemoveInt("FontSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docFontWeight() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Weight of the font on the faces of the navigation cube, 0 to 99.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NaviCubeParams::getFontWeight() {
-    return instance()->FontWeight;
+// Auto generated code (Tools/params_utils.py:446)
+long NaviCubeParams::getFontWeight() {
+    return instance()->FontWeight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NaviCubeParams::defaultFontWeight() {
     const static long def = 87;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setFontWeight(const long &v) {
     instance()->handle->SetInt("FontWeight",v);
     instance()->FontWeight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeFontWeight() {
     instance()->handle->RemoveInt("FontWeight");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docFontItalic() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Draw the texts on the faces of the navigation cube in italics.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NaviCubeParams::getFontItalic() {
-    return instance()->FontItalic;
+// Auto generated code (Tools/params_utils.py:446)
+bool NaviCubeParams::getFontItalic() {
+    return instance()->FontItalic.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NaviCubeParams::defaultFontItalic() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setFontItalic(const bool &v) {
     instance()->handle->SetBool("FontItalic",v);
     instance()->FontItalic = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeFontItalic() {
     instance()->handle->RemoveBool("FontItalic");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docFontStretch() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Horizontal stretch of the font on the faces of the navigation\n"
 "cube in percent; 100 is the width the font has.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NaviCubeParams::getFontStretch() {
-    return instance()->FontStretch;
+// Auto generated code (Tools/params_utils.py:446)
+long NaviCubeParams::getFontStretch() {
+    return instance()->FontStretch.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NaviCubeParams::defaultFontStretch() {
     const static long def = 62;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setFontStretch(const long &v) {
     instance()->handle->SetInt("FontStretch",v);
     instance()->FontStretch = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeFontStretch() {
     instance()->handle->RemoveInt("FontStretch");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docAxisFont() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Font family of the axis labels of the navigation cube.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const std::string & NaviCubeParams::getAxisFont() {
-    return instance()->AxisFont;
+// Auto generated code (Tools/params_utils.py:446)
+std::string NaviCubeParams::getAxisFont() {
+    auto inst = instance();
+    std::shared_lock<std::shared_mutex> guard(inst->valueLock);
+    return inst->AxisFont;
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const std::string & NaviCubeParams::defaultAxisFont() {
     const static std::string def = "Monospace";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setAxisFont(const std::string &v) {
     instance()->handle->SetASCII("AxisFont",v);
-    instance()->AxisFont = v;
+    auto inst = instance();
+    std::unique_lock<std::shared_mutex> guard(inst->valueLock);
+    inst->AxisFont = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeAxisFont() {
     instance()->handle->RemoveASCII("AxisFont");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docAxisFontSize() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Font size of the axis labels of the navigation cube in points.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NaviCubeParams::getAxisFontSize() {
-    return instance()->AxisFontSize;
+// Auto generated code (Tools/params_utils.py:446)
+long NaviCubeParams::getAxisFontSize() {
+    return instance()->AxisFontSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NaviCubeParams::defaultAxisFontSize() {
     const static long def = 8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setAxisFontSize(const long &v) {
     instance()->handle->SetInt("AxisFontSize",v);
     instance()->AxisFontSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeAxisFontSize() {
     instance()->handle->RemoveInt("AxisFontSize");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docAxisFontWeight() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Weight of the font of the axis labels of the navigation cube, 0\n"
 "to 99.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const long & NaviCubeParams::getAxisFontWeight() {
-    return instance()->AxisFontWeight;
+// Auto generated code (Tools/params_utils.py:446)
+long NaviCubeParams::getAxisFontWeight() {
+    return instance()->AxisFontWeight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const long & NaviCubeParams::defaultAxisFontWeight() {
     const static long def = 50;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setAxisFontWeight(const long &v) {
     instance()->handle->SetInt("AxisFontWeight",v);
     instance()->AxisFontWeight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeAxisFontWeight() {
     instance()->handle->RemoveInt("AxisFontWeight");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docAxisFontItalic() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Draw the axis labels of the navigation cube in italics.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const bool & NaviCubeParams::getAxisFontItalic() {
-    return instance()->AxisFontItalic;
+// Auto generated code (Tools/params_utils.py:446)
+bool NaviCubeParams::getAxisFontItalic() {
+    return instance()->AxisFontItalic.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const bool & NaviCubeParams::defaultAxisFontItalic() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setAxisFontItalic(const bool &v) {
     instance()->handle->SetBool("AxisFontItalic",v);
     instance()->AxisFontItalic = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeAxisFontItalic() {
     instance()->handle->RemoveBool("AxisFontItalic");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docTextColor() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Colour of the texts on the navigation cube, as 0xAARRGGBB.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const unsigned long & NaviCubeParams::getTextColor() {
-    return instance()->TextColor;
+// Auto generated code (Tools/params_utils.py:446)
+unsigned long NaviCubeParams::getTextColor() {
+    return instance()->TextColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const unsigned long & NaviCubeParams::defaultTextColor() {
     const static unsigned long def = 0xFF000000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setTextColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("TextColor",v);
     instance()->TextColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeTextColor() {
     instance()->handle->RemoveUnsigned("TextColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docHiliteColor() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Colour of the part of the navigation cube under the mouse, as\n"
 "0xAARRGGBB.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const unsigned long & NaviCubeParams::getHiliteColor() {
-    return instance()->HiliteColor;
+// Auto generated code (Tools/params_utils.py:446)
+unsigned long NaviCubeParams::getHiliteColor() {
+    return instance()->HiliteColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const unsigned long & NaviCubeParams::defaultHiliteColor() {
     const static unsigned long def = 0xFFAAE2FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setHiliteColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("HiliteColor",v);
     instance()->HiliteColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeHiliteColor() {
     instance()->handle->RemoveUnsigned("HiliteColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docFrontColor() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Colour of the six main faces of the navigation cube, as\n"
 "0xAARRGGBB.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const unsigned long & NaviCubeParams::getFrontColor() {
-    return instance()->FrontColor;
+// Auto generated code (Tools/params_utils.py:446)
+unsigned long NaviCubeParams::getFrontColor() {
+    return instance()->FrontColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const unsigned long & NaviCubeParams::defaultFrontColor() {
     const static unsigned long def = 0xC0E2E9EF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setFrontColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("FrontColor",v);
     instance()->FrontColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeFrontColor() {
     instance()->handle->RemoveUnsigned("FrontColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docEdgeColor() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Colour of the edge faces of the navigation cube, as 0xAARRGGBB.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const unsigned long & NaviCubeParams::getEdgeColor() {
-    return instance()->EdgeColor;
+// Auto generated code (Tools/params_utils.py:446)
+unsigned long NaviCubeParams::getEdgeColor() {
+    return instance()->EdgeColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const unsigned long & NaviCubeParams::defaultEdgeColor() {
     const static unsigned long def = 0xC0A1A6AB;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setEdgeColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("EdgeColor",v);
     instance()->EdgeColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeEdgeColor() {
     instance()->handle->RemoveUnsigned("EdgeColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docCornerColor() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Colour of the corner faces of the navigation cube, as\n"
 "0xAARRGGBB.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const unsigned long & NaviCubeParams::getCornerColor() {
-    return instance()->CornerColor;
+// Auto generated code (Tools/params_utils.py:446)
+unsigned long NaviCubeParams::getCornerColor() {
+    return instance()->CornerColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const unsigned long & NaviCubeParams::defaultCornerColor() {
     const static unsigned long def = 0xC0CDD4D9;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setCornerColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("CornerColor",v);
     instance()->CornerColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeCornerColor() {
     instance()->handle->RemoveUnsigned("CornerColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docButtonColor() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Colour of the arrow buttons around the navigation cube, as\n"
 "0xAARRGGBB.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const unsigned long & NaviCubeParams::getButtonColor() {
-    return instance()->ButtonColor;
+// Auto generated code (Tools/params_utils.py:446)
+unsigned long NaviCubeParams::getButtonColor() {
+    return instance()->ButtonColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const unsigned long & NaviCubeParams::defaultButtonColor() {
     const static unsigned long def = 0x80E2E9EF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setButtonColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("ButtonColor",v);
     instance()->ButtonColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeButtonColor() {
     instance()->handle->RemoveUnsigned("ButtonColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docBorderColor() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Colour of the lines around the faces of the navigation cube, as\n"
 "0xAARRGGBB.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const unsigned long & NaviCubeParams::getBorderColor() {
-    return instance()->BorderColor;
+// Auto generated code (Tools/params_utils.py:446)
+unsigned long NaviCubeParams::getBorderColor() {
+    return instance()->BorderColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const unsigned long & NaviCubeParams::defaultBorderColor() {
     const static unsigned long def = 0xFF323232;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setBorderColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("BorderColor",v);
     instance()->BorderColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeBorderColor() {
     instance()->handle->RemoveUnsigned("BorderColor");
 }
 
-// Auto generated code (Tools/params_utils.py:397)
+// Auto generated code (Tools/params_utils.py:438)
 const char *NaviCubeParams::docAxisLabelColor() {
     return QT_TRANSLATE_NOOP("NaviCubeParams",
 "Colour of the axis labels of the navigation cube, as 0xAARRGGBB.");
 }
 
-// Auto generated code (Tools/params_utils.py:405)
-const unsigned long & NaviCubeParams::getAxisLabelColor() {
-    return instance()->AxisLabelColor;
+// Auto generated code (Tools/params_utils.py:446)
+unsigned long NaviCubeParams::getAxisLabelColor() {
+    return instance()->AxisLabelColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:413)
+// Auto generated code (Tools/params_utils.py:453)
 const unsigned long & NaviCubeParams::defaultAxisLabelColor() {
     const static unsigned long def = 0xFF000000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:422)
+// Auto generated code (Tools/params_utils.py:462)
 void NaviCubeParams::setAxisLabelColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("AxisLabelColor",v);
     instance()->AxisLabelColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:431)
+// Auto generated code (Tools/params_utils.py:470)
 void NaviCubeParams::removeAxisLabelColor() {
     instance()->handle->RemoveUnsigned("AxisLabelColor");
 }

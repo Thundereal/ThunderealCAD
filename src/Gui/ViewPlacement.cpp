@@ -81,7 +81,7 @@ Target targetFor(ViewPlacement::Category cat)
     // The value is an ASCII word, and the preference page writes the
     // same words through Gui::PrefComboBox item data -- both sides go
     // through OpenViewParams so the two cannot drift apart.
-    const std::string &(*getter)() = &OpenViewParams::getDocViewTarget;
+    std::string (*getter)() = &OpenViewParams::getDocViewTarget;
     switch (cat) {
     case ViewPlacement::Category::Document:
         getter = &OpenViewParams::getDocumentTarget;
@@ -92,7 +92,7 @@ Target targetFor(ViewPlacement::Category cat)
         getter = &OpenViewParams::getUtilityTarget;
         break;
     }
-    const std::string &v = getter();
+    const std::string v = getter();
     if (v == "Split")
         return Target::Split;
     if (v == "NewSplit")

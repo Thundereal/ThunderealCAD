@@ -77,7 +77,7 @@ public:
     ///
     /// Show the notification area in the status bar and collect
     /// notifications in it. Takes effect at once.
-    static const bool & getNotificationAreaEnabled();
+    static bool getNotificationAreaEnabled();
     static const bool & defaultNotificationAreaEnabled();
     static void removeNotificationAreaEnabled();
     static void setNotificationAreaEnabled(const bool &v);
@@ -91,7 +91,7 @@ public:
     /// Show a notification in a bubble next to the notification area
     /// instead of a dialog box that has to be answered. When off, a
     /// notification that asks for it is shown as a dialog box.
-    static const bool & getNonIntrusiveNotificationsEnabled();
+    static bool getNonIntrusiveNotificationsEnabled();
     static const bool & defaultNonIntrusiveNotificationsEnabled();
     static void removeNonIntrusiveNotificationsEnabled();
     static void setNonIntrusiveNotificationsEnabled(const bool &v);
@@ -104,7 +104,7 @@ public:
     ///
     /// Seconds a non-intrusive notification stays on screen, unless a
     /// mouse button is clicked first. 0 to 120.
-    static const long & getNotificationTime();
+    static long getNotificationTime();
     static const long & defaultNotificationTime();
     static void removeNotificationTime();
     static void setNotificationTime(const long &v);
@@ -117,7 +117,7 @@ public:
     ///
     /// Largest number of non-intrusive notifications on screen at the
     /// same time; older ones give way.
-    static const long & getMaxOpenNotifications();
+    static long getMaxOpenNotifications();
     static const long & defaultMaxOpenNotifications();
     static void removeMaxOpenNotifications();
     static void setMaxOpenNotifications(const long &v);
@@ -129,7 +129,7 @@ public:
     /// Accessor for parameter NotificiationWidth
     ///
     /// Width of a non-intrusive notification in pixels. At least 300.
-    static const long & getNotificiationWidth();
+    static long getNotificiationWidth();
     static const long & defaultNotificiationWidth();
     static void removeNotificiationWidth();
     static void setNotificiationWidth(const long &v);
@@ -142,7 +142,7 @@ public:
     ///
     /// Open non-intrusive notifications disappear when another window
     /// is activated.
-    static const bool & getHideNonIntrusiveNotificationsWhenWindowDeactivated();
+    static bool getHideNonIntrusiveNotificationsWhenWindowDeactivated();
     static const bool & defaultHideNonIntrusiveNotificationsWhenWindowDeactivated();
     static void removeHideNonIntrusiveNotificationsWhenWindowDeactivated();
     static void setHideNonIntrusiveNotificationsWhenWindowDeactivated(const bool &v);
@@ -155,7 +155,7 @@ public:
     ///
     /// Show no non-intrusive notification while the main window is not
     /// the active window. They are still collected in the list.
-    static const bool & getPreventNonIntrusiveNotificationsWhenWindowNotActive();
+    static bool getPreventNonIntrusiveNotificationsWhenWindowNotActive();
     static const bool & defaultPreventNonIntrusiveNotificationsWhenWindowNotActive();
     static void removePreventNonIntrusiveNotificationsWhenWindowNotActive();
     static void setPreventNonIntrusiveNotificationsWhenWindowNotActive(const bool &v);
@@ -168,7 +168,7 @@ public:
     ///
     /// Largest number of messages the notification area's list keeps;
     /// older ones are dropped. 0 means no limit.
-    static const long & getMaxWidgetMessages();
+    static long getMaxWidgetMessages();
     static const long & defaultMaxWidgetMessages();
     static void removeMaxWidgetMessages();
     static void setMaxWidgetMessages(const long &v);
@@ -181,7 +181,7 @@ public:
     ///
     /// Remove a user notification from the list once the notification
     /// duration has passed.
-    static const bool & getAutoRemoveUserNotifications();
+    static bool getAutoRemoveUserNotifications();
     static const bool & defaultAutoRemoveUserNotifications();
     static void removeAutoRemoveUserNotifications();
     static void setAutoRemoveUserNotifications(const bool &v);
@@ -193,7 +193,7 @@ public:
     /// Accessor for parameter DeveloperErrorSubscriptionEnabled
     ///
     /// Show errors meant for developers in the notification area too.
-    static const bool & getDeveloperErrorSubscriptionEnabled();
+    static bool getDeveloperErrorSubscriptionEnabled();
     static const bool & defaultDeveloperErrorSubscriptionEnabled();
     static void removeDeveloperErrorSubscriptionEnabled();
     static void setDeveloperErrorSubscriptionEnabled(const bool &v);
@@ -205,7 +205,7 @@ public:
     /// Accessor for parameter DeveloperWarningSubscriptionEnabled
     ///
     /// Show warnings meant for developers in the notification area too.
-    static const bool & getDeveloperWarningSubscriptionEnabled();
+    static bool getDeveloperWarningSubscriptionEnabled();
     static const bool & defaultDeveloperWarningSubscriptionEnabled();
     static void removeDeveloperWarningSubscriptionEnabled();
     static void setDeveloperWarningSubscriptionEnabled(const bool &v);

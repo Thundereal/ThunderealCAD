@@ -77,7 +77,7 @@ public:
     /// engine. A backend can also be named, as 'bgfx - Direct3D11'. With
     /// the engine the render cache is always 3, whatever its own setting
     /// says; under 'Legacy' that setting is what counts.
-    static const std::string & getType();
+    static std::string getType();
     static const std::string & defaultType();
     static void removeType();
     static void setType(const std::string &v);
@@ -93,7 +93,7 @@ public:
     /// which is the correct pipeline. 'Off' is the older one, which shades
     /// display numbers and renders falloff and shadow too dark; documents
     /// written before this setting existed use it.
-    static const long & getOutputTransform();
+    static long getOutputTransform();
     static const long & defaultOutputTransform();
     static void removeOutputTransform();
     static void setOutputTransform(const long &v);
@@ -108,7 +108,7 @@ public:
     /// encoded for the screen. 1 leaves it alone. Bright areas roll off
     /// smoothly instead of clipping. Only used while the output colour
     /// transform is on.
-    static const double & getExposure();
+    static double getExposure();
     static const double & defaultExposure();
     static void removeExposure();
     static void setExposure(const double &v);
@@ -123,7 +123,7 @@ public:
     /// many 3D views can draw with it at once (about 13 ids per view; a view
     /// that finds none left falls back to plain GL). 0 asks for the build's
     /// maximum. Read when the backend starts: a change needs a restart.
-    static const long & getMaxViewIds();
+    static long getMaxViewIds();
     static const long & defaultMaxViewIds();
     static void removeMaxViewIds();
     static void setMaxViewIds(const long &v);
@@ -138,7 +138,7 @@ public:
     /// shows every frame as soon as it is drawn. 'Pipelined' shows it a frame
     /// or two late and is faster. 'Pipelined while animating' waits except
     /// while the view redraws by itself. Not used with OpenGL.
-    static const long & getReadbackFrameMode();
+    static long getReadbackFrameMode();
     static const long & defaultReadbackFrameMode();
     static void removeReadbackFrameMode();
     static void setReadbackFrameMode(const long &v);
@@ -152,7 +152,7 @@ public:
     /// Milliseconds a 3D view may stay in the background before it gives its
     /// render targets back to free GPU memory. Returning to the view costs
     /// one frame to rebuild them, with the same picture. 0 never releases.
-    static const long & getBackgroundReleaseDelay();
+    static long getBackgroundReleaseDelay();
     static const long & defaultBackgroundReleaseDelay();
     static void removeBackgroundReleaseDelay();
     static void setBackgroundReleaseDelay(const long &v);
@@ -168,7 +168,7 @@ public:
     /// camera needs it. -1 always tessellates exact up front. Used by a view
     /// in render cache mode 3 and by a scene stream server; takes effect when
     /// a shape is tessellated again.
-    static const long & getCoarseTessellation();
+    static long getCoarseTessellation();
     static const long & defaultCoarseTessellation();
     static void removeCoarseTessellation();
     static void setCoarseTessellation(const long &v);
@@ -185,7 +185,7 @@ public:
     /// swapped in when it arrives (docs/SceneStreaming.md #13) - the
     /// import stall otherwise scales with the largest single part. -1
     /// disables the stand-in so every shape tessellates inline.
-    static const long & getCoarseDeferFaces();
+    static long getCoarseDeferFaces();
     static const long & defaultCoarseDeferFaces();
     static void removeCoarseDeferFaces();
     static void setCoarseDeferFaces(const long &v);
@@ -200,7 +200,7 @@ public:
     /// background also where the camera does not see it, so its picture is
     /// there when the camera turns. Off, it stays a box until the camera turns
     /// to it. Takes effect when a shape is tessellated again.
-    static const bool & getCoarseDeferAtLeisure();
+    static bool getCoarseDeferAtLeisure();
     static const bool & defaultCoarseDeferAtLeisure();
     static void removeCoarseDeferAtLeisure();
     static void setCoarseDeferAtLeisure(const bool &v);
@@ -216,7 +216,7 @@ public:
     /// a document of many small parts sooner, with the same result. Shapes
     /// that share faces or edges with another, and instancing candidates, are
     /// left to the normal path.
-    static const bool & getPreMeshOnLoad();
+    static bool getPreMeshOnLoad();
     static const bool & defaultPreMeshOnLoad();
     static void removePreMeshOnLoad();
     static void setPreMeshOnLoad(const bool &v);
@@ -231,7 +231,7 @@ public:
     /// it, and skip the tessellation call when it is. The check is strict: a
     /// single face that would be re-tessellated and the call runs as before.
     /// Off makes the call every time.
-    static const bool & getMeshSkipRedundant();
+    static bool getMeshSkipRedundant();
     static const bool & defaultMeshSkipRedundant();
     static void removeMeshSkipRedundant();
     static void setMeshSkipRedundant(const bool &v);
@@ -246,7 +246,7 @@ public:
     /// one asked for as good enough, instead of re-tessellating to coarsen it.
     /// Saves time on a descent, but can keep memory the level plan asked to
     /// have back, which is why it is off by default.
-    static const bool & getMeshSkipFinerResident();
+    static bool getMeshSkipFinerResident();
     static const bool & defaultMeshSkipFinerResident();
     static void removeMeshSkipFinerResident();
     static void setMeshSkipFinerResident(const bool &v);
@@ -261,7 +261,7 @@ public:
     /// deflection asked for: every face planar and every edge a straight
     /// line. Such a shape gives the same mesh at any coarseness, so the call
     /// would only rebuild what is there.
-    static const bool & getMeshSkipInvariant();
+    static bool getMeshSkipInvariant();
     static const bool & defaultMeshSkipInvariant();
     static void removeMeshSkipInvariant();
     static void setMeshSkipInvariant(const bool &v);
@@ -275,7 +275,7 @@ public:
     /// Build the display of a document after it has opened instead of during
     /// the load. The window comes up first and the parts appear in slices,
     /// with the view painting in between.
-    static const bool & getProgressiveLoad();
+    static bool getProgressiveLoad();
     static const bool & defaultProgressiveLoad();
     static void removeProgressiveLoad();
     static void setProgressiveLoad(const bool &v);
@@ -289,7 +289,7 @@ public:
     /// With ProgressiveLoad: milliseconds one slice of building the display
     /// may run before the window is updated. Larger finishes sooner, smaller
     /// keeps the window more responsive.
-    static const long & getProgressiveLoadBudgetMS();
+    static long getProgressiveLoadBudgetMS();
     static const long & defaultProgressiveLoadBudgetMS();
     static void removeProgressiveLoadBudgetMS();
     static void setProgressiveLoadBudgetMS(const long &v);
@@ -306,7 +306,7 @@ public:
     /// build already parallelizes internally over OCCT's shared thread
     /// pool. The FC_LEVEL_THREADS environment variable overrides it.
     /// Read when the server spawns its first level worker.
-    static const long & getLevelThreads();
+    static long getLevelThreads();
     static const long & defaultLevelThreads();
     static void removeLevelThreads();
     static void setLevelThreads(const long &v);
@@ -321,7 +321,7 @@ public:
     /// re-tessellation is started; from then on exact meshes the camera does
     /// not need are given up as well. 0 chooses automatically (512 MB, or a
     /// sixteenth of physical memory if that is more).
-    static const long & getLevelMemoryFloorMB();
+    static long getLevelMemoryFloorMB();
     static const long & defaultLevelMemoryFloorMB();
     static void removeLevelMemoryFloorMB();
     static void setLevelMemoryFloorMB(const long &v);
@@ -336,7 +336,7 @@ public:
     /// the memory in use, how many objects are coarse or exact, and how many
     /// refines and downgrades it ordered. The FC_LEVEL_DEBUG environment
     /// variable turns it on too. Read at the first plan.
-    static const bool & getLevelDebug();
+    static bool getLevelDebug();
     static const bool & defaultLevelDebug();
     static void removeLevelDebug();
     static void setLevelDebug(const bool &v);
@@ -350,7 +350,7 @@ public:
     /// Testing aid. Pretend the system has less free memory than this many
     /// megabytes, so the low-memory behaviour of the level plan can be tried
     /// on a machine with memory to spare. 0 turns it off.
-    static const long & getLevelCeilingSimulateMB();
+    static long getLevelCeilingSimulateMB();
     static const long & defaultLevelCeilingSimulateMB();
     static void removeLevelCeilingSimulateMB();
     static void setLevelCeilingSimulateMB(const long &v);
@@ -366,7 +366,7 @@ public:
     /// the exact one stays in main memory and returns at once on zooming in.
     /// 0 uses the limit the graphics API reports (OpenGL reports none, and
     /// then no budget applies).
-    static const long & getGpuMemoryBudgetMB();
+    static long getGpuMemoryBudgetMB();
     static const long & defaultGpuMemoryBudgetMB();
     static void removeGpuMemoryBudgetMB();
     static void setGpuMemoryBudgetMB(const long &v);
@@ -381,7 +381,7 @@ public:
     /// is built. When the camera stops, only objects that exceed it are
     /// refined. 0 or less refines everything at once; larger keeps more of
     /// the scene coarse.
-    static const double & getLevelTolerance();
+    static double getLevelTolerance();
     static const double & defaultLevelTolerance();
     static void removeLevelTolerance();
     static void setLevelTolerance(const double &v);
@@ -396,7 +396,7 @@ public:
     /// of the raised tolerance kept each time a plan fits again, so quality
     /// returns in steps instead of all at once and over the budget again.
     /// Smaller returns quality faster. 0 or less returns it in one step.
-    static const double & getLevelPressureRelease();
+    static double getLevelPressureRelease();
     static const double & defaultLevelPressureRelease();
     static void removeLevelPressureRelease();
     static void setLevelPressureRelease(const double &v);
@@ -411,7 +411,7 @@ public:
     /// above it no object is refined and refinements under way are
     /// cancelled; below it they are admitted in small batches
     /// (ClimbAdmitBatch). Off refines without this check.
-    static const bool & getClimbHardLimit();
+    static bool getClimbHardLimit();
     static const bool & defaultClimbHardLimit();
     static void removeClimbHardLimit();
     static void setClimbHardLimit(const bool &v);
@@ -429,7 +429,7 @@ public:
     /// large climbs faster. The set is not ordered by need within a
     /// plan, but every plan re-evaluates the whole scene, so nothing
     /// starves across plans.
-    static const long & getClimbAdmitBatch();
+    static long getClimbAdmitBatch();
     static const long & defaultClimbAdmitBatch();
     static void removeClimbAdmitBatch();
     static void setClimbAdmitBatch(const long &v);
@@ -443,7 +443,7 @@ public:
     /// Milliseconds one turn of the event loop may spend installing finished
     /// mesh level changes before it returns to painting and input. Smaller
     /// keeps the window more responsive, larger finishes sooner.
-    static const long & getLevelLandBudgetMS();
+    static long getLevelLandBudgetMS();
     static const long & defaultLevelLandBudgetMS();
     static void removeLevelLandBudgetMS();
     static void setLevelLandBudgetMS(const long &v);
@@ -457,7 +457,7 @@ public:
     /// Skip the tessellation call in the rebuild that follows a mesh level
     /// change, where the mesh just installed is the one to display and the
     /// call could only confirm it.
-    static const bool & getMeshSkipLanded();
+    static bool getMeshSkipLanded();
     static const bool & defaultMeshSkipLanded();
     static void removeMeshSkipLanded();
     static void setMeshSkipLanded(const bool &v);
@@ -472,7 +472,7 @@ public:
     /// of the GUI thread, after a mesh level change. Keeps the window
     /// responsive while big objects change level. Applies to objects with at
     /// least VisualFillMinFaces faces.
-    static const bool & getVisualFillOnPool();
+    static bool getVisualFillOnPool();
     static const bool & defaultVisualFillOnPool();
     static void removeVisualFillOnPool();
     static void setVisualFillOnPool(const bool &v);
@@ -490,7 +490,7 @@ public:
     /// items; the thousands of small landings in a budget drop stay
     /// on the cheap inline path rather than paying a snapshot, a
     /// queue hop and a second landing each.
-    static const long & getVisualFillMinFaces();
+    static long getVisualFillMinFaces();
     static const long & defaultVisualFillMinFaces();
     static void removeVisualFillMinFaces();
     static void setVisualFillMinFaces(const long &v);
@@ -505,7 +505,7 @@ public:
     /// shape instead of capturing them again from the scene. 0 off, 1 on,
     /// 2 does both and logs any difference (slow, for checking). Shapes with
     /// one colour only.
-    static const long & getWorkerVertexCache();
+    static long getWorkerVertexCache();
     static const long & defaultWorkerVertexCache();
     static void removeWorkerVertexCache();
     static void setWorkerVertexCache(const long &v);
@@ -520,7 +520,7 @@ public:
     /// before the rest wait for the next frame. Keeps frames short while many
     /// objects change at once; a waiting shape shows its previous state for
     /// a frame or two. 0 captures everything in one frame.
-    static const long & getCaptureBudgetMS();
+    static long getCaptureBudgetMS();
     static const long & defaultCaptureBudgetMS();
     static void removeCaptureBudgetMS();
     static void setCaptureBudgetMS(const long &v);
@@ -534,7 +534,7 @@ public:
     /// Diagnostic, with LevelDebug: a display rebuild, or a single event,
     /// that takes longer than this many milliseconds is logged with where the
     /// time went. 0 turns it off.
-    static const long & getLevelSlowBuildMS();
+    static long getLevelSlowBuildMS();
     static const long & defaultLevelSlowBuildMS();
     static void removeLevelSlowBuildMS();
     static void setLevelSlowBuildMS(const long &v);
@@ -548,7 +548,7 @@ public:
     /// How many downgrades one plan may order at a time. The rest are found
     /// again by the next plan, so nothing is lost, only paced. 0 removes the
     /// limit.
-    static const long & getDescentOrderBatch();
+    static long getDescentOrderBatch();
     static const long & defaultDescentOrderBatch();
     static void removeDescentOrderBatch();
     static void setDescentOrderBatch(const long &v);
@@ -563,7 +563,7 @@ public:
     /// credit against the next plan's shortfall. Without it a plan made while
     /// those are still in flight orders them again, and far more than needed.
     /// Off is the older behaviour, kept for comparison.
-    static const bool & getDowngradeLedger();
+    static bool getDowngradeLedger();
     static const bool & defaultDowngradeLedger();
     static void removeDowngradeLedger();
     static void setDowngradeLedger(const bool &v);
@@ -576,7 +576,7 @@ public:
     ///
     /// Number of levels of the mesh ladder. Level 0 is the coarsest and each
     /// further level halves the error, so raising this adds finer levels.
-    static const long & getLevelCount();
+    static long getLevelCount();
     static const long & defaultLevelCount();
     static void removeLevelCount();
     static void setLevelCount(const long &v);
@@ -591,7 +591,7 @@ public:
     /// memory is still short at the coarsest ladder level. Applied object by
     /// object, least visible error first, until the scene fits. 1 or less
     /// turns this off.
-    static const double & getLevelScale();
+    static double getLevelScale();
     static const double & defaultLevelScale();
     static void removeLevelScale();
     static void setLevelScale(const double &v);
@@ -605,7 +605,7 @@ public:
     /// Band above the GPU memory budget, as a fraction of it, inside which no
     /// downgrades are ordered. Keeps a scene that settles at the budget from
     /// going back and forth across it. 0 removes the band.
-    static const double & getLevelBudgetDeadband();
+    static double getLevelBudgetDeadband();
     static const double & defaultLevelBudgetDeadband();
     static void removeLevelBudgetDeadband();
     static void setLevelBudgetDeadband(const double &v);
@@ -620,7 +620,7 @@ public:
     /// one view had shown on its own and no view shows any more are freed.
     /// They go first, before anything that costs visible quality. 1 or more
     /// waits for the budget itself.
-    static const double & getPerViewShownEvictWatermark();
+    static double getPerViewShownEvictWatermark();
     static const double & defaultPerViewShownEvictWatermark();
     static void removePerViewShownEvictWatermark();
     static void setPerViewShownEvictWatermark(const double &v);
@@ -634,7 +634,7 @@ public:
     /// Error, relative to its diagonal, at which an object is no longer
     /// tessellated and is drawn as its bounding box. 0 or less never uses a
     /// box.
-    static const double & getLevelScaleBoxError();
+    static double getLevelScaleBoxError();
     static const double & defaultLevelScaleBoxError();
     static void removeLevelScaleBoxError();
     static void setLevelScaleBoxError(const double &v);
@@ -649,7 +649,7 @@ public:
     /// decimate the mesh it has instead of going straight to its bounding
     /// box. Display only: the shape and its exact mesh are untouched. Section
     /// caps through a decimated object can be rough.
-    static const bool & getSimplifyExhausted();
+    static bool getSimplifyExhausted();
     static const bool & defaultSimplifyExhausted();
     static void removeSimplifyExhausted();
     static void setSimplifyExhausted(const bool &v);
@@ -663,7 +663,7 @@ public:
     /// Let decimation merge vertices across face boundaries. Removes far
     /// more triangles on shapes made of flat faces, but rounds real creases.
     /// Per-face colour and selection keep working either way.
-    static const bool & getSimplifyMergeParts();
+    static bool getSimplifyMergeParts();
     static const bool & defaultSimplifyMergeParts();
     static void removeSimplifyMergeParts();
     static void setSimplifyMergeParts(const bool &v);
@@ -677,7 +677,7 @@ public:
     /// Percentage of an object's triangles a decimation has to remove for the
     /// result to be kept. Below it the decimation is dropped and the object
     /// goes on to its bounding box.
-    static const double & getSimplifyMinReduction();
+    static double getSimplifyMinReduction();
     static const double & defaultSimplifyMinReduction();
     static void removeSimplifyMinReduction();
     static void setSimplifyMinReduction(const double &v);
@@ -693,7 +693,7 @@ public:
     /// Off never draws them. Free vertices and point clouds are always drawn,
     /// as is everything in Points mode; picking and highlighting are
     /// unaffected.
-    static const bool & getShapeVertices();
+    static bool getShapeVertices();
     static const bool & defaultShapeVertices();
     static void removeShapeVertices();
     static void setShapeVertices(const bool &v);
@@ -709,7 +709,7 @@ public:
     /// Wires, sketches and other edges no face uses are never dropped, and
     /// nothing is dropped in Wireframe mode. Picking and highlighting are
     /// unaffected.
-    static const bool & getPressureDropEdges();
+    static bool getPressureDropEdges();
     static const bool & defaultPressureDropEdges();
     static void removePressureDropEdges();
     static void setPressureDropEdges(const bool &v);
@@ -722,7 +722,7 @@ public:
     ///
     /// Frames to wait between the steps that drop vertices and then edges
     /// when GPU memory is short, and between the steps that bring them back.
-    static const long & getElementGateStagger();
+    static long getElementGateStagger();
     static const long & defaultElementGateStagger();
     static void removeElementGateStagger();
     static void setElementGateStagger(const long &v);
@@ -736,7 +736,7 @@ public:
     /// Measuring tool, 0 = off. Stops drawing every line and point set of
     /// this many primitives or fewer, to see what the number of draw calls
     /// costs. Real edges disappear while it is on; not a display setting.
-    static const long & getTinyElementCutoff();
+    static long getTinyElementCutoff();
     static const long & defaultTinyElementCutoff();
     static void removeTinyElementCutoff();
     static void setTinyElementCutoff(const long &v);
@@ -751,7 +751,7 @@ public:
     /// loading, and draw them again once it has arrived. Wires, sketches,
     /// datum lines and point clouds are always drawn. Applies only with
     /// coarse-first tessellation (CoarseTessellation 0 or above).
-    static const bool & getLoadDropElements();
+    static bool getLoadDropElements();
     static const bool & defaultLoadDropElements();
     static void removeLoadDropElements();
     static void setLoadDropElements(const bool &v);
@@ -767,7 +767,7 @@ public:
     /// a load, or a camera fitted to a large assembly, from uploading every
     /// set in one long call. Never holds back a wire, a sketch, a point cloud
     /// or a highlight.
-    static const long & getElementTakeInSets();
+    static long getElementTakeInSets();
     static const long & defaultElementTakeInSets();
     static void removeElementTakeInSets();
     static void setElementTakeInSets(const long &v);
@@ -784,7 +784,7 @@ public:
     /// this kind, and the default: on the driver measured the bytes
     /// were no cost beside the number of buffers. It is here for a
     /// model of few and very large edge sets, which was not measured.
-    static const long & getElementTakeInKB();
+    static long getElementTakeInKB();
     static const long & defaultElementTakeInKB();
     static void removeElementTakeInKB();
     static void setElementTakeInKB(const long &v);
@@ -799,7 +799,7 @@ public:
     /// water depth, ambient occlusion) relative to the view, 0.25 to 1.
     /// Lower is faster and softer; geometry, edges and text stay at full
     /// resolution.
-    static const double & getEffectResolution();
+    static double getEffectResolution();
     static const double & defaultEffectResolution();
     static void removeEffectResolution();
     static void setEffectResolution(const double &v);
@@ -815,7 +815,7 @@ public:
     /// smooths what multisampling cannot (highlights, ambient occlusion,
     /// outlines). Discarded on any change, so nothing ghosts. Costs GPU time
     /// while idle, until TemporalAccumSamples frames have been added.
-    static const bool & getTemporalAccum();
+    static bool getTemporalAccum();
     static const bool & defaultTemporalAccum();
     static void removeTemporalAccum();
     static void setTemporalAccum(const bool &v);
@@ -829,7 +829,7 @@ public:
     /// How many frames idle accumulation adds up before the view goes quiet,
     /// 2 to 256. Most of the gain comes in the first few; more gives a
     /// cleaner still image and takes longer.
-    static const long & getTemporalAccumSamples();
+    static long getTemporalAccumSamples();
     static const long & defaultTemporalAccumSamples();
     static void removeTemporalAccumSamples();
     static void setTemporalAccumSamples(const long &v);
@@ -844,7 +844,7 @@ public:
     /// image does not change; what is saved is the draw calls. Helps on
     /// assemblies that hide their own insides, does little for a model that
     /// is mostly outline. Shadows and reflections of hidden objects are kept.
-    static const bool & getOcclusion();
+    static bool getOcclusion();
     static const bool & defaultOcclusion();
     static void removeOcclusion();
     static void setOcclusion(const bool &v);
@@ -861,7 +861,7 @@ public:
     /// tracks the camera more closely at the cost of more tests. Purely
     /// a cost trade -- being late here draws too much, never too
     /// little, so it cannot affect the image.
-    static const long & getOcclusionVisibleTtl();
+    static long getOcclusionVisibleTtl();
     static const long & defaultOcclusionVisibleTtl();
     static void removeOcclusionVisibleTtl();
     static void setOcclusionVisibleTtl(const long &v);
@@ -879,7 +879,7 @@ public:
     /// the budget allows is not an error: hidden nodes are offered
     /// first, since a test is the only way one can come back, and the
     /// rest are offered again next frame.
-    static const long & getOcclusionBudget();
+    static long getOcclusionBudget();
     static const long & defaultOcclusionBudget();
     static void removeOcclusionBudget();
     static void setOcclusionBudget(const long &v);
@@ -893,7 +893,7 @@ public:
     /// Do not test an index node standing for fewer drawn instances
     /// than this. A test is itself a draw, so testing a node that could
     /// save one draw loses whether it answers hidden or visible.
-    static const long & getOcclusionMinSubtree();
+    static long getOcclusionMinSubtree();
     static const long & defaultOcclusionMinSubtree();
     static void removeOcclusionMinSubtree();
     static void setOcclusionMinSubtree(const long &v);
@@ -907,7 +907,7 @@ public:
     /// With GPU occlusion queries: frames a hidden object may go without a
     /// new answer before it is drawn again. A safeguard for when answers
     /// stop arriving.
-    static const long & getOcclusionMaxHidden();
+    static long getOcclusionMaxHidden();
     static const long & defaultOcclusionMaxHidden();
     static void removeOcclusionMaxHidden();
     static void setOcclusionMaxHidden(const long &v);
@@ -922,7 +922,7 @@ public:
     /// viewer, in depth buffer steps, so that a part lying flat on a larger
     /// one is not judged hidden. Too small hides visible parts, too large
     /// hides less; err high.
-    static const long & getOcclusionDepthPad();
+    static long getOcclusionDepthPad();
     static const long & defaultOcclusionDepthPad();
     static void removeOcclusionDepthPad();
     static void setOcclusionDepthPad(const long &v);
@@ -936,7 +936,7 @@ public:
     /// With GPU occlusion queries: how many answers of 'hidden' in a row an
     /// object needs before it is skipped. More reduces flicker and does not
     /// remove it. Not used when occlusion runs on the CPU, the default.
-    static const long & getOcclusionConfirm();
+    static long getOcclusionConfirm();
     static const long & defaultOcclusionConfirm();
     static void removeOcclusionConfirm();
     static void setOcclusionConfirm(const long &v);
@@ -951,7 +951,7 @@ public:
     /// GPU occlusion queries. The default: its answers belong to the frame
     /// that asked, where a GPU query answers a frame or two late and can
     /// flicker. Costs some CPU time per frame.
-    static const bool & getOcclusionSoftware();
+    static bool getOcclusionSoftware();
     static const bool & defaultOcclusionSoftware();
     static void removeOcclusionSoftware();
     static void setOcclusionSoftware(const bool &v);
@@ -969,7 +969,7 @@ public:
     /// drops is what would have hidden least. Dropping them costs
     /// culling and never pixels: an occluder that was not rasterized
     /// simply hides nothing.
-    static const long & getOcclusionOccluderTris();
+    static long getOcclusionOccluderTris();
     static const long & defaultOcclusionOccluderTris();
     static void removeOcclusionOccluderTris();
     static void setOcclusionOccluderTris(const long &v);
@@ -984,7 +984,7 @@ public:
     /// bounding box diagonal, before it is worth rasterizing into the
     /// CPU occlusion buffer. Smaller draws can hide almost nothing and
     /// spend budget that a larger one could use.
-    static const long & getOcclusionMinOccluder();
+    static long getOcclusionMinOccluder();
     static const long & defaultOcclusionMinOccluder();
     static void removeOcclusionMinOccluder();
     static void setOcclusionMinOccluder(const long &v);
@@ -997,7 +997,7 @@ public:
     ///
     /// Worker threads the CPU occlusion buffer may draw its occluders on.
     /// 0 chooses automatically.
-    static const long & getOcclusionThreads();
+    static long getOcclusionThreads();
     static const long & defaultOcclusionThreads();
     static void removeOcclusionThreads();
     static void setOcclusionThreads(const long &v);
@@ -1011,7 +1011,7 @@ public:
     /// With CPU occlusion, discard triangles too small to cover a pixel four
     /// at a time before the exact rasterizer sees them. Faster, and it cannot
     /// hide anything visible. Turn off only to measure what it saves.
-    static const bool & getOcclusionSimd();
+    static bool getOcclusionSimd();
     static const bool & defaultOcclusionSimd();
     static void removeOcclusionSimd();
     static void setOcclusionSimd(const bool &v);
@@ -1025,7 +1025,7 @@ public:
     /// Resolution of the CPU occlusion buffer, as a divisor of the view size.
     /// 1 matches the view. Above 1 it can hide visible geometry; change it
     /// only to measure.
-    static const long & getOcclusionResolution();
+    static long getOcclusionResolution();
     static const long & defaultOcclusionResolution();
     static void removeOcclusionResolution();
     static void setOcclusionResolution(const long &v);
@@ -1039,7 +1039,7 @@ public:
     /// With CPU occlusion, test each object on its own and not only the group
     /// it was sorted into, so one visible object no longer keeps its hidden
     /// neighbours drawn. Hides more for little cost; on by default.
-    static const bool & getOcclusionPerInstance();
+    static bool getOcclusionPerInstance();
     static const bool & defaultOcclusionPerInstance();
     static void removeOcclusionPerInstance();
     static void setOcclusionPerInstance(const bool &v);
@@ -1054,7 +1054,7 @@ public:
     /// completely hidden before its GPU memory may be given back at no
     /// quality cost. It stays in main memory and returns when seen again.
     /// 0 never does this.
-    static const long & getOcclusionDemoteStreak();
+    static long getOcclusionDemoteStreak();
     static const long & defaultOcclusionDemoteStreak();
     static void removeOcclusionDemoteStreak();
     static void setOcclusionDemoteStreak(const long &v);
@@ -1069,7 +1069,7 @@ public:
     /// of their full meshes, so many more of them fit the triangle budget and
     /// more gets hidden. A hull is moved back by its own error, so it cannot
     /// hide what is visible.
-    static const bool & getOcclusionCoarse();
+    static bool getOcclusionCoarse();
     static const bool & defaultOcclusionCoarse();
     static void removeOcclusionCoarse();
     static void setOcclusionCoarse(const bool &v);
@@ -1085,7 +1085,7 @@ public:
     /// mesh's diagonal at 0 and halves per level, so 2 is a
     /// thirty-second of it. Lower is cheaper to rasterize and further
     /// from the surface; higher approaches the mesh itself.
-    static const long & getOcclusionCoarseLevel();
+    static long getOcclusionCoarseLevel();
     static const long & defaultOcclusionCoarseLevel();
     static void removeOcclusionCoarseLevel();
     static void setOcclusionCoarseLevel(const long &v);
@@ -1100,7 +1100,7 @@ public:
     /// hull. Below this it is rasterized from its mesh: a hull of a
     /// small mesh saves triangles that were never what spent the
     /// budget.
-    static const long & getOcclusionCoarseMinTris();
+    static long getOcclusionCoarseMinTris();
     static const long & defaultOcclusionCoarseMinTris();
     static void removeOcclusionCoarseMinTris();
     static void setOcclusionCoarseMinTris(const long &v);
@@ -1115,7 +1115,7 @@ public:
     /// parallel but not free, so a scene that has just come into view
     /// acquires its hulls over several frames rather than stalling one.
     /// 0 freezes the cache at what it already holds.
-    static const long & getOcclusionCoarseBuilds();
+    static long getOcclusionCoarseBuilds();
     static const long & defaultOcclusionCoarseBuilds();
     static void removeOcclusionCoarseBuilds();
     static void setOcclusionCoarseBuilds(const long &v);
@@ -1129,7 +1129,7 @@ public:
     /// With coarse occluders: how far a hull is moved away from the camera,
     /// as a percentage of its own error. 100 guarantees it hides nothing
     /// visible; less hides more and may hide visible parts.
-    static const long & getOcclusionCoarseBias();
+    static long getOcclusionCoarseBias();
     static const long & defaultOcclusionCoarseBias();
     static void removeOcclusionCoarseBias();
     static void setOcclusionCoarseBias(const long &v);
@@ -1144,7 +1144,7 @@ public:
     /// the least recently used hulls are dropped. A dropped hull costs a
     /// rebuild when its occluder comes back into view, never
     /// correctness.
-    static const long & getOcclusionCoarseMemory();
+    static long getOcclusionCoarseMemory();
     static const long & defaultOcclusionCoarseMemory();
     static void removeOcclusionCoarseMemory();
     static void setOcclusionCoarseMemory(const long &v);
@@ -1159,7 +1159,7 @@ public:
     /// scene and camera, by turning it on and off for stretches of frames and
     /// comparing their cost. It disturbs the frames it measures; not for
     /// normal use.
-    static const bool & getOcclusionBenefitProbe();
+    static bool getOcclusionBenefitProbe();
     static const bool & defaultOcclusionBenefitProbe();
     static void removeOcclusionBenefitProbe();
     static void setOcclusionBenefitProbe(const bool &v);
@@ -1172,7 +1172,7 @@ public:
     ///
     /// Enable screen space ambient occlusion of the experimental render
     /// engine (render cache mode 3 with a selected renderer type).
-    static const bool & getAO();
+    static bool getAO();
     static const bool & defaultAO();
     static void removeAO();
     static void setAO(const bool &v);
@@ -1189,7 +1189,7 @@ public:
     /// Shadow display style; the base headlight and environment lighting
     /// stay, so the scene remains lit, just flatter. Has no effect unless
     /// the Shadow display style provides a scene light.
-    static const bool & getShadow();
+    static bool getShadow();
     static const bool & defaultShadow();
     static void removeShadow();
     static void setShadow(const bool &v);
@@ -1206,7 +1206,7 @@ public:
     /// visibility integration): physically correct occlusion falloff,
     /// tight contact shadows without the wide low-contrast wash of
     /// classic SSAO at large radii.
-    static const long & getAOMethod();
+    static long getAOMethod();
     static const long & defaultAOMethod();
     static void removeAOMethod();
     static void setAOMethod(const long &v);
@@ -1221,7 +1221,7 @@ public:
     /// (XeGTAO High preset = 9). The dominant quality/cost dial —
     /// direction variance shows as blotchy grain the denoiser cannot
     /// fully flatten. Cost scales linearly.
-    static const long & getAOSlices();
+    static long getAOSlices();
     static const long & defaultAOSlices();
     static void removeAOSlices();
     static void setAOSlices(const long &v);
@@ -1235,7 +1235,7 @@ public:
     /// GTAO only: horizon-march samples per slice side. More steps
     /// resolve distant occluders more stably (less mid-frequency blotch
     /// on grazing surfaces), at linear cost.
-    static const long & getAOSteps();
+    static long getAOSteps();
     static const long & defaultAOSteps();
     static void removeAOSteps();
     static void setAOSteps(const long &v);
@@ -1248,7 +1248,7 @@ public:
     ///
     /// Ambient occlusion sample radius in world units.
     /// Zero means automatic (a fraction of the scene size).
-    static const double & getAORadius();
+    static double getAORadius();
     static const double & defaultAORadius();
     static void removeAORadius();
     static void setAORadius(const double &v);
@@ -1260,7 +1260,7 @@ public:
     /// Accessor for parameter AOIntensity
     ///
     /// Ambient occlusion darkening strength.
-    static const double & getAOIntensity();
+    static double getAOIntensity();
     static const double & defaultAOIntensity();
     static void removeAOIntensity();
     static void setAOIntensity(const double &v);
@@ -1273,7 +1273,7 @@ public:
     ///
     /// Resolution of ambient occlusion relative to the view, 0.25 to 1,
     /// independent of EffectResolution. Lower is faster and less sharp.
-    static const double & getAOResolution();
+    static double getAOResolution();
     static const double & defaultAOResolution();
     static void removeAOResolution();
     static void setAOResolution(const double &v);
@@ -1288,7 +1288,7 @@ public:
     /// shape reads without relying on the lighting. Works best with the
     /// Shaded draw style, where no edges are drawn. Independent of ambient
     /// occlusion. Needs render cache mode 3 with a renderer selected.
-    static const bool & getCavity();
+    static bool getCavity();
     static const bool & defaultCavity();
     static void removeCavity();
     static void setCavity(const bool &v);
@@ -1302,7 +1302,7 @@ public:
     /// Distance in pixels over which cavity shading measures curvature. 1
     /// sees only hard creases, sharply. Larger values bring in fillets and
     /// broad curvature and widen the creases to a band of that width.
-    static const double & getCavityRadius();
+    static double getCavityRadius();
     static const double & defaultCavityRadius();
     static void removeCavityRadius();
     static void setCavityRadius(const double &v);
@@ -1315,7 +1315,7 @@ public:
     ///
     /// Cavity darkening strength in concave creases (inside corners,
     /// fillets, pockets). Zero disables the valley term.
-    static const double & getCavityValley();
+    static double getCavityValley();
     static const double & defaultCavityValley();
     static void removeCavityValley();
     static void setCavityValley(const double &v);
@@ -1333,7 +1333,7 @@ public:
     /// Both terms darken: the pass multiplies the finished 8-bit scene
     /// color, which cannot brighten past white, so the ridge highlight
     /// some workbench renderers use is not available here.
-    static const double & getCavityRidge();
+    static double getCavityRidge();
     static const double & defaultCavityRidge();
     static void removeCavityRidge();
     static void setCavityRidge(const double &v);
@@ -1348,7 +1348,7 @@ public:
     /// studio lighting attached to the camera, so shape reads the same
     /// wherever the scene light is. Overrides physically based shading.
     /// Needs render cache mode 3 with a renderer selected.
-    static const bool & getMatcap();
+    static bool getMatcap();
     static const bool & defaultMatcap();
     static void removeMatcap();
     static void setMatcap(const bool &v);
@@ -1365,7 +1365,7 @@ public:
     /// tangent seam and run through where curvature is continuous. Draft:
     /// green released, yellow too steep, red undercut along MatcapDirection.
     /// Curvature: blue negative, green flat, red positive.
-    static const long & getMatcapPreset();
+    static long getMatcapPreset();
     static const long & defaultMatcapPreset();
     static void removeMatcapPreset();
     static void setMatcapPreset(const long &v);
@@ -1380,7 +1380,7 @@ public:
     /// MatcapDirection instead of the camera, so the stripes stay where they
     /// are on the surface as the view turns -- follow one across an edge by
     /// turning the model.
-    static const bool & getMatcapFixed();
+    static bool getMatcapFixed();
     static const bool & defaultMatcapFixed();
     static void removeMatcapFixed();
     static void setMatcapFixed(const bool &v);
@@ -1394,7 +1394,7 @@ public:
     /// Curvature matcap only: which curvature it colours. Gaussian: the
     /// product of the two principal ones, negative at a saddle. Mean: their
     /// average. Least and Greatest: each of them.
-    static const long & getMatcapCurvature();
+    static long getMatcapCurvature();
     static const long & defaultMatcapCurvature();
     static void removeMatcapCurvature();
     static void setMatcapCurvature(const long &v);
@@ -1407,7 +1407,7 @@ public:
     ///
     /// Curvature matcap only: the curvature, in 1/mm, the colours saturate
     /// at -- red at it, blue at its negative. 0.1 is a radius of 10 mm.
-    static const double & getMatcapCurvatureRange();
+    static double getMatcapCurvatureRange();
     static const double & defaultMatcapCurvatureRange();
     static void removeMatcapCurvatureRange();
     static void setMatcapCurvatureRange(const double &v);
@@ -1421,7 +1421,7 @@ public:
     /// Draft matcap only: the least draft, in degrees. A face drafted more
     /// than this along the pull is released (green), less than its negative
     /// is an undercut (red), and between the two it is too steep (yellow).
-    static const double & getMatcapDraftAngle();
+    static double getMatcapDraftAngle();
     static const double & defaultMatcapDraftAngle();
     static void removeMatcapDraftAngle();
     static void setMatcapDraftAngle(const double &v);
@@ -1438,7 +1438,7 @@ public:
     /// view can draw -- zoom in rather than raise it without end. The
     /// stripes are as true as the view mesh: lower the object's
     /// Deviation before reading a fine pattern.
-    static const long & getMatcapStripes();
+    static long getMatcapStripes();
     static const long & defaultMatcapStripes();
     static void removeMatcapStripes();
     static void setMatcapStripes(const long &v);
@@ -1455,7 +1455,7 @@ public:
     /// Zero shades the whole scene as one uniform material instead,
     /// which drops the color coding but makes shape directly
     /// comparable across parts.
-    static const double & getMatcapTint();
+    static double getMatcapTint();
     static const double & defaultMatcapTint();
     static void removeMatcapTint();
     static void setMatcapTint(const double &v);
@@ -1471,7 +1471,7 @@ public:
     /// selected renderer type). Replaces the Classic headlight shading
     /// of lit surfaces with a metallic/roughness material lit by a
     /// built-in studio environment.
-    static const bool & getPBR();
+    static bool getPBR();
     static const bool & defaultPBR();
     static void removePBR();
     static void setPBR(const bool &v);
@@ -1483,7 +1483,7 @@ public:
     /// Accessor for parameter PBRMetallic
     ///
     /// Metalness of physically based shaded surfaces, 0 to 1.
-    static const double & getPBRMetallic();
+    static double getPBRMetallic();
     static const double & defaultPBRMetallic();
     static void removePBRMetallic();
     static void setPBRMetallic(const double &v);
@@ -1496,7 +1496,7 @@ public:
     ///
     /// Roughness of physically based shaded surfaces, 0 to 1.
     /// Zero means automatic (derived from each material's shininess).
-    static const double & getPBRRoughness();
+    static double getPBRRoughness();
     static const double & defaultPBRRoughness();
     static void removePBRRoughness();
     static void setPBRRoughness(const double &v);
@@ -1511,7 +1511,7 @@ public:
     /// the material states none, so that presets such as Gold or Steel look
     /// like metal under physically based shading. A stated metalness is
     /// never changed.
-    static const bool & getPBRFromSpecular();
+    static bool getPBRFromSpecular();
     static const bool & defaultPBRFromSpecular();
     static void removePBRFromSpecular();
     static void setPBRFromSpecular(const bool &v);
@@ -1526,7 +1526,7 @@ public:
     /// material states none. 'GL exponent' reads it as the OpenGL exponent,
     /// where the shiniest material is still satin. 'Full range' reads it as
     /// 0 to 100%, matte to mirror. A stated roughness is never changed.
-    static const long & getShininessMapping();
+    static long getShininessMapping();
     static const long & defaultShininessMapping();
     static void removeShininessMapping();
     static void setShininessMapping(const long &v);
@@ -1541,7 +1541,7 @@ public:
     /// is set: Gradient (the default, the most even), Interior, Studio,
     /// Overcast, Sunset or Light tent. They differ in contrast and structure,
     /// not in brightness, so one exposure suits them all.
-    static const long & getPBREnvPreset();
+    static long getPBREnvPreset();
     static const long & defaultPBREnvPreset();
     static void removePBREnvPreset();
     static void setPBREnvPreset(const long &v);
@@ -1553,7 +1553,7 @@ public:
     /// Accessor for parameter PBREnvIntensity
     ///
     /// Brightness of the image based lighting environment.
-    static const double & getPBREnvIntensity();
+    static double getPBREnvIntensity();
     static const double & defaultPBREnvIntensity();
     static void removePBREnvIntensity();
     static void setPBREnvIntensity(const double &v);
@@ -1569,7 +1569,7 @@ public:
     /// sphere map. Radiance files (.hdr, .pic) keep their real brightness and
     /// are the format to use; OpenEXR is not read. 1K or 2K is plenty. Empty
     /// uses the Texture mapping dialog's image, then the built-in environment.
-    static const std::string & getPBREnvImage();
+    static std::string getPBREnvImage();
     static const std::string & defaultPBREnvImage();
     static void removePBREnvImage();
     static void setPBREnvImage(const std::string &v);
@@ -1583,7 +1583,7 @@ public:
     /// Store a copy of the environment image in the document, so the lighting
     /// travels with the file instead of depending on a path on one machine.
     /// The copy takes precedence over the path.
-    static const bool & getPBREnvEmbed();
+    static bool getPBREnvEmbed();
     static const bool & defaultPBREnvEmbed();
     static void removePBREnvEmbed();
     static void setPBREnvEmbed(const bool &v);
@@ -1597,7 +1597,7 @@ public:
     /// Show the lighting environment as the view background while physically
     /// based shading is active, so reflections have a visible source. Other
     /// shading models keep the background gradient.
-    static const bool & getPBREnvBackground();
+    static bool getPBREnvBackground();
     static const bool & defaultPBREnvBackground();
     static void removePBREnvBackground();
     static void setPBREnvBackground(const bool &v);
@@ -1611,7 +1611,7 @@ public:
     /// How far out of focus the environment is drawn as the background, 0 to
     /// 1. 0 is as sharp as it was baked. Only the background is affected:
     /// lighting and reflections always read the sharp environment.
-    static const double & getPBREnvBlur();
+    static double getPBREnvBlur();
     static const double & defaultPBREnvBlur();
     static void removePBREnvBlur();
     static void setPBREnvBlur(const double &v);
@@ -1625,7 +1625,7 @@ public:
     /// Strength of bump/normal mapped surfaces (SoBumpMap) of the
     /// experimental render engine: scales the slope of normal maps and
     /// the height amplitude of grayscale bump maps.
-    static const double & getBumpScale();
+    static double getBumpScale();
     static const double & defaultBumpScale();
     static void removeBumpScale();
     static void setBumpScale(const double &v);
@@ -1639,7 +1639,7 @@ public:
     /// Parallax-occlusion map grayscale bump maps (SoBumpMap) of the
     /// experimental render engine, shifting the texture with the view
     /// angle for a strong relief impression.
-    static const bool & getParallax();
+    static bool getParallax();
     static const bool & defaultParallax();
     static void removeParallax();
     static void setParallax(const bool &v);
@@ -1654,7 +1654,7 @@ public:
     /// render engine: raymarch the shadow map of the Shadow display style
     /// through a homogeneous scattering medium. Only effective while
     /// the Shadow display style provides a scene light.
-    static const bool & getVolumetric();
+    static bool getVolumetric();
     static const bool & defaultVolumetric();
     static void removeVolumetric();
     static void setVolumetric(const bool &v);
@@ -1666,7 +1666,7 @@ public:
     /// Accessor for parameter VolumetricIntensity
     ///
     /// Brightness of the inscattered (light shaft) light.
-    static const double & getVolumetricIntensity();
+    static double getVolumetricIntensity();
     static const double & defaultVolumetricIntensity();
     static void removeVolumetricIntensity();
     static void setVolumetricIntensity(const double &v);
@@ -1679,7 +1679,7 @@ public:
     ///
     /// Scattering medium density in inverse world units.
     /// Zero means automatic (a fraction of the scene size).
-    static const double & getVolumetricDensity();
+    static double getVolumetricDensity();
     static const double & defaultVolumetricDensity();
     static void removeVolumetricDensity();
     static void setVolumetricDensity(const double &v);
@@ -1694,7 +1694,7 @@ public:
     /// below the water body (objects with the Render_Water property),
     /// modulated by the shadow map. Only effective while volumetric
     /// lighting and the Shadow display style are active.
-    static const bool & getCaustics();
+    static bool getCaustics();
     static const bool & defaultCaustics();
     static void removeCaustics();
     static void setCaustics(const bool &v);
@@ -1706,7 +1706,7 @@ public:
     /// Accessor for parameter CausticsIntensity
     ///
     /// Brightness of the projected caustic pattern.
-    static const double & getCausticsIntensity();
+    static double getCausticsIntensity();
     static const double & defaultCausticsIntensity();
     static void removeCausticsIntensity();
     static void setCausticsIntensity(const double &v);
@@ -1719,7 +1719,7 @@ public:
     ///
     /// Caustic pattern cell frequency in inverse world units.
     /// Zero means automatic (a fraction of the water body size).
-    static const double & getCausticsScale();
+    static double getCausticsScale();
     static const double & defaultCausticsScale();
     static void removeCausticsScale();
     static void setCausticsScale(const double &v);
@@ -1731,7 +1731,7 @@ public:
     /// Accessor for parameter CausticsSpeed
     ///
     /// Animation speed of the caustic pattern; zero freezes it.
-    static const double & getCausticsSpeed();
+    static double getCausticsSpeed();
     static const double & defaultCausticsSpeed();
     static void removeCausticsSpeed();
     static void setCausticsSpeed(const double &v);
@@ -1746,7 +1746,7 @@ public:
     /// as an animated water surface: screen-space refraction of the
     /// scene behind it, Fresnel-blended environment reflection and a
     /// sun glint from the Shadow display style light.
-    static const bool & getWaterSurface();
+    static bool getWaterSurface();
     static const bool & defaultWaterSurface();
     static void removeWaterSurface();
     static void setWaterSurface(const bool &v);
@@ -1759,7 +1759,7 @@ public:
     ///
     /// Amplitude of the animated wave perturbation of the water
     /// surface normal; zero gives a flat mirror-like surface.
-    static const double & getWaterWaveStrength();
+    static double getWaterWaveStrength();
     static const double & defaultWaterWaveStrength();
     static void removeWaterWaveStrength();
     static void setWaterWaveStrength(const double &v);
@@ -1772,7 +1772,7 @@ public:
     ///
     /// Wave frequency in inverse world units.
     /// Zero means automatic (a fraction of the water body size).
-    static const double & getWaterWaveScale();
+    static double getWaterWaveScale();
     static const double & defaultWaterWaveScale();
     static void removeWaterWaveScale();
     static void setWaterWaveScale(const double &v);
@@ -1785,7 +1785,7 @@ public:
     ///
     /// Animation speed of the water surface waves; zero freezes
     /// them.
-    static const double & getWaterWaveSpeed();
+    static double getWaterWaveSpeed();
     static const double & defaultWaterWaveSpeed();
     static void removeWaterWaveSpeed();
     static void setWaterWaveSpeed(const double &v);
@@ -1801,7 +1801,7 @@ public:
     /// water column it travels through (channels the water color lacks
     /// are absorbed most), so the water gains body and the bottom
     /// recedes with depth. Zero = crystal clear.
-    static const double & getWaterAbsorption();
+    static double getWaterAbsorption();
     static const double & defaultWaterAbsorption();
     static void removeWaterAbsorption();
     static void setWaterAbsorption(const double &v);
@@ -1815,7 +1815,7 @@ public:
     /// How much the water's own color is added back into the
     /// depth-absorbed refraction (in-scattering); zero leaves absorbed
     /// regions dark, one fills them with the water color.
-    static const double & getWaterInscatter();
+    static double getWaterInscatter();
     static const double & defaultWaterInscatter();
     static void removeWaterInscatter();
     static void setWaterInscatter(const double &v);
@@ -1829,7 +1829,7 @@ public:
     /// Screen-space refraction of the scene behind the water
     /// surface. When off the surface shows a flat water colour instead
     /// of the see-through refracted scene.
-    static const bool & getWaterRefraction();
+    static bool getWaterRefraction();
     static const bool & defaultWaterRefraction();
     static void removeWaterRefraction();
     static void setWaterRefraction(const bool &v);
@@ -1843,7 +1843,7 @@ public:
     /// Reflection on the water surface (Fresnel-blended). When off
     /// the surface only refracts. See WaterPlanarReflection for the
     /// reflection method.
-    static const bool & getWaterReflection();
+    static bool getWaterReflection();
     static const bool & defaultWaterReflection();
     static void removeWaterReflection();
     static void setWaterReflection(const bool &v);
@@ -1860,7 +1860,7 @@ public:
     /// cheaper per-pixel ray march that can only reflect on-screen
     /// geometry and tapers past it). The environment cubemap is the
     /// fallback for both.
-    static const bool & getWaterPlanarReflection();
+    static bool getWaterPlanarReflection();
     static const bool & defaultWaterPlanarReflection();
     static void removeWaterPlanarReflection();
     static void setWaterPlanarReflection(const bool &v);
@@ -1877,7 +1877,7 @@ public:
     /// with an active shadow map; off leaves the surface fully lit.
     /// The refracted scene below the surface keeps its own shadow
     /// regardless.
-    static const bool & getWaterShadow();
+    static bool getWaterShadow();
     static const bool & defaultWaterShadow();
     static void removeWaterShadow();
     static void setWaterShadow(const bool &v);
@@ -1891,7 +1891,7 @@ public:
     /// Ripples the water surface has by itself: 0 wind waves, 1 rain rings,
     /// 2 none. Rings from fountains and from particles striking the water
     /// show in every case.
-    static const long & getWaterRippleType();
+    static long getWaterRippleType();
     static const long & defaultWaterRippleType();
     static void removeWaterRippleType();
     static void setWaterRippleType(const long &v);
@@ -1906,7 +1906,7 @@ public:
     /// fit per wave-scale unit. Higher rains harder - more, smaller
     /// rings; lower gives sparse large rings. The wave ripple type
     /// ignores it.
-    static const double & getWaterRippleDensity();
+    static double getWaterRippleDensity();
     static const double & defaultWaterRippleDensity();
     static void removeWaterRippleDensity();
     static void setWaterRippleDensity(const double &v);
@@ -1923,7 +1923,7 @@ public:
     /// appears unless something hits the surface, and it appears
     /// where it hit. Zero turns them off. Needs a stateful emitter
     /// whose step program reports its impacts.
-    static const double & getWaterImpactStrength();
+    static double getWaterImpactStrength();
     static const double & defaultWaterImpactStrength();
     static void removeWaterImpactStrength();
     static void setWaterImpactStrength(const double &v);
@@ -1938,7 +1938,7 @@ public:
     /// how far it travels, since a ring is sized to have crossed two
     /// cells of the impact map when it dies. Longer makes slower,
     /// wider-travelling rings out of the same hits.
-    static const double & getWaterImpactLife();
+    static double getWaterImpactLife();
     static const double & defaultWaterImpactLife();
     static void removeWaterImpactLife();
     static void setWaterImpactLife(const double &v);
@@ -1954,7 +1954,7 @@ public:
     /// surface point scaled by this factor. Zero pins the shadow
     /// boundary to the flat surface (a straight edge), one is the
     /// physical wave height, larger values exaggerate the ripple.
-    static const double & getWaterShadowWobble();
+    static double getWaterShadowWobble();
     static const double & defaultWaterShadowWobble();
     static void removeWaterShadowWobble();
     static void setWaterShadowWobble(const double &v);
@@ -1968,7 +1968,7 @@ public:
     /// Bleed a blurred glow halo from bright pixels and from
     /// light-source bodies (objects with the Render_Light property)
     /// over their surroundings.
-    static const bool & getBloom();
+    static bool getBloom();
     static const bool & defaultBloom();
     static void removeBloom();
     static void setBloom(const bool &v);
@@ -1982,7 +1982,7 @@ public:
     /// Scene brightness above which a pixel feeds the glow halo
     /// (with a soft knee below it). Light-source bodies always feed
     /// it regardless, scaled by their intensity.
-    static const double & getBloomThreshold();
+    static double getBloomThreshold();
     static const double & defaultBloomThreshold();
     static void removeBloomThreshold();
     static void setBloomThreshold(const double &v);
@@ -1994,7 +1994,7 @@ public:
     /// Accessor for parameter BloomIntensity
     ///
     /// Brightness multiplier of the composited glow halo.
-    static const double & getBloomIntensity();
+    static double getBloomIntensity();
     static const double & defaultBloomIntensity();
     static void removeBloomIntensity();
     static void setBloomIntensity(const double &v);
@@ -2007,7 +2007,7 @@ public:
     ///
     /// Radius scale of the glow halo. One is the default gaussian
     /// footprint; larger blooms wider.
-    static const double & getBloomRadius();
+    static double getBloomRadius();
     static const double & defaultBloomRadius();
     static void removeBloomRadius();
     static void setBloomRadius(const double &v);
@@ -2022,7 +2022,7 @@ public:
     /// Light settings below, for shadows, light shafts and ground reflection.
     /// Without it the only such light is the one the Shadow display style
     /// adds. A light found in the scene still takes precedence.
-    static const bool & getLight();
+    static bool getLight();
     static const bool & defaultLight();
     static void removeLight();
     static void setLight(const bool &v);
@@ -2034,7 +2034,7 @@ public:
     /// Accessor for parameter LightIntensity
     ///
     /// Brightness of the renderer's own scene light.
-    static const double & getLightIntensity();
+    static double getLightIntensity();
     static const double & defaultLightIntensity();
     static void removeLightIntensity();
     static void setLightIntensity(const double &v);
@@ -2048,7 +2048,7 @@ public:
     /// X component of the direction the render engine's own scene light
     /// shines along, in world coordinates. A direction of zero length
     /// falls back to (-1, -1, -1).
-    static const double & getLightDirectionX();
+    static double getLightDirectionX();
     static const double & defaultLightDirectionX();
     static void removeLightDirectionX();
     static void setLightDirectionX(const double &v);
@@ -2062,7 +2062,7 @@ public:
     /// Y component of the direction the render engine's own scene light
     /// shines along, in world coordinates. A direction of zero length
     /// falls back to (-1, -1, -1).
-    static const double & getLightDirectionY();
+    static double getLightDirectionY();
     static const double & defaultLightDirectionY();
     static void removeLightDirectionY();
     static void setLightDirectionY(const double &v);
@@ -2076,7 +2076,7 @@ public:
     /// Z component of the direction the render engine's own scene light
     /// shines along, in world coordinates. A direction of zero length
     /// falls back to (-1, -1, -1).
-    static const double & getLightDirectionZ();
+    static double getLightDirectionZ();
     static const double & defaultLightDirectionZ();
     static void removeLightDirectionZ();
     static void setLightDirectionZ(const double &v);
@@ -2088,7 +2088,7 @@ public:
     /// Accessor for parameter LightColor
     ///
     /// Colour of the renderer's own scene light.
-    static const unsigned long & getLightColor();
+    static unsigned long getLightColor();
     static const unsigned long & defaultLightColor();
     static void removeLightColor();
     static void setLightColor(const unsigned long &v);
@@ -2102,7 +2102,7 @@ public:
     /// Make the renderer's own light a spot rather than a directional
     /// one. A spot has a position and a cone; a directional light has
     /// only a direction.
-    static const bool & getLightSpot();
+    static bool getLightSpot();
     static const bool & defaultLightSpot();
     static void removeLightSpot();
     static void setLightSpot(const bool &v);
@@ -2115,7 +2115,7 @@ public:
     ///
     /// X coordinate of the render engine's own scene light when it is a
     /// spot light, in world coordinates. A directional light ignores it.
-    static const double & getLightPositionX();
+    static double getLightPositionX();
     static const double & defaultLightPositionX();
     static void removeLightPositionX();
     static void setLightPositionX(const double &v);
@@ -2128,7 +2128,7 @@ public:
     ///
     /// Y coordinate of the render engine's own scene light when it is a
     /// spot light, in world coordinates. A directional light ignores it.
-    static const double & getLightPositionY();
+    static double getLightPositionY();
     static const double & defaultLightPositionY();
     static void removeLightPositionY();
     static void setLightPositionY(const double &v);
@@ -2141,7 +2141,7 @@ public:
     ///
     /// Z coordinate of the render engine's own scene light when it is a
     /// spot light, in world coordinates. A directional light ignores it.
-    static const double & getLightPositionZ();
+    static double getLightPositionZ();
     static const double & defaultLightPositionZ();
     static void removeLightPositionZ();
     static void setLightPositionZ(const double &v);
@@ -2153,7 +2153,7 @@ public:
     /// Accessor for parameter LightCutOffAngle
     ///
     /// Half angle of the spot cone, in degrees.
-    static const double & getLightCutOffAngle();
+    static double getLightCutOffAngle();
     static const double & defaultLightCutOffAngle();
     static void removeLightCutOffAngle();
     static void setLightCutOffAngle(const double &v);
@@ -2166,7 +2166,7 @@ public:
     ///
     /// How sharply a spot falls off from the cone axis. Zero is even
     /// across the cone.
-    static const double & getLightDropOffRate();
+    static double getLightDropOffRate();
     static const double & defaultLightDropOffRate();
     static void removeLightDropOffRate();
     static void setLightDropOffRate(const double &v);
@@ -2181,7 +2181,7 @@ public:
     /// the sky along the Shadow display style's directional scene light,
     /// occluded by geometry and feeding the bloom glow. Perspective
     /// cameras only; spot lights have no sky direction.
-    static const bool & getSunDisc();
+    static bool getSunDisc();
     static const bool & defaultSunDisc();
     static void removeSunDisc();
     static void setSunDisc(const bool &v);
@@ -2194,7 +2194,7 @@ public:
     ///
     /// Angular radius of the sun disc in degrees (the real sun is
     /// about 0.27; larger reads better in a CAD scene).
-    static const double & getSunDiscSize();
+    static double getSunDiscSize();
     static const double & defaultSunDiscSize();
     static void removeSunDiscSize();
     static void setSunDiscSize(const double &v);
@@ -2211,7 +2211,7 @@ public:
     /// on its own -- neither the Shadow display style nor its ground
     /// switch is needed -- and the ground keeps its own appearance
     /// settings (color, size, texture) from the shadow group.
-    static const bool & getGroundReflection();
+    static bool getGroundReflection();
     static const bool & defaultGroundReflection();
     static void removeGroundReflection();
     static void setGroundReflection(const bool &v);
@@ -2223,7 +2223,7 @@ public:
     /// Accessor for parameter GroundReflectionIntensity
     ///
     /// Blend factor of the mirrored model on the ground plane.
-    static const double & getGroundReflectionIntensity();
+    static double getGroundReflectionIntensity();
     static const double & defaultGroundReflectionIntensity();
     static void removeGroundReflectionIntensity();
     static void setGroundReflectionIntensity(const double &v);
@@ -2237,7 +2237,7 @@ public:
     /// Device the path tracer runs on: 'CPU' always works; 'CUDA', 'OPTIX' or
     /// 'HIP' when the machine has the GPU and driver. A document saved with a
     /// device this machine lacks uses the first one available.
-    static const std::string & getCyclesDevice();
+    static std::string getCyclesDevice();
     static const std::string & defaultCyclesDevice();
     static void removeCyclesDevice();
     static void setCyclesDevice(const std::string &v);
@@ -2252,7 +2252,7 @@ public:
     /// before it rests. More is cleaner and slower to settle; the view
     /// stays interactive either way, restarting from one sample on
     /// every camera move.
-    static const long & getCyclesSamples();
+    static long getCyclesSamples();
     static const long & defaultCyclesSamples();
     static void removeCyclesSamples();
     static void setCyclesSamples(const long &v);
@@ -2266,7 +2266,7 @@ public:
     /// Seconds the External shading model may refine after each
     /// change before it rests, whatever the sample budget still says.
     /// 0 means no limit: the sample count alone decides.
-    static const double & getCyclesTimeLimit();
+    static double getCyclesTimeLimit();
     static const double & defaultCyclesTimeLimit();
     static void removeCyclesTimeLimit();
     static void setCyclesTimeLimit(const double &v);
@@ -2280,7 +2280,7 @@ public:
     /// Run OpenImageDenoise over the refining External shading
     /// frame, trading the raw noise of the early samples for a smooth
     /// image that sharpens as samples arrive.
-    static const bool & getCyclesDenoise();
+    static bool getCyclesDenoise();
     static const bool & defaultCyclesDenoise();
     static void removeCyclesDenoise();
     static void setCyclesDenoise(const bool &v);
@@ -2294,7 +2294,7 @@ public:
     /// Render the External shading model at 1/n resolution and
     /// scale up -- Blender's preview pixel size. 2 or 4 keeps a large
     /// view fluid on a weak device at the cost of a blockier preview.
-    static const long & getCyclesPixelSize();
+    static long getCyclesPixelSize();
     static const long & defaultCyclesPixelSize();
     static void removeCyclesPixelSize();
     static void setCyclesPixelSize(const long &v);
@@ -2308,7 +2308,7 @@ public:
     /// How many path-traced views this process serves to browser viewers at
     /// once. A request past the limit is refused and that viewer stays on its
     /// raster view. 0 or less means no limit. Desktop views are not counted.
-    static const long & getCyclesMaxStreams();
+    static long getCyclesMaxStreams();
     static const long & defaultCyclesMaxStreams();
     static void removeCyclesMaxStreams();
     static void setCyclesMaxStreams(const long &v);
@@ -2323,7 +2323,7 @@ public:
     /// 1 depth, 2 normals, 3 ambient occlusion, 4 shadow, 5 shadow map
     /// coverage, 6 overdraw, 7 shadow precision, 8 texture coordinates,
     /// 9 reflection target, 10 particle impact map. 0 renders normally.
-    static const long & getDebugViewMode();
+    static long getDebugViewMode();
     static const long & defaultDebugViewMode();
     static void removeDebugViewMode();
     static void setDebugViewMode(const long &v);
@@ -2340,7 +2340,7 @@ public:
     /// scene, camera and parameters then render identically -- the
     /// determinism switch for golden-image comparison
     /// (docs/RenderDebug.md).
-    static const bool & getDebugFreezeFrame();
+    static bool getDebugFreezeFrame();
     static const bool & defaultDebugFreezeFrame();
     static void removeDebugFreezeFrame();
     static void setDebugFreezeFrame(const bool &v);
@@ -2356,7 +2356,7 @@ public:
     /// freeze-frame state and any custom RenderDebug_* parameter values.
     /// A captured PNG then documents its own settings without its
     /// sidecar (docs/RenderDebug.md).
-    static const bool & getDebugLabel();
+    static bool getDebugLabel();
     static const bool & defaultDebugLabel();
     static void removeDebugLabel();
     static void setDebugLabel(const bool &v);
@@ -2370,7 +2370,7 @@ public:
     /// Diagnostic. Logs once a second where the time of a rendered frame
     /// goes, by pipeline stage, and what the frame costs on the CPU against
     /// the GPU.
-    static const bool & getDebugTiming();
+    static bool getDebugTiming();
     static const bool & defaultDebugTiming();
     static void removeDebugTiming();
     static void setDebugTiming(const bool &v);
@@ -2388,7 +2388,7 @@ public:
     /// publish rebuilds the whole scene however little moved, and these
     /// counts are how much of that rebuild was avoidable
     /// (docs/IncrementalPublish.md §5).
-    static const bool & getDebugDelta();
+    static bool getDebugDelta();
     static const bool & defaultDebugDelta();
     static void removeDebugDelta();
     static void setDebugDelta(const bool &v);
@@ -2402,7 +2402,7 @@ public:
     /// Diagnostic. Logs how much of the screen each drawn object covers,
     /// as a histogram over its size in pixels. Shows how much of a model is
     /// drawn only a few pixels large.
-    static const bool & getDebugCoverage();
+    static bool getDebugCoverage();
     static const bool & defaultDebugCoverage();
     static void removeDebugCoverage();
     static void setDebugCoverage(const bool &v);
@@ -2416,7 +2416,7 @@ public:
     /// Diagnostic. Logs how many draw calls replacing distant parts by
     /// far-field proxies would save for the current camera, without building
     /// any.
-    static const bool & getDebugProxyCut();
+    static bool getDebugProxyCut();
     static const bool & defaultDebugProxyCut();
     static void removeDebugProxyCut();
     static void setDebugProxyCut(const bool &v);
@@ -2430,7 +2430,7 @@ public:
     /// Diagnostic. Measures how much of what a frame draws is hidden behind
     /// something else, using GPU occlusion queries. A large model takes
     /// several frames per report.
-    static const bool & getDebugOcclusion();
+    static bool getDebugOcclusion();
     static const bool & defaultDebugOcclusion();
     static void removeDebugOcclusion();
     static void setDebugOcclusion(const bool &v);
@@ -2444,7 +2444,7 @@ public:
     /// Diagnostic. Builds real far-field proxies for a sample of nodes and
     /// reports their triangle cost and the error they introduce. Expensive:
     /// it builds meshes.
-    static const bool & getDebugProxyGen();
+    static bool getDebugProxyGen();
     static const bool & defaultDebugProxyGen();
     static void removeDebugProxyGen();
     static void setDebugProxyGen(const bool &v);
@@ -2459,7 +2459,7 @@ public:
     /// reaches the screen, by drawing every object once more with its
     /// identity as its colour, and reports objects culled by mistake. Reads
     /// the image back once a second. Not available on WebGL2.
-    static const bool & getDebugCullAudit();
+    static bool getDebugCullAudit();
     static const bool & defaultDebugCullAudit();
     static void removeDebugCullAudit();
     static void setDebugCullAudit(const bool &v);
@@ -2474,7 +2474,7 @@ public:
     /// occlusion culling hide more, by asking again about every object still
     /// drawn in three ways. Reports only, changes nothing on screen. Needs
     /// the cull audit and CPU occlusion, and is far too slow to leave on.
-    static const bool & getDebugCullBounds();
+    static bool getDebugCullBounds();
     static const bool & defaultDebugCullBounds();
     static void removeDebugCullBounds();
     static void setDebugCullBounds(const bool &v);
@@ -2487,7 +2487,7 @@ public:
     ///
     /// Specifies how a change on this page is applied to the views already open.
     /// A new document always starts from these settings.
-    static const long & getSync();
+    static long getSync();
     static const long & defaultSync();
     static void removeSync();
     static void setSync(const long &v);

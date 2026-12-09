@@ -75,7 +75,7 @@ public:
     /// Hide the per-axis ScaleVector property of links in the property
     /// view, leaving the single Scale value. Applies to links created
     /// afterwards.
-    static const bool & getHideScaleVector();
+    static bool getHideScaleVector();
     static const bool & defaultHideScaleVector();
     static void removeHideScaleVector();
     static void setHideScaleVector(const bool &v);
@@ -89,7 +89,7 @@ public:
     /// Place a new link where the selected object appears in the 3D view,
     /// counting the placements of its parents. When off the link is left
     /// with no placement of its own.
-    static const bool & getCreateInPlace();
+    static bool getCreateInPlace();
     static const bool & defaultCreateInPlace();
     static void removeCreateInPlace();
     static void setCreateInPlace(const bool &v);
@@ -102,7 +102,7 @@ public:
     ///
     /// Create new links inside the active container, such as the active
     /// part, instead of at the top level of the document.
-    static const bool & getCreateInContainer();
+    static bool getCreateInContainer();
     static const bool & defaultCreateInContainer();
     static void removeCreateInContainer();
     static void setCreateInContainer(const bool &v);
@@ -115,7 +115,7 @@ public:
     ///
     /// Name of the active object slot searched for the container that new
     /// links are created in. Empty uses the active part.
-    static const std::string & getActiveContainerKey();
+    static std::string getActiveContainerKey();
     static const std::string & defaultActiveContainerKey();
     static void removeActiveContainerKey();
     static void setActiveContainerKey(const std::string &v);
@@ -128,7 +128,7 @@ public:
     ///
     /// Stores the last user choice of whether to apply CopyOnChange setup to all link
     /// that links to the same configurable object
-    static const bool & getCopyOnChangeApplyToAll();
+    static bool getCopyOnChangeApplyToAll();
     static const bool & defaultCopyOnChangeApplyToAll();
     static void removeCopyOnChangeApplyToAll();
     static void setCopyOnChangeApplyToAll(const bool &v);
@@ -142,7 +142,7 @@ public:
     /// Default value of the "ShowElement" property in an App::Link object,
     /// which specifies whether to show the link array element as individual
     /// object in the tree view.
-    static const bool & getShowElement();
+    static bool getShowElement();
     static const bool & defaultShowElement();
     static void removeShowElement();
     static void setShowElement(const bool &v);

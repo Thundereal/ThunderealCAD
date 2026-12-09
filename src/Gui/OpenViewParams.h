@@ -73,7 +73,7 @@ public:
     /// Accessor for parameter DocumentTarget
     ///
     /// Where the first view of a newly opened document lands
-    static const std::string & getDocumentTarget();
+    static std::string getDocumentTarget();
     static const std::string & defaultDocumentTarget();
     static void removeDocumentTarget();
     static void setDocumentTarget(const std::string &v);
@@ -86,7 +86,7 @@ public:
     ///
     /// Where a second 3D view, a drawing page, a spreadsheet or the
     /// CAM simulator of an already open document lands
-    static const std::string & getDocViewTarget();
+    static std::string getDocViewTarget();
     static const std::string & defaultDocViewTarget();
     static void removeDocViewTarget();
     static void setDocViewTarget(const std::string &v);
@@ -99,7 +99,7 @@ public:
     ///
     /// Where a window that shows no document data lands, such as the
     /// dependency graph
-    static const std::string & getUtilityTarget();
+    static std::string getUtilityTarget();
     static const std::string & defaultUtilityTarget();
     static void removeUtilityTarget();
     static void setUtilityTarget(const std::string &v);
@@ -111,7 +111,7 @@ public:
     /// Accessor for parameter SplitDirection
     ///
     /// Which way a cell is divided when a view opens in a split
-    static const std::string & getSplitDirection();
+    static std::string getSplitDirection();
     static const std::string & defaultSplitDirection();
     static void removeSplitDirection();
     static void setSplitDirection(const std::string &v);
@@ -127,7 +127,7 @@ public:
     /// the cell divided -- is not made, and says so in the report view; a
     /// view opening by itself goes to a tab instead. A border dragged
     /// stops there too, up to 400 by 300. 0 for no limit.
-    static const long & getMinimumCellSize();
+    static long getMinimumCellSize();
     static const long & defaultMinimumCellSize();
     static void removeMinimumCellSize();
     static void setMinimumCellSize(const long &v);

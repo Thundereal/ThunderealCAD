@@ -889,15 +889,11 @@ bool ViewProviderAssembly::keyPressed(bool pressed, int key)
 {
     if (key == SoKeyboardEvent::ESCAPE) {
         if (isInEditMode()) {
-            if (Gui::Control().activeDialog(nullptr)) {
-                return true;
-            }
-
-            ParameterGrp::handle hPgr = App::GetApplication().GetParameterGroupByPath(
-                "User parameter:BaseApp/Preferences/Mod/Assembly"
-            );
-
-            return !hPgr->GetBool("LeaveEditWithEscape", Assembly::AssemblyParams::defaultLeaveEditWithEscape());
+            // Esc while one of the assembly's own task dialogs is open is
+            // that dialog's; otherwise it goes on to the view, where whether
+            // it ends the edit is View/EscapeEndsEdit alone, as for every
+            // edit (docs/HandsOnQueue.md entry 203)
+            return Gui::Control().activeDialog(nullptr) != nullptr;
         }
     }
 

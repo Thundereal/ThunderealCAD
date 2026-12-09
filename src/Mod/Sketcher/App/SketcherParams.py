@@ -93,10 +93,6 @@ Params = [
         doc = "Generate internal faces from the closed regions of a new sketch.\n"
               "Copied into the sketch's MakeInternals property when it is\n"
               "created."),
-    ParamBool('LeaveSketchWithEscape', True,
-        title = "Esc can leave sketch edit mode",
-        doc = "Let the Esc key leave sketch edit mode. Takes effect the next time\n"
-              "a sketch is edited."),
     ParamBool('ShowSolverAdvancedWidget', False,
         title = "Show section 'Advanced solver control'",
         doc = "Show the Advanced solver control section in the sketch task panel.\n"

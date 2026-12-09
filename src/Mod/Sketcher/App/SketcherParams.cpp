@@ -54,7 +54,6 @@ public:
     long ExternalBSplineMaxDegree;
     double ExternalBSplineTolerance;
     bool MakeInternals;
-    bool LeaveSketchWithEscape;
     bool ShowSolverAdvancedWidget;
     bool RecalculateInitialSolutionWhileDragging;
     bool ExtendedConstraintInformation;
@@ -262,8 +261,6 @@ public:
         funcs["ExternalBSplineTolerance"] = &SketcherParamsP::updateExternalBSplineTolerance;
         MakeInternals = this->handle->GetBool("MakeInternals", true);
         funcs["MakeInternals"] = &SketcherParamsP::updateMakeInternals;
-        LeaveSketchWithEscape = this->handle->GetBool("LeaveSketchWithEscape", true);
-        funcs["LeaveSketchWithEscape"] = &SketcherParamsP::updateLeaveSketchWithEscape;
         ShowSolverAdvancedWidget = this->handle->GetBool("ShowSolverAdvancedWidget", false);
         funcs["ShowSolverAdvancedWidget"] = &SketcherParamsP::updateShowSolverAdvancedWidget;
         RecalculateInitialSolutionWhileDragging = this->handle->GetBool("RecalculateInitialSolutionWhileDragging", true);
@@ -635,10 +632,6 @@ public:
     // Auto generated code (Tools/params_utils.py:314)
     static void updateMakeInternals(SketcherParamsP *self) {
         self->MakeInternals = self->handle->GetBool("MakeInternals", true);
-    }
-    // Auto generated code (Tools/params_utils.py:314)
-    static void updateLeaveSketchWithEscape(SketcherParamsP *self) {
-        self->LeaveSketchWithEscape = self->handle->GetBool("LeaveSketchWithEscape", true);
     }
     // Auto generated code (Tools/params_utils.py:314)
     static void updateShowSolverAdvancedWidget(SketcherParamsP *self) {
@@ -1318,10 +1311,6 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
         .setDoc("Generate internal faces from the closed regions of a new sketch.\n"
 "Copied into the sketch's MakeInternals property when it is\n"
 "created."),
-    App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher", "LeaveSketchWithEscape", "LeaveSketchWithEscape", App::ParamInfo::Bool, true)
-        .setTitle("Esc can leave sketch edit mode")
-        .setDoc("Let the Esc key leave sketch edit mode. Takes effect the next time\n"
-"a sketch is edited."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher", "ShowSolverAdvancedWidget", "ShowSolverAdvancedWidget", App::ParamInfo::Bool, false)
         .setTitle("Show section 'Advanced solver control'")
         .setDoc("Show the Advanced solver control section in the sketch task panel.\n"
@@ -2361,35 +2350,6 @@ void SketcherParams::setMakeInternals(const bool &v) {
 // Auto generated code (Tools/params_utils.py:431)
 void SketcherParams::removeMakeInternals() {
     instance()->handle->RemoveBool("MakeInternals");
-}
-
-// Auto generated code (Tools/params_utils.py:397)
-const char *SketcherParams::docLeaveSketchWithEscape() {
-    return QT_TRANSLATE_NOOP("SketcherParams",
-"Let the Esc key leave sketch edit mode. Takes effect the next time\n"
-"a sketch is edited.");
-}
-
-// Auto generated code (Tools/params_utils.py:405)
-const bool & SketcherParams::getLeaveSketchWithEscape() {
-    return instance()->LeaveSketchWithEscape;
-}
-
-// Auto generated code (Tools/params_utils.py:413)
-const bool & SketcherParams::defaultLeaveSketchWithEscape() {
-    const static bool def = true;
-    return def;
-}
-
-// Auto generated code (Tools/params_utils.py:422)
-void SketcherParams::setLeaveSketchWithEscape(const bool &v) {
-    instance()->handle->SetBool("LeaveSketchWithEscape",v);
-    instance()->LeaveSketchWithEscape = v;
-}
-
-// Auto generated code (Tools/params_utils.py:431)
-void SketcherParams::removeLeaveSketchWithEscape() {
-    instance()->handle->RemoveBool("LeaveSketchWithEscape");
 }
 
 // Auto generated code (Tools/params_utils.py:397)

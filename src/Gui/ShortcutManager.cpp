@@ -44,6 +44,8 @@ using namespace Gui;
 ShortcutManager::ShortcutManager()
 {
     hShortcuts = WindowParameter::getDefaultParameter()->GetGroup("Shortcut");
+    // before anything reads a shortcut, and before the observer would hear it
+    migrateStoredDefaults(hShortcuts);
     hShortcuts->Attach(this);
     hPriorities = hShortcuts->GetGroup("Priorities");
     hPriorities->Attach(this);
@@ -64,6 +66,20 @@ ShortcutManager::ShortcutManager()
         topPriority = 100;
 
     QApplication::instance()->installEventFilter(this);
+}
+
+void ShortcutManager::migrateStoredDefaults(ParameterGrp::handle shortcuts)
+{
+    ParameterGrp::handle settings = shortcuts->GetGroup("Settings");
+    if (!settings->GetBool("ToggleNavigationMovedToF8", false)) {
+        const std::string stored = shortcuts->GetASCII("Std_ToggleNavigation", "");
+        if (!stored.empty()
+            && QKeySequence(QString::fromUtf8(stored.c_str()))
+                == QKeySequence(QStringLiteral("Esc"))) {
+            shortcuts->RemoveASCII("Std_ToggleNavigation");
+        }
+        settings->SetBool("ToggleNavigationMovedToF8", true);
+    }
 }
 
 ShortcutManager::~ShortcutManager()

@@ -230,19 +230,6 @@ public:
 
     // Auto generated code (Tools/params_utils.py:139)
     //@{
-    /// Accessor for parameter LeaveSketchWithEscape
-    ///
-    /// Let the Esc key leave sketch edit mode. Takes effect the next time
-    /// a sketch is edited.
-    static const bool & getLeaveSketchWithEscape();
-    static const bool & defaultLeaveSketchWithEscape();
-    static void removeLeaveSketchWithEscape();
-    static void setLeaveSketchWithEscape(const bool &v);
-    static const char *docLeaveSketchWithEscape();
-    //@}
-
-    // Auto generated code (Tools/params_utils.py:139)
-    //@{
     /// Accessor for parameter ShowSolverAdvancedWidget
     ///
     /// Show the Advanced solver control section in the sketch task panel.

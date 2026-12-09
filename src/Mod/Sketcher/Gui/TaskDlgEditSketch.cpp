@@ -59,7 +59,6 @@ TaskDlgEditSketch::TaskDlgEditSketch(ViewProviderSketch* sketchView)
 
     ParameterGrp::handle hGrp = App::GetApplication().GetParameterGroupByPath(
         "User parameter:BaseApp/Preferences/Mod/Sketcher");
-    setEscapeButtonEnabled(Sketcher::SketcherParams::getLeaveSketchWithEscape());
 
     Content.push_back(ToolSettings);
     Content.push_back(Messages);

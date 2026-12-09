@@ -58,10 +58,6 @@ Params = [
         doc = "mm. Components closer than this touch while dragging, and only\n"
               "collide when they overlap; taken at least twice the deflection of\n"
               "the meshes the check uses. Takes effect at the next drag."),
-    ParamBool('LeaveEditWithEscape', True,
-        title = "Esc leaves edit mode",
-        doc = "Lets the Esc key leave the edit mode of an assembly when no task\n"
-              "dialogue is open. Takes effect at once."),
     ParamBool('SwitchToWB', True,
         title = "Switch to Assembly workbench",
         doc = "Switches to the Assembly workbench when an assembly is double-\n"

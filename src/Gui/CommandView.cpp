@@ -3060,7 +3060,11 @@ StdCmdToggleNavigation::StdCmdToggleNavigation()
     sStatusTip    = QT_TR_NOOP("Toggle between navigation and edit mode");
     sWhatsThis    = "Std_ToggleNavigation";
   //iAccel        = Qt::SHIFT+Qt::Key_Space;
-    sAccel        = "Esc";
+    // F8, not Esc: Esc cancels what goes on in the view, a drag first,
+    // and ends no edit (Std_ResetEdit, Shift+Esc does).
+    // An "Esc" stored as the old default moves too
+    // (ShortcutManager::migrateStoredDefaults).
+    sAccel        = "F8";
     sPixmap       = "Std_ToggleNavigation";
     eType         = Alter3DView;
 }

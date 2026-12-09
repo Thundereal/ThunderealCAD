@@ -59,7 +59,7 @@ class TestSettings(unittest.TestCase):
             (row["type"], row["default"], row["proxy"]), ("Hex", "0xCC333300", "Color")
         )
         # the generated class's are not described a second time
-        self.assertEqual(rows["LeaveEditWithEscape"]["context"], "AssemblyParams")
+        self.assertEqual(rows["SolveOnRecompute"]["context"], "AssemblyParams")
 
     def test_defaults_are_the_readers(self):
         """Each default described is the one every reader of the setting passes."""

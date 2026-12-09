@@ -45,7 +45,6 @@ public:
     bool SolveOnMove;
     long DragCollision;
     double DragCollisionTolerance;
-    bool LeaveEditWithEscape;
     bool SwitchToWB;
     unsigned long JointHighlightColor;
     std::string SolverBackend;
@@ -65,8 +64,6 @@ public:
         funcs["DragCollision"] = &AssemblyParamsP::updateDragCollision;
         DragCollisionTolerance = this->handle->GetFloat("DragCollisionTolerance", 0.0);
         funcs["DragCollisionTolerance"] = &AssemblyParamsP::updateDragCollisionTolerance;
-        LeaveEditWithEscape = this->handle->GetBool("LeaveEditWithEscape", true);
-        funcs["LeaveEditWithEscape"] = &AssemblyParamsP::updateLeaveEditWithEscape;
         SwitchToWB = this->handle->GetBool("SwitchToWB", true);
         funcs["SwitchToWB"] = &AssemblyParamsP::updateSwitchToWB;
         JointHighlightColor = this->handle->GetUnsigned("JointHighlightColor", 0x00000000);
@@ -108,10 +105,6 @@ public:
     // Auto generated code (Tools/params_utils.py:314)
     static void updateDragCollisionTolerance(AssemblyParamsP *self) {
         self->DragCollisionTolerance = self->handle->GetFloat("DragCollisionTolerance", 0.0);
-    }
-    // Auto generated code (Tools/params_utils.py:314)
-    static void updateLeaveEditWithEscape(AssemblyParamsP *self) {
-        self->LeaveEditWithEscape = self->handle->GetBool("LeaveEditWithEscape", true);
     }
     // Auto generated code (Tools/params_utils.py:314)
     static void updateSwitchToWB(AssemblyParamsP *self) {
@@ -165,10 +158,6 @@ static const App::ParamRegistry::Registrar _AssemblyParamsRegistrar({
         .setDoc("mm. Components closer than this touch while dragging, and only\n"
 "collide when they overlap; taken at least twice the deflection of\n"
 "the meshes the check uses. Takes effect at the next drag."),
-    App::ParamInfo("Assembly", "AssemblyParams", "User parameter:BaseApp/Preferences/Mod/Assembly", "LeaveEditWithEscape", "LeaveEditWithEscape", App::ParamInfo::Bool, true)
-        .setTitle("Esc leaves edit mode")
-        .setDoc("Lets the Esc key leave the edit mode of an assembly when no task\n"
-"dialogue is open. Takes effect at once."),
     App::ParamInfo("Assembly", "AssemblyParams", "User parameter:BaseApp/Preferences/Mod/Assembly", "SwitchToWB", "SwitchToWB", App::ParamInfo::Bool, true)
         .setTitle("Switch to Assembly workbench")
         .setDoc("Switches to the Assembly workbench when an assembly is double-\n"
@@ -321,35 +310,6 @@ void AssemblyParams::setDragCollisionTolerance(const double &v) {
 // Auto generated code (Tools/params_utils.py:431)
 void AssemblyParams::removeDragCollisionTolerance() {
     instance()->handle->RemoveFloat("DragCollisionTolerance");
-}
-
-// Auto generated code (Tools/params_utils.py:397)
-const char *AssemblyParams::docLeaveEditWithEscape() {
-    return QT_TRANSLATE_NOOP("AssemblyParams",
-"Lets the Esc key leave the edit mode of an assembly when no task\n"
-"dialogue is open. Takes effect at once.");
-}
-
-// Auto generated code (Tools/params_utils.py:405)
-const bool & AssemblyParams::getLeaveEditWithEscape() {
-    return instance()->LeaveEditWithEscape;
-}
-
-// Auto generated code (Tools/params_utils.py:413)
-const bool & AssemblyParams::defaultLeaveEditWithEscape() {
-    const static bool def = true;
-    return def;
-}
-
-// Auto generated code (Tools/params_utils.py:422)
-void AssemblyParams::setLeaveEditWithEscape(const bool &v) {
-    instance()->handle->SetBool("LeaveEditWithEscape",v);
-    instance()->LeaveEditWithEscape = v;
-}
-
-// Auto generated code (Tools/params_utils.py:431)
-void AssemblyParams::removeLeaveEditWithEscape() {
-    instance()->handle->RemoveBool("LeaveEditWithEscape");
 }
 
 // Auto generated code (Tools/params_utils.py:397)

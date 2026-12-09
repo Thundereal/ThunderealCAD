@@ -138,6 +138,21 @@ function(qt_find_and_add_translation _qm_files _tr_dir _qm_dir)
     set("${_qm_files}" "${${_qm_files}}" PARENT_SCOPE)
 endfunction()
 
+# Writes the file only when its content differs: these .qrc files are made
+# on every configure, and a fresh time stamp on an unchanged one stales the
+# target's AUTOGEN pass and recompiles its qrc_*.cpp and every source that
+# includes a moc/ui header of it -- on each build, since the presets
+# reconfigure every time.
+function(_fc_write_if_changed outfile content)
+    if(EXISTS "${outfile}")
+        file(READ "${outfile}" _old)
+        if(_old STREQUAL content)
+            return()
+        endif()
+    endif()
+    file(WRITE "${outfile}" "${content}")
+endfunction()
+
 function(qt_create_resource_file outfile)
     set(QRC "<RCC>\n  <qresource>\n")
     foreach (it ${ARGN})
@@ -145,7 +160,7 @@ function(qt_create_resource_file outfile)
         string(APPEND QRC "        <file>translations/${qmfile}</file>")
     endforeach()
     string(APPEND QRC "  </qresource>\n</RCC>\n")
-    file(WRITE ${outfile} ${QRC})
+    _fc_write_if_changed(${outfile} "${QRC}")
 endfunction()
 
 function(qt_create_resource_file_prefix outfile)
@@ -155,5 +170,5 @@ function(qt_create_resource_file_prefix outfile)
         string(APPEND QRC "        <file>${qmfile}</file>")
     endforeach()
     string(APPEND QRC "  </qresource>\n</RCC>\n")
-    file(WRITE ${outfile} ${QRC})
+    _fc_write_if_changed(${outfile} "${QRC}")
 endfunction()

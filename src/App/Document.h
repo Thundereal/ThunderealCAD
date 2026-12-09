@@ -538,6 +538,29 @@ public:
      * crashed in the drain's next object (report 293).
      */
     std::string whyNoRestoreNow() const;
+    /// A snapshot of the document is being taken (_snapshotToLog())
+    bool isSnapshotting() const;
+    /** Why a recompute, an undo or redo, or a save cannot run on this
+     * document now, or empty when it can: called from inside a snapshot of
+     * it, or from inside the event pump of its view-provider drain -- a
+     * queued call the drain's progress bar let through (report 293). Not
+     * merely while it is Restoring: an open recomputes and a put-in is
+     * made while the drain runs; only re-entry is refused.
+     */
+    std::string whyNotNow() const;
+    /** Around the event pump of a slice of this document's view-provider
+     * drain (Gui::Document::runDeferredRestoreSlice()): what runs inside
+     * is an event the drain let through, not the drain's own work.
+     */
+    class AppExport DrainPumpScope {
+    public:
+        explicit DrainPumpScope(Document* doc);
+        ~DrainPumpScope();
+        DrainPumpScope(const DrainPumpScope&) = delete;
+        DrainPumpScope& operator=(const DrainPumpScope&) = delete;
+    private:
+        Document* doc;
+    };
     /// Name version `num` of the log (an empty name makes it unnamed), and
     /// say so: the panels refresh, and with the log embedded the document
     /// is modified. False without a log or such a version.

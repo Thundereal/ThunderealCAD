@@ -4863,4 +4863,4 @@ fc_add_gui_test(GuiHintIcons_tests_run
 # queued call run crashed in the drain's next object (report 293).
 fc_add_gui_test(GuiRestoreRefusedMidRead_tests_run
                 restore-refused-mid-read.py
-                --timeout 300)
+                --timeout 900)

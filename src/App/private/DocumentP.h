@@ -200,6 +200,9 @@ struct DocumentP
     /// a link (WorkerPool::runsByALink(), register 437). A user's save, and
     /// every other version, write exactly what they wrote before.
     bool snapshotForWorkers {false};
+    /// Document::DrainPumpScope depth: inside the event pump of this
+    /// document's view-provider drain (report 293)
+    int drainPumping {0};
     /// The save in progress writes the string table as a member of its own
     /// (docs/TransactionLogJournal.md sec 27.50 item 1) -- or, snapshotting, names
     /// the log's table and writes none; `tableMember` is what the writer

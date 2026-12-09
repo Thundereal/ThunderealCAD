@@ -984,6 +984,13 @@ fc_add_gui_test(GuiTdRecomputeByWorker_tests_run
                 td-recompute-by-worker.py
                 --timeout 180)
 
+# A section line as long after a stored projection is put back -- by a
+# worker, an undo, an open -- as after its base view is projected
+# (docs/TechDrawStoredGeometry.md sec 9).
+fc_add_gui_test(GuiTdSectionLineAfterPutIn_tests_run
+                td-section-line-after-put-in.py
+                --timeout 300)
+
 # A drawing made inline on the GUI thread lets its progress bar pump paints
 # and timers; what they read is the GUI thread's, not the making's worker
 # scope (ParameterWorkerScope::Paused, docs/WorkerProcess.md sec 102): no paint is

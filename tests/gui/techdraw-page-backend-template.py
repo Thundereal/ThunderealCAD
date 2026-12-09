@@ -40,10 +40,15 @@ HAD_PAGE = COLORS.GetUnsigned("PageColor", 0xFFFFFFFF)
 DARK_PAGE = 0x303030FF
 TEMPLATE = os.path.join(FreeCAD.getResourceDir(), "Mod", "TechDraw", "Templates",
                         "A3_Landscape_ISO7200TD.svg")
-TITLE_AT = (300.0, 25.0)       # mm: a part of the title block, nothing over it
+TITLE_AT = (260.0, 25.0)       # mm: a part of the title block, nothing over it
 BLOCK_AT = (395.0, 30.0)       # mm: the block's middle, over the title block
 BLOCK_W, BLOCK_H = 40.0, 30.0
 ZOOMS = (0.28, 0.37, 0.7)      # viewport pixels to the scene unit (0.1 mm)
+# The page view's size, set here: what is compared does not depend on the
+# display the test runs on (a maximized window on a small screen held too
+# few lines, and the block in the corner of a wide one)
+VIEW_W, VIEW_H = 480, 360
+HIDDEN = []
 
 
 def note(msg):
@@ -75,6 +80,37 @@ def switch(on):
     GEN.SetBool("PageRendererVgComposite", False)
     GEN.SetBool("PageRendererVgVerify", False)
     GEN.SetBool("PageRendererVg", on)
+
+
+def fixed_size():
+    """the page view at VIEW_W x VIEW_H viewport pixels: the docks and tool
+    bars out of the way, the view's widget sized to it"""
+    mw = FreeCADGui.getMainWindow()
+    HIDDEN[:] = [w for w in mw.findChildren(QtWidgets.QDockWidget)
+                 + mw.findChildren(QtWidgets.QToolBar) if w.isVisible()]
+    for w in HIDDEN:
+        w.hide()
+    pump(1.0)
+    v = page_view()
+    want = QtCore.QSize(VIEW_W, VIEW_H)
+    v.setFixedSize(v.size() + want - v.viewport().size())
+    pump(1.0)
+    got = v.viewport().size()
+    if got != want:
+        v.setFixedSize(v.size() + want - got)
+        pump(1.0)
+        got = v.viewport().size()
+    return check("the page view is %dx%d, as the test sets it" % (VIEW_W, VIEW_H), got == want,
+                 "it is %dx%d (window %dx%d)" % (got.width(), got.height(), mw.width(),
+                                                mw.height()))
+
+
+def block_outside(tag):
+    """the block is not in the picture: it cannot enter a sampled row"""
+    r = patch(BLOCK_AT[0] - BLOCK_W / 2 - 3, BLOCK_AT[1] - BLOCK_H / 2 - 3,
+              BLOCK_AT[0] + BLOCK_W / 2 + 3, BLOCK_AT[1] + BLOCK_H / 2 + 3)
+    return check("%s: the block is outside the picture" % tag,
+                 not r.intersects(page_view().viewport().rect()), r.getRect())
 
 
 def make():
@@ -204,6 +240,8 @@ def pictures(zoom, centre, tag):
 
 def title_block(zoom, tag, with_lines=True):
     qt, vg, covered = pictures(zoom, TITLE_AT, tag)
+    if not block_outside(tag):
+        return qt
     total = qt.width() * qt.height()
     d = differ(qt, vg)
     check("%s: the title block is the same pixels with the layer as with Qt" % tag,
@@ -253,10 +291,19 @@ def over_title_block(zoom):
 
 def run():
     try:
-        FreeCADGui.getMainWindow().showMaximized()
+        mw = FreeCADGui.getMainWindow()
+        # TPL_WINDOW=small runs it in a window not much larger than the
+        # view: the result must not depend on it
+        if os.environ.get("TPL_WINDOW") == "small":
+            mw.showNormal()
+            mw.resize(VIEW_W + 160, VIEW_H + 220)
+        else:
+            mw.showMaximized()
         COLORS.SetBool("LightOnDark", False)
         make()
         pump(5.0)
+        if not fixed_size():
+            return
         for zoom in ZOOMS:
             title_block(zoom, "zoom %s" % zoom)
         over_title_block(0.37)
@@ -290,6 +337,8 @@ def run():
             GEN.SetBool(k, had)
         COLORS.SetBool("LightOnDark", HAD_DARK)
         COLORS.SetUnsigned("PageColor", HAD_PAGE)
+        for w in HIDDEN:
+            w.show()
         try:
             FreeCAD.closeDocument(DOC)
         except Exception:

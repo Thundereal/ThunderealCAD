@@ -168,6 +168,29 @@ This feature may slightly increase recomputation time.</string>
        </widget>
       </item>
       <item row="10" column="0">
+       <widget class="Gui::PrefCheckBox" name="prefWorkersEnabled">
+        <property name="toolTip">
+         <string>Hand work to worker processes at all: off, everything runs in this
+process -- no recompute, edit, export, check or mesh goes to a worker, and
+the workers standing by are let go with their copies of the document. The
+switches below keep their values. The same switch is the worker button in
+the status bar</string>
+        </property>
+        <property name="text">
+         <string>Use worker processes</string>
+        </property>
+        <property name="checked">
+         <bool>true</bool>
+        </property>
+        <property name="prefEntry" stdset="0">
+         <cstring>Enabled</cstring>
+        </property>
+        <property name="prefPath" stdset="0">
+         <cstring>Workers</cstring>
+        </property>
+       </widget>
+      </item>
+      <item row="11" column="0">
        <widget class="Gui::PrefCheckBox" name="prefRecomputeByWorker">
         <property name="toolTip">
          <string>The Refresh command and the recompute after loading a legacy document
@@ -188,7 +211,7 @@ result is put in when it is ready</string>
         </property>
        </widget>
       </item>
-      <item row="11" column="0">
+      <item row="12" column="0">
        <widget class="Gui::PrefCheckBox" name="prefExportByWorker">
         <property name="toolTip">
          <string>The Export command writes STEP, IGES, BREP and mesh files in a worker
@@ -209,7 +232,7 @@ meanwhile, and the status bar tells when the file is written</string>
         </property>
        </widget>
       </item>
-      <item row="12" column="0">
+      <item row="13" column="0">
        <widget class="Gui::PrefCheckBox" name="prefCheckByWorker">
         <property name="toolTip">
          <string>Check Geometry runs its checks in a worker process: the window stays usable
@@ -229,7 +252,7 @@ meanwhile, and the results are shown when they are ready</string>
         </property>
        </widget>
       </item>
-      <item row="13" column="0">
+      <item row="14" column="0">
        <widget class="Gui::PrefCheckBox" name="prefRecomputeEditsByWorker">
         <property name="toolTip">
          <string>An edit in the property editor whose recompute took half a second or more

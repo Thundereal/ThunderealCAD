@@ -26,6 +26,7 @@
 
 #include <Gui/PropertyPage.h>
 #include <memory>
+#include <fastsignals/signal.h>
 
 namespace Gui {
 class LibraryPathsEditor;
@@ -58,6 +59,11 @@ protected:
 private:
     std::unique_ptr<Ui_DlgSettingsDocument> ui;
     LibraryPathsEditor* libraryPaths = nullptr;
+    /// Workers' Enabled set elsewhere (the status bar's button, Python):
+    /// the page's checkbox follows
+    fastsignals::scoped_connection workersSwitch;
+    /// The per-kind worker switches greyed while the master one is off
+    void showWorkersEnabled(bool on);
 };
 
 } // namespace Dialog

@@ -6534,3 +6534,58 @@ or a loading one's let through to be stopped by `UserEditGuard`; now both
 are of the Gui active document.
 
 Tests: GuiRefreshGreyWhenBlocked (`tests/gui/refresh-grey-when-blocked.py`).
+
+## 104. One switch for all of it, in the status bar (2026-12-09)
+
+The user: "one small feature needed, considering worker is still not as
+reliable as we hoped. add a small button beside the expression sandbox
+button in status bar to toggle worker".
+
+There was no one switch to show. Each kind of work had its own --
+`RecomputeCommand`, `RecomputeEdits`, `ExportCommand`, `CheckCommand`,
+`RecomputeMeshes`, `HandOverRisky` -- and none of them reached what the
+pool does when nothing is asked of it: the standby worker (sec 69), the
+last worker kept with its copy open (sec 70) and that copy moved along
+the log while the document is quiet (sec 57). Off has to mean no worker
+process at all, so there is a master switch above them.
+
+- **`Workers/Enabled`** (bool, default true). Off, `WorkerPool::supported()`
+  says no, with "workers are switched off (Enabled of
+  Preferences/Workers)". Every hand-over already asks `supported()` before
+  it makes a pool -- the Refresh command and the recompute after a legacy
+  load (`Gui::recomputeByWorkers` -> `WorkerRecompute::start`), long edits
+  (`Gui::editRecomputeIsLong`), export (`WorkerExportGui`), Check Geometry
+  (`TaskCheckGeometry`), animation workers, the meshes a recompute hands
+  over, and Python's `workerPool(doc).start()` -- so each asks "Enabled
+  and its own switch" through that one function. The service workers
+  (`ServiceWorkers`, the mesh service) read their count as 0 while it is
+  off. The per-kind switches keep their values: on again restores exactly
+  what was set.
+- **Switched off**, each pool (`Private::switchedOff()`, on the parameter's
+  change): every worker not in a job is told to quit now, a kept one too,
+  and the pool drops its copy unless a job still runs; the standby worker
+  is retired at once. A job running then finishes and is put in (Esc
+  cancels it, with its question); its worker goes as it ends -- an idle
+  worker's time is 0 while off (`idleSeconds()`) -- and the copy with it.
+  Nothing is kept (`keepOpenAllowed()` says no) and nothing is moved
+  along the log (`moveWhenIdle()` returns). No worker starts until it is on.
+- **On again** starts nothing by itself: the first hand-over starts a
+  worker, and the standby follows it as before.
+- **The status bar's worker button** (`Gui::WorkerIndicator`, item
+  `SB_WorkerIndicator`, beside the sandbox indicator, listed in the status
+  bar's menu as "Worker Processes"): checkable, lit while on; a click flips
+  the parameter, no question asked. It follows the parameter whoever sets
+  it (a `ParameterGrp` observer). Its tooltip says what is true, what a
+  click does, and that the same switch is "Use worker processes" on
+  Preferences > General > Document -- the first of the Workers rows there,
+  the kinds below it greyed while it is off, and the page's checkbox
+  follows the button while the page is open. It is this program's setting,
+  not a view's: a served view shows nothing of it.
+
+Tests: `TestWorkerPool.testSwitchedOffNoneAvailable`,
+`testSwitchedOffLetsWorkersAndCopyGo`; GuiWorkerToggleStatusBar
+(`tests/gui/worker-toggle-status-bar.py`: the button beside the sandbox
+indicator; off -> the pool empty, Refresh made here with no worker started
+and no copy; on -> a worker again; Python sets it, the button follows;
+off during a job -> put in, then empty; off read back by a second program
+from the same user.cfg).

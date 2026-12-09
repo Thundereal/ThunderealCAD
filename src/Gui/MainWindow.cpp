@@ -109,6 +109,7 @@
 #include "MenuManager.h"
 #include "OverlayWidgets.h"
 #include "DlgDocumentPermissions.h"
+#include "WorkerIndicator.h"
 #include "NotificationArea.h"
 #include "OverlayManager.h"
 #include "ProgressBar.h"
@@ -653,6 +654,18 @@ MainWindow::MainWindow(QWidget * parent, Qt::WindowFlags f)
                      {"SB_PermissionIndicator", QString(), StatusBarSlot::Right, 900, false, 0});
     addStatusBarItem(new Dialog::SandboxIndicator(statusBar()),
                      {"SB_SandboxIndicator", QString(), StatusBarSlot::Right, 910, false, 0});
+    // Beside it, the worker processes' master switch (Preferences/Workers:
+    // Enabled, docs/WorkerProcess.md sec 104): lit while work may go to a
+    // worker, a click flips it. Titled, so the status bar's menu can hide it
+    addStatusBarItem(new WorkerIndicator(statusBar()),
+                     {"SB_WorkerIndicator",
+                      //: A context menu action showing or hiding the worker
+                      //: processes' switch in the status bar
+                      tr("Worker Processes"),
+                      StatusBarSlot::Right,
+                      915,
+                      true,
+                      0});
 
     auto notificationAreaEnabled = NotificationAreaParams::getNotificationAreaEnabled();
 

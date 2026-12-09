@@ -276,6 +276,10 @@ int memoryPressure()
  */
 bool keepOpenAllowed(std::string* why = nullptr)
 {
+    // Workers off: none kept, its copy with it (Preferences/Workers: Enabled)
+    if (!WorkerPool::supported(why)) {
+        return false;
+    }
     auto group = params();
     if (!group->GetBool("KeepOpen", true)) {
         if (why) {
@@ -342,6 +346,13 @@ std::string workerProgram()
         }
     }
     return {};
+}
+
+/// How long an idle worker stays: IdleSeconds of Preferences/Workers, none
+/// with workers off (Enabled), so one whose job ends then goes at once
+double idleSeconds()
+{
+    return WorkerPool::supported() ? params()->GetFloat("IdleSeconds", 30.0) : 0.0;
 }
 
 int workerLimit()
@@ -811,7 +822,7 @@ public:
         if (stale || (process && process->state() == QProcess::NotRunning)) {
             retire();
         }
-        if (process || !params()->GetBool("Standby", true)) {
+        if (process || !params()->GetBool("Standby", true) || !WorkerPool::supported()) {
             return;
         }
         start(exe);
@@ -899,6 +910,11 @@ private:
                 if (path.find("BaseApp/Preferences/Workers") != std::string::npos
                     || path.find("BaseApp/Preferences/Expression") != std::string::npos) {
                     stale = true;
+                }
+                // Workers switched off: the one standing goes now, not at
+                // the next want()
+                if (!WorkerPool::supported()) {
+                    retire();
                 }
             });
         if (auto app = QCoreApplication::instance()) {
@@ -1288,6 +1304,11 @@ struct WorkerPool::Private
     long idleCopies = 0;
     void armMove();
     void moveWhenIdle();
+    /// Workers switched off (Preferences/Workers: Enabled): every worker
+    /// not in a job goes now, a kept one and its copy with it; one in a
+    /// job finishes, puts in, and goes (idleSeconds() is 0)
+    void switchedOff();
+    fastsignals::scoped_connection switchWatch;
     std::unique_ptr<QLocalServer> server;
     std::string token;
     std::string dir;   ///< the copy's: root/copy-<k>
@@ -1982,9 +2003,38 @@ void WorkerPool::Private::armMove()
     }
 }
 
+void WorkerPool::Private::switchedOff()
+{
+    moveTimer.stop();
+    bool busy = !queue.empty();
+    for (auto& proc : procs) {
+        if (proc->over || proc->quitting) {
+            continue;
+        }
+        if (proc->job) {
+            busy = true;
+            continue;
+        }
+        FC_LOG(doc.getName() << ": worker " << proc->number << " let go of: workers switched off");
+        proc->keptOpen = false;
+        proc->quitting = true;
+        awaited(*proc);
+        if (!proc->socket || !send(*proc->socket, json {{"type", "quit"}})) {
+            kill(*proc);
+        }
+    }
+    for (auto& [id, entry] : jobs) {
+        busy = busy || entry.running;
+    }
+    if (!busy) {
+        dropCopy();
+    }
+    changedNotice();
+}
+
 void WorkerPool::Private::moveWhenIdle()
 {
-    if (!stale || copy.empty()) {
+    if (!stale || copy.empty() || !supported()) {
         return;
     }
     // Not in the middle of something: what it is doing makes the copy stale
@@ -3013,7 +3063,13 @@ void WorkerPool::Private::dispatch(Proc& proc)
     if (!proc.idleSince) {
         proc.idleSince = now();
     }
-    const double idle = params()->GetFloat("IdleSeconds", 30.0);
+    // Workers switched off while it worked: it goes now, and the copy
+    // once nothing else runs
+    if (!supported()) {
+        switchedOff();
+        return;
+    }
+    const double idle = idleSeconds();
     if (idle <= 0) {
         checkIdle();
     }
@@ -3133,7 +3189,7 @@ bool WorkerPool::Private::keepPinned(
 
 void WorkerPool::Private::checkIdle()
 {
-    const double idle = params()->GetFloat("IdleSeconds", 30.0);
+    const double idle = idleSeconds();
     const double t = now();
     double soonest = -1;
     std::vector<Proc*> list;
@@ -3406,6 +3462,15 @@ WorkerPool::WorkerPool(Document& doc)
         Private::Depth guard(*d, true);
         d->moveWhenIdle();
     });
+    d->switchWatch = GetApplication().GetUserParameter().signalParamChanged.connect(
+        [this](ParameterGrp* grp, ParameterGrp::ParamType, const char* name, const char*) {
+            if (grp && name && std::strcmp(name, "Enabled") == 0
+                && grp->GetPath().find("BaseApp/Preferences/Workers") != std::string::npos
+                && !supported()) {
+                Private::Depth guard(*d, true);
+                d->switchedOff();
+            }
+        });
 }
 
 WorkerPool::~WorkerPool()
@@ -3471,6 +3536,15 @@ bool WorkerPool::supported(std::string* why)
     }
     return false;
 #else
+    // The master switch (Preferences/Workers: Enabled, the status bar's
+    // worker button): off, no work goes to a worker process, whatever each
+    // command's own switch says (docs/WorkerProcess.md sec 104)
+    if (!params()->GetBool("Enabled", true)) {
+        if (why) {
+            *why = "workers are switched off (Enabled of Preferences/Workers)";
+        }
+        return false;
+    }
     if (params()->GetInt("Workers", -1) == 0) {
         if (why) {
             *why = "workers are off (Workers of Preferences/Workers)";

@@ -98,13 +98,18 @@ def restarted_reads():
     FreeCAD.saveParameter()
     cfg = FreeCAD.ConfigGet("UserParameter")
     out = os.path.join(OUT, "restart.txt")
-    cmd = None
-    for name in ("FreeCADCmd", "FreeCADCmd.exe"):
-        path = os.path.join(FreeCAD.getHomePath(), "bin", name)
-        if os.path.isfile(path):
-            cmd = path
+    # The console beside this build, named after the running program -- a
+    # branded build renames it (ThunderealCmd) -- else FreeCADCmd, as
+    # TestWorkerPool._consoleExe finds it. Every build has one: none found
+    # is a broken build or a wrong lookup, and the claim fails with the
+    # paths it tried
+    ext = ".exe" if sys.platform == "win32" else ""
+    base = os.path.splitext(os.path.basename(sys.executable))[0]
+    tried = [os.path.join(FreeCAD.getHomePath(), "bin", name + ext)
+             for name in (base if base.endswith("Cmd") else base + "Cmd", "FreeCADCmd")]
+    cmd = next((path for path in tried if os.path.isfile(path)), None)
     if not cmd:
-        return "no FreeCADCmd"
+        return "no console program, tried %s" % tried
     code = ("import FreeCAD\n"
             "g = FreeCAD.ParamGet('User parameter:BaseApp/Preferences/Workers')\n"
             "open(%r, 'w').write(str(g.GetBool('Enabled', True)))\n" % out)

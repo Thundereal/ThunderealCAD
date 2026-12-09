@@ -329,6 +329,7 @@ public:
     std::atomic<double> HeadlightRotationY;
     std::atomic<double> HeadlightRotationZ;
     std::atomic<double> HeadlightRotationW;
+    std::atomic<long> TestDrainHoldMS;
     mutable std::shared_mutex valueLock;
 
     // Auto generated code (Tools/params_utils.py:define)
@@ -860,6 +861,8 @@ public:
         funcs["HeadlightRotationZ"] = &ViewParamsP::updateHeadlightRotationZ;
         HeadlightRotationW = this->handle->GetFloat("HeadlightRotationW", 1.0);
         funcs["HeadlightRotationW"] = &ViewParamsP::updateHeadlightRotationW;
+        TestDrainHoldMS = this->handle->GetInt("TestDrainHoldMS", 0);
+        funcs["TestDrainHoldMS"] = &ViewParamsP::updateTestDrainHoldMS;
     }
 
     // Auto generated code (Tools/params_utils.py:define)
@@ -1983,6 +1986,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateHeadlightRotationW(ViewParamsP *self) {
         self->HeadlightRotationW = self->handle->GetFloat("HeadlightRotationW", 1.0);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateTestDrainHoldMS(ViewParamsP *self) {
+        self->TestDrainHoldMS = self->handle->GetInt("TestDrainHoldMS", 0);
     }
 };
 
@@ -3160,6 +3167,12 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setTitle("Headlight dragger: rotation w")
         .setDoc("Fourth component of the rotation of the dragger of the Light\n"
 "sources page."),
+    App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "TestDrainHoldMS", "TestDrainHoldMS", App::ParamInfo::Int, 0)
+        .setTitle("Hold the view restore after a load (ms)")
+        .setDoc("Test only: the view providers parked by a load are handed to the\n"
+"event loop this much later, so the document stays loading for that\n"
+"long on any box (tests/gui/revert-asks-migration.py). 0 or less,\n"
+"none; at most 30000."),
 }, [] { (void)instance(); }, true);
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -10812,6 +10825,37 @@ void ViewParams::setHeadlightRotationW(const double &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeHeadlightRotationW() {
     instance()->handle->RemoveFloat("HeadlightRotationW");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *ViewParams::docTestDrainHoldMS() {
+    return QT_TRANSLATE_NOOP("ViewParams",
+"Test only: the view providers parked by a load are handed to the\n"
+"event loop this much later, so the document stays loading for that\n"
+"long on any box (tests/gui/revert-asks-migration.py). 0 or less,\n"
+"none; at most 30000.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+long ViewParams::getTestDrainHoldMS() {
+    return instance()->TestDrainHoldMS.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const long & ViewParams::defaultTestDrainHoldMS() {
+    const static long def = 0;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void ViewParams::setTestDrainHoldMS(const long &v) {
+    instance()->handle->SetInt("TestDrainHoldMS",v);
+    instance()->TestDrainHoldMS = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void ViewParams::removeTestDrainHoldMS() {
+    instance()->handle->RemoveInt("TestDrainHoldMS");
 }
 
 // Auto generated code (Gui/ViewParams.py:define)

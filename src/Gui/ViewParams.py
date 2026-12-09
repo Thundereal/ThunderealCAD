@@ -1088,6 +1088,12 @@ Params = [
         title = 'Headlight dragger: rotation w',
         doc = "Fourth component of the rotation of the dragger of the Light\n"
               "sources page."),
+    ParamInt('TestDrainHoldMS', 0,
+        title = 'Hold the view restore after a load (ms)',
+        doc = "Test only: the view providers parked by a load are handed to the\n"
+              "event loop this much later, so the document stays loading for that\n"
+              "long on any box (tests/gui/revert-asks-migration.py). 0 or less,\n"
+              "none; at most 30000."),
 ]
 
 def declare_begin():

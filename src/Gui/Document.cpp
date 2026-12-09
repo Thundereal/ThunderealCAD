@@ -4557,9 +4557,7 @@ void Document::slotFinishRestoreDocument(const App::Document& doc)
     // any box (tests/gui/revert-asks-migration.py). Not above 0, none; at
     // most 30 s
     if (d->_deferVPs) {
-        const long hold = App::GetApplication()
-                              .GetParameterGroupByPath("User parameter:BaseApp/Preferences/View")
-                              ->GetInt("TestDrainHoldMS", 0);
+        const long hold = ViewParams::getTestDrainHoldMS();
         scheduleDeferredRestore(hold > 0 ? static_cast<int>(std::min(hold, 30000L)) : 0);
     }
 

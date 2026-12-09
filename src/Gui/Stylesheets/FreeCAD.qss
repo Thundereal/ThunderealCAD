@@ -952,11 +952,10 @@ QToolButton#qt_toolbar_ext_button:on {
   border-color: @GeneralBackgroundHoverColor;
 }
 
-/* undo button */
-
-QToolBar[objectName="Edit"] > QToolButton {
-  padding-right:14px;
-}
+/* undo button: its room for the arrow is every menu button's
+   (QToolButton#qt_toolbutton_menubutton below). No padding of the Edit tool
+   bar's own: it widened every button put there, Refresh and Share document
+   that have no menu as well */
 
 QToolBar[objectName="Edit"] > QToolButton::menu-arrow {
   image: url(qss:@IconsLocationFolderName/arrow-down-lightgray.svg);

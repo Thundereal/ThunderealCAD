@@ -172,6 +172,7 @@ void PreferenceUiForm::loadSettings()
     loadPrefWidgets<Gui::PrefComboBox       *>();
     loadPrefWidgets<Gui::PrefFontBox        *>();
     loadPrefWidgets<Gui::PrefCheckBox       *>();
+    loadPrefWidgets<Gui::PrefCheckableGroupBox *>();
     loadPrefWidgets<Gui::PrefRadioButton    *>();
     loadPrefWidgets<Gui::PrefSlider         *>();
     loadPrefWidgets<Gui::PrefColorButton    *>();
@@ -193,6 +194,7 @@ void PreferenceUiForm::saveSettings()
     savePrefWidgets<Gui::PrefComboBox       *>();
     savePrefWidgets<Gui::PrefFontBox        *>();
     savePrefWidgets<Gui::PrefCheckBox       *>();
+    savePrefWidgets<Gui::PrefCheckableGroupBox *>();
     savePrefWidgets<Gui::PrefRadioButton    *>();
     savePrefWidgets<Gui::PrefSlider         *>();
     savePrefWidgets<Gui::PrefColorButton    *>();

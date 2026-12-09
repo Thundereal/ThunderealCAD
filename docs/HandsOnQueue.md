@@ -33092,9 +33092,9 @@ assembly", and of the transition aids, the first (a notice).
   "Escape ends the edit". View/EscapeEndsEdit was only on the Sketcher
   page ("Esc key can leave edit mode", since entry 203), a setting of every
   edit on one workbench's page, and End edit's tooltip named a 3D view
-  preference that did not exist. The Sketcher copy stays, where a sketcher
-  user looks, its tooltip naming the Navigation page; the notice's button
-  and both checkboxes are one parameter, and an open page follows it.
+  preference that did not exist. The Sketcher copy is gone (the user: "no
+  separate control for sketcher and assembly"); the notice's button and
+  the checkbox are one parameter, and an open page follows it.
   Assembly's removed checkbox leaves its page's rows renumbered from 0.
 - Tests: GuiEscOneEndEdit, GuiEscEndEditNotice, GuiEndEditCommand,
   GuiEscapeEndsEditCheckbox, ShortcutMigration.

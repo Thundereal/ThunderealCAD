@@ -23,11 +23,14 @@ bar lets events through: it does every 200 ms), the transaction log on. Claims:
     queued before such a snapshot each run inside it and are refused with
     "Cannot <verb> the document now: <why>, try again", and run once it is
     over; a closeDocument() queued there closes it after the snapshot ends,
-    nothing crashing.
+    nothing crashing;
+  - a version due by the cadence is not taken at a commit while the
+    document is still loading, and is taken at a commit after the load
+    (commit 3).
 The restore is last: on the build before the guard the program crashes
 there, and what was claimed before it stays in the result. GT_VARIANT=
-snapshot runs it alone, GT_VARIANT=verbs the re-entries alone (the
-fail-first runs).
+snapshot runs it alone, GT_VARIANT=verbs the re-entries alone, GT_VARIANT=cadence
+the cadence alone (the fail-first runs).
 """
 import os
 import time
@@ -190,6 +193,41 @@ def closeInSnapshot(path):
           (state, num))
 
 
+def cadenceWhileLoading(path):
+    """A version due by the cadence (every commit here) is not taken while
+    the document is still loading -- its GUI save would flush the drain and
+    pump -- and is taken at a commit after the load (report 293, commit 3).
+    The first commit after the open takes the open's own version, so the
+    cadence is judged at the second; that it is still loading then is
+    checked, not assumed"""
+    PARAM.SetInt("TransactionLogSnapshotTransactions", 1)
+    try:
+        doc = FreeCAD.openDocument(path)
+        doc.UndoMode = 1
+        box = doc.getObject("Box000")
+
+        def commit(value):
+            doc.openTransaction("edit")
+            box.Length = value
+            doc.commitTransaction()
+            return len(doc.getTransactionVersions())
+
+        first = commit(11)
+        loading = tryRestore(doc)
+        second = commit(12)
+        check("a cadence version is not taken while the document is still loading",
+              loading is not None and "loading" in loading and second == first,
+              (loading, first, second))
+        pump(8)
+        third = commit(13)
+        check("... and is taken at a commit after the load", third == second + 1,
+              (second, third))
+        FreeCAD.closeDocument(doc.Name)
+        pump(1)
+    finally:
+        PARAM.RemInt("TransactionLogSnapshotTransactions")
+
+
 def verbs(path):
     out = os.path.join(OUT, "saved-as.FCStd")
     copy = os.path.join(OUT, "copy.FCStd")
@@ -211,11 +249,13 @@ def run():
         path = os.path.join(OUT, "midread.FCStd")
         make(path)
         variant = os.environ.get("GT_VARIANT", "")
-        if variant not in ("snapshot", "verbs"):
+        if variant not in ("snapshot", "verbs", "cadence"):
             loadingAndLoaded(path)
-        if variant != "snapshot":
+        if variant in ("", "cadence"):
+            cadenceWhileLoading(path)
+        if variant not in ("snapshot", "cadence"):
             verbs(path)
-        if variant != "verbs":
+        if variant not in ("verbs", "cadence"):
             inSnapshot(path)
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))

@@ -14,8 +14,9 @@ GENERAL = "User parameter:BaseApp/Preferences/Mod/TechDraw/General"
 
 class MakingWasteTest(unittest.TestCase):
     """Makings nobody draws are not made (docs/TechDrawStoredGeometry.md
-    sec 11): one a later making superseded while it waited in the thread
-    pool is dropped there."""
+    secs 11 and 12): one a later making superseded while it waited in the
+    thread pool is dropped there, and an open makes a projection group item
+    once."""
 
     def setUp(self):
         self.docName = "TDMakingWaste"
@@ -121,3 +122,29 @@ class MakingWasteTest(unittest.TestCase):
             pool.setMaxThreadCount(threads)
         self.assertEqual(counts["projections"], 2 * len(views), counts)
         self.assertGreaterEqual(counts["supersededDropped"], 1, counts)
+
+    def testAnOpenMakesAGroupItemOnce(self):
+        """Made inline, a projection group's items were made twice by an
+        open with nothing stored: by their own restore and again by the
+        page's. Now one view and three items: four projections."""
+        self.general.SetBool("MakeInline", True)
+        self.general.SetBool("StoreProjectedGeometry", False)
+        cut = self.plate()
+        page = createPageWithSVGTemplate(self.doc)
+        view = self.addView(page, cut, "View", (1, 1, 1))
+        group = self.doc.addObject("TechDraw::DrawProjGroup", "Group")
+        page.addView(group)
+        group.Source = [cut]
+        for item in ("Front", "Top", "Right"):
+            group.addProjection(item)
+        self.doc.recompute()
+        self.assertTrue(view.getVisibleEdges())
+        self.doc.saveAs(self.file)
+        FreeCAD.closeDocument(self.docName)
+        TechDraw._makingCounts(True)
+        doc = FreeCAD.openDocument(self.file)
+        counts = TechDraw._makingCounts(True)
+        items = [o for o in doc.Objects if o.isDerivedFrom("TechDraw::DrawProjGroupItem")]
+        self.assertEqual(len(items), 3)
+        self.assertTrue(all(o.getVisibleEdges() for o in items + [doc.getObject("View")]))
+        self.assertEqual(counts["projections"], 4, counts)

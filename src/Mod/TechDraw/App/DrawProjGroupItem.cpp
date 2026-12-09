@@ -181,16 +181,13 @@ void DrawProjGroupItem::autoPosition()
 void DrawProjGroupItem::onDocumentRestored()
 {
 //    Base::Console().Message("DPGI::onDocumentRestored() - %s\n", getNameInDocument());
+    // Nothing is made here: where a making would be -- no projection came
+    // back, and the page keeps its views updated (execute()'s keepUpdated())
+    // -- the page's onDocumentRestored makes this item with its other views
+    // (DrawPage::updateAllViews). Made here as well, it was made twice when
+    // views are made inline; in threads the page's second making returned
+    // at once (docs/TechDrawStoredGeometry.md sec 12)
     DrawViewPart::onDocumentRestored();
-    if (canReuseStoredGeometry()) {
-        // the projection came back with the document, so there is nothing
-        // to make (docs/TechDrawStoredGeometry.md)
-        return;
-    }
-    App::DocumentObjectExecReturn* rc = DrawProjGroupItem::execute();
-    if (rc) {
-        delete rc;
-    }
 }
 
 DrawProjGroup* DrawProjGroupItem::getPGroup() const

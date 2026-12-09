@@ -700,3 +700,21 @@ free some 5 s sooner; with workers off it saves about 5 s once per older
 file; and a view whose references were written by number alone, with no
 drawing before the migration's to measure its numbering against, could be
 left on another edge without a word (docs/TechDrawErrors.md 5).
+
+## 12. An open makes a projection group item once (2026-12-09)
+
+`DrawProjGroupItem::onDocumentRestored` made the item itself where no
+projection came back, and the page's `onDocumentRestored` made it again with
+its other views (`DrawPage::updateAllViews(true)`): the item's `execute()`
+makes only where its page keeps its views updated, which is where the page
+makes them all. In threads the page's making returned at once (the item was
+still waiting for its projection); inline -- `MakeInline`, a console
+process, a worker's copy -- the item was projected twice.
+
+The item no longer makes itself at its restore; the page does. Its restore
+keeps what `DrawViewPart::onDocumentRestored` does: the projection that
+came back put in place, and whether it was saved out of date.
+
+Measured (`TDTest/MakingWasteTest.py`, testAnOpenMakesAGroupItemOnce: a view
+and a group of three items, nothing stored, opened inline): 7 projections
+before, 4 after, in FreeCADCmd and in the GUI.

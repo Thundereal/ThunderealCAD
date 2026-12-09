@@ -22,10 +22,13 @@
 
 #include "PreCompiled.h"
 
+#include <algorithm>
 #include <map>
 #include <string>
 
+#include <QApplication>
 #include <QMessageBox>
+#include <QMetaObject>
 #include <QTimer>
 
 #include <App/Application.h>
@@ -37,6 +40,7 @@
 #include <Base/Parameter.h>
 
 #include "MainWindow.h"
+#include "ProgressBar.h"
 #include "WorkerRecomputeGui.h"
 
 FC_LOG_LEVEL_INIT("Workers", true, true)
@@ -108,8 +112,239 @@ void warnOfErrors(const std::string& name)
     });
 }
 
+// ---------------------------------------------------------------------------
+// The progress bar of a recompute made by workers (docs/WorkerProcess.md sec
+// 104): a progress source of the status bar's bar, its rows read from
+// WorkerRecompute::progress() at each tick of the bar's poll. Nothing here
+// runs a sequencer or the event loop.
+
+/// A document shown: from its hand-over until it is not running and its
+/// late work (a drawing's views made on their threads) is over
+struct Shown
+{
+    /// The most late work it had, for its count
+    long lateMost = 0;
+    fastsignals::scoped_connection lateEnded;
+};
+
+std::map<std::string, Shown>& shown()
+{
+    static std::map<std::string, Shown> map;
+    return map;
+}
+
+const char* const SourceKey = "workers";
+
+QString seconds(double s)
+{
+    return QObject::tr("%1 s").arg(static_cast<long>(s));
+}
+
+QString labelOf(const App::Document& doc, const std::string& name)
+{
+    auto obj = doc.getObject(name.c_str());
+    return QString::fromUtf8(obj ? obj->Label.getValue() : name.c_str());
+}
+
+Base::SequencerManager::Info row(const QString& text, long done, long of, size_t depth)
+{
+    Base::SequencerManager::Info info;
+    info.text = text.toStdString();
+    info.total = of > 0 ? static_cast<size_t>(of) : 0;
+    info.progress = of > 0 ? static_cast<size_t>(std::min(std::max(done, 0L), of)) : 0;
+    info.depth = depth;
+    info.mainThread = true;
+    return info;
+}
+
+/// The most worker rows a document shows; the rest are summed in one
+constexpr std::size_t MostWorkerRows = 8;
+
+void documentRows(const App::Document& doc, Shown& entry, ProgressSources::Rows& rows)
+{
+    using Stage = App::WorkerPool::Progress::Stage;
+    const QString label = QString::fromUtf8(doc.Label.getValue());
+    const auto p = App::WorkerRecompute::progress(doc);
+    if (!p.running) {
+        const long late = static_cast<long>(doc.getLateWork().size());
+        if (!late) {
+            return;
+        }
+        entry.lateMost = std::max(entry.lateMost, late);
+        rows.push_back(row(QObject::tr("%1: drawing views, %2 left").arg(label).arg(late),
+                           entry.lateMost - late,
+                           entry.lateMost,
+                           0));
+        return;
+    }
+    long done = 0;
+    long of = 0;
+    int making = 0;
+    const App::WorkerPool::Progress* opening = nullptr;
+    const App::WorkerPool::Progress* starting = nullptr;
+    const App::WorkerPool::Progress* queued = nullptr;
+    for (auto& w : p.workers) {
+        switch (w.stage) {
+            case Stage::Making:
+                ++making;
+                if (w.of > 0) {
+                    done += std::min(w.done, w.of);
+                    of += w.of;
+                }
+                break;
+            case Stage::Opening:
+                if (!opening) {
+                    opening = &w;
+                }
+                break;
+            case Stage::Starting:
+                if (!starting) {
+                    starting = &w;
+                }
+                break;
+            case Stage::Queued:
+                if (!queued) {
+                    queued = &w;
+                }
+                break;
+            default:
+                break;
+        }
+    }
+    // The document's own row: the stage the user waits on, its count where
+    // it has one, and how long it has been in it where it has none
+    QString text;
+    long rootDone = 0;
+    long rootOf = 0;
+    if (p.applying) {
+        text = QObject::tr("%1: putting the result in").arg(label);
+    }
+    else if (p.parts > 0 && p.results == p.parts) {
+        text = QObject::tr("%1: reading the result").arg(label);
+    }
+    else if (making) {
+        text = QObject::tr("%1: recomputing in %2 worker(s) -- %3")
+                   .arg(label)
+                   .arg(making)
+                   .arg(seconds(p.seconds));
+        rootDone = done;
+        rootOf = of;
+    }
+    else if (opening) {
+        text = QObject::tr("%1: a worker opening its copy -- %2")
+                   .arg(label, seconds(opening->seconds));
+        rootDone = opening->done;
+        rootOf = opening->of;
+    }
+    else if (starting) {
+        text = QObject::tr("%1: starting a worker -- %2").arg(label, seconds(starting->seconds));
+    }
+    else if (queued) {
+        text = QObject::tr("%1: waiting for a worker -- %2").arg(label, seconds(queued->seconds));
+    }
+    else {
+        text = QObject::tr("%1: recomputing by workers -- %2").arg(label, seconds(p.seconds));
+    }
+    rows.push_back(row(text, rootDone, rootOf, 0));
+    // A row each worker: what it does, the object in hand, its count
+    std::size_t shownRows = 0;
+    long moreWorkers = 0;
+    long moreDone = 0;
+    long moreOf = 0;
+    for (auto& w : p.workers) {
+        QString line;
+        switch (w.stage) {
+            case Stage::Making:
+                line = w.at.empty()
+                    ? QObject::tr("worker %1: starting its job -- %2")
+                          .arg(w.worker)
+                          .arg(seconds(w.seconds))
+                    : QObject::tr("worker %1: %2 -- %3")
+                          .arg(w.worker)
+                          .arg(labelOf(doc, w.at), seconds(w.seconds));
+                break;
+            case Stage::Opening:
+                line = QObject::tr("worker %1: opening its copy -- %2")
+                           .arg(w.worker)
+                           .arg(seconds(w.seconds));
+                break;
+            case Stage::Starting:
+                line = QObject::tr("worker %1: starting -- %2")
+                           .arg(w.worker)
+                           .arg(seconds(w.seconds));
+                break;
+            case Stage::Queued:
+                line = QObject::tr("a part waiting for a worker -- %1").arg(seconds(w.seconds));
+                break;
+            default:
+                continue;
+        }
+        if (shownRows < MostWorkerRows) {
+            rows.push_back(row(line, w.done, w.of, 1));
+            ++shownRows;
+        }
+        else {
+            ++moreWorkers;
+            if (w.of > 0) {
+                moreDone += std::min(w.done, w.of);
+                moreOf += w.of;
+            }
+        }
+    }
+    if (moreWorkers) {
+        rows.push_back(row(QObject::tr("%1 more").arg(moreWorkers), moreDone, moreOf, 1));
+    }
+}
+
+void progressRows(ProgressSources::Rows& rows)
+{
+    for (auto& [name, entry] : shown()) {
+        if (auto doc = App::GetApplication().getDocument(name.c_str())) {
+            documentRows(*doc, entry, rows);
+        }
+    }
+}
+
+/// Shown no more where it is over; the source goes with the last
+void progressSettle()
+{
+    for (auto it = shown().begin(); it != shown().end();) {
+        auto doc = App::GetApplication().getDocument(it->first.c_str());
+        if (!doc
+            || (!App::WorkerRecompute::running(*doc) && doc->getLateWork().empty())) {
+            it = shown().erase(it);
+        }
+        else {
+            ++it;
+        }
+    }
+    if (shown().empty()) {
+        ProgressSources::remove(SourceKey);
+    }
+}
+
+void progressChanged(const App::Document& doc)
+{
+    if (App::WorkerRecompute::running(doc)) {
+        auto& entry = shown()[doc.getName()];
+        if (!entry.lateEnded.connected()) {
+            // Queued: what ends late work may run on another thread
+            entry.lateEnded = const_cast<App::Document&>(doc).signalLateWorkEnded.connect(
+                [](const App::Document&, const App::DocumentObject&) {
+                    QMetaObject::invokeMethod(qApp, &progressSettle, Qt::QueuedConnection);
+                });
+        }
+        entry.lateMost = 0;
+        ProgressSources::set(SourceKey, &progressRows);
+        return;
+    }
+    progressSettle();
+}
+
 void onChanged(const App::Document& doc)
 {
+    // The bar first: what is said below of the end is said after it goes
+    progressChanged(doc);
     auto it = watched().find(doc.getName());
     if (it == watched().end()) {
         return;
@@ -198,6 +433,18 @@ bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
 {
     static fastsignals::scoped_connection conn =
         App::WorkerRecompute::signalChanged.connect(&onChanged);
+    // A document closed is shown no more (sec 104)
+    static fastsignals::scoped_connection closed =
+        App::GetApplication().signalDeleteDocument.connect([](const App::Document& d) {
+            auto it = shown().find(d.getName());
+            if (it != shown().end()) {
+                it->second.lateEnded.disconnect();
+                shown().erase(it);
+                if (shown().empty()) {
+                    ProgressSources::remove(SourceKey);
+                }
+            }
+        });
     if (App::WorkerRecompute::running(doc)) {
         // Asked again: a recompute here waits for it and takes its result
         return false;
@@ -213,6 +460,7 @@ bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
     watched()[doc.getName()] = watch;
     say(QObject::tr("%1: recomputing in a worker process")
             .arg(QString::fromUtf8(doc.Label.getValue())));
+    progressChanged(doc);
     return true;
 }
 

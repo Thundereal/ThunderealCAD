@@ -32,6 +32,8 @@
 
 #include <FCGlobal.h>
 
+#include "WorkerPool.h"
+
 namespace App
 {
 
@@ -164,6 +166,20 @@ public:
     /// Drop the one running, its result not put in
     static void cancel(Document& doc, const std::string& why);
     static Info info(const Document& doc);
+    /// Where the one with the workers is, for a progress bar
+    /// (docs/WorkerProcess.md sec 104)
+    struct Progress
+    {
+        bool running = false;   ///< as running()
+        bool applying = false;  ///< its result being put in here
+        long parts = 0;         ///< its jobs, one each part
+        long results = 0;       ///< of them, come and not put in yet
+        double seconds = 0;     ///< since it was handed over
+        /// Its jobs, each with its worker or waiting for one; and, while
+        /// one waits, the workers starting or opening their copy
+        std::vector<WorkerPool::Progress> workers;
+    };
+    static Progress progress(const Document& doc);
 
     /** What the recompute of `objs` -- with none, of what is touched --
      * would take here, in seconds (docs/WorkerProcess.md sec 28): what each

@@ -41,6 +41,10 @@
 //                  ids                                 more string ids, in
 //                                                      a job (sec 15)
 //                  result {job, ok, unfit, error, output, seconds, resident}
+//                  progress {job, done, of}            its own sequence's
+//                                                      count, for the bar
+//                                                      (sec 104); job 0 for
+//                                                      its open
 //
 // What a worker prints goes to its log in the pool's directory -- one taken
 // standing, the standby's (sec 69) -- and is read only for a crash's report.
@@ -95,6 +99,7 @@
 #include <Base/Interpreter.h>
 #include <Base/Parameter.h>
 #include <Base/PyWrapParseTupleAndKeywords.h>
+#include <Base/Sequencer.h>
 #include <Base/Tools.h>
 
 #include "Animation.h"
@@ -1202,6 +1207,11 @@ struct WorkerPool::Private
         double setupAt = 0;
         /// Its last job's result as put in here (putIn), for its next move
         json own;
+        /// When it was last told to open or move its copy, and how far it
+        /// said its open is, of how many steps (sec 104)
+        double openingSince = 0;
+        long openDone = 0;
+        long openOf = 0;
     };
     /// A connection that has not said who it is yet
     struct Stranger
@@ -1235,6 +1245,9 @@ struct WorkerPool::Private
         double submittedAt = 0;
         double sentAt = 0;
         double setup = 0;
+        /// How far its worker said it is, of how many steps (sec 104)
+        long done = 0;
+        long of = 0;
     };
     /// A copy the design moved past that a pinned job is still made on: its
     /// version stays held until no job is on it (Job::pinned)
@@ -1897,6 +1910,9 @@ json WorkerPool::Private::setupFor(Proc& proc)
     proc.opening.push_back(dir);
     proc.own = json();
     proc.setUpSince = true;
+    proc.openingSince = now();
+    proc.openDone = 0;
+    proc.openOf = 0;
     awaited(proc);
     return setup;
 }
@@ -2493,6 +2509,26 @@ void WorkerPool::Private::handle(Proc& proc, const json& header)
             it->second.at = header.value("what", std::string());
         }
     }
+    else if (type == "progress") {
+        // How far its own sequence is, for the progress bar (sec 104): of
+        // the copy's open (job 0) or of the job it makes. Nothing else
+        // reads it; one that does not fit what the worker does now is
+        // left
+        const JobId job = header.value("job", JobId(0));
+        const long done = std::max(0L, header.value("done", 0L));
+        const long of = std::max(0L, header.value("of", 0L));
+        if (job == 0 && !proc.ready) {
+            proc.openDone = done;
+            proc.openOf = of;
+        }
+        else if (job != 0 && job == proc.job) {
+            auto it = jobs.find(job);
+            if (it != jobs.end()) {
+                it->second.done = done;
+                it->second.of = of;
+            }
+        }
+    }
     else if (type == "log") {
         // Said through its Console (sec 27): with the job it makes, said
         // here when its result is; else now
@@ -3068,6 +3104,8 @@ void WorkerPool::Private::sendJob(Proc& proc, JobId id)
     }
     it->second.running = true;
     it->second.sentAt = now();
+    it->second.done = 0;
+    it->second.of = 0;
     it->second.setup = proc.setupSeconds > 0 && proc.setupAt >= it->second.submittedAt
         ? proc.setupSeconds
         : 0;
@@ -4113,6 +4151,59 @@ WorkerPool::Info WorkerPool::info() const
     return info;
 }
 
+std::vector<WorkerPool::Progress> WorkerPool::progress() const
+{
+    std::vector<Progress> list;
+    const double t = now();
+    for (auto& proc : d->procs) {
+        if (proc->over || proc->quitting) {
+            continue;
+        }
+        Progress p;
+        p.worker = proc->number;
+        if (!proc->socket) {
+            p.stage = Progress::Stage::Starting;
+            p.seconds = t - proc->spawnedAt;
+        }
+        else if (!proc->ready) {
+            p.stage = Progress::Stage::Opening;
+            p.seconds = proc->openingSince > 0 ? t - proc->openingSince : 0;
+            p.done = proc->openDone;
+            p.of = proc->openOf;
+        }
+        else if (proc->job) {
+            p.stage = Progress::Stage::Making;
+            p.job = proc->job;
+            p.seconds = t - proc->began;
+            auto it = d->jobs.find(proc->job);
+            if (it != d->jobs.end()) {
+                p.tag = it->second.job.tag;
+                p.at = it->second.at;
+                p.done = it->second.done;
+                p.of = it->second.of;
+            }
+        }
+        else {
+            p.stage = Progress::Stage::Idle;
+            p.seconds = proc->idleSince > 0 ? t - proc->idleSince : 0;
+        }
+        list.push_back(std::move(p));
+    }
+    for (JobId id : d->queue) {
+        auto it = d->jobs.find(id);
+        if (it == d->jobs.end() || it->second.running) {
+            continue;
+        }
+        Progress p;
+        p.stage = Progress::Stage::Queued;
+        p.job = id;
+        p.tag = it->second.job.tag;
+        p.seconds = t - it->second.submittedAt;
+        list.push_back(std::move(p));
+    }
+    return list;
+}
+
 void WorkerPool::stopStandby()
 {
     Standby::stopAny();
@@ -4270,6 +4361,81 @@ std::string unfitFor(Document& doc, const json& proxies)
     return {};
 }
 
+/** A worker's own progress, told to its pool for the progress bar there
+ * (docs/WorkerProcess.md sec 104): the sequencer this process reports to,
+ * put on top for as long as it serves. What its top sequence counts -- the
+ * copy's restore, the job's recompute -- goes to the pool as `progress
+ * {job, done, of}`, job 0 for the open: at most once a percent and once
+ * every 200 ms, from this thread only (another thread's sequence that came
+ * to the top is not said: the socket is this thread's), and only while a
+ * setup or a job is being made. Otherwise it is the console sequencer a
+ * worker had before: what that prints and does, it does.
+ */
+class ProgressRelay: public Base::ConsoleSequencer
+{
+public:
+    explicit ProgressRelay(QLocalSocket& socket)
+        : socket(socket)
+    {}
+    /// What is being made now: the setup (0) or a job; -1 for nothing
+    void track(WorkerPool::JobId id)
+    {
+        job = id;
+        last = 0;
+    }
+    /// track() for as long as it lives
+    struct Tracking
+    {
+        Tracking(ProgressRelay& relay, WorkerPool::JobId id)
+            : relay(relay)
+        {
+            relay.track(id);
+        }
+        ~Tracking()
+        {
+            relay.track(-1);
+        }
+        Tracking(const Tracking&) = delete;
+        Tracking& operator=(const Tracking&) = delete;
+        ProgressRelay& relay;
+    };
+
+protected:
+    void startStep(bool blocking) override
+    {
+        ConsoleSequencer::startStep(blocking);
+        say(true);
+    }
+    void nextStep(bool canAbort) override
+    {
+        ConsoleSequencer::nextStep(canAbort);
+        say(false);
+    }
+
+private:
+    void say(bool first)
+    {
+        if (job < 0 || nTotalSteps == 0 || QThread::currentThread() != socket.thread()
+            || socket.state() != QLocalSocket::ConnectedState) {
+            return;
+        }
+        const double t = now();
+        if (!first && t - last < 0.2) {
+            return;
+        }
+        last = t;
+        send(socket,
+             json {{"type", "progress"},
+                   {"job", job},
+                   {"done", static_cast<long>(std::min(nProgress, nTotalSteps))},
+                   {"of", static_cast<long>(nTotalSteps)}});
+    }
+
+    QLocalSocket& socket;
+    WorkerPool::JobId job = -1;
+    double last = 0;
+};
+
 }  // namespace
 
 int WorkerPool::serve()
@@ -4293,6 +4459,8 @@ int WorkerPool::serve()
     send(socket, json {{"type", "hello"},
                        {"token", token.toStdString()},
                        {"pid", static_cast<long>(QCoreApplication::applicationPid())}});
+    // This process's sequences said to the pool as it opens and makes (sec 104)
+    ProgressRelay progress(socket);
     // Workers/DelayFirstReadySeconds (below): only this process's first
     bool firstReady = true;
     // The sandbox's guest booted beside the copy's open rather than by the
@@ -4784,6 +4952,8 @@ int WorkerPool::serve()
         // Said as it changes, flushed as it is: a worker that dies next has
         // said it (sec 34)
         const JobId jobId = header.value("job", JobId(0));
+        // The job's own count said while it runs (sec 104)
+        ProgressRelay::Tracking tracking(progress, jobId);
         std::string lastAt;
         WorkerCrash::setAt(std::string());
         request.at = [&](const std::string& where) {
@@ -4973,6 +5143,9 @@ public:
                            "cancelRecompute(reason='cancelled')");
         add_varargs_method("recomputeInfo", &WorkerPoolPy::recomputeInfo,
                            "recomputeInfo() -> dict");
+        add_varargs_method("recomputeProgress", &WorkerPoolPy::recomputeProgress,
+                           "recomputeProgress() -> dict: where the one with the workers is, "
+                           "as its progress bar reads it (docs/WorkerProcess.md sec 104)");
         add_varargs_method("expectedRecompute", &WorkerPoolPy::expectedRecompute,
                            "expectedRecompute([objects]) -> (seconds, unknown): what the "
                            "recompute of what is touched -- or of `objects` and what depends "
@@ -5274,6 +5447,32 @@ public:
     Py::Object recomputing(const Py::Tuple&)
     {
         return Py::Boolean(WorkerRecompute::running(document()));
+    }
+
+    Py::Object recomputeProgress(const Py::Tuple&)
+    {
+        static const char* const stages[] = {"Queued", "Starting", "Opening", "Making", "Idle"};
+        WorkerRecompute::Progress p = WorkerRecompute::progress(document());
+        Py::Dict dict;
+        dict.setItem("Running", Py::Boolean(p.running));
+        dict.setItem("Applying", Py::Boolean(p.applying));
+        dict.setItem("Parts", Py::Long(p.parts));
+        dict.setItem("Results", Py::Long(p.results));
+        dict.setItem("Seconds", Py::Float(p.seconds));
+        Py::List workers;
+        for (auto& w : p.workers) {
+            Py::Dict item;
+            item.setItem("Stage", Py::String(stages[static_cast<int>(w.stage)]));
+            item.setItem("Worker", Py::Long(w.worker));
+            item.setItem("Job", Py::Long(static_cast<long>(w.job)));
+            item.setItem("At", Py::String(w.at));
+            item.setItem("Done", Py::Long(w.done));
+            item.setItem("Of", Py::Long(w.of));
+            item.setItem("Seconds", Py::Float(w.seconds));
+            workers.append(item);
+        }
+        dict.setItem("Workers", workers);
+        return dict;
     }
 
     Py::Object waitRecompute(const Py::Tuple& args)

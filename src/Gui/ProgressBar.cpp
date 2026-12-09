@@ -25,6 +25,7 @@
 # include <algorithm>
 # include <atomic>
 # include <climits>
+# include <map>
 # include <QApplication>
 # include <QElapsedTimer>
 # include <QGridLayout>
@@ -87,6 +88,13 @@ static size_t progressDetailLevels()
         "User parameter:BaseApp/Preferences/General");
     long levels = GeneralParams::getProgressDetailLevels();
     return levels < 1 ? 1 : (size_t)levels;
+}
+
+/** The progress sources by key (ProgressSources), GUI thread only */
+static std::map<std::string, ProgressSources::Source>& progressSources()
+{
+    static std::map<std::string, ProgressSources::Source> map;
+    return map;
 }
 
 /** Frameless tool-tip style popup showing one live progress bar per running
@@ -779,16 +787,38 @@ void ProgressBar::armAggregateTeardown()
     d->teardownTimer->start();
 }
 
-void ProgressBar::aggregatePoll()
+Base::SequencerManager::Snapshot ProgressBar::snapshot() const
 {
     auto snap = Base::SequencerManager::snapshot(progressDetailLevels());
+    ProgressSources::merge(snap);
+    return snap;
+}
+
+void ProgressBar::aggregatePoll()
+{
+    auto snap = snapshot();
     if (snap.sequences.empty()) {
         d->pollTimer->stop();
         sequencer->d->aggregateDriven.store(false, std::memory_order_relaxed);
-        d->statusText.clear();
         hideDetailPopup();
         // the deferred UI teardown stays with the grace timer, which a
-        // quickly following sequence can still cancel
+        // quickly following sequence can still cancel -- unless no
+        // sequence engaged the indicator: shown for a progress source
+        // alone, the bar goes now, and the poll's status message with it
+        // (what the source's owner says of the end comes after: sec 104)
+        if (!sequencer->d->engaged.load(std::memory_order_relaxed)) {
+            if (!isHidden()) {
+                resetEx();
+                aboutToHide();
+            }
+            d->delayShowTimer->stop();
+            if (!d->statusText.isEmpty()) {
+                if (auto mw = getMainWindow()) {
+                    mw->showMessage(QString());
+                }
+            }
+        }
+        d->statusText.clear();
         return;
     }
     sequencer->d->aggregateDriven.store(true, std::memory_order_relaxed);
@@ -833,7 +863,7 @@ void ProgressBar::aggregatePoll()
 
 void ProgressBar::showDetailPopup()
 {
-    auto snap = Base::SequencerManager::snapshot(progressDetailLevels());
+    auto snap = snapshot();
     if (snap.sequences.empty())
         return;
     if (!d->detailPopup)
@@ -1045,6 +1075,78 @@ bool ProgressBar::eventFilter(QObject* o, QEvent* e)
     }
 
     return QProgressBar::eventFilter(o, e);
+}
+
+// -------------------------------------------------------
+
+void ProgressSources::set(const std::string& key, Source source)
+{
+    if (!source) {
+        remove(key);
+        return;
+    }
+    progressSources()[key] = std::move(source);
+    auto bar = static_cast<ProgressBar*>(SequencerBar::instance()->getProgressBar());
+    // A timer started: the rows are read at its ticks, nothing runs now
+    if (bar && !bar->d->pollTimer->isActive()) {
+        bar->startAggregatePoll();
+    }
+}
+
+void ProgressSources::remove(const std::string& key)
+{
+    if (!progressSources().erase(key) || !progressSources().empty()) {
+        return;
+    }
+    // The last one: what the bar shows is read again now, so that the bar
+    // goes when the work is over, not at the next tick
+    auto bar = static_cast<ProgressBar*>(SequencerBar::instance()->getProgressBar());
+    if (bar && bar->d->pollTimer->isActive()) {
+        bar->aggregatePoll();
+    }
+}
+
+bool ProgressSources::any()
+{
+    return !progressSources().empty();
+}
+
+void ProgressSources::merge(Base::SequencerManager::Snapshot& snap)
+{
+    if (progressSources().empty()) {
+        return;
+    }
+    // The snapshot's own rule: a blocking root is what the user waits on,
+    // and only blocking roots count while one runs
+    bool anyBlocking = false;
+    for (auto& info : snap.sequences) {
+        anyBlocking = anyBlocking || (info.depth == 0 && info.blocking);
+    }
+    // A copy: a source may be removed while its rows are read
+    auto sources = progressSources();
+    for (auto& [key, source] : sources) {
+        ProgressSources::Rows rows;
+        source(rows);
+        for (auto& row : rows) {
+            row.blocking = false;
+            if (row.total > 0) {
+                row.progress = std::min(row.progress, row.total);
+            }
+            if (row.depth == 0) {
+                ++snap.roots;
+                if (!anyBlocking) {
+                    if (row.total > 0) {
+                        snap.total += row.total;
+                        snap.progress += row.progress;
+                    }
+                    if (snap.lead == static_cast<size_t>(-1)) {
+                        snap.lead = snap.sequences.size();
+                    }
+                }
+            }
+            snap.sequences.push_back(std::move(row));
+        }
+    }
 }
 
 

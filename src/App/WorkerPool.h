@@ -375,6 +375,34 @@ public:
     /// no end); true if none is
     bool wait(double seconds);
     Info info() const;
+    /** Where each worker and each job waiting for one is now, for a
+     * progress bar (docs/WorkerProcess.md sec 104): read on the pool's
+     * thread, nothing asked of a worker for it
+     */
+    struct Progress
+    {
+        enum class Stage
+        {
+            Queued,    ///< a job no worker has yet: `worker` 0
+            Starting,  ///< a worker started, not yet met
+            Opening,   ///< a worker opening its copy, or moving it
+            Making,    ///< a worker making `job`
+            Idle,      ///< a worker with nothing
+        };
+        Stage stage = Stage::Idle;
+        int worker = 0;  ///< its number in the pool
+        JobId job = 0;
+        std::string tag;  ///< the job's
+        /// Where its worker said it is (Request::at): an object's name
+        std::string at;
+        /// Steps done of `of` in what its worker is making, as the
+        /// worker's own sequence counts them -- the copy's restore, the
+        /// job's recompute; `of` 0 for none said
+        long done = 0;
+        long of = 0;
+        double seconds = 0;  ///< in this stage
+    };
+    std::vector<Progress> progress() const;
     const std::string& reason() const;
     Document& document() const;
 

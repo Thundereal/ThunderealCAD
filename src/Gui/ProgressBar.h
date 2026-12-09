@@ -29,10 +29,39 @@
 #include <QWinTaskbarProgress>
 #endif
 
+#include <functional>
+#include <string>
+#include <vector>
+
 #include <Base/Sequencer.h>
 
 
 namespace Gui {
+
+/**
+ * Progress that is no Base::Sequencer's, shown on the status bar's progress
+ * bar and in its hover display beside the sequences: a recompute made by
+ * worker processes (docs/WorkerProcess.md sec 104). A source is asked for
+ * its rows at each tick of the bar's poll, on the GUI thread; nothing is
+ * pushed, no event loop is run, and no sequencer is started for it. Its
+ * rows are roots (depth 0) each followed by its own (depth 1...), merged
+ * into the snapshot by the snapshot's own rule: while a blocking sequence
+ * runs, a source's rows are shown and not counted.
+ */
+class GuiExport ProgressSources
+{
+public:
+    using Rows = std::vector<Base::SequencerManager::Info>;
+    using Source = std::function<void(Rows&)>;
+    /// Shown from now, under `key`: the bar polls it until removed or it
+    /// gives no rows
+    static void set(const std::string& key, Source source);
+    /// No more of it: the bar goes at once when nothing else is shown
+    static void remove(const std::string& key);
+    static bool any();
+    /// The sources' rows merged into `snap`
+    static void merge(Base::SequencerManager::Snapshot& snap);
+};
 
 struct SequencerBarPrivate;
 struct ProgressBarPrivate;
@@ -225,6 +254,8 @@ private:
     /** Shows/hides the live per-sequence detail popup */
     void showDetailPopup();
     void hideDetailPopup();
+    /** The sequences and the progress sources, merged */
+    Base::SequencerManager::Snapshot snapshot() const;
 
 
     //@}
@@ -238,6 +269,7 @@ private:
     QWinTaskbarButton* m_taskbarButton;
 #endif
     friend class SequencerBar;
+    friend class ProgressSources;
 };
 
 } // namespace Gui

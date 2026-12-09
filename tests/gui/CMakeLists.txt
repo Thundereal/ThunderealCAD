@@ -4249,3 +4249,9 @@ fc_add_gui_test(GuiPartElementsCancelAborts_tests_run part-elements-cancel-abort
 # of the reported case is no longer reached).
 fc_add_gui_test(GuiShapeStringTableAfterGuiOpen_tests_run
                 shape-string-table-after-gui-open.py --timeout 300)
+# A recompute made by workers shows on the status bar's progress bar, and
+# each worker in its hover display: busy with the stage named while nothing
+# is counted, the job's own count while it is made, gone at the end; two
+# documents, one dropped by an edit (docs/WorkerProcess.md sec 104).
+fc_add_gui_test(GuiWorkerProgressBar_tests_run
+                worker-progress-bar.py --timeout 600)

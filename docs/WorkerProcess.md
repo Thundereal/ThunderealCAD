@@ -6535,6 +6535,69 @@ are of the Gui active document.
 
 Tests: GuiRefreshGreyWhenBlocked (`tests/gui/refresh-grey-when-blocked.py`).
 
+### 103.1 After a revert: the question asked, the grey Refresh says why (2026-12-09)
+
+Reports 287 and 289, the user on the staged copy: after File > Revert of an
+old file the migration question did not come though many objects were
+marked; Refresh then did nothing -- objects still touched, a drawing's view
+not drawn.
+
+Measured on scanner.FCStd (the staged binary, a made home, one program run
+per variant):
+
+| what | rounds | result |
+|---|---|---|
+| close (Discard) + open again | 22 | question 22/22, put back 22/22 |
+| revert (Std_Revert) | 22 | question 1/22 -- only the open; never after a revert |
+| revert, then Std_Refresh 3 s later | 19 | nothing made 19/19: 225 touched, 224 marked |
+
+Two causes. **289**: `Document::restore()` reads the file in place and
+never emitted `signalFinishOpenDocument`, the only place the question is
+asked (`Gui/Application.cpp`). **287**: after a restore the view providers
+are restored again by the drain, which sets `Restoring` on the document
+while it runs; Std_Refresh is grey for it (`RefreshBlock::Loading`, sec
+103) -- 14 s after an open, 22 s after a revert on dwin, longer on a slower
+box -- and a grey action takes no click and no shortcut: nothing at all was
+said. It is lit again at the drain's end (`refreshLiveLoad()` ->
+`syncRefresh()`); a press after that is made. The pool plays no part: a
+restore emits `signalDeleteDocument` and `signalNewDocument` for the same
+document, which ends its pool and `WorkerRecompute`'s state.
+
+Now:
+- `App::Application::restoreDocument(Document&)` brackets an in-place read
+  as `openDocuments()` brackets a file: `signalStartOpenDocument`,
+  `isRestoring()` while it reads, `signalFinishOpenDocument` at its end,
+  also when it throws. `Document.restore()` (Std_Revert) and
+  `Document.load()` go through it. Inside an open it only reads; the open's
+  end is said once. The three receivers of the end of an open reach a
+  reverted document as an opened one: the migration question (289); the
+  library paths report (`LibraryPathsGui`, which queued the name on
+  `signalFinishRestoreDocument` and reported it at the next, unrelated,
+  open); the assembly migration (`AssemblyMigrate.convertDocument`, same:
+  a reverted file's old assemblies were converted only at a later open).
+  The question comes when the restore ends, as for an open: the drain waits
+  for its answer (`isLoadHeld()`), and its Yes goes to the workers without
+  the Refresh gate.
+- Grey, Std_Refresh's tool tip and status tip say why
+  (`showRefreshBlock()`, from its `isActive()`, which every pass that greys
+  or lights it calls): "The document is still loading, please wait..."
+  and the other blocks' texts above its own tip; its own tip back when lit.
+- `View/TestDrainHoldMS` (a test's): the drain after a load starts that
+  much later (at most 30 s), so a test sees the document loading on any
+  box.
+
+Not done (an option put to the user): a press during a load remembered and
+made when the load ends -- the button would have to stay lit, which undoes
+sec 103's grey for loads.
+
+Tests: GuiRevertAsksMigration (`tests/gui/revert-asks-migration.py`): a
+file wanting the migration, made there; open -> asked, Yes, nothing left
+marked; Std_Revert -> asked again, Yes, nothing marked; Std_Revert, No ->
+marked, Refresh grey with "loading" in its tool tip while the drain is held,
+lit again with only the event loop running, its own tip back, then made.
+`DocumentTest.aDocumentReadAgainInPlaceEndsAsAnOpen`: a read in place starts
+and ends an open once; nested inside an open, the open's end only.
+
 ## 104. A recompute made by workers shows its progress (2026-12-09)
 
 What was there. A recompute run here has a progress bar: `Document::recompute`

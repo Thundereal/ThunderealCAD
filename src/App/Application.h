@@ -150,6 +150,16 @@ public:
             const std::vector<std::string> *labels=nullptr,
             std::vector<std::string> *errs=nullptr,
             bool createView = true);
+    /** An open document read again from its file, in place -- File > Revert
+     * (Document.restore()), Document.load() -- bracketed as an open is:
+     * signalStartOpenDocument before it, isRestoring() while it reads,
+     * signalFinishOpenDocument once it is over. So what hangs on the end of
+     * an open reaches it once, as it reaches a document opened: the
+     * migration question (before, a revert never asked it -- report 289),
+     * the library paths report, the assembly migration. Inside an open it
+     * only reads: the open's own end says it.
+     */
+    void restoreDocument(Document& doc);
     /// Retrieve the active document
     App::Document* getActiveDocument() const;
     /// Retrieve a named document

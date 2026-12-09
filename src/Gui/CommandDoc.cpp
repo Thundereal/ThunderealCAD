@@ -1808,7 +1808,12 @@ bool StdCmdRefresh::isActive()
         eType &= ~NoTransaction;
     else
         eType |= NoTransaction;
-    return Gui::refreshAble(this->getDocument());
+    App::Document* doc = this->getDocument();
+    const Gui::RefreshBlock block = Gui::refreshBlock(doc);
+    // Grey, it says why: every pass that greys or lights it comes here --
+    // syncRefresh() at each load's start and end, the main window's timer
+    Gui::showRefreshBlock(this, block, doc);
+    return block == Gui::RefreshBlock::None && doc->mustExecute();
 }
 
 bool StdCmdRefresh::refusedNow(QString& said, std::string& why)

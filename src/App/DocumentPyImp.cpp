@@ -254,7 +254,8 @@ PyObject*  DocumentPy::load(PyObject * args)
         return nullptr;
     }
     try {
-        getDocumentPtr()->restore();
+        // Read as an open is: its end said (the migration question)
+        GetApplication().restoreDocument(*getDocumentPtr());
     } catch (...) {
         PyErr_Format(PyExc_IOError, "Reading from file '%s' failed", filename);
         return nullptr;
@@ -277,7 +278,9 @@ PyObject*  DocumentPy::restore(PyObject * args)
         return nullptr;
     }
     try {
-        getDocumentPtr()->restore();
+        // File > Revert: read as an open is, its end said -- the migration
+        // question above all (report 289)
+        GetApplication().restoreDocument(*getDocumentPtr());
     } catch (...) {
         PyErr_Format(PyExc_IOError, "Reading from file '%s' failed", filename);
         return nullptr;

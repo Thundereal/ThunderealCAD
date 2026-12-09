@@ -86,6 +86,39 @@ bool Gui::refreshAble(const App::Document* doc)
     return refreshBlock(doc) == RefreshBlock::None && doc->mustExecute();
 }
 
+void Gui::showRefreshBlock(Command* cmd, RefreshBlock block, const App::Document* doc)
+{
+    Action* action = cmd ? cmd->getAction() : nullptr;
+    if (!action) {
+        return;
+    }
+    // Nothing to say without a document, nor when nothing blocks it: its
+    // own tip, as the command sets it
+    const QString why = block == RefreshBlock::None || block == RefreshBlock::NoDocument
+        ? QString()
+        : refreshBlockText(block, doc);
+    static QString shown;
+    static bool once = false;
+    if (once && why == shown) {
+        return;
+    }
+    once = true;
+    shown = why;
+    const QString own = QCoreApplication::translate(cmd->className(), cmd->getToolTipText());
+    const QString title = QCoreApplication::translate(cmd->className(), cmd->getMenuText());
+    if (why.isEmpty()) {
+        action->setToolTip(own, title);
+        const char* status = cmd->getStatusTip();
+        action->setStatusTip(status && *status
+                                 ? QCoreApplication::translate(cmd->className(), status)
+                                 : own);
+    }
+    else {
+        action->setToolTip(why + QStringLiteral("\n\n") + own, title);
+        action->setStatusTip(why);
+    }
+}
+
 QString Gui::refreshBlockText(RefreshBlock block, const App::Document* doc)
 {
     const QString name = doc ? QString::fromUtf8(doc->getName()) : QString();

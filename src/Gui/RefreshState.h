@@ -36,6 +36,11 @@ class Document;
 
 namespace Gui
 {
+class Command;
+}
+
+namespace Gui
+{
 
 /** Why Std_Refresh cannot recompute `doc` now (docs/WorkerProcess.md
  * sec 103). The one question both the button's state (its isActive()) and
@@ -76,6 +81,12 @@ GuiExport bool refreshAble(const App::Document* doc);
 GuiExport QString refreshBlockText(RefreshBlock block, const App::Document* doc);
 /// The block said in the report view
 GuiExport std::string refreshBlockReason(RefreshBlock block, const App::Document* doc);
+/** `cmd`'s tool tip and status tip: why it is grey while `block` keeps it
+ * so -- a grey action takes no click and no shortcut, so this is all the
+ * user is told (report 287: grey 14-22 s after a revert, nothing said) --
+ * its own otherwise. Changed only when what it says changes.
+ */
+GuiExport void showRefreshBlock(Command* cmd, RefreshBlock block, const App::Document* doc);
 
 /** Std_Refresh's action tested again at once, not on the main window's
  * timer: called on each transition of refreshBlock()/refreshAble() -- a

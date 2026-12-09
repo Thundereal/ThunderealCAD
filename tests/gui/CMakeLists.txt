@@ -1919,6 +1919,13 @@ fc_add_gui_test(GuiMigrationRecomputeByWorkerEnds_tests_run
                 migration-recompute-by-worker-ends.py
                 --timeout 600)
 
+# A revert asks the migration question as an open does, and the Refresh it
+# leaves grey while the document loads says why and is lit again by itself
+# (docs/WorkerProcess.md sec 103.1; reports 287, 289).
+fc_add_gui_test(GuiRevertAsksMigration_tests_run
+                revert-asks-migration.py
+                --timeout 300)
+
 # A Part object keeps the tessellation it was saved with when a view's
 # renderer attaches or goes away: the instancing gate re-ran reload(),
 # which wrote the preferences over every object's Deviation and

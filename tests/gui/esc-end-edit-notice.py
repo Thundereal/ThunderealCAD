@@ -207,9 +207,9 @@ def run():
               len(all_notices()))
         # The control first: the same drag without Escape moves the point,
         # so the drag is real; undone, then the drag with Escape. (Not the
-        # other way round: after an Escape-cancelled point drag the sketch
-        # drags no point until the edit ends, a fault of its own that the
-        # sketch's drag-abort work takes up.)
+        # other way round: without branch sketch-esc-drag-redraws, after an
+        # Escape-cancelled point drag the sketch drags no point until the
+        # edit ends -- the fault that branch fixes.)
         moved = point_drag(sk, with_escape=False)
         check("(the same drag without Escape moves the point: the drag is real)",
               (moved - FreeCAD.Vector(10, 5, 0)).Length > 0.5, moved)

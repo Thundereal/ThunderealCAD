@@ -1366,6 +1366,11 @@ struct WorkerPool::Private
     /// waits for both (docs/WorkerProcess.md sec 57)
     QTimer moveTimer;
     long idleCopies = 0;
+    /// The last takeCopy() calls, part by part (Info::copyPhases)
+    std::vector<std::vector<std::pair<std::string, double>>> copyPhases;
+    bool quietMove = false;  ///< takeCopy() called by moveWhenIdle()
+    std::size_t blobsLinked = 0;
+    std::size_t blobsWritten = 0;
     void armMove();
     void moveWhenIdle();
     /// Workers switched off (Preferences/Workers: Enabled): every worker
@@ -1649,6 +1654,19 @@ bool WorkerPool::Private::takeCopy()
     // A copy standing that the design moved past: the workers on it are
     // moved to the new one (docs/WorkerProcess.md sec 4)
     const bool again = !copy.empty();
+    // Where the time goes, part by part (Info::copyPhases): what is still
+    // on this thread is what the window waits for
+    std::vector<std::pair<std::string, double>> phases;
+    phases.emplace_back("why", quietMove ? 1.0 : 0.0);
+    const double copyBegan = now();
+    double lastMark = copyBegan;
+    auto mark = [&](const char* name) {
+        const double t = now();
+        phases.emplace_back(name, t - lastMark);
+        lastMark = t;
+    };
+    blobsLinked = 0;
+    blobsWritten = 0;
     program = workerProgram();
     if (program.empty()) {
         reason = "no console program found to run the workers";
@@ -1698,6 +1716,7 @@ bool WorkerPool::Private::takeCopy()
         // a save serialises it, with no save -- nothing put back, nothing
         // recomputed, no archive -- written out as an unpacked project with
         // the file's strings, which a version does not carry
+        mark("prepare");
         if (App::WorkerParams::getFromLog()) {
             try {
                 // What a script or an event that is no command wrote is
@@ -1705,27 +1724,41 @@ bool WorkerPool::Private::takeCopy()
                 // worker moves along. An explicit transaction stays open,
                 // and the copy is then saved
                 doc.commitImplicitTransaction();
+                mark("commit");
+                if (doc.getTransactionLog()) {
+                    // What the log's own thread has still to write, waited
+                    // for here rather than inside unchangedVersion()
+                    TransactionLogCore::of(doc.getFileHistory()).flush();
+                }
+                mark("flush before");
                 // Not one a write in no row came after: the log's rows say
                 // nothing of it, and the version would be without it
                 num = App::WorkerParams::getReuseVersion() && !unrecorded
                     ? unchangedVersion(doc)
                     : 0;
+                mark("unchanged");
                 if (num > 0) {
                     FC_LOG(doc.getName() << ": the workers copy version " << num
                                          << ", unchanged since");
                 }
                 else {
                     num = doc._snapshotToLog("workers");
+                    mark("snapshot");
                 }
                 if (num > 0) {
                     auto& core = TransactionLogCore::of(doc.getFileHistory());
                     core.flush();
+                    mark("flush after");
                     for (const auto& v : core.store().versions()) {
                         if (v.num == num) {
                             seq = v.seq;
                         }
                     }
-                    if (App::WorkerParams::getReadStore() && exportBlobs(core, num)) {
+                    mark("versions");
+                    const bool exported =
+                        App::WorkerParams::getReadStore() && exportBlobs(core, num);
+                    mark("export blobs");
+                    if (exported) {
                         // The workers read the version from this process's
                         // store themselves (sec 3): only the blobs it keeps
                         // in files of its own are put out, once each.
@@ -1749,6 +1782,7 @@ bool WorkerPool::Private::takeCopy()
                         THROWM(Base::FileException, "cannot write the string table");
                     }
                     file = folder;
+                    mark("materialise");
                 }
             }
             catch (Base::Exception& e) {
@@ -1780,6 +1814,7 @@ bool WorkerPool::Private::takeCopy()
                 failure = e.what();
                 file.clear();
             }
+            mark("save copy");
         }
     }
     if (file.empty() && readFrom.empty()) {
@@ -1813,10 +1848,12 @@ bool WorkerPool::Private::takeCopy()
     else if (auto core = before.core.lock()) {
         core->holdVersion(before.version, false);
     }
+    mark("swap");
     // Its own copy of the settings: a console program writes them back as
     // it exits, which would race this one's
     GetApplication().GetUserParameter().SaveDocument((root + "/user.cfg").c_str());
     GetApplication().GetSystemParameter().SaveDocument((root + "/system.cfg").c_str());
+    mark("settings");
     // The objects with a Python class here: one a worker has not got would
     // recompute to nothing there
     proxies.clear();
@@ -1842,6 +1879,7 @@ bool WorkerPool::Private::takeCopy()
             }
         }
     }
+    mark("proxies");
     copy = store.empty() ? file : store;
     stale = false;
     if (!changed.connected()) {
@@ -1936,8 +1974,10 @@ bool WorkerPool::Private::takeCopy()
             }
         }
     }
+    mark("tell workers");
     unrecorded = false;
     pruneCopies();
+    mark("prune");
     for (auto& [done, result] : told) {
         try {
             done(result);
@@ -1948,6 +1988,21 @@ bool WorkerPool::Private::takeCopy()
         catch (std::exception& e) {
             FC_ERR("a worker job's client: " << e.what());
         }
+    }
+    mark("clients");
+    phases.emplace_back("blobs linked", static_cast<double>(blobsLinked));
+    phases.emplace_back("blobs written", static_cast<double>(blobsWritten));
+    phases.emplace_back("total", now() - copyBegan);
+    if (FC_LOG_INSTANCE.isEnabled(FC_LOGLEVEL_LOG)) {
+        std::ostringstream s;
+        for (const auto& [name, value] : phases) {
+            s << " " << name << " " << value;
+        }
+        FC_LOG(doc.getName() << ": the workers' copy:" << s.str());
+    }
+    copyPhases.push_back(std::move(phases));
+    if (copyPhases.size() > 8) {
+        copyPhases.erase(copyPhases.begin());
     }
     return true;
 }
@@ -2167,7 +2222,10 @@ void WorkerPool::Private::moveWhenIdle()
     if (!live) {
         return;
     }
-    if (!takeCopy()) {
+    quietMove = true;
+    const bool took = takeCopy();
+    quietMove = false;
+    if (!took) {
         // The next job tries again, and says why it cannot be had
         FC_LOG(doc.getName() << ": no newer copy for the workers while quiet: " << reason);
         return;
@@ -2346,6 +2404,8 @@ bool WorkerPool::Private::exportBlobs(TransactionLogCore& core, int64_t num)
     }
     FC_LOG(doc.getName() << ": version " << num << " for the workers: " << linked
                          << " blobs linked, " << written << " written");
+    blobsLinked = linked;
+    blobsWritten = written;
     return true;
 }
 
@@ -4306,6 +4366,7 @@ WorkerPool::Info WorkerPool::info() const
     info.stale = d->stale;
     info.moves = d->moves;
     info.idleCopies = d->idleCopies;
+    info.copyPhases = d->copyPhases;
     info.reopens = d->reopens;
     info.ended = d->ended;
     info.kept = d->kept;
@@ -5610,6 +5671,15 @@ public:
         dict.setItem("Stale", Py::Boolean(i.stale));
         dict.setItem("Moves", Py::Long(i.moves));
         dict.setItem("IdleCopies", Py::Long(i.idleCopies));
+        Py::List copies;
+        for (const auto& phases : i.copyPhases) {
+            Py::List one;
+            for (const auto& [name, value] : phases) {
+                one.append(Py::TupleN(Py::String(name), Py::Float(value)));
+            }
+            copies.append(one);
+        }
+        dict.setItem("CopyPhases", copies);
         dict.setItem("Reopens", Py::Long(i.reopens));
         dict.setItem("Ended", Py::Long(i.ended));
         dict.setItem("Kept", Py::Long(i.kept));

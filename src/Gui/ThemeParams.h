@@ -28,11 +28,11 @@ import ThemeParams
 ThemeParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 #include <fastsignals/signal.h>
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain the accent colours of the theme
 
@@ -71,7 +71,7 @@ public:
     static fastsignals::signal<void (const char*)> &signalParamChanged();
     static void signalAll();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ThemeAccentColor1
     ///
@@ -84,7 +84,7 @@ public:
     static const char *docThemeAccentColor1();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ThemeAccentColor2
     ///
@@ -98,7 +98,7 @@ public:
     static const char *docThemeAccentColor2();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ThemeAccentColor3
     ///
@@ -111,7 +111,7 @@ public:
     static const char *docThemeAccentColor3();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class ThemeParams
 } // namespace Gui
 //[[[end]]]

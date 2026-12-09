@@ -30,11 +30,11 @@ import MeshParams
 MeshParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Mesh {
 /** Convenient class to obtain Mesh related parameters
 
@@ -70,7 +70,7 @@ class MeshExport MeshParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AsymptoteWidth
     ///
@@ -85,7 +85,7 @@ public:
     static void onAsymptoteWidthChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AsymptoteHeight
     ///
@@ -100,7 +100,7 @@ public:
     static void onAsymptoteHeightChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultShapeType
     ///
@@ -113,7 +113,7 @@ public:
     static const char *docDefaultShapeType();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MeshColor
     ///
@@ -126,7 +126,7 @@ public:
     static const char *docMeshColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LineColor
     ///
@@ -139,7 +139,7 @@ public:
     static const char *docLineColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MeshTransparency
     ///
@@ -151,7 +151,7 @@ public:
     static const char *docMeshTransparency();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LineTransparency
     ///
@@ -163,7 +163,7 @@ public:
     static const char *docLineTransparency();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TwoSideRendering
     ///
@@ -177,7 +177,7 @@ public:
     static const char *docTwoSideRendering();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter VertexPerNormals
     ///
@@ -191,7 +191,7 @@ public:
     static const char *docVertexPerNormals();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CreaseAngle
     ///
@@ -205,7 +205,7 @@ public:
     static const char *docCreaseAngle();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DisplayAliasFormatString
     ///
@@ -218,7 +218,7 @@ public:
     static const char *docDisplayAliasFormatString();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowBoundingBox
     ///
@@ -231,7 +231,7 @@ public:
     static const char *docShowBoundingBox();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaxDeviationExport
     ///
@@ -245,7 +245,7 @@ public:
     static const char *docMaxDeviationExport();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RenderTriangleLimit
     ///
@@ -259,7 +259,7 @@ public:
     static const char *docRenderTriangleLimit();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CheckNonManifoldPoints
     ///
@@ -272,7 +272,7 @@ public:
     static const char *docCheckNonManifoldPoints();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableFoldsCheck
     ///
@@ -285,7 +285,7 @@ public:
     static const char *docEnableFoldsCheck();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StrictlyDegenerated
     ///
@@ -298,7 +298,7 @@ public:
     static const char *docStrictlyDegenerated();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SubElementSelection
     ///
@@ -311,7 +311,7 @@ public:
     static const char *docSubElementSelection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ExportAmfCompressed
     ///
@@ -324,7 +324,7 @@ public:
     static const char *docExportAmfCompressed();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Export3mfModel
     ///
@@ -337,7 +337,7 @@ public:
     static const char *docExport3mfModel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FillHoleLevel
     ///
@@ -351,7 +351,7 @@ public:
     static const char *docFillHoleLevel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MeshingLinearDeflection
     ///
@@ -364,7 +364,7 @@ public:
     static const char *docMeshingLinearDeflection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MeshingAngularDeflection
     ///
@@ -378,7 +378,7 @@ public:
     static const char *docMeshingAngularDeflection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MeshingRelativeLinearDeflection
     ///
@@ -392,7 +392,7 @@ public:
     static const char *docMeshingRelativeLinearDeflection();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class MeshParams
 } // namespace Mesh
 //[[[end]]]

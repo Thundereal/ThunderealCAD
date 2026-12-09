@@ -28,7 +28,7 @@ import TreeParams
 TreeParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -39,7 +39,7 @@ TreeParams.define()
 #include "TreeParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class TreeParamsP: public ParameterGrp::ObserverType {
 public:
@@ -82,7 +82,7 @@ public:
     std::atomic<long> ColumnSize2;
     std::atomic<bool> TreeToolTipIcon;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     TreeParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/TreeView");
         handle->Attach(this);
@@ -161,10 +161,10 @@ public:
         funcs["TreeToolTipIcon"] = &TreeParamsP::updateTreeToolTipIcon;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~TreeParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -175,207 +175,207 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSyncSelection(TreeParamsP *self) {
         auto v = self->handle->GetBool("SyncSelection", true);
         if (self->SyncSelection.exchange(v) != v) {
             TreeParams::onSyncSelectionChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckBoxesSelection(TreeParamsP *self) {
         auto v = self->handle->GetBool("CheckBoxesSelection", false);
         if (self->CheckBoxesSelection.exchange(v) != v) {
             TreeParams::onCheckBoxesSelectionChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSyncView(TreeParamsP *self) {
         self->SyncView = self->handle->GetBool("SyncView", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreSelection(TreeParamsP *self) {
         self->PreSelection = self->handle->GetBool("PreSelection", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSyncPlacement(TreeParamsP *self) {
         self->SyncPlacement = self->handle->GetBool("SyncPlacement", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRecordSelection(TreeParamsP *self) {
         self->RecordSelection = self->handle->GetBool("RecordSelection", true);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDocumentMode(TreeParamsP *self) {
         auto v = self->handle->GetInt("DocumentMode", 2);
         if (self->DocumentMode.exchange(v) != v) {
             TreeParams::onDocumentModeChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStatusTimeout(TreeParamsP *self) {
         self->StatusTimeout = self->handle->GetInt("StatusTimeout", 100);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionTimeout(TreeParamsP *self) {
         self->SelectionTimeout = self->handle->GetInt("SelectionTimeout", 100);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreSelectionTimeout(TreeParamsP *self) {
         self->PreSelectionTimeout = self->handle->GetInt("PreSelectionTimeout", 500);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreSelectionDelay(TreeParamsP *self) {
         self->PreSelectionDelay = self->handle->GetInt("PreSelectionDelay", 700);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreSelectionMinDelay(TreeParamsP *self) {
         self->PreSelectionMinDelay = self->handle->GetInt("PreSelectionMinDelay", 200);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRecomputeOnDrop(TreeParamsP *self) {
         self->RecomputeOnDrop = self->handle->GetBool("RecomputeOnDrop", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateKeepRootOrder(TreeParamsP *self) {
         self->KeepRootOrder = self->handle->GetBool("KeepRootOrder", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTreeActiveAutoExpand(TreeParamsP *self) {
         self->TreeActiveAutoExpand = self->handle->GetBool("TreeActiveAutoExpand", true);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTreeActiveColor(TreeParamsP *self) {
         auto v = self->handle->GetUnsigned("TreeActiveColor", 3873898495);
         if (self->TreeActiveColor.exchange(v) != v) {
             TreeParams::onTreeActiveColorChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTreeEditColor(TreeParamsP *self) {
         auto v = self->handle->GetUnsigned("TreeEditColor", 2459042047);
         if (self->TreeEditColor.exchange(v) != v) {
             TreeParams::onTreeEditColorChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectingGroupColor(TreeParamsP *self) {
         auto v = self->handle->GetUnsigned("SelectingGroupColor", 1082163711);
         if (self->SelectingGroupColor.exchange(v) != v) {
             TreeParams::onSelectingGroupColorChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTreeActiveBold(TreeParamsP *self) {
         auto v = self->handle->GetBool("TreeActiveBold", true);
         if (self->TreeActiveBold.exchange(v) != v) {
             TreeParams::onTreeActiveBoldChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTreeActiveItalic(TreeParamsP *self) {
         auto v = self->handle->GetBool("TreeActiveItalic", false);
         if (self->TreeActiveItalic.exchange(v) != v) {
             TreeParams::onTreeActiveItalicChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTreeActiveUnderlined(TreeParamsP *self) {
         auto v = self->handle->GetBool("TreeActiveUnderlined", false);
         if (self->TreeActiveUnderlined.exchange(v) != v) {
             TreeParams::onTreeActiveUnderlinedChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTreeActiveOverlined(TreeParamsP *self) {
         auto v = self->handle->GetBool("TreeActiveOverlined", false);
         if (self->TreeActiveOverlined.exchange(v) != v) {
             TreeParams::onTreeActiveOverlinedChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIndentation(TreeParamsP *self) {
         auto v = self->handle->GetInt("Indentation", 0);
         if (self->Indentation.exchange(v) != v) {
             TreeParams::onIndentationChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLabelExpression(TreeParamsP *self) {
         self->LabelExpression = self->handle->GetBool("LabelExpression", false);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIconSize(TreeParamsP *self) {
         auto v = self->handle->GetInt("IconSize", 0);
         if (self->IconSize.exchange(v) != v) {
             TreeParams::onIconSizeChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFontSize(TreeParamsP *self) {
         auto v = self->handle->GetInt("FontSize", 0);
         if (self->FontSize.exchange(v) != v) {
             TreeParams::onFontSizeChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateItemSpacing(TreeParamsP *self) {
         auto v = self->handle->GetInt("ItemSpacing", 0);
         if (self->ItemSpacing.exchange(v) != v) {
             TreeParams::onItemSpacingChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateItemBackground(TreeParamsP *self) {
         auto v = self->handle->GetUnsigned("ItemBackground", 0x00000000);
         if (self->ItemBackground.exchange(v) != v) {
             TreeParams::onItemBackgroundChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateItemBackgroundPadding(TreeParamsP *self) {
         auto v = self->handle->GetInt("ItemBackgroundPadding", 0);
         if (self->ItemBackgroundPadding.exchange(v) != v) {
             TreeParams::onItemBackgroundPaddingChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHideColumn(TreeParamsP *self) {
         auto v = self->handle->GetBool("HideColumn", true);
         if (self->HideColumn.exchange(v) != v) {
             TreeParams::onHideColumnChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHideScrollBarInOverlay(TreeParamsP *self) {
         self->HideScrollBarInOverlay = self->handle->GetBool("HideScrollBarInOverlay", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHideHeaderView(TreeParamsP *self) {
         self->HideHeaderView = self->handle->GetBool("HideHeaderView", true);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateResizableColumn(TreeParamsP *self) {
         auto v = self->handle->GetBool("ResizableColumn", false);
         if (self->ResizableColumn.exchange(v) != v) {
             TreeParams::onResizableColumnChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateColumnSize1(TreeParamsP *self) {
         self->ColumnSize1 = self->handle->GetInt("ColumnSize1", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateColumnSize2(TreeParamsP *self) {
         self->ColumnSize2 = self->handle->GetInt("ColumnSize2", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTreeToolTipIcon(TreeParamsP *self) {
         self->TreeToolTipIcon = self->handle->GetBool("TreeToolTipIcon", false);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 TreeParamsP *instance() {
     static TreeParamsP *inst = new TreeParamsP;
     return inst;
@@ -383,7 +383,7 @@ TreeParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _TreeParamsRegistrar({
     App::ParamInfo("Gui", "TreeParams", "User parameter:BaseApp/Preferences/TreeView", "SyncSelection", "SyncSelection", App::ParamInfo::Bool, true)
         .setTitle("Auto expand tree item when the corresponding object is selected in 3D view")
@@ -560,12 +560,12 @@ static const App::ParamRegistry::Registrar _TreeParamsRegistrar({
         .setDoc("Show the icon of the object in the tool tip of its tree view item."),
 }, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle TreeParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docSyncSelection() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Expand the tree view to show the item of an object when it is\n"
@@ -573,116 +573,116 @@ const char *TreeParams::docSyncSelection() {
 "selected without expanding its parents.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getSyncSelection() {
     return instance()->SyncSelection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultSyncSelection() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setSyncSelection(const bool &v) {
     instance()->handle->SetBool("SyncSelection",v);
     instance()->SyncSelection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeSyncSelection() {
     instance()->handle->RemoveBool("SyncSelection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docCheckBoxesSelection() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Show a checkbox on every object in the tree view. Ticking the box\n"
 "selects the object and clearing it deselects the object.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getCheckBoxesSelection() {
     return instance()->CheckBoxesSelection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultCheckBoxesSelection() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setCheckBoxesSelection(const bool &v) {
     instance()->handle->SetBool("CheckBoxesSelection",v);
     instance()->CheckBoxesSelection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeCheckBoxesSelection() {
     instance()->handle->RemoveBool("CheckBoxesSelection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docSyncView() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Switch to the 3D view that shows an object when its item is selected\n"
 "in the tree view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getSyncView() {
     return instance()->SyncView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultSyncView() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setSyncView(const bool &v) {
     instance()->handle->SetBool("SyncView",v);
     instance()->SyncView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeSyncView() {
     instance()->handle->RemoveBool("SyncView");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docPreSelection() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Preselect an object in the 3D view while the mouse rests on its item\n"
 "in the tree view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getPreSelection() {
     return instance()->PreSelection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultPreSelection() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setPreSelection(const bool &v) {
     instance()->handle->SetBool("PreSelection",v);
     instance()->PreSelection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removePreSelection() {
     instance()->handle->RemoveBool("PreSelection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docSyncPlacement() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Adjust the placement of an object dragged and dropped in the tree\n"
@@ -690,58 +690,58 @@ const char *TreeParams::docSyncPlacement() {
 "in space.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getSyncPlacement() {
     return instance()->SyncPlacement.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultSyncPlacement() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setSyncPlacement(const bool &v) {
     instance()->handle->SetBool("SyncPlacement",v);
     instance()->SyncPlacement = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeSyncPlacement() {
     instance()->handle->RemoveBool("SyncPlacement");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docRecordSelection() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Record every selection, so that the selection back and forward\n"
 "buttons can step through earlier selections.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getRecordSelection() {
     return instance()->RecordSelection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultRecordSelection() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setRecordSelection(const bool &v) {
     instance()->handle->SetBool("RecordSelection",v);
     instance()->RecordSelection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeRecordSelection() {
     instance()->handle->RemoveBool("RecordSelection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docDocumentMode() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "How open documents are listed in the tree view. 0 shows only the\n"
@@ -749,87 +749,87 @@ const char *TreeParams::docDocumentMode() {
 "active one while collapsing the others.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getDocumentMode() {
     return instance()->DocumentMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultDocumentMode() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setDocumentMode(const long &v) {
     instance()->handle->SetInt("DocumentMode",v);
     instance()->DocumentMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeDocumentMode() {
     instance()->handle->RemoveInt("DocumentMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docStatusTimeout() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Milliseconds the tree view waits before it refreshes its items after\n"
 "objects change. Changes within that time are handled in one pass.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getStatusTimeout() {
     return instance()->StatusTimeout.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultStatusTimeout() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setStatusTimeout(const long &v) {
     instance()->handle->SetInt("StatusTimeout",v);
     instance()->StatusTimeout = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeStatusTimeout() {
     instance()->handle->RemoveInt("StatusTimeout");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docSelectionTimeout() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Milliseconds the tree view waits before it follows a change of the\n"
 "selection. Changes within that time are handled in one pass.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getSelectionTimeout() {
     return instance()->SelectionTimeout.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultSelectionTimeout() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setSelectionTimeout(const long &v) {
     instance()->handle->SetInt("SelectionTimeout",v);
     instance()->SelectionTimeout = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeSelectionTimeout() {
     instance()->handle->RemoveInt("SelectionTimeout");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docPreSelectionTimeout() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Milliseconds the mouse must rest on a tree view item before its\n"
@@ -837,29 +837,29 @@ const char *TreeParams::docPreSelectionTimeout() {
 "preselected from the tree within PreSelectionDelay.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getPreSelectionTimeout() {
     return instance()->PreSelectionTimeout.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultPreSelectionTimeout() {
     const static long def = 500;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setPreSelectionTimeout(const long &v) {
     instance()->handle->SetInt("PreSelectionTimeout",v);
     instance()->PreSelectionTimeout = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removePreSelectionTimeout() {
     instance()->handle->RemoveInt("PreSelectionTimeout");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docPreSelectionDelay() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Milliseconds after a preselection from the tree view during which\n"
@@ -867,29 +867,29 @@ const char *TreeParams::docPreSelectionDelay() {
 "has to rest for PreSelectionTimeout again.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getPreSelectionDelay() {
     return instance()->PreSelectionDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultPreSelectionDelay() {
     const static long def = 700;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setPreSelectionDelay(const long &v) {
     instance()->handle->SetInt("PreSelectionDelay",v);
     instance()->PreSelectionDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removePreSelectionDelay() {
     instance()->handle->RemoveInt("PreSelectionDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docPreSelectionMinDelay() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Shortest time in milliseconds between two preselections from the\n"
@@ -897,58 +897,58 @@ const char *TreeParams::docPreSelectionMinDelay() {
 "next one is preselected. 0 sets no limit.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getPreSelectionMinDelay() {
     return instance()->PreSelectionMinDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultPreSelectionMinDelay() {
     const static long def = 200;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setPreSelectionMinDelay(const long &v) {
     instance()->handle->SetInt("PreSelectionMinDelay",v);
     instance()->PreSelectionMinDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removePreSelectionMinDelay() {
     instance()->handle->RemoveInt("PreSelectionMinDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docRecomputeOnDrop() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Recompute the document after objects are dragged and dropped in the\n"
 "tree view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getRecomputeOnDrop() {
     return instance()->RecomputeOnDrop.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultRecomputeOnDrop() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setRecomputeOnDrop(const bool &v) {
     instance()->handle->SetBool("RecomputeOnDrop",v);
     instance()->RecomputeOnDrop = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeRecomputeOnDrop() {
     instance()->handle->RemoveBool("RecomputeOnDrop");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docKeepRootOrder() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Keep the top level objects of the tree view in the order they were\n"
@@ -956,29 +956,29 @@ const char *TreeParams::docKeepRootOrder() {
 "place instead of to the end.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getKeepRootOrder() {
     return instance()->KeepRootOrder.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultKeepRootOrder() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setKeepRootOrder(const bool &v) {
     instance()->handle->SetBool("KeepRootOrder",v);
     instance()->KeepRootOrder = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeKeepRootOrder() {
     instance()->handle->RemoveBool("KeepRootOrder");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docTreeActiveAutoExpand() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Expand the tree view item of an object when it becomes the active\n"
@@ -986,86 +986,86 @@ const char *TreeParams::docTreeActiveAutoExpand() {
 "collapsed again when they stop being active.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getTreeActiveAutoExpand() {
     return instance()->TreeActiveAutoExpand.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultTreeActiveAutoExpand() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setTreeActiveAutoExpand(const bool &v) {
     instance()->handle->SetBool("TreeActiveAutoExpand",v);
     instance()->TreeActiveAutoExpand = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeTreeActiveAutoExpand() {
     instance()->handle->RemoveBool("TreeActiveAutoExpand");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docTreeActiveColor() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Background colour of the tree view item of an active object, such\n"
 "as the active body or part.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long TreeParams::getTreeActiveColor() {
     return instance()->TreeActiveColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & TreeParams::defaultTreeActiveColor() {
     const static unsigned long def = 3873898495;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setTreeActiveColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("TreeActiveColor",v);
     instance()->TreeActiveColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeTreeActiveColor() {
     instance()->handle->RemoveUnsigned("TreeActiveColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docTreeEditColor() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Background colour of the tree view item of the object being edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long TreeParams::getTreeEditColor() {
     return instance()->TreeEditColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & TreeParams::defaultTreeEditColor() {
     const static unsigned long def = 2459042047;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setTreeEditColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("TreeEditColor",v);
     instance()->TreeEditColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeTreeEditColor() {
     instance()->handle->RemoveUnsigned("TreeEditColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docSelectingGroupColor() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Background colour of the tree view item marked with 'Toggle\n"
@@ -1073,145 +1073,145 @@ const char *TreeParams::docSelectingGroupColor() {
 "its child object as a whole.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long TreeParams::getSelectingGroupColor() {
     return instance()->SelectingGroupColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & TreeParams::defaultSelectingGroupColor() {
     const static unsigned long def = 1082163711;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setSelectingGroupColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("SelectingGroupColor",v);
     instance()->SelectingGroupColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeSelectingGroupColor() {
     instance()->handle->RemoveUnsigned("SelectingGroupColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docTreeActiveBold() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Show the label of an active object, such as the active body or part,\n"
 "in bold in the tree view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getTreeActiveBold() {
     return instance()->TreeActiveBold.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultTreeActiveBold() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setTreeActiveBold(const bool &v) {
     instance()->handle->SetBool("TreeActiveBold",v);
     instance()->TreeActiveBold = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeTreeActiveBold() {
     instance()->handle->RemoveBool("TreeActiveBold");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docTreeActiveItalic() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Show the label of an active object, such as the active body or part,\n"
 "in italics in the tree view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getTreeActiveItalic() {
     return instance()->TreeActiveItalic.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultTreeActiveItalic() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setTreeActiveItalic(const bool &v) {
     instance()->handle->SetBool("TreeActiveItalic",v);
     instance()->TreeActiveItalic = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeTreeActiveItalic() {
     instance()->handle->RemoveBool("TreeActiveItalic");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docTreeActiveUnderlined() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Underline the label of an active object, such as the active body or\n"
 "part, in the tree view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getTreeActiveUnderlined() {
     return instance()->TreeActiveUnderlined.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultTreeActiveUnderlined() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setTreeActiveUnderlined(const bool &v) {
     instance()->handle->SetBool("TreeActiveUnderlined",v);
     instance()->TreeActiveUnderlined = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeTreeActiveUnderlined() {
     instance()->handle->RemoveBool("TreeActiveUnderlined");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docTreeActiveOverlined() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Draw a line over the label of an active object, such as the active\n"
 "body or part, in the tree view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getTreeActiveOverlined() {
     return instance()->TreeActiveOverlined.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultTreeActiveOverlined() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setTreeActiveOverlined(const bool &v) {
     instance()->handle->SetBool("TreeActiveOverlined",v);
     instance()->TreeActiveOverlined = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeTreeActiveOverlined() {
     instance()->handle->RemoveBool("TreeActiveOverlined");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docIndentation() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Width in pixels by which each level of the tree view is indented. 0\n"
@@ -1219,144 +1219,144 @@ const char *TreeParams::docIndentation() {
 "afterwards.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getIndentation() {
     return instance()->Indentation.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultIndentation() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setIndentation(const long &v) {
     instance()->handle->SetInt("Indentation",v);
     instance()->Indentation = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeIndentation() {
     instance()->handle->RemoveInt("Indentation");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docLabelExpression() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Edit an object's label in the tree view with an editor that accepts\n"
 "an expression, so that the label can be bound to one.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getLabelExpression() {
     return instance()->LabelExpression.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultLabelExpression() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setLabelExpression(const bool &v) {
     instance()->handle->SetBool("LabelExpression",v);
     instance()->LabelExpression = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeLabelExpression() {
     instance()->handle->RemoveBool("LabelExpression");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docIconSize() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Size in pixels of the icons in the tree view, which also sets the\n"
 "row height. 0 uses the system default size.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getIconSize() {
     return instance()->IconSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultIconSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setIconSize(const long &v) {
     instance()->handle->SetInt("IconSize",v);
     instance()->IconSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeIconSize() {
     instance()->handle->RemoveInt("IconSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docFontSize() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Point size of the label font in the tree view. 0 uses the\n"
 "application font size.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getFontSize() {
     return instance()->FontSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultFontSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setFontSize(const long &v) {
     instance()->handle->SetInt("FontSize",v);
     instance()->FontSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeFontSize() {
     instance()->handle->RemoveInt("FontSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docItemSpacing() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Extra height in pixels added to every row of the tree view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getItemSpacing() {
     return instance()->ItemSpacing.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultItemSpacing() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setItemSpacing(const long &v) {
     instance()->handle->SetInt("ItemSpacing",v);
     instance()->ItemSpacing = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeItemSpacing() {
     instance()->handle->RemoveInt("ItemSpacing");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docItemBackground() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Background of the items of an overlaid tree view, and of the text of\n"
@@ -1365,170 +1365,170 @@ const char *TreeParams::docItemBackground() {
 "colour set the text views keep their own background.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long TreeParams::getItemBackground() {
     return instance()->ItemBackground.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & TreeParams::defaultItemBackground() {
     const static unsigned long def = 0x00000000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setItemBackground(const unsigned long &v) {
     instance()->handle->SetUnsigned("ItemBackground",v);
     instance()->ItemBackground = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeItemBackground() {
     instance()->handle->RemoveUnsigned("ItemBackground");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docItemBackgroundPadding() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Tree view item background padding.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getItemBackgroundPadding() {
     return instance()->ItemBackgroundPadding.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultItemBackgroundPadding() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setItemBackgroundPadding(const long &v) {
     instance()->handle->SetInt("ItemBackgroundPadding",v);
     instance()->ItemBackgroundPadding = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeItemBackgroundPadding() {
     instance()->handle->RemoveInt("ItemBackgroundPadding");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docHideColumn() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Hide extra tree view column for item description.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getHideColumn() {
     return instance()->HideColumn.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultHideColumn() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setHideColumn(const bool &v) {
     instance()->handle->SetBool("HideColumn",v);
     instance()->HideColumn = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeHideColumn() {
     instance()->handle->RemoveBool("HideColumn");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docHideScrollBarInOverlay() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Hide tree view scroll bar in dock overlay. Off, the tree shows thin\n"
 "scroll bars laid over it there, as the other lists do.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getHideScrollBarInOverlay() {
     return instance()->HideScrollBarInOverlay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultHideScrollBarInOverlay() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setHideScrollBarInOverlay(const bool &v) {
     instance()->handle->SetBool("HideScrollBarInOverlay",v);
     instance()->HideScrollBarInOverlay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeHideScrollBarInOverlay() {
     instance()->handle->RemoveBool("HideScrollBarInOverlay");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docHideHeaderView() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Hide tree view header view in dock overlay.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getHideHeaderView() {
     return instance()->HideHeaderView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultHideHeaderView() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setHideHeaderView(const bool &v) {
     instance()->handle->SetBool("HideHeaderView",v);
     instance()->HideHeaderView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeHideHeaderView() {
     instance()->handle->RemoveBool("HideHeaderView");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docResizableColumn() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Allow tree view columns to be manually resized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getResizableColumn() {
     return instance()->ResizableColumn.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultResizableColumn() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setResizableColumn(const bool &v) {
     instance()->handle->SetBool("ResizableColumn",v);
     instance()->ResizableColumn = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeResizableColumn() {
     instance()->handle->RemoveBool("ResizableColumn");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docColumnSize1() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Width in pixels of the first tree view column, remembered when the\n"
@@ -1536,29 +1536,29 @@ const char *TreeParams::docColumnSize1() {
 "leaves the width alone.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getColumnSize1() {
     return instance()->ColumnSize1.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultColumnSize1() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setColumnSize1(const long &v) {
     instance()->handle->SetInt("ColumnSize1",v);
     instance()->ColumnSize1 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeColumnSize1() {
     instance()->handle->RemoveInt("ColumnSize1");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docColumnSize2() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Width in pixels of the second tree view column, remembered when the\n"
@@ -1566,52 +1566,52 @@ const char *TreeParams::docColumnSize2() {
 "leaves the width alone.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long TreeParams::getColumnSize2() {
     return instance()->ColumnSize2.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & TreeParams::defaultColumnSize2() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setColumnSize2(const long &v) {
     instance()->handle->SetInt("ColumnSize2",v);
     instance()->ColumnSize2 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeColumnSize2() {
     instance()->handle->RemoveInt("ColumnSize2");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *TreeParams::docTreeToolTipIcon() {
     return QT_TRANSLATE_NOOP("TreeParams",
 "Show the icon of the object in the tool tip of its tree view item.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool TreeParams::getTreeToolTipIcon() {
     return instance()->TreeToolTipIcon.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & TreeParams::defaultTreeToolTipIcon() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::setTreeToolTipIcon(const bool &v) {
     instance()->handle->SetBool("TreeToolTipIcon",v);
     instance()->TreeToolTipIcon = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void TreeParams::removeTreeToolTipIcon() {
     instance()->handle->RemoveBool("TreeToolTipIcon");
 }

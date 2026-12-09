@@ -28,11 +28,11 @@ import OpenViewParams
 OpenViewParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain view placement parameters
 
@@ -68,7 +68,7 @@ class GuiExport OpenViewParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DocumentTarget
     ///
@@ -80,7 +80,7 @@ public:
     static const char *docDocumentTarget();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DocViewTarget
     ///
@@ -93,7 +93,7 @@ public:
     static const char *docDocViewTarget();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UtilityTarget
     ///
@@ -106,7 +106,7 @@ public:
     static const char *docUtilityTarget();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SplitDirection
     ///
@@ -118,7 +118,7 @@ public:
     static const char *docSplitDirection();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MinimumCellSize
     ///
@@ -134,7 +134,7 @@ public:
     static const char *docMinimumCellSize();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class OpenViewParams
 } // namespace Gui
 //[[[end]]]

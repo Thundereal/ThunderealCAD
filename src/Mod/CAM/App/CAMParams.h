@@ -30,11 +30,11 @@ import CAMParams
 CAMParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Path {
 /** Convenient class to obtain the settings of the CAM workbench that C++ reads
 
@@ -70,7 +70,7 @@ class PathExport CAMParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultNormalPathColor
     ///
@@ -83,7 +83,7 @@ public:
     static const char *docDefaultNormalPathColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultRapidPathColor
     ///
@@ -97,7 +97,7 @@ public:
     static const char *docDefaultRapidPathColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultProbePathColor
     ///
@@ -110,7 +110,7 @@ public:
     static const char *docDefaultProbePathColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultPathMarkerColor
     ///
@@ -123,7 +123,7 @@ public:
     static const char *docDefaultPathMarkerColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultPathLineWidth
     ///
@@ -136,7 +136,7 @@ public:
     static const char *docDefaultPathLineWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultArrowScale
     ///
@@ -149,7 +149,7 @@ public:
     static const char *docDefaultArrowScale();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultSelectionStyle
     ///
@@ -163,7 +163,7 @@ public:
     static const char *docDefaultSelectionStyle();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultBBoxNormalColor
     ///
@@ -177,7 +177,7 @@ public:
     static const char *docDefaultBBoxNormalColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultBBoxSelectionColor
     ///
@@ -191,7 +191,7 @@ public:
     static const char *docDefaultBBoxSelectionColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HideFirstRapid
     ///
@@ -205,7 +205,7 @@ public:
     static const char *docHideFirstRapid();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WarningSuppressAllSpeeds
     ///
@@ -219,7 +219,7 @@ public:
     static const char *docWarningSuppressAllSpeeds();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SimulatorShowInDocumentView
     ///
@@ -233,7 +233,7 @@ public:
     static const char *docSimulatorShowInDocumentView();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ForceLegacyGLRender
     ///
@@ -247,7 +247,7 @@ public:
     static const char *docForceLegacyGLRender();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class CAMParams
 } // namespace Path
 //[[[end]]]

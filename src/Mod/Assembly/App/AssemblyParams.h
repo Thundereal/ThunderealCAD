@@ -30,11 +30,11 @@ import AssemblyParams
 AssemblyParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Assembly {
 /** Convenient class to obtain the settings of the Assembly workbench
 
@@ -70,7 +70,7 @@ class AssemblyExport AssemblyParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SolveOnRecompute
     ///
@@ -83,7 +83,7 @@ public:
     static const char *docSolveOnRecompute();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SolveOnMove
     ///
@@ -97,7 +97,7 @@ public:
     static const char *docSolveOnMove();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DragCollision
     ///
@@ -112,7 +112,7 @@ public:
     static const char *docDragCollision();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DragCollisionTolerance
     ///
@@ -126,7 +126,7 @@ public:
     static const char *docDragCollisionTolerance();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SwitchToWB
     ///
@@ -139,7 +139,7 @@ public:
     static const char *docSwitchToWB();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter JointHighlightColor
     ///
@@ -154,7 +154,7 @@ public:
     static const char *docJointHighlightColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SolverBackend
     ///
@@ -168,7 +168,7 @@ public:
     static const char *docSolverBackend();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LogSolverDebug
     ///
@@ -182,7 +182,7 @@ public:
     static const char *docLogSolverDebug();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BomMirroredSuffix
     ///
@@ -196,7 +196,7 @@ public:
     static const char *docBomMirroredSuffix();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class AssemblyParams
 } // namespace Assembly
 //[[[end]]]

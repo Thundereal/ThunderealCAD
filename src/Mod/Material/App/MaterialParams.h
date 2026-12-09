@@ -30,11 +30,11 @@ import MaterialParams
 MaterialParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Materials {
 /** Convenient class to obtain the settings of the Material module
 
@@ -70,7 +70,7 @@ class MaterialsExport MaterialParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultMaterial
     ///
@@ -84,7 +84,7 @@ public:
     static const char *docDefaultMaterial();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EditorShowFavorites
     ///
@@ -97,7 +97,7 @@ public:
     static const char *docEditorShowFavorites();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EditorShowRecent
     ///
@@ -110,7 +110,7 @@ public:
     static const char *docEditorShowRecent();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EditorShowEmptyFolders
     ///
@@ -123,7 +123,7 @@ public:
     static const char *docEditorShowEmptyFolders();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EditorShowEmptyLibraries
     ///
@@ -136,7 +136,7 @@ public:
     static const char *docEditorShowEmptyLibraries();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EditorShowLegacy
     ///
@@ -150,7 +150,7 @@ public:
     static const char *docEditorShowLegacy();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectorShowFavorites
     ///
@@ -163,7 +163,7 @@ public:
     static const char *docSelectorShowFavorites();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectorShowRecent
     ///
@@ -177,7 +177,7 @@ public:
     static const char *docSelectorShowRecent();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectorShowEmptyFolders
     ///
@@ -191,7 +191,7 @@ public:
     static const char *docSelectorShowEmptyFolders();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectorShowEmptyLibraries
     ///
@@ -205,7 +205,7 @@ public:
     static const char *docSelectorShowEmptyLibraries();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectorShowLegacy
     ///
@@ -219,7 +219,7 @@ public:
     static const char *docSelectorShowLegacy();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SelectorIconSize
     ///
@@ -233,7 +233,7 @@ public:
     static const char *docSelectorIconSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecentMax
     ///
@@ -247,7 +247,7 @@ public:
     static const char *docRecentMax();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ModelsRecentMax
     ///
@@ -261,7 +261,7 @@ public:
     static const char *docModelsRecentMax();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseBuiltInMaterials
     ///
@@ -274,7 +274,7 @@ public:
     static const char *docUseBuiltInMaterials();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseMaterialsFromWorkbenches
     ///
@@ -287,7 +287,7 @@ public:
     static const char *docUseMaterialsFromWorkbenches();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseMaterialsFromConfigDir
     ///
@@ -301,7 +301,7 @@ public:
     static const char *docUseMaterialsFromConfigDir();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseMaterialsFromCustomDir
     ///
@@ -315,7 +315,7 @@ public:
     static const char *docUseMaterialsFromCustomDir();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CustomMaterialsDir
     ///
@@ -328,7 +328,7 @@ public:
     static const char *docCustomMaterialsDir();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseExternal
     ///
@@ -341,7 +341,7 @@ public:
     static const char *docUseExternal();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ExternalInterface
     ///
@@ -355,7 +355,7 @@ public:
     static const char *docExternalInterface();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ModelCacheSize
     ///
@@ -368,7 +368,7 @@ public:
     static const char *docModelCacheSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaterialCacheSize
     ///
@@ -381,7 +381,7 @@ public:
     static const char *docMaterialCacheSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EditorWidth
     ///
@@ -394,7 +394,7 @@ public:
     static const char *docEditorWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EditorHeight
     ///
@@ -407,7 +407,7 @@ public:
     static const char *docEditorHeight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FavoritesCount
     ///
@@ -420,7 +420,7 @@ public:
     static const char *docFavoritesCount();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecentCount
     ///
@@ -433,7 +433,7 @@ public:
     static const char *docRecentCount();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ModelsFavoritesCount
     ///
@@ -446,7 +446,7 @@ public:
     static const char *docModelsFavoritesCount();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ModelsRecentCount
     ///
@@ -459,7 +459,7 @@ public:
     static const char *docModelsRecentCount();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class MaterialParams
 } // namespace Materials
 //[[[end]]]

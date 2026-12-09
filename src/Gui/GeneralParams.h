@@ -28,11 +28,11 @@ import GeneralParams
 GeneralParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 #include <fastsignals/signal.h>
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain the general application settings
 
@@ -71,7 +71,7 @@ public:
     static fastsignals::signal<void (const char*)> &signalParamChanged();
     static void signalAll();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Language
     ///
@@ -85,7 +85,7 @@ public:
     static const char *docLanguage();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UseLocaleFormatting
     ///
@@ -99,7 +99,7 @@ public:
     static const char *docUseLocaleFormatting();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SubstituteDecimalSeparator
     ///
@@ -112,7 +112,7 @@ public:
     static const char *docSubstituteDecimalSeparator();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableCursorBlinking
     ///
@@ -125,7 +125,7 @@ public:
     static const char *docEnableCursorBlinking();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowSplasher
     ///
@@ -138,7 +138,7 @@ public:
     static const char *docShowSplasher();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowSplasherMessages
     ///
@@ -151,7 +151,7 @@ public:
     static const char *docShowSplasherMessages();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowVersionInTitle
     ///
@@ -164,7 +164,7 @@ public:
     static const char *docShowVersionInTitle();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoApplyPreference
     ///
@@ -178,7 +178,7 @@ public:
     static const char *docAutoApplyPreference();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SaveUserParameter
     ///
@@ -192,7 +192,7 @@ public:
     static const char *docSaveUserParameter();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ToolbarIconSize
     ///
@@ -206,7 +206,7 @@ public:
     static const char *docToolbarIconSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WorkbenchTabIconSize
     ///
@@ -219,7 +219,7 @@ public:
     static const char *docWorkbenchTabIconSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter WorkbenchComboIconSize
     ///
@@ -232,7 +232,7 @@ public:
     static const char *docWorkbenchComboIconSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter StatusBarIconSize
     ///
@@ -245,7 +245,7 @@ public:
     static const char *docStatusBarIconSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MenuBarIconSize
     ///
@@ -259,7 +259,7 @@ public:
     static const char *docMenuBarIconSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LockTitleToolBars
     ///
@@ -272,7 +272,7 @@ public:
     static const char *docLockTitleToolBars();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ComboBoxWheelEventFilter
     ///
@@ -286,7 +286,7 @@ public:
     static const char *docComboBoxWheelEventFilter();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoloadModule
     ///
@@ -301,7 +301,7 @@ public:
     static const char *docAutoloadModule();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BackgroundAutoloadModules
     ///
@@ -314,7 +314,7 @@ public:
     static const char *docBackgroundAutoloadModules();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ExportDefaultFilenameSingle
     ///
@@ -329,7 +329,7 @@ public:
     static const char *docExportDefaultFilenameSingle();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ExportDefaultFilenameMultiple
     ///
@@ -343,7 +343,7 @@ public:
     static const char *docExportDefaultFilenameMultiple();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecentIncludesImported
     ///
@@ -355,7 +355,7 @@ public:
     static const char *docRecentIncludesImported();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecentIncludesExported
     ///
@@ -368,7 +368,7 @@ public:
     static const char *docRecentIncludesExported();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DownloadPath
     ///
@@ -381,7 +381,7 @@ public:
     static const char *docDownloadPath();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoloadTab
     ///
@@ -394,7 +394,7 @@ public:
     static const char *docAutoloadTab();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ProgressDetailLevels
     ///
@@ -407,7 +407,7 @@ public:
     static const char *docProgressDetailLevels();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreferXcbOnWsl
     ///
@@ -421,7 +421,7 @@ public:
     static const char *docPreferXcbOnWsl();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AdditionalLanguageDomainEntries
     ///
@@ -435,7 +435,7 @@ public:
     static const char *docAdditionalLanguageDomainEntries();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AdditionalTranslationsDirectory
     ///
@@ -448,7 +448,7 @@ public:
     static const char *docAdditionalTranslationsDirectory();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TempPath
     ///
@@ -461,7 +461,7 @@ public:
     static const char *docTempPath();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LastModule
     ///
@@ -476,7 +476,7 @@ public:
     static const char *docLastModule();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileOpenSavePath
     ///
@@ -490,7 +490,7 @@ public:
     static const char *docFileOpenSavePath();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileImportFilter
     ///
@@ -503,7 +503,7 @@ public:
     static const char *docFileImportFilter();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FileExportFilter
     ///
@@ -516,7 +516,7 @@ public:
     static const char *docFileExportFilter();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OffscreenImageFormat
     ///
@@ -529,7 +529,7 @@ public:
     static const char *docOffscreenImageFormat();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter OffscreenImageBackground
     ///
@@ -542,7 +542,7 @@ public:
     static const char *docOffscreenImageBackground();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ConfirmAll
     ///
@@ -556,7 +556,7 @@ public:
     static const char *docConfirmAll();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ObjectSelectionAutoDeps
     ///
@@ -570,7 +570,7 @@ public:
     static const char *docObjectSelectionAutoDeps();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ObjectSelectionShowDeps
     ///
@@ -583,7 +583,7 @@ public:
     static const char *docObjectSelectionShowDeps();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UserEditMode
     ///
@@ -598,7 +598,7 @@ public:
     static const char *docUserEditMode();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class GeneralParams
 } // namespace Gui
 //[[[end]]]

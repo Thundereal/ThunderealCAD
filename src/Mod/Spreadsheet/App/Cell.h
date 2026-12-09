@@ -172,11 +172,13 @@ public:
     }
 
     /*[[[cog
+    import os, sys
+    sys.path.insert(0, os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(cog.inFile)), '.')))
     import SheetParams
     SheetParams.declare_edit_modes()
     ]]]*/
 
-    // Auto generated code (Mod/Spreadsheet/App/SheetParams.py:116)
+    // Auto generated code (Mod/Spreadsheet/App/SheetParams.py:declare_edit_modes)
     enum EditMode {
         EditNormal = 0,
         EditButton = 1,
@@ -190,7 +192,7 @@ public:
         EditModeMax,
     };
 
-    // Auto generated code (Mod/Spreadsheet/App/SheetParams.py:125)
+    // Auto generated code (Mod/Spreadsheet/App/SheetParams.py:declare_edit_modes)
     static const char *editModeName(EditMode mode);
     static const char *editModeLabel(EditMode mode);
     static const char *editModeToolTips(EditMode mode);

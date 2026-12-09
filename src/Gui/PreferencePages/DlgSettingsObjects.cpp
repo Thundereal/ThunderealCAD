@@ -27,7 +27,7 @@ import DlgSettingsObjects
 DlgSettingsObjects.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:669)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #ifndef _PreComp_
 #   include <QApplication>
 #   include <QLabel>
@@ -42,12 +42,12 @@ DlgSettingsObjects.define()
 #include <App/Origin.h>
 #include <App/AutoTransaction.h>
 #include <App/LinkParams.h>
-// Auto generated code (Tools/params_utils.py:691)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #include "Gui/PreferencePages/DlgSettingsObjects.h"
 using namespace Gui::Dialog;
 /* TRANSLATOR Gui::Dialog::DlgSettingsObjects */
 
-// Auto generated code (Tools/params_utils.py:700)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     : PreferencePage( parent )
 {
@@ -56,7 +56,7 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     auto layout = new QVBoxLayout(this);
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupGroupobjects = new QGroupBox(this);
     layout->addWidget(groupGroupobjects);
     auto layoutHorizGroupobjects = new QHBoxLayout(groupGroupobjects);
@@ -64,10 +64,10 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     layoutHorizGroupobjects->addLayout(layoutGroupobjects);
     layoutHorizGroupobjects->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGroupobjects->addLayout(layoutRow);
     ClaimAllChildren = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ClaimAllChildren);
@@ -75,10 +75,10 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     ClaimAllChildren->setEntryName("ClaimAllChildren");
     ClaimAllChildren->setParamGrpPath("Group");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGroupobjects->addLayout(layoutRow);
     KeepHiddenChildren = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(KeepHiddenChildren);
@@ -86,10 +86,10 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     KeepHiddenChildren->setEntryName("KeepHiddenChildren");
     KeepHiddenChildren->setParamGrpPath("Group");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGroupobjects->addLayout(layoutRow);
     ExportChildren = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ExportChildren);
@@ -97,12 +97,12 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     ExportChildren->setEntryName("ExportChildren");
     ExportChildren->setParamGrpPath("Group");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGroupobjects->addLayout(layoutRow);
-    // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:64)
+    // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:init_widget)
     CreateOrigin = new Gui::PrefCheckBox(this);
     buttonCreateOrigin = new QPushButton(this);
     {
@@ -112,7 +112,7 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     buttonCreateOrigin->setEnabled(CreateOrigin->isChecked());
     connect(CreateOrigin, SIGNAL(toggled(bool)), buttonCreateOrigin, SLOT(setEnabled(bool)));
 
-    // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:75)
+    // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:init_widget)
     QObject::connect(buttonCreateOrigin, &QPushButton::clicked, []() {
         for (auto doc : App::GetApplication().getDocuments()) {
             if (doc->testStatus(App::Document::TempDoc)
@@ -129,14 +129,14 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
             }
         }
     });
-    // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:93)
+    // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:init_widget)
     CreateOrigin->setEntryName("CreateOrigin");
     CreateOrigin->setParamGrpPath("Group");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGroupobjects->addLayout(layoutRow);
     GeoGroupAllowCrossLink = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(GeoGroupAllowCrossLink);
@@ -144,10 +144,10 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     GeoGroupAllowCrossLink->setEntryName("GeoGroupAllowCrossLink");
     GeoGroupAllowCrossLink->setParamGrpPath("Group");
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutGroupobjects->addLayout(layoutRow);
     CreateGroupInGroup = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(CreateGroupInGroup);
@@ -156,7 +156,7 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     CreateGroupInGroup->setParamGrpPath("Group");
 
 
-    // Auto generated code (Tools/params_utils.py:512)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     groupAppLink = new QGroupBox(this);
     layout->addWidget(groupAppLink);
     auto layoutHorizAppLink = new QHBoxLayout(groupAppLink);
@@ -164,10 +164,10 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     layoutHorizAppLink->addLayout(layoutAppLink);
     layoutHorizAppLink->addStretch();
 
-    // Auto generated code (Tools/params_utils.py:525)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutRow = new QHBoxLayout();
 
-    // Auto generated code (Tools/params_utils.py:531)
+    // Auto generated code (Tools/params_utils.py:widgets_init)
     layoutAppLink->addLayout(layoutRow);
     ShowElement = new Gui::PrefCheckBox(this);
     layoutRow->addWidget(ShowElement);
@@ -176,20 +176,20 @@ DlgSettingsObjects::DlgSettingsObjects(QWidget* parent)
     ShowElement->setParamGrpPath("Link");
     layout->addItem(new QSpacerItem(40, 20, QSizePolicy::Fixed, QSizePolicy::Expanding));
     retranslateUi();
-    // Auto generated code (Tools/params_utils.py:709)
+    // Auto generated code (Tools/params_utils.py:preference_dialog_define)
     
 }
 
-// Auto generated code (Tools/params_utils.py:716)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 DlgSettingsObjects::~DlgSettingsObjects()
 {
     
 }
 
-// Auto generated code (Tools/params_utils.py:725)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsObjects::saveSettings()
 {
-    // Auto generated code (Tools/params_utils.py:561)
+    // Auto generated code (Tools/params_utils.py:widgets_save)
     ClaimAllChildren->onSave();
     KeepHiddenChildren->onSave();
     ExportChildren->onSave();
@@ -199,10 +199,10 @@ void DlgSettingsObjects::saveSettings()
     ShowElement->onSave();
 }
 
-// Auto generated code (Tools/params_utils.py:734)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsObjects::loadSettings()
 {
-    // Auto generated code (Tools/params_utils.py:548)
+    // Auto generated code (Tools/params_utils.py:widgets_restore)
     ClaimAllChildren->onRestore();
     KeepHiddenChildren->onRestore();
     ExportChildren->onRestore();
@@ -212,7 +212,7 @@ void DlgSettingsObjects::loadSettings()
     ShowElement->onRestore();
 }
 
-// Auto generated code (Tools/params_utils.py:743)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsObjects::retranslateUi()
 {
     setWindowTitle(QObject::tr("Objects"));
@@ -225,7 +225,7 @@ void DlgSettingsObjects::retranslateUi()
     ExportChildren->setText(QObject::tr("Export children by visibility"));
     CreateOrigin->setToolTip(QApplication::translate("GroupParams", App::GroupParams::docCreateOrigin()));
     CreateOrigin->setText(QObject::tr("Always create origin features in origin group"));
-    // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:99)
+    // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:retranslate)
     buttonCreateOrigin->setText(tr("Apply to existing objects"));
     GeoGroupAllowCrossLink->setToolTip(QApplication::translate("GroupParams", App::GroupParams::docGeoGroupAllowCrossLink()));
     GeoGroupAllowCrossLink->setText(QObject::tr("Allow cross coordinate links in GeoFeatureGroup (App::Part)"));
@@ -236,7 +236,7 @@ void DlgSettingsObjects::retranslateUi()
     ShowElement->setText(QObject::tr("Show array element in Link array"));
 }
 
-// Auto generated code (Tools/params_utils.py:761)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 void DlgSettingsObjects::changeEvent(QEvent *e)
 {
     if (e->type() == QEvent::LanguageChange) {
@@ -245,6 +245,6 @@ void DlgSettingsObjects::changeEvent(QEvent *e)
     QWidget::changeEvent(e);
 }
 
-// Auto generated code (Tools/params_utils.py:774)
+// Auto generated code (Tools/params_utils.py:preference_dialog_define)
 #include "moc_DlgSettingsObjects.cpp"
 //[[[end]]]

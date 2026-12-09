@@ -28,11 +28,11 @@ import ReportViewParams
 ReportViewParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 #include <fastsignals/signal.h>
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain ReportView related parameters
 
@@ -71,7 +71,7 @@ public:
     static fastsignals::signal<void (const char*)> &signalParamChanged();
     static void signalAll();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkMessage
     ///
@@ -83,7 +83,7 @@ public:
     static const char *doccheckMessage();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkLogging
     ///
@@ -96,7 +96,7 @@ public:
     static const char *doccheckLogging();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkWarning
     ///
@@ -108,7 +108,7 @@ public:
     static const char *doccheckWarning();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkError
     ///
@@ -120,7 +120,7 @@ public:
     static const char *doccheckError();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkCritical
     ///
@@ -132,7 +132,7 @@ public:
     static const char *doccheckCritical();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter colorText
     ///
@@ -145,7 +145,7 @@ public:
     static const char *doccolorText();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter colorLogging
     ///
@@ -157,7 +157,7 @@ public:
     static const char *doccolorLogging();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter colorWarning
     ///
@@ -169,7 +169,7 @@ public:
     static const char *doccolorWarning();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter colorError
     ///
@@ -181,7 +181,7 @@ public:
     static const char *doccolorError();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkGoToEnd
     ///
@@ -194,7 +194,7 @@ public:
     static const char *doccheckGoToEnd();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RedirectPythonOutput
     ///
@@ -207,7 +207,7 @@ public:
     static const char *docRedirectPythonOutput();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RedirectPythonErrors
     ///
@@ -220,7 +220,7 @@ public:
     static const char *docRedirectPythonErrors();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaxLines
     ///
@@ -233,7 +233,7 @@ public:
     static const char *docMaxLines();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkShowReportViewOnWarning
     ///
@@ -245,7 +245,7 @@ public:
     static const char *doccheckShowReportViewOnWarning();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkShowReportViewOnError
     ///
@@ -257,7 +257,7 @@ public:
     static const char *doccheckShowReportViewOnError();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkShowReportViewOnNormalMessage
     ///
@@ -269,7 +269,7 @@ public:
     static const char *doccheckShowReportViewOnNormalMessage();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkShowReportViewOnLogMessage
     ///
@@ -281,7 +281,7 @@ public:
     static const char *doccheckShowReportViewOnLogMessage();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkShowReportViewOnCritical
     ///
@@ -293,7 +293,7 @@ public:
     static const char *doccheckShowReportViewOnCritical();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter checkShowReportTimecode
     ///
@@ -306,7 +306,7 @@ public:
     static const char *doccheckShowReportTimecode();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LogMessageSize
     ///
@@ -320,7 +320,7 @@ public:
     static const char *docLogMessageSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DuplicateWindow
     ///
@@ -335,7 +335,7 @@ public:
     static const char *docDuplicateWindow();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DuplicateKeyLength
     ///
@@ -350,7 +350,7 @@ public:
     static const char *docDuplicateKeyLength();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DuplicateTimeout
     ///
@@ -364,7 +364,7 @@ public:
     static const char *docDuplicateTimeout();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CommandRedirect
     ///
@@ -377,7 +377,7 @@ public:
     static const char *docCommandRedirect();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class ReportViewParams
 } // namespace Gui
 //[[[end]]]

@@ -27,7 +27,7 @@ import SketcherParams
 SketcherParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -38,7 +38,7 @@ SketcherParams.define()
 #include "SketcherParams.h"
 using namespace Sketcher;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class SketcherParamsP: public ParameterGrp::ObserverType {
 public:
@@ -213,7 +213,7 @@ public:
     std::atomic<long> ElementFilterState;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     SketcherParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Sketcher");
         handle->Attach(this);
@@ -575,10 +575,10 @@ public:
         funcs["ElementFilterState"] = &SketcherParamsP::updateElementFilterState;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~SketcherParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -589,707 +589,707 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoRecompute(SketcherParamsP *self) {
         self->AutoRecompute = self->handle->GetBool("AutoRecompute", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoRemoveRedundants(SketcherParamsP *self) {
         self->AutoRemoveRedundants = self->handle->GetBool("AutoRemoveRedundants", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateContinuousCreationMode(SketcherParamsP *self) {
         self->ContinuousCreationMode = self->handle->GetBool("ContinuousCreationMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateContinuousConstraintMode(SketcherParamsP *self) {
         self->ContinuousConstraintMode = self->handle->GetBool("ContinuousConstraintMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowDialogOnDistanceConstraint(SketcherParamsP *self) {
         self->ShowDialogOnDistanceConstraint = self->handle->GetBool("ShowDialogOnDistanceConstraint", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRadiusDiameterConstraintDisplayBaseAngle(SketcherParamsP *self) {
         self->RadiusDiameterConstraintDisplayBaseAngle = self->handle->GetFloat("RadiusDiameterConstraintDisplayBaseAngle", 15.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRadiusDiameterConstraintDisplayAngleRandomness(SketcherParamsP *self) {
         self->RadiusDiameterConstraintDisplayAngleRandomness = self->handle->GetFloat("RadiusDiameterConstraintDisplayAngleRandomness", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGeometryHistoryLevel(SketcherParamsP *self) {
         self->GeometryHistoryLevel = self->handle->GetInt("GeometryHistoryLevel", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateArcFitTolerance(SketcherParamsP *self) {
         self->ArcFitTolerance = self->handle->GetFloat("ArcFitTolerance", 1e-06);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExternalBSplineMaxDegree(SketcherParamsP *self) {
         self->ExternalBSplineMaxDegree = self->handle->GetInt("ExternalBSplineMaxDegree", 5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExternalBSplineTolerance(SketcherParamsP *self) {
         self->ExternalBSplineTolerance = self->handle->GetFloat("ExternalBSplineTolerance", 0.0001);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMakeInternals(SketcherParamsP *self) {
         self->MakeInternals = self->handle->GetBool("MakeInternals", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowSolverAdvancedWidget(SketcherParamsP *self) {
         self->ShowSolverAdvancedWidget = self->handle->GetBool("ShowSolverAdvancedWidget", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRecalculateInitialSolutionWhileDragging(SketcherParamsP *self) {
         self->RecalculateInitialSolutionWhileDragging = self->handle->GetBool("RecalculateInitialSolutionWhileDragging", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExtendedConstraintInformation(SketcherParamsP *self) {
         self->ExtendedConstraintInformation = self->handle->GetBool("ExtendedConstraintInformation", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHideInternalAlignment(SketcherParamsP *self) {
         self->HideInternalAlignment = self->handle->GetBool("HideInternalAlignment", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateVisualisationTrackingFilter(SketcherParamsP *self) {
         self->VisualisationTrackingFilter = self->handle->GetBool("VisualisationTrackingFilter", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHideUnits(SketcherParamsP *self) {
         self->HideUnits = self->handle->GetBool("HideUnits", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowDimensionalName(SketcherParamsP *self) {
         self->ShowDimensionalName = self->handle->GetBool("ShowDimensionalName", true);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionalStringFormat(SketcherParamsP *self) {
         auto v = self->handle->GetASCII("DimensionalStringFormat", "%N = %V");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->DimensionalStringFormat = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowCursorCoords(SketcherParamsP *self) {
         self->ShowCursorCoords = self->handle->GetBool("ShowCursorCoords", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseSystemDecimals(SketcherParamsP *self) {
         self->UseSystemDecimals = self->handle->GetBool("UseSystemDecimals", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAllowFaceExternalPick(SketcherParamsP *self) {
         self->AllowFaceExternalPick = self->subHandles[0]->GetBool("AllowFaceExternalPick", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateViewBottomOnEdit(SketcherParamsP *self) {
         self->ViewBottomOnEdit = self->subHandles[0]->GetBool("ViewBottomOnEdit", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAdjustCamera(SketcherParamsP *self) {
         self->AdjustCamera = self->subHandles[0]->GetBool("AdjustCamera", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFitSketchOnEdit(SketcherParamsP *self) {
         self->FitSketchOnEdit = self->subHandles[0]->GetBool("FitSketchOnEdit", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHideDependent(SketcherParamsP *self) {
         self->HideDependent = self->subHandles[0]->GetBool("HideDependent", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowLinks(SketcherParamsP *self) {
         self->ShowLinks = self->subHandles[0]->GetBool("ShowLinks", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowSupport(SketcherParamsP *self) {
         self->ShowSupport = self->subHandles[0]->GetBool("ShowSupport", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRestoreCamera(SketcherParamsP *self) {
         self->RestoreCamera = self->subHandles[0]->GetBool("RestoreCamera", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateForceOrtho(SketcherParamsP *self) {
         self->ForceOrtho = self->subHandles[0]->GetBool("ForceOrtho", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSectionView(SketcherParamsP *self) {
         self->SectionView = self->subHandles[0]->GetBool("SectionView", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoConstraints(SketcherParamsP *self) {
         self->AutoConstraints = self->subHandles[0]->GetBool("AutoConstraints", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAvoidRedundantAutoconstraints(SketcherParamsP *self) {
         self->AvoidRedundantAutoconstraints = self->subHandles[0]->GetBool("AvoidRedundantAutoconstraints", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowOriginalColor(SketcherParamsP *self) {
         self->ShowOriginalColor = self->subHandles[0]->GetBool("ShowOriginalColor", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSketchAutoTransparentPick(SketcherParamsP *self) {
         self->SketchAutoTransparentPick = self->subHandles[0]->GetBool("SketchAutoTransparentPick", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateZHeight(SketcherParamsP *self) {
         self->ZHeight = self->subHandles[0]->GetFloat("ZHeight", 1e-06);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAxisTransparency(SketcherParamsP *self) {
         self->AxisTransparency = self->subHandles[0]->GetInt("AxisTransparency", 30);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFaceColor(SketcherParamsP *self) {
         self->FaceColor = self->subHandles[0]->GetUnsigned("FaceColor", 0x54ABFF7F);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowGrid(SketcherParamsP *self) {
         self->ShowGrid = self->subHandles[0]->GetBool("ShowGrid", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridSize(SketcherParamsP *self) {
         self->GridSize = self->subHandles[1]->GetFloat("GridSize", 10.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridAuto(SketcherParamsP *self) {
         self->GridAuto = self->subHandles[0]->GetBool("GridAuto", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridSizePixelThreshold(SketcherParamsP *self) {
         self->GridSizePixelThreshold = self->subHandles[0]->GetInt("GridSizePixelThreshold", 15);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridNumberSubdivision(SketcherParamsP *self) {
         self->GridNumberSubdivision = self->subHandles[0]->GetInt("GridNumberSubdivision", 10);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridLinePattern(SketcherParamsP *self) {
         self->GridLinePattern = self->subHandles[0]->GetInt("GridLinePattern", 65535);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridDivLinePattern(SketcherParamsP *self) {
         self->GridDivLinePattern = self->subHandles[0]->GetInt("GridDivLinePattern", 65535);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridLineWidth(SketcherParamsP *self) {
         self->GridLineWidth = self->subHandles[0]->GetInt("GridLineWidth", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridDivLineWidth(SketcherParamsP *self) {
         self->GridDivLineWidth = self->subHandles[0]->GetInt("GridDivLineWidth", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridLineColor(SketcherParamsP *self) {
         self->GridLineColor = self->subHandles[0]->GetUnsigned("GridLineColor", 0xB2B2B2FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridDivLineColor(SketcherParamsP *self) {
         self->GridDivLineColor = self->subHandles[0]->GetUnsigned("GridDivLineColor", 0xB2B2B2FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridTransparency(SketcherParamsP *self) {
         self->GridTransparency = self->subHandles[0]->GetInt("GridTransparency", 60);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTopRenderGeometryId(SketcherParamsP *self) {
         self->TopRenderGeometryId = self->subHandles[0]->GetInt("TopRenderGeometryId", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMidRenderGeometryId(SketcherParamsP *self) {
         self->MidRenderGeometryId = self->subHandles[0]->GetInt("MidRenderGeometryId", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLowRenderGeometryId(SketcherParamsP *self) {
         self->LowRenderGeometryId = self->subHandles[0]->GetInt("LowRenderGeometryId", 3);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBSplineExternalVisible(SketcherParamsP *self) {
         self->BSplineExternalVisible = self->subHandles[0]->GetBool("BSplineExternalVisible", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditDatumInPlace(SketcherParamsP *self) {
         self->EditDatumInPlace = self->subHandles[0]->GetBool("EditDatumInPlace", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDatumEscapeTakesBack(SketcherParamsP *self) {
         self->DatumEscapeTakesBack = self->subHandles[0]->GetBool("DatumEscapeTakesBack", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowDirectionalAutoConstraintHints(SketcherParamsP *self) {
         self->ShowDirectionalAutoConstraintHints = self->subHandles[0]->GetBool("ShowDirectionalAutoConstraintHints", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDragAutoConstraintDelay(SketcherParamsP *self) {
         self->DragAutoConstraintDelay = self->subHandles[0]->GetInt("DragAutoConstraintDelay", 400);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNotifyConstraintSubstitutions(SketcherParamsP *self) {
         self->NotifyConstraintSubstitutions = self->subHandles[0]->GetBool("NotifyConstraintSubstitutions", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEdgeWidth(SketcherParamsP *self) {
         self->EdgeWidth = self->subHandles[2]->GetInt("EdgeWidth", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEdgePattern(SketcherParamsP *self) {
         self->EdgePattern = self->subHandles[2]->GetInt("EdgePattern", 65535);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstructionWidth(SketcherParamsP *self) {
         self->ConstructionWidth = self->subHandles[2]->GetInt("ConstructionWidth", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstructionPattern(SketcherParamsP *self) {
         self->ConstructionPattern = self->subHandles[2]->GetInt("ConstructionPattern", 64764);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateInternalWidth(SketcherParamsP *self) {
         self->InternalWidth = self->subHandles[2]->GetInt("InternalWidth", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateInternalPattern(SketcherParamsP *self) {
         self->InternalPattern = self->subHandles[2]->GetInt("InternalPattern", 64764);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExternalWidth(SketcherParamsP *self) {
         self->ExternalWidth = self->subHandles[2]->GetInt("ExternalWidth", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExternalPattern(SketcherParamsP *self) {
         self->ExternalPattern = self->subHandles[2]->GetInt("ExternalPattern", 64764);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExternalDefiningWidth(SketcherParamsP *self) {
         self->ExternalDefiningWidth = self->subHandles[2]->GetInt("ExternalDefiningWidth", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExternalDefiningPattern(SketcherParamsP *self) {
         self->ExternalDefiningPattern = self->subHandles[2]->GetInt("ExternalDefiningPattern", 65535);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateInformationWidth(SketcherParamsP *self) {
         self->InformationWidth = self->subHandles[2]->GetInt("InformationWidth", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateInformationPattern(SketcherParamsP *self) {
         self->InformationPattern = self->subHandles[2]->GetInt("InformationPattern", 64764);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionalConstraintLineWidth(SketcherParamsP *self) {
         self->DimensionalConstraintLineWidth = self->subHandles[2]->GetInt("DimensionalConstraintLineWidth", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionalConstraintLinePattern(SketcherParamsP *self) {
         self->DimensionalConstraintLinePattern = self->subHandles[2]->GetInt("DimensionalConstraintLinePattern", 65535);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAxisLineWidth(SketcherParamsP *self) {
         self->AxisLineWidth = self->subHandles[2]->GetInt("AxisLineWidth", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAxisLinePattern(SketcherParamsP *self) {
         self->AxisLinePattern = self->subHandles[2]->GetInt("AxisLinePattern", 65535);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSingleDimensioningTool(SketcherParamsP *self) {
         self->SingleDimensioningTool = self->subHandles[3]->GetBool("SingleDimensioningTool", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSeparatedDimensioningTools(SketcherParamsP *self) {
         self->SeparatedDimensioningTools = self->subHandles[3]->GetBool("SeparatedDimensioningTools", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensioningDiameter(SketcherParamsP *self) {
         self->DimensioningDiameter = self->subHandles[3]->GetBool("DimensioningDiameter", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensioningRadius(SketcherParamsP *self) {
         self->DimensioningRadius = self->subHandles[3]->GetBool("DimensioningRadius", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoScaleMode(SketcherParamsP *self) {
         self->AutoScaleMode = self->subHandles[3]->GetInt("AutoScaleMode", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOnViewParameterVisibility(SketcherParamsP *self) {
         self->OnViewParameterVisibility = self->subHandles[4]->GetInt("OnViewParameterVisibility", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUnifiedCoincident(SketcherParamsP *self) {
         self->UnifiedCoincident = self->subHandles[5]->GetBool("UnifiedCoincident", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoHorVer(SketcherParamsP *self) {
         self->AutoHorVer = self->subHandles[5]->GetBool("AutoHorVer", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUnifiedLineCommands(SketcherParamsP *self) {
         self->UnifiedLineCommands = self->subHandles[6]->GetBool("UnifiedLineCommands", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSnap(SketcherParamsP *self) {
         self->Snap = self->subHandles[7]->GetBool("Snap", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSnapToObjects(SketcherParamsP *self) {
         self->SnapToObjects = self->subHandles[7]->GetBool("SnapToObjects", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSnapToGrid(SketcherParamsP *self) {
         self->SnapToGrid = self->subHandles[7]->GetBool("SnapToGrid", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSnapAngle(SketcherParamsP *self) {
         self->SnapAngle = self->subHandles[7]->GetFloat("SnapAngle", 5.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateElementIconSize(SketcherParamsP *self) {
         self->ElementIconSize = self->subHandles[8]->GetInt("ElementIconSize", 32);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditSketcherFontName(SketcherParamsP *self) {
         auto v = self->subHandles[9]->GetASCII("EditSketcherFontName", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->EditSketcherFontName = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditSketcherFontSize(SketcherParamsP *self) {
         self->EditSketcherFontSize = self->subHandles[9]->GetInt("EditSketcherFontSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstraintSymbolSize(SketcherParamsP *self) {
         self->ConstraintSymbolSize = self->subHandles[9]->GetInt("ConstraintSymbolSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstraintIconLabelsPerLine(SketcherParamsP *self) {
         self->ConstraintIconLabelsPerLine = self->subHandles[9]->GetInt("ConstraintIconLabelsPerLine", 10);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstraintIconLabelLines(SketcherParamsP *self) {
         self->ConstraintIconLabelLines = self->subHandles[9]->GetInt("ConstraintIconLabelLines", 3);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateViewScalingFactor(SketcherParamsP *self) {
         self->ViewScalingFactor = self->subHandles[9]->GetFloat("ViewScalingFactor", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSegmentsPerGeometry(SketcherParamsP *self) {
         self->SegmentsPerGeometry = self->subHandles[9]->GetInt("SegmentsPerGeometry", 50);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCursorTextColor(SketcherParamsP *self) {
         self->CursorTextColor = self->subHandles[9]->GetUnsigned("CursorTextColor", 0x0000FFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSketchEdgeColor(SketcherParamsP *self) {
         self->SketchEdgeColor = self->subHandles[9]->GetUnsigned("SketchEdgeColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSketchVertexColor(SketcherParamsP *self) {
         self->SketchVertexColor = self->subHandles[9]->GetUnsigned("SketchVertexColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditedEdgeColor(SketcherParamsP *self) {
         self->EditedEdgeColor = self->subHandles[9]->GetUnsigned("EditedEdgeColor", 0xFFFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstructionColor(SketcherParamsP *self) {
         self->ConstructionColor = self->subHandles[9]->GetUnsigned("ConstructionColor", 0x0000DCFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateInternalAlignedGeoColor(SketcherParamsP *self) {
         self->InternalAlignedGeoColor = self->subHandles[9]->GetUnsigned("InternalAlignedGeoColor", 0xB2B27FFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFullyConstraintElementColor(SketcherParamsP *self) {
         self->FullyConstraintElementColor = self->subHandles[9]->GetUnsigned("FullyConstraintElementColor", 0x80D0A0FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFullyConstraintConstructionElementColor(SketcherParamsP *self) {
         self->FullyConstraintConstructionElementColor = self->subHandles[9]->GetUnsigned("FullyConstraintConstructionElementColor", 0x8FA9FDFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFullyConstraintInternalAlignmentColor(SketcherParamsP *self) {
         self->FullyConstraintInternalAlignmentColor = self->subHandles[9]->GetUnsigned("FullyConstraintInternalAlignmentColor", 0xDEDEC8FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateInvalidSketchColor(SketcherParamsP *self) {
         self->InvalidSketchColor = self->subHandles[9]->GetUnsigned("InvalidSketchColor", 0xFF6D00FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFullyConstrainedColor(SketcherParamsP *self) {
         self->FullyConstrainedColor = self->subHandles[9]->GetUnsigned("FullyConstrainedColor", 0x00FF00FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstrainedDimColor(SketcherParamsP *self) {
         self->ConstrainedDimColor = self->subHandles[9]->GetUnsigned("ConstrainedDimColor", 0xFF2600FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstrainedIcoColor(SketcherParamsP *self) {
         self->ConstrainedIcoColor = self->subHandles[9]->GetUnsigned("ConstrainedIcoColor", 0xFF2600FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSketch3DDimColor(SketcherParamsP *self) {
         self->Sketch3DDimColor = self->subHandles[9]->GetUnsigned("Sketch3DDimColor", 0x4DD0E1FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSketch3DIcoColor(SketcherParamsP *self) {
         self->Sketch3DIcoColor = self->subHandles[9]->GetUnsigned("Sketch3DIcoColor", 0x4DD0E1FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSketch3DOutlineColor(SketcherParamsP *self) {
         self->Sketch3DOutlineColor = self->subHandles[9]->GetUnsigned("Sketch3DOutlineColor", 0x00292DFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstrainedOutlineColor(SketcherParamsP *self) {
         self->ConstrainedOutlineColor = self->subHandles[9]->GetUnsigned("ConstrainedOutlineColor", 0x280000FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSketch3DDimColorLight(SketcherParamsP *self) {
         self->Sketch3DDimColorLight = self->subHandles[9]->GetUnsigned("Sketch3DDimColorLight", 0x00575EFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSketch3DIcoColorLight(SketcherParamsP *self) {
         self->Sketch3DIcoColorLight = self->subHandles[9]->GetUnsigned("Sketch3DIcoColorLight", 0x00575EFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSketch3DOutlineColorLight(SketcherParamsP *self) {
         self->Sketch3DOutlineColorLight = self->subHandles[9]->GetUnsigned("Sketch3DOutlineColorLight", 0xEEF9FAFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstrainedDimColorLight(SketcherParamsP *self) {
         self->ConstrainedDimColorLight = self->subHandles[9]->GetUnsigned("ConstrainedDimColorLight", 0xA01800FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstrainedIcoColorLight(SketcherParamsP *self) {
         self->ConstrainedIcoColorLight = self->subHandles[9]->GetUnsigned("ConstrainedIcoColorLight", 0xA01800FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstrainedOutlineColorLight(SketcherParamsP *self) {
         self->ConstrainedOutlineColorLight = self->subHandles[9]->GetUnsigned("ConstrainedOutlineColorLight", 0xFFF4F2FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstraintOutlineWidth(SketcherParamsP *self) {
         self->ConstraintOutlineWidth = self->subHandles[9]->GetInt("ConstraintOutlineWidth", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNonDrivingConstrDimColor(SketcherParamsP *self) {
         self->NonDrivingConstrDimColor = self->subHandles[9]->GetUnsigned("NonDrivingConstrDimColor", 0x0026FFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExprBasedConstrDimColor(SketcherParamsP *self) {
         self->ExprBasedConstrDimColor = self->subHandles[9]->GetUnsigned("ExprBasedConstrDimColor", 0xFF7F26FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDeactivatedConstrDimColor(SketcherParamsP *self) {
         self->DeactivatedConstrDimColor = self->subHandles[9]->GetUnsigned("DeactivatedConstrDimColor", 0xCCCCCCFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExternalColor(SketcherParamsP *self) {
         self->ExternalColor = self->subHandles[9]->GetUnsigned("ExternalColor", 0xCC3399FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExternalDefiningColor(SketcherParamsP *self) {
         self->ExternalDefiningColor = self->subHandles[9]->GetUnsigned("ExternalDefiningColor", 0xCC3399FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateInformationColor(SketcherParamsP *self) {
         self->InformationColor = self->subHandles[9]->GetUnsigned("InformationColor", 0x00FF00FF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFrozenColor(SketcherParamsP *self) {
         self->FrozenColor = self->subHandles[9]->GetUnsigned("FrozenColor", 0x7FFFFFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDetachedColor(SketcherParamsP *self) {
         self->DetachedColor = self->subHandles[9]->GetUnsigned("DetachedColor", 0x1C7F1CFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMissingColor(SketcherParamsP *self) {
         self->MissingColor = self->subHandles[9]->GetUnsigned("MissingColor", 0x7F00FFFF);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultSolver(SketcherParamsP *self) {
         self->DefaultSolver = self->subHandles[10]->GetInt("DefaultSolver", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDogLegGaussStep(SketcherParamsP *self) {
         self->DogLegGaussStep = self->subHandles[10]->GetInt("DogLegGaussStep", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMaxIter(SketcherParamsP *self) {
         self->MaxIter = self->subHandles[10]->GetInt("MaxIter", 100);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSketchSizeMultiplier(SketcherParamsP *self) {
         self->SketchSizeMultiplier = self->subHandles[10]->GetBool("SketchSizeMultiplier", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConvergence(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("Convergence", "1E-10");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Convergence = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateQRMethod(SketcherParamsP *self) {
         self->QRMethod = self->subHandles[10]->GetInt("QRMethod", 1);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateQRPivotThreshold(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("QRPivotThreshold", "1E-13");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->QRPivotThreshold = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRedundantDefaultSolver(SketcherParamsP *self) {
         self->RedundantDefaultSolver = self->subHandles[10]->GetInt("RedundantDefaultSolver", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRedundantSolverMaxIterations(SketcherParamsP *self) {
         self->RedundantSolverMaxIterations = self->subHandles[10]->GetInt("RedundantSolverMaxIterations", 100);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRedundantSketchSizeMultiplier(SketcherParamsP *self) {
         self->RedundantSketchSizeMultiplier = self->subHandles[10]->GetBool("RedundantSketchSizeMultiplier", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRedundantConvergence(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("RedundantConvergence", "1E-10");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->RedundantConvergence = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDebugMode(SketcherParamsP *self) {
         self->DebugMode = self->subHandles[10]->GetInt("DebugMode", 1);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLM_eps(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("LM_eps", "1e-10");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->LM_eps = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLM_eps1(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("LM_eps1", "1e-80");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->LM_eps1 = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLM_tau(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("LM_tau", "0.001");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->LM_tau = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDL_tolg(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("DL_tolg", "1e-80");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->DL_tolg = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDL_tolx(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("DL_tolx", "1e-80");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->DL_tolx = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDL_tolf(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("DL_tolf", "1e-10");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->DL_tolf = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRedundant_LM_eps(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("Redundant_LM_eps", "1e-10");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Redundant_LM_eps = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRedundant_LM_eps1(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("Redundant_LM_eps1", "1e-80");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Redundant_LM_eps1 = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRedundant_LM_tau(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("Redundant_LM_tau", "0.001");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Redundant_LM_tau = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRedundant_DL_tolg(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("Redundant_DL_tolg", "1e-80");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Redundant_DL_tolg = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRedundant_DL_tolx(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("Redundant_DL_tolx", "1e-80");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Redundant_DL_tolx = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRedundant_DL_tolf(SketcherParamsP *self) {
         auto v = self->subHandles[10]->GetASCII("Redundant_DL_tolf", "1e-10");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Redundant_DL_tolf = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateParameterQRKeepsColumnOrder(SketcherParamsP *self) {
         self->ParameterQRKeepsColumnOrder = self->subHandles[10]->GetBool("ParameterQRKeepsColumnOrder", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSkipUnneededConstraintQR(SketcherParamsP *self) {
         self->SkipUnneededConstraintQR = self->subHandles[10]->GetBool("SkipUnneededConstraintQR", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFillJacobianFromConstraintParams(SketcherParamsP *self) {
         self->FillJacobianFromConstraintParams = self->subHandles[10]->GetBool("FillJacobianFromConstraintParams", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExpandedMessagesWidget(SketcherParamsP *self) {
         self->ExpandedMessagesWidget = self->handle->GetBool("ExpandedMessagesWidget", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExpandedSolverAdvancedWidget(SketcherParamsP *self) {
         self->ExpandedSolverAdvancedWidget = self->handle->GetBool("ExpandedSolverAdvancedWidget", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExpandedEditControlWidget(SketcherParamsP *self) {
         self->ExpandedEditControlWidget = self->handle->GetBool("ExpandedEditControlWidget", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExpandedConstraintsWidget(SketcherParamsP *self) {
         self->ExpandedConstraintsWidget = self->handle->GetBool("ExpandedConstraintsWidget", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExpandedElementsWidget(SketcherParamsP *self) {
         self->ExpandedElementsWidget = self->handle->GetBool("ExpandedElementsWidget", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDatumDialogWidth(SketcherParamsP *self) {
         self->DatumDialogWidth = self->handle->GetInt("DatumDialogWidth", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstraintExternalPick(SketcherParamsP *self) {
         self->ConstraintExternalPick = self->subHandles[0]->GetInt("ConstraintExternalPick", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateConstraintFilterEnabled(SketcherParamsP *self) {
         self->ConstraintFilterEnabled = self->subHandles[0]->GetBool("ConstraintFilterEnabled", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateElementFilterState(SketcherParamsP *self) {
         self->ElementFilterState = self->subHandles[0]->GetInt("ElementFilterState", 2147483647);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 SketcherParamsP *instance() {
     static SketcherParamsP *inst = new SketcherParamsP;
     return inst;
@@ -1297,7 +1297,7 @@ SketcherParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher", "AutoRecompute", "AutoRecompute", App::ParamInfo::Bool, false)
         .setTitle("Auto update")
@@ -2035,215 +2035,215 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
 "while it has not been used. Stored when the filter changes."),
 }, [] { (void)instance(); }, false);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle SketcherParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAutoRecompute() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Recompute the active document after every sketch action. Set from\n"
 "the Auto-update box of the solver messages panel; applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getAutoRecompute() {
     return instance()->AutoRecompute.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultAutoRecompute() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAutoRecompute(const bool &v) {
     instance()->handle->SetBool("AutoRecompute",v);
     instance()->AutoRecompute = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAutoRecompute() {
     instance()->handle->RemoveBool("AutoRecompute");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAutoRemoveRedundants() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Remove redundant constraints automatically when they are detected.\n"
 "Works only while Auto-update is on. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getAutoRemoveRedundants() {
     return instance()->AutoRemoveRedundants.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultAutoRemoveRedundants() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAutoRemoveRedundants(const bool &v) {
     instance()->handle->SetBool("AutoRemoveRedundants",v);
     instance()->AutoRemoveRedundants = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAutoRemoveRedundants() {
     instance()->handle->RemoveBool("AutoRemoveRedundants");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docContinuousCreationMode() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Keep a geometry tool active after it creates an element, so the\n"
 "next one can be drawn at once. Applies to the next element.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getContinuousCreationMode() {
     return instance()->ContinuousCreationMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultContinuousCreationMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setContinuousCreationMode(const bool &v) {
     instance()->handle->SetBool("ContinuousCreationMode",v);
     instance()->ContinuousCreationMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeContinuousCreationMode() {
     instance()->handle->RemoveBool("ContinuousCreationMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docContinuousConstraintMode() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Keep a constraint tool active after it creates a constraint.\n"
 "Applies the next time a constraint tool is started.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getContinuousConstraintMode() {
     return instance()->ContinuousConstraintMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultContinuousConstraintMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setContinuousConstraintMode(const bool &v) {
     instance()->handle->SetBool("ContinuousConstraintMode",v);
     instance()->ContinuousConstraintMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeContinuousConstraintMode() {
     instance()->handle->RemoveBool("ContinuousConstraintMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docShowDialogOnDistanceConstraint() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Ask for the value right after a dimensional constraint is created.\n"
 "Applies to the next constraint.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getShowDialogOnDistanceConstraint() {
     return instance()->ShowDialogOnDistanceConstraint.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultShowDialogOnDistanceConstraint() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setShowDialogOnDistanceConstraint(const bool &v) {
     instance()->handle->SetBool("ShowDialogOnDistanceConstraint",v);
     instance()->ShowDialogOnDistanceConstraint = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeShowDialogOnDistanceConstraint() {
     instance()->handle->RemoveBool("ShowDialogOnDistanceConstraint");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRadiusDiameterConstraintDisplayBaseAngle() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Angle in degrees at which the label of a new radius or diameter\n"
 "constraint is placed. Applies to new constraints.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double SketcherParams::getRadiusDiameterConstraintDisplayBaseAngle() {
     return instance()->RadiusDiameterConstraintDisplayBaseAngle.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & SketcherParams::defaultRadiusDiameterConstraintDisplayBaseAngle() {
     const static double def = 15.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRadiusDiameterConstraintDisplayBaseAngle(const double &v) {
     instance()->handle->SetFloat("RadiusDiameterConstraintDisplayBaseAngle",v);
     instance()->RadiusDiameterConstraintDisplayBaseAngle = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRadiusDiameterConstraintDisplayBaseAngle() {
     instance()->handle->RemoveFloat("RadiusDiameterConstraintDisplayBaseAngle");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRadiusDiameterConstraintDisplayAngleRandomness() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Random spread in degrees added around the base angle of new radius\n"
 "or diameter labels, so labels overlap less.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double SketcherParams::getRadiusDiameterConstraintDisplayAngleRandomness() {
     return instance()->RadiusDiameterConstraintDisplayAngleRandomness.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & SketcherParams::defaultRadiusDiameterConstraintDisplayAngleRandomness() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRadiusDiameterConstraintDisplayAngleRandomness(const double &v) {
     instance()->handle->SetFloat("RadiusDiameterConstraintDisplayAngleRandomness",v);
     instance()->RadiusDiameterConstraintDisplayAngleRandomness = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRadiusDiameterConstraintDisplayAngleRandomness() {
     instance()->handle->RemoveFloat("RadiusDiameterConstraintDisplayAngleRandomness");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGeometryHistoryLevel() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "How much geometry history a sketch keeps for stable element names:\n"
@@ -2251,116 +2251,116 @@ const char *SketcherParams::docGeometryHistoryLevel() {
 "is created or loaded.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getGeometryHistoryLevel() {
     return instance()->GeometryHistoryLevel.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGeometryHistoryLevel() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGeometryHistoryLevel(const long &v) {
     instance()->handle->SetInt("GeometryHistoryLevel",v);
     instance()->GeometryHistoryLevel = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGeometryHistoryLevel() {
     instance()->handle->RemoveInt("GeometryHistoryLevel");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docArcFitTolerance() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance used to fit arcs for a new sketch; copied into the\n"
 "sketch's ArcFitTolerance property when it is created.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double SketcherParams::getArcFitTolerance() {
     return instance()->ArcFitTolerance.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & SketcherParams::defaultArcFitTolerance() {
     const static double def = 1e-06;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setArcFitTolerance(const double &v) {
     instance()->handle->SetFloat("ArcFitTolerance",v);
     instance()->ArcFitTolerance = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeArcFitTolerance() {
     instance()->handle->RemoveFloat("ArcFitTolerance");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExternalBSplineMaxDegree() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Maximum degree of B-splines made from external geometry in a new\n"
 "sketch. Copied into the sketch when it is created.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getExternalBSplineMaxDegree() {
     return instance()->ExternalBSplineMaxDegree.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultExternalBSplineMaxDegree() {
     const static long def = 5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExternalBSplineMaxDegree(const long &v) {
     instance()->handle->SetInt("ExternalBSplineMaxDegree",v);
     instance()->ExternalBSplineMaxDegree = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExternalBSplineMaxDegree() {
     instance()->handle->RemoveInt("ExternalBSplineMaxDegree");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExternalBSplineTolerance() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance of B-splines made from external geometry in a new\n"
 "sketch.0001. Copied into the sketch when it is created.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double SketcherParams::getExternalBSplineTolerance() {
     return instance()->ExternalBSplineTolerance.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & SketcherParams::defaultExternalBSplineTolerance() {
     const static double def = 0.0001;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExternalBSplineTolerance(const double &v) {
     instance()->handle->SetFloat("ExternalBSplineTolerance",v);
     instance()->ExternalBSplineTolerance = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExternalBSplineTolerance() {
     instance()->handle->RemoveFloat("ExternalBSplineTolerance");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docMakeInternals() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Generate internal faces from the closed regions of a new sketch.\n"
@@ -2368,58 +2368,58 @@ const char *SketcherParams::docMakeInternals() {
 "created.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getMakeInternals() {
     return instance()->MakeInternals.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultMakeInternals() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setMakeInternals(const bool &v) {
     instance()->handle->SetBool("MakeInternals",v);
     instance()->MakeInternals = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeMakeInternals() {
     instance()->handle->RemoveBool("MakeInternals");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docShowSolverAdvancedWidget() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Show the Advanced solver control section in the sketch task panel.\n"
 "Takes effect the next time a sketch is edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getShowSolverAdvancedWidget() {
     return instance()->ShowSolverAdvancedWidget.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultShowSolverAdvancedWidget() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setShowSolverAdvancedWidget(const bool &v) {
     instance()->handle->SetBool("ShowSolverAdvancedWidget",v);
     instance()->ShowSolverAdvancedWidget = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeShowSolverAdvancedWidget() {
     instance()->handle->RemoveBool("ShowSolverAdvancedWidget");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRecalculateInitialSolutionWhileDragging() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Recalculate the solver's starting point while a point is dragged,\n"
@@ -2427,116 +2427,116 @@ const char *SketcherParams::docRecalculateInitialSolutionWhileDragging() {
 "edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getRecalculateInitialSolutionWhileDragging() {
     return instance()->RecalculateInitialSolutionWhileDragging.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultRecalculateInitialSolutionWhileDragging() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRecalculateInitialSolutionWhileDragging(const bool &v) {
     instance()->handle->SetBool("RecalculateInitialSolutionWhileDragging",v);
     instance()->RecalculateInitialSolutionWhileDragging = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRecalculateInitialSolutionWhileDragging() {
     instance()->handle->RemoveBool("RecalculateInitialSolutionWhileDragging");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExtendedConstraintInformation() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Show extended information for each entry of the constraint list.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getExtendedConstraintInformation() {
     return instance()->ExtendedConstraintInformation.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultExtendedConstraintInformation() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExtendedConstraintInformation(const bool &v) {
     instance()->handle->SetBool("ExtendedConstraintInformation",v);
     instance()->ExtendedConstraintInformation = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExtendedConstraintInformation() {
     instance()->handle->RemoveBool("ExtendedConstraintInformation");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docHideInternalAlignment() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Hide internal alignment constraints in the constraint list.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getHideInternalAlignment() {
     return instance()->HideInternalAlignment.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultHideInternalAlignment() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setHideInternalAlignment(const bool &v) {
     instance()->handle->SetBool("HideInternalAlignment",v);
     instance()->HideInternalAlignment = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeHideInternalAlignment() {
     instance()->handle->RemoveBool("HideInternalAlignment");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docVisualisationTrackingFilter() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Show in the 3D view only the constraints that pass the constraint\n"
 "list filter. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getVisualisationTrackingFilter() {
     return instance()->VisualisationTrackingFilter.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultVisualisationTrackingFilter() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setVisualisationTrackingFilter(const bool &v) {
     instance()->handle->SetBool("VisualisationTrackingFilter",v);
     instance()->VisualisationTrackingFilter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeVisualisationTrackingFilter() {
     instance()->handle->RemoveBool("VisualisationTrackingFilter");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docHideUnits() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Hide the base length unit in dimension labels and cursor\n"
@@ -2544,78 +2544,78 @@ const char *SketcherParams::docHideUnits() {
 "redraw.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getHideUnits() {
     return instance()->HideUnits.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultHideUnits() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setHideUnits(const bool &v) {
     instance()->handle->SetBool("HideUnits",v);
     instance()->HideUnits = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeHideUnits() {
     instance()->handle->RemoveBool("HideUnits");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docShowDimensionalName() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Show the name of a named dimensional constraint in its label,\n"
 "using the format string. Shown at the next redraw.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getShowDimensionalName() {
     return instance()->ShowDimensionalName.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultShowDimensionalName() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setShowDimensionalName(const bool &v) {
     instance()->handle->SetBool("ShowDimensionalName",v);
     instance()->ShowDimensionalName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeShowDimensionalName() {
     instance()->handle->RemoveBool("ShowDimensionalName");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDimensionalStringFormat() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Format of a named dimension's label: %N is the constraint name, %V\n"
 "its value. Shown at the next redraw.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getDimensionalStringFormat() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->DimensionalStringFormat;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultDimensionalStringFormat() {
     const static std::string def = "%N = %V";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDimensionalStringFormat(const std::string &v) {
     instance()->handle->SetASCII("DimensionalStringFormat",v);
     auto inst = instance();
@@ -2623,302 +2623,302 @@ void SketcherParams::setDimensionalStringFormat(const std::string &v) {
     inst->DimensionalStringFormat = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDimensionalStringFormat() {
     instance()->handle->RemoveASCII("DimensionalStringFormat");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docShowCursorCoords() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Show the coordinates next to the cursor while drawing in a sketch.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getShowCursorCoords() {
     return instance()->ShowCursorCoords.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultShowCursorCoords() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setShowCursorCoords(const bool &v) {
     instance()->handle->SetBool("ShowCursorCoords",v);
     instance()->ShowCursorCoords = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeShowCursorCoords() {
     instance()->handle->RemoveBool("ShowCursorCoords");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docUseSystemDecimals() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Show cursor coordinates with the number of decimals of the unit\n"
 "settings instead of a short form. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getUseSystemDecimals() {
     return instance()->UseSystemDecimals.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultUseSystemDecimals() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setUseSystemDecimals(const bool &v) {
     instance()->handle->SetBool("UseSystemDecimals",v);
     instance()->UseSystemDecimals = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeUseSystemDecimals() {
     instance()->handle->RemoveBool("UseSystemDecimals");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAllowFaceExternalPick() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Allow picking a face as external geometry. Set in the Edit\n"
 "controls of the sketch task panel; applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getAllowFaceExternalPick() {
     return instance()->AllowFaceExternalPick.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultAllowFaceExternalPick() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAllowFaceExternalPick(const bool &v) {
     instance()->subHandles[0]->SetBool("AllowFaceExternalPick",v);
     instance()->AllowFaceExternalPick = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAllowFaceExternalPick() {
     instance()->subHandles[0]->RemoveBool("AllowFaceExternalPick");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docViewBottomOnEdit() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Look at the sketch from below instead of from above when it is\n"
 "edited. Set by the view-sketch-from-bottom commands.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getViewBottomOnEdit() {
     return instance()->ViewBottomOnEdit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultViewBottomOnEdit() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setViewBottomOnEdit(const bool &v) {
     instance()->subHandles[0]->SetBool("ViewBottomOnEdit",v);
     instance()->ViewBottomOnEdit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeViewBottomOnEdit() {
     instance()->subHandles[0]->RemoveBool("ViewBottomOnEdit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAdjustCamera() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Turn the camera to face the sketch plane when a sketch is opened\n"
 "for editing. Applies the next time a sketch is edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getAdjustCamera() {
     return instance()->AdjustCamera.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultAdjustCamera() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAdjustCamera(const bool &v) {
     instance()->subHandles[0]->SetBool("AdjustCamera",v);
     instance()->AdjustCamera = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAdjustCamera() {
     instance()->subHandles[0]->RemoveBool("AdjustCamera");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docFitSketchOnEdit() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Fit the view to the sketch's geometry when it is opened for\n"
 "editing. Applies the next time a sketch is edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getFitSketchOnEdit() {
     return instance()->FitSketchOnEdit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultFitSketchOnEdit() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setFitSketchOnEdit(const bool &v) {
     instance()->subHandles[0]->SetBool("FitSketchOnEdit",v);
     instance()->FitSketchOnEdit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeFitSketchOnEdit() {
     instance()->subHandles[0]->RemoveBool("FitSketchOnEdit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docHideDependent() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Hide the objects that depend on a sketch while it is edited, for\n"
 "new sketches.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getHideDependent() {
     return instance()->HideDependent.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultHideDependent() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setHideDependent(const bool &v) {
     instance()->subHandles[0]->SetBool("HideDependent",v);
     instance()->HideDependent = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeHideDependent() {
     instance()->subHandles[0]->RemoveBool("HideDependent");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docShowLinks() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Keep the objects a sketch links to visible while it is edited, for\n"
 "new sketches.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getShowLinks() {
     return instance()->ShowLinks.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultShowLinks() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setShowLinks(const bool &v) {
     instance()->subHandles[0]->SetBool("ShowLinks",v);
     instance()->ShowLinks = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeShowLinks() {
     instance()->subHandles[0]->RemoveBool("ShowLinks");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docShowSupport() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Keep the object a sketch is attached to visible while it is\n"
 "edited, for new sketches.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getShowSupport() {
     return instance()->ShowSupport.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultShowSupport() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setShowSupport(const bool &v) {
     instance()->subHandles[0]->SetBool("ShowSupport",v);
     instance()->ShowSupport = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeShowSupport() {
     instance()->subHandles[0]->RemoveBool("ShowSupport");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRestoreCamera() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Put the camera back where it was when editing of a sketch ends,\n"
 "for new sketches.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getRestoreCamera() {
     return instance()->RestoreCamera.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultRestoreCamera() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRestoreCamera(const bool &v) {
     instance()->subHandles[0]->SetBool("RestoreCamera",v);
     instance()->RestoreCamera = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRestoreCamera() {
     instance()->subHandles[0]->RemoveBool("RestoreCamera");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docForceOrtho() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Switch the view to an orthographic camera while a sketch is\n"
@@ -2926,145 +2926,145 @@ const char *SketcherParams::docForceOrtho() {
 "RestoreCamera.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getForceOrtho() {
     return instance()->ForceOrtho.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultForceOrtho() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setForceOrtho(const bool &v) {
     instance()->subHandles[0]->SetBool("ForceOrtho",v);
     instance()->ForceOrtho = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeForceOrtho() {
     instance()->subHandles[0]->RemoveBool("ForceOrtho");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSectionView() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Clip everything in front of the sketch plane while a sketch is\n"
 "edited, for new sketches.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getSectionView() {
     return instance()->SectionView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultSectionView() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSectionView(const bool &v) {
     instance()->subHandles[0]->SetBool("SectionView",v);
     instance()->SectionView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSectionView() {
     instance()->subHandles[0]->RemoveBool("SectionView");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAutoConstraints() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Suggest and apply automatic constraints while drawing, for new\n"
 "sketches.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getAutoConstraints() {
     return instance()->AutoConstraints.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultAutoConstraints() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAutoConstraints(const bool &v) {
     instance()->subHandles[0]->SetBool("AutoConstraints",v);
     instance()->AutoConstraints = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAutoConstraints() {
     instance()->subHandles[0]->RemoveBool("AutoConstraints");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAvoidRedundantAutoconstraints() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Do not create automatic constraints that would be redundant, for\n"
 "new sketches.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getAvoidRedundantAutoconstraints() {
     return instance()->AvoidRedundantAutoconstraints.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultAvoidRedundantAutoconstraints() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAvoidRedundantAutoconstraints(const bool &v) {
     instance()->subHandles[0]->SetBool("AvoidRedundantAutoconstraints",v);
     instance()->AvoidRedundantAutoconstraints = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAvoidRedundantAutoconstraints() {
     instance()->subHandles[0]->RemoveBool("AvoidRedundantAutoconstraints");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docShowOriginalColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Draw the sketch in its original colours instead of the constraint-\n"
 "status colours while editing. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getShowOriginalColor() {
     return instance()->ShowOriginalColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultShowOriginalColor() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setShowOriginalColor(const bool &v) {
     instance()->subHandles[0]->SetBool("ShowOriginalColor",v);
     instance()->ShowOriginalColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeShowOriginalColor() {
     instance()->subHandles[0]->RemoveBool("ShowOriginalColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSketchAutoTransparentPick() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "While picking external geometry, make objects transparent to\n"
@@ -3072,29 +3072,29 @@ const char *SketcherParams::docSketchAutoTransparentPick() {
 "tool is active.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getSketchAutoTransparentPick() {
     return instance()->SketchAutoTransparentPick.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultSketchAutoTransparentPick() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSketchAutoTransparentPick(const bool &v) {
     instance()->subHandles[0]->SetBool("SketchAutoTransparentPick",v);
     instance()->SketchAutoTransparentPick = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSketchAutoTransparentPick() {
     instance()->subHandles[0]->RemoveBool("SketchAutoTransparentPick");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docZHeight() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Height step between the drawing layers of a sketch in edit mode\n"
@@ -3102,116 +3102,116 @@ const char *SketcherParams::docZHeight() {
 "each other. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double SketcherParams::getZHeight() {
     return instance()->ZHeight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & SketcherParams::defaultZHeight() {
     const static double def = 1e-06;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setZHeight(const double &v) {
     instance()->subHandles[0]->SetFloat("ZHeight",v);
     instance()->ZHeight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeZHeight() {
     instance()->subHandles[0]->RemoveFloat("ZHeight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAxisTransparency() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Transparency of the sketch axes in edit mode, in percent. 0 to\n"
 "100. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getAxisTransparency() {
     return instance()->AxisTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultAxisTransparency() {
     const static long def = 30;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAxisTransparency(const long &v) {
     instance()->subHandles[0]->SetInt("AxisTransparency",v);
     instance()->AxisTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAxisTransparency() {
     instance()->subHandles[0]->RemoveInt("AxisTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docFaceColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour and opacity of the faces shown inside a sketch's closed\n"
 "regions. Applies at once to sketches that use automatic colours.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getFaceColor() {
     return instance()->FaceColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultFaceColor() {
     const static unsigned long def = 0x54ABFF7F;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setFaceColor(const unsigned long &v) {
     instance()->subHandles[0]->SetUnsigned("FaceColor",v);
     instance()->FaceColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeFaceColor() {
     instance()->subHandles[0]->RemoveUnsigned("FaceColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docShowGrid() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Show a grid in new sketches while they are edited. An existing\n"
 "sketch keeps its own setting.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getShowGrid() {
     return instance()->ShowGrid.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultShowGrid() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setShowGrid(const bool &v) {
     instance()->subHandles[0]->SetBool("ShowGrid",v);
     instance()->ShowGrid = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeShowGrid() {
     instance()->subHandles[0]->RemoveBool("ShowGrid");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridSize() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Distance in millimetres between two grid lines of a new sketch;\n"
@@ -3219,57 +3219,57 @@ const char *SketcherParams::docGridSize() {
 "exists keeps its own.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double SketcherParams::getGridSize() {
     return instance()->GridSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & SketcherParams::defaultGridSize() {
     const static double def = 10.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridSize(const double &v) {
     instance()->subHandles[1]->SetFloat("GridSize",v);
     instance()->GridSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridSize() {
     instance()->subHandles[1]->RemoveFloat("GridSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridAuto() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Let the grid spacing of new sketches adapt to the zoom level.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getGridAuto() {
     return instance()->GridAuto.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultGridAuto() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridAuto(const bool &v) {
     instance()->subHandles[0]->SetBool("GridAuto",v);
     instance()->GridAuto = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridAuto() {
     instance()->subHandles[0]->RemoveBool("GridAuto");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridSizePixelThreshold() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "With auto spacing, the smallest distance in pixels between two\n"
@@ -3277,257 +3277,257 @@ const char *SketcherParams::docGridSizePixelThreshold() {
 "10000. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getGridSizePixelThreshold() {
     return instance()->GridSizePixelThreshold.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridSizePixelThreshold() {
     const static long def = 15;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridSizePixelThreshold(const long &v) {
     instance()->subHandles[0]->SetInt("GridSizePixelThreshold",v);
     instance()->GridSizePixelThreshold = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridSizePixelThreshold() {
     instance()->subHandles[0]->RemoveInt("GridSizePixelThreshold");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridNumberSubdivision() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Number of grid cells between two major (division) lines. 1 to\n"
 "10000. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getGridNumberSubdivision() {
     return instance()->GridNumberSubdivision.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridNumberSubdivision() {
     const static long def = 10;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridNumberSubdivision(const long &v) {
     instance()->subHandles[0]->SetInt("GridNumberSubdivision",v);
     instance()->GridNumberSubdivision = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridNumberSubdivision() {
     instance()->subHandles[0]->RemoveInt("GridNumberSubdivision");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridLinePattern() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line pattern of the minor grid lines, as a 16 bit stipple mask.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getGridLinePattern() {
     return instance()->GridLinePattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridLinePattern() {
     const static long def = 65535;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridLinePattern(const long &v) {
     instance()->subHandles[0]->SetInt("GridLinePattern",v);
     instance()->GridLinePattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridLinePattern() {
     instance()->subHandles[0]->RemoveInt("GridLinePattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridDivLinePattern() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line pattern of the major grid lines, as a 16 bit stipple mask.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getGridDivLinePattern() {
     return instance()->GridDivLinePattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridDivLinePattern() {
     const static long def = 65535;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridDivLinePattern(const long &v) {
     instance()->subHandles[0]->SetInt("GridDivLinePattern",v);
     instance()->GridDivLinePattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridDivLinePattern() {
     instance()->subHandles[0]->RemoveInt("GridDivLinePattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridLineWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Width of the minor grid lines in pixels. 1 to 99. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getGridLineWidth() {
     return instance()->GridLineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridLineWidth() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridLineWidth(const long &v) {
     instance()->subHandles[0]->SetInt("GridLineWidth",v);
     instance()->GridLineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridLineWidth() {
     instance()->subHandles[0]->RemoveInt("GridLineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridDivLineWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Width of the major grid lines in pixels. 1 to 99. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getGridDivLineWidth() {
     return instance()->GridDivLineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridDivLineWidth() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridDivLineWidth(const long &v) {
     instance()->subHandles[0]->SetInt("GridDivLineWidth",v);
     instance()->GridDivLineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridDivLineWidth() {
     instance()->subHandles[0]->RemoveInt("GridDivLineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridLineColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of the minor grid lines. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getGridLineColor() {
     return instance()->GridLineColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultGridLineColor() {
     const static unsigned long def = 0xB2B2B2FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridLineColor(const unsigned long &v) {
     instance()->subHandles[0]->SetUnsigned("GridLineColor",v);
     instance()->GridLineColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridLineColor() {
     instance()->subHandles[0]->RemoveUnsigned("GridLineColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridDivLineColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of the major grid lines. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getGridDivLineColor() {
     return instance()->GridDivLineColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultGridDivLineColor() {
     const static unsigned long def = 0xB2B2B2FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridDivLineColor(const unsigned long &v) {
     instance()->subHandles[0]->SetUnsigned("GridDivLineColor",v);
     instance()->GridDivLineColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridDivLineColor() {
     instance()->subHandles[0]->RemoveUnsigned("GridDivLineColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docGridTransparency() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Transparency of the grid lines in percent, 0 is opaque. 0 to 100.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getGridTransparency() {
     return instance()->GridTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultGridTransparency() {
     const static long def = 60;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setGridTransparency(const long &v) {
     instance()->subHandles[0]->SetInt("GridTransparency",v);
     instance()->GridTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeGridTransparency() {
     instance()->subHandles[0]->RemoveInt("GridTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docTopRenderGeometryId() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Which kind of geometry is drawn on top in sketch edit mode: 1\n"
@@ -3535,173 +3535,173 @@ const char *SketcherParams::docTopRenderGeometryId() {
 "Rendering order list; applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getTopRenderGeometryId() {
     return instance()->TopRenderGeometryId.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultTopRenderGeometryId() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setTopRenderGeometryId(const long &v) {
     instance()->subHandles[0]->SetInt("TopRenderGeometryId",v);
     instance()->TopRenderGeometryId = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeTopRenderGeometryId() {
     instance()->subHandles[0]->RemoveInt("TopRenderGeometryId");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docMidRenderGeometryId() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Which kind of geometry is drawn in the middle: 1 normal, 2\n"
 "construction, 3 external.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getMidRenderGeometryId() {
     return instance()->MidRenderGeometryId.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultMidRenderGeometryId() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setMidRenderGeometryId(const long &v) {
     instance()->subHandles[0]->SetInt("MidRenderGeometryId",v);
     instance()->MidRenderGeometryId = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeMidRenderGeometryId() {
     instance()->subHandles[0]->RemoveInt("MidRenderGeometryId");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docLowRenderGeometryId() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Which kind of geometry is drawn at the bottom: 1 normal, 2\n"
 "construction, 3 external.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getLowRenderGeometryId() {
     return instance()->LowRenderGeometryId.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultLowRenderGeometryId() {
     const static long def = 3;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setLowRenderGeometryId(const long &v) {
     instance()->subHandles[0]->SetInt("LowRenderGeometryId",v);
     instance()->LowRenderGeometryId = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeLowRenderGeometryId() {
     instance()->subHandles[0]->RemoveInt("LowRenderGeometryId");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docBSplineExternalVisible() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Show the B-spline information overlays for external B-splines too.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getBSplineExternalVisible() {
     return instance()->BSplineExternalVisible.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultBSplineExternalVisible() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setBSplineExternalVisible(const bool &v) {
     instance()->subHandles[0]->SetBool("BSplineExternalVisible",v);
     instance()->BSplineExternalVisible = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeBSplineExternalVisible() {
     instance()->subHandles[0]->RemoveBool("BSplineExternalVisible");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docEditDatumInPlace() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Edit a dimension's value in a field at its label instead of in a\n"
 "dialog. Applies to the next edit.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getEditDatumInPlace() {
     return instance()->EditDatumInPlace.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultEditDatumInPlace() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setEditDatumInPlace(const bool &v) {
     instance()->subHandles[0]->SetBool("EditDatumInPlace",v);
     instance()->EditDatumInPlace = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeEditDatumInPlace() {
     instance()->subHandles[0]->RemoveBool("EditDatumInPlace");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDatumEscapeTakesBack() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Esc cancels the dimension value being typed at a label instead of\n"
 "leaving the field with the value entered.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getDatumEscapeTakesBack() {
     return instance()->DatumEscapeTakesBack.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultDatumEscapeTakesBack() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDatumEscapeTakesBack(const bool &v) {
     instance()->subHandles[0]->SetBool("DatumEscapeTakesBack",v);
     instance()->DatumEscapeTakesBack = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDatumEscapeTakesBack() {
     instance()->subHandles[0]->RemoveBool("DatumEscapeTakesBack");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docShowDirectionalAutoConstraintHints() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Show helper lines for direction based automatic constraints (line\n"
@@ -3709,58 +3709,58 @@ const char *SketcherParams::docShowDirectionalAutoConstraintHints() {
 "once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getShowDirectionalAutoConstraintHints() {
     return instance()->ShowDirectionalAutoConstraintHints.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultShowDirectionalAutoConstraintHints() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setShowDirectionalAutoConstraintHints(const bool &v) {
     instance()->subHandles[0]->SetBool("ShowDirectionalAutoConstraintHints",v);
     instance()->ShowDirectionalAutoConstraintHints = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeShowDirectionalAutoConstraintHints() {
     instance()->subHandles[0]->RemoveBool("ShowDirectionalAutoConstraintHints");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDragAutoConstraintDelay() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Time in milliseconds the pointer must rest while dragging before\n"
 "an automatic constraint is offered. 0 to 5000.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getDragAutoConstraintDelay() {
     return instance()->DragAutoConstraintDelay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultDragAutoConstraintDelay() {
     const static long def = 400;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDragAutoConstraintDelay(const long &v) {
     instance()->subHandles[0]->SetInt("DragAutoConstraintDelay",v);
     instance()->DragAutoConstraintDelay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDragAutoConstraintDelay() {
     instance()->subHandles[0]->RemoveInt("DragAutoConstraintDelay");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docNotifyConstraintSubstitutions() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Show a message when the Sketcher replaces constraints\n"
@@ -3768,480 +3768,480 @@ const char *SketcherParams::docNotifyConstraintSubstitutions() {
 "endpoint tangency.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getNotifyConstraintSubstitutions() {
     return instance()->NotifyConstraintSubstitutions.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultNotifyConstraintSubstitutions() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setNotifyConstraintSubstitutions(const bool &v) {
     instance()->subHandles[0]->SetBool("NotifyConstraintSubstitutions",v);
     instance()->NotifyConstraintSubstitutions = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeNotifyConstraintSubstitutions() {
     instance()->subHandles[0]->RemoveBool("NotifyConstraintSubstitutions");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docEdgeWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line width of normal geometry in edit mode, in pixels. 1 to 99.\n"
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getEdgeWidth() {
     return instance()->EdgeWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultEdgeWidth() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setEdgeWidth(const long &v) {
     instance()->subHandles[2]->SetInt("EdgeWidth",v);
     instance()->EdgeWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeEdgeWidth() {
     instance()->subHandles[2]->RemoveInt("EdgeWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docEdgePattern() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line pattern of normal geometry in edit mode, a 16 bit stipple\n"
 "mask.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getEdgePattern() {
     return instance()->EdgePattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultEdgePattern() {
     const static long def = 65535;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setEdgePattern(const long &v) {
     instance()->subHandles[2]->SetInt("EdgePattern",v);
     instance()->EdgePattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeEdgePattern() {
     instance()->subHandles[2]->RemoveInt("EdgePattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstructionWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line width of construction geometry in edit mode, in pixels.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getConstructionWidth() {
     return instance()->ConstructionWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultConstructionWidth() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstructionWidth(const long &v) {
     instance()->subHandles[2]->SetInt("ConstructionWidth",v);
     instance()->ConstructionWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstructionWidth() {
     instance()->subHandles[2]->RemoveInt("ConstructionWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstructionPattern() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line pattern of construction geometry in edit mode.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getConstructionPattern() {
     return instance()->ConstructionPattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultConstructionPattern() {
     const static long def = 64764;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstructionPattern(const long &v) {
     instance()->subHandles[2]->SetInt("ConstructionPattern",v);
     instance()->ConstructionPattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstructionPattern() {
     instance()->subHandles[2]->RemoveInt("ConstructionPattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docInternalWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line width of internal alignment geometry in edit mode, in pixels.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getInternalWidth() {
     return instance()->InternalWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultInternalWidth() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setInternalWidth(const long &v) {
     instance()->subHandles[2]->SetInt("InternalWidth",v);
     instance()->InternalWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeInternalWidth() {
     instance()->subHandles[2]->RemoveInt("InternalWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docInternalPattern() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line pattern of internal alignment geometry in edit mode.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getInternalPattern() {
     return instance()->InternalPattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultInternalPattern() {
     const static long def = 64764;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setInternalPattern(const long &v) {
     instance()->subHandles[2]->SetInt("InternalPattern",v);
     instance()->InternalPattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeInternalPattern() {
     instance()->subHandles[2]->RemoveInt("InternalPattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExternalWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line width of external geometry in edit mode, in pixels.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getExternalWidth() {
     return instance()->ExternalWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultExternalWidth() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExternalWidth(const long &v) {
     instance()->subHandles[2]->SetInt("ExternalWidth",v);
     instance()->ExternalWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExternalWidth() {
     instance()->subHandles[2]->RemoveInt("ExternalWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExternalPattern() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line pattern of external geometry in edit mode.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getExternalPattern() {
     return instance()->ExternalPattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultExternalPattern() {
     const static long def = 64764;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExternalPattern(const long &v) {
     instance()->subHandles[2]->SetInt("ExternalPattern",v);
     instance()->ExternalPattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExternalPattern() {
     instance()->subHandles[2]->RemoveInt("ExternalPattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExternalDefiningWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line width of defining external geometry in edit mode, in pixels.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getExternalDefiningWidth() {
     return instance()->ExternalDefiningWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultExternalDefiningWidth() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExternalDefiningWidth(const long &v) {
     instance()->subHandles[2]->SetInt("ExternalDefiningWidth",v);
     instance()->ExternalDefiningWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExternalDefiningWidth() {
     instance()->subHandles[2]->RemoveInt("ExternalDefiningWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExternalDefiningPattern() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line pattern of defining external geometry in edit mode.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getExternalDefiningPattern() {
     return instance()->ExternalDefiningPattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultExternalDefiningPattern() {
     const static long def = 65535;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExternalDefiningPattern(const long &v) {
     instance()->subHandles[2]->SetInt("ExternalDefiningPattern",v);
     instance()->ExternalDefiningPattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExternalDefiningPattern() {
     instance()->subHandles[2]->RemoveInt("ExternalDefiningPattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docInformationWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line width of the information layer (B-spline polygons, combs,\n"
 "hints), in pixels.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getInformationWidth() {
     return instance()->InformationWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultInformationWidth() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setInformationWidth(const long &v) {
     instance()->subHandles[2]->SetInt("InformationWidth",v);
     instance()->InformationWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeInformationWidth() {
     instance()->subHandles[2]->RemoveInt("InformationWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docInformationPattern() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line pattern of the information layer.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getInformationPattern() {
     return instance()->InformationPattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultInformationPattern() {
     const static long def = 64764;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setInformationPattern(const long &v) {
     instance()->subHandles[2]->SetInt("InformationPattern",v);
     instance()->InformationPattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeInformationPattern() {
     instance()->subHandles[2]->RemoveInt("InformationPattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDimensionalConstraintLineWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line width of dimensional constraints, in pixels. 1 to 4.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getDimensionalConstraintLineWidth() {
     return instance()->DimensionalConstraintLineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultDimensionalConstraintLineWidth() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDimensionalConstraintLineWidth(const long &v) {
     instance()->subHandles[2]->SetInt("DimensionalConstraintLineWidth",v);
     instance()->DimensionalConstraintLineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDimensionalConstraintLineWidth() {
     instance()->subHandles[2]->RemoveInt("DimensionalConstraintLineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDimensionalConstraintLinePattern() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line pattern of dimensional constraints.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getDimensionalConstraintLinePattern() {
     return instance()->DimensionalConstraintLinePattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultDimensionalConstraintLinePattern() {
     const static long def = 65535;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDimensionalConstraintLinePattern(const long &v) {
     instance()->subHandles[2]->SetInt("DimensionalConstraintLinePattern",v);
     instance()->DimensionalConstraintLinePattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDimensionalConstraintLinePattern() {
     instance()->subHandles[2]->RemoveInt("DimensionalConstraintLinePattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAxisLineWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line width of the sketch axes in edit mode, in pixels.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getAxisLineWidth() {
     return instance()->AxisLineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultAxisLineWidth() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAxisLineWidth(const long &v) {
     instance()->subHandles[2]->SetInt("AxisLineWidth",v);
     instance()->AxisLineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAxisLineWidth() {
     instance()->subHandles[2]->RemoveInt("AxisLineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAxisLinePattern() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Line pattern of the sketch axes in edit mode.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getAxisLinePattern() {
     return instance()->AxisLinePattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultAxisLinePattern() {
     const static long def = 65535;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAxisLinePattern(const long &v) {
     instance()->subHandles[2]->SetInt("AxisLinePattern",v);
     instance()->AxisLinePattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAxisLinePattern() {
     instance()->subHandles[2]->RemoveInt("AxisLinePattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSingleDimensioningTool() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Put the single Dimension tool on the Sketcher tool bar. Together\n"
@@ -4250,116 +4250,116 @@ const char *SketcherParams::docSingleDimensioningTool() {
 "saved.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getSingleDimensioningTool() {
     return instance()->SingleDimensioningTool.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultSingleDimensioningTool() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSingleDimensioningTool(const bool &v) {
     instance()->subHandles[3]->SetBool("SingleDimensioningTool",v);
     instance()->SingleDimensioningTool = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSingleDimensioningTool() {
     instance()->subHandles[3]->RemoveBool("SingleDimensioningTool");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSeparatedDimensioningTools() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Put the separate dimension tools (horizontal, vertical, distance,\n"
 "radius/diameter, angle, lock) on the Sketcher tool bar.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getSeparatedDimensioningTools() {
     return instance()->SeparatedDimensioningTools.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultSeparatedDimensioningTools() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSeparatedDimensioningTools(const bool &v) {
     instance()->subHandles[3]->SetBool("SeparatedDimensioningTools",v);
     instance()->SeparatedDimensioningTools = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSeparatedDimensioningTools() {
     instance()->subHandles[3]->RemoveBool("SeparatedDimensioningTools");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDimensioningDiameter() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Let the Dimension tool create diameters. With radius also on the\n"
 "tool picks: diameter for circles, radius for arcs.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getDimensioningDiameter() {
     return instance()->DimensioningDiameter.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultDimensioningDiameter() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDimensioningDiameter(const bool &v) {
     instance()->subHandles[3]->SetBool("DimensioningDiameter",v);
     instance()->DimensioningDiameter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDimensioningDiameter() {
     instance()->subHandles[3]->RemoveBool("DimensioningDiameter");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDimensioningRadius() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Let the Dimension tool create radii. With diameter also on the\n"
 "tool picks: diameter for circles, radius for arcs.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getDimensioningRadius() {
     return instance()->DimensioningRadius.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultDimensioningRadius() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDimensioningRadius(const bool &v) {
     instance()->subHandles[3]->SetBool("DimensioningRadius",v);
     instance()->DimensioningRadius = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDimensioningRadius() {
     instance()->subHandles[3]->RemoveBool("DimensioningRadius");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAutoScaleMode() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Scale the whole sketch to the value of its first dimension: 0\n"
@@ -4367,29 +4367,29 @@ const char *SketcherParams::docAutoScaleMode() {
 "visible. Applies to the next dimension.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getAutoScaleMode() {
     return instance()->AutoScaleMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultAutoScaleMode() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAutoScaleMode(const long &v) {
     instance()->subHandles[3]->SetInt("AutoScaleMode",v);
     instance()->AutoScaleMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAutoScaleMode() {
     instance()->subHandles[3]->RemoveInt("AutoScaleMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docOnViewParameterVisibility() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Which on-view parameters a drawing tool shows at the cursor: 0\n"
@@ -4397,29 +4397,29 @@ const char *SketcherParams::docOnViewParameterVisibility() {
 "next tool started.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getOnViewParameterVisibility() {
     return instance()->OnViewParameterVisibility.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultOnViewParameterVisibility() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setOnViewParameterVisibility(const long &v) {
     instance()->subHandles[4]->SetInt("OnViewParameterVisibility",v);
     instance()->OnViewParameterVisibility = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeOnViewParameterVisibility() {
     instance()->subHandles[4]->RemoveInt("OnViewParameterVisibility");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docUnifiedCoincident() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Use one tool for coincident and point-on-object constraints. Tool\n"
@@ -4427,174 +4427,174 @@ const char *SketcherParams::docUnifiedCoincident() {
 "after a restart.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getUnifiedCoincident() {
     return instance()->UnifiedCoincident.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultUnifiedCoincident() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setUnifiedCoincident(const bool &v) {
     instance()->subHandles[5]->SetBool("UnifiedCoincident",v);
     instance()->UnifiedCoincident = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeUnifiedCoincident() {
     instance()->subHandles[5]->RemoveBool("UnifiedCoincident");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docAutoHorVer() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Use one tool that chooses between a horizontal and a vertical\n"
 "constraint. Tool bars follow when the page is saved.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getAutoHorVer() {
     return instance()->AutoHorVer.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultAutoHorVer() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setAutoHorVer(const bool &v) {
     instance()->subHandles[5]->SetBool("AutoHorVer",v);
     instance()->AutoHorVer = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeAutoHorVer() {
     instance()->subHandles[5]->RemoveBool("AutoHorVer");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docUnifiedLineCommands() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Group the polyline and line commands under one tool bar button.\n"
 "Tool bars follow when the page is saved.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getUnifiedLineCommands() {
     return instance()->UnifiedLineCommands.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultUnifiedLineCommands() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setUnifiedLineCommands(const bool &v) {
     instance()->subHandles[6]->SetBool("UnifiedLineCommands",v);
     instance()->UnifiedLineCommands = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeUnifiedLineCommands() {
     instance()->subHandles[6]->RemoveBool("UnifiedLineCommands");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSnap() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Master switch for snapping in sketch edit mode. Toggled by the\n"
 "Snap tool bar button; applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getSnap() {
     return instance()->Snap.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultSnap() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSnap(const bool &v) {
     instance()->subHandles[7]->SetBool("Snap",v);
     instance()->Snap = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSnap() {
     instance()->subHandles[7]->RemoveBool("Snap");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSnapToObjects() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Snap new points to the preselected object, and to the middle of\n"
 "lines and arcs. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getSnapToObjects() {
     return instance()->SnapToObjects.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultSnapToObjects() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSnapToObjects(const bool &v) {
     instance()->subHandles[7]->SetBool("SnapToObjects",v);
     instance()->SnapToObjects = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSnapToObjects() {
     instance()->subHandles[7]->RemoveBool("SnapToObjects");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSnapToGrid() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Snap new points to the nearest grid line when closer than a fifth\n"
 "of the grid spacing. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getSnapToGrid() {
     return instance()->SnapToGrid.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultSnapToGrid() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSnapToGrid(const bool &v) {
     instance()->subHandles[7]->SetBool("SnapToGrid",v);
     instance()->SnapToGrid = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSnapToGrid() {
     instance()->subHandles[7]->RemoveBool("SnapToGrid");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSnapAngle() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Angular step in degrees for tools that snap at an angle while Ctrl\n"
@@ -4602,78 +4602,78 @@ const char *SketcherParams::docSnapAngle() {
 "once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double SketcherParams::getSnapAngle() {
     return instance()->SnapAngle.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & SketcherParams::defaultSnapAngle() {
     const static double def = 5.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSnapAngle(const double &v) {
     instance()->subHandles[7]->SetFloat("SnapAngle",v);
     instance()->SnapAngle = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSnapAngle() {
     instance()->subHandles[7]->RemoveFloat("SnapAngle");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docElementIconSize() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Size in pixels of the icons in the element list of the sketch task\n"
 "panel. 16 to 128. Takes effect the next time a sketch is edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getElementIconSize() {
     return instance()->ElementIconSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultElementIconSize() {
     const static long def = 32;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setElementIconSize(const long &v) {
     instance()->subHandles[8]->SetInt("ElementIconSize",v);
     instance()->ElementIconSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeElementIconSize() {
     instance()->subHandles[8]->RemoveInt("ElementIconSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docEditSketcherFontName() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Font family of the dimension labels in sketch edit mode. Empty\n"
 "means the labels' own font. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getEditSketcherFontName() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->EditSketcherFontName;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultEditSketcherFontName() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setEditSketcherFontName(const std::string &v) {
     instance()->subHandles[9]->SetASCII("EditSketcherFontName",v);
     auto inst = instance();
@@ -4681,12 +4681,12 @@ void SketcherParams::setEditSketcherFontName(const std::string &v) {
     inst->EditSketcherFontName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeEditSketcherFontName() {
     instance()->subHandles[9]->RemoveASCII("EditSketcherFontName");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docEditSketcherFontSize() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Size in pixels of the dimension labels in sketch edit mode. 0, the\n"
@@ -4694,29 +4694,29 @@ const char *SketcherParams::docEditSketcherFontSize() {
 "font. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getEditSketcherFontSize() {
     return instance()->EditSketcherFontSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultEditSketcherFontSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setEditSketcherFontSize(const long &v) {
     instance()->subHandles[9]->SetInt("EditSketcherFontSize",v);
     instance()->EditSketcherFontSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeEditSketcherFontSize() {
     instance()->subHandles[9]->RemoveInt("EditSketcherFontSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstraintSymbolSize() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Size in pixels of the constraint symbols in sketch edit mode, 6 at\n"
@@ -4724,578 +4724,578 @@ const char *SketcherParams::docConstraintSymbolSize() {
 "application's font. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getConstraintSymbolSize() {
     return instance()->ConstraintSymbolSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultConstraintSymbolSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstraintSymbolSize(const long &v) {
     instance()->subHandles[9]->SetInt("ConstraintSymbolSize",v);
     instance()->ConstraintSymbolSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstraintSymbolSize() {
     instance()->subHandles[9]->RemoveInt("ConstraintSymbolSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstraintIconLabelsPerLine() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "How many constraint numbers fit on one line of the label beside a\n"
 "combined constraint icon, 1 to 100.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getConstraintIconLabelsPerLine() {
     return instance()->ConstraintIconLabelsPerLine.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultConstraintIconLabelsPerLine() {
     const static long def = 10;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstraintIconLabelsPerLine(const long &v) {
     instance()->subHandles[9]->SetInt("ConstraintIconLabelsPerLine",v);
     instance()->ConstraintIconLabelsPerLine = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstraintIconLabelsPerLine() {
     instance()->subHandles[9]->RemoveInt("ConstraintIconLabelsPerLine");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstraintIconLabelLines() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Largest number of lines of the label beside a combined constraint\n"
 "icon, 1 to 100.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getConstraintIconLabelLines() {
     return instance()->ConstraintIconLabelLines.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultConstraintIconLabelLines() {
     const static long def = 3;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstraintIconLabelLines(const long &v) {
     instance()->subHandles[9]->SetInt("ConstraintIconLabelLines",v);
     instance()->ConstraintIconLabelLines = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstraintIconLabelLines() {
     instance()->subHandles[9]->RemoveInt("ConstraintIconLabelLines");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docViewScalingFactor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Scale factor of the fixed pixel sizes of sketch edit mode (points,\n"
 "constraint lines), 0.5 to 5. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double SketcherParams::getViewScalingFactor() {
     return instance()->ViewScalingFactor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & SketcherParams::defaultViewScalingFactor() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setViewScalingFactor(const double &v) {
     instance()->subHandles[9]->SetFloat("ViewScalingFactor",v);
     instance()->ViewScalingFactor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeViewScalingFactor() {
     instance()->subHandles[9]->RemoveFloat("ViewScalingFactor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSegmentsPerGeometry() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Number of straight segments a curve is drawn with in sketch edit\n"
 "mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getSegmentsPerGeometry() {
     return instance()->SegmentsPerGeometry.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultSegmentsPerGeometry() {
     const static long def = 50;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSegmentsPerGeometry(const long &v) {
     instance()->subHandles[9]->SetInt("SegmentsPerGeometry",v);
     instance()->SegmentsPerGeometry = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSegmentsPerGeometry() {
     instance()->subHandles[9]->RemoveInt("SegmentsPerGeometry");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docCursorTextColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of the coordinate text shown at the cursor in sketch edit\n"
 "mode. Takes effect the next time a sketch is edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getCursorTextColor() {
     return instance()->CursorTextColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultCursorTextColor() {
     const static unsigned long def = 0x0000FFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setCursorTextColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("CursorTextColor",v);
     instance()->CursorTextColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeCursorTextColor() {
     instance()->subHandles[9]->RemoveUnsigned("CursorTextColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSketchEdgeColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of a sketch's edges outside edit mode, for sketches that\n"
 "use automatic colours. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getSketchEdgeColor() {
     return instance()->SketchEdgeColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultSketchEdgeColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSketchEdgeColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("SketchEdgeColor",v);
     instance()->SketchEdgeColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSketchEdgeColor() {
     instance()->subHandles[9]->RemoveUnsigned("SketchEdgeColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSketchVertexColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of a sketch's vertices outside edit mode, for sketches that\n"
 "use automatic colours. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getSketchVertexColor() {
     return instance()->SketchVertexColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultSketchVertexColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSketchVertexColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("SketchVertexColor",v);
     instance()->SketchVertexColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSketchVertexColor() {
     instance()->subHandles[9]->RemoveUnsigned("SketchVertexColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docEditedEdgeColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of normal geometry in sketch edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getEditedEdgeColor() {
     return instance()->EditedEdgeColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultEditedEdgeColor() {
     const static unsigned long def = 0xFFFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setEditedEdgeColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("EditedEdgeColor",v);
     instance()->EditedEdgeColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeEditedEdgeColor() {
     instance()->subHandles[9]->RemoveUnsigned("EditedEdgeColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstructionColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of construction geometry in sketch edit mode. Applies at\n"
 "once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getConstructionColor() {
     return instance()->ConstructionColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultConstructionColor() {
     const static unsigned long def = 0x0000DCFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstructionColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("ConstructionColor",v);
     instance()->ConstructionColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstructionColor() {
     instance()->subHandles[9]->RemoveUnsigned("ConstructionColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docInternalAlignedGeoColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of internal alignment geometry in sketch edit mode. Applies\n"
 "at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getInternalAlignedGeoColor() {
     return instance()->InternalAlignedGeoColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultInternalAlignedGeoColor() {
     const static unsigned long def = 0xB2B27FFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setInternalAlignedGeoColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("InternalAlignedGeoColor",v);
     instance()->InternalAlignedGeoColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeInternalAlignedGeoColor() {
     instance()->subHandles[9]->RemoveUnsigned("InternalAlignedGeoColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docFullyConstraintElementColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of a fully constrained element of normal geometry in sketch\n"
 "edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getFullyConstraintElementColor() {
     return instance()->FullyConstraintElementColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultFullyConstraintElementColor() {
     const static unsigned long def = 0x80D0A0FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setFullyConstraintElementColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("FullyConstraintElementColor",v);
     instance()->FullyConstraintElementColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeFullyConstraintElementColor() {
     instance()->subHandles[9]->RemoveUnsigned("FullyConstraintElementColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docFullyConstraintConstructionElementColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of a fully constrained element of construction geometry in\n"
 "sketch edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getFullyConstraintConstructionElementColor() {
     return instance()->FullyConstraintConstructionElementColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultFullyConstraintConstructionElementColor() {
     const static unsigned long def = 0x8FA9FDFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setFullyConstraintConstructionElementColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("FullyConstraintConstructionElementColor",v);
     instance()->FullyConstraintConstructionElementColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeFullyConstraintConstructionElementColor() {
     instance()->subHandles[9]->RemoveUnsigned("FullyConstraintConstructionElementColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docFullyConstraintInternalAlignmentColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of a fully constrained element of internal alignment\n"
 "geometry in sketch edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getFullyConstraintInternalAlignmentColor() {
     return instance()->FullyConstraintInternalAlignmentColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultFullyConstraintInternalAlignmentColor() {
     const static unsigned long def = 0xDEDEC8FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setFullyConstraintInternalAlignmentColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("FullyConstraintInternalAlignmentColor",v);
     instance()->FullyConstraintInternalAlignmentColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeFullyConstraintInternalAlignmentColor() {
     instance()->subHandles[9]->RemoveUnsigned("FullyConstraintInternalAlignmentColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docInvalidSketchColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of the geometry of a sketch with conflicting or redundant\n"
 "constraints in sketch edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getInvalidSketchColor() {
     return instance()->InvalidSketchColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultInvalidSketchColor() {
     const static unsigned long def = 0xFF6D00FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setInvalidSketchColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("InvalidSketchColor",v);
     instance()->InvalidSketchColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeInvalidSketchColor() {
     instance()->subHandles[9]->RemoveUnsigned("InvalidSketchColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docFullyConstrainedColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of the geometry of a fully constrained sketch in sketch\n"
 "edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getFullyConstrainedColor() {
     return instance()->FullyConstrainedColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultFullyConstrainedColor() {
     const static unsigned long def = 0x00FF00FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setFullyConstrainedColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("FullyConstrainedColor",v);
     instance()->FullyConstrainedColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeFullyConstrainedColor() {
     instance()->subHandles[9]->RemoveUnsigned("FullyConstrainedColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstrainedDimColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of dimensional constraints in sketch edit mode. Applies at\n"
 "once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getConstrainedDimColor() {
     return instance()->ConstrainedDimColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultConstrainedDimColor() {
     const static unsigned long def = 0xFF2600FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstrainedDimColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("ConstrainedDimColor",v);
     instance()->ConstrainedDimColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstrainedDimColor() {
     instance()->subHandles[9]->RemoveUnsigned("ConstrainedDimColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstrainedIcoColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of constraint symbols in sketch edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getConstrainedIcoColor() {
     return instance()->ConstrainedIcoColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultConstrainedIcoColor() {
     const static unsigned long def = 0xFF2600FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstrainedIcoColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("ConstrainedIcoColor",v);
     instance()->ConstrainedIcoColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstrainedIcoColor() {
     instance()->subHandles[9]->RemoveUnsigned("ConstrainedIcoColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSketch3DDimColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of dimensional constraints in 3D sketch edit mode, the 3D\n"
 "sketch's light teal, bordered in its outline colour. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getSketch3DDimColor() {
     return instance()->Sketch3DDimColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultSketch3DDimColor() {
     const static unsigned long def = 0x4DD0E1FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSketch3DDimColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("Sketch3DDimColor",v);
     instance()->Sketch3DDimColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSketch3DDimColor() {
     instance()->subHandles[9]->RemoveUnsigned("Sketch3DDimColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSketch3DIcoColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of constraint symbols in 3D sketch edit mode, the 3D\n"
 "sketch's light teal, bordered in its outline colour. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getSketch3DIcoColor() {
     return instance()->Sketch3DIcoColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultSketch3DIcoColor() {
     const static unsigned long def = 0x4DD0E1FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSketch3DIcoColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("Sketch3DIcoColor",v);
     instance()->Sketch3DIcoColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSketch3DIcoColor() {
     instance()->subHandles[9]->RemoveUnsigned("Sketch3DIcoColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSketch3DOutlineColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of the border round a 3D sketch's dimensions and constraint\n"
@@ -5303,203 +5303,203 @@ const char *SketcherParams::docSketch3DOutlineColor() {
 "Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getSketch3DOutlineColor() {
     return instance()->Sketch3DOutlineColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultSketch3DOutlineColor() {
     const static unsigned long def = 0x00292DFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSketch3DOutlineColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("Sketch3DOutlineColor",v);
     instance()->Sketch3DOutlineColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSketch3DOutlineColor() {
     instance()->subHandles[9]->RemoveUnsigned("Sketch3DOutlineColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstrainedOutlineColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of the border round a sketch's dimensions, constraint\n"
 "symbols and on-view parameters in edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getConstrainedOutlineColor() {
     return instance()->ConstrainedOutlineColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultConstrainedOutlineColor() {
     const static unsigned long def = 0x280000FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstrainedOutlineColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("ConstrainedOutlineColor",v);
     instance()->ConstrainedOutlineColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstrainedOutlineColor() {
     instance()->subHandles[9]->RemoveUnsigned("ConstrainedOutlineColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSketch3DDimColorLight() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of dimensional constraints in 3D sketch edit mode when the\n"
 "view's background is light. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getSketch3DDimColorLight() {
     return instance()->Sketch3DDimColorLight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultSketch3DDimColorLight() {
     const static unsigned long def = 0x00575EFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSketch3DDimColorLight(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("Sketch3DDimColorLight",v);
     instance()->Sketch3DDimColorLight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSketch3DDimColorLight() {
     instance()->subHandles[9]->RemoveUnsigned("Sketch3DDimColorLight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSketch3DIcoColorLight() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of constraint symbols in 3D sketch edit mode when the view's\n"
 "background is light. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getSketch3DIcoColorLight() {
     return instance()->Sketch3DIcoColorLight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultSketch3DIcoColorLight() {
     const static unsigned long def = 0x00575EFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSketch3DIcoColorLight(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("Sketch3DIcoColorLight",v);
     instance()->Sketch3DIcoColorLight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSketch3DIcoColorLight() {
     instance()->subHandles[9]->RemoveUnsigned("Sketch3DIcoColorLight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSketch3DOutlineColorLight() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of the border round a 3D sketch's dimensions and constraint\n"
 "symbols when the view's background is light. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getSketch3DOutlineColorLight() {
     return instance()->Sketch3DOutlineColorLight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultSketch3DOutlineColorLight() {
     const static unsigned long def = 0xEEF9FAFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSketch3DOutlineColorLight(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("Sketch3DOutlineColorLight",v);
     instance()->Sketch3DOutlineColorLight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSketch3DOutlineColorLight() {
     instance()->subHandles[9]->RemoveUnsigned("Sketch3DOutlineColorLight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstrainedDimColorLight() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of dimensional constraints in sketch edit mode when the\n"
 "view's background is light. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getConstrainedDimColorLight() {
     return instance()->ConstrainedDimColorLight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultConstrainedDimColorLight() {
     const static unsigned long def = 0xA01800FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstrainedDimColorLight(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("ConstrainedDimColorLight",v);
     instance()->ConstrainedDimColorLight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstrainedDimColorLight() {
     instance()->subHandles[9]->RemoveUnsigned("ConstrainedDimColorLight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstrainedIcoColorLight() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of constraint symbols in sketch edit mode when the view's\n"
 "background is light. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getConstrainedIcoColorLight() {
     return instance()->ConstrainedIcoColorLight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultConstrainedIcoColorLight() {
     const static unsigned long def = 0xA01800FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstrainedIcoColorLight(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("ConstrainedIcoColorLight",v);
     instance()->ConstrainedIcoColorLight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstrainedIcoColorLight() {
     instance()->subHandles[9]->RemoveUnsigned("ConstrainedIcoColorLight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstrainedOutlineColorLight() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of the border round a sketch's dimensions, constraint symbols\n"
@@ -5507,29 +5507,29 @@ const char *SketcherParams::docConstrainedOutlineColorLight() {
 "at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getConstrainedOutlineColorLight() {
     return instance()->ConstrainedOutlineColorLight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultConstrainedOutlineColorLight() {
     const static unsigned long def = 0xFFF4F2FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstrainedOutlineColorLight(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("ConstrainedOutlineColorLight",v);
     instance()->ConstrainedOutlineColorLight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstrainedOutlineColorLight() {
     instance()->subHandles[9]->RemoveUnsigned("ConstrainedOutlineColorLight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstraintOutlineWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Width in pixels of the border round the dimensions, constraint\n"
@@ -5537,424 +5537,424 @@ const char *SketcherParams::docConstraintOutlineWidth() {
 "0 for none. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getConstraintOutlineWidth() {
     return instance()->ConstraintOutlineWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultConstraintOutlineWidth() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstraintOutlineWidth(const long &v) {
     instance()->subHandles[9]->SetInt("ConstraintOutlineWidth",v);
     instance()->ConstraintOutlineWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstraintOutlineWidth() {
     instance()->subHandles[9]->RemoveInt("ConstraintOutlineWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docNonDrivingConstrDimColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of reference (non-driving) dimensional constraints in\n"
 "sketch edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getNonDrivingConstrDimColor() {
     return instance()->NonDrivingConstrDimColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultNonDrivingConstrDimColor() {
     const static unsigned long def = 0x0026FFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setNonDrivingConstrDimColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("NonDrivingConstrDimColor",v);
     instance()->NonDrivingConstrDimColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeNonDrivingConstrDimColor() {
     instance()->subHandles[9]->RemoveUnsigned("NonDrivingConstrDimColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExprBasedConstrDimColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of dimensional constraints whose value is an expression in\n"
 "sketch edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getExprBasedConstrDimColor() {
     return instance()->ExprBasedConstrDimColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultExprBasedConstrDimColor() {
     const static unsigned long def = 0xFF7F26FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExprBasedConstrDimColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("ExprBasedConstrDimColor",v);
     instance()->ExprBasedConstrDimColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExprBasedConstrDimColor() {
     instance()->subHandles[9]->RemoveUnsigned("ExprBasedConstrDimColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDeactivatedConstrDimColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of deactivated constraints in sketch edit mode. Applies at\n"
 "once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getDeactivatedConstrDimColor() {
     return instance()->DeactivatedConstrDimColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultDeactivatedConstrDimColor() {
     const static unsigned long def = 0xCCCCCCFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDeactivatedConstrDimColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("DeactivatedConstrDimColor",v);
     instance()->DeactivatedConstrDimColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDeactivatedConstrDimColor() {
     instance()->subHandles[9]->RemoveUnsigned("DeactivatedConstrDimColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExternalColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of external geometry in sketch edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getExternalColor() {
     return instance()->ExternalColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultExternalColor() {
     const static unsigned long def = 0xCC3399FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExternalColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("ExternalColor",v);
     instance()->ExternalColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExternalColor() {
     instance()->subHandles[9]->RemoveUnsigned("ExternalColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExternalDefiningColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of defining external geometry in sketch edit mode. Applies\n"
 "at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getExternalDefiningColor() {
     return instance()->ExternalDefiningColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultExternalDefiningColor() {
     const static unsigned long def = 0xCC3399FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExternalDefiningColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("ExternalDefiningColor",v);
     instance()->ExternalDefiningColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExternalDefiningColor() {
     instance()->subHandles[9]->RemoveUnsigned("ExternalDefiningColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docInformationColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of the information layer -- B-spline polygons, combs, hints\n"
 "-- in sketch edit mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getInformationColor() {
     return instance()->InformationColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultInformationColor() {
     const static unsigned long def = 0x00FF00FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setInformationColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("InformationColor",v);
     instance()->InformationColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeInformationColor() {
     instance()->subHandles[9]->RemoveUnsigned("InformationColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docFrozenColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of frozen external geometry in sketch edit mode. Applies at\n"
 "once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getFrozenColor() {
     return instance()->FrozenColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultFrozenColor() {
     const static unsigned long def = 0x7FFFFFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setFrozenColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("FrozenColor",v);
     instance()->FrozenColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeFrozenColor() {
     instance()->subHandles[9]->RemoveUnsigned("FrozenColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDetachedColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of detached external geometry in sketch edit mode. Applies\n"
 "at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getDetachedColor() {
     return instance()->DetachedColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultDetachedColor() {
     const static unsigned long def = 0x1C7F1CFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDetachedColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("DetachedColor",v);
     instance()->DetachedColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDetachedColor() {
     instance()->subHandles[9]->RemoveUnsigned("DetachedColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docMissingColor() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Colour of external geometry whose source is missing in sketch edit\n"
 "mode. Applies at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long SketcherParams::getMissingColor() {
     return instance()->MissingColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & SketcherParams::defaultMissingColor() {
     const static unsigned long def = 0x7F00FFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setMissingColor(const unsigned long &v) {
     instance()->subHandles[9]->SetUnsigned("MissingColor",v);
     instance()->MissingColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeMissingColor() {
     instance()->subHandles[9]->RemoveUnsigned("MissingColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDefaultSolver() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Algorithm a sketch is solved with: 0 BFGS, 1 Levenberg-Marquardt,\n"
 "2 DogLeg. Used at the next solve.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getDefaultSolver() {
     return instance()->DefaultSolver.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultDefaultSolver() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDefaultSolver(const long &v) {
     instance()->subHandles[10]->SetInt("DefaultSolver",v);
     instance()->DefaultSolver = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDefaultSolver() {
     instance()->subHandles[10]->RemoveInt("DefaultSolver");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDogLegGaussStep() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Gauss step of the DogLeg solver: 0 FullPivLU, 1\n"
 "LeastNormFullPivLU, 2 LeastNormLdlt.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getDogLegGaussStep() {
     return instance()->DogLegGaussStep.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultDogLegGaussStep() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDogLegGaussStep(const long &v) {
     instance()->subHandles[10]->SetInt("DogLegGaussStep",v);
     instance()->DogLegGaussStep = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDogLegGaussStep() {
     instance()->subHandles[10]->RemoveInt("DogLegGaussStep");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docMaxIter() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Largest number of iterations of the sketch solver, up to 999.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getMaxIter() {
     return instance()->MaxIter.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultMaxIter() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setMaxIter(const long &v) {
     instance()->subHandles[10]->SetInt("MaxIter",v);
     instance()->MaxIter = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeMaxIter() {
     instance()->subHandles[10]->RemoveInt("MaxIter");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSketchSizeMultiplier() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Multiply the iteration limit of the sketch solver by the number of\n"
 "parameters of the sketch.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getSketchSizeMultiplier() {
     return instance()->SketchSizeMultiplier.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultSketchSizeMultiplier() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSketchSizeMultiplier(const bool &v) {
     instance()->subHandles[10]->SetBool("SketchSizeMultiplier",v);
     instance()->SketchSizeMultiplier = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSketchSizeMultiplier() {
     instance()->subHandles[10]->RemoveBool("SketchSizeMultiplier");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConvergence() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Squared error below which a solution of the sketch solver counts\n"
 "as converged. Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getConvergence() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Convergence;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultConvergence() {
     const static std::string def = "1E-10";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConvergence(const std::string &v) {
     instance()->subHandles[10]->SetASCII("Convergence",v);
     auto inst = instance();
@@ -5962,60 +5962,60 @@ void SketcherParams::setConvergence(const std::string &v) {
     inst->Convergence = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConvergence() {
     instance()->subHandles[10]->RemoveASCII("Convergence");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docQRMethod() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "QR decomposition used to diagnose a sketch: 0 dense, 1 sparse.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getQRMethod() {
     return instance()->QRMethod.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultQRMethod() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setQRMethod(const long &v) {
     instance()->subHandles[10]->SetInt("QRMethod",v);
     instance()->QRMethod = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeQRMethod() {
     instance()->subHandles[10]->RemoveInt("QRMethod");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docQRPivotThreshold() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Values below this are taken for zero while a sketch is diagnosed\n"
 "by QR decomposition. Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getQRPivotThreshold() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->QRPivotThreshold;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultQRPivotThreshold() {
     const static std::string def = "1E-13";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setQRPivotThreshold(const std::string &v) {
     instance()->subHandles[10]->SetASCII("QRPivotThreshold",v);
     auto inst = instance();
@@ -6023,119 +6023,119 @@ void SketcherParams::setQRPivotThreshold(const std::string &v) {
     inst->QRPivotThreshold = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeQRPivotThreshold() {
     instance()->subHandles[10]->RemoveASCII("QRPivotThreshold");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRedundantDefaultSolver() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Algorithm used to find redundant constraints: 0 BFGS, 1 Levenberg-\n"
 "Marquardt, 2 DogLeg.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getRedundantDefaultSolver() {
     return instance()->RedundantDefaultSolver.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultRedundantDefaultSolver() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRedundantDefaultSolver(const long &v) {
     instance()->subHandles[10]->SetInt("RedundantDefaultSolver",v);
     instance()->RedundantDefaultSolver = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRedundantDefaultSolver() {
     instance()->subHandles[10]->RemoveInt("RedundantDefaultSolver");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRedundantSolverMaxIterations() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Largest number of iterations of the solver that finds redundant\n"
 "constraints, up to 999.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getRedundantSolverMaxIterations() {
     return instance()->RedundantSolverMaxIterations.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultRedundantSolverMaxIterations() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRedundantSolverMaxIterations(const long &v) {
     instance()->subHandles[10]->SetInt("RedundantSolverMaxIterations",v);
     instance()->RedundantSolverMaxIterations = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRedundantSolverMaxIterations() {
     instance()->subHandles[10]->RemoveInt("RedundantSolverMaxIterations");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRedundantSketchSizeMultiplier() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Multiply the iteration limit of the solver that finds redundant\n"
 "constraints by the number of parameters of the sketch.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getRedundantSketchSizeMultiplier() {
     return instance()->RedundantSketchSizeMultiplier.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultRedundantSketchSizeMultiplier() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRedundantSketchSizeMultiplier(const bool &v) {
     instance()->subHandles[10]->SetBool("RedundantSketchSizeMultiplier",v);
     instance()->RedundantSketchSizeMultiplier = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRedundantSketchSizeMultiplier() {
     instance()->subHandles[10]->RemoveBool("RedundantSketchSizeMultiplier");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRedundantConvergence() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Squared error below which a solution counts as converged, for the\n"
 "solver that finds redundant constraints. Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getRedundantConvergence() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->RedundantConvergence;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultRedundantConvergence() {
     const static std::string def = "1E-10";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRedundantConvergence(const std::string &v) {
     instance()->subHandles[10]->SetASCII("RedundantConvergence",v);
     auto inst = instance();
@@ -6143,61 +6143,61 @@ void SketcherParams::setRedundantConvergence(const std::string &v) {
     inst->RedundantConvergence = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRedundantConvergence() {
     instance()->subHandles[10]->RemoveASCII("RedundantConvergence");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDebugMode() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Messages of the sketch solver in the report view: 0 none, 1\n"
 "minimal, 2 at every iteration.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getDebugMode() {
     return instance()->DebugMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultDebugMode() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDebugMode(const long &v) {
     instance()->subHandles[10]->SetInt("DebugMode",v);
     instance()->DebugMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDebugMode() {
     instance()->subHandles[10]->RemoveInt("DebugMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docLM_eps() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance eps of the Levenberg-Marquardt solver. Text, read as a\n"
 "number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getLM_eps() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->LM_eps;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultLM_eps() {
     const static std::string def = "1e-10";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setLM_eps(const std::string &v) {
     instance()->subHandles[10]->SetASCII("LM_eps",v);
     auto inst = instance();
@@ -6205,32 +6205,32 @@ void SketcherParams::setLM_eps(const std::string &v) {
     inst->LM_eps = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeLM_eps() {
     instance()->subHandles[10]->RemoveASCII("LM_eps");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docLM_eps1() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance eps1 of the Levenberg-Marquardt solver. Text, read as a\n"
 "number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getLM_eps1() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->LM_eps1;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultLM_eps1() {
     const static std::string def = "1e-80";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setLM_eps1(const std::string &v) {
     instance()->subHandles[10]->SetASCII("LM_eps1",v);
     auto inst = instance();
@@ -6238,32 +6238,32 @@ void SketcherParams::setLM_eps1(const std::string &v) {
     inst->LM_eps1 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeLM_eps1() {
     instance()->subHandles[10]->RemoveASCII("LM_eps1");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docLM_tau() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Factor tau of the Levenberg-Marquardt solver. Text, read as a\n"
 "number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getLM_tau() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->LM_tau;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultLM_tau() {
     const static std::string def = "0.001";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setLM_tau(const std::string &v) {
     instance()->subHandles[10]->SetASCII("LM_tau",v);
     auto inst = instance();
@@ -6271,31 +6271,31 @@ void SketcherParams::setLM_tau(const std::string &v) {
     inst->LM_tau = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeLM_tau() {
     instance()->subHandles[10]->RemoveASCII("LM_tau");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDL_tolg() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance tolg of the DogLeg solver. Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getDL_tolg() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->DL_tolg;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultDL_tolg() {
     const static std::string def = "1e-80";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDL_tolg(const std::string &v) {
     instance()->subHandles[10]->SetASCII("DL_tolg",v);
     auto inst = instance();
@@ -6303,31 +6303,31 @@ void SketcherParams::setDL_tolg(const std::string &v) {
     inst->DL_tolg = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDL_tolg() {
     instance()->subHandles[10]->RemoveASCII("DL_tolg");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDL_tolx() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance tolx of the DogLeg solver. Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getDL_tolx() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->DL_tolx;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultDL_tolx() {
     const static std::string def = "1e-80";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDL_tolx(const std::string &v) {
     instance()->subHandles[10]->SetASCII("DL_tolx",v);
     auto inst = instance();
@@ -6335,31 +6335,31 @@ void SketcherParams::setDL_tolx(const std::string &v) {
     inst->DL_tolx = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDL_tolx() {
     instance()->subHandles[10]->RemoveASCII("DL_tolx");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDL_tolf() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance tolf of the DogLeg solver. Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getDL_tolf() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->DL_tolf;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultDL_tolf() {
     const static std::string def = "1e-10";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDL_tolf(const std::string &v) {
     instance()->subHandles[10]->SetASCII("DL_tolf",v);
     auto inst = instance();
@@ -6367,32 +6367,32 @@ void SketcherParams::setDL_tolf(const std::string &v) {
     inst->DL_tolf = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDL_tolf() {
     instance()->subHandles[10]->RemoveASCII("DL_tolf");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRedundant_LM_eps() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance eps of Levenberg-Marquardt when it looks for redundant\n"
 "constraints. Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getRedundant_LM_eps() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Redundant_LM_eps;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultRedundant_LM_eps() {
     const static std::string def = "1e-10";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRedundant_LM_eps(const std::string &v) {
     instance()->subHandles[10]->SetASCII("Redundant_LM_eps",v);
     auto inst = instance();
@@ -6400,32 +6400,32 @@ void SketcherParams::setRedundant_LM_eps(const std::string &v) {
     inst->Redundant_LM_eps = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRedundant_LM_eps() {
     instance()->subHandles[10]->RemoveASCII("Redundant_LM_eps");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRedundant_LM_eps1() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance eps1 of Levenberg-Marquardt when it looks for redundant\n"
 "constraints. Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getRedundant_LM_eps1() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Redundant_LM_eps1;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultRedundant_LM_eps1() {
     const static std::string def = "1e-80";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRedundant_LM_eps1(const std::string &v) {
     instance()->subHandles[10]->SetASCII("Redundant_LM_eps1",v);
     auto inst = instance();
@@ -6433,32 +6433,32 @@ void SketcherParams::setRedundant_LM_eps1(const std::string &v) {
     inst->Redundant_LM_eps1 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRedundant_LM_eps1() {
     instance()->subHandles[10]->RemoveASCII("Redundant_LM_eps1");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRedundant_LM_tau() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Factor tau of Levenberg-Marquardt when it looks for redundant\n"
 "constraints. Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getRedundant_LM_tau() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Redundant_LM_tau;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultRedundant_LM_tau() {
     const static std::string def = "0.001";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRedundant_LM_tau(const std::string &v) {
     instance()->subHandles[10]->SetASCII("Redundant_LM_tau",v);
     auto inst = instance();
@@ -6466,32 +6466,32 @@ void SketcherParams::setRedundant_LM_tau(const std::string &v) {
     inst->Redundant_LM_tau = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRedundant_LM_tau() {
     instance()->subHandles[10]->RemoveASCII("Redundant_LM_tau");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRedundant_DL_tolg() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance tolg of DogLeg when it looks for redundant constraints.\n"
 "Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getRedundant_DL_tolg() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Redundant_DL_tolg;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultRedundant_DL_tolg() {
     const static std::string def = "1e-80";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRedundant_DL_tolg(const std::string &v) {
     instance()->subHandles[10]->SetASCII("Redundant_DL_tolg",v);
     auto inst = instance();
@@ -6499,32 +6499,32 @@ void SketcherParams::setRedundant_DL_tolg(const std::string &v) {
     inst->Redundant_DL_tolg = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRedundant_DL_tolg() {
     instance()->subHandles[10]->RemoveASCII("Redundant_DL_tolg");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRedundant_DL_tolx() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance tolx of DogLeg when it looks for redundant constraints.\n"
 "Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getRedundant_DL_tolx() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Redundant_DL_tolx;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultRedundant_DL_tolx() {
     const static std::string def = "1e-80";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRedundant_DL_tolx(const std::string &v) {
     instance()->subHandles[10]->SetASCII("Redundant_DL_tolx",v);
     auto inst = instance();
@@ -6532,32 +6532,32 @@ void SketcherParams::setRedundant_DL_tolx(const std::string &v) {
     inst->Redundant_DL_tolx = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRedundant_DL_tolx() {
     instance()->subHandles[10]->RemoveASCII("Redundant_DL_tolx");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docRedundant_DL_tolf() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Tolerance tolf of DogLeg when it looks for redundant constraints.\n"
 "Text, read as a number.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SketcherParams::getRedundant_DL_tolf() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Redundant_DL_tolf;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SketcherParams::defaultRedundant_DL_tolf() {
     const static std::string def = "1e-10";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setRedundant_DL_tolf(const std::string &v) {
     instance()->subHandles[10]->SetASCII("Redundant_DL_tolf",v);
     auto inst = instance();
@@ -6565,244 +6565,244 @@ void SketcherParams::setRedundant_DL_tolf(const std::string &v) {
     inst->Redundant_DL_tolf = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeRedundant_DL_tolf() {
     instance()->subHandles[10]->RemoveASCII("Redundant_DL_tolf");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docParameterQRKeepsColumnOrder() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Keep the order of the columns when a sketch's parameters are\n"
 "diagnosed by QR decomposition. For comparing results.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getParameterQRKeepsColumnOrder() {
     return instance()->ParameterQRKeepsColumnOrder.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultParameterQRKeepsColumnOrder() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setParameterQRKeepsColumnOrder(const bool &v) {
     instance()->subHandles[10]->SetBool("ParameterQRKeepsColumnOrder",v);
     instance()->ParameterQRKeepsColumnOrder = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeParameterQRKeepsColumnOrder() {
     instance()->subHandles[10]->RemoveBool("ParameterQRKeepsColumnOrder");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docSkipUnneededConstraintQR() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Skip the QR decomposition of the constraints when a sketch is\n"
 "diagnosed and it is not needed. For comparing results.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getSkipUnneededConstraintQR() {
     return instance()->SkipUnneededConstraintQR.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultSkipUnneededConstraintQR() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setSkipUnneededConstraintQR(const bool &v) {
     instance()->subHandles[10]->SetBool("SkipUnneededConstraintQR",v);
     instance()->SkipUnneededConstraintQR = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeSkipUnneededConstraintQR() {
     instance()->subHandles[10]->RemoveBool("SkipUnneededConstraintQR");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docFillJacobianFromConstraintParams() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Fill the Jacobian of a sketch from the parameters each constraint\n"
 "names instead of from all of them. For comparing results.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getFillJacobianFromConstraintParams() {
     return instance()->FillJacobianFromConstraintParams.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultFillJacobianFromConstraintParams() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setFillJacobianFromConstraintParams(const bool &v) {
     instance()->subHandles[10]->SetBool("FillJacobianFromConstraintParams",v);
     instance()->FillJacobianFromConstraintParams = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeFillJacobianFromConstraintParams() {
     instance()->subHandles[10]->RemoveBool("FillJacobianFromConstraintParams");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExpandedMessagesWidget() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "The Solver messages box of the sketch task panel was open when the\n"
 "sketch was last left. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getExpandedMessagesWidget() {
     return instance()->ExpandedMessagesWidget.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultExpandedMessagesWidget() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExpandedMessagesWidget(const bool &v) {
     instance()->handle->SetBool("ExpandedMessagesWidget",v);
     instance()->ExpandedMessagesWidget = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExpandedMessagesWidget() {
     instance()->handle->RemoveBool("ExpandedMessagesWidget");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExpandedSolverAdvancedWidget() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "The Advanced solver control box of the sketch task panel was open\n"
 "when the sketch was last left. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getExpandedSolverAdvancedWidget() {
     return instance()->ExpandedSolverAdvancedWidget.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultExpandedSolverAdvancedWidget() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExpandedSolverAdvancedWidget(const bool &v) {
     instance()->handle->SetBool("ExpandedSolverAdvancedWidget",v);
     instance()->ExpandedSolverAdvancedWidget = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExpandedSolverAdvancedWidget() {
     instance()->handle->RemoveBool("ExpandedSolverAdvancedWidget");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExpandedEditControlWidget() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "The Edit controls box of the sketch task panel was open when the\n"
 "sketch was last left. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getExpandedEditControlWidget() {
     return instance()->ExpandedEditControlWidget.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultExpandedEditControlWidget() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExpandedEditControlWidget(const bool &v) {
     instance()->handle->SetBool("ExpandedEditControlWidget",v);
     instance()->ExpandedEditControlWidget = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExpandedEditControlWidget() {
     instance()->handle->RemoveBool("ExpandedEditControlWidget");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExpandedConstraintsWidget() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "The Constraints box of the sketch task panel was open when the\n"
 "sketch was last left. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getExpandedConstraintsWidget() {
     return instance()->ExpandedConstraintsWidget.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultExpandedConstraintsWidget() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExpandedConstraintsWidget(const bool &v) {
     instance()->handle->SetBool("ExpandedConstraintsWidget",v);
     instance()->ExpandedConstraintsWidget = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExpandedConstraintsWidget() {
     instance()->handle->RemoveBool("ExpandedConstraintsWidget");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExpandedElementsWidget() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "The Elements box of the sketch task panel was open when the sketch\n"
 "was last left. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getExpandedElementsWidget() {
     return instance()->ExpandedElementsWidget.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultExpandedElementsWidget() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setExpandedElementsWidget(const bool &v) {
     instance()->handle->SetBool("ExpandedElementsWidget",v);
     instance()->ExpandedElementsWidget = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeExpandedElementsWidget() {
     instance()->handle->RemoveBool("ExpandedElementsWidget");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docDatumDialogWidth() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Width in pixels the dialog that asks for the value of a\n"
@@ -6810,29 +6810,29 @@ const char *SketcherParams::docDatumDialogWidth() {
 "the program when the dialog closes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getDatumDialogWidth() {
     return instance()->DatumDialogWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultDatumDialogWidth() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setDatumDialogWidth(const long &v) {
     instance()->handle->SetInt("DatumDialogWidth",v);
     instance()->DatumDialogWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeDatumDialogWidth() {
     instance()->handle->RemoveInt("DatumDialogWidth");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstraintExternalPick() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "The mode the constraint tools were last left in for picking\n"
@@ -6841,58 +6841,58 @@ const char *SketcherParams::docConstraintExternalPick() {
 "inside a constraint tool.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getConstraintExternalPick() {
     return instance()->ConstraintExternalPick.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultConstraintExternalPick() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstraintExternalPick(const long &v) {
     instance()->subHandles[0]->SetInt("ConstraintExternalPick",v);
     instance()->ConstraintExternalPick = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstraintExternalPick() {
     instance()->subHandles[0]->RemoveInt("ConstraintExternalPick");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docConstraintFilterEnabled() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "The filter of the constraint list of the sketch task panel was\n"
 "last on. Stored when its box is toggled.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SketcherParams::getConstraintFilterEnabled() {
     return instance()->ConstraintFilterEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SketcherParams::defaultConstraintFilterEnabled() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setConstraintFilterEnabled(const bool &v) {
     instance()->subHandles[0]->SetBool("ConstraintFilterEnabled",v);
     instance()->ConstraintFilterEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeConstraintFilterEnabled() {
     instance()->subHandles[0]->RemoveBool("ConstraintFilterEnabled");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docElementFilterState() {
     return QT_TRANSLATE_NOOP("SketcherParams",
 "Which kinds of elements the element list of the sketch task panel\n"
@@ -6900,24 +6900,24 @@ const char *SketcherParams::docElementFilterState() {
 "while it has not been used. Stored when the filter changes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SketcherParams::getElementFilterState() {
     return instance()->ElementFilterState.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SketcherParams::defaultElementFilterState() {
     const static long def = 2147483647;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::setElementFilterState(const long &v) {
     instance()->subHandles[0]->SetInt("ElementFilterState",v);
     instance()->ElementFilterState = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SketcherParams::removeElementFilterState() {
     instance()->subHandles[0]->RemoveInt("ElementFilterState");
 }

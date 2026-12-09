@@ -27,7 +27,7 @@ import SpaceballParams
 SpaceballParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -38,7 +38,7 @@ SpaceballParams.define()
 #include "SpaceballParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class SpaceballParamsP: public ParameterGrp::ObserverType {
 public:
@@ -79,7 +79,7 @@ public:
     std::string Model;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     SpaceballParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Spaceball/Motion");
         handle->Attach(this);
@@ -153,10 +153,10 @@ public:
         funcs["Model"] = &SpaceballParamsP::updateModel;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~SpaceballParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -167,131 +167,131 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGlobalSensitivity(SpaceballParamsP *self) {
         self->GlobalSensitivity = self->handle->GetInt("GlobalSensitivity", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDominant(SpaceballParamsP *self) {
         self->Dominant = self->handle->GetBool("Dominant", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFlipYZ(SpaceballParamsP *self) {
         self->FlipYZ = self->handle->GetBool("FlipYZ", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTranslations(SpaceballParamsP *self) {
         self->Translations = self->handle->GetBool("Translations", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRotations(SpaceballParamsP *self) {
         self->Rotations = self->handle->GetBool("Rotations", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePanLREnable(SpaceballParamsP *self) {
         self->PanLREnable = self->handle->GetBool("PanLREnable", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePanLRReverse(SpaceballParamsP *self) {
         self->PanLRReverse = self->handle->GetBool("PanLRReverse", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePanLRSensitivity(SpaceballParamsP *self) {
         self->PanLRSensitivity = self->handle->GetInt("PanLRSensitivity", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePanUDEnable(SpaceballParamsP *self) {
         self->PanUDEnable = self->handle->GetBool("PanUDEnable", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePanUDReverse(SpaceballParamsP *self) {
         self->PanUDReverse = self->handle->GetBool("PanUDReverse", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePanUDSensitivity(SpaceballParamsP *self) {
         self->PanUDSensitivity = self->handle->GetInt("PanUDSensitivity", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateZoomEnable(SpaceballParamsP *self) {
         self->ZoomEnable = self->handle->GetBool("ZoomEnable", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateZoomReverse(SpaceballParamsP *self) {
         self->ZoomReverse = self->handle->GetBool("ZoomReverse", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateZoomSensitivity(SpaceballParamsP *self) {
         self->ZoomSensitivity = self->handle->GetInt("ZoomSensitivity", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTiltEnable(SpaceballParamsP *self) {
         self->TiltEnable = self->handle->GetBool("TiltEnable", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTiltReverse(SpaceballParamsP *self) {
         self->TiltReverse = self->handle->GetBool("TiltReverse", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTiltSensitivity(SpaceballParamsP *self) {
         self->TiltSensitivity = self->handle->GetInt("TiltSensitivity", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRollEnable(SpaceballParamsP *self) {
         self->RollEnable = self->handle->GetBool("RollEnable", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRollReverse(SpaceballParamsP *self) {
         self->RollReverse = self->handle->GetBool("RollReverse", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRollSensitivity(SpaceballParamsP *self) {
         self->RollSensitivity = self->handle->GetInt("RollSensitivity", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSpinEnable(SpaceballParamsP *self) {
         self->SpinEnable = self->handle->GetBool("SpinEnable", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSpinReverse(SpaceballParamsP *self) {
         self->SpinReverse = self->handle->GetBool("SpinReverse", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSpinSensitivity(SpaceballParamsP *self) {
         self->SpinSensitivity = self->handle->GetInt("SpinSensitivity", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRemapping(SpaceballParamsP *self) {
         self->Remapping = self->handle->GetInt("Remapping", 12345);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCalibrate(SpaceballParamsP *self) {
         self->Calibrate = self->handle->GetBool("Calibrate", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCalibrationX(SpaceballParamsP *self) {
         self->CalibrationX = self->handle->GetInt("CalibrationX", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCalibrationY(SpaceballParamsP *self) {
         self->CalibrationY = self->handle->GetInt("CalibrationY", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCalibrationZ(SpaceballParamsP *self) {
         self->CalibrationZ = self->handle->GetInt("CalibrationZ", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCalibrationXr(SpaceballParamsP *self) {
         self->CalibrationXr = self->handle->GetInt("CalibrationXr", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCalibrationYr(SpaceballParamsP *self) {
         self->CalibrationYr = self->handle->GetInt("CalibrationYr", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCalibrationZr(SpaceballParamsP *self) {
         self->CalibrationZr = self->handle->GetInt("CalibrationZr", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateModel(SpaceballParamsP *self) {
         auto v = self->subHandles[0]->GetASCII("Model", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
@@ -299,7 +299,7 @@ public:
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 SpaceballParamsP *instance() {
     static SpaceballParamsP *inst = new SpaceballParamsP;
     return inst;
@@ -307,7 +307,7 @@ SpaceballParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _SpaceballParamsRegistrar({
     App::ParamInfo("Gui", "SpaceballParams", "User parameter:BaseApp/Spaceball/Motion", "GlobalSensitivity", "GlobalSensitivity", App::ParamInfo::Int, 0)
         .setTitle("3D mouse: global sensitivity")
@@ -480,12 +480,12 @@ static const App::ParamRegistry::Registrar _SpaceballParamsRegistrar({
 "Reset button is pressed, not when the choice changes."),
 }, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle SpaceballParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docGlobalSensitivity() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "How fast the view follows the 3D mouse, for all six movements at\n"
@@ -493,58 +493,58 @@ const char *SpaceballParams::docGlobalSensitivity() {
 "50 makes it three and a half times as fast.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getGlobalSensitivity() {
     return instance()->GlobalSensitivity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultGlobalSensitivity() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setGlobalSensitivity(const long &v) {
     instance()->handle->SetInt("GlobalSensitivity",v);
     instance()->GlobalSensitivity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeGlobalSensitivity() {
     instance()->handle->RemoveInt("GlobalSensitivity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docDominant() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "Of the six movements of the 3D mouse only the strongest one is\n"
 "followed at a time, so that a push does not also turn the view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getDominant() {
     return instance()->Dominant.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultDominant() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setDominant(const bool &v) {
     instance()->handle->SetBool("Dominant",v);
     instance()->Dominant = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeDominant() {
     instance()->handle->RemoveBool("Dominant");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docFlipYZ() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "Swaps the Y and Z axes of the 3D mouse: pushing the cap forward\n"
@@ -552,29 +552,29 @@ const char *SpaceballParams::docFlipYZ() {
 "rotations about them.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getFlipYZ() {
     return instance()->FlipYZ.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultFlipYZ() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setFlipYZ(const bool &v) {
     instance()->handle->SetBool("FlipYZ",v);
     instance()->FlipYZ = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeFlipYZ() {
     instance()->handle->RemoveBool("FlipYZ");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docTranslations() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "The view follows the three pushes of the 3D mouse -- pan left and\n"
@@ -582,116 +582,116 @@ const char *SpaceballParams::docTranslations() {
 "each of them is set to.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getTranslations() {
     return instance()->Translations.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultTranslations() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setTranslations(const bool &v) {
     instance()->handle->SetBool("Translations",v);
     instance()->Translations = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeTranslations() {
     instance()->handle->RemoveBool("Translations");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docRotations() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "The view follows the three turns of the 3D mouse -- tilt, roll,\n"
 "spin. Off, all three are ignored whatever each of them is set to.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getRotations() {
     return instance()->Rotations.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultRotations() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setRotations(const bool &v) {
     instance()->handle->SetBool("Rotations",v);
     instance()->Rotations = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeRotations() {
     instance()->handle->RemoveBool("Rotations");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docPanLREnable() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "The movement of the 3D mouse that pans the view left and right is followed.\n"
 "It also needs 'Enable translations'.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getPanLREnable() {
     return instance()->PanLREnable.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultPanLREnable() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setPanLREnable(const bool &v) {
     instance()->handle->SetBool("PanLREnable",v);
     instance()->PanLREnable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removePanLREnable() {
     instance()->handle->RemoveBool("PanLREnable");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docPanLRReverse() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "Turns round the direction of the movement of the 3D mouse that\n"
 "pans the view left and right.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getPanLRReverse() {
     return instance()->PanLRReverse.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultPanLRReverse() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setPanLRReverse(const bool &v) {
     instance()->handle->SetBool("PanLRReverse",v);
     instance()->PanLRReverse = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removePanLRReverse() {
     instance()->handle->RemoveBool("PanLRReverse");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docPanLRSensitivity() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "How fast the movement of the 3D mouse that pans the view left and right\n"
@@ -700,87 +700,87 @@ const char *SpaceballParams::docPanLRSensitivity() {
 "multiplies it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getPanLRSensitivity() {
     return instance()->PanLRSensitivity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultPanLRSensitivity() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setPanLRSensitivity(const long &v) {
     instance()->handle->SetInt("PanLRSensitivity",v);
     instance()->PanLRSensitivity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removePanLRSensitivity() {
     instance()->handle->RemoveInt("PanLRSensitivity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docPanUDEnable() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "The movement of the 3D mouse that pans the view up and down is followed.\n"
 "It also needs 'Enable translations'.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getPanUDEnable() {
     return instance()->PanUDEnable.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultPanUDEnable() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setPanUDEnable(const bool &v) {
     instance()->handle->SetBool("PanUDEnable",v);
     instance()->PanUDEnable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removePanUDEnable() {
     instance()->handle->RemoveBool("PanUDEnable");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docPanUDReverse() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "Turns round the direction of the movement of the 3D mouse that\n"
 "pans the view up and down.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getPanUDReverse() {
     return instance()->PanUDReverse.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultPanUDReverse() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setPanUDReverse(const bool &v) {
     instance()->handle->SetBool("PanUDReverse",v);
     instance()->PanUDReverse = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removePanUDReverse() {
     instance()->handle->RemoveBool("PanUDReverse");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docPanUDSensitivity() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "How fast the movement of the 3D mouse that pans the view up and down\n"
@@ -789,87 +789,87 @@ const char *SpaceballParams::docPanUDSensitivity() {
 "multiplies it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getPanUDSensitivity() {
     return instance()->PanUDSensitivity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultPanUDSensitivity() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setPanUDSensitivity(const long &v) {
     instance()->handle->SetInt("PanUDSensitivity",v);
     instance()->PanUDSensitivity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removePanUDSensitivity() {
     instance()->handle->RemoveInt("PanUDSensitivity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docZoomEnable() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "The movement of the 3D mouse that zooms the view is followed.\n"
 "It also needs 'Enable translations'.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getZoomEnable() {
     return instance()->ZoomEnable.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultZoomEnable() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setZoomEnable(const bool &v) {
     instance()->handle->SetBool("ZoomEnable",v);
     instance()->ZoomEnable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeZoomEnable() {
     instance()->handle->RemoveBool("ZoomEnable");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docZoomReverse() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "Turns round the direction of the movement of the 3D mouse that\n"
 "zooms the view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getZoomReverse() {
     return instance()->ZoomReverse.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultZoomReverse() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setZoomReverse(const bool &v) {
     instance()->handle->SetBool("ZoomReverse",v);
     instance()->ZoomReverse = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeZoomReverse() {
     instance()->handle->RemoveBool("ZoomReverse");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docZoomSensitivity() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "How fast the movement of the 3D mouse that zooms the view\n"
@@ -878,87 +878,87 @@ const char *SpaceballParams::docZoomSensitivity() {
 "multiplies it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getZoomSensitivity() {
     return instance()->ZoomSensitivity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultZoomSensitivity() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setZoomSensitivity(const long &v) {
     instance()->handle->SetInt("ZoomSensitivity",v);
     instance()->ZoomSensitivity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeZoomSensitivity() {
     instance()->handle->RemoveInt("ZoomSensitivity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docTiltEnable() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "The movement of the 3D mouse that tilts the view about its horizontal axis is followed.\n"
 "It also needs 'Enable rotations'.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getTiltEnable() {
     return instance()->TiltEnable.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultTiltEnable() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setTiltEnable(const bool &v) {
     instance()->handle->SetBool("TiltEnable",v);
     instance()->TiltEnable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeTiltEnable() {
     instance()->handle->RemoveBool("TiltEnable");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docTiltReverse() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "Turns round the direction of the movement of the 3D mouse that\n"
 "tilts the view about its horizontal axis.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getTiltReverse() {
     return instance()->TiltReverse.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultTiltReverse() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setTiltReverse(const bool &v) {
     instance()->handle->SetBool("TiltReverse",v);
     instance()->TiltReverse = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeTiltReverse() {
     instance()->handle->RemoveBool("TiltReverse");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docTiltSensitivity() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "How fast the movement of the 3D mouse that tilts the view about its horizontal axis\n"
@@ -967,87 +967,87 @@ const char *SpaceballParams::docTiltSensitivity() {
 "multiplies it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getTiltSensitivity() {
     return instance()->TiltSensitivity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultTiltSensitivity() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setTiltSensitivity(const long &v) {
     instance()->handle->SetInt("TiltSensitivity",v);
     instance()->TiltSensitivity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeTiltSensitivity() {
     instance()->handle->RemoveInt("TiltSensitivity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docRollEnable() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "The movement of the 3D mouse that rolls the view about the axis into the screen is followed.\n"
 "It also needs 'Enable rotations'.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getRollEnable() {
     return instance()->RollEnable.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultRollEnable() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setRollEnable(const bool &v) {
     instance()->handle->SetBool("RollEnable",v);
     instance()->RollEnable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeRollEnable() {
     instance()->handle->RemoveBool("RollEnable");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docRollReverse() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "Turns round the direction of the movement of the 3D mouse that\n"
 "rolls the view about the axis into the screen.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getRollReverse() {
     return instance()->RollReverse.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultRollReverse() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setRollReverse(const bool &v) {
     instance()->handle->SetBool("RollReverse",v);
     instance()->RollReverse = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeRollReverse() {
     instance()->handle->RemoveBool("RollReverse");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docRollSensitivity() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "How fast the movement of the 3D mouse that rolls the view about the axis into the screen\n"
@@ -1056,87 +1056,87 @@ const char *SpaceballParams::docRollSensitivity() {
 "multiplies it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getRollSensitivity() {
     return instance()->RollSensitivity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultRollSensitivity() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setRollSensitivity(const long &v) {
     instance()->handle->SetInt("RollSensitivity",v);
     instance()->RollSensitivity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeRollSensitivity() {
     instance()->handle->RemoveInt("RollSensitivity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docSpinEnable() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "The movement of the 3D mouse that spins the view about its vertical axis is followed.\n"
 "It also needs 'Enable rotations'.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getSpinEnable() {
     return instance()->SpinEnable.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultSpinEnable() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setSpinEnable(const bool &v) {
     instance()->handle->SetBool("SpinEnable",v);
     instance()->SpinEnable = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeSpinEnable() {
     instance()->handle->RemoveBool("SpinEnable");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docSpinReverse() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "Turns round the direction of the movement of the 3D mouse that\n"
 "spins the view about its vertical axis.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getSpinReverse() {
     return instance()->SpinReverse.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultSpinReverse() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setSpinReverse(const bool &v) {
     instance()->handle->SetBool("SpinReverse",v);
     instance()->SpinReverse = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeSpinReverse() {
     instance()->handle->RemoveBool("SpinReverse");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docSpinSensitivity() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "How fast the movement of the 3D mouse that spins the view about its vertical axis\n"
@@ -1145,29 +1145,29 @@ const char *SpaceballParams::docSpinSensitivity() {
 "multiplies it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getSpinSensitivity() {
     return instance()->SpinSensitivity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultSpinSensitivity() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setSpinSensitivity(const long &v) {
     instance()->handle->SetInt("SpinSensitivity",v);
     instance()->SpinSensitivity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeSpinSensitivity() {
     instance()->handle->RemoveInt("SpinSensitivity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docRemapping() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "Which axis of the device each of the six movements is taken from:\n"
@@ -1177,29 +1177,29 @@ const char *SpaceballParams::docRemapping() {
 "ignored. On no page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getRemapping() {
     return instance()->Remapping.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultRemapping() {
     const static long def = 12345;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setRemapping(const long &v) {
     instance()->handle->SetInt("Remapping",v);
     instance()->Remapping = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeRemapping() {
     instance()->handle->RemoveInt("Remapping");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docCalibrate() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "A request more than a setting: the Calibrate button of the\n"
@@ -1208,29 +1208,29 @@ const char *SpaceballParams::docCalibrate() {
 "takes this away again.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool SpaceballParams::getCalibrate() {
     return instance()->Calibrate.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & SpaceballParams::defaultCalibrate() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setCalibrate(const bool &v) {
     instance()->handle->SetBool("Calibrate",v);
     instance()->Calibrate = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeCalibrate() {
     instance()->handle->RemoveBool("Calibrate");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docCalibrationX() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "What the device reported for pan left/right while at rest when it\n"
@@ -1238,29 +1238,29 @@ const char *SpaceballParams::docCalibrationX() {
 "program after Calibrate, not meant to be set by hand.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getCalibrationX() {
     return instance()->CalibrationX.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultCalibrationX() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setCalibrationX(const long &v) {
     instance()->handle->SetInt("CalibrationX",v);
     instance()->CalibrationX = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeCalibrationX() {
     instance()->handle->RemoveInt("CalibrationX");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docCalibrationY() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "What the device reported for pan up/down while at rest when it\n"
@@ -1268,29 +1268,29 @@ const char *SpaceballParams::docCalibrationY() {
 "program after Calibrate, not meant to be set by hand.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getCalibrationY() {
     return instance()->CalibrationY.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultCalibrationY() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setCalibrationY(const long &v) {
     instance()->handle->SetInt("CalibrationY",v);
     instance()->CalibrationY = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeCalibrationY() {
     instance()->handle->RemoveInt("CalibrationY");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docCalibrationZ() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "What the device reported for zoom while at rest when it\n"
@@ -1298,29 +1298,29 @@ const char *SpaceballParams::docCalibrationZ() {
 "program after Calibrate, not meant to be set by hand.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getCalibrationZ() {
     return instance()->CalibrationZ.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultCalibrationZ() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setCalibrationZ(const long &v) {
     instance()->handle->SetInt("CalibrationZ",v);
     instance()->CalibrationZ = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeCalibrationZ() {
     instance()->handle->RemoveInt("CalibrationZ");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docCalibrationXr() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "What the device reported for tilt while at rest when it\n"
@@ -1328,29 +1328,29 @@ const char *SpaceballParams::docCalibrationXr() {
 "program after Calibrate, not meant to be set by hand.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getCalibrationXr() {
     return instance()->CalibrationXr.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultCalibrationXr() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setCalibrationXr(const long &v) {
     instance()->handle->SetInt("CalibrationXr",v);
     instance()->CalibrationXr = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeCalibrationXr() {
     instance()->handle->RemoveInt("CalibrationXr");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docCalibrationYr() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "What the device reported for roll while at rest when it\n"
@@ -1358,29 +1358,29 @@ const char *SpaceballParams::docCalibrationYr() {
 "program after Calibrate, not meant to be set by hand.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getCalibrationYr() {
     return instance()->CalibrationYr.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultCalibrationYr() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setCalibrationYr(const long &v) {
     instance()->handle->SetInt("CalibrationYr",v);
     instance()->CalibrationYr = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeCalibrationYr() {
     instance()->handle->RemoveInt("CalibrationYr");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docCalibrationZr() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "What the device reported for spin while at rest when it\n"
@@ -1388,29 +1388,29 @@ const char *SpaceballParams::docCalibrationZr() {
 "program after Calibrate, not meant to be set by hand.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long SpaceballParams::getCalibrationZr() {
     return instance()->CalibrationZr.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & SpaceballParams::defaultCalibrationZr() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setCalibrationZr(const long &v) {
     instance()->handle->SetInt("CalibrationZr",v);
     instance()->CalibrationZr = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeCalibrationZr() {
     instance()->handle->RemoveInt("CalibrationZr");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *SpaceballParams::docModel() {
     return QT_TRANSLATE_NOOP("SpaceballParams",
 "The device chosen in the Spaceball Buttons page of the Customize\n"
@@ -1418,20 +1418,20 @@ const char *SpaceballParams::docModel() {
 "Reset button is pressed, not when the choice changes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string SpaceballParams::getModel() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Model;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & SpaceballParams::defaultModel() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::setModel(const std::string &v) {
     instance()->subHandles[0]->SetASCII("Model",v);
     auto inst = instance();
@@ -1439,7 +1439,7 @@ void SpaceballParams::setModel(const std::string &v) {
     inst->Model = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void SpaceballParams::removeModel() {
     instance()->subHandles[0]->RemoveASCII("Model");
 }

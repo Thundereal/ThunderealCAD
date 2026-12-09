@@ -28,11 +28,11 @@ import EditorParams
 EditorParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 #include <fastsignals/signal.h>
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain the settings of the text editors
 
@@ -71,7 +71,7 @@ public:
     static fastsignals::signal<void (const char*)> &signalParamChanged();
     static void signalAll();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Font
     ///
@@ -85,7 +85,7 @@ public:
     static const char *docFont();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FontSize
     ///
@@ -98,7 +98,7 @@ public:
     static const char *docFontSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TabSize
     ///
@@ -111,7 +111,7 @@ public:
     static const char *docTabSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IndentSize
     ///
@@ -124,7 +124,7 @@ public:
     static const char *docIndentSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Spaces
     ///
@@ -138,7 +138,7 @@ public:
     static const char *docSpaces();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableLineNumber
     ///
@@ -151,7 +151,7 @@ public:
     static const char *docEnableLineNumber();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EnableBlockCursor
     ///
@@ -164,7 +164,7 @@ public:
     static const char *docEnableBlockCursor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CheckSystemExit
     ///
@@ -177,7 +177,7 @@ public:
     static const char *docCheckSystemExit();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Text
     ///
@@ -190,7 +190,7 @@ public:
     static const char *docText();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Keyword
     ///
@@ -202,7 +202,7 @@ public:
     static const char *docKeyword();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Comment
     ///
@@ -214,7 +214,7 @@ public:
     static const char *docComment();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BlockComment
     ///
@@ -227,7 +227,7 @@ public:
     static const char *docBlockComment();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Number
     ///
@@ -239,7 +239,7 @@ public:
     static const char *docNumber();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter String
     ///
@@ -251,7 +251,7 @@ public:
     static const char *docString();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ClassName
     ///
@@ -264,7 +264,7 @@ public:
     static const char *docClassName();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefineName
     ///
@@ -277,7 +277,7 @@ public:
     static const char *docDefineName();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Operator
     ///
@@ -290,7 +290,7 @@ public:
     static const char *docOperator();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PythonOutput
     ///
@@ -302,7 +302,7 @@ public:
     static const char *docPythonOutput();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PythonError
     ///
@@ -314,7 +314,7 @@ public:
     static const char *docPythonError();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CurrentLineHighlight
     ///
@@ -327,7 +327,7 @@ public:
     static const char *docCurrentLineHighlight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Background
     ///
@@ -340,7 +340,7 @@ public:
     static const char *docBackground();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class EditorParams
 } // namespace Gui
 //[[[end]]]

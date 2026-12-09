@@ -31,7 +31,7 @@ import PartParams
 PartParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -42,7 +42,7 @@ PartParams.define()
 #include "PartParams.h"
 using namespace Part;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class PartParamsP: public ParameterGrp::ObserverType {
 public:
@@ -121,7 +121,7 @@ public:
     std::atomic<long> WireJoinerIteration;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     PartParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Part");
         handle->Attach(this);
@@ -283,10 +283,10 @@ public:
         funcs["Iteration"] = &PartParamsP::updateWireJoinerIteration;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~PartParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -297,311 +297,311 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShapePropertyCopy(PartParamsP *self) {
         self->ShapePropertyCopy = self->handle->GetBool("ShapePropertyCopy", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDisableShapeCache(PartParamsP *self) {
         self->DisableShapeCache = self->handle->GetBool("DisableShapeCache", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCommandOverride(PartParamsP *self) {
         self->CommandOverride = self->handle->GetInt("CommandOverride", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableWrapFeature(PartParamsP *self) {
         self->EnableWrapFeature = self->handle->GetInt("EnableWrapFeature", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCopySubShape(PartParamsP *self) {
         self->CopySubShape = self->handle->GetBool("CopySubShape", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseBrepToolsOuterWire(PartParamsP *self) {
         self->UseBrepToolsOuterWire = self->handle->GetBool("UseBrepToolsOuterWire", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseBaseObjectName(PartParamsP *self) {
         self->UseBaseObjectName = self->handle->GetBool("UseBaseObjectName", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoGroupSolids(PartParamsP *self) {
         self->AutoGroupSolids = self->handle->GetBool("AutoGroupSolids", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoAuxGroup(PartParamsP *self) {
         self->AutoAuxGroup = self->handle->GetBool("AutoAuxGroup", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSingleSolid(PartParamsP *self) {
         self->SingleSolid = self->handle->GetBool("SingleSolid", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUsePipeForExtrusionDraft(PartParamsP *self) {
         self->UsePipeForExtrusionDraft = self->handle->GetBool("UsePipeForExtrusionDraft", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLinearizeExtrusionDraft(PartParamsP *self) {
         self->LinearizeExtrusionDraft = self->handle->GetBool("LinearizeExtrusionDraft", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoCorrectLink(PartParamsP *self) {
         self->AutoCorrectLink = self->handle->GetBool("AutoCorrectLink", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRefineModel(PartParamsP *self) {
         self->RefineModel = self->handle->GetBool("RefineModel", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAuxGroupUniqueLabel(PartParamsP *self) {
         self->AuxGroupUniqueLabel = self->handle->GetBool("AuxGroupUniqueLabel", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSplitEllipsoid(PartParamsP *self) {
         self->SplitEllipsoid = self->handle->GetBool("SplitEllipsoid", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateParallelRunThreshold(PartParamsP *self) {
         self->ParallelRunThreshold = self->handle->GetInt("ParallelRunThreshold", 100);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoValidateShape(PartParamsP *self) {
         self->AutoValidateShape = self->handle->GetBool("AutoValidateShape", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFixShape(PartParamsP *self) {
         self->FixShape = self->handle->GetBool("FixShape", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShareStoredSubShapes(PartParamsP *self) {
         self->ShareStoredSubShapes = self->handle->GetBool("ShareStoredSubShapes", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBorrowBelowFace(PartParamsP *self) {
         self->BorrowBelowFace = self->handle->GetInt("BorrowBelowFace", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateLoftMaxDegree(PartParamsP *self) {
         self->LoftMaxDegree = self->handle->GetUnsigned("LoftMaxDegree", 5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateImmutableShapeValues(PartParamsP *self) {
         self->ImmutableShapeValues = self->handle->GetBool("ImmutableShapeValues", Part::initOCCTExtension() >= 2);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFilletPlateG0FallbackRatio(PartParamsP *self) {
         auto v = self->handle->GetFloat("FilletPlateG0FallbackRatio", 0.01);
         if (self->FilletPlateG0FallbackRatio.exchange(v) != v) {
             PartParams::onFilletPlateG0FallbackRatioChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFilletCornerSetbackFallback(PartParamsP *self) {
         auto v = self->handle->GetFloat("FilletCornerSetbackFallback", 2.0);
         if (self->FilletCornerSetbackFallback.exchange(v) != v) {
             PartParams::onFilletCornerSetbackFallbackChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateReferenceSearchTolerance(PartParamsP *self) {
         self->ReferenceSearchTolerance = self->handle->GetFloat("ReferenceSearchTolerance", 10.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateWarnUnnamedInput(PartParamsP *self) {
         self->WarnUnnamedInput = self->handle->GetInt("WarnUnnamedInput", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMapFaceColor(PartParamsP *self) {
         self->MapFaceColor = self->handle->GetBool("MapFaceColor", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMapLineColor(PartParamsP *self) {
         self->MapLineColor = self->handle->GetBool("MapLineColor", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMapPointColor(PartParamsP *self) {
         self->MapPointColor = self->handle->GetBool("MapPointColor", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMapTransparency(PartParamsP *self) {
         self->MapTransparency = self->handle->GetBool("MapTransparency", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMinimumDeviation(PartParamsP *self) {
         self->MinimumDeviation = self->handle->GetFloat("MinimumDeviation", 0.05);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMeshDeviation(PartParamsP *self) {
         self->MeshDeviation = self->handle->GetFloat("MeshDeviation", 0.2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMeshAngularDeflection(PartParamsP *self) {
         self->MeshAngularDeflection = self->handle->GetFloat("MeshAngularDeflection", 28.65);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMinimumAngularDeflection(PartParamsP *self) {
         self->MinimumAngularDeflection = self->handle->GetFloat("MinimumAngularDeflection", 5.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBooleanRefineModel(PartParamsP *self) {
         self->BooleanRefineModel = self->subHandles[0]->GetBool("RefineModel", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBooleanCheckModel(PartParamsP *self) {
         self->BooleanCheckModel = self->subHandles[0]->GetBool("CheckModel", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBooleanFuzzy(PartParamsP *self) {
         self->BooleanFuzzy = self->subHandles[0]->GetFloat("BooleanFuzzy", 10.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoElementMap(PartParamsP *self) {
         self->AutoElementMap = self->subHandles[1]->GetBool("AutoElementMap", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateReadSurfaceCurveMode(PartParamsP *self) {
         self->ReadSurfaceCurveMode = self->subHandles[1]->GetInt("ReadSurfaceCurveMode", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateWriteSurfaceCurveMode(PartParamsP *self) {
         self->WriteSurfaceCurveMode = self->subHandles[1]->GetInt("WriteSurfaceCurveMode", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIgesBrepMode(PartParamsP *self) {
         self->IgesBrepMode = self->subHandles[2]->GetBool("BrepMode", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIgesUnit(PartParamsP *self) {
         self->IgesUnit = self->subHandles[2]->GetInt("Unit", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIgesCompany(PartParamsP *self) {
         auto v = self->subHandles[2]->GetASCII("Company", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->IgesCompany = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIgesAuthor(PartParamsP *self) {
         auto v = self->subHandles[2]->GetASCII("Author", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->IgesAuthor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIgesProduct(PartParamsP *self) {
         auto v = self->subHandles[2]->GetASCII("Product", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->IgesProduct = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSkipBlankEntities(PartParamsP *self) {
         self->SkipBlankEntities = self->subHandles[2]->GetBool("SkipBlankEntities", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStepUnit(PartParamsP *self) {
         self->StepUnit = self->subHandles[3]->GetInt("Unit", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStepScheme(PartParamsP *self) {
         auto v = self->subHandles[3]->GetASCII("Scheme", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->StepScheme = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStepProduct(PartParamsP *self) {
         auto v = self->subHandles[3]->GetASCII("Product", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->StepProduct = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStepCompany(PartParamsP *self) {
         auto v = self->subHandles[3]->GetASCII("Company", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->StepCompany = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStepAuthor(PartParamsP *self) {
         auto v = self->subHandles[3]->GetASCII("Author", "Author");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->StepAuthor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateVisibleExportDialog(PartParamsP *self) {
         self->VisibleExportDialog = self->subHandles[3]->GetBool("VisibleExportDialog", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExportHiddenObject(PartParamsP *self) {
         self->ExportHiddenObject = self->subHandles[4]->GetBool("ExportHiddenObject", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateImportHiddenObject(PartParamsP *self) {
         self->ImportHiddenObject = self->subHandles[4]->GetBool("ImportHiddenObject", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateExportKeepPlacement(PartParamsP *self) {
         self->ExportKeepPlacement = self->subHandles[4]->GetBool("ExportKeepPlacement", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseAppPart(PartParamsP *self) {
         self->UseAppPart = self->subHandles[4]->GetBool("UseAppPart", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseBaseName(PartParamsP *self) {
         self->UseBaseName = self->subHandles[4]->GetBool("UseBaseName", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateReduceObjects(PartParamsP *self) {
         self->ReduceObjects = self->subHandles[4]->GetBool("ReduceObjects", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowProgress(PartParamsP *self) {
         self->ShowProgress = self->subHandles[4]->GetBool("ShowProgress", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateProgressiveImport(PartParamsP *self) {
         self->ProgressiveImport = self->subHandles[4]->GetBool("ProgressiveImport", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStreamBatchStart(PartParamsP *self) {
         self->StreamBatchStart = self->subHandles[4]->GetInt("StreamBatchStart", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStreamBatchFactor(PartParamsP *self) {
         self->StreamBatchFactor = self->subHandles[4]->GetInt("StreamBatchFactor", 8);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateImportMode(PartParamsP *self) {
         self->ImportMode = self->subHandles[4]->GetInt("ImportMode", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGltfRebuildBRep(PartParamsP *self) {
         self->GltfRebuildBRep = self->subHandles[4]->GetInt("GltfRebuildBRep", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateReadShapeCompoundMode(PartParamsP *self) {
         self->ReadShapeCompoundMode = self->subHandles[5]->GetBool("ReadShapeCompoundMode", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMaximumPatternOccurrences(PartParamsP *self) {
         self->MaximumPatternOccurrences = self->handle->GetInt("MaximumPatternOccurrences", 1000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGridLinePattern(PartParamsP *self) {
         self->GridLinePattern = self->handle->GetInt("GridLinePattern", 3855);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateWireJoinerObjectName(PartParamsP *self) {
         auto v = self->subHandles[6]->GetASCII("ObjectName", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->WireJoinerObjectName = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateWireJoinerIteration(PartParamsP *self) {
         self->WireJoinerIteration = self->subHandles[6]->GetInt("Iteration", 0);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 PartParamsP *instance() {
     static PartParamsP *inst = new PartParamsP;
     return inst;
@@ -609,7 +609,7 @@ PartParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _PartParamsRegistrar({
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Part", "ShapePropertyCopy", "ShapePropertyCopy", App::ParamInfo::Bool, false)
         .setTitle("Shape Property Copy")
@@ -937,12 +937,12 @@ static const App::ParamRegistry::Registrar _PartParamsRegistrar({
 "its intermediate shapes for the traced object; 0 for never."),
 }, [] { (void)instance(); }, false);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle PartParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docShapePropertyCopy() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Make a full geometric copy whenever a shape property is copied,\n"
@@ -950,29 +950,29 @@ const char *PartParams::docShapePropertyCopy() {
 "models.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getShapePropertyCopy() {
     return instance()->ShapePropertyCopy.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultShapePropertyCopy() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setShapePropertyCopy(const bool &v) {
     instance()->handle->SetBool("ShapePropertyCopy",v);
     instance()->ShapePropertyCopy = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeShapePropertyCopy() {
     instance()->handle->RemoveBool("ShapePropertyCopy");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docDisableShapeCache() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Do not keep the shapes computed for an object and its sub-objects\n"
@@ -980,29 +980,29 @@ const char *PartParams::docDisableShapeCache() {
 "meant for troubleshooting.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getDisableShapeCache() {
     return instance()->DisableShapeCache.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultDisableShapeCache() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setDisableShapeCache(const bool &v) {
     instance()->handle->SetBool("DisableShapeCache",v);
     instance()->DisableShapeCache = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeDisableShapeCache() {
     instance()->handle->RemoveBool("DisableShapeCache");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCommandOverride() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Run the PartDesign equivalent when a Part command is used with a\n"
@@ -1010,29 +1010,29 @@ const char *PartParams::docCommandOverride() {
 "1 always, 2 ask each time.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getCommandOverride() {
     return instance()->CommandOverride.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultCommandOverride() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCommandOverride(const long &v) {
     instance()->handle->SetInt("CommandOverride",v);
     instance()->CommandOverride = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCommandOverride() {
     instance()->handle->RemoveInt("CommandOverride");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docEnableWrapFeature() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Bring a non-PartDesign object that references features of the\n"
@@ -1040,29 +1040,29 @@ const char *PartParams::docEnableWrapFeature() {
 "1 always, 2 ask each time.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getEnableWrapFeature() {
     return instance()->EnableWrapFeature.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultEnableWrapFeature() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setEnableWrapFeature(const long &v) {
     instance()->handle->SetInt("EnableWrapFeature",v);
     instance()->EnableWrapFeature = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeEnableWrapFeature() {
     instance()->handle->RemoveInt("EnableWrapFeature");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCopySubShape() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Copy the geometry when a placed sub-shape of an object is handed\n"
@@ -1070,29 +1070,29 @@ const char *PartParams::docCopySubShape() {
 "errors on some transformed shapes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCopySubShape() {
     return instance()->CopySubShape.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCopySubShape() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCopySubShape(const bool &v) {
     instance()->handle->SetBool("CopySubShape",v);
     instance()->CopySubShape = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCopySubShape() {
     instance()->handle->RemoveBool("CopySubShape");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docUseBrepToolsOuterWire() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Find the outer wire of a face in Python (Face.OuterWire) with the\n"
@@ -1100,87 +1100,87 @@ const char *PartParams::docUseBrepToolsOuterWire() {
 "can differ on unusual faces.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getUseBrepToolsOuterWire() {
     return instance()->UseBrepToolsOuterWire.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultUseBrepToolsOuterWire() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setUseBrepToolsOuterWire(const bool &v) {
     instance()->handle->SetBool("UseBrepToolsOuterWire",v);
     instance()->UseBrepToolsOuterWire = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeUseBrepToolsOuterWire() {
     instance()->handle->RemoveBool("UseBrepToolsOuterWire");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docUseBaseObjectName() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Label a new body after the object selected as its base feature.\n"
 "The question asked when the body is created has the same checkbox.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getUseBaseObjectName() {
     return instance()->UseBaseObjectName.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultUseBaseObjectName() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setUseBaseObjectName(const bool &v) {
     instance()->handle->SetBool("UseBaseObjectName",v);
     instance()->UseBaseObjectName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeUseBaseObjectName() {
     instance()->handle->RemoveBool("UseBaseObjectName");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docAutoGroupSolids() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Turn on Auto Group Solids in new bodies, which groups the features\n"
 "of each solid under its latest feature.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getAutoGroupSolids() {
     return instance()->AutoGroupSolids.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultAutoGroupSolids() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setAutoGroupSolids(const bool &v) {
     instance()->handle->SetBool("AutoGroupSolids",v);
     instance()->AutoGroupSolids = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeAutoGroupSolids() {
     instance()->handle->RemoveBool("AutoGroupSolids");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docAutoAuxGroup() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Give new bodies made in the GUI (PartDesign_Body, PartDesign_Clone)\n"
@@ -1188,87 +1188,87 @@ const char *PartParams::docAutoAuxGroup() {
 "they hold a surface. A body made by script has none.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getAutoAuxGroup() {
     return instance()->AutoAuxGroup.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultAutoAuxGroup() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setAutoAuxGroup(const bool &v) {
     instance()->handle->SetBool("AutoAuxGroup",v);
     instance()->AutoAuxGroup = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeAutoAuxGroup() {
     instance()->handle->RemoveBool("AutoAuxGroup");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docSingleSolid() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Turn on Single Solid in new bodies, so that every feature must\n"
 "result in one solid.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getSingleSolid() {
     return instance()->SingleSolid.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultSingleSolid() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setSingleSolid(const bool &v) {
     instance()->handle->SetBool("SingleSolid",v);
     instance()->SingleSolid = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeSingleSolid() {
     instance()->handle->RemoveBool("SingleSolid");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docUsePipeForExtrusionDraft() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Build the draft angle of new pads, pockets and Part extrusions\n"
 "with a sweep instead of a loft. Each object keeps its own switch.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getUsePipeForExtrusionDraft() {
     return instance()->UsePipeForExtrusionDraft.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultUsePipeForExtrusionDraft() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setUsePipeForExtrusionDraft(const bool &v) {
     instance()->handle->SetBool("UsePipeForExtrusionDraft",v);
     instance()->UsePipeForExtrusionDraft = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeUsePipeForExtrusionDraft() {
     instance()->handle->RemoveBool("UsePipeForExtrusionDraft");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docLinearizeExtrusionDraft() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Turn flat spline faces into planes and straight spline edges into\n"
@@ -1276,58 +1276,58 @@ const char *PartParams::docLinearizeExtrusionDraft() {
 "PartDesign. Each object keeps its own switch.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getLinearizeExtrusionDraft() {
     return instance()->LinearizeExtrusionDraft.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultLinearizeExtrusionDraft() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setLinearizeExtrusionDraft(const bool &v) {
     instance()->handle->SetBool("LinearizeExtrusionDraft",v);
     instance()->LinearizeExtrusionDraft = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeLinearizeExtrusionDraft() {
     instance()->handle->RemoveBool("LinearizeExtrusionDraft");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docAutoCorrectLink() {
     return QT_TRANSLATE_NOOP("PartParams",
 "While a PartDesign feature is edited, replace a reference it is\n"
 "given by a sub-shape binder imported into the body automatically.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getAutoCorrectLink() {
     return instance()->AutoCorrectLink.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultAutoCorrectLink() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setAutoCorrectLink(const bool &v) {
     instance()->handle->SetBool("AutoCorrectLink",v);
     instance()->AutoCorrectLink = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeAutoCorrectLink() {
     instance()->handle->RemoveBool("AutoCorrectLink");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docRefineModel() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Turn on Refine in new sub-shape binders, which merges faces lying\n"
@@ -1335,29 +1335,29 @@ const char *PartParams::docRefineModel() {
 "their own settings.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getRefineModel() {
     return instance()->RefineModel.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultRefineModel() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setRefineModel(const bool &v) {
     instance()->handle->SetBool("RefineModel",v);
     instance()->RefineModel = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeRefineModel() {
     instance()->handle->RemoveBool("RefineModel");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docAuxGroupUniqueLabel() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Give the Sketches, Datums and Misc groups of each body a unique\n"
@@ -1365,87 +1365,87 @@ const char *PartParams::docAuxGroupUniqueLabel() {
 "label.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getAuxGroupUniqueLabel() {
     return instance()->AuxGroupUniqueLabel.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultAuxGroupUniqueLabel() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setAuxGroupUniqueLabel(const bool &v) {
     instance()->handle->SetBool("AuxGroupUniqueLabel",v);
     instance()->AuxGroupUniqueLabel = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeAuxGroupUniqueLabel() {
     instance()->handle->RemoveBool("AuxGroupUniqueLabel");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docSplitEllipsoid() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Turn on Split in new ellipsoids, which cuts the surface in the\n"
 "middle to avoid errors in later boolean operations.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getSplitEllipsoid() {
     return instance()->SplitEllipsoid.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultSplitEllipsoid() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setSplitEllipsoid(const bool &v) {
     instance()->handle->SetBool("SplitEllipsoid",v);
     instance()->SplitEllipsoid = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeSplitEllipsoid() {
     instance()->handle->RemoveBool("SplitEllipsoid");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docParallelRunThreshold() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Run boolean operations on several processor threads. Any value\n"
 "above 0 turns this on, 0 or less turns it off.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getParallelRunThreshold() {
     return instance()->ParallelRunThreshold.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultParallelRunThreshold() {
     const static long def = 100;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setParallelRunThreshold(const long &v) {
     instance()->handle->SetInt("ParallelRunThreshold",v);
     instance()->ParallelRunThreshold = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeParallelRunThreshold() {
     instance()->handle->RemoveInt("ParallelRunThreshold");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docAutoValidateShape() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Turn on Validate Shape in new PartDesign features. An invalid\n"
@@ -1453,29 +1453,29 @@ const char *PartParams::docAutoValidateShape() {
 "models.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getAutoValidateShape() {
     return instance()->AutoValidateShape.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultAutoValidateShape() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setAutoValidateShape(const bool &v) {
     instance()->handle->SetBool("AutoValidateShape",v);
     instance()->AutoValidateShape = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeAutoValidateShape() {
     instance()->handle->RemoveBool("AutoValidateShape");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docFixShape() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Set Fix Shape to Enabled in new Part objects, so that a result\n"
@@ -1483,29 +1483,29 @@ const char *PartParams::docFixShape() {
 "are computed.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getFixShape() {
     return instance()->FixShape.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultFixShape() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setFixShape(const bool &v) {
     instance()->handle->SetBool("FixShape",v);
     instance()->FixShape = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeFixShape() {
     instance()->handle->RemoveBool("FixShape");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docShareStoredSubShapes() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Let a stored shape borrow a sub-shape from another object's file instead\n"
@@ -1514,29 +1514,29 @@ const char *PartParams::docShareStoredSubShapes() {
 "before external references; the files stay readable either way.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getShareStoredSubShapes() {
     return instance()->ShareStoredSubShapes.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultShareStoredSubShapes() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setShareStoredSubShapes(const bool &v) {
     instance()->handle->SetBool("ShareStoredSubShapes",v);
     instance()->ShareStoredSubShapes = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeShareStoredSubShapes() {
     instance()->handle->RemoveBool("ShareStoredSubShapes");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docBorrowBelowFace() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Which sub-shapes a shape file may borrow from another below the level\n"
@@ -1544,58 +1544,58 @@ const char *PartParams::docBorrowBelowFace() {
 "wire, 4 a vertex in an edge. 0, the default, none.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getBorrowBelowFace() {
     return instance()->BorrowBelowFace.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultBorrowBelowFace() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setBorrowBelowFace(const long &v) {
     instance()->handle->SetInt("BorrowBelowFace",v);
     instance()->BorrowBelowFace = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeBorrowBelowFace() {
     instance()->handle->RemoveInt("BorrowBelowFace");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docLoftMaxDegree() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Maximum surface degree given to new PartDesign lofts. Kept between\n"
 "2 and the highest degree the kernel supports.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long PartParams::getLoftMaxDegree() {
     return instance()->LoftMaxDegree.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & PartParams::defaultLoftMaxDegree() {
     const static unsigned long def = 5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setLoftMaxDegree(const unsigned long &v) {
     instance()->handle->SetUnsigned("LoftMaxDegree",v);
     instance()->LoftMaxDegree = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeLoftMaxDegree() {
     instance()->handle->RemoveUnsigned("LoftMaxDegree");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docImmutableShapeValues() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Freeze a shape property's value when it is set: every TShape gets the\n"
@@ -1606,29 +1606,29 @@ const char *PartParams::docImmutableShapeValues() {
 "later, which is where the flag is honoured.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getImmutableShapeValues() {
     return instance()->ImmutableShapeValues.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultImmutableShapeValues() {
     const static bool def = Part::initOCCTExtension() >= 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setImmutableShapeValues(const bool &v) {
     instance()->handle->SetBool("ImmutableShapeValues",v);
     instance()->ImmutableShapeValues = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeImmutableShapeValues() {
     instance()->handle->RemoveBool("ImmutableShapeValues");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docFilletPlateG0FallbackRatio() {
     return QT_TRANSLATE_NOOP("PartParams",
 "How far a fillet's corner patch may miss its boundary while kept tangent\n"
@@ -1637,29 +1637,29 @@ const char *PartParams::docFilletPlateG0FallbackRatio() {
 "fits better. 0 keeps every tangent patch. Needs the OCCT fork.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getFilletPlateG0FallbackRatio() {
     return instance()->FilletPlateG0FallbackRatio.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultFilletPlateG0FallbackRatio() {
     const static double def = 0.01;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setFilletPlateG0FallbackRatio(const double &v) {
     instance()->handle->SetFloat("FilletPlateG0FallbackRatio",v);
     instance()->FilletPlateG0FallbackRatio = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeFilletPlateG0FallbackRatio() {
     instance()->handle->RemoveFloat("FilletPlateG0FallbackRatio");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docFilletCornerSetbackFallback() {
     return QT_TRANSLATE_NOOP("PartParams",
 "How far a fillet's corner that cannot be built may be set back, as a\n"
@@ -1669,29 +1669,29 @@ const char *PartParams::docFilletCornerSetbackFallback() {
 "fork.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getFilletCornerSetbackFallback() {
     return instance()->FilletCornerSetbackFallback.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultFilletCornerSetbackFallback() {
     const static double def = 2.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setFilletCornerSetbackFallback(const double &v) {
     instance()->handle->SetFloat("FilletCornerSetbackFallback",v);
     instance()->FilletCornerSetbackFallback = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeFilletCornerSetbackFallback() {
     instance()->handle->RemoveFloat("FilletCornerSetbackFallback");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docReferenceSearchTolerance() {
     return QT_TRANSLATE_NOOP("PartParams",
 "How far from its place a referenced element may be found once its name\n"
@@ -1701,29 +1701,29 @@ const char *PartParams::docReferenceSearchTolerance() {
 "0 turns it off.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getReferenceSearchTolerance() {
     return instance()->ReferenceSearchTolerance.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultReferenceSearchTolerance() {
     const static double def = 10.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setReferenceSearchTolerance(const double &v) {
     instance()->handle->SetFloat("ReferenceSearchTolerance",v);
     instance()->ReferenceSearchTolerance = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeReferenceSearchTolerance() {
     instance()->handle->RemoveFloat("ReferenceSearchTolerance");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docWarnUnnamedInput() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Report shape operations whose inputs carry no element names, so the\n"
@@ -1731,116 +1731,116 @@ const char *PartParams::docWarnUnnamedInput() {
 "per operation and recompute, 2 every occurrence.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getWarnUnnamedInput() {
     return instance()->WarnUnnamedInput.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultWarnUnnamedInput() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setWarnUnnamedInput(const long &v) {
     instance()->handle->SetInt("WarnUnnamedInput",v);
     instance()->WarnUnnamedInput = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeWarnUnnamedInput() {
     instance()->handle->RemoveInt("WarnUnnamedInput");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMapFaceColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Let new shapes take their face colours from the shapes they were\n"
 "made from. Turn off to give all faces of an object one colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getMapFaceColor() {
     return instance()->MapFaceColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultMapFaceColor() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMapFaceColor(const bool &v) {
     instance()->handle->SetBool("MapFaceColor",v);
     instance()->MapFaceColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMapFaceColor() {
     instance()->handle->RemoveBool("MapFaceColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMapLineColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Let new shapes take their edge colours from the shapes they were\n"
 "made from. Turn off to give all edges of an object one colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getMapLineColor() {
     return instance()->MapLineColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultMapLineColor() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMapLineColor(const bool &v) {
     instance()->handle->SetBool("MapLineColor",v);
     instance()->MapLineColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMapLineColor() {
     instance()->handle->RemoveBool("MapLineColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMapPointColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Let new shapes take their vertex colours from the shapes they were\n"
 "made from. Turn off to give all vertices of an object one colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getMapPointColor() {
     return instance()->MapPointColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultMapPointColor() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMapPointColor(const bool &v) {
     instance()->handle->SetBool("MapPointColor",v);
     instance()->MapPointColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMapPointColor() {
     instance()->handle->RemoveBool("MapPointColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMapTransparency() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Let new shapes take the transparency of their faces from the\n"
@@ -1848,29 +1848,29 @@ const char *PartParams::docMapTransparency() {
 "object.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getMapTransparency() {
     return instance()->MapTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultMapTransparency() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMapTransparency(const bool &v) {
     instance()->handle->SetBool("MapTransparency",v);
     instance()->MapTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMapTransparency() {
     instance()->handle->RemoveBool("MapTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMinimumDeviation() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Lower limit of the tessellation deviation of shapes, in percent of\n"
@@ -1878,29 +1878,29 @@ const char *PartParams::docMinimumDeviation() {
 "this value instead.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getMinimumDeviation() {
     return instance()->MinimumDeviation.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultMinimumDeviation() {
     const static double def = 0.05;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMinimumDeviation(const double &v) {
     instance()->handle->SetFloat("MinimumDeviation",v);
     instance()->MinimumDeviation = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMinimumDeviation() {
     instance()->handle->RemoveFloat("MinimumDeviation");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMeshDeviation() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Accuracy of the mesh that shapes are drawn with, as the largest\n"
@@ -1909,29 +1909,29 @@ const char *PartParams::docMeshDeviation() {
 "all open objects.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getMeshDeviation() {
     return instance()->MeshDeviation.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultMeshDeviation() {
     const static double def = 0.2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMeshDeviation(const double &v) {
     instance()->handle->SetFloat("MeshDeviation",v);
     instance()->MeshDeviation = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMeshDeviation() {
     instance()->handle->RemoveFloat("MeshDeviation");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMeshAngularDeflection() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Largest angle between neighbouring segments of the mesh that\n"
@@ -1940,29 +1940,29 @@ const char *PartParams::docMeshAngularDeflection() {
 "all open objects.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getMeshAngularDeflection() {
     return instance()->MeshAngularDeflection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultMeshAngularDeflection() {
     const static double def = 28.65;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMeshAngularDeflection(const double &v) {
     instance()->handle->SetFloat("MeshAngularDeflection",v);
     instance()->MeshAngularDeflection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMeshAngularDeflection() {
     instance()->handle->RemoveFloat("MeshAngularDeflection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMinimumAngularDeflection() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Lower limit of the angular deflection used to mesh shapes, in\n"
@@ -1970,29 +1970,29 @@ const char *PartParams::docMinimumAngularDeflection() {
 "value instead.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getMinimumAngularDeflection() {
     return instance()->MinimumAngularDeflection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultMinimumAngularDeflection() {
     const static double def = 5.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMinimumAngularDeflection(const double &v) {
     instance()->handle->SetFloat("MinimumAngularDeflection",v);
     instance()->MinimumAngularDeflection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMinimumAngularDeflection() {
     instance()->handle->RemoveFloat("MinimumAngularDeflection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docBooleanRefineModel() {
     return QT_TRANSLATE_NOOP("PartParams",
 "New Part Boolean features get Refine switched on: faces that lie\n"
@@ -2000,58 +2000,58 @@ const char *PartParams::docBooleanRefineModel() {
 "feature is created.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getBooleanRefineModel() {
     return instance()->BooleanRefineModel.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultBooleanRefineModel() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setBooleanRefineModel(const bool &v) {
     instance()->subHandles[0]->SetBool("RefineModel",v);
     instance()->BooleanRefineModel = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeBooleanRefineModel() {
     instance()->subHandles[0]->RemoveBool("RefineModel");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docBooleanCheckModel() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Check the result of every Part Boolean operation for validity,\n"
 "and fail the feature when it is not valid.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getBooleanCheckModel() {
     return instance()->BooleanCheckModel.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultBooleanCheckModel() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setBooleanCheckModel(const bool &v) {
     instance()->subHandles[0]->SetBool("CheckModel",v);
     instance()->BooleanCheckModel = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeBooleanCheckModel() {
     instance()->subHandles[0]->RemoveBool("CheckModel");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docBooleanFuzzy() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Factor of the tolerance a Boolean operation is given when it is\n"
@@ -2059,29 +2059,29 @@ const char *PartParams::docBooleanFuzzy() {
 "the kernel's precision.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getBooleanFuzzy() {
     return instance()->BooleanFuzzy.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultBooleanFuzzy() {
     const static double def = 10.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setBooleanFuzzy(const double &v) {
     instance()->subHandles[0]->SetFloat("BooleanFuzzy",v);
     instance()->BooleanFuzzy = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeBooleanFuzzy() {
     instance()->subHandles[0]->RemoveFloat("BooleanFuzzy");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docAutoElementMap() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Give a shape that arrives without element names -- read from a\n"
@@ -2089,29 +2089,29 @@ const char *PartParams::docAutoElementMap() {
 "such shape of a session.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getAutoElementMap() {
     return instance()->AutoElementMap.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultAutoElementMap() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setAutoElementMap(const bool &v) {
     instance()->subHandles[1]->SetBool("AutoElementMap",v);
     instance()->AutoElementMap = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeAutoElementMap() {
     instance()->subHandles[1]->RemoveBool("AutoElementMap");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docReadSurfaceCurveMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Which curve is kept when an entity of a STEP or IGES file has both\n"
@@ -2120,29 +2120,29 @@ const char *PartParams::docReadSurfaceCurveMode() {
 "the 2D, -3 always the 3D. Read when Part is loaded.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getReadSurfaceCurveMode() {
     return instance()->ReadSurfaceCurveMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultReadSurfaceCurveMode() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setReadSurfaceCurveMode(const long &v) {
     instance()->subHandles[1]->SetInt("ReadSurfaceCurveMode",v);
     instance()->ReadSurfaceCurveMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeReadSurfaceCurveMode() {
     instance()->subHandles[1]->RemoveInt("ReadSurfaceCurveMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docWriteSurfaceCurveMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Write the curves in the parameter space of surfaces (pcurves) into\n"
@@ -2150,105 +2150,105 @@ const char *PartParams::docWriteSurfaceCurveMode() {
 "STEP export options.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getWriteSurfaceCurveMode() {
     return instance()->WriteSurfaceCurveMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultWriteSurfaceCurveMode() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setWriteSurfaceCurveMode(const long &v) {
     instance()->subHandles[1]->SetInt("WriteSurfaceCurveMode",v);
     instance()->WriteSurfaceCurveMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeWriteSurfaceCurveMode() {
     instance()->subHandles[1]->RemoveInt("WriteSurfaceCurveMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docIgesBrepMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Write solids and shells into IGES files as BRep entities (type\n"
 "186) instead of trimmed surfaces (type 144).");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getIgesBrepMode() {
     return instance()->IgesBrepMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultIgesBrepMode() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setIgesBrepMode(const bool &v) {
     instance()->subHandles[2]->SetBool("BrepMode",v);
     instance()->IgesBrepMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeIgesBrepMode() {
     instance()->subHandles[2]->RemoveBool("BrepMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docIgesUnit() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Unit of exported IGES files: 0 millimetre, 1 metre, 2 inch.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getIgesUnit() {
     return instance()->IgesUnit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultIgesUnit() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setIgesUnit(const long &v) {
     instance()->subHandles[2]->SetInt("Unit",v);
     instance()->IgesUnit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeIgesUnit() {
     instance()->subHandles[2]->RemoveInt("Unit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docIgesCompany() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Company named in the header of exported IGES files.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string PartParams::getIgesCompany() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->IgesCompany;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & PartParams::defaultIgesCompany() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setIgesCompany(const std::string &v) {
     instance()->subHandles[2]->SetASCII("Company",v);
     auto inst = instance();
@@ -2256,31 +2256,31 @@ void PartParams::setIgesCompany(const std::string &v) {
     inst->IgesCompany = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeIgesCompany() {
     instance()->subHandles[2]->RemoveASCII("Company");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docIgesAuthor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Author named in the header of exported IGES files.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string PartParams::getIgesAuthor() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->IgesAuthor;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & PartParams::defaultIgesAuthor() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setIgesAuthor(const std::string &v) {
     instance()->subHandles[2]->SetASCII("Author",v);
     auto inst = instance();
@@ -2288,32 +2288,32 @@ void PartParams::setIgesAuthor(const std::string &v) {
     inst->IgesAuthor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeIgesAuthor() {
     instance()->subHandles[2]->RemoveASCII("Author");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docIgesProduct() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Product named in the header of exported IGES files. Empty uses the\n"
 "kernel's own. Read when Part is loaded.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string PartParams::getIgesProduct() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->IgesProduct;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & PartParams::defaultIgesProduct() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setIgesProduct(const std::string &v) {
     instance()->subHandles[2]->SetASCII("Product",v);
     auto inst = instance();
@@ -2321,89 +2321,89 @@ void PartParams::setIgesProduct(const std::string &v) {
     inst->IgesProduct = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeIgesProduct() {
     instance()->subHandles[2]->RemoveASCII("Product");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docSkipBlankEntities() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Leave out the blank (hidden) entities of an IGES file that is\n"
 "imported.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getSkipBlankEntities() {
     return instance()->SkipBlankEntities.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultSkipBlankEntities() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setSkipBlankEntities(const bool &v) {
     instance()->subHandles[2]->SetBool("SkipBlankEntities",v);
     instance()->SkipBlankEntities = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeSkipBlankEntities() {
     instance()->subHandles[2]->RemoveBool("SkipBlankEntities");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docStepUnit() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Unit of exported STEP files: 0 millimetre, 1 metre, 2 inch.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getStepUnit() {
     return instance()->StepUnit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultStepUnit() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setStepUnit(const long &v) {
     instance()->subHandles[3]->SetInt("Unit",v);
     instance()->StepUnit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeStepUnit() {
     instance()->subHandles[3]->RemoveInt("Unit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docStepScheme() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Application protocol of exported STEP files: AP203, AP214CD,\n"
 "AP214DIS, AP214IS or AP242DIS. Empty uses the kernel's own.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string PartParams::getStepScheme() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->StepScheme;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & PartParams::defaultStepScheme() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setStepScheme(const std::string &v) {
     instance()->subHandles[3]->SetASCII("Scheme",v);
     auto inst = instance();
@@ -2411,32 +2411,32 @@ void PartParams::setStepScheme(const std::string &v) {
     inst->StepScheme = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeStepScheme() {
     instance()->subHandles[3]->RemoveASCII("Scheme");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docStepProduct() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Product name written into exported STEP files. Empty uses the\n"
 "kernel's own. Read when Part is loaded.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string PartParams::getStepProduct() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->StepProduct;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & PartParams::defaultStepProduct() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setStepProduct(const std::string &v) {
     instance()->subHandles[3]->SetASCII("Product",v);
     auto inst = instance();
@@ -2444,31 +2444,31 @@ void PartParams::setStepProduct(const std::string &v) {
     inst->StepProduct = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeStepProduct() {
     instance()->subHandles[3]->RemoveASCII("Product");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docStepCompany() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Organisation named in the header of exported STEP files.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string PartParams::getStepCompany() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->StepCompany;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & PartParams::defaultStepCompany() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setStepCompany(const std::string &v) {
     instance()->subHandles[3]->SetASCII("Company",v);
     auto inst = instance();
@@ -2476,31 +2476,31 @@ void PartParams::setStepCompany(const std::string &v) {
     inst->StepCompany = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeStepCompany() {
     instance()->subHandles[3]->RemoveASCII("Company");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docStepAuthor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Author named in the header of exported STEP files.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string PartParams::getStepAuthor() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->StepAuthor;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & PartParams::defaultStepAuthor() {
     const static std::string def = "Author";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setStepAuthor(const std::string &v) {
     instance()->subHandles[3]->SetASCII("Author",v);
     auto inst = instance();
@@ -2508,40 +2508,40 @@ void PartParams::setStepAuthor(const std::string &v) {
     inst->StepAuthor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeStepAuthor() {
     instance()->subHandles[3]->RemoveASCII("Author");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docVisibleExportDialog() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Show the options dialog each time a STEP file is exported.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getVisibleExportDialog() {
     return instance()->VisibleExportDialog.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultVisibleExportDialog() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setVisibleExportDialog(const bool &v) {
     instance()->subHandles[3]->SetBool("VisibleExportDialog",v);
     instance()->VisibleExportDialog = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeVisibleExportDialog() {
     instance()->subHandles[3]->RemoveBool("VisibleExportDialog");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docExportHiddenObject() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Write objects that are hidden as well, marked invisible. Switch\n"
@@ -2549,57 +2549,57 @@ const char *PartParams::docExportHiddenObject() {
 "file.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getExportHiddenObject() {
     return instance()->ExportHiddenObject.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultExportHiddenObject() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setExportHiddenObject(const bool &v) {
     instance()->subHandles[4]->SetBool("ExportHiddenObject",v);
     instance()->ExportHiddenObject = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeExportHiddenObject() {
     instance()->subHandles[4]->RemoveBool("ExportHiddenObject");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docImportHiddenObject() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Read the objects a file marks invisible as well.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getImportHiddenObject() {
     return instance()->ImportHiddenObject.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultImportHiddenObject() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setImportHiddenObject(const bool &v) {
     instance()->subHandles[4]->SetBool("ImportHiddenObject",v);
     instance()->ImportHiddenObject = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeImportHiddenObject() {
     instance()->subHandles[4]->RemoveBool("ImportHiddenObject");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docExportKeepPlacement() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Keep the placement when a single object is exported. Read back,\n"
@@ -2607,58 +2607,58 @@ const char *PartParams::docExportKeepPlacement() {
 "property.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getExportKeepPlacement() {
     return instance()->ExportKeepPlacement.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultExportKeepPlacement() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setExportKeepPlacement(const bool &v) {
     instance()->subHandles[4]->SetBool("ExportKeepPlacement",v);
     instance()->ExportKeepPlacement = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeExportKeepPlacement() {
     instance()->subHandles[4]->RemoveBool("ExportKeepPlacement");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docUseAppPart() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Import the groups of an assembly as App::Part containers; off uses\n"
 "App::LinkGroup.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getUseAppPart() {
     return instance()->UseAppPart.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultUseAppPart() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setUseAppPart(const bool &v) {
     instance()->subHandles[4]->SetBool("UseAppPart",v);
     instance()->UseAppPart = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeUseAppPart() {
     instance()->subHandles[4]->RemoveBool("UseAppPart");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docUseBaseName() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Name imported objects after what they are an instance of, not\n"
@@ -2666,144 +2666,144 @@ const char *PartParams::docUseBaseName() {
 "are generated and mean nothing.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getUseBaseName() {
     return instance()->UseBaseName.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultUseBaseName() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setUseBaseName(const bool &v) {
     instance()->subHandles[4]->SetBool("UseBaseName",v);
     instance()->UseBaseName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeUseBaseName() {
     instance()->subHandles[4]->RemoveBool("UseBaseName");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docReduceObjects() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Import repeated instances as Link arrays, which makes fewer\n"
 "objects.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getReduceObjects() {
     return instance()->ReduceObjects.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultReduceObjects() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setReduceObjects(const bool &v) {
     instance()->subHandles[4]->SetBool("ReduceObjects",v);
     instance()->ReduceObjects = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeReduceObjects() {
     instance()->subHandles[4]->RemoveBool("ReduceObjects");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docShowProgress() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Show a progress bar while a file is imported.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getShowProgress() {
     return instance()->ShowProgress.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultShowProgress() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setShowProgress(const bool &v) {
     instance()->subHandles[4]->SetBool("ShowProgress",v);
     instance()->ShowProgress = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeShowProgress() {
     instance()->subHandles[4]->RemoveBool("ShowProgress");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docProgressiveImport() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Create the imported objects step by step, so the model shows while\n"
 "the import still runs. Single document mode only.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getProgressiveImport() {
     return instance()->ProgressiveImport.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultProgressiveImport() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setProgressiveImport(const bool &v) {
     instance()->subHandles[4]->SetBool("ProgressiveImport",v);
     instance()->ProgressiveImport = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeProgressiveImport() {
     instance()->subHandles[4]->RemoveBool("ProgressiveImport");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docStreamBatchStart() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Number of units -- roots, or the components of a single root --\n"
 "the first batch of a progressive import transfers. At least 1.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getStreamBatchStart() {
     return instance()->StreamBatchStart.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultStreamBatchStart() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setStreamBatchStart(const long &v) {
     instance()->subHandles[4]->SetInt("StreamBatchStart",v);
     instance()->StreamBatchStart = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeStreamBatchStart() {
     instance()->subHandles[4]->RemoveInt("StreamBatchStart");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docStreamBatchFactor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Factor by which each batch of a progressive import is larger than\n"
@@ -2811,29 +2811,29 @@ const char *PartParams::docStreamBatchFactor() {
 "the whole file, hence the steep growth.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getStreamBatchFactor() {
     return instance()->StreamBatchFactor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultStreamBatchFactor() {
     const static long def = 8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setStreamBatchFactor(const long &v) {
     instance()->subHandles[4]->SetInt("StreamBatchFactor",v);
     instance()->StreamBatchFactor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeStreamBatchFactor() {
     instance()->subHandles[4]->RemoveInt("StreamBatchFactor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docImportMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "How an assembly file becomes documents: 0 a single document, 1 a\n"
@@ -2841,29 +2841,29 @@ const char *PartParams::docImportMode() {
 "document, 4 an object per directory.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getImportMode() {
     return instance()->ImportMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultImportMode() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setImportMode(const long &v) {
     instance()->subHandles[4]->SetInt("ImportMode",v);
     instance()->ImportMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeImportMode() {
     instance()->subHandles[4]->RemoveInt("ImportMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docGltfRebuildBRep() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Whether the meshes of a glTF file are rebuilt as BRep faces: 0\n"
@@ -2871,29 +2871,29 @@ const char *PartParams::docGltfRebuildBRep() {
 "and normals; 1 only where nothing would be lost; 2 always.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getGltfRebuildBRep() {
     return instance()->GltfRebuildBRep.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultGltfRebuildBRep() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setGltfRebuildBRep(const long &v) {
     instance()->subHandles[4]->SetInt("GltfRebuildBRep",v);
     instance()->GltfRebuildBRep = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeGltfRebuildBRep() {
     instance()->subHandles[4]->RemoveInt("GltfRebuildBRep");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docReadShapeCompoundMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "The option 'Enable STEP Compound merge' of the STEP import: the\n"
@@ -2901,29 +2901,29 @@ const char *PartParams::docReadShapeCompoundMode() {
 "as objects of their own.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getReadShapeCompoundMode() {
     return instance()->ReadShapeCompoundMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultReadShapeCompoundMode() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setReadShapeCompoundMode(const bool &v) {
     instance()->subHandles[5]->SetBool("ReadShapeCompoundMode",v);
     instance()->ReadShapeCompoundMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeReadShapeCompoundMode() {
     instance()->subHandles[5]->RemoveBool("ReadShapeCompoundMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMaximumPatternOccurrences() {
     return QT_TRANSLATE_NOOP("PartParams",
 "The most occurrences a pattern or a link array may be given.\n"
@@ -2931,29 +2931,29 @@ const char *PartParams::docMaximumPatternOccurrences() {
 "made, so a change counts from the next start. On no page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getMaximumPatternOccurrences() {
     return instance()->MaximumPatternOccurrences.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultMaximumPatternOccurrences() {
     const static long def = 1000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMaximumPatternOccurrences(const long &v) {
     instance()->handle->SetInt("MaximumPatternOccurrences",v);
     instance()->MaximumPatternOccurrences = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMaximumPatternOccurrences() {
     instance()->handle->RemoveInt("MaximumPatternOccurrences");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docGridLinePattern() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Pattern the grid of a Part 2D object is drawn with when its grid\n"
@@ -2962,49 +2962,49 @@ const char *PartParams::docGridLinePattern() {
 "Takes effect when a grid is next built.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getGridLinePattern() {
     return instance()->GridLinePattern.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultGridLinePattern() {
     const static long def = 3855;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setGridLinePattern(const long &v) {
     instance()->handle->SetInt("GridLinePattern",v);
     instance()->GridLinePattern = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeGridLinePattern() {
     instance()->handle->RemoveInt("GridLinePattern");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docWireJoinerObjectName() {
     return QT_TRANSLATE_NOOP("PartParams",
 "For development: the name of the object whose wire joining is\n"
 "traced. Empty, none is.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string PartParams::getWireJoinerObjectName() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->WireJoinerObjectName;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & PartParams::defaultWireJoinerObjectName() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setWireJoinerObjectName(const std::string &v) {
     instance()->subHandles[6]->SetASCII("ObjectName",v);
     auto inst = instance();
@@ -3012,36 +3012,36 @@ void PartParams::setWireJoinerObjectName(const std::string &v) {
     inst->WireJoinerObjectName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeWireJoinerObjectName() {
     instance()->subHandles[6]->RemoveASCII("ObjectName");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docWireJoinerIteration() {
     return QT_TRANSLATE_NOOP("PartParams",
 "For development: the iteration from which the wire joiner shows\n"
 "its intermediate shapes for the traced object; 0 for never.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getWireJoinerIteration() {
     return instance()->WireJoinerIteration.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultWireJoinerIteration() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setWireJoinerIteration(const long &v) {
     instance()->subHandles[6]->SetInt("Iteration",v);
     instance()->WireJoinerIteration = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeWireJoinerIteration() {
     instance()->subHandles[6]->RemoveInt("Iteration");
 }

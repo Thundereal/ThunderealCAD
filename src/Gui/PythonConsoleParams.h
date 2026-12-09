@@ -28,11 +28,11 @@ import PythonConsoleParams
 PythonConsoleParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 #include <fastsignals/signal.h>
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain the settings of the Python console
 
@@ -71,7 +71,7 @@ public:
     static fastsignals::signal<void (const char*)> &signalParamChanged();
     static void signalAll();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PythonWordWrap
     ///
@@ -84,7 +84,7 @@ public:
     static const char *docPythonWordWrap();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PythonBlockCursor
     ///
@@ -97,7 +97,7 @@ public:
     static const char *docPythonBlockCursor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SavePythonHistory
     ///
@@ -111,7 +111,7 @@ public:
     static const char *docSavePythonHistory();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ProfilerInterval
     ///
@@ -125,7 +125,7 @@ public:
     static const char *docProfilerInterval();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ExternalPythonExecutable
     ///
@@ -140,7 +140,7 @@ public:
     static const char *docExternalPythonExecutable();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class PythonConsoleParams
 } // namespace Gui
 //[[[end]]]

@@ -27,7 +27,7 @@ import PointsParams
 PointsParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -38,7 +38,7 @@ PointsParams.define()
 #include "PointsParams.h"
 using namespace Points;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class PointsParamsP: public ParameterGrp::ObserverType {
 public:
@@ -49,7 +49,7 @@ public:
     std::atomic<bool> CheckInvalidState;
     std::atomic<double> MinDistance;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     PointsParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Points");
         handle->Attach(this);
@@ -65,10 +65,10 @@ public:
         funcs["MinDistance"] = &PointsParamsP::updateMinDistance;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~PointsParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -79,21 +79,21 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseColor(PointsParamsP *self) {
         self->UseColor = self->subHandles[0]->GetBool("UseColor", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckInvalidState(PointsParamsP *self) {
         self->CheckInvalidState = self->subHandles[0]->GetBool("CheckInvalidState", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMinDistance(PointsParamsP *self) {
         self->MinDistance = self->subHandles[0]->GetFloat("MinDistance", -1.0);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 PointsParamsP *instance() {
     static PointsParamsP *inst = new PointsParamsP;
     return inst;
@@ -101,7 +101,7 @@ PointsParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _PointsParamsRegistrar({
     App::ParamInfo("Points", "PointsParams", "User parameter:BaseApp/Preferences/Mod/Points/E57", "UseColor", "UseColor", App::ParamInfo::Bool, true)
         .setTitle("Read E57 colours")
@@ -118,70 +118,70 @@ static const App::ParamRegistry::Registrar _PointsParamsRegistrar({
 "point. Takes effect at the next import."),
 }, [] { (void)instance(); }, false);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle PointsParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PointsParams::docUseColor() {
     return QT_TRANSLATE_NOOP("PointsParams",
 "Reads the colour of each point when an E57 file that has colours\n"
 "is imported. Takes effect at the next import.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PointsParams::getUseColor() {
     return instance()->UseColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PointsParams::defaultUseColor() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PointsParams::setUseColor(const bool &v) {
     instance()->subHandles[0]->SetBool("UseColor",v);
     instance()->UseColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PointsParams::removeUseColor() {
     instance()->subHandles[0]->RemoveBool("UseColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PointsParams::docCheckInvalidState() {
     return QT_TRANSLATE_NOOP("PointsParams",
 "Takes the invalid-point flag of an E57 file into account when the\n"
 "file is imported. Takes effect at the next import.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PointsParams::getCheckInvalidState() {
     return instance()->CheckInvalidState.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PointsParams::defaultCheckInvalidState() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PointsParams::setCheckInvalidState(const bool &v) {
     instance()->subHandles[0]->SetBool("CheckInvalidState",v);
     instance()->CheckInvalidState = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PointsParams::removeCheckInvalidState() {
     instance()->subHandles[0]->RemoveBool("CheckInvalidState");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PointsParams::docMinDistance() {
     return QT_TRANSLATE_NOOP("PointsParams",
 "Leaves out a point of an E57 file that lies closer than this\n"
@@ -189,24 +189,24 @@ const char *PointsParams::docMinDistance() {
 "point. Takes effect at the next import.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PointsParams::getMinDistance() {
     return instance()->MinDistance.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PointsParams::defaultMinDistance() {
     const static double def = -1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PointsParams::setMinDistance(const double &v) {
     instance()->subHandles[0]->SetFloat("MinDistance",v);
     instance()->MinDistance = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PointsParams::removeMinDistance() {
     instance()->subHandles[0]->RemoveFloat("MinDistance");
 }

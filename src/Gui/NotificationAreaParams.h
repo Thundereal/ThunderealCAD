@@ -28,11 +28,11 @@ import NotificationAreaParams
 NotificationAreaParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 #include <fastsignals/signal.h>
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain the settings of the notification area
 
@@ -71,7 +71,7 @@ public:
     static fastsignals::signal<void (const char*)> &signalParamChanged();
     static void signalAll();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NotificationAreaEnabled
     ///
@@ -84,7 +84,7 @@ public:
     static const char *docNotificationAreaEnabled();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NonIntrusiveNotificationsEnabled
     ///
@@ -98,7 +98,7 @@ public:
     static const char *docNonIntrusiveNotificationsEnabled();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NotificationTime
     ///
@@ -111,7 +111,7 @@ public:
     static const char *docNotificationTime();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaxOpenNotifications
     ///
@@ -124,7 +124,7 @@ public:
     static const char *docMaxOpenNotifications();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NotificiationWidth
     ///
@@ -136,7 +136,7 @@ public:
     static const char *docNotificiationWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HideNonIntrusiveNotificationsWhenWindowDeactivated
     ///
@@ -149,7 +149,7 @@ public:
     static const char *docHideNonIntrusiveNotificationsWhenWindowDeactivated();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PreventNonIntrusiveNotificationsWhenWindowNotActive
     ///
@@ -162,7 +162,7 @@ public:
     static const char *docPreventNonIntrusiveNotificationsWhenWindowNotActive();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MaxWidgetMessages
     ///
@@ -175,7 +175,7 @@ public:
     static const char *docMaxWidgetMessages();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoRemoveUserNotifications
     ///
@@ -188,7 +188,7 @@ public:
     static const char *docAutoRemoveUserNotifications();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DeveloperErrorSubscriptionEnabled
     ///
@@ -200,7 +200,7 @@ public:
     static const char *docDeveloperErrorSubscriptionEnabled();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DeveloperWarningSubscriptionEnabled
     ///
@@ -212,7 +212,7 @@ public:
     static const char *docDeveloperWarningSubscriptionEnabled();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class NotificationAreaParams
 } // namespace Gui
 //[[[end]]]

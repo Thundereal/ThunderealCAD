@@ -89,7 +89,7 @@ import PartGuiParams
 PartGuiParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -100,7 +100,7 @@ PartGuiParams.define()
 #include "PartParams.h"
 using namespace PartGui;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class PartParamsP: public ParameterGrp::ObserverType {
 public:
@@ -161,7 +161,7 @@ public:
     std::atomic<bool> AddBaseObjectName;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     PartParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Mod/Part");
         handle->Attach(this);
@@ -275,10 +275,10 @@ public:
         funcs["AddBaseObjectName"] = &PartParamsP::updateAddBaseObjectName;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~PartParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -289,168 +289,168 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNormalsFromUVNodes(PartParamsP *self) {
         self->NormalsFromUVNodes = self->handle->GetBool("NormalsFromUVNodes", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTwoSideRendering(PartParamsP *self) {
         self->TwoSideRendering = self->handle->GetBool("TwoSideRendering", true);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMinimumDeviation(PartParamsP *self) {
         auto v = self->handle->GetFloat("MinimumDeviation", 0.05);
         if (self->MinimumDeviation.exchange(v) != v) {
             PartParams::onMinimumDeviationChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMeshDeviation(PartParamsP *self) {
         auto v = self->handle->GetFloat("MeshDeviation", 0.2);
         if (self->MeshDeviation.exchange(v) != v) {
             PartParams::onMeshDeviationChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMeshAngularDeflection(PartParamsP *self) {
         auto v = self->handle->GetFloat("MeshAngularDeflection", 28.65);
         if (self->MeshAngularDeflection.exchange(v) != v) {
             PartParams::onMeshAngularDeflectionChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMinimumAngularDeflection(PartParamsP *self) {
         auto v = self->handle->GetFloat("MinimumAngularDeflection", 5.0);
         if (self->MinimumAngularDeflection.exchange(v) != v) {
             PartParams::onMinimumAngularDeflectionChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverrideTessellation(PartParamsP *self) {
         auto v = self->handle->GetBool("OverrideTessellation", false);
         if (self->OverrideTessellation.exchange(v) != v) {
             PartParams::onOverrideTessellationChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMapFaceColor(PartParamsP *self) {
         self->MapFaceColor = self->handle->GetBool("MapFaceColor", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMapLineColor(PartParamsP *self) {
         self->MapLineColor = self->handle->GetBool("MapLineColor", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMapPointColor(PartParamsP *self) {
         self->MapPointColor = self->handle->GetBool("MapPointColor", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMapTransparency(PartParamsP *self) {
         self->MapTransparency = self->handle->GetBool("MapTransparency", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoGridScale(PartParamsP *self) {
         self->AutoGridScale = self->handle->GetBool("AutoGridScale", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreviewAddColor(PartParamsP *self) {
         self->PreviewAddColor = self->handle->GetUnsigned("PreviewAddColor", 0x64FFFF30);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreviewSubColor(PartParamsP *self) {
         self->PreviewSubColor = self->handle->GetUnsigned("PreviewSubColor", 0xFF646430);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreviewDressColor(PartParamsP *self) {
         self->PreviewDressColor = self->handle->GetUnsigned("PreviewDressColor", 0xFF64FF30);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreviewIntersectColor(PartParamsP *self) {
         self->PreviewIntersectColor = self->handle->GetUnsigned("PreviewIntersectColor", 0x6464FF30);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreviewOnEdit(PartParamsP *self) {
         self->PreviewOnEdit = self->handle->GetBool("PreviewOnEdit", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreviewWithTransparency(PartParamsP *self) {
         self->PreviewWithTransparency = self->handle->GetBool("PreviewWithTransparency", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditOnTop(PartParamsP *self) {
         self->EditOnTop = self->handle->GetBool("EditOnTop", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEditRecomputeWait(PartParamsP *self) {
         self->EditRecomputeWait = self->handle->GetInt("EditRecomputeWait", 300);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAdjustCameraForNewFeature(PartParamsP *self) {
         self->AdjustCameraForNewFeature = self->handle->GetBool("AdjustCameraForNewFeature", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultDatumColor(PartParamsP *self) {
         self->DefaultDatumColor = self->handle->GetUnsigned("DefaultDatumColor", 0xFFD70066);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultDatumLineColor(PartParamsP *self) {
         self->DefaultDatumLineColor = self->handle->GetUnsigned("DefaultDatumLineColor", 0xFA9600FF);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRespectSystemDPI(PartParamsP *self) {
         auto v = self->handle->GetBool("RespectSystemDPI", false);
         if (self->RespectSystemDPI.exchange(v) != v) {
             PartParams::onRespectSystemDPIChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShapeInstancing(PartParamsP *self) {
         auto v = self->handle->GetBool("ShapeInstancing", true);
         if (self->ShapeInstancing.exchange(v) != v) {
             PartParams::onShapeInstancingChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionPickThreshold(PartParamsP *self) {
         self->SelectionPickThreshold = self->handle->GetInt("SelectionPickThreshold", 1000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionPickThreshold2(PartParamsP *self) {
         self->SelectionPickThreshold2 = self->handle->GetInt("SelectionPickThreshold2", 500);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSelectionPickRTree(PartParamsP *self) {
         self->SelectionPickRTree = self->handle->GetBool("SelectionPickRTree", true);
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensions3dColor(PartParamsP *self) {
         auto v = self->handle->GetUnsigned("Dimensions3dColor", 0xFF0000FF);
         if (self->Dimensions3dColor.exchange(v) != v) {
             PartParams::onDimensions3dColorChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionsDeltaColor(PartParamsP *self) {
         auto v = self->handle->GetUnsigned("DimensionsDeltaColor", 0x00FF00FF);
         if (self->DimensionsDeltaColor.exchange(v) != v) {
             PartParams::onDimensionsDeltaColorChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionsAngularColor(PartParamsP *self) {
         auto v = self->handle->GetUnsigned("DimensionsAngularColor", 0x0000FFFF);
         if (self->DimensionsAngularColor.exchange(v) != v) {
             PartParams::onDimensionsAngularColorChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionsFontSize(PartParamsP *self) {
         auto v = self->handle->GetInt("DimensionsFontSize", 30);
         if (self->DimensionsFontSize.exchange(v) != v) {
             PartParams::onDimensionsFontSizeChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:334)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionsFontName(PartParamsP *self) {
         auto v = self->handle->GetASCII("DimensionsFontName", "defaultFont");
         {
@@ -462,91 +462,91 @@ public:
         }
         PartParams::onDimensionsFontNameChanged();
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionsFontStyleBold(PartParamsP *self) {
         auto v = self->handle->GetBool("DimensionsFontStyleBold", false);
         if (self->DimensionsFontStyleBold.exchange(v) != v) {
             PartParams::onDimensionsFontStyleBoldChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:358)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDimensionsFontStyleItalic(PartParamsP *self) {
         auto v = self->handle->GetBool("DimensionsFontStyleItalic", false);
         if (self->DimensionsFontStyleItalic.exchange(v) != v) {
             PartParams::onDimensionsFontStyleItalicChanged();
         }
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryAutoRun(PartParamsP *self) {
         self->CheckGeometryAutoRun = self->subHandles[0]->GetBool("AutoRun", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryRunBOPCheck(PartParamsP *self) {
         self->CheckGeometryRunBOPCheck = self->subHandles[0]->GetBool("RunBOPCheck", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryRunSingleThreaded(PartParamsP *self) {
         self->CheckGeometryRunSingleThreaded = self->subHandles[0]->GetBool("RunSingleThreaded", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryLogErrors(PartParamsP *self) {
         self->CheckGeometryLogErrors = self->subHandles[0]->GetBool("LogErrors", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryExpandShapeContent(PartParamsP *self) {
         self->CheckGeometryExpandShapeContent = self->subHandles[0]->GetBool("ExpandShapeContent", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryAdvancedShapeContent(PartParamsP *self) {
         self->CheckGeometryAdvancedShapeContent = self->subHandles[0]->GetBool("AdvancedShapeContent", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryArgumentTypeMode(PartParamsP *self) {
         self->CheckGeometryArgumentTypeMode = self->subHandles[0]->GetBool("ArgumentTypeMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometrySelfInterMode(PartParamsP *self) {
         self->CheckGeometrySelfInterMode = self->subHandles[0]->GetBool("SelfInterMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometrySmallEdgeMode(PartParamsP *self) {
         self->CheckGeometrySmallEdgeMode = self->subHandles[0]->GetBool("SmallEdgeMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryRebuildFaceMode(PartParamsP *self) {
         self->CheckGeometryRebuildFaceMode = self->subHandles[0]->GetBool("RebuildFaceMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryContinuityMode(PartParamsP *self) {
         self->CheckGeometryContinuityMode = self->subHandles[0]->GetBool("ContinuityMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryTangentMode(PartParamsP *self) {
         self->CheckGeometryTangentMode = self->subHandles[0]->GetBool("TangentMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryMergeVertexMode(PartParamsP *self) {
         self->CheckGeometryMergeVertexMode = self->subHandles[0]->GetBool("MergeVertexMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryMergeEdgeMode(PartParamsP *self) {
         self->CheckGeometryMergeEdgeMode = self->subHandles[0]->GetBool("MergeEdgeMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckGeometryCurveOnSurfaceMode(PartParamsP *self) {
         self->CheckGeometryCurveOnSurfaceMode = self->subHandles[0]->GetBool("CurveOnSurfaceMode", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateParametricRefine(PartParamsP *self) {
         self->ParametricRefine = self->handle->GetBool("ParametricRefine", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAddBaseObjectName(PartParamsP *self) {
         self->AddBaseObjectName = self->handle->GetBool("AddBaseObjectName", false);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 PartParamsP *instance() {
     static PartParamsP *inst = new PartParamsP;
     return inst;
@@ -554,7 +554,7 @@ PartParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _PartParamsRegistrar({
     App::ParamInfo("PartGui", "PartParams", "User parameter:BaseApp/Preferences/Mod/Part", "NormalsFromUVNodes", "NormalsFromUVNodes", App::ParamInfo::Bool, true)
         .setTitle("Normals From UV Nodes")
@@ -808,12 +808,12 @@ static const App::ParamRegistry::Registrar _PartParamsRegistrar({
 "it was made from."),
 }, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle PartParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docNormalsFromUVNodes() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Take the shading normals of a shape from its exact surface instead\n"
@@ -821,58 +821,58 @@ const char *PartParams::docNormalsFromUVNodes() {
 "faces.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getNormalsFromUVNodes() {
     return instance()->NormalsFromUVNodes.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultNormalsFromUVNodes() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setNormalsFromUVNodes(const bool &v) {
     instance()->handle->SetBool("NormalsFromUVNodes",v);
     instance()->NormalsFromUVNodes = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeNormalsFromUVNodes() {
     instance()->handle->RemoveBool("NormalsFromUVNodes");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docTwoSideRendering() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Light new shapes from both sides, so the back of a face looks like\n"
 "the front. When off the back shows the backlight colour or black.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getTwoSideRendering() {
     return instance()->TwoSideRendering.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultTwoSideRendering() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setTwoSideRendering(const bool &v) {
     instance()->handle->SetBool("TwoSideRendering",v);
     instance()->TwoSideRendering = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeTwoSideRendering() {
     instance()->handle->RemoveBool("TwoSideRendering");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMinimumDeviation() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Lower limit of the tessellation deviation of shapes, in percent of\n"
@@ -880,29 +880,29 @@ const char *PartParams::docMinimumDeviation() {
 "this value instead.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getMinimumDeviation() {
     return instance()->MinimumDeviation.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultMinimumDeviation() {
     const static double def = 0.05;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMinimumDeviation(const double &v) {
     instance()->handle->SetFloat("MinimumDeviation",v);
     instance()->MinimumDeviation = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMinimumDeviation() {
     instance()->handle->RemoveFloat("MinimumDeviation");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMeshDeviation() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Accuracy of the mesh that shapes are drawn with, as the largest\n"
@@ -911,29 +911,29 @@ const char *PartParams::docMeshDeviation() {
 "all open objects.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getMeshDeviation() {
     return instance()->MeshDeviation.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultMeshDeviation() {
     const static double def = 0.2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMeshDeviation(const double &v) {
     instance()->handle->SetFloat("MeshDeviation",v);
     instance()->MeshDeviation = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMeshDeviation() {
     instance()->handle->RemoveFloat("MeshDeviation");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMeshAngularDeflection() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Largest angle between neighbouring segments of the mesh that\n"
@@ -942,29 +942,29 @@ const char *PartParams::docMeshAngularDeflection() {
 "all open objects.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getMeshAngularDeflection() {
     return instance()->MeshAngularDeflection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultMeshAngularDeflection() {
     const static double def = 28.65;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMeshAngularDeflection(const double &v) {
     instance()->handle->SetFloat("MeshAngularDeflection",v);
     instance()->MeshAngularDeflection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMeshAngularDeflection() {
     instance()->handle->RemoveFloat("MeshAngularDeflection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMinimumAngularDeflection() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Lower limit of the angular deflection used to mesh shapes, in\n"
@@ -972,29 +972,29 @@ const char *PartParams::docMinimumAngularDeflection() {
 "value instead.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double PartParams::getMinimumAngularDeflection() {
     return instance()->MinimumAngularDeflection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & PartParams::defaultMinimumAngularDeflection() {
     const static double def = 5.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMinimumAngularDeflection(const double &v) {
     instance()->handle->SetFloat("MinimumAngularDeflection",v);
     instance()->MinimumAngularDeflection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMinimumAngularDeflection() {
     instance()->handle->RemoveFloat("MinimumAngularDeflection");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docOverrideTessellation() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Draw every shape with the deviation and angular deflection set\n"
@@ -1002,116 +1002,116 @@ const char *PartParams::docOverrideTessellation() {
 "of those two settings is written into the open objects instead.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getOverrideTessellation() {
     return instance()->OverrideTessellation.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultOverrideTessellation() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setOverrideTessellation(const bool &v) {
     instance()->handle->SetBool("OverrideTessellation",v);
     instance()->OverrideTessellation = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeOverrideTessellation() {
     instance()->handle->RemoveBool("OverrideTessellation");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMapFaceColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Let new shapes take their face colours from the shapes they were\n"
 "made from. Turn off to give all faces of an object one colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getMapFaceColor() {
     return instance()->MapFaceColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultMapFaceColor() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMapFaceColor(const bool &v) {
     instance()->handle->SetBool("MapFaceColor",v);
     instance()->MapFaceColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMapFaceColor() {
     instance()->handle->RemoveBool("MapFaceColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMapLineColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Let new shapes take their edge colours from the shapes they were\n"
 "made from. Turn off to give all edges of an object one colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getMapLineColor() {
     return instance()->MapLineColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultMapLineColor() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMapLineColor(const bool &v) {
     instance()->handle->SetBool("MapLineColor",v);
     instance()->MapLineColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMapLineColor() {
     instance()->handle->RemoveBool("MapLineColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMapPointColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Let new shapes take their vertex colours from the shapes they were\n"
 "made from. Turn off to give all vertices of an object one colour.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getMapPointColor() {
     return instance()->MapPointColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultMapPointColor() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMapPointColor(const bool &v) {
     instance()->handle->SetBool("MapPointColor",v);
     instance()->MapPointColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMapPointColor() {
     instance()->handle->RemoveBool("MapPointColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docMapTransparency() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Let new shapes take the transparency of their faces from the\n"
@@ -1119,145 +1119,145 @@ const char *PartParams::docMapTransparency() {
 "object.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getMapTransparency() {
     return instance()->MapTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultMapTransparency() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setMapTransparency(const bool &v) {
     instance()->handle->SetBool("MapTransparency",v);
     instance()->MapTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeMapTransparency() {
     instance()->handle->RemoveBool("MapTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docAutoGridScale() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Double or halve the grid size of a sketch being edited as the view\n"
 "is zoomed, so that the grid keeps a similar spacing on screen.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getAutoGridScale() {
     return instance()->AutoGridScale.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultAutoGridScale() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setAutoGridScale(const bool &v) {
     instance()->handle->SetBool("AutoGridScale",v);
     instance()->AutoGridScale = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeAutoGridScale() {
     instance()->handle->RemoveBool("AutoGridScale");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docPreviewAddColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Colour of the preview of a feature that adds material. Its alpha\n"
 "part sets how transparent the preview is.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long PartParams::getPreviewAddColor() {
     return instance()->PreviewAddColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & PartParams::defaultPreviewAddColor() {
     const static unsigned long def = 0x64FFFF30;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setPreviewAddColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("PreviewAddColor",v);
     instance()->PreviewAddColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removePreviewAddColor() {
     instance()->handle->RemoveUnsigned("PreviewAddColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docPreviewSubColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Colour of the preview of a feature that removes material. Its\n"
 "alpha part sets how transparent the preview is.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long PartParams::getPreviewSubColor() {
     return instance()->PreviewSubColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & PartParams::defaultPreviewSubColor() {
     const static unsigned long def = 0xFF646430;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setPreviewSubColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("PreviewSubColor",v);
     instance()->PreviewSubColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removePreviewSubColor() {
     instance()->handle->RemoveUnsigned("PreviewSubColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docPreviewDressColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Colour of the preview of a dress-up feature such as a fillet or a\n"
 "chamfer. Its alpha part sets how transparent the preview is.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long PartParams::getPreviewDressColor() {
     return instance()->PreviewDressColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & PartParams::defaultPreviewDressColor() {
     const static unsigned long def = 0xFF64FF30;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setPreviewDressColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("PreviewDressColor",v);
     instance()->PreviewDressColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removePreviewDressColor() {
     instance()->handle->RemoveUnsigned("PreviewDressColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docPreviewIntersectColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Colour of the preview of a feature that keeps what it has in\n"
@@ -1265,29 +1265,29 @@ const char *PartParams::docPreviewIntersectColor() {
 "preview is.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long PartParams::getPreviewIntersectColor() {
     return instance()->PreviewIntersectColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & PartParams::defaultPreviewIntersectColor() {
     const static unsigned long def = 0x6464FF30;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setPreviewIntersectColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("PreviewIntersectColor",v);
     instance()->PreviewIntersectColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removePreviewIntersectColor() {
     instance()->handle->RemoveUnsigned("PreviewIntersectColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docPreviewOnEdit() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Show a preview of the result while a PartDesign feature is edited,\n"
@@ -1295,87 +1295,87 @@ const char *PartParams::docPreviewOnEdit() {
 "turned off or the edit ends.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getPreviewOnEdit() {
     return instance()->PreviewOnEdit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultPreviewOnEdit() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setPreviewOnEdit(const bool &v) {
     instance()->handle->SetBool("PreviewOnEdit",v);
     instance()->PreviewOnEdit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removePreviewOnEdit() {
     instance()->handle->RemoveBool("PreviewOnEdit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docPreviewWithTransparency() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Draw the preview of an edited PartDesign feature transparent. When\n"
 "off it is drawn opaque.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getPreviewWithTransparency() {
     return instance()->PreviewWithTransparency.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultPreviewWithTransparency() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setPreviewWithTransparency(const bool &v) {
     instance()->handle->SetBool("PreviewWithTransparency",v);
     instance()->PreviewWithTransparency = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removePreviewWithTransparency() {
     instance()->handle->RemoveBool("PreviewWithTransparency");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docEditOnTop() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Draw the PartDesign feature being edited on top of everything else\n"
 "in the 3D view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getEditOnTop() {
     return instance()->EditOnTop.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultEditOnTop() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setEditOnTop(const bool &v) {
     instance()->handle->SetBool("EditOnTop",v);
     instance()->EditOnTop = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeEditOnTop() {
     instance()->handle->RemoveBool("EditOnTop");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docEditRecomputeWait() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Delay between a change in a PartDesign task panel and the update\n"
@@ -1383,29 +1383,29 @@ const char *PartParams::docEditRecomputeWait() {
 "preview is shown.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getEditRecomputeWait() {
     return instance()->EditRecomputeWait.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultEditRecomputeWait() {
     const static long def = 300;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setEditRecomputeWait(const long &v) {
     instance()->handle->SetInt("EditRecomputeWait",v);
     instance()->EditRecomputeWait = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeEditRecomputeWait() {
     instance()->handle->RemoveInt("EditRecomputeWait");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docAdjustCameraForNewFeature() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Move the camera to bring a newly created feature into view. Used\n"
@@ -1413,29 +1413,29 @@ const char *PartParams::docAdjustCameraForNewFeature() {
 "selected profile, and by new bodies.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getAdjustCameraForNewFeature() {
     return instance()->AdjustCameraForNewFeature.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultAdjustCameraForNewFeature() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setAdjustCameraForNewFeature(const bool &v) {
     instance()->handle->SetBool("AdjustCameraForNewFeature",v);
     instance()->AdjustCameraForNewFeature = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeAdjustCameraForNewFeature() {
     instance()->handle->RemoveBool("AdjustCameraForNewFeature");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docDefaultDatumColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Colour and transparency of new datum planes, lines and points, of\n"
@@ -1444,87 +1444,87 @@ const char *PartParams::docDefaultDatumColor() {
 "set.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long PartParams::getDefaultDatumColor() {
     return instance()->DefaultDatumColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & PartParams::defaultDefaultDatumColor() {
     const static unsigned long def = 0xFFD70066;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setDefaultDatumColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("DefaultDatumColor",v);
     instance()->DefaultDatumColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeDefaultDatumColor() {
     instance()->handle->RemoveUnsigned("DefaultDatumColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docDefaultDatumLineColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Line and point color of a shape binder, darker than DefaultDatumColor\n"
 "so that its outline shows against the model (upstream 5dbb4d7c7e)");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long PartParams::getDefaultDatumLineColor() {
     return instance()->DefaultDatumLineColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & PartParams::defaultDefaultDatumLineColor() {
     const static unsigned long def = 0xFA9600FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setDefaultDatumLineColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("DefaultDatumLineColor",v);
     instance()->DefaultDatumLineColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeDefaultDatumLineColor() {
     instance()->handle->RemoveUnsigned("DefaultDatumLineColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docRespectSystemDPI() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Scale the line width and point size of shapes by the pixel ratio\n"
 "of the display. May look wrong with monitors of different scaling.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getRespectSystemDPI() {
     return instance()->RespectSystemDPI.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultRespectSystemDPI() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setRespectSystemDPI(const bool &v) {
     instance()->handle->SetBool("RespectSystemDPI",v);
     instance()->RespectSystemDPI = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeRespectSystemDPI() {
     instance()->handle->RemoveBool("RespectSystemDPI");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docShapeInstancing() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Share the tessellation of repeated sub-shapes (same TopoDS_TShape)\n"
@@ -1533,29 +1533,29 @@ const char *PartParams::docShapeInstancing() {
 "geometry is flattened as before.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getShapeInstancing() {
     return instance()->ShapeInstancing.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultShapeInstancing() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setShapeInstancing(const bool &v) {
     instance()->handle->SetBool("ShapeInstancing",v);
     instance()->ShapeInstancing = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeShapeInstancing() {
     instance()->handle->RemoveBool("ShapeInstancing");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docSelectionPickThreshold() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Size of a shape above which picking first narrows the search with\n"
@@ -1563,29 +1563,29 @@ const char *PartParams::docSelectionPickThreshold() {
 "shapes are tested whole. 0 or less always tests everything.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getSelectionPickThreshold() {
     return instance()->SelectionPickThreshold.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultSelectionPickThreshold() {
     const static long def = 1000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setSelectionPickThreshold(const long &v) {
     instance()->handle->SetInt("SelectionPickThreshold",v);
     instance()->SelectionPickThreshold = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeSelectionPickThreshold() {
     instance()->handle->RemoveInt("SelectionPickThreshold");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docSelectionPickThreshold2() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Size above which a single face or edge gets a search structure of\n"
@@ -1593,29 +1593,29 @@ const char *PartParams::docSelectionPickThreshold2() {
 "edge. 0 or less turns it off for faces.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getSelectionPickThreshold2() {
     return instance()->SelectionPickThreshold2.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultSelectionPickThreshold2() {
     const static long def = 500;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setSelectionPickThreshold2(const long &v) {
     instance()->handle->SetInt("SelectionPickThreshold2",v);
     instance()->SelectionPickThreshold2 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeSelectionPickThreshold2() {
     instance()->handle->RemoveInt("SelectionPickThreshold2");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docSelectionPickRTree() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Pick with a spatial index of a part's triangles instead of testing\n"
@@ -1624,165 +1624,165 @@ const char *PartParams::docSelectionPickRTree() {
 "SelectionPickThreshold2 are picked directly.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getSelectionPickRTree() {
     return instance()->SelectionPickRTree.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultSelectionPickRTree() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setSelectionPickRTree(const bool &v) {
     instance()->handle->SetBool("SelectionPickRTree",v);
     instance()->SelectionPickRTree = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeSelectionPickRTree() {
     instance()->handle->RemoveBool("SelectionPickRTree");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docDimensions3dColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Colour of the direct distance of a Part measurement in the 3D view.\n"
 "The measurements shown follow a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long PartParams::getDimensions3dColor() {
     return instance()->Dimensions3dColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & PartParams::defaultDimensions3dColor() {
     const static unsigned long def = 0xFF0000FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setDimensions3dColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("Dimensions3dColor",v);
     instance()->Dimensions3dColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeDimensions3dColor() {
     instance()->handle->RemoveUnsigned("Dimensions3dColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docDimensionsDeltaColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Colour of the X, Y and Z components of a Part distance measurement\n"
 "in the 3D view. The measurements shown follow a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long PartParams::getDimensionsDeltaColor() {
     return instance()->DimensionsDeltaColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & PartParams::defaultDimensionsDeltaColor() {
     const static unsigned long def = 0x00FF00FF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setDimensionsDeltaColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("DimensionsDeltaColor",v);
     instance()->DimensionsDeltaColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeDimensionsDeltaColor() {
     instance()->handle->RemoveUnsigned("DimensionsDeltaColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docDimensionsAngularColor() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Colour of a Part angle measurement in the 3D view. The\n"
 "measurements shown follow a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long PartParams::getDimensionsAngularColor() {
     return instance()->DimensionsAngularColor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & PartParams::defaultDimensionsAngularColor() {
     const static unsigned long def = 0x0000FFFF;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setDimensionsAngularColor(const unsigned long &v) {
     instance()->handle->SetUnsigned("DimensionsAngularColor",v);
     instance()->DimensionsAngularColor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeDimensionsAngularColor() {
     instance()->handle->RemoveUnsigned("DimensionsAngularColor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docDimensionsFontSize() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Size of the text of Part measurements in the 3D view. The\n"
 "measurements shown follow a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long PartParams::getDimensionsFontSize() {
     return instance()->DimensionsFontSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & PartParams::defaultDimensionsFontSize() {
     const static long def = 30;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setDimensionsFontSize(const long &v) {
     instance()->handle->SetInt("DimensionsFontSize",v);
     instance()->DimensionsFontSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeDimensionsFontSize() {
     instance()->handle->RemoveInt("DimensionsFontSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docDimensionsFontName() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Font of the text of Part measurements in the 3D view; defaultFont\n"
 "is the 3D view's own. The measurements shown follow a change.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string PartParams::getDimensionsFontName() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->DimensionsFontName;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & PartParams::defaultDimensionsFontName() {
     const static std::string def = "defaultFont";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setDimensionsFontName(const std::string &v) {
     instance()->handle->SetASCII("DimensionsFontName",v);
     auto inst = instance();
@@ -1790,547 +1790,547 @@ void PartParams::setDimensionsFontName(const std::string &v) {
     inst->DimensionsFontName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeDimensionsFontName() {
     instance()->handle->RemoveASCII("DimensionsFontName");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docDimensionsFontStyleBold() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Draw the text of Part measurements in the 3D view in bold.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getDimensionsFontStyleBold() {
     return instance()->DimensionsFontStyleBold.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultDimensionsFontStyleBold() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setDimensionsFontStyleBold(const bool &v) {
     instance()->handle->SetBool("DimensionsFontStyleBold",v);
     instance()->DimensionsFontStyleBold = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeDimensionsFontStyleBold() {
     instance()->handle->RemoveBool("DimensionsFontStyleBold");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docDimensionsFontStyleItalic() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Draw the text of Part measurements in the 3D view in italic.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getDimensionsFontStyleItalic() {
     return instance()->DimensionsFontStyleItalic.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultDimensionsFontStyleItalic() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setDimensionsFontStyleItalic(const bool &v) {
     instance()->handle->SetBool("DimensionsFontStyleItalic",v);
     instance()->DimensionsFontStyleItalic = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeDimensionsFontStyleItalic() {
     instance()->handle->RemoveBool("DimensionsFontStyleItalic");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryAutoRun() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Run the geometry check as soon as its panel opens, without the Run\n"
 "Check button.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryAutoRun() {
     return instance()->CheckGeometryAutoRun.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryAutoRun() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryAutoRun(const bool &v) {
     instance()->subHandles[0]->SetBool("AutoRun",v);
     instance()->CheckGeometryAutoRun = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryAutoRun() {
     instance()->subHandles[0]->RemoveBool("AutoRun");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryRunBOPCheck() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Run the Boolean operation check on shapes the basic check finds\n"
 "valid. It finds more, and can be very slow.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryRunBOPCheck() {
     return instance()->CheckGeometryRunBOPCheck.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryRunBOPCheck() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryRunBOPCheck(const bool &v) {
     instance()->subHandles[0]->SetBool("RunBOPCheck",v);
     instance()->CheckGeometryRunBOPCheck = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryRunBOPCheck() {
     instance()->subHandles[0]->RemoveBool("RunBOPCheck");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryRunSingleThreaded() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Run the Boolean operation check of the geometry check in a single\n"
 "thread: slower, and more stable.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryRunSingleThreaded() {
     return instance()->CheckGeometryRunSingleThreaded.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryRunSingleThreaded() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryRunSingleThreaded(const bool &v) {
     instance()->subHandles[0]->SetBool("RunSingleThreaded",v);
     instance()->CheckGeometryRunSingleThreaded = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryRunSingleThreaded() {
     instance()->subHandles[0]->RemoveBool("RunSingleThreaded");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryLogErrors() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Write the errors the geometry check finds to the report view.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryLogErrors() {
     return instance()->CheckGeometryLogErrors.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryLogErrors() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryLogErrors(const bool &v) {
     instance()->subHandles[0]->SetBool("LogErrors",v);
     instance()->CheckGeometryLogErrors = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryLogErrors() {
     instance()->subHandles[0]->RemoveBool("LogErrors");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryExpandShapeContent() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Open the shape content of the geometry check's result when it is\n"
 "shown.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryExpandShapeContent() {
     return instance()->CheckGeometryExpandShapeContent.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryExpandShapeContent() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryExpandShapeContent(const bool &v) {
     instance()->subHandles[0]->SetBool("ExpandShapeContent",v);
     instance()->CheckGeometryExpandShapeContent = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryExpandShapeContent() {
     instance()->subHandles[0]->RemoveBool("ExpandShapeContent");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryAdvancedShapeContent() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Show more about the shape in the geometry check's shape content.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryAdvancedShapeContent() {
     return instance()->CheckGeometryAdvancedShapeContent.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryAdvancedShapeContent() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryAdvancedShapeContent(const bool &v) {
     instance()->subHandles[0]->SetBool("AdvancedShapeContent",v);
     instance()->CheckGeometryAdvancedShapeContent = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryAdvancedShapeContent() {
     instance()->subHandles[0]->RemoveBool("AdvancedShapeContent");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryArgumentTypeMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Boolean operation check: look for shapes of a kind the operation\n"
 "cannot take.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryArgumentTypeMode() {
     return instance()->CheckGeometryArgumentTypeMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryArgumentTypeMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryArgumentTypeMode(const bool &v) {
     instance()->subHandles[0]->SetBool("ArgumentTypeMode",v);
     instance()->CheckGeometryArgumentTypeMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryArgumentTypeMode() {
     instance()->subHandles[0]->RemoveBool("ArgumentTypeMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometrySelfInterMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Boolean operation check: look for shapes that intersect themselves.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometrySelfInterMode() {
     return instance()->CheckGeometrySelfInterMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometrySelfInterMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometrySelfInterMode(const bool &v) {
     instance()->subHandles[0]->SetBool("SelfInterMode",v);
     instance()->CheckGeometrySelfInterMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometrySelfInterMode() {
     instance()->subHandles[0]->RemoveBool("SelfInterMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometrySmallEdgeMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Boolean operation check: look for edges that are too small.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometrySmallEdgeMode() {
     return instance()->CheckGeometrySmallEdgeMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometrySmallEdgeMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometrySmallEdgeMode(const bool &v) {
     instance()->subHandles[0]->SetBool("SmallEdgeMode",v);
     instance()->CheckGeometrySmallEdgeMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometrySmallEdgeMode() {
     instance()->subHandles[0]->RemoveBool("SmallEdgeMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryRebuildFaceMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Boolean operation check: look for faces that cannot be rebuilt.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryRebuildFaceMode() {
     return instance()->CheckGeometryRebuildFaceMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryRebuildFaceMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryRebuildFaceMode(const bool &v) {
     instance()->subHandles[0]->SetBool("RebuildFaceMode",v);
     instance()->CheckGeometryRebuildFaceMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryRebuildFaceMode() {
     instance()->subHandles[0]->RemoveBool("RebuildFaceMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryContinuityMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Boolean operation check: look for edges that are not continuous.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryContinuityMode() {
     return instance()->CheckGeometryContinuityMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryContinuityMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryContinuityMode(const bool &v) {
     instance()->subHandles[0]->SetBool("ContinuityMode",v);
     instance()->CheckGeometryContinuityMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryContinuityMode() {
     instance()->subHandles[0]->RemoveBool("ContinuityMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryTangentMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Boolean operation check: look for shapes that only touch.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryTangentMode() {
     return instance()->CheckGeometryTangentMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryTangentMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryTangentMode(const bool &v) {
     instance()->subHandles[0]->SetBool("TangentMode",v);
     instance()->CheckGeometryTangentMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryTangentMode() {
     instance()->subHandles[0]->RemoveBool("TangentMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryMergeVertexMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Boolean operation check: look for vertices that should be one.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryMergeVertexMode() {
     return instance()->CheckGeometryMergeVertexMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryMergeVertexMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryMergeVertexMode(const bool &v) {
     instance()->subHandles[0]->SetBool("MergeVertexMode",v);
     instance()->CheckGeometryMergeVertexMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryMergeVertexMode() {
     instance()->subHandles[0]->RemoveBool("MergeVertexMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryMergeEdgeMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Boolean operation check: look for edges that should be one.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryMergeEdgeMode() {
     return instance()->CheckGeometryMergeEdgeMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryMergeEdgeMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryMergeEdgeMode(const bool &v) {
     instance()->subHandles[0]->SetBool("MergeEdgeMode",v);
     instance()->CheckGeometryMergeEdgeMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryMergeEdgeMode() {
     instance()->subHandles[0]->RemoveBool("MergeEdgeMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docCheckGeometryCurveOnSurfaceMode() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Boolean operation check: look for edges whose curve on a face does\n"
 "not follow the edge.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getCheckGeometryCurveOnSurfaceMode() {
     return instance()->CheckGeometryCurveOnSurfaceMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultCheckGeometryCurveOnSurfaceMode() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setCheckGeometryCurveOnSurfaceMode(const bool &v) {
     instance()->subHandles[0]->SetBool("CurveOnSurfaceMode",v);
     instance()->CheckGeometryCurveOnSurfaceMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeCheckGeometryCurveOnSurfaceMode() {
     instance()->subHandles[0]->RemoveBool("CurveOnSurfaceMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docParametricRefine() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Refine Shape makes a parametric Refine feature that follows its\n"
 "source. When off it makes a plain copy of the refined shape.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getParametricRefine() {
     return instance()->ParametricRefine.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultParametricRefine() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setParametricRefine(const bool &v) {
     instance()->handle->SetBool("ParametricRefine",v);
     instance()->ParametricRefine = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeParametricRefine() {
     instance()->handle->RemoveBool("ParametricRefine");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docAddBaseObjectName() {
     return QT_TRANSLATE_NOOP("PartParams",
 "Extrude and Scale label their result with the name of the object\n"
 "it was made from.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool PartParams::getAddBaseObjectName() {
     return instance()->AddBaseObjectName.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & PartParams::defaultAddBaseObjectName() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::setAddBaseObjectName(const bool &v) {
     instance()->handle->SetBool("AddBaseObjectName",v);
     instance()->AddBaseObjectName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void PartParams::removeAddBaseObjectName() {
     instance()->handle->RemoveBool("AddBaseObjectName");
 }

@@ -28,11 +28,11 @@ import SpaceballParams
 SpaceballParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain the settings of the 3D mouse
 
@@ -68,7 +68,7 @@ class GuiExport SpaceballParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GlobalSensitivity
     ///
@@ -82,7 +82,7 @@ public:
     static const char *docGlobalSensitivity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Dominant
     ///
@@ -95,7 +95,7 @@ public:
     static const char *docDominant();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FlipYZ
     ///
@@ -109,7 +109,7 @@ public:
     static const char *docFlipYZ();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Translations
     ///
@@ -123,7 +123,7 @@ public:
     static const char *docTranslations();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Rotations
     ///
@@ -136,7 +136,7 @@ public:
     static const char *docRotations();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PanLREnable
     ///
@@ -149,7 +149,7 @@ public:
     static const char *docPanLREnable();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PanLRReverse
     ///
@@ -162,7 +162,7 @@ public:
     static const char *docPanLRReverse();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PanLRSensitivity
     ///
@@ -177,7 +177,7 @@ public:
     static const char *docPanLRSensitivity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PanUDEnable
     ///
@@ -190,7 +190,7 @@ public:
     static const char *docPanUDEnable();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PanUDReverse
     ///
@@ -203,7 +203,7 @@ public:
     static const char *docPanUDReverse();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PanUDSensitivity
     ///
@@ -218,7 +218,7 @@ public:
     static const char *docPanUDSensitivity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ZoomEnable
     ///
@@ -231,7 +231,7 @@ public:
     static const char *docZoomEnable();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ZoomReverse
     ///
@@ -244,7 +244,7 @@ public:
     static const char *docZoomReverse();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ZoomSensitivity
     ///
@@ -259,7 +259,7 @@ public:
     static const char *docZoomSensitivity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TiltEnable
     ///
@@ -272,7 +272,7 @@ public:
     static const char *docTiltEnable();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TiltReverse
     ///
@@ -285,7 +285,7 @@ public:
     static const char *docTiltReverse();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TiltSensitivity
     ///
@@ -300,7 +300,7 @@ public:
     static const char *docTiltSensitivity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RollEnable
     ///
@@ -313,7 +313,7 @@ public:
     static const char *docRollEnable();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RollReverse
     ///
@@ -326,7 +326,7 @@ public:
     static const char *docRollReverse();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RollSensitivity
     ///
@@ -341,7 +341,7 @@ public:
     static const char *docRollSensitivity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SpinEnable
     ///
@@ -354,7 +354,7 @@ public:
     static const char *docSpinEnable();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SpinReverse
     ///
@@ -367,7 +367,7 @@ public:
     static const char *docSpinReverse();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter SpinSensitivity
     ///
@@ -382,7 +382,7 @@ public:
     static const char *docSpinSensitivity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Remapping
     ///
@@ -398,7 +398,7 @@ public:
     static const char *docRemapping();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Calibrate
     ///
@@ -413,7 +413,7 @@ public:
     static const char *docCalibrate();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CalibrationX
     ///
@@ -427,7 +427,7 @@ public:
     static const char *docCalibrationX();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CalibrationY
     ///
@@ -441,7 +441,7 @@ public:
     static const char *docCalibrationY();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CalibrationZ
     ///
@@ -455,7 +455,7 @@ public:
     static const char *docCalibrationZ();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CalibrationXr
     ///
@@ -469,7 +469,7 @@ public:
     static const char *docCalibrationXr();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CalibrationYr
     ///
@@ -483,7 +483,7 @@ public:
     static const char *docCalibrationYr();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CalibrationZr
     ///
@@ -497,7 +497,7 @@ public:
     static const char *docCalibrationZr();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Model
     ///
@@ -511,7 +511,7 @@ public:
     static const char *docModel();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class SpaceballParams
 } // namespace Gui
 //[[[end]]]

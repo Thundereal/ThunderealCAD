@@ -27,7 +27,7 @@ import MiscParams
 MiscParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -38,7 +38,7 @@ MiscParams.define()
 #include "MiscParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class MiscParamsP: public ParameterGrp::ObserverType {
 public:
@@ -168,7 +168,7 @@ public:
     std::atomic<bool> OverlayBottomTransparent;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     MiscParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences");
         handle->Attach(this);
@@ -478,10 +478,10 @@ public:
         funcs["Transparent"] = &MiscParamsP::updateOverlayBottomTransparent;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~MiscParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -492,531 +492,531 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRecentMacros(MiscParamsP *self) {
         self->RecentMacros = self->subHandles[0]->GetInt("RecentMacros", 12);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShortcutCount(MiscParamsP *self) {
         self->ShortcutCount = self->subHandles[0]->GetInt("ShortcutCount", 3);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShortcutModifiers(MiscParamsP *self) {
         auto v = self->subHandles[0]->GetASCII("ShortcutModifiers", "Ctrl+Shift+");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->ShortcutModifiers = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCoarseLinearSnapMultiplier(MiscParamsP *self) {
         self->CoarseLinearSnapMultiplier = self->subHandles[1]->GetInt("CoarseLinearSnapMultiplier", 5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCoarseRotationSnapMultiplier(MiscParamsP *self) {
         self->CoarseRotationSnapMultiplier = self->subHandles[1]->GetInt("CoarseRotationSnapMultiplier", 5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCacheLimit(MiscParamsP *self) {
         self->CacheLimit = self->subHandles[2]->GetUnsigned("Limit", 500);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCachePeriod(MiscParamsP *self) {
         self->CachePeriod = self->subHandles[2]->GetInt("Period", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShortcutTimeout(MiscParamsP *self) {
         self->ShortcutTimeout = self->subHandles[3]->GetInt("ShortcutTimeout", 300);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShowTabBar(MiscParamsP *self) {
         self->ShowTabBar = self->subHandles[4]->GetBool("ShowTabBar", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTabBarShowText(MiscParamsP *self) {
         self->TabBarShowText = self->subHandles[4]->GetBool("TabBarShowText", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTabBarMaxLength(MiscParamsP *self) {
         self->TabBarMaxLength = self->subHandles[4]->GetInt("TabBarMaxLength", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDisableDpiScaling(MiscParamsP *self) {
         self->DisableDpiScaling = self->subHandles[5]->GetBool("DisableDpiScaling", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseSoftwareOpenGL(MiscParamsP *self) {
         self->UseSoftwareOpenGL = self->subHandles[6]->GetBool("UseSoftwareOpenGL", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUnflatten(MiscParamsP *self) {
         self->Unflatten = self->subHandles[7]->GetBool("Unflatten", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGeoFeatureSubgraphs(MiscParamsP *self) {
         self->GeoFeatureSubgraphs = self->subHandles[7]->GetBool("GeoFeatureSubgraphs", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableGizmos(MiscParamsP *self) {
         self->EnableGizmos = self->subHandles[1]->GetBool("EnableGizmos", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDelayedGizmoUpdate(MiscParamsP *self) {
         self->DelayedGizmoUpdate = self->subHandles[1]->GetBool("DelayedGizmoUpdate", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableCoarseSnap(MiscParamsP *self) {
         self->EnableCoarseSnap = self->subHandles[1]->GetBool("EnableCoarseSnap", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFineSnapModifier(MiscParamsP *self) {
         self->FineSnapModifier = self->subHandles[1]->GetInt("FineSnapModifier", 33554432);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefaultCoarseDragBehavior(MiscParamsP *self) {
         self->DefaultCoarseDragBehavior = self->subHandles[1]->GetInt("DefaultCoarseDragBehavior", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewAutoTransactionView(MiscParamsP *self) {
         self->PropertyViewAutoTransactionView = self->subHandles[8]->GetBool("AutoTransactionView", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewAutoTransactionData(MiscParamsP *self) {
         self->PropertyViewAutoTransactionData = self->subHandles[8]->GetBool("AutoTransactionData", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewAutoExpandView(MiscParamsP *self) {
         self->PropertyViewAutoExpandView = self->subHandles[8]->GetBool("AutoExpandView", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewAutoExpandData(MiscParamsP *self) {
         self->PropertyViewAutoExpandData = self->subHandles[8]->GetBool("AutoExpandData", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewHideHeader(MiscParamsP *self) {
         self->PropertyViewHideHeader = self->subHandles[8]->GetBool("HideHeader", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewViewSectionSize(MiscParamsP *self) {
         self->PropertyViewViewSectionSize = self->subHandles[8]->GetInt("ViewSectionSize", 150);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewDataSectionSize(MiscParamsP *self) {
         self->PropertyViewDataSectionSize = self->subHandles[8]->GetInt("DataSectionSize", 150);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewLastTabIndex(MiscParamsP *self) {
         self->PropertyViewLastTabIndex = self->subHandles[8]->GetInt("LastTabIndex", 1);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNewPropertyType(MiscParamsP *self) {
         auto v = self->subHandles[8]->GetASCII("NewPropertyType", "App::PropertyString");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->NewPropertyType = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNewPropertyGroup(MiscParamsP *self) {
         auto v = self->subHandles[8]->GetASCII("NewPropertyGroup", "Base");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->NewPropertyGroup = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNewPropertyAppend(MiscParamsP *self) {
         self->NewPropertyAppend = self->subHandles[8]->GetBool("NewPropertyAppend", true);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePanelMirror(MiscParamsP *self) {
         auto v = self->subHandles[9]->GetASCII("PanelMirror", "all");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->PanelMirror = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePanelPollMs(MiscParamsP *self) {
         self->PanelPollMs = self->subHandles[9]->GetInt("PanelPollMs", 500);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoShowSelectionView(MiscParamsP *self) {
         self->AutoShowSelectionView = self->subHandles[10]->GetBool("AutoShowSelectionView", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSingleClickFeatureSelect(MiscParamsP *self) {
         self->SingleClickFeatureSelect = self->subHandles[10]->GetBool("singleClickFeatureSelect", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDAGViewSelectionMode(MiscParamsP *self) {
         self->DAGViewSelectionMode = self->subHandles[11]->GetInt("SelectionMode", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDAGViewFontPointSize(MiscParamsP *self) {
         self->DAGViewFontPointSize = self->subHandles[11]->GetInt("FontPointSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDAGViewDirection(MiscParamsP *self) {
         self->DAGViewDirection = self->subHandles[11]->GetFloat("Direction", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCustomViewQ0(MiscParamsP *self) {
         self->CustomViewQ0 = self->subHandles[12]->GetFloat("Q0", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCustomViewQ1(MiscParamsP *self) {
         self->CustomViewQ1 = self->subHandles[12]->GetFloat("Q1", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCustomViewQ2(MiscParamsP *self) {
         self->CustomViewQ2 = self->subHandles[12]->GetFloat("Q2", 0.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCustomViewQ3(MiscParamsP *self) {
         self->CustomViewQ3 = self->subHandles[12]->GetFloat("Q3", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRecentFiles(MiscParamsP *self) {
         self->RecentFiles = self->subHandles[13]->GetInt("RecentFiles", 4);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDonatePage(MiscParamsP *self) {
         auto v = self->subHandles[14]->GetASCII("DonatePage", "https://wiki.freecad.org/Donate");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->DonatePage = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateGraphviz(MiscParamsP *self) {
         auto v = self->subHandles[15]->GetASCII("Graphviz", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Graphviz = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIconThemeName(MiscParamsP *self) {
         auto v = self->subHandles[16]->GetASCII("Name", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->IconThemeName = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIconThemeSearchPath(MiscParamsP *self) {
         auto v = self->subHandles[16]->GetASCII("SearchPath", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->IconThemeSearchPath = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIconThemeSearchPaths(MiscParamsP *self) {
         self->IconThemeSearchPaths = self->subHandles[16]->GetBool("_ThemeSearchPaths", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTreeViewEnabled(MiscParamsP *self) {
         self->TreeViewEnabled = self->subHandles[17]->GetBool("Enabled", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewEnabled(MiscParamsP *self) {
         self->PropertyViewEnabled = self->subHandles[18]->GetBool("Enabled", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateComboViewEnabled(MiscParamsP *self) {
         self->ComboViewEnabled = self->subHandles[19]->GetBool("Enabled", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTaskWatcherEnabled(MiscParamsP *self) {
         self->TaskWatcherEnabled = self->subHandles[20]->GetBool("Enabled", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDAGViewEnabled(MiscParamsP *self) {
         self->DAGViewEnabled = self->subHandles[21]->GetBool("Enabled", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateComboViewTreeViewSize(MiscParamsP *self) {
         self->ComboViewTreeViewSize = self->subHandles[19]->GetInt("TreeViewSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateComboViewPropertyViewSize(MiscParamsP *self) {
         self->ComboViewPropertyViewSize = self->subHandles[19]->GetInt("PropertyViewSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePlacementRotationMethod(MiscParamsP *self) {
         self->PlacementRotationMethod = self->subHandles[22]->GetInt("RotationMethod", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSharePort(MiscParamsP *self) {
         self->SharePort = self->subHandles[23]->GetInt("Port", 8210);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShareDoor(MiscParamsP *self) {
         auto v = self->subHandles[23]->GetASCII("Door", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->ShareDoor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShareExternalHost(MiscParamsP *self) {
         auto v = self->subHandles[23]->GetASCII("ExternalHost", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->ShareExternalHost = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShareViewerPage(MiscParamsP *self) {
         auto v = self->subHandles[23]->GetASCII("ViewerPage", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->ShareViewerPage = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShareTrustProxy(MiscParamsP *self) {
         self->ShareTrustProxy = self->subHandles[23]->GetBool("TrustProxy", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShareDoorsSeeded(MiscParamsP *self) {
         self->ShareDoorsSeeded = self->subHandles[23]->GetBool("DoorsSeeded", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateShareGrantsMigrated(MiscParamsP *self) {
         self->ShareGrantsMigrated = self->subHandles[23]->GetBool("GrantsMigrated", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDraggerLastTranslationIncrement(MiscParamsP *self) {
         self->DraggerLastTranslationIncrement = self->subHandles[24]->GetFloat("LastTranslationIncrement", 1.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDraggerLastRotationIncrement(MiscParamsP *self) {
         self->DraggerLastRotationIncrement = self->subHandles[24]->GetFloat("LastRotationIncrement", 15.0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateActivateOverlay(MiscParamsP *self) {
         self->ActivateOverlay = self->subHandles[25]->GetBool("ActivateOverlay", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDockCursorMargin(MiscParamsP *self) {
         self->DockCursorMargin = self->subHandles[25]->GetInt("CursorMargin", 5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDockStdTreeView(MiscParamsP *self) {
         self->DockStdTreeView = self->subHandles[25]->GetBool("Std_TreeView", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDockStdPropertyView(MiscParamsP *self) {
         self->DockStdPropertyView = self->subHandles[25]->GetBool("Std_PropertyView", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftWidgets(MiscParamsP *self) {
         auto v = self->subHandles[26]->GetASCII("Widgets", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->OverlayLeftWidgets = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftWidth(MiscParamsP *self) {
         self->OverlayLeftWidth = self->subHandles[26]->GetInt("Width", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftHeight(MiscParamsP *self) {
         self->OverlayLeftHeight = self->subHandles[26]->GetInt("Height", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftOffset1(MiscParamsP *self) {
         self->OverlayLeftOffset1 = self->subHandles[26]->GetInt("Offset1", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftOffset3(MiscParamsP *self) {
         self->OverlayLeftOffset3 = self->subHandles[26]->GetInt("Offset3", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftOffset2(MiscParamsP *self) {
         self->OverlayLeftOffset2 = self->subHandles[26]->GetInt("Offset2", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftSizes(MiscParamsP *self) {
         auto v = self->subHandles[26]->GetASCII("Sizes", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->OverlayLeftSizes = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftAutoHide(MiscParamsP *self) {
         self->OverlayLeftAutoHide = self->subHandles[26]->GetBool("AutoHide", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftEditHide(MiscParamsP *self) {
         self->OverlayLeftEditHide = self->subHandles[26]->GetBool("EditHide", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftEditShow(MiscParamsP *self) {
         self->OverlayLeftEditShow = self->subHandles[26]->GetBool("EditShow", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftTaskShow(MiscParamsP *self) {
         self->OverlayLeftTaskShow = self->subHandles[26]->GetBool("TaskShow", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftClosed(MiscParamsP *self) {
         self->OverlayLeftClosed = self->subHandles[26]->GetBool("Closed", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayLeftTransparent(MiscParamsP *self) {
         self->OverlayLeftTransparent = self->subHandles[26]->GetBool("Transparent", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightWidgets(MiscParamsP *self) {
         auto v = self->subHandles[27]->GetASCII("Widgets", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->OverlayRightWidgets = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightWidth(MiscParamsP *self) {
         self->OverlayRightWidth = self->subHandles[27]->GetInt("Width", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightHeight(MiscParamsP *self) {
         self->OverlayRightHeight = self->subHandles[27]->GetInt("Height", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightOffset1(MiscParamsP *self) {
         self->OverlayRightOffset1 = self->subHandles[27]->GetInt("Offset1", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightOffset3(MiscParamsP *self) {
         self->OverlayRightOffset3 = self->subHandles[27]->GetInt("Offset3", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightOffset2(MiscParamsP *self) {
         self->OverlayRightOffset2 = self->subHandles[27]->GetInt("Offset2", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightSizes(MiscParamsP *self) {
         auto v = self->subHandles[27]->GetASCII("Sizes", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->OverlayRightSizes = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightAutoHide(MiscParamsP *self) {
         self->OverlayRightAutoHide = self->subHandles[27]->GetBool("AutoHide", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightEditHide(MiscParamsP *self) {
         self->OverlayRightEditHide = self->subHandles[27]->GetBool("EditHide", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightEditShow(MiscParamsP *self) {
         self->OverlayRightEditShow = self->subHandles[27]->GetBool("EditShow", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightTaskShow(MiscParamsP *self) {
         self->OverlayRightTaskShow = self->subHandles[27]->GetBool("TaskShow", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightClosed(MiscParamsP *self) {
         self->OverlayRightClosed = self->subHandles[27]->GetBool("Closed", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayRightTransparent(MiscParamsP *self) {
         self->OverlayRightTransparent = self->subHandles[27]->GetBool("Transparent", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopWidgets(MiscParamsP *self) {
         auto v = self->subHandles[28]->GetASCII("Widgets", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->OverlayTopWidgets = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopWidth(MiscParamsP *self) {
         self->OverlayTopWidth = self->subHandles[28]->GetInt("Width", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopHeight(MiscParamsP *self) {
         self->OverlayTopHeight = self->subHandles[28]->GetInt("Height", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopOffset1(MiscParamsP *self) {
         self->OverlayTopOffset1 = self->subHandles[28]->GetInt("Offset1", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopOffset3(MiscParamsP *self) {
         self->OverlayTopOffset3 = self->subHandles[28]->GetInt("Offset3", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopOffset2(MiscParamsP *self) {
         self->OverlayTopOffset2 = self->subHandles[28]->GetInt("Offset2", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopSizes(MiscParamsP *self) {
         auto v = self->subHandles[28]->GetASCII("Sizes", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->OverlayTopSizes = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopAutoHide(MiscParamsP *self) {
         self->OverlayTopAutoHide = self->subHandles[28]->GetBool("AutoHide", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopEditHide(MiscParamsP *self) {
         self->OverlayTopEditHide = self->subHandles[28]->GetBool("EditHide", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopEditShow(MiscParamsP *self) {
         self->OverlayTopEditShow = self->subHandles[28]->GetBool("EditShow", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopTaskShow(MiscParamsP *self) {
         self->OverlayTopTaskShow = self->subHandles[28]->GetBool("TaskShow", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopClosed(MiscParamsP *self) {
         self->OverlayTopClosed = self->subHandles[28]->GetBool("Closed", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayTopTransparent(MiscParamsP *self) {
         self->OverlayTopTransparent = self->subHandles[28]->GetBool("Transparent", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomWidgets(MiscParamsP *self) {
         auto v = self->subHandles[29]->GetASCII("Widgets", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->OverlayBottomWidgets = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomWidth(MiscParamsP *self) {
         self->OverlayBottomWidth = self->subHandles[29]->GetInt("Width", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomHeight(MiscParamsP *self) {
         self->OverlayBottomHeight = self->subHandles[29]->GetInt("Height", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomOffset1(MiscParamsP *self) {
         self->OverlayBottomOffset1 = self->subHandles[29]->GetInt("Offset1", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomOffset3(MiscParamsP *self) {
         self->OverlayBottomOffset3 = self->subHandles[29]->GetInt("Offset3", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomOffset2(MiscParamsP *self) {
         self->OverlayBottomOffset2 = self->subHandles[29]->GetInt("Offset2", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomSizes(MiscParamsP *self) {
         auto v = self->subHandles[29]->GetASCII("Sizes", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->OverlayBottomSizes = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomAutoHide(MiscParamsP *self) {
         self->OverlayBottomAutoHide = self->subHandles[29]->GetBool("AutoHide", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomEditHide(MiscParamsP *self) {
         self->OverlayBottomEditHide = self->subHandles[29]->GetBool("EditHide", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomEditShow(MiscParamsP *self) {
         self->OverlayBottomEditShow = self->subHandles[29]->GetBool("EditShow", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomTaskShow(MiscParamsP *self) {
         self->OverlayBottomTaskShow = self->subHandles[29]->GetBool("TaskShow", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomClosed(MiscParamsP *self) {
         self->OverlayBottomClosed = self->subHandles[29]->GetBool("Closed", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOverlayBottomTransparent(MiscParamsP *self) {
         self->OverlayBottomTransparent = self->subHandles[29]->GetBool("Transparent", false);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 MiscParamsP *instance() {
     static MiscParamsP *inst = new MiscParamsP;
     return inst;
@@ -1024,7 +1024,7 @@ MiscParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/RecentMacros", "RecentMacros", "RecentMacros", App::ParamInfo::Int, 12)
         .setTitle("Size of recent macro list")
@@ -1539,89 +1539,89 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
         .setDoc("The overlay panel of the bottom side lets the 3D view show through."),
 }, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle MiscParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docRecentMacros() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Number of macros the recent macros menu lists.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getRecentMacros() {
     return instance()->RecentMacros.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultRecentMacros() {
     const static long def = 12;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setRecentMacros(const long &v) {
     instance()->subHandles[0]->SetInt("RecentMacros",v);
     instance()->RecentMacros = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeRecentMacros() {
     instance()->subHandles[0]->RemoveInt("RecentMacros");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShortcutCount() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Number of entries of the recent macros menu that get a keyboard\n"
 "shortcut, the modifiers below and a digit. At most 9.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getShortcutCount() {
     return instance()->ShortcutCount.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultShortcutCount() {
     const static long def = 3;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setShortcutCount(const long &v) {
     instance()->subHandles[0]->SetInt("ShortcutCount",v);
     instance()->ShortcutCount = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeShortcutCount() {
     instance()->subHandles[0]->RemoveInt("ShortcutCount");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShortcutModifiers() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Modifier keys of the shortcuts of the recent macros menu, written\n"
 "as in a shortcut and ending in +, such as Ctrl+Shift+.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getShortcutModifiers() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ShortcutModifiers;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultShortcutModifiers() {
     const static std::string def = "Ctrl+Shift+";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setShortcutModifiers(const std::string &v) {
     instance()->subHandles[0]->SetASCII("ShortcutModifiers",v);
     auto inst = instance();
@@ -1629,330 +1629,330 @@ void MiscParams::setShortcutModifiers(const std::string &v) {
     inst->ShortcutModifiers = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeShortcutModifiers() {
     instance()->subHandles[0]->RemoveASCII("ShortcutModifiers");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docCoarseLinearSnapMultiplier() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "How many times larger the step of a linear gizmo is while the\n"
 "key for coarse steps is held.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getCoarseLinearSnapMultiplier() {
     return instance()->CoarseLinearSnapMultiplier.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultCoarseLinearSnapMultiplier() {
     const static long def = 5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setCoarseLinearSnapMultiplier(const long &v) {
     instance()->subHandles[1]->SetInt("CoarseLinearSnapMultiplier",v);
     instance()->CoarseLinearSnapMultiplier = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeCoarseLinearSnapMultiplier() {
     instance()->subHandles[1]->RemoveInt("CoarseLinearSnapMultiplier");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docCoarseRotationSnapMultiplier() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "How many times larger the step of a rotation gizmo is while the\n"
 "key for coarse steps is held.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getCoarseRotationSnapMultiplier() {
     return instance()->CoarseRotationSnapMultiplier.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultCoarseRotationSnapMultiplier() {
     const static long def = 5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setCoarseRotationSnapMultiplier(const long &v) {
     instance()->subHandles[1]->SetInt("CoarseRotationSnapMultiplier",v);
     instance()->CoarseRotationSnapMultiplier = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeCoarseRotationSnapMultiplier() {
     instance()->subHandles[1]->RemoveInt("CoarseRotationSnapMultiplier");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docCacheLimit() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Size in megabytes the cache directory may grow to before the\n"
 "program offers to clean it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long MiscParams::getCacheLimit() {
     return instance()->CacheLimit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & MiscParams::defaultCacheLimit() {
     const static unsigned long def = 500;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setCacheLimit(const unsigned long &v) {
     instance()->subHandles[2]->SetUnsigned("Limit",v);
     instance()->CacheLimit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeCacheLimit() {
     instance()->subHandles[2]->RemoveUnsigned("Limit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docCachePeriod() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "How often the size of the cache directory is checked: 0 always,\n"
 "1 daily, 2 weekly, 3 monthly, 4 yearly, 5 never.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getCachePeriod() {
     return instance()->CachePeriod.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultCachePeriod() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setCachePeriod(const long &v) {
     instance()->subHandles[2]->SetInt("Period",v);
     instance()->CachePeriod = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeCachePeriod() {
     instance()->subHandles[2]->RemoveInt("Period");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShortcutTimeout() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Milliseconds the program waits for the next key of a shortcut\n"
 "made of several keys before it acts on what was typed.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getShortcutTimeout() {
     return instance()->ShortcutTimeout.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultShortcutTimeout() {
     const static long def = 300;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setShortcutTimeout(const long &v) {
     instance()->subHandles[3]->SetInt("ShortcutTimeout",v);
     instance()->ShortcutTimeout = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeShortcutTimeout() {
     instance()->subHandles[3]->RemoveInt("ShortcutTimeout");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShowTabBar() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Show the workbenches as a bar of tabs instead of a drop-down\n"
 "list.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getShowTabBar() {
     return instance()->ShowTabBar.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultShowTabBar() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setShowTabBar(const bool &v) {
     instance()->subHandles[4]->SetBool("ShowTabBar",v);
     instance()->ShowTabBar = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeShowTabBar() {
     instance()->subHandles[4]->RemoveBool("ShowTabBar");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docTabBarShowText() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Show the name of each workbench on its tab, beside its icon.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getTabBarShowText() {
     return instance()->TabBarShowText.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultTabBarShowText() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setTabBarShowText(const bool &v) {
     instance()->subHandles[4]->SetBool("TabBarShowText",v);
     instance()->TabBarShowText = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeTabBarShowText() {
     instance()->subHandles[4]->RemoveBool("TabBarShowText");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docTabBarMaxLength() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Room in pixels the workbench tab bar may take along the way its\n"
 "tabs run. 0 takes what its tabs need.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getTabBarMaxLength() {
     return instance()->TabBarMaxLength.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultTabBarMaxLength() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setTabBarMaxLength(const long &v) {
     instance()->subHandles[4]->SetInt("TabBarMaxLength",v);
     instance()->TabBarMaxLength = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeTabBarMaxLength() {
     instance()->subHandles[4]->RemoveInt("TabBarMaxLength");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDisableDpiScaling() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Switch Qt's scaling for high resolution screens off. Read at\n"
 "startup.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getDisableDpiScaling() {
     return instance()->DisableDpiScaling.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultDisableDpiScaling() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDisableDpiScaling(const bool &v) {
     instance()->subHandles[5]->SetBool("DisableDpiScaling",v);
     instance()->DisableDpiScaling = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDisableDpiScaling() {
     instance()->subHandles[5]->RemoveBool("DisableDpiScaling");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docUseSoftwareOpenGL() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Draw with a software implementation of OpenGL instead of the\n"
 "graphics driver. Read at startup.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getUseSoftwareOpenGL() {
     return instance()->UseSoftwareOpenGL.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultUseSoftwareOpenGL() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setUseSoftwareOpenGL(const bool &v) {
     instance()->subHandles[6]->SetBool("UseSoftwareOpenGL",v);
     instance()->UseSoftwareOpenGL = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeUseSoftwareOpenGL() {
     instance()->subHandles[6]->RemoveBool("UseSoftwareOpenGL");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docUnflatten() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Run the dependency graph through Graphviz's unflatten, which\n"
 "makes wide graphs narrower.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getUnflatten() {
     return instance()->Unflatten.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultUnflatten() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setUnflatten(const bool &v) {
     instance()->subHandles[7]->SetBool("Unflatten",v);
     instance()->Unflatten = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeUnflatten() {
     instance()->subHandles[7]->RemoveBool("Unflatten");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docGeoFeatureSubgraphs() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Draws the objects of each coordinate system -- a Part, a Body --\n"
@@ -1960,29 +1960,29 @@ const char *MiscParams::docGeoFeatureSubgraphs() {
 "Takes effect when the graph is next drawn.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getGeoFeatureSubgraphs() {
     return instance()->GeoFeatureSubgraphs.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultGeoFeatureSubgraphs() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setGeoFeatureSubgraphs(const bool &v) {
     instance()->subHandles[7]->SetBool("GeoFeatureSubgraphs",v);
     instance()->GeoFeatureSubgraphs = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeGeoFeatureSubgraphs() {
     instance()->subHandles[7]->RemoveBool("GeoFeatureSubgraphs");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docEnableGizmos() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Enables on-screen handles (draggers) in the 3D view for\n"
@@ -1990,29 +1990,29 @@ const char *MiscParams::docEnableGizmos() {
 "being edited by dragging.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getEnableGizmos() {
     return instance()->EnableGizmos.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultEnableGizmos() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setEnableGizmos(const bool &v) {
     instance()->subHandles[1]->SetBool("EnableGizmos",v);
     instance()->EnableGizmos = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeEnableGizmos() {
     instance()->subHandles[1]->RemoveBool("EnableGizmos");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDelayedGizmoUpdate() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Prevents the model from recalculating while manipulating\n"
@@ -2020,57 +2020,57 @@ const char *MiscParams::docDelayedGizmoUpdate() {
 "button.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getDelayedGizmoUpdate() {
     return instance()->DelayedGizmoUpdate.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultDelayedGizmoUpdate() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDelayedGizmoUpdate(const bool &v) {
     instance()->subHandles[1]->SetBool("DelayedGizmoUpdate",v);
     instance()->DelayedGizmoUpdate = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDelayedGizmoUpdate() {
     instance()->subHandles[1]->RemoveBool("DelayedGizmoUpdate");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docEnableCoarseSnap() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Enables larger snapping increments while manipulating draggers.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getEnableCoarseSnap() {
     return instance()->EnableCoarseSnap.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultEnableCoarseSnap() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setEnableCoarseSnap(const bool &v) {
     instance()->subHandles[1]->SetBool("EnableCoarseSnap",v);
     instance()->EnableCoarseSnap = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeEnableCoarseSnap() {
     instance()->subHandles[1]->RemoveBool("EnableCoarseSnap");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docFineSnapModifier() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Defines the modifier key used for fine snapping while dragging,\n"
@@ -2078,58 +2078,58 @@ const char *MiscParams::docFineSnapModifier() {
 "else is taken for Shift.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getFineSnapModifier() {
     return instance()->FineSnapModifier.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultFineSnapModifier() {
     const static long def = 33554432;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setFineSnapModifier(const long &v) {
     instance()->subHandles[1]->SetInt("FineSnapModifier",v);
     instance()->FineSnapModifier = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeFineSnapModifier() {
     instance()->subHandles[1]->RemoveInt("FineSnapModifier");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDefaultCoarseDragBehavior() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Determines whether the drag is coarse or fine without holding\n"
 "the modifier key.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getDefaultCoarseDragBehavior() {
     return instance()->DefaultCoarseDragBehavior.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultDefaultCoarseDragBehavior() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDefaultCoarseDragBehavior(const long &v) {
     instance()->subHandles[1]->SetInt("DefaultCoarseDragBehavior",v);
     instance()->DefaultCoarseDragBehavior = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDefaultCoarseDragBehavior() {
     instance()->subHandles[1]->RemoveInt("DefaultCoarseDragBehavior");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPropertyViewAutoTransactionView() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "An edit in the View tab of the property view opens an undo step of\n"
@@ -2137,58 +2137,58 @@ const char *MiscParams::docPropertyViewAutoTransactionView() {
 "Data tab does. On no page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getPropertyViewAutoTransactionView() {
     return instance()->PropertyViewAutoTransactionView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultPropertyViewAutoTransactionView() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPropertyViewAutoTransactionView(const bool &v) {
     instance()->subHandles[8]->SetBool("AutoTransactionView",v);
     instance()->PropertyViewAutoTransactionView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePropertyViewAutoTransactionView() {
     instance()->subHandles[8]->RemoveBool("AutoTransactionView");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPropertyViewAutoTransactionData() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "An edit in the Data tab of the property view opens an undo step of\n"
 "its own and recomputes the document when it ends. On no page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getPropertyViewAutoTransactionData() {
     return instance()->PropertyViewAutoTransactionData.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultPropertyViewAutoTransactionData() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPropertyViewAutoTransactionData(const bool &v) {
     instance()->subHandles[8]->SetBool("AutoTransactionData",v);
     instance()->PropertyViewAutoTransactionData = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePropertyViewAutoTransactionData() {
     instance()->subHandles[8]->RemoveBool("AutoTransactionData");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPropertyViewAutoExpandView() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The View tab of the property view starts a session with\n"
@@ -2197,29 +2197,29 @@ const char *MiscParams::docPropertyViewAutoExpandView() {
 "for the session. On no page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getPropertyViewAutoExpandView() {
     return instance()->PropertyViewAutoExpandView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultPropertyViewAutoExpandView() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPropertyViewAutoExpandView(const bool &v) {
     instance()->subHandles[8]->SetBool("AutoExpandView",v);
     instance()->PropertyViewAutoExpandView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePropertyViewAutoExpandView() {
     instance()->subHandles[8]->RemoveBool("AutoExpandView");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPropertyViewAutoExpandData() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The Data tab of the property view starts a session with\n"
@@ -2228,165 +2228,165 @@ const char *MiscParams::docPropertyViewAutoExpandData() {
 "for the session. On no page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getPropertyViewAutoExpandData() {
     return instance()->PropertyViewAutoExpandData.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultPropertyViewAutoExpandData() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPropertyViewAutoExpandData(const bool &v) {
     instance()->subHandles[8]->SetBool("AutoExpandData",v);
     instance()->PropertyViewAutoExpandData = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePropertyViewAutoExpandData() {
     instance()->subHandles[8]->RemoveBool("AutoExpandData");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPropertyViewHideHeader() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Hides the header row, Property and Value, of the property view.\n"
 "Set by 'Hide header' of the view's context menu.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getPropertyViewHideHeader() {
     return instance()->PropertyViewHideHeader.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultPropertyViewHideHeader() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPropertyViewHideHeader(const bool &v) {
     instance()->subHandles[8]->SetBool("HideHeader",v);
     instance()->PropertyViewHideHeader = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePropertyViewHideHeader() {
     instance()->subHandles[8]->RemoveBool("HideHeader");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPropertyViewViewSectionSize() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Width in pixels of the Property column of the View tab. Stored\n"
 "by the property view when the column is resized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getPropertyViewViewSectionSize() {
     return instance()->PropertyViewViewSectionSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultPropertyViewViewSectionSize() {
     const static long def = 150;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPropertyViewViewSectionSize(const long &v) {
     instance()->subHandles[8]->SetInt("ViewSectionSize",v);
     instance()->PropertyViewViewSectionSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePropertyViewViewSectionSize() {
     instance()->subHandles[8]->RemoveInt("ViewSectionSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPropertyViewDataSectionSize() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Width in pixels of the Property column of the Data tab. Stored\n"
 "by the property view when the column is resized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getPropertyViewDataSectionSize() {
     return instance()->PropertyViewDataSectionSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultPropertyViewDataSectionSize() {
     const static long def = 150;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPropertyViewDataSectionSize(const long &v) {
     instance()->subHandles[8]->SetInt("DataSectionSize",v);
     instance()->PropertyViewDataSectionSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePropertyViewDataSectionSize() {
     instance()->subHandles[8]->RemoveInt("DataSectionSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPropertyViewLastTabIndex() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The tab the property view was last on: 0 View, 1 Data. Stored\n"
 "when the tab changes, read when the view is made.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getPropertyViewLastTabIndex() {
     return instance()->PropertyViewLastTabIndex.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultPropertyViewLastTabIndex() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPropertyViewLastTabIndex(const long &v) {
     instance()->subHandles[8]->SetInt("LastTabIndex",v);
     instance()->PropertyViewLastTabIndex = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePropertyViewLastTabIndex() {
     instance()->subHandles[8]->RemoveInt("LastTabIndex");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docNewPropertyType() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The property type the Add Property dialog was last used with,\n"
 "which it opens on. Stored when the dialog is accepted.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getNewPropertyType() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->NewPropertyType;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultNewPropertyType() {
     const static std::string def = "App::PropertyString";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setNewPropertyType(const std::string &v) {
     instance()->subHandles[8]->SetASCII("NewPropertyType",v);
     auto inst = instance();
@@ -2394,32 +2394,32 @@ void MiscParams::setNewPropertyType(const std::string &v) {
     inst->NewPropertyType = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeNewPropertyType() {
     instance()->subHandles[8]->RemoveASCII("NewPropertyType");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docNewPropertyGroup() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The group the Add Property dialog last put a property in, which\n"
 "it opens with. Stored when the dialog is accepted.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getNewPropertyGroup() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->NewPropertyGroup;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultNewPropertyGroup() {
     const static std::string def = "Base";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setNewPropertyGroup(const std::string &v) {
     instance()->subHandles[8]->SetASCII("NewPropertyGroup",v);
     auto inst = instance();
@@ -2427,12 +2427,12 @@ void MiscParams::setNewPropertyGroup(const std::string &v) {
     inst->NewPropertyGroup = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeNewPropertyGroup() {
     instance()->subHandles[8]->RemoveASCII("NewPropertyGroup");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docNewPropertyAppend() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The Add Property dialog opens with its box checked that puts the\n"
@@ -2440,29 +2440,29 @@ const char *MiscParams::docNewPropertyAppend() {
 "is accepted.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getNewPropertyAppend() {
     return instance()->NewPropertyAppend.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultNewPropertyAppend() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setNewPropertyAppend(const bool &v) {
     instance()->subHandles[8]->SetBool("NewPropertyAppend",v);
     instance()->NewPropertyAppend = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeNewPropertyAppend() {
     instance()->subHandles[8]->RemoveBool("NewPropertyAppend");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPanelMirror() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Which task dialogs a served session mirrors to its viewers: all,\n"
@@ -2470,20 +2470,20 @@ const char *MiscParams::docPanelMirror() {
 "no page. Takes effect at the next dialog.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getPanelMirror() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->PanelMirror;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultPanelMirror() {
     const static std::string def = "all";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPanelMirror(const std::string &v) {
     instance()->subHandles[9]->SetASCII("PanelMirror",v);
     auto inst = instance();
@@ -2491,12 +2491,12 @@ void MiscParams::setPanelMirror(const std::string &v) {
     inst->PanelMirror = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePanelMirror() {
     instance()->subHandles[9]->RemoveASCII("PanelMirror");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPanelPollMs() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Milliseconds between two looks the panel mirror takes at a\n"
@@ -2505,29 +2505,29 @@ const char *MiscParams::docPanelPollMs() {
 "dialog.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getPanelPollMs() {
     return instance()->PanelPollMs.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultPanelPollMs() {
     const static long def = 500;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPanelPollMs(const long &v) {
     instance()->subHandles[9]->SetInt("PanelPollMs",v);
     instance()->PanelPollMs = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePanelPollMs() {
     instance()->subHandles[9]->RemoveInt("PanelPollMs");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docAutoShowSelectionView() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Brings the selection view up when something is selected and\n"
@@ -2535,29 +2535,29 @@ const char *MiscParams::docAutoShowSelectionView() {
 "effect at the next change of the selection.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getAutoShowSelectionView() {
     return instance()->AutoShowSelectionView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultAutoShowSelectionView() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setAutoShowSelectionView(const bool &v) {
     instance()->subHandles[10]->SetBool("AutoShowSelectionView",v);
     instance()->AutoShowSelectionView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeAutoShowSelectionView() {
     instance()->subHandles[10]->RemoveBool("AutoShowSelectionView");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docSingleClickFeatureSelect() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "In PartDesign's dialog that asks for a feature to work on, a\n"
@@ -2565,29 +2565,29 @@ const char *MiscParams::docSingleClickFeatureSelect() {
 "be confirmed. On no page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getSingleClickFeatureSelect() {
     return instance()->SingleClickFeatureSelect.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultSingleClickFeatureSelect() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setSingleClickFeatureSelect(const bool &v) {
     instance()->subHandles[10]->SetBool("singleClickFeatureSelect",v);
     instance()->SingleClickFeatureSelect = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeSingleClickFeatureSelect() {
     instance()->subHandles[10]->RemoveBool("singleClickFeatureSelect");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDAGViewSelectionMode() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Whether a click in the DAG view selects one object in place of\n"
@@ -2595,58 +2595,58 @@ const char *MiscParams::docDAGViewSelectionMode() {
 "made.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getDAGViewSelectionMode() {
     return instance()->DAGViewSelectionMode.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultDAGViewSelectionMode() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDAGViewSelectionMode(const long &v) {
     instance()->subHandles[11]->SetInt("SelectionMode",v);
     instance()->DAGViewSelectionMode = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDAGViewSelectionMode() {
     instance()->subHandles[11]->RemoveInt("SelectionMode");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDAGViewFontPointSize() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Font size of the DAG view in points; 0 is the application's. On\n"
 "no page. Read when the view is made.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getDAGViewFontPointSize() {
     return instance()->DAGViewFontPointSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultDAGViewFontPointSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDAGViewFontPointSize(const long &v) {
     instance()->subHandles[11]->SetInt("FontPointSize",v);
     instance()->DAGViewFontPointSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDAGViewFontPointSize() {
     instance()->subHandles[11]->RemoveInt("FontPointSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDAGViewDirection() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The direction the DAG view lists the objects in: 1, or -1 for the\n"
@@ -2654,29 +2654,29 @@ const char *MiscParams::docDAGViewDirection() {
 "the view is made.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double MiscParams::getDAGViewDirection() {
     return instance()->DAGViewDirection.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & MiscParams::defaultDAGViewDirection() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDAGViewDirection(const double &v) {
     instance()->subHandles[11]->SetFloat("Direction",v);
     instance()->DAGViewDirection = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDAGViewDirection() {
     instance()->subHandles[11]->RemoveFloat("Direction");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docCustomViewQ0() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "First component of the quaternion a new document's view is turned\n"
@@ -2684,116 +2684,116 @@ const char *MiscParams::docCustomViewQ0() {
 "the Navigation page.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double MiscParams::getCustomViewQ0() {
     return instance()->CustomViewQ0.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & MiscParams::defaultCustomViewQ0() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setCustomViewQ0(const double &v) {
     instance()->subHandles[12]->SetFloat("Q0",v);
     instance()->CustomViewQ0 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeCustomViewQ0() {
     instance()->subHandles[12]->RemoveFloat("Q0");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docCustomViewQ1() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Second component of the quaternion of the 'Custom' camera\n"
 "orientation of a new document.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double MiscParams::getCustomViewQ1() {
     return instance()->CustomViewQ1.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & MiscParams::defaultCustomViewQ1() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setCustomViewQ1(const double &v) {
     instance()->subHandles[12]->SetFloat("Q1",v);
     instance()->CustomViewQ1 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeCustomViewQ1() {
     instance()->subHandles[12]->RemoveFloat("Q1");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docCustomViewQ2() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Third component of the quaternion of the 'Custom' camera\n"
 "orientation of a new document.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double MiscParams::getCustomViewQ2() {
     return instance()->CustomViewQ2.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & MiscParams::defaultCustomViewQ2() {
     const static double def = 0.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setCustomViewQ2(const double &v) {
     instance()->subHandles[12]->SetFloat("Q2",v);
     instance()->CustomViewQ2 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeCustomViewQ2() {
     instance()->subHandles[12]->RemoveFloat("Q2");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docCustomViewQ3() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Fourth component of the quaternion of the 'Custom' camera\n"
 "orientation of a new document.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double MiscParams::getCustomViewQ3() {
     return instance()->CustomViewQ3.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & MiscParams::defaultCustomViewQ3() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setCustomViewQ3(const double &v) {
     instance()->subHandles[12]->SetFloat("Q3",v);
     instance()->CustomViewQ3 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeCustomViewQ3() {
     instance()->subHandles[12]->RemoveFloat("Q3");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docRecentFiles() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "How many files the recent files menu shows. The General page\n"
@@ -2801,49 +2801,49 @@ const char *MiscParams::docRecentFiles() {
 "not listed.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getRecentFiles() {
     return instance()->RecentFiles.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultRecentFiles() {
     const static long def = 4;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setRecentFiles(const long &v) {
     instance()->subHandles[13]->SetInt("RecentFiles",v);
     instance()->RecentFiles = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeRecentFiles() {
     instance()->subHandles[13]->RemoveInt("RecentFiles");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDonatePage() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The address Help > Donate opens. The command stores what it read,\n"
 "so the key is there after its first use.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getDonatePage() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->DonatePage;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultDonatePage() {
     const static std::string def = "https://wiki.freecad.org/Donate";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDonatePage(const std::string &v) {
     instance()->subHandles[14]->SetASCII("DonatePage",v);
     auto inst = instance();
@@ -2851,12 +2851,12 @@ void MiscParams::setDonatePage(const std::string &v) {
     inst->DonatePage = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDonatePage() {
     instance()->subHandles[14]->RemoveASCII("DonatePage");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docGraphviz() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Folder of the Graphviz programs the dependency graph is drawn\n"
@@ -2865,20 +2865,20 @@ const char *MiscParams::docGraphviz() {
 "stores the answer here.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getGraphviz() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Graphviz;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultGraphviz() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setGraphviz(const std::string &v) {
     instance()->subHandles[15]->SetASCII("Graphviz",v);
     auto inst = instance();
@@ -2886,32 +2886,32 @@ void MiscParams::setGraphviz(const std::string &v) {
     inst->Graphviz = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeGraphviz() {
     instance()->subHandles[15]->RemoveASCII("Graphviz");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docIconThemeName() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Name of the icon theme Qt is told to use. Empty, the program's own\n"
 "icons are used. On no page. Read at start.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getIconThemeName() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->IconThemeName;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultIconThemeName() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setIconThemeName(const std::string &v) {
     instance()->subHandles[16]->SetASCII("Name",v);
     auto inst = instance();
@@ -2919,32 +2919,32 @@ void MiscParams::setIconThemeName(const std::string &v) {
     inst->IconThemeName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeIconThemeName() {
     instance()->subHandles[16]->RemoveASCII("Name");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docIconThemeSearchPath() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "A folder put in front of the places Qt looks for icon themes in.\n"
 "On no page. Read at start.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getIconThemeSearchPath() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->IconThemeSearchPath;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultIconThemeSearchPath() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setIconThemeSearchPath(const std::string &v) {
     instance()->subHandles[16]->SetASCII("SearchPath",v);
     auto inst = instance();
@@ -2952,12 +2952,12 @@ void MiscParams::setIconThemeSearchPath(const std::string &v) {
     inst->IconThemeSearchPath = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeIconThemeSearchPath() {
     instance()->subHandles[16]->RemoveASCII("SearchPath");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docIconThemeSearchPaths() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Linux only: leaves the desktop's icon theme and its search paths\n"
@@ -2966,29 +2966,29 @@ const char *MiscParams::docIconThemeSearchPaths() {
 "page. Read at start.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getIconThemeSearchPaths() {
     return instance()->IconThemeSearchPaths.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultIconThemeSearchPaths() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setIconThemeSearchPaths(const bool &v) {
     instance()->subHandles[16]->SetBool("_ThemeSearchPaths",v);
     instance()->IconThemeSearchPaths = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeIconThemeSearchPaths() {
     instance()->subHandles[16]->RemoveBool("_ThemeSearchPaths");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docTreeViewEnabled() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The model tree has a dock window of its own, with the property\n"
@@ -2997,29 +2997,29 @@ const char *MiscParams::docTreeViewEnabled() {
 "windows up.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getTreeViewEnabled() {
     return instance()->TreeViewEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultTreeViewEnabled() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setTreeViewEnabled(const bool &v) {
     instance()->subHandles[17]->SetBool("Enabled",v);
     instance()->TreeViewEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeTreeViewEnabled() {
     instance()->subHandles[17]->RemoveBool("Enabled");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPropertyViewEnabled() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The property view has a dock window of its own. It always has\n"
@@ -3027,58 +3027,58 @@ const char *MiscParams::docPropertyViewEnabled() {
 "dock windows up.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getPropertyViewEnabled() {
     return instance()->PropertyViewEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultPropertyViewEnabled() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPropertyViewEnabled(const bool &v) {
     instance()->subHandles[18]->SetBool("Enabled",v);
     instance()->PropertyViewEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePropertyViewEnabled() {
     instance()->subHandles[18]->RemoveBool("Enabled");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docComboViewEnabled() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The combo view -- model tree and property view in one dock window\n"
 "-- is there. Read when the main window sets its dock windows up.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getComboViewEnabled() {
     return instance()->ComboViewEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultComboViewEnabled() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setComboViewEnabled(const bool &v) {
     instance()->subHandles[19]->SetBool("Enabled",v);
     instance()->ComboViewEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeComboViewEnabled() {
     instance()->subHandles[19]->RemoveBool("Enabled");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docTaskWatcherEnabled() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The list of tasks of the active workbench has a dock window of its\n"
@@ -3086,29 +3086,29 @@ const char *MiscParams::docTaskWatcherEnabled() {
 "when the main window sets its dock windows up.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getTaskWatcherEnabled() {
     return instance()->TaskWatcherEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultTaskWatcherEnabled() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setTaskWatcherEnabled(const bool &v) {
     instance()->subHandles[20]->SetBool("Enabled",v);
     instance()->TaskWatcherEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeTaskWatcherEnabled() {
     instance()->subHandles[20]->RemoveBool("Enabled");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDAGViewEnabled() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The DAG view, a dock window that shows the objects of the document\n"
@@ -3116,144 +3116,144 @@ const char *MiscParams::docDAGViewEnabled() {
 "window sets its dock windows up.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getDAGViewEnabled() {
     return instance()->DAGViewEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultDAGViewEnabled() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDAGViewEnabled(const bool &v) {
     instance()->subHandles[21]->SetBool("Enabled",v);
     instance()->DAGViewEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDAGViewEnabled() {
     instance()->subHandles[21]->RemoveBool("Enabled");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docComboViewTreeViewSize() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Height in pixels the model tree last had in the combo view; 0\n"
 "leaves it to the layout. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getComboViewTreeViewSize() {
     return instance()->ComboViewTreeViewSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultComboViewTreeViewSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setComboViewTreeViewSize(const long &v) {
     instance()->subHandles[19]->SetInt("TreeViewSize",v);
     instance()->ComboViewTreeViewSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeComboViewTreeViewSize() {
     instance()->subHandles[19]->RemoveInt("TreeViewSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docComboViewPropertyViewSize() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Height in pixels the property view last had in the combo view; 0\n"
 "leaves it to the layout. Stored by the program.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getComboViewPropertyViewSize() {
     return instance()->ComboViewPropertyViewSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultComboViewPropertyViewSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setComboViewPropertyViewSize(const long &v) {
     instance()->subHandles[19]->SetInt("PropertyViewSize",v);
     instance()->ComboViewPropertyViewSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeComboViewPropertyViewSize() {
     instance()->subHandles[19]->RemoveInt("PropertyViewSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPlacementRotationMethod() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The way of giving a rotation the Placement dialog was last on, as\n"
 "the number of its entry. Stored by the dialog.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getPlacementRotationMethod() {
     return instance()->PlacementRotationMethod.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultPlacementRotationMethod() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setPlacementRotationMethod(const long &v) {
     instance()->subHandles[22]->SetInt("RotationMethod",v);
     instance()->PlacementRotationMethod = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removePlacementRotationMethod() {
     instance()->subHandles[22]->RemoveInt("RotationMethod");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docSharePort() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The port the scene server listens on when a document is shared.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getSharePort() {
     return instance()->SharePort.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultSharePort() {
     const static long def = 8210;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setSharePort(const long &v) {
     instance()->subHandles[23]->SetInt("Port",v);
     instance()->SharePort = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeSharePort() {
     instance()->subHandles[23]->RemoveInt("Port");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShareDoor() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Name of the front door last chosen in the Share dialog: one of\n"
@@ -3261,20 +3261,20 @@ const char *MiscParams::docShareDoor() {
 "this machine.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getShareDoor() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ShareDoor;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultShareDoor() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setShareDoor(const std::string &v) {
     instance()->subHandles[23]->SetASCII("Door",v);
     auto inst = instance();
@@ -3282,32 +3282,32 @@ void MiscParams::setShareDoor(const std::string &v) {
     inst->ShareDoor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeShareDoor() {
     instance()->subHandles[23]->RemoveASCII("Door");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShareExternalHost() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The address viewers reach this machine at, as the share links\n"
 "carry it. Empty, the address the program finds itself is used.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getShareExternalHost() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ShareExternalHost;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultShareExternalHost() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setShareExternalHost(const std::string &v) {
     instance()->subHandles[23]->SetASCII("ExternalHost",v);
     auto inst = instance();
@@ -3315,32 +3315,32 @@ void MiscParams::setShareExternalHost(const std::string &v) {
     inst->ShareExternalHost = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeShareExternalHost() {
     instance()->subHandles[23]->RemoveASCII("ExternalHost");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShareViewerPage() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Address of the viewer page the share links point at. Empty, the\n"
 "page the program serves itself is used.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getShareViewerPage() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->ShareViewerPage;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultShareViewerPage() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setShareViewerPage(const std::string &v) {
     instance()->subHandles[23]->SetASCII("ViewerPage",v);
     auto inst = instance();
@@ -3348,12 +3348,12 @@ void MiscParams::setShareViewerPage(const std::string &v) {
     inst->ShareViewerPage = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeShareViewerPage() {
     instance()->subHandles[23]->RemoveASCII("ViewerPage");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShareTrustProxy() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Takes the address of a viewer from the X-Forwarded-For header a\n"
@@ -3361,58 +3361,58 @@ const char *MiscParams::docShareTrustProxy() {
 "connection comes from. Only for a door on the local network.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getShareTrustProxy() {
     return instance()->ShareTrustProxy.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultShareTrustProxy() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setShareTrustProxy(const bool &v) {
     instance()->subHandles[23]->SetBool("TrustProxy",v);
     instance()->ShareTrustProxy = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeShareTrustProxy() {
     instance()->subHandles[23]->RemoveBool("TrustProxy");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShareDoorsSeeded() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The program has made the first front doors of the Share dialog.\n"
 "Stored by the program so that it does it once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getShareDoorsSeeded() {
     return instance()->ShareDoorsSeeded.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultShareDoorsSeeded() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setShareDoorsSeeded(const bool &v) {
     instance()->subHandles[23]->SetBool("DoorsSeeded",v);
     instance()->ShareDoorsSeeded = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeShareDoorsSeeded() {
     instance()->subHandles[23]->RemoveBool("DoorsSeeded");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShareGrantsMigrated() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The program has turned what an older version kept -- one token\n"
@@ -3420,87 +3420,87 @@ const char *MiscParams::docShareGrantsMigrated() {
 "that it does it once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getShareGrantsMigrated() {
     return instance()->ShareGrantsMigrated.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultShareGrantsMigrated() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setShareGrantsMigrated(const bool &v) {
     instance()->subHandles[23]->SetBool("GrantsMigrated",v);
     instance()->ShareGrantsMigrated = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeShareGrantsMigrated() {
     instance()->subHandles[23]->RemoveBool("GrantsMigrated");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDraggerLastTranslationIncrement() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The translation increment the Transform task panel was last left\n"
 "with. Stored when the panel is accepted.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double MiscParams::getDraggerLastTranslationIncrement() {
     return instance()->DraggerLastTranslationIncrement.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & MiscParams::defaultDraggerLastTranslationIncrement() {
     const static double def = 1.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDraggerLastTranslationIncrement(const double &v) {
     instance()->subHandles[24]->SetFloat("LastTranslationIncrement",v);
     instance()->DraggerLastTranslationIncrement = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDraggerLastTranslationIncrement() {
     instance()->subHandles[24]->RemoveFloat("LastTranslationIncrement");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDraggerLastRotationIncrement() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The rotation increment, in degrees, the Transform task panel was\n"
 "last left with. Stored when the panel is accepted.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 double MiscParams::getDraggerLastRotationIncrement() {
     return instance()->DraggerLastRotationIncrement.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const double & MiscParams::defaultDraggerLastRotationIncrement() {
     const static double def = 15.0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDraggerLastRotationIncrement(const double &v) {
     instance()->subHandles[24]->SetFloat("LastRotationIncrement",v);
     instance()->DraggerLastRotationIncrement = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDraggerLastRotationIncrement() {
     instance()->subHandles[24]->RemoveFloat("LastRotationIncrement");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docActivateOverlay() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Sets the overlay management of the dock windows up: with it a\n"
@@ -3508,29 +3508,29 @@ const char *MiscParams::docActivateOverlay() {
 "start.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getActivateOverlay() {
     return instance()->ActivateOverlay.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultActivateOverlay() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setActivateOverlay(const bool &v) {
     instance()->subHandles[25]->SetBool("ActivateOverlay",v);
     instance()->ActivateOverlay = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeActivateOverlay() {
     instance()->subHandles[25]->RemoveBool("ActivateOverlay");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDockCursorMargin() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Distance in pixels from the edge of a dock window within which\n"
@@ -3538,29 +3538,29 @@ const char *MiscParams::docDockCursorMargin() {
 "On no page. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getDockCursorMargin() {
     return instance()->DockCursorMargin.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultDockCursorMargin() {
     const static long def = 5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDockCursorMargin(const long &v) {
     instance()->subHandles[25]->SetInt("CursorMargin",v);
     instance()->DockCursorMargin = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDockCursorMargin() {
     instance()->subHandles[25]->RemoveInt("CursorMargin");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDockStdTreeView() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The tree view dock was last shown. Kept by the program; it also\n"
@@ -3568,29 +3568,29 @@ const char *MiscParams::docDockStdTreeView() {
 "setting is not stored.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getDockStdTreeView() {
     return instance()->DockStdTreeView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultDockStdTreeView() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDockStdTreeView(const bool &v) {
     instance()->subHandles[25]->SetBool("Std_TreeView",v);
     instance()->DockStdTreeView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDockStdTreeView() {
     instance()->subHandles[25]->RemoveBool("Std_TreeView");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docDockStdPropertyView() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The property view dock was last shown. Kept by the program; it\n"
@@ -3598,49 +3598,49 @@ const char *MiscParams::docDockStdPropertyView() {
 "while that setting is not stored.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getDockStdPropertyView() {
     return instance()->DockStdPropertyView.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultDockStdPropertyView() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setDockStdPropertyView(const bool &v) {
     instance()->subHandles[25]->SetBool("Std_PropertyView",v);
     instance()->DockStdPropertyView = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeDockStdPropertyView() {
     instance()->subHandles[25]->RemoveBool("Std_PropertyView");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftWidgets() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The names of the dock windows laid over the left side of the 3D view,\n"
 "separated by commas, in the order of their tabs.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getOverlayLeftWidgets() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->OverlayLeftWidgets;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultOverlayLeftWidgets() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftWidgets(const std::string &v) {
     instance()->subHandles[26]->SetASCII("Widgets",v);
     auto inst = instance();
@@ -3648,176 +3648,176 @@ void MiscParams::setOverlayLeftWidgets(const std::string &v) {
     inst->OverlayLeftWidgets = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftWidgets() {
     instance()->subHandles[26]->RemoveASCII("Widgets");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftWidth() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Width in pixels of the overlay panel of the left side; 0 while it has\n"
 "never been sized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayLeftWidth() {
     return instance()->OverlayLeftWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayLeftWidth() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftWidth(const long &v) {
     instance()->subHandles[26]->SetInt("Width",v);
     instance()->OverlayLeftWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftWidth() {
     instance()->subHandles[26]->RemoveInt("Width");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftHeight() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Height in pixels of the overlay panel of the left side; 0 while it has\n"
 "never been sized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayLeftHeight() {
     return instance()->OverlayLeftHeight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayLeftHeight() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftHeight(const long &v) {
     instance()->subHandles[26]->SetInt("Height",v);
     instance()->OverlayLeftHeight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftHeight() {
     instance()->subHandles[26]->RemoveInt("Height");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftOffset1() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "First of the two offsets, in pixels, the overlay panel of the left side\n"
 "is placed with.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayLeftOffset1() {
     return instance()->OverlayLeftOffset1.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayLeftOffset1() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftOffset1(const long &v) {
     instance()->subHandles[26]->SetInt("Offset1",v);
     instance()->OverlayLeftOffset1 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftOffset1() {
     instance()->subHandles[26]->RemoveInt("Offset1");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftOffset3() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Second of the two offsets, in pixels, the overlay panel of the left side\n"
 "is placed with.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayLeftOffset3() {
     return instance()->OverlayLeftOffset3.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayLeftOffset3() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftOffset3(const long &v) {
     instance()->subHandles[26]->SetInt("Offset3",v);
     instance()->OverlayLeftOffset3 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftOffset3() {
     instance()->subHandles[26]->RemoveInt("Offset3");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftOffset2() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Pixels the size of the overlay panel of the left side is changed by.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayLeftOffset2() {
     return instance()->OverlayLeftOffset2.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayLeftOffset2() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftOffset2(const long &v) {
     instance()->subHandles[26]->SetInt("Offset2",v);
     instance()->OverlayLeftOffset2 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftOffset2() {
     instance()->subHandles[26]->RemoveInt("Offset2");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftSizes() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The sizes in pixels of the dock windows in the overlay panel of this\n"
 "side, separated by commas, in the order of their tabs.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getOverlayLeftSizes() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->OverlayLeftSizes;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultOverlayLeftSizes() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftSizes(const std::string &v) {
     instance()->subHandles[26]->SetASCII("Sizes",v);
     auto inst = instance();
@@ -3825,12 +3825,12 @@ void MiscParams::setOverlayLeftSizes(const std::string &v) {
     inst->OverlayLeftSizes = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftSizes() {
     instance()->subHandles[26]->RemoveASCII("Sizes");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftAutoHide() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the left side hides while the mouse is away from\n"
@@ -3838,192 +3838,192 @@ const char *MiscParams::docOverlayLeftAutoHide() {
 "the first that is on counts.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayLeftAutoHide() {
     return instance()->OverlayLeftAutoHide.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayLeftAutoHide() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftAutoHide(const bool &v) {
     instance()->subHandles[26]->SetBool("AutoHide",v);
     instance()->OverlayLeftAutoHide = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftAutoHide() {
     instance()->subHandles[26]->RemoveBool("AutoHide");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftEditHide() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the left side hides while an object is edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayLeftEditHide() {
     return instance()->OverlayLeftEditHide.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayLeftEditHide() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftEditHide(const bool &v) {
     instance()->subHandles[26]->SetBool("EditHide",v);
     instance()->OverlayLeftEditHide = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftEditHide() {
     instance()->subHandles[26]->RemoveBool("EditHide");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftEditShow() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the left side shows only while an object is\n"
 "edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayLeftEditShow() {
     return instance()->OverlayLeftEditShow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayLeftEditShow() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftEditShow(const bool &v) {
     instance()->subHandles[26]->SetBool("EditShow",v);
     instance()->OverlayLeftEditShow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftEditShow() {
     instance()->subHandles[26]->RemoveBool("EditShow");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftTaskShow() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the left side shows only while a task dialog is\n"
 "open.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayLeftTaskShow() {
     return instance()->OverlayLeftTaskShow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayLeftTaskShow() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftTaskShow(const bool &v) {
     instance()->subHandles[26]->SetBool("TaskShow",v);
     instance()->OverlayLeftTaskShow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftTaskShow() {
     instance()->subHandles[26]->RemoveBool("TaskShow");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftClosed() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the left side was last hidden by the user. Counts\n"
 "only while none of its automatic modes is on.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayLeftClosed() {
     return instance()->OverlayLeftClosed.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayLeftClosed() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftClosed(const bool &v) {
     instance()->subHandles[26]->SetBool("Closed",v);
     instance()->OverlayLeftClosed = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftClosed() {
     instance()->subHandles[26]->RemoveBool("Closed");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayLeftTransparent() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the left side lets the 3D view show through.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayLeftTransparent() {
     return instance()->OverlayLeftTransparent.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayLeftTransparent() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayLeftTransparent(const bool &v) {
     instance()->subHandles[26]->SetBool("Transparent",v);
     instance()->OverlayLeftTransparent = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayLeftTransparent() {
     instance()->subHandles[26]->RemoveBool("Transparent");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightWidgets() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The names of the dock windows laid over the right side of the 3D view,\n"
 "separated by commas, in the order of their tabs.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getOverlayRightWidgets() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->OverlayRightWidgets;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultOverlayRightWidgets() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightWidgets(const std::string &v) {
     instance()->subHandles[27]->SetASCII("Widgets",v);
     auto inst = instance();
@@ -4031,176 +4031,176 @@ void MiscParams::setOverlayRightWidgets(const std::string &v) {
     inst->OverlayRightWidgets = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightWidgets() {
     instance()->subHandles[27]->RemoveASCII("Widgets");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightWidth() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Width in pixels of the overlay panel of the right side; 0 while it has\n"
 "never been sized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayRightWidth() {
     return instance()->OverlayRightWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayRightWidth() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightWidth(const long &v) {
     instance()->subHandles[27]->SetInt("Width",v);
     instance()->OverlayRightWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightWidth() {
     instance()->subHandles[27]->RemoveInt("Width");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightHeight() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Height in pixels of the overlay panel of the right side; 0 while it has\n"
 "never been sized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayRightHeight() {
     return instance()->OverlayRightHeight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayRightHeight() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightHeight(const long &v) {
     instance()->subHandles[27]->SetInt("Height",v);
     instance()->OverlayRightHeight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightHeight() {
     instance()->subHandles[27]->RemoveInt("Height");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightOffset1() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "First of the two offsets, in pixels, the overlay panel of the right side\n"
 "is placed with.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayRightOffset1() {
     return instance()->OverlayRightOffset1.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayRightOffset1() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightOffset1(const long &v) {
     instance()->subHandles[27]->SetInt("Offset1",v);
     instance()->OverlayRightOffset1 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightOffset1() {
     instance()->subHandles[27]->RemoveInt("Offset1");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightOffset3() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Second of the two offsets, in pixels, the overlay panel of the right side\n"
 "is placed with.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayRightOffset3() {
     return instance()->OverlayRightOffset3.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayRightOffset3() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightOffset3(const long &v) {
     instance()->subHandles[27]->SetInt("Offset3",v);
     instance()->OverlayRightOffset3 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightOffset3() {
     instance()->subHandles[27]->RemoveInt("Offset3");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightOffset2() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Pixels the size of the overlay panel of the right side is changed by.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayRightOffset2() {
     return instance()->OverlayRightOffset2.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayRightOffset2() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightOffset2(const long &v) {
     instance()->subHandles[27]->SetInt("Offset2",v);
     instance()->OverlayRightOffset2 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightOffset2() {
     instance()->subHandles[27]->RemoveInt("Offset2");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightSizes() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The sizes in pixels of the dock windows in the overlay panel of this\n"
 "side, separated by commas, in the order of their tabs.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getOverlayRightSizes() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->OverlayRightSizes;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultOverlayRightSizes() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightSizes(const std::string &v) {
     instance()->subHandles[27]->SetASCII("Sizes",v);
     auto inst = instance();
@@ -4208,12 +4208,12 @@ void MiscParams::setOverlayRightSizes(const std::string &v) {
     inst->OverlayRightSizes = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightSizes() {
     instance()->subHandles[27]->RemoveASCII("Sizes");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightAutoHide() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the right side hides while the mouse is away from\n"
@@ -4221,192 +4221,192 @@ const char *MiscParams::docOverlayRightAutoHide() {
 "the first that is on counts.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayRightAutoHide() {
     return instance()->OverlayRightAutoHide.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayRightAutoHide() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightAutoHide(const bool &v) {
     instance()->subHandles[27]->SetBool("AutoHide",v);
     instance()->OverlayRightAutoHide = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightAutoHide() {
     instance()->subHandles[27]->RemoveBool("AutoHide");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightEditHide() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the right side hides while an object is edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayRightEditHide() {
     return instance()->OverlayRightEditHide.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayRightEditHide() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightEditHide(const bool &v) {
     instance()->subHandles[27]->SetBool("EditHide",v);
     instance()->OverlayRightEditHide = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightEditHide() {
     instance()->subHandles[27]->RemoveBool("EditHide");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightEditShow() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the right side shows only while an object is\n"
 "edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayRightEditShow() {
     return instance()->OverlayRightEditShow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayRightEditShow() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightEditShow(const bool &v) {
     instance()->subHandles[27]->SetBool("EditShow",v);
     instance()->OverlayRightEditShow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightEditShow() {
     instance()->subHandles[27]->RemoveBool("EditShow");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightTaskShow() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the right side shows only while a task dialog is\n"
 "open.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayRightTaskShow() {
     return instance()->OverlayRightTaskShow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayRightTaskShow() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightTaskShow(const bool &v) {
     instance()->subHandles[27]->SetBool("TaskShow",v);
     instance()->OverlayRightTaskShow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightTaskShow() {
     instance()->subHandles[27]->RemoveBool("TaskShow");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightClosed() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the right side was last hidden by the user. Counts\n"
 "only while none of its automatic modes is on.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayRightClosed() {
     return instance()->OverlayRightClosed.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayRightClosed() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightClosed(const bool &v) {
     instance()->subHandles[27]->SetBool("Closed",v);
     instance()->OverlayRightClosed = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightClosed() {
     instance()->subHandles[27]->RemoveBool("Closed");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayRightTransparent() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the right side lets the 3D view show through.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayRightTransparent() {
     return instance()->OverlayRightTransparent.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayRightTransparent() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayRightTransparent(const bool &v) {
     instance()->subHandles[27]->SetBool("Transparent",v);
     instance()->OverlayRightTransparent = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayRightTransparent() {
     instance()->subHandles[27]->RemoveBool("Transparent");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopWidgets() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The names of the dock windows laid over the top side of the 3D view,\n"
 "separated by commas, in the order of their tabs.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getOverlayTopWidgets() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->OverlayTopWidgets;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultOverlayTopWidgets() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopWidgets(const std::string &v) {
     instance()->subHandles[28]->SetASCII("Widgets",v);
     auto inst = instance();
@@ -4414,176 +4414,176 @@ void MiscParams::setOverlayTopWidgets(const std::string &v) {
     inst->OverlayTopWidgets = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopWidgets() {
     instance()->subHandles[28]->RemoveASCII("Widgets");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopWidth() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Width in pixels of the overlay panel of the top side; 0 while it has\n"
 "never been sized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayTopWidth() {
     return instance()->OverlayTopWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayTopWidth() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopWidth(const long &v) {
     instance()->subHandles[28]->SetInt("Width",v);
     instance()->OverlayTopWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopWidth() {
     instance()->subHandles[28]->RemoveInt("Width");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopHeight() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Height in pixels of the overlay panel of the top side; 0 while it has\n"
 "never been sized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayTopHeight() {
     return instance()->OverlayTopHeight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayTopHeight() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopHeight(const long &v) {
     instance()->subHandles[28]->SetInt("Height",v);
     instance()->OverlayTopHeight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopHeight() {
     instance()->subHandles[28]->RemoveInt("Height");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopOffset1() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "First of the two offsets, in pixels, the overlay panel of the top side\n"
 "is placed with.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayTopOffset1() {
     return instance()->OverlayTopOffset1.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayTopOffset1() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopOffset1(const long &v) {
     instance()->subHandles[28]->SetInt("Offset1",v);
     instance()->OverlayTopOffset1 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopOffset1() {
     instance()->subHandles[28]->RemoveInt("Offset1");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopOffset3() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Second of the two offsets, in pixels, the overlay panel of the top side\n"
 "is placed with.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayTopOffset3() {
     return instance()->OverlayTopOffset3.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayTopOffset3() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopOffset3(const long &v) {
     instance()->subHandles[28]->SetInt("Offset3",v);
     instance()->OverlayTopOffset3 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopOffset3() {
     instance()->subHandles[28]->RemoveInt("Offset3");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopOffset2() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Pixels the size of the overlay panel of the top side is changed by.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayTopOffset2() {
     return instance()->OverlayTopOffset2.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayTopOffset2() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopOffset2(const long &v) {
     instance()->subHandles[28]->SetInt("Offset2",v);
     instance()->OverlayTopOffset2 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopOffset2() {
     instance()->subHandles[28]->RemoveInt("Offset2");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopSizes() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The sizes in pixels of the dock windows in the overlay panel of this\n"
 "side, separated by commas, in the order of their tabs.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getOverlayTopSizes() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->OverlayTopSizes;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultOverlayTopSizes() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopSizes(const std::string &v) {
     instance()->subHandles[28]->SetASCII("Sizes",v);
     auto inst = instance();
@@ -4591,12 +4591,12 @@ void MiscParams::setOverlayTopSizes(const std::string &v) {
     inst->OverlayTopSizes = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopSizes() {
     instance()->subHandles[28]->RemoveASCII("Sizes");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopAutoHide() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the top side hides while the mouse is away from\n"
@@ -4604,192 +4604,192 @@ const char *MiscParams::docOverlayTopAutoHide() {
 "the first that is on counts.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayTopAutoHide() {
     return instance()->OverlayTopAutoHide.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayTopAutoHide() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopAutoHide(const bool &v) {
     instance()->subHandles[28]->SetBool("AutoHide",v);
     instance()->OverlayTopAutoHide = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopAutoHide() {
     instance()->subHandles[28]->RemoveBool("AutoHide");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopEditHide() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the top side hides while an object is edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayTopEditHide() {
     return instance()->OverlayTopEditHide.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayTopEditHide() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopEditHide(const bool &v) {
     instance()->subHandles[28]->SetBool("EditHide",v);
     instance()->OverlayTopEditHide = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopEditHide() {
     instance()->subHandles[28]->RemoveBool("EditHide");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopEditShow() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the top side shows only while an object is\n"
 "edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayTopEditShow() {
     return instance()->OverlayTopEditShow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayTopEditShow() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopEditShow(const bool &v) {
     instance()->subHandles[28]->SetBool("EditShow",v);
     instance()->OverlayTopEditShow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopEditShow() {
     instance()->subHandles[28]->RemoveBool("EditShow");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopTaskShow() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the top side shows only while a task dialog is\n"
 "open.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayTopTaskShow() {
     return instance()->OverlayTopTaskShow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayTopTaskShow() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopTaskShow(const bool &v) {
     instance()->subHandles[28]->SetBool("TaskShow",v);
     instance()->OverlayTopTaskShow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopTaskShow() {
     instance()->subHandles[28]->RemoveBool("TaskShow");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopClosed() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the top side was last hidden by the user. Counts\n"
 "only while none of its automatic modes is on.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayTopClosed() {
     return instance()->OverlayTopClosed.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayTopClosed() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopClosed(const bool &v) {
     instance()->subHandles[28]->SetBool("Closed",v);
     instance()->OverlayTopClosed = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopClosed() {
     instance()->subHandles[28]->RemoveBool("Closed");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayTopTransparent() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the top side lets the 3D view show through.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayTopTransparent() {
     return instance()->OverlayTopTransparent.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayTopTransparent() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayTopTransparent(const bool &v) {
     instance()->subHandles[28]->SetBool("Transparent",v);
     instance()->OverlayTopTransparent = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayTopTransparent() {
     instance()->subHandles[28]->RemoveBool("Transparent");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomWidgets() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The names of the dock windows laid over the bottom side of the 3D view,\n"
 "separated by commas, in the order of their tabs.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getOverlayBottomWidgets() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->OverlayBottomWidgets;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultOverlayBottomWidgets() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomWidgets(const std::string &v) {
     instance()->subHandles[29]->SetASCII("Widgets",v);
     auto inst = instance();
@@ -4797,176 +4797,176 @@ void MiscParams::setOverlayBottomWidgets(const std::string &v) {
     inst->OverlayBottomWidgets = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomWidgets() {
     instance()->subHandles[29]->RemoveASCII("Widgets");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomWidth() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Width in pixels of the overlay panel of the bottom side; 0 while it has\n"
 "never been sized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayBottomWidth() {
     return instance()->OverlayBottomWidth.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayBottomWidth() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomWidth(const long &v) {
     instance()->subHandles[29]->SetInt("Width",v);
     instance()->OverlayBottomWidth = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomWidth() {
     instance()->subHandles[29]->RemoveInt("Width");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomHeight() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Height in pixels of the overlay panel of the bottom side; 0 while it has\n"
 "never been sized.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayBottomHeight() {
     return instance()->OverlayBottomHeight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayBottomHeight() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomHeight(const long &v) {
     instance()->subHandles[29]->SetInt("Height",v);
     instance()->OverlayBottomHeight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomHeight() {
     instance()->subHandles[29]->RemoveInt("Height");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomOffset1() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "First of the two offsets, in pixels, the overlay panel of the bottom side\n"
 "is placed with.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayBottomOffset1() {
     return instance()->OverlayBottomOffset1.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayBottomOffset1() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomOffset1(const long &v) {
     instance()->subHandles[29]->SetInt("Offset1",v);
     instance()->OverlayBottomOffset1 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomOffset1() {
     instance()->subHandles[29]->RemoveInt("Offset1");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomOffset3() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Second of the two offsets, in pixels, the overlay panel of the bottom side\n"
 "is placed with.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayBottomOffset3() {
     return instance()->OverlayBottomOffset3.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayBottomOffset3() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomOffset3(const long &v) {
     instance()->subHandles[29]->SetInt("Offset3",v);
     instance()->OverlayBottomOffset3 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomOffset3() {
     instance()->subHandles[29]->RemoveInt("Offset3");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomOffset2() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "Pixels the size of the overlay panel of the bottom side is changed by.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long MiscParams::getOverlayBottomOffset2() {
     return instance()->OverlayBottomOffset2.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & MiscParams::defaultOverlayBottomOffset2() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomOffset2(const long &v) {
     instance()->subHandles[29]->SetInt("Offset2",v);
     instance()->OverlayBottomOffset2 = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomOffset2() {
     instance()->subHandles[29]->RemoveInt("Offset2");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomSizes() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The sizes in pixels of the dock windows in the overlay panel of this\n"
 "side, separated by commas, in the order of their tabs.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string MiscParams::getOverlayBottomSizes() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->OverlayBottomSizes;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & MiscParams::defaultOverlayBottomSizes() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomSizes(const std::string &v) {
     instance()->subHandles[29]->SetASCII("Sizes",v);
     auto inst = instance();
@@ -4974,12 +4974,12 @@ void MiscParams::setOverlayBottomSizes(const std::string &v) {
     inst->OverlayBottomSizes = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomSizes() {
     instance()->subHandles[29]->RemoveASCII("Sizes");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomAutoHide() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the bottom side hides while the mouse is away from\n"
@@ -4987,167 +4987,167 @@ const char *MiscParams::docOverlayBottomAutoHide() {
 "the first that is on counts.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayBottomAutoHide() {
     return instance()->OverlayBottomAutoHide.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayBottomAutoHide() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomAutoHide(const bool &v) {
     instance()->subHandles[29]->SetBool("AutoHide",v);
     instance()->OverlayBottomAutoHide = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomAutoHide() {
     instance()->subHandles[29]->RemoveBool("AutoHide");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomEditHide() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the bottom side hides while an object is edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayBottomEditHide() {
     return instance()->OverlayBottomEditHide.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayBottomEditHide() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomEditHide(const bool &v) {
     instance()->subHandles[29]->SetBool("EditHide",v);
     instance()->OverlayBottomEditHide = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomEditHide() {
     instance()->subHandles[29]->RemoveBool("EditHide");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomEditShow() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the bottom side shows only while an object is\n"
 "edited.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayBottomEditShow() {
     return instance()->OverlayBottomEditShow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayBottomEditShow() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomEditShow(const bool &v) {
     instance()->subHandles[29]->SetBool("EditShow",v);
     instance()->OverlayBottomEditShow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomEditShow() {
     instance()->subHandles[29]->RemoveBool("EditShow");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomTaskShow() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the bottom side shows only while a task dialog is\n"
 "open.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayBottomTaskShow() {
     return instance()->OverlayBottomTaskShow.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayBottomTaskShow() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomTaskShow(const bool &v) {
     instance()->subHandles[29]->SetBool("TaskShow",v);
     instance()->OverlayBottomTaskShow = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomTaskShow() {
     instance()->subHandles[29]->RemoveBool("TaskShow");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomClosed() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the bottom side was last hidden by the user. Counts\n"
 "only while none of its automatic modes is on.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayBottomClosed() {
     return instance()->OverlayBottomClosed.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayBottomClosed() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomClosed(const bool &v) {
     instance()->subHandles[29]->SetBool("Closed",v);
     instance()->OverlayBottomClosed = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomClosed() {
     instance()->subHandles[29]->RemoveBool("Closed");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docOverlayBottomTransparent() {
     return QT_TRANSLATE_NOOP("MiscParams",
 "The overlay panel of the bottom side lets the 3D view show through.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool MiscParams::getOverlayBottomTransparent() {
     return instance()->OverlayBottomTransparent.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & MiscParams::defaultOverlayBottomTransparent() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::setOverlayBottomTransparent(const bool &v) {
     instance()->subHandles[29]->SetBool("Transparent",v);
     instance()->OverlayBottomTransparent = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeOverlayBottomTransparent() {
     instance()->subHandles[29]->RemoveBool("Transparent");
 }

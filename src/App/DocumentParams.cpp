@@ -28,7 +28,7 @@ import DocumentParams
 DocumentParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -39,13 +39,13 @@ DocumentParams.define()
 #include "DocumentParams.h"
 using namespace App;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class DocumentParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(DocumentParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    // Auto generated code (Tools/params_utils.py:231)
+    // Auto generated code (Tools/params_utils.py:define)
     fastsignals::signal<void (const char*)> signalParamChanged;
     void signalAll()
     {
@@ -130,7 +130,7 @@ public:
         signalParamChanged("PreferCompactFormat");
         signalParamChanged("WarnCompactFormat");
 
-    // Auto generated code (Tools/params_utils.py:244)
+    // Auto generated code (Tools/params_utils.py:define)
     }
     std::string prefAuthor;
     std::atomic<bool> prefSetAuthorOnSave;
@@ -214,7 +214,7 @@ public:
     std::atomic<bool> WarnCompactFormat;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     DocumentParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Document");
         handle->Attach(this);
@@ -381,10 +381,10 @@ public:
         funcs["WarnCompactFormat"] = &DocumentParamsP::updateWarnCompactFormat;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~DocumentParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -396,337 +396,337 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateprefAuthor(DocumentParamsP *self) {
         auto v = self->handle->GetASCII("prefAuthor", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->prefAuthor = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateprefSetAuthorOnSave(DocumentParamsP *self) {
         self->prefSetAuthorOnSave = self->handle->GetBool("prefSetAuthorOnSave", false);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateprefCompany(DocumentParamsP *self) {
         auto v = self->handle->GetASCII("prefCompany", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->prefCompany = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateprefLicenseType(DocumentParamsP *self) {
         self->prefLicenseType = self->handle->GetInt("prefLicenseType", 0);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateprefLicenseUrl(DocumentParamsP *self) {
         auto v = self->handle->GetASCII("prefLicenseUrl", "");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->prefLicenseUrl = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCompressionLevel(DocumentParamsP *self) {
         self->CompressionLevel = self->handle->GetInt("CompressionLevel", 7);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckExtension(DocumentParamsP *self) {
         self->CheckExtension = self->handle->GetBool("CheckExtension", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateForceXML(DocumentParamsP *self) {
         self->ForceXML = self->handle->GetInt("ForceXML", 3);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBlobCompression(DocumentParamsP *self) {
         self->BlobCompression = self->handle->GetInt("BlobCompression", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFolderSaveSync(DocumentParamsP *self) {
         self->FolderSaveSync = self->handle->GetBool("FolderSaveSync", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSplitXML(DocumentParamsP *self) {
         self->SplitXML = self->handle->GetBool("SplitXML", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreferBinary(DocumentParamsP *self) {
         self->PreferBinary = self->handle->GetBool("PreferBinary", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateInlineListSize(DocumentParamsP *self) {
         self->InlineListSize = self->handle->GetInt("InlineListSize", 64);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateArchiveRandomAccess(DocumentParamsP *self) {
         self->ArchiveRandomAccess = self->handle->GetBool("ArchiveRandomAccess", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateArchiveBlobStore(DocumentParamsP *self) {
         self->ArchiveBlobStore = self->handle->GetBool("ArchiveBlobStore", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBlobSegmentSize(DocumentParamsP *self) {
         self->BlobSegmentSize = self->handle->GetInt("BlobSegmentSize", 65536);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBlobAppendSize(DocumentParamsP *self) {
         self->BlobAppendSize = self->handle->GetInt("BlobAppendSize", 1024);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDeferShapeLoad(DocumentParamsP *self) {
         self->DeferShapeLoad = self->handle->GetBool("DeferShapeLoad", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSaveMaterialCards(DocumentParamsP *self) {
         self->SaveMaterialCards = self->handle->GetBool("SaveMaterialCards", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDedupShapePCurves(DocumentParamsP *self) {
         self->DedupShapePCurves = self->handle->GetBool("DedupShapePCurves", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateStableShapeBytes(DocumentParamsP *self) {
         self->StableShapeBytes = self->handle->GetBool("StableShapeBytes", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDedupCongruentShapes(DocumentParamsP *self) {
         self->DedupCongruentShapes = self->handle->GetBool("DedupCongruentShapes", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDedupCrossFileGeometry(DocumentParamsP *self) {
         self->DedupCrossFileGeometry = self->handle->GetBool("DedupCrossFileGeometry", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoRemoveFile(DocumentParamsP *self) {
         self->AutoRemoveFile = self->handle->GetBool("AutoRemoveFile", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoNameDynamicProperty(DocumentParamsP *self) {
         self->AutoNameDynamicProperty = self->handle->GetBool("AutoNameDynamicProperty", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBackupPolicy(DocumentParamsP *self) {
         self->BackupPolicy = self->handle->GetBool("BackupPolicy", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCreateBackupFiles(DocumentParamsP *self) {
         self->CreateBackupFiles = self->handle->GetBool("CreateBackupFiles", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseFCBakExtension(DocumentParamsP *self) {
         self->UseFCBakExtension = self->handle->GetBool("UseFCBakExtension", true);
     }
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSaveBackupDateFormat(DocumentParamsP *self) {
         auto v = self->handle->GetASCII("SaveBackupDateFormat", "%Y%m%d-%H%M%S");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->SaveBackupDateFormat = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCountBackupFiles(DocumentParamsP *self) {
         self->CountBackupFiles = self->handle->GetInt("CountBackupFiles", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOptimizeRecompute(DocumentParamsP *self) {
         self->OptimizeRecompute = self->handle->GetBool("OptimizeRecompute", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCanAbortRecompute(DocumentParamsP *self) {
         self->CanAbortRecompute = self->handle->GetBool("CanAbortRecompute", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUseHasher(DocumentParamsP *self) {
         self->UseHasher = self->handle->GetBool("UseHasher", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateViewObjectTransaction(DocumentParamsP *self) {
         self->ViewObjectTransaction = self->handle->GetBool("ViewObjectTransaction", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateWarnRecomputeOnRestore(DocumentParamsP *self) {
         self->WarnRecomputeOnRestore = self->handle->GetBool("WarnRecomputeOnRestore", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNoPartialLoading(DocumentParamsP *self) {
         self->NoPartialLoading = self->handle->GetBool("NoPartialLoading", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSaveThumbnail(DocumentParamsP *self) {
         self->SaveThumbnail = self->handle->GetBool("SaveThumbnail", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateThumbnailNoBackground(DocumentParamsP *self) {
         self->ThumbnailNoBackground = self->handle->GetBool("ThumbnailNoBackground", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAddThumbnailLogo(DocumentParamsP *self) {
         self->AddThumbnailLogo = self->handle->GetBool("AddThumbnailLogo", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateThumbnailSampleSize(DocumentParamsP *self) {
         self->ThumbnailSampleSize = self->handle->GetInt("ThumbnailSampleSize", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateThumbnailSize(DocumentParamsP *self) {
         self->ThumbnailSize = self->handle->GetInt("ThumbnailSize", 256);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDuplicateLabels(DocumentParamsP *self) {
         self->DuplicateLabels = self->handle->GetBool("DuplicateLabels", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUndoGroupByInput(DocumentParamsP *self) {
         self->UndoGroupByInput = self->handle->GetBool("UndoGroupByInput", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionOnRecompute(DocumentParamsP *self) {
         self->TransactionOnRecompute = self->handle->GetBool("TransactionOnRecompute", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUndoImplicitLogOff(DocumentParamsP *self) {
         self->UndoImplicitLogOff = self->handle->GetBool("UndoImplicitLogOff", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRecomputeOnUndo(DocumentParamsP *self) {
         self->RecomputeOnUndo = self->handle->GetBool("RecomputeOnUndo", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLog(DocumentParamsP *self) {
         self->TransactionLog = self->handle->GetInt("TransactionLog", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogIdentity(DocumentParamsP *self) {
         self->TransactionLogIdentity = self->handle->GetBool("TransactionLogIdentity", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogDerived(DocumentParamsP *self) {
         self->TransactionLogDerived = self->handle->GetInt("TransactionLogDerived", 1);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogSnapshotTransactions(DocumentParamsP *self) {
         self->TransactionLogSnapshotTransactions = self->handle->GetInt("TransactionLogSnapshotTransactions", 200);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogKeepVersions(DocumentParamsP *self) {
         self->TransactionLogKeepVersions = self->handle->GetInt("TransactionLogKeepVersions", 5);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogCacheSize(DocumentParamsP *self) {
         self->TransactionLogCacheSize = self->handle->GetInt("TransactionLogCacheSize", 256);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogCacheValues(DocumentParamsP *self) {
         self->TransactionLogCacheValues = self->handle->GetInt("TransactionLogCacheValues", 10000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogPullOnSave(DocumentParamsP *self) {
         self->TransactionLogPullOnSave = self->handle->GetBool("TransactionLogPullOnSave", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFileOpenerExpiryDays(DocumentParamsP *self) {
         self->FileOpenerExpiryDays = self->handle->GetInt("FileOpenerExpiryDays", 30);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogCoalesceSeconds(DocumentParamsP *self) {
         self->TransactionLogCoalesceSeconds = self->handle->GetInt("TransactionLogCoalesceSeconds", 3);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogKeepNamed(DocumentParamsP *self) {
         self->TransactionLogKeepNamed = self->handle->GetInt("TransactionLogKeepNamed", 10);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogCompactSize(DocumentParamsP *self) {
         self->TransactionLogCompactSize = self->handle->GetInt("TransactionLogCompactSize", 256);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateClosePinnedVersion(DocumentParamsP *self) {
         self->ClosePinnedVersion = self->handle->GetInt("ClosePinnedVersion", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogDeltaHops(DocumentParamsP *self) {
         self->TransactionLogDeltaHops = self->handle->GetInt("TransactionLogDeltaHops", 8);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogDeltaRatio(DocumentParamsP *self) {
         self->TransactionLogDeltaRatio = self->handle->GetInt("TransactionLogDeltaRatio", 50);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTransactionLogVerify(DocumentParamsP *self) {
         self->TransactionLogVerify = self->handle->GetBool("TransactionLogVerify", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMergeConflictSide(DocumentParamsP *self) {
         self->MergeConflictSide = self->handle->GetInt("MergeConflictSide", 0);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRelativeStringID(DocumentParamsP *self) {
         self->RelativeStringID = self->handle->GetBool("RelativeStringID", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateHashIndexedName(DocumentParamsP *self) {
         self->HashIndexedName = self->handle->GetBool("HashIndexedName", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableMaterialEdit(DocumentParamsP *self) {
         self->EnableMaterialEdit = self->handle->GetBool("EnableMaterialEdit", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMCPServerAutoStart(DocumentParamsP *self) {
         self->MCPServerAutoStart = self->handle->GetBool("MCPServerAutoStart", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMCPServerPort(DocumentParamsP *self) {
         self->MCPServerPort = self->handle->GetInt("MCPServerPort", 8765);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoSaveEnabled(DocumentParamsP *self) {
         self->AutoSaveEnabled = self->handle->GetBool("AutoSaveEnabled", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoSaveTimeout(DocumentParamsP *self) {
         self->AutoSaveTimeout = self->handle->GetInt("AutoSaveTimeout", 15);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateAutoSaveCompressed(DocumentParamsP *self) {
         self->AutoSaveCompressed = self->handle->GetBool("AutoSaveCompressed", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSaveBinaryBrep(DocumentParamsP *self) {
         self->SaveBinaryBrep = self->handle->GetBool("SaveBinaryBrep", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateRecoveryEnabled(DocumentParamsP *self) {
         self->RecoveryEnabled = self->handle->GetBool("RecoveryEnabled", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCreateNewDoc(DocumentParamsP *self) {
         self->CreateNewDoc = self->handle->GetBool("CreateNewDoc", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateUsingUndo(DocumentParamsP *self) {
         self->UsingUndo = self->handle->GetBool("UsingUndo", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateMaxUndoSize(DocumentParamsP *self) {
         self->MaxUndoSize = self->handle->GetInt("MaxUndoSize", 20);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateChangeViewProviderTouchDocument(DocumentParamsP *self) {
         self->ChangeViewProviderTouchDocument = self->handle->GetBool("ChangeViewProviderTouchDocument", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateJsonIndent(DocumentParamsP *self) {
         self->JsonIndent = self->handle->GetInt("JsonIndent", 2);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePreferCompactFormat(DocumentParamsP *self) {
         self->PreferCompactFormat = self->handle->GetBool("PreferCompactFormat", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateWarnCompactFormat(DocumentParamsP *self) {
         self->WarnCompactFormat = self->handle->GetBool("WarnCompactFormat", true);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 DocumentParamsP *instance() {
     static DocumentParamsP *inst = new DocumentParamsP;
     return inst;
@@ -734,7 +734,7 @@ DocumentParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "prefAuthor", "prefAuthor", App::ParamInfo::String, "")
         .setTitle("Author name")
@@ -1159,23 +1159,23 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
 "is dismissed for good."),
 }, [] { (void)instance(); }, false);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle DocumentParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:419)
+// Auto generated code (Tools/params_utils.py:define)
 fastsignals::signal<void (const char*)> &
 DocumentParams::signalParamChanged() {
     return instance()->signalParamChanged;
 }
 
-// Auto generated code (Tools/params_utils.py:428)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::signalAll() {
     instance()->signalAll();
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docprefAuthor() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Author name given to new documents as their creator. Also written as\n"
@@ -1183,20 +1183,20 @@ const char *DocumentParams::docprefAuthor() {
 "anonymous.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string DocumentParams::getprefAuthor() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->prefAuthor;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & DocumentParams::defaultprefAuthor() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setprefAuthor(const std::string &v) {
     instance()->handle->SetASCII("prefAuthor",v);
     auto inst = instance();
@@ -1204,60 +1204,60 @@ void DocumentParams::setprefAuthor(const std::string &v) {
     inst->prefAuthor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeprefAuthor() {
     instance()->handle->RemoveASCII("prefAuthor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docprefSetAuthorOnSave() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Write the author name from the preferences into a document's 'Last\n"
 "modified by' field each time it is saved.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getprefSetAuthorOnSave() {
     return instance()->prefSetAuthorOnSave.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultprefSetAuthorOnSave() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setprefSetAuthorOnSave(const bool &v) {
     instance()->handle->SetBool("prefSetAuthorOnSave",v);
     instance()->prefSetAuthorOnSave = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeprefSetAuthorOnSave() {
     instance()->handle->RemoveBool("prefSetAuthorOnSave");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docprefCompany() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Company name given to new documents.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string DocumentParams::getprefCompany() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->prefCompany;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & DocumentParams::defaultprefCompany() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setprefCompany(const std::string &v) {
     instance()->handle->SetASCII("prefCompany",v);
     auto inst = instance();
@@ -1265,12 +1265,12 @@ void DocumentParams::setprefCompany(const std::string &v) {
     inst->prefCompany = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeprefCompany() {
     instance()->handle->RemoveASCII("prefCompany");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docprefLicenseType() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "License given to new documents, as a position in the license list.\n"
@@ -1279,49 +1279,49 @@ const char *DocumentParams::docprefLicenseType() {
 "18 (Other) leaves the license empty.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getprefLicenseType() {
     return instance()->prefLicenseType.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultprefLicenseType() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setprefLicenseType(const long &v) {
     instance()->handle->SetInt("prefLicenseType",v);
     instance()->prefLicenseType = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeprefLicenseType() {
     instance()->handle->RemoveInt("prefLicenseType");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docprefLicenseUrl() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Address of the license text given to new documents. Empty uses the\n"
 "address that belongs to the license chosen from the list.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string DocumentParams::getprefLicenseUrl() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->prefLicenseUrl;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & DocumentParams::defaultprefLicenseUrl() {
     const static std::string def = "";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setprefLicenseUrl(const std::string &v) {
     instance()->handle->SetASCII("prefLicenseUrl",v);
     auto inst = instance();
@@ -1329,12 +1329,12 @@ void DocumentParams::setprefLicenseUrl(const std::string &v) {
     inst->prefLicenseUrl = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeprefLicenseUrl() {
     instance()->handle->RemoveASCII("prefLicenseUrl");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docCompressionLevel() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "How hard a document file is compressed when saved, from 0 (none,\n"
@@ -1342,29 +1342,29 @@ const char *DocumentParams::docCompressionLevel() {
 "as a directory.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getCompressionLevel() {
     return instance()->CompressionLevel.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultCompressionLevel() {
     const static long def = 7;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setCompressionLevel(const long &v) {
     instance()->handle->SetInt("CompressionLevel",v);
     instance()->CompressionLevel = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeCompressionLevel() {
     instance()->handle->RemoveInt("CompressionLevel");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docCheckExtension() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Add .TStd (.FCStd for the standard format) to the file name when a\n"
@@ -1372,29 +1372,29 @@ const char *DocumentParams::docCheckExtension() {
 "save cannot overwrite an unrelated file by accident.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getCheckExtension() {
     return instance()->CheckExtension.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultCheckExtension() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setCheckExtension(const bool &v) {
     instance()->handle->SetBool("CheckExtension",v);
     instance()->CheckExtension = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeCheckExtension() {
     instance()->handle->RemoveBool("CheckExtension");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docForceXML() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "How much object data new documents keep inside the XML when saved\n"
@@ -1402,29 +1402,29 @@ const char *DocumentParams::docForceXML() {
 "shapes, 3 also binary shapes, 4 and up also included files.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getForceXML() {
     return instance()->ForceXML.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultForceXML() {
     const static long def = 3;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setForceXML(const long &v) {
     instance()->handle->SetInt("ForceXML",v);
     instance()->ForceXML = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeForceXML() {
     instance()->handle->RemoveInt("ForceXML");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docBlobCompression() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "How new documents compress the content their file carries --\n"
@@ -1434,29 +1434,29 @@ const char *DocumentParams::docBlobCompression() {
 "document saved as a directory.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getBlobCompression() {
     return instance()->BlobCompression.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultBlobCompression() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setBlobCompression(const long &v) {
     instance()->handle->SetInt("BlobCompression",v);
     instance()->BlobCompression = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeBlobCompression() {
     instance()->handle->RemoveInt("BlobCompression");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docFolderSaveSync() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Flush the files a save of a document kept as a directory changed to\n"
@@ -1465,29 +1465,29 @@ const char *DocumentParams::docFolderSaveSync() {
 "file; turn it off on a slow network drive.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getFolderSaveSync() {
     return instance()->FolderSaveSync.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultFolderSaveSync() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setFolderSaveSync(const bool &v) {
     instance()->handle->SetBool("FolderSaveSync",v);
     instance()->FolderSaveSync = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeFolderSaveSync() {
     instance()->handle->RemoveBool("FolderSaveSync");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docSplitXML() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Give each object an XML file of its own in new documents saved as a\n"
@@ -1495,29 +1495,29 @@ const char *DocumentParams::docSplitXML() {
 "on a document saved as a single file.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getSplitXML() {
     return instance()->SplitXML.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultSplitXML() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setSplitXML(const bool &v) {
     instance()->handle->SetBool("SplitXML",v);
     instance()->SplitXML = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeSplitXML() {
     instance()->handle->RemoveBool("SplitXML");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docPreferBinary() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Save the object data of new documents in binary instead of text\n"
@@ -1525,29 +1525,29 @@ const char *DocumentParams::docPreferBinary() {
 "Each document carries its own copy of this choice.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getPreferBinary() {
     return instance()->PreferBinary.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultPreferBinary() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setPreferBinary(const bool &v) {
     instance()->handle->SetBool("PreferBinary",v);
     instance()->PreferBinary = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removePreferBinary() {
     instance()->handle->RemoveBool("PreferBinary");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docInlineListSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Largest list property, in bytes, still written inside the document\n"
@@ -1555,29 +1555,29 @@ const char *DocumentParams::docInlineListSize() {
 "cheaper inline. 0 gives every list its own entry.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getInlineListSize() {
     return instance()->InlineListSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultInlineListSize() {
     const static long def = 64;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setInlineListSize(const long &v) {
     instance()->handle->SetInt("InlineListSize",v);
     instance()->InlineListSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeInlineListSize() {
     instance()->handle->RemoveInt("InlineListSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docArchiveRandomAccess() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Restore a document archive through its zip central directory\n"
@@ -1588,29 +1588,29 @@ const char *DocumentParams::docArchiveRandomAccess() {
 "fall back to the forward-only walk.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getArchiveRandomAccess() {
     return instance()->ArchiveRandomAccess.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultArchiveRandomAccess() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setArchiveRandomAccess(const bool &v) {
     instance()->handle->SetBool("ArchiveRandomAccess",v);
     instance()->ArchiveRandomAccess = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeArchiveRandomAccess() {
     instance()->handle->RemoveBool("ArchiveRandomAccess");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docArchiveBlobStore() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Keep a document's included files in a pack store: a few zip\n"
@@ -1619,29 +1619,29 @@ const char *DocumentParams::docArchiveBlobStore() {
 "a path. Turn off for a file per blob.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getArchiveBlobStore() {
     return instance()->ArchiveBlobStore.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultArchiveBlobStore() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setArchiveBlobStore(const bool &v) {
     instance()->handle->SetBool("ArchiveBlobStore",v);
     instance()->ArchiveBlobStore = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeArchiveBlobStore() {
     instance()->handle->RemoveBool("ArchiveBlobStore");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docBlobSegmentSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Cap of one pack store segment, in KB. A segment is rewritten\n"
@@ -1650,29 +1650,29 @@ const char *DocumentParams::docBlobSegmentSize() {
 "it is kept as a file of its own.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getBlobSegmentSize() {
     return instance()->BlobSegmentSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultBlobSegmentSize() {
     const static long def = 65536;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setBlobSegmentSize(const long &v) {
     instance()->handle->SetInt("BlobSegmentSize",v);
     instance()->BlobSegmentSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeBlobSegmentSize() {
     instance()->handle->RemoveInt("BlobSegmentSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docBlobAppendSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "How full, in KB, the pack store segment new content is added to\n"
@@ -1682,29 +1682,29 @@ const char *DocumentParams::docBlobAppendSize() {
 "left behind are merged in the background. At most BlobSegmentSize.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getBlobAppendSize() {
     return instance()->BlobAppendSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultBlobAppendSize() {
     const static long def = 1024;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setBlobAppendSize(const long &v) {
     instance()->handle->SetInt("BlobAppendSize",v);
     instance()->BlobAppendSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeBlobAppendSize() {
     instance()->handle->RemoveInt("BlobAppendSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docDeferShapeLoad() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "When opening a document, read each shape on first use instead of\n"
@@ -1713,29 +1713,29 @@ const char *DocumentParams::docDeferShapeLoad() {
 "read. Off by default.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getDeferShapeLoad() {
     return instance()->DeferShapeLoad.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultDeferShapeLoad() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setDeferShapeLoad(const bool &v) {
     instance()->handle->SetBool("DeferShapeLoad",v);
     instance()->DeferShapeLoad = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeDeferShapeLoad() {
     instance()->handle->RemoveBool("DeferShapeLoad");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docSaveMaterialCards() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Write every material card used into the document, including the\n"
@@ -1744,29 +1744,29 @@ const char *DocumentParams::docSaveMaterialCards() {
 "if the library changes.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getSaveMaterialCards() {
     return instance()->SaveMaterialCards.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultSaveMaterialCards() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setSaveMaterialCards(const bool &v) {
     instance()->handle->SetBool("SaveMaterialCards",v);
     instance()->SaveMaterialCards = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeSaveMaterialCards() {
     instance()->handle->RemoveBool("SaveMaterialCards");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docDedupShapePCurves() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Write each 2D curve of a shape once, and leave out those on planar\n"
@@ -1774,29 +1774,29 @@ const char *DocumentParams::docDedupShapePCurves() {
 "the same. Applies to shapes written as ASCII BRep.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getDedupShapePCurves() {
     return instance()->DedupShapePCurves.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultDedupShapePCurves() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setDedupShapePCurves(const bool &v) {
     instance()->handle->SetBool("DedupShapePCurves",v);
     instance()->DedupShapePCurves = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeDedupShapePCurves() {
     instance()->handle->RemoveBool("DedupShapePCurves");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docStableShapeBytes() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Write a shape's file from the shape alone, not from what was\n"
@@ -1806,29 +1806,29 @@ const char *DocumentParams::docStableShapeBytes() {
 "fork; ignored without it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getStableShapeBytes() {
     return instance()->StableShapeBytes.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultStableShapeBytes() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setStableShapeBytes(const bool &v) {
     instance()->handle->SetBool("StableShapeBytes",v);
     instance()->StableShapeBytes = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeStableShapeBytes() {
     instance()->handle->RemoveBool("StableShapeBytes");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docDedupCongruentShapes() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Store one shape file for parts that are the same shape in different\n"
@@ -1836,29 +1836,29 @@ const char *DocumentParams::docDedupCongruentShapes() {
 "after the motion has been checked sub-shape by sub-shape.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getDedupCongruentShapes() {
     return instance()->DedupCongruentShapes.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultDedupCongruentShapes() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setDedupCongruentShapes(const bool &v) {
     instance()->handle->SetBool("DedupCongruentShapes",v);
     instance()->DedupCongruentShapes = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeDedupCongruentShapes() {
     instance()->handle->RemoveBool("DedupCongruentShapes");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docDedupCrossFileGeometry() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Let a shape file refer to surfaces and curves another shape file of\n"
@@ -1867,29 +1867,29 @@ const char *DocumentParams::docDedupCrossFileGeometry() {
 "geometry. Off by default.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getDedupCrossFileGeometry() {
     return instance()->DedupCrossFileGeometry.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultDedupCrossFileGeometry() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setDedupCrossFileGeometry(const bool &v) {
     instance()->handle->SetBool("DedupCrossFileGeometry",v);
     instance()->DedupCrossFileGeometry = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeDedupCrossFileGeometry() {
     instance()->handle->RemoveBool("DedupCrossFileGeometry");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docAutoRemoveFile() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Delete the files a document no longer uses from its directory when\n"
@@ -1897,29 +1897,29 @@ const char *DocumentParams::docAutoRemoveFile() {
 "objects in place.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getAutoRemoveFile() {
     return instance()->AutoRemoveFile.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultAutoRemoveFile() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setAutoRemoveFile(const bool &v) {
     instance()->handle->SetBool("AutoRemoveFile",v);
     instance()->AutoRemoveFile = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeAutoRemoveFile() {
     instance()->handle->RemoveBool("AutoRemoveFile");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docAutoNameDynamicProperty() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Rename a property added to an object when its name is empty, not a\n"
@@ -1927,29 +1927,29 @@ const char *DocumentParams::docAutoNameDynamicProperty() {
 "warning reports the name chosen.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getAutoNameDynamicProperty() {
     return instance()->AutoNameDynamicProperty.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultAutoNameDynamicProperty() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setAutoNameDynamicProperty(const bool &v) {
     instance()->handle->SetBool("AutoNameDynamicProperty",v);
     instance()->AutoNameDynamicProperty = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeAutoNameDynamicProperty() {
     instance()->handle->RemoveBool("AutoNameDynamicProperty");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docBackupPolicy() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Save a document to a temporary file first and move it over the old\n"
@@ -1957,29 +1957,29 @@ const char *DocumentParams::docBackupPolicy() {
 "Turn off to write straight over the file, with no backup.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getBackupPolicy() {
     return instance()->BackupPolicy.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultBackupPolicy() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setBackupPolicy(const bool &v) {
     instance()->handle->SetBool("BackupPolicy",v);
     instance()->BackupPolicy = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeBackupPolicy() {
     instance()->handle->RemoveBool("BackupPolicy");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docCreateBackupFiles() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Keep the previous version of a document file as a backup each time\n"
@@ -1987,29 +1987,29 @@ const char *DocumentParams::docCreateBackupFiles() {
 "written.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getCreateBackupFiles() {
     return instance()->CreateBackupFiles.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultCreateBackupFiles() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setCreateBackupFiles(const bool &v) {
     instance()->handle->SetBool("CreateBackupFiles",v);
     instance()->CreateBackupFiles = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeCreateBackupFiles() {
     instance()->handle->RemoveBool("CreateBackupFiles");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docUseFCBakExtension() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Name a backup after the document, with the date of the replaced\n"
@@ -2018,49 +2018,49 @@ const char *DocumentParams::docUseFCBakExtension() {
 "Part.TStd1.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getUseFCBakExtension() {
     return instance()->UseFCBakExtension.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultUseFCBakExtension() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setUseFCBakExtension(const bool &v) {
     instance()->handle->SetBool("UseFCBakExtension",v);
     instance()->UseFCBakExtension = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeUseFCBakExtension() {
     instance()->handle->RemoveBool("UseFCBakExtension");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docSaveBackupDateFormat() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Date format used in the names of .TBak and .FCBak backup files, in strftime\n"
 "notation. A dot in the format is written as a dash.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string DocumentParams::getSaveBackupDateFormat() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->SaveBackupDateFormat;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & DocumentParams::defaultSaveBackupDateFormat() {
     const static std::string def = "%Y%m%d-%H%M%S";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setSaveBackupDateFormat(const std::string &v) {
     instance()->handle->SetASCII("SaveBackupDateFormat",v);
     auto inst = instance();
@@ -2068,41 +2068,41 @@ void DocumentParams::setSaveBackupDateFormat(const std::string &v) {
     inst->SaveBackupDateFormat = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeSaveBackupDateFormat() {
     instance()->handle->RemoveASCII("SaveBackupDateFormat");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docCountBackupFiles() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "How many backup files are kept for one document. The oldest are\n"
 "deleted when a save would exceed the number. 0 keeps none.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getCountBackupFiles() {
     return instance()->CountBackupFiles.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultCountBackupFiles() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setCountBackupFiles(const long &v) {
     instance()->handle->SetInt("CountBackupFiles",v);
     instance()->CountBackupFiles = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeCountBackupFiles() {
     instance()->handle->RemoveInt("CountBackupFiles");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docOptimizeRecompute() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Recompute an object only when one of its properties really changed.\n"
@@ -2110,58 +2110,58 @@ const char *DocumentParams::docOptimizeRecompute() {
 "untouched. Turn off to recompute on every write.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getOptimizeRecompute() {
     return instance()->OptimizeRecompute.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultOptimizeRecompute() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setOptimizeRecompute(const bool &v) {
     instance()->handle->SetBool("OptimizeRecompute",v);
     instance()->OptimizeRecompute = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeOptimizeRecompute() {
     instance()->handle->RemoveBool("OptimizeRecompute");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docCanAbortRecompute() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Show progress while a document recomputes and let Esc abort it.\n"
 "Costs a little recompute time.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getCanAbortRecompute() {
     return instance()->CanAbortRecompute.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultCanAbortRecompute() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setCanAbortRecompute(const bool &v) {
     instance()->handle->SetBool("CanAbortRecompute",v);
     instance()->CanAbortRecompute = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeCanAbortRecompute() {
     instance()->handle->RemoveBool("CanAbortRecompute");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docUseHasher() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Store the generated element names of new documents as short\n"
@@ -2169,29 +2169,29 @@ const char *DocumentParams::docUseHasher() {
 "Each document carries its own copy of this choice.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getUseHasher() {
     return instance()->UseHasher.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultUseHasher() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setUseHasher(const bool &v) {
     instance()->handle->SetBool("UseHasher",v);
     instance()->UseHasher = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeUseHasher() {
     instance()->handle->RemoveBool("UseHasher");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docViewObjectTransaction() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Let a change to a view property alone, such as colour or visibility,\n"
@@ -2199,29 +2199,29 @@ const char *DocumentParams::docViewObjectTransaction() {
 "commands that ask for it do.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getViewObjectTransaction() {
     return instance()->ViewObjectTransaction.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultViewObjectTransaction() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setViewObjectTransaction(const bool &v) {
     instance()->handle->SetBool("ViewObjectTransaction",v);
     instance()->ViewObjectTransaction = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeViewObjectTransaction() {
     instance()->handle->RemoveBool("ViewObjectTransaction");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docWarnRecomputeOnRestore() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Ask to recompute after opening a document that needs it to be\n"
@@ -2229,29 +2229,29 @@ const char *DocumentParams::docWarnRecomputeOnRestore() {
 "without the question and is left as it is.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getWarnRecomputeOnRestore() {
     return instance()->WarnRecomputeOnRestore.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultWarnRecomputeOnRestore() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setWarnRecomputeOnRestore(const bool &v) {
     instance()->handle->SetBool("WarnRecomputeOnRestore",v);
     instance()->WarnRecomputeOnRestore = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeWarnRecomputeOnRestore() {
     instance()->handle->RemoveBool("WarnRecomputeOnRestore");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docNoPartialLoading() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Load every externally linked document in full. When off a document\n"
@@ -2260,203 +2260,203 @@ const char *DocumentParams::docNoPartialLoading() {
 "reloaded.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getNoPartialLoading() {
     return instance()->NoPartialLoading.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultNoPartialLoading() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setNoPartialLoading(const bool &v) {
     instance()->handle->SetBool("NoPartialLoading",v);
     instance()->NoPartialLoading = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeNoPartialLoading() {
     instance()->handle->RemoveBool("NoPartialLoading");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docSaveThumbnail() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Save a preview picture of the 3D view into new documents each time\n"
 "they are saved. Each document carries its own copy of this choice.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getSaveThumbnail() {
     return instance()->SaveThumbnail.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultSaveThumbnail() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setSaveThumbnail(const bool &v) {
     instance()->handle->SetBool("SaveThumbnail",v);
     instance()->SaveThumbnail = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeSaveThumbnail() {
     instance()->handle->RemoveBool("SaveThumbnail");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docThumbnailNoBackground() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Leave the view background out of the thumbnail saved with a\n"
 "document, so the picture has a transparent background.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getThumbnailNoBackground() {
     return instance()->ThumbnailNoBackground.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultThumbnailNoBackground() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setThumbnailNoBackground(const bool &v) {
     instance()->handle->SetBool("ThumbnailNoBackground",v);
     instance()->ThumbnailNoBackground = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeThumbnailNoBackground() {
     instance()->handle->RemoveBool("ThumbnailNoBackground");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docAddThumbnailLogo() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Put the application icon in the bottom right corner of the thumbnail\n"
 "saved with a document.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getAddThumbnailLogo() {
     return instance()->AddThumbnailLogo.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultAddThumbnailLogo() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setAddThumbnailLogo(const bool &v) {
     instance()->handle->SetBool("AddThumbnailLogo",v);
     instance()->AddThumbnailLogo = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeAddThumbnailLogo() {
     instance()->handle->RemoveBool("AddThumbnailLogo");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docThumbnailSampleSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Number of antialiasing samples used to render the thumbnail saved\n"
 "with a document. 0 renders without antialiasing.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getThumbnailSampleSize() {
     return instance()->ThumbnailSampleSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultThumbnailSampleSize() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setThumbnailSampleSize(const long &v) {
     instance()->handle->SetInt("ThumbnailSampleSize",v);
     instance()->ThumbnailSampleSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeThumbnailSampleSize() {
     instance()->handle->RemoveInt("ThumbnailSampleSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docThumbnailSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Width and height, in pixels, of the thumbnail saved with a document.\n"
 "Values outside 64 to 1024 are brought into that range.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getThumbnailSize() {
     return instance()->ThumbnailSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultThumbnailSize() {
     const static long def = 256;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setThumbnailSize(const long &v) {
     instance()->handle->SetInt("ThumbnailSize",v);
     instance()->ThumbnailSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeThumbnailSize() {
     instance()->handle->RemoveInt("ThumbnailSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docDuplicateLabels() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Allow several objects of one document to carry the same label. When\n"
 "off a label already in use gets a number added to make it unique.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getDuplicateLabels() {
     return instance()->DuplicateLabels.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultDuplicateLabels() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setDuplicateLabels(const bool &v) {
     instance()->handle->SetBool("DuplicateLabels",v);
     instance()->DuplicateLabels = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeDuplicateLabels() {
     instance()->handle->RemoveBool("DuplicateLabels");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docUndoGroupByInput() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Close the undo step an input's handling opened and left open once the\n"
@@ -2466,58 +2466,58 @@ const char *DocumentParams::docUndoGroupByInput() {
 "until the next step is set, as before; for A/B checks.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getUndoGroupByInput() {
     return instance()->UndoGroupByInput.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultUndoGroupByInput() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setUndoGroupByInput(const bool &v) {
     instance()->handle->SetBool("UndoGroupByInput",v);
     instance()->UndoGroupByInput = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeUndoGroupByInput() {
     instance()->handle->RemoveBool("UndoGroupByInput");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionOnRecompute() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Record a recompute started with the Refresh command as an undo step.\n"
 "When off, refreshing leaves the undo and redo history alone.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getTransactionOnRecompute() {
     return instance()->TransactionOnRecompute.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultTransactionOnRecompute() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionOnRecompute(const bool &v) {
     instance()->handle->SetBool("TransactionOnRecompute",v);
     instance()->TransactionOnRecompute = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionOnRecompute() {
     instance()->handle->RemoveBool("TransactionOnRecompute");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docUndoImplicitLogOff() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "With the transaction log off (TransactionLog 0), a write with no undo\n"
@@ -2526,29 +2526,29 @@ const char *DocumentParams::docUndoImplicitLogOff() {
 "rule 7). Off, such a write is not recorded, as before; for A/B checks.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getUndoImplicitLogOff() {
     return instance()->UndoImplicitLogOff.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultUndoImplicitLogOff() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setUndoImplicitLogOff(const bool &v) {
     instance()->handle->SetBool("UndoImplicitLogOff",v);
     instance()->UndoImplicitLogOff = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeUndoImplicitLogOff() {
     instance()->handle->RemoveBool("UndoImplicitLogOff");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docRecomputeOnUndo() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Recompute after an undo or redo that leaves objects to recompute: ones\n"
@@ -2557,29 +2557,29 @@ const char *DocumentParams::docRecomputeOnUndo() {
 "sec 12.10). Off, they are left marked for the next recompute.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getRecomputeOnUndo() {
     return instance()->RecomputeOnUndo.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultRecomputeOnUndo() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setRecomputeOnUndo(const bool &v) {
     instance()->handle->SetBool("RecomputeOnUndo",v);
     instance()->RecomputeOnUndo = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeRecomputeOnUndo() {
     instance()->handle->RemoveBool("RecomputeOnUndo");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLog() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Transaction log mode (docs/TransactionLogJournal.md sec 13.3, 27.5). The\n"
@@ -2589,58 +2589,58 @@ const char *DocumentParams::docTransactionLog() {
 "session. 0 switches the log off, for A/B checks.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLog() {
     return instance()->TransactionLog.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLog() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLog(const long &v) {
     instance()->handle->SetInt("TransactionLog",v);
     instance()->TransactionLog = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLog() {
     instance()->handle->RemoveInt("TransactionLog");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogIdentity() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Record the user and host name in the transaction log session\n"
 "row (sec 13.3, privacy). Off by default.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getTransactionLogIdentity() {
     return instance()->TransactionLogIdentity.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultTransactionLogIdentity() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogIdentity(const bool &v) {
     instance()->handle->SetBool("TransactionLogIdentity",v);
     instance()->TransactionLogIdentity = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogIdentity() {
     instance()->handle->RemoveBool("TransactionLogIdentity");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogDerived() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "What the transaction log does with derived values, i.e. values\n"
@@ -2648,29 +2648,29 @@ const char *DocumentParams::docTransactionLogDerived() {
 "notes the change, no value), 1 cache (evictable tier), 2 full.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLogDerived() {
     return instance()->TransactionLogDerived.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLogDerived() {
     const static long def = 1;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogDerived(const long &v) {
     instance()->handle->SetInt("TransactionLogDerived",v);
     instance()->TransactionLogDerived = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogDerived() {
     instance()->handle->RemoveInt("TransactionLogDerived");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogSnapshotTransactions() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "The transaction log takes an unnamed version (sec 16.3) every\n"
@@ -2680,29 +2680,29 @@ const char *DocumentParams::docTransactionLogSnapshotTransactions() {
 "bounds how much a crash recovery replays (sec 25.3).");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLogSnapshotTransactions() {
     return instance()->TransactionLogSnapshotTransactions.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLogSnapshotTransactions() {
     const static long def = 200;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogSnapshotTransactions(const long &v) {
     instance()->handle->SetInt("TransactionLogSnapshotTransactions",v);
     instance()->TransactionLogSnapshotTransactions = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogSnapshotTransactions() {
     instance()->handle->RemoveInt("TransactionLogSnapshotTransactions");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogKeepVersions() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "How many unnamed versions the transaction log keeps (sec 16.3,\n"
@@ -2711,29 +2711,29 @@ const char *DocumentParams::docTransactionLogKeepVersions() {
 "a branch. 0 keeps all.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLogKeepVersions() {
     return instance()->TransactionLogKeepVersions.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLogKeepVersions() {
     const static long def = 5;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogKeepVersions(const long &v) {
     instance()->handle->SetInt("TransactionLogKeepVersions",v);
     instance()->TransactionLogKeepVersions = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogKeepVersions() {
     instance()->handle->RemoveInt("TransactionLogKeepVersions");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogCacheSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "The budget of the transaction log cache tier, in MB (docs/\n"
@@ -2743,57 +2743,57 @@ const char *DocumentParams::docTransactionLogCacheSize() {
 "newest of each property and what a version lists stay. 0 for none.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLogCacheSize() {
     return instance()->TransactionLogCacheSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLogCacheSize() {
     const static long def = 256;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogCacheSize(const long &v) {
     instance()->handle->SetInt("TransactionLogCacheSize",v);
     instance()->TransactionLogCacheSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogCacheSize() {
     instance()->handle->RemoveInt("TransactionLogCacheSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogCacheValues() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "The same budget as TransactionLogCacheSize, in values. 0 sets none.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLogCacheValues() {
     return instance()->TransactionLogCacheValues.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLogCacheValues() {
     const static long def = 10000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogCacheValues(const long &v) {
     instance()->handle->SetInt("TransactionLogCacheValues",v);
     instance()->TransactionLogCacheValues = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogCacheValues() {
     instance()->handle->RemoveInt("TransactionLogCacheValues");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogPullOnSave() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "A save first brings in what another process saved into the file\n"
@@ -2802,29 +2802,29 @@ const char *DocumentParams::docTransactionLogPullOnSave() {
 "writes over the file as before. The save lock is taken either way.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getTransactionLogPullOnSave() {
     return instance()->TransactionLogPullOnSave.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultTransactionLogPullOnSave() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogPullOnSave(const bool &v) {
     instance()->handle->SetBool("TransactionLogPullOnSave",v);
     instance()->TransactionLogPullOnSave = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogPullOnSave() {
     instance()->handle->RemoveBool("TransactionLogPullOnSave");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docFileOpenerExpiryDays() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "A line of the open marker beside a file (.~<name>.open) that names\n"
@@ -2834,29 +2834,29 @@ const char *DocumentParams::docFileOpenerExpiryDays() {
 "alone again. 0 keeps every line.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getFileOpenerExpiryDays() {
     return instance()->FileOpenerExpiryDays.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultFileOpenerExpiryDays() {
     const static long def = 30;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setFileOpenerExpiryDays(const long &v) {
     instance()->handle->SetInt("FileOpenerExpiryDays",v);
     instance()->FileOpenerExpiryDays = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeFileOpenerExpiryDays() {
     instance()->handle->RemoveInt("FileOpenerExpiryDays");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogCoalesceSeconds() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "A commit that writes by hand the one property the commit before\n"
@@ -2866,29 +2866,29 @@ const char *DocumentParams::docTransactionLogCoalesceSeconds() {
 "makes it (docs/TransactionLogJournal.md sec 37.4 P4). 0 never folds.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLogCoalesceSeconds() {
     return instance()->TransactionLogCoalesceSeconds.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLogCoalesceSeconds() {
     const static long def = 3;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogCoalesceSeconds(const long &v) {
     instance()->handle->SetInt("TransactionLogCoalesceSeconds",v);
     instance()->TransactionLogCoalesceSeconds = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogCoalesceSeconds() {
     instance()->handle->RemoveInt("TransactionLogCoalesceSeconds");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogKeepNamed() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "How many named versions a saved file carries in its history\n"
@@ -2899,29 +2899,29 @@ const char *DocumentParams::docTransactionLogKeepNamed() {
 "every named version; below 0 carries the whole history.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLogKeepNamed() {
     return instance()->TransactionLogKeepNamed.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLogKeepNamed() {
     const static long def = 10;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogKeepNamed(const long &v) {
     instance()->handle->SetInt("TransactionLogKeepNamed",v);
     instance()->TransactionLogKeepNamed = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogKeepNamed() {
     instance()->handle->RemoveInt("TransactionLogKeepNamed");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogCompactSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "When the file-scope state of the transaction log is compacted on\n"
@@ -2931,29 +2931,29 @@ const char *DocumentParams::docTransactionLogCompactSize() {
 "holds come to this many bytes together. 0 never.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLogCompactSize() {
     return instance()->TransactionLogCompactSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLogCompactSize() {
     const static long def = 256;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogCompactSize(const long &v) {
     instance()->handle->SetInt("TransactionLogCompactSize",v);
     instance()->TransactionLogCompactSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogCompactSize() {
     instance()->handle->RemoveInt("TransactionLogCompactSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docClosePinnedVersion() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "When the last link pinned to a version of a file goes, what\n"
@@ -2962,29 +2962,29 @@ const char *DocumentParams::docClosePinnedVersion() {
 "ask, 0 keeps it open.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getClosePinnedVersion() {
     return instance()->ClosePinnedVersion.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultClosePinnedVersion() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setClosePinnedVersion(const long &v) {
     instance()->handle->SetInt("ClosePinnedVersion",v);
     instance()->ClosePinnedVersion = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeClosePinnedVersion() {
     instance()->handle->RemoveInt("ClosePinnedVersion");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogDeltaHops() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "How long a reverse-delta chain the transaction log allows (sec\n"
@@ -2993,29 +2993,29 @@ const char *DocumentParams::docTransactionLogDeltaHops() {
 "many hops from a full entity. 0 stores everything full.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLogDeltaHops() {
     return instance()->TransactionLogDeltaHops.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLogDeltaHops() {
     const static long def = 8;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogDeltaHops(const long &v) {
     instance()->handle->SetInt("TransactionLogDeltaHops",v);
     instance()->TransactionLogDeltaHops = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogDeltaHops() {
     instance()->handle->RemoveInt("TransactionLogDeltaHops");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogDeltaRatio() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "The largest patch the transaction log keeps, as a percent of the\n"
@@ -3023,29 +3023,29 @@ const char *DocumentParams::docTransactionLogDeltaRatio() {
 "found nothing to share and the entity stays full.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getTransactionLogDeltaRatio() {
     return instance()->TransactionLogDeltaRatio.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultTransactionLogDeltaRatio() {
     const static long def = 50;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogDeltaRatio(const long &v) {
     instance()->handle->SetInt("TransactionLogDeltaRatio",v);
     instance()->TransactionLogDeltaRatio = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogDeltaRatio() {
     instance()->handle->RemoveInt("TransactionLogDeltaRatio");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogVerify() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "A composed snapshot (sec 23.3) serialises the properties it\n"
@@ -3054,29 +3054,29 @@ const char *DocumentParams::docTransactionLogVerify() {
 "on in a debug build.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getTransactionLogVerify() {
     return instance()->TransactionLogVerify.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultTransactionLogVerify() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setTransactionLogVerify(const bool &v) {
     instance()->handle->SetBool("TransactionLogVerify",v);
     instance()->TransactionLogVerify = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeTransactionLogVerify() {
     instance()->handle->RemoveBool("TransactionLogVerify");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docMergeConflictSide() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "The side a conflict starts on when a merge, or rows applied, are\n"
@@ -3087,29 +3087,29 @@ const char *DocumentParams::docMergeConflictSide() {
 "A script merging with no side for a conflict is refused anyway.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getMergeConflictSide() {
     return instance()->MergeConflictSide.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultMergeConflictSide() {
     const static long def = 0;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setMergeConflictSide(const long &v) {
     instance()->handle->SetInt("MergeConflictSide",v);
     instance()->MergeConflictSide = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeMergeConflictSide() {
     instance()->handle->RemoveInt("MergeConflictSide");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docRelativeStringID() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Write the ids in a document's string table as differences from the\n"
@@ -3117,29 +3117,29 @@ const char *DocumentParams::docRelativeStringID() {
 "every id in full.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getRelativeStringID() {
     return instance()->RelativeStringID.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultRelativeStringID() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setRelativeStringID(const bool &v) {
     instance()->handle->SetBool("RelativeStringID",v);
     instance()->RelativeStringID = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeRelativeStringID() {
     instance()->handle->RemoveBool("RelativeStringID");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docHashIndexedName() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Encode a mapped name's trailing index apart from its text, as upstream\n"
@@ -3148,29 +3148,29 @@ const char *DocumentParams::docHashIndexedName() {
 "one its string table was written in.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getHashIndexedName() {
     return instance()->HashIndexedName.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultHashIndexedName() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setHashIndexedName(const bool &v) {
     instance()->handle->SetBool("HashIndexedName",v);
     instance()->HashIndexedName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeHashIndexedName() {
     instance()->handle->RemoveBool("HashIndexedName");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docEnableMaterialEdit() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Show appearance properties in the property view with an editor for\n"
@@ -3178,58 +3178,58 @@ const char *DocumentParams::docEnableMaterialEdit() {
 "listed. Applies to objects created or loaded afterwards.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getEnableMaterialEdit() {
     return instance()->EnableMaterialEdit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultEnableMaterialEdit() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setEnableMaterialEdit(const bool &v) {
     instance()->handle->SetBool("EnableMaterialEdit",v);
     instance()->EnableMaterialEdit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeEnableMaterialEdit() {
     instance()->handle->RemoveBool("EnableMaterialEdit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docMCPServerAutoStart() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Start the MCP debug console server (freecad.mcp_console) when the\n"
 "application starts. Toggled by the Tools -> MCP Server menu action.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getMCPServerAutoStart() {
     return instance()->MCPServerAutoStart.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultMCPServerAutoStart() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setMCPServerAutoStart(const bool &v) {
     instance()->handle->SetBool("MCPServerAutoStart",v);
     instance()->MCPServerAutoStart = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeMCPServerAutoStart() {
     instance()->handle->RemoveBool("MCPServerAutoStart");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docMCPServerPort() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Port the MCP debug console server listens on. If it is already in\n"
@@ -3238,87 +3238,87 @@ const char *DocumentParams::docMCPServerPort() {
 "Server tooltip.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getMCPServerPort() {
     return instance()->MCPServerPort.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultMCPServerPort() {
     const static long def = 8765;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setMCPServerPort(const long &v) {
     instance()->handle->SetInt("MCPServerPort",v);
     instance()->MCPServerPort = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeMCPServerPort() {
     instance()->handle->RemoveInt("MCPServerPort");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docAutoSaveEnabled() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Save auto-recovery information of the open documents at regular\n"
 "intervals. Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getAutoSaveEnabled() {
     return instance()->AutoSaveEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultAutoSaveEnabled() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setAutoSaveEnabled(const bool &v) {
     instance()->handle->SetBool("AutoSaveEnabled",v);
     instance()->AutoSaveEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeAutoSaveEnabled() {
     instance()->handle->RemoveBool("AutoSaveEnabled");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docAutoSaveTimeout() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Minutes between two saves of auto-recovery information. 1 to 60.\n"
 "Takes effect at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getAutoSaveTimeout() {
     return instance()->AutoSaveTimeout.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultAutoSaveTimeout() {
     const static long def = 15;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setAutoSaveTimeout(const long &v) {
     instance()->handle->SetInt("AutoSaveTimeout",v);
     instance()->AutoSaveTimeout = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeAutoSaveTimeout() {
     instance()->handle->RemoveInt("AutoSaveTimeout");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docAutoSaveCompressed() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Write auto-recovery information as one compressed file per\n"
@@ -3326,174 +3326,174 @@ const char *DocumentParams::docAutoSaveCompressed() {
 "the next save of it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getAutoSaveCompressed() {
     return instance()->AutoSaveCompressed.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultAutoSaveCompressed() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setAutoSaveCompressed(const bool &v) {
     instance()->handle->SetBool("AutoSaveCompressed",v);
     instance()->AutoSaveCompressed = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeAutoSaveCompressed() {
     instance()->handle->RemoveBool("AutoSaveCompressed");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docSaveBinaryBrep() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Write shapes in binary BREP format into a compressed\n"
 "auto-recovery file. Read at each save of it.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getSaveBinaryBrep() {
     return instance()->SaveBinaryBrep.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultSaveBinaryBrep() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setSaveBinaryBrep(const bool &v) {
     instance()->handle->SetBool("SaveBinaryBrep",v);
     instance()->SaveBinaryBrep = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeSaveBinaryBrep() {
     instance()->handle->RemoveBool("SaveBinaryBrep");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docRecoveryEnabled() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Look at startup for documents a crashed session left behind and\n"
 "offer to recover them.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getRecoveryEnabled() {
     return instance()->RecoveryEnabled.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultRecoveryEnabled() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setRecoveryEnabled(const bool &v) {
     instance()->handle->SetBool("RecoveryEnabled",v);
     instance()->RecoveryEnabled = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeRecoveryEnabled() {
     instance()->handle->RemoveBool("RecoveryEnabled");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docCreateNewDoc() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Create an empty document when the program starts with none\n"
 "open.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getCreateNewDoc() {
     return instance()->CreateNewDoc.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultCreateNewDoc() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setCreateNewDoc(const bool &v) {
     instance()->handle->SetBool("CreateNewDoc",v);
     instance()->CreateNewDoc = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeCreateNewDoc() {
     instance()->handle->RemoveBool("CreateNewDoc");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docUsingUndo() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Record undo and redo steps for documents. Applies to documents\n"
 "created or opened afterwards.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getUsingUndo() {
     return instance()->UsingUndo.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultUsingUndo() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setUsingUndo(const bool &v) {
     instance()->handle->SetBool("UsingUndo",v);
     instance()->UsingUndo = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeUsingUndo() {
     instance()->handle->RemoveBool("UsingUndo");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docMaxUndoSize() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Largest number of undo steps kept for a document. Applies to\n"
 "documents created or opened afterwards.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getMaxUndoSize() {
     return instance()->MaxUndoSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultMaxUndoSize() {
     const static long def = 20;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setMaxUndoSize(const long &v) {
     instance()->handle->SetInt("MaxUndoSize",v);
     instance()->MaxUndoSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeMaxUndoSize() {
     instance()->handle->RemoveInt("MaxUndoSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docChangeViewProviderTouchDocument() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Mark a document as modified when a view property of one of its\n"
@@ -3501,58 +3501,58 @@ const char *DocumentParams::docChangeViewProviderTouchDocument() {
 "afterwards.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getChangeViewProviderTouchDocument() {
     return instance()->ChangeViewProviderTouchDocument.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultChangeViewProviderTouchDocument() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setChangeViewProviderTouchDocument(const bool &v) {
     instance()->handle->SetBool("ChangeViewProviderTouchDocument",v);
     instance()->ChangeViewProviderTouchDocument = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeChangeViewProviderTouchDocument() {
     instance()->handle->RemoveBool("ChangeViewProviderTouchDocument");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docJsonIndent() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "Indentation of the JSON text the properties of Python objects are\n"
 "saved as.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long DocumentParams::getJsonIndent() {
     return instance()->JsonIndent.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & DocumentParams::defaultJsonIndent() {
     const static long def = 2;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setJsonIndent(const long &v) {
     instance()->handle->SetInt("JsonIndent",v);
     instance()->JsonIndent = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeJsonIndent() {
     instance()->handle->RemoveInt("JsonIndent");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docPreferCompactFormat() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "The compact format was chosen the last time a file was saved under\n"
@@ -3560,29 +3560,29 @@ const char *DocumentParams::docPreferCompactFormat() {
 "the Save As dialog.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getPreferCompactFormat() {
     return instance()->PreferCompactFormat.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultPreferCompactFormat() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setPreferCompactFormat(const bool &v) {
     instance()->handle->SetBool("PreferCompactFormat",v);
     instance()->PreferCompactFormat = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removePreferCompactFormat() {
     instance()->handle->RemoveBool("PreferCompactFormat");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docWarnCompactFormat() {
     return QT_TRANSLATE_NOOP("DocumentParams",
 "The warning shown when a save comes out in the compact format is\n"
@@ -3590,24 +3590,24 @@ const char *DocumentParams::docWarnCompactFormat() {
 "is dismissed for good.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool DocumentParams::getWarnCompactFormat() {
     return instance()->WarnCompactFormat.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & DocumentParams::defaultWarnCompactFormat() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::setWarnCompactFormat(const bool &v) {
     instance()->handle->SetBool("WarnCompactFormat",v);
     instance()->WarnCompactFormat = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void DocumentParams::removeWarnCompactFormat() {
     instance()->handle->RemoveBool("WarnCompactFormat");
 }

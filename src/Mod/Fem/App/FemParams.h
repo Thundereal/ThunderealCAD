@@ -30,11 +30,11 @@ import FemParams
 FemParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Fem {
 /** Convenient class to obtain the settings of the Fem workbench that C++ reads
 
@@ -70,7 +70,7 @@ class FemExport FemParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter PostAutoRecompute
     ///
@@ -83,7 +83,7 @@ public:
     static const char *docPostAutoRecompute();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DefaultSolver
     ///
@@ -97,7 +97,7 @@ public:
     static const char *docDefaultSolver();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MeshExportLevel
     ///
@@ -111,7 +111,7 @@ public:
     static const char *docMeshExportLevel();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AbaqusElementChoice
     ///
@@ -125,7 +125,7 @@ public:
     static const char *docAbaqusElementChoice();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AbaqusWriteGroups
     ///
@@ -138,7 +138,7 @@ public:
     static const char *docAbaqusWriteGroups();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GmshNumOfThreads
     ///
@@ -152,7 +152,7 @@ public:
     static const char *docGmshNumOfThreads();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GmshLogVerbosity
     ///
@@ -166,7 +166,7 @@ public:
     static const char *docGmshLogVerbosity();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Z88Solver
     ///
@@ -179,7 +179,7 @@ public:
     static const char *docZ88Solver();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class FemParams
 } // namespace Fem
 //[[[end]]]

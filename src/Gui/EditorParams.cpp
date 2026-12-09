@@ -27,7 +27,7 @@ import EditorParams
 EditorParams.define()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:198)
+// Auto generated code (Tools/params_utils.py:define)
 #include <atomic>
 #include <mutex>
 #include <shared_mutex>
@@ -38,13 +38,13 @@ EditorParams.define()
 #include "EditorParams.h"
 using namespace Gui;
 
-// Auto generated code (Tools/params_utils.py:213)
+// Auto generated code (Tools/params_utils.py:define)
 namespace {
 class EditorParamsP: public ParameterGrp::ObserverType {
 public:
     ParameterGrp::handle handle;
     std::unordered_map<const char *,void(*)(EditorParamsP*),App::CStringHasher,App::CStringHasher> funcs;
-    // Auto generated code (Tools/params_utils.py:231)
+    // Auto generated code (Tools/params_utils.py:define)
     fastsignals::signal<void (const char*)> signalParamChanged;
     void signalAll()
     {
@@ -70,7 +70,7 @@ public:
         signalParamChanged("Current line highlight");
         signalParamChanged("Background");
 
-    // Auto generated code (Tools/params_utils.py:244)
+    // Auto generated code (Tools/params_utils.py:define)
     }
     std::string Font;
     std::atomic<long> FontSize;
@@ -95,7 +95,7 @@ public:
     std::atomic<unsigned long> Background;
     mutable std::shared_mutex valueLock;
 
-    // Auto generated code (Tools/params_utils.py:264)
+    // Auto generated code (Tools/params_utils.py:define)
     EditorParamsP() {
         handle = App::GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Editor");
         handle->Attach(this);
@@ -144,10 +144,10 @@ public:
         funcs["Background"] = &EditorParamsP::updateBackground;
     }
 
-    // Auto generated code (Tools/params_utils.py:294)
+    // Auto generated code (Tools/params_utils.py:define)
     ~EditorParamsP() override = default;
 
-    // Auto generated code (Tools/params_utils.py:307)
+    // Auto generated code (Tools/params_utils.py:define)
     void OnChange(Base::Subject<const char*> &, const char* sReason) override {
         if(!sReason)
             return;
@@ -159,95 +159,95 @@ public:
     }
 
 
-    // Auto generated code (Tools/params_utils.py:324)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFont(EditorParamsP *self) {
         auto v = self->handle->GetASCII("Font", "Courier");
         std::unique_lock<std::shared_mutex> guard(self->valueLock);
         self->Font = std::move(v);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateFontSize(EditorParamsP *self) {
         self->FontSize = self->handle->GetInt("FontSize", 10);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateTabSize(EditorParamsP *self) {
         self->TabSize = self->handle->GetInt("TabSize", 4);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateIndentSize(EditorParamsP *self) {
         self->IndentSize = self->handle->GetInt("IndentSize", 4);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateSpaces(EditorParamsP *self) {
         self->Spaces = self->handle->GetBool("Spaces", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableLineNumber(EditorParamsP *self) {
         self->EnableLineNumber = self->handle->GetBool("EnableLineNumber", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableBlockCursor(EditorParamsP *self) {
         self->EnableBlockCursor = self->handle->GetBool("EnableBlockCursor", false);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCheckSystemExit(EditorParamsP *self) {
         self->CheckSystemExit = self->handle->GetBool("CheckSystemExit", true);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateText(EditorParamsP *self) {
         self->Text = self->handle->GetUnsigned("Text", 0x00000000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateKeyword(EditorParamsP *self) {
         self->Keyword = self->handle->GetUnsigned("Keyword", 0x0000FF00);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateComment(EditorParamsP *self) {
         self->Comment = self->handle->GetUnsigned("Comment", 0x00AA0000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBlockComment(EditorParamsP *self) {
         self->BlockComment = self->handle->GetUnsigned("Block comment", 0xA0A0A400);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateNumber(EditorParamsP *self) {
         self->Number = self->handle->GetUnsigned("Number", 0x0000FF00);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateString(EditorParamsP *self) {
         self->String = self->handle->GetUnsigned("String", 0xFF000000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateClassName(EditorParamsP *self) {
         self->ClassName = self->handle->GetUnsigned("Class name", 0xFFAA0000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateDefineName(EditorParamsP *self) {
         self->DefineName = self->handle->GetUnsigned("Define name", 0xFFAA0000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateOperator(EditorParamsP *self) {
         self->Operator = self->handle->GetUnsigned("Operator", 0xA0A0A400);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePythonOutput(EditorParamsP *self) {
         self->PythonOutput = self->handle->GetUnsigned("Python output", 0xAAAA7F00);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updatePythonError(EditorParamsP *self) {
         self->PythonError = self->handle->GetUnsigned("Python error", 0xFF000000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateCurrentLineHighlight(EditorParamsP *self) {
         self->CurrentLineHighlight = self->handle->GetUnsigned("Current line highlight", 0xE0E0E000);
     }
-    // Auto generated code (Tools/params_utils.py:350)
+    // Auto generated code (Tools/params_utils.py:define)
     static void updateBackground(EditorParamsP *self) {
         self->Background = self->handle->GetUnsigned("Background", 0x00000000);
     }
 };
 
-// Auto generated code (Tools/params_utils.py:371)
+// Auto generated code (Tools/params_utils.py:define)
 EditorParamsP *instance() {
     static EditorParamsP *inst = new EditorParamsP;
     return inst;
@@ -255,7 +255,7 @@ EditorParamsP *instance() {
 
 } // Anonymous namespace
 
-// Auto generated code (Tools/params_utils.py:387)
+// Auto generated code (Tools/params_utils.py:define)
 static const App::ParamRegistry::Registrar _EditorParamsRegistrar({
     App::ParamInfo("Gui", "EditorParams", "User parameter:BaseApp/Preferences/Editor", "Font", "Font", App::ParamInfo::String, "Courier")
         .setTitle("Font family")
@@ -365,23 +365,23 @@ static const App::ParamRegistry::Registrar _EditorParamsRegistrar({
         .setTransparency(false),
 }, [] { (void)instance(); }, true);
 
-// Auto generated code (Tools/params_utils.py:409)
+// Auto generated code (Tools/params_utils.py:define)
 ParameterGrp::handle EditorParams::getHandle() {
     return instance()->handle;
 }
 
-// Auto generated code (Tools/params_utils.py:419)
+// Auto generated code (Tools/params_utils.py:define)
 fastsignals::signal<void (const char*)> &
 EditorParams::signalParamChanged() {
     return instance()->signalParamChanged;
 }
 
-// Auto generated code (Tools/params_utils.py:428)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::signalAll() {
     instance()->signalAll();
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docFont() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Font family of the macro and Python editors, the Python console\n"
@@ -389,20 +389,20 @@ const char *EditorParams::docFont() {
 "system's fixed-pitch font. Applied at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 std::string EditorParams::getFont() {
     auto inst = instance();
     std::shared_lock<std::shared_mutex> guard(inst->valueLock);
     return inst->Font;
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const std::string & EditorParams::defaultFont() {
     const static std::string def = "Courier";
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setFont(const std::string &v) {
     instance()->handle->SetASCII("Font",v);
     auto inst = instance();
@@ -410,99 +410,99 @@ void EditorParams::setFont(const std::string &v) {
     inst->Font = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeFont() {
     instance()->handle->RemoveASCII("Font");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docFontSize() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Font size in points of the macro and Python editors, the Python\n"
 "console and the report view. Applied at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long EditorParams::getFontSize() {
     return instance()->FontSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & EditorParams::defaultFontSize() {
     const static long def = 10;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setFontSize(const long &v) {
     instance()->handle->SetInt("FontSize",v);
     instance()->FontSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeFontSize() {
     instance()->handle->RemoveInt("FontSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docTabSize() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Width of a tab stop in the macro and Python editors, in\n"
 "characters of the editor font. Applied at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long EditorParams::getTabSize() {
     return instance()->TabSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & EditorParams::defaultTabSize() {
     const static long def = 4;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setTabSize(const long &v) {
     instance()->handle->SetInt("TabSize",v);
     instance()->TabSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeTabSize() {
     instance()->handle->RemoveInt("TabSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docIndentSize() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Number of spaces one step of indentation is in the macro and\n"
 "Python editors, when indentation is done with spaces.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 long EditorParams::getIndentSize() {
     return instance()->IndentSize.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const long & EditorParams::defaultIndentSize() {
     const static long def = 4;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setIndentSize(const long &v) {
     instance()->handle->SetInt("IndentSize",v);
     instance()->IndentSize = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeIndentSize() {
     instance()->handle->RemoveInt("IndentSize");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docSpaces() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Indent with spaces in the macro and Python editors: the Tab key\n"
@@ -510,482 +510,482 @@ const char *EditorParams::docSpaces() {
 "spaces. When off they insert a tab character.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool EditorParams::getSpaces() {
     return instance()->Spaces.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & EditorParams::defaultSpaces() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setSpaces(const bool &v) {
     instance()->handle->SetBool("Spaces",v);
     instance()->Spaces = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeSpaces() {
     instance()->handle->RemoveBool("Spaces");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docEnableLineNumber() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Show line numbers in the left margin of the macro and Python\n"
 "editors. Applied at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool EditorParams::getEnableLineNumber() {
     return instance()->EnableLineNumber.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & EditorParams::defaultEnableLineNumber() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setEnableLineNumber(const bool &v) {
     instance()->handle->SetBool("EnableLineNumber",v);
     instance()->EnableLineNumber = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeEnableLineNumber() {
     instance()->handle->RemoveBool("EnableLineNumber");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docEnableBlockCursor() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Draw the text cursor of the macro and Python editors as a block\n"
 "one character wide instead of a line. Applied at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool EditorParams::getEnableBlockCursor() {
     return instance()->EnableBlockCursor.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & EditorParams::defaultEnableBlockCursor() {
     const static bool def = false;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setEnableBlockCursor(const bool &v) {
     instance()->handle->SetBool("EnableBlockCursor",v);
     instance()->EnableBlockCursor = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeEnableBlockCursor() {
     instance()->handle->RemoveBool("EnableBlockCursor");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docCheckSystemExit() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "When code run in the Python console raises SystemExit, ask before\n"
 "the program is closed. When off it closes at once.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 bool EditorParams::getCheckSystemExit() {
     return instance()->CheckSystemExit.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const bool & EditorParams::defaultCheckSystemExit() {
     const static bool def = true;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setCheckSystemExit(const bool &v) {
     instance()->handle->SetBool("CheckSystemExit",v);
     instance()->CheckSystemExit = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeCheckSystemExit() {
     instance()->handle->RemoveBool("CheckSystemExit");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docText() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of plain text in the editors and the Python console. Not\n"
 "set means the window's text colour, which follows the theme.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getText() {
     return instance()->Text.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultText() {
     const static unsigned long def = 0x00000000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setText(const unsigned long &v) {
     instance()->handle->SetUnsigned("Text",v);
     instance()->Text = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeText() {
     instance()->handle->RemoveUnsigned("Text");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docKeyword() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of Python keywords in the editors and the Python console.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getKeyword() {
     return instance()->Keyword.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultKeyword() {
     const static unsigned long def = 0x0000FF00;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setKeyword(const unsigned long &v) {
     instance()->handle->SetUnsigned("Keyword",v);
     instance()->Keyword = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeKeyword() {
     instance()->handle->RemoveUnsigned("Keyword");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docComment() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of comments in the editors and the Python console.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getComment() {
     return instance()->Comment.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultComment() {
     const static unsigned long def = 0x00AA0000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setComment(const unsigned long &v) {
     instance()->handle->SetUnsigned("Comment",v);
     instance()->Comment = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeComment() {
     instance()->handle->RemoveUnsigned("Comment");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docBlockComment() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of triple-quoted text in the editors and the Python\n"
 "console.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getBlockComment() {
     return instance()->BlockComment.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultBlockComment() {
     const static unsigned long def = 0xA0A0A400;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setBlockComment(const unsigned long &v) {
     instance()->handle->SetUnsigned("Block comment",v);
     instance()->BlockComment = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeBlockComment() {
     instance()->handle->RemoveUnsigned("Block comment");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docNumber() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of numbers in the editors and the Python console.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getNumber() {
     return instance()->Number.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultNumber() {
     const static unsigned long def = 0x0000FF00;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setNumber(const unsigned long &v) {
     instance()->handle->SetUnsigned("Number",v);
     instance()->Number = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeNumber() {
     instance()->handle->RemoveUnsigned("Number");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docString() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of quoted text in the editors and the Python console.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getString() {
     return instance()->String.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultString() {
     const static unsigned long def = 0xFF000000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setString(const unsigned long &v) {
     instance()->handle->SetUnsigned("String",v);
     instance()->String = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeString() {
     instance()->handle->RemoveUnsigned("String");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docClassName() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of the name after 'class' in the editors and the Python\n"
 "console.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getClassName() {
     return instance()->ClassName.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultClassName() {
     const static unsigned long def = 0xFFAA0000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setClassName(const unsigned long &v) {
     instance()->handle->SetUnsigned("Class name",v);
     instance()->ClassName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeClassName() {
     instance()->handle->RemoveUnsigned("Class name");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docDefineName() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of the name after 'def' in the editors and the Python\n"
 "console.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getDefineName() {
     return instance()->DefineName.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultDefineName() {
     const static unsigned long def = 0xFFAA0000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setDefineName(const unsigned long &v) {
     instance()->handle->SetUnsigned("Define name",v);
     instance()->DefineName = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeDefineName() {
     instance()->handle->RemoveUnsigned("Define name");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docOperator() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of operators and brackets in the editors and the Python\n"
 "console.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getOperator() {
     return instance()->Operator.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultOperator() {
     const static unsigned long def = 0xA0A0A400;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setOperator(const unsigned long &v) {
     instance()->handle->SetUnsigned("Operator",v);
     instance()->Operator = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeOperator() {
     instance()->handle->RemoveUnsigned("Operator");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docPythonOutput() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of what Python prints in the Python console.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getPythonOutput() {
     return instance()->PythonOutput.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultPythonOutput() {
     const static unsigned long def = 0xAAAA7F00;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setPythonOutput(const unsigned long &v) {
     instance()->handle->SetUnsigned("Python output",v);
     instance()->PythonOutput = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removePythonOutput() {
     instance()->handle->RemoveUnsigned("Python output");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docPythonError() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Colour of Python's error messages in the Python console.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getPythonError() {
     return instance()->PythonError.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultPythonError() {
     const static unsigned long def = 0xFF000000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setPythonError(const unsigned long &v) {
     instance()->handle->SetUnsigned("Python error",v);
     instance()->PythonError = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removePythonError() {
     instance()->handle->RemoveUnsigned("Python error");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docCurrentLineHighlight() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Background colour of the line the cursor is on in the macro and\n"
 "Python editors.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getCurrentLineHighlight() {
     return instance()->CurrentLineHighlight.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultCurrentLineHighlight() {
     const static unsigned long def = 0xE0E0E000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setCurrentLineHighlight(const unsigned long &v) {
     instance()->handle->SetUnsigned("Current line highlight",v);
     instance()->CurrentLineHighlight = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeCurrentLineHighlight() {
     instance()->handle->RemoveUnsigned("Current line highlight");
 }
 
-// Auto generated code (Tools/params_utils.py:438)
+// Auto generated code (Tools/params_utils.py:define)
 const char *EditorParams::docBackground() {
     return QT_TRANSLATE_NOOP("EditorParams",
 "Background colour of the Python console. 0, or not set, leaves\n"
 "the background to the theme.");
 }
 
-// Auto generated code (Tools/params_utils.py:446)
+// Auto generated code (Tools/params_utils.py:define)
 unsigned long EditorParams::getBackground() {
     return instance()->Background.load();
 }
 
-// Auto generated code (Tools/params_utils.py:453)
+// Auto generated code (Tools/params_utils.py:define)
 const unsigned long & EditorParams::defaultBackground() {
     const static unsigned long def = 0x00000000;
     return def;
 }
 
-// Auto generated code (Tools/params_utils.py:462)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::setBackground(const unsigned long &v) {
     instance()->handle->SetUnsigned("Background",v);
     instance()->Background = v;
 }
 
-// Auto generated code (Tools/params_utils.py:470)
+// Auto generated code (Tools/params_utils.py:define)
 void EditorParams::removeBackground() {
     instance()->handle->RemoveUnsigned("Background");
 }

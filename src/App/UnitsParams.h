@@ -28,11 +28,11 @@ import UnitsParams
 UnitsParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 #include <fastsignals/signal.h>
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace App {
 /** Convenient class to obtain the settings of units and number display
 
@@ -71,7 +71,7 @@ public:
     static fastsignals::signal<void (const char*)> &signalParamChanged();
     static void signalAll();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter UserSchema
     ///
@@ -87,7 +87,7 @@ public:
     static const char *docUserSchema();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter Decimals
     ///
@@ -101,7 +101,7 @@ public:
     static const char *docDecimals();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FracInch
     ///
@@ -114,7 +114,7 @@ public:
     static const char *docFracInch();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter IgnoreProjectSchema
     ///
@@ -127,7 +127,7 @@ public:
     static const char *docIgnoreProjectSchema();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DecimalsPreSel
     ///
@@ -141,7 +141,7 @@ public:
     static const char *docDecimalsPreSel();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class UnitsParams
 } // namespace App
 //[[[end]]]

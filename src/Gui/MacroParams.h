@@ -28,11 +28,11 @@ import MacroParams
 MacroParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 #include <fastsignals/signal.h>
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain the settings of macro recording and running
 
@@ -71,7 +71,7 @@ public:
     static fastsignals::signal<void (const char*)> &signalParamChanged();
     static void signalAll();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter MacroPath
     ///
@@ -86,7 +86,7 @@ public:
     static const char *docMacroPath();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter LocalEnvironment
     ///
@@ -100,7 +100,7 @@ public:
     static const char *docLocalEnvironment();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter RecordGui
     ///
@@ -113,7 +113,7 @@ public:
     static const char *docRecordGui();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter GuiAsComment
     ///
@@ -126,7 +126,7 @@ public:
     static const char *docGuiAsComment();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ScriptToPyConsole
     ///
@@ -139,7 +139,7 @@ public:
     static const char *docScriptToPyConsole();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ReplaceSpaces
     ///
@@ -152,7 +152,7 @@ public:
     static const char *docReplaceSpaces();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DuplicateFrom001
     ///
@@ -166,7 +166,7 @@ public:
     static const char *docDuplicateFrom001();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DuplicateIgnoreExtraNote
     ///
@@ -179,7 +179,7 @@ public:
     static const char *docDuplicateIgnoreExtraNote();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowWalkthroughMessage
     ///
@@ -193,7 +193,7 @@ public:
     static const char *docShowWalkthroughMessage();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class MacroParams
 } // namespace Gui
 //[[[end]]]

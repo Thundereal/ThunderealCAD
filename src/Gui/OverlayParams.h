@@ -28,14 +28,14 @@ import OverlayParams
 OverlayParams.declare()
 ]]]*/
 
-// Auto generated code (Gui/OverlayParams.py:180)
+// Auto generated code (Gui/OverlayParams.py:declare)
 #include <QString>
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain overlay widgets related parameters
 
@@ -71,7 +71,7 @@ class GuiExport OverlayParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CornerNaviCube
     ///
@@ -86,7 +86,7 @@ public:
     static void onCornerNaviCubeChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayAutoView
     ///
@@ -100,7 +100,7 @@ public:
     static void onDockOverlayAutoViewChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayDelay
     ///
@@ -112,7 +112,7 @@ public:
     static const char *docDockOverlayDelay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayRevealDelay
     ///
@@ -125,7 +125,7 @@ public:
     static const char *docDockOverlayRevealDelay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlaySplitterHandleTimeout
     ///
@@ -137,7 +137,7 @@ public:
     static const char *docDockOverlaySplitterHandleTimeout();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayActivateOnHover
     ///
@@ -150,7 +150,7 @@ public:
     static const char *docDockOverlayActivateOnHover();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayAutoMouseThrough
     ///
@@ -162,7 +162,7 @@ public:
     static const char *docDockOverlayAutoMouseThrough();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayWheelPassThrough
     ///
@@ -174,7 +174,7 @@ public:
     static const char *docDockOverlayWheelPassThrough();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayWheelDelay
     ///
@@ -187,7 +187,7 @@ public:
     static const char *docDockOverlayWheelDelay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayAlphaRadius
     ///
@@ -202,7 +202,7 @@ public:
     static const char *docDockOverlayAlphaRadius();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayMoveNaviCube
     ///
@@ -217,7 +217,7 @@ public:
     static void onDockOverlayMoveNaviCubeChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayThemeItemColor
     ///
@@ -234,7 +234,7 @@ public:
     static void onDockOverlayThemeItemColorChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayAlpha
     ///
@@ -249,7 +249,7 @@ public:
     static void onDockOverlayAlphaChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintTriggerSize
     ///
@@ -261,7 +261,7 @@ public:
     static const char *docDockOverlayHintTriggerSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintSize
     ///
@@ -273,7 +273,7 @@ public:
     static const char *docDockOverlayHintSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintLeftLength
     ///
@@ -285,7 +285,7 @@ public:
     static const char *docDockOverlayHintLeftLength();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintRightLength
     ///
@@ -297,7 +297,7 @@ public:
     static const char *docDockOverlayHintRightLength();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintTopLength
     ///
@@ -309,7 +309,7 @@ public:
     static const char *docDockOverlayHintTopLength();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintBottomLength
     ///
@@ -321,7 +321,7 @@ public:
     static const char *docDockOverlayHintBottomLength();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintLeftOffset
     ///
@@ -333,7 +333,7 @@ public:
     static const char *docDockOverlayHintLeftOffset();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintRightOffset
     ///
@@ -345,7 +345,7 @@ public:
     static const char *docDockOverlayHintRightOffset();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintTopOffset
     ///
@@ -357,7 +357,7 @@ public:
     static const char *docDockOverlayHintTopOffset();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintBottomOffset
     ///
@@ -369,7 +369,7 @@ public:
     static const char *docDockOverlayHintBottomOffset();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintTabBar
     ///
@@ -381,7 +381,7 @@ public:
     static const char *docDockOverlayHintTabBar();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHideTabBar
     ///
@@ -394,7 +394,7 @@ public:
     static void onDockOverlayHideTabBarChanged();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHintDelay
     ///
@@ -406,7 +406,7 @@ public:
     static const char *docDockOverlayHintDelay();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayAnimationDuration
     ///
@@ -418,7 +418,7 @@ public:
     static const char *docDockOverlayAnimationDuration();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayAnimationCurve
     ///
@@ -430,7 +430,7 @@ public:
     static const char *docDockOverlayAnimationCurve();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayHidePropertyViewScrollBar
     ///
@@ -442,7 +442,7 @@ public:
     static const char *docDockOverlayHidePropertyViewScrollBar();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter DockOverlayMinimumSize
     ///
@@ -455,10 +455,10 @@ public:
     static void onDockOverlayMinimumSizeChanged();
     //@}
 
-    // Auto generated code (Gui/OverlayParams.py:186)
+    // Auto generated code (Gui/OverlayParams.py:declare)
     static const std::vector<QString> AnimationCurveTypes;
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class OverlayParams
 } // namespace Gui
 //[[[end]]]

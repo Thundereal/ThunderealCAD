@@ -28,11 +28,11 @@ import NaviCubeParams
 NaviCubeParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace Gui {
 /** Convenient class to obtain the settings of the navigation cube
 
@@ -68,7 +68,7 @@ class GuiExport NaviCubeParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CubeSize
     ///
@@ -80,7 +80,7 @@ public:
     static const char *docCubeSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NaviRotateToNearest
     ///
@@ -94,7 +94,7 @@ public:
     static const char *docNaviRotateToNearest();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter NaviStepByTurn
     ///
@@ -107,7 +107,7 @@ public:
     static const char *docNaviStepByTurn();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowCS
     ///
@@ -119,7 +119,7 @@ public:
     static const char *docShowCS();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BorderWidth
     ///
@@ -132,7 +132,7 @@ public:
     static const char *docBorderWidth();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ChamferSize
     ///
@@ -145,7 +145,7 @@ public:
     static const char *docChamferSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoHideCube
     ///
@@ -157,7 +157,7 @@ public:
     static const char *docAutoHideCube();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoHideButton
     ///
@@ -170,7 +170,7 @@ public:
     static const char *docAutoHideButton();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AutoHideTimeout
     ///
@@ -183,7 +183,7 @@ public:
     static const char *docAutoHideTimeout();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FontAutoSize
     ///
@@ -196,7 +196,7 @@ public:
     static const char *docFontAutoSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FontScale
     ///
@@ -209,7 +209,7 @@ public:
     static const char *docFontScale();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FontString
     ///
@@ -221,7 +221,7 @@ public:
     static const char *docFontString();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FontSize
     ///
@@ -234,7 +234,7 @@ public:
     static const char *docFontSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FontWeight
     ///
@@ -246,7 +246,7 @@ public:
     static const char *docFontWeight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FontItalic
     ///
@@ -258,7 +258,7 @@ public:
     static const char *docFontItalic();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FontStretch
     ///
@@ -271,7 +271,7 @@ public:
     static const char *docFontStretch();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AxisFont
     ///
@@ -283,7 +283,7 @@ public:
     static const char *docAxisFont();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AxisFontSize
     ///
@@ -295,7 +295,7 @@ public:
     static const char *docAxisFontSize();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AxisFontWeight
     ///
@@ -308,7 +308,7 @@ public:
     static const char *docAxisFontWeight();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AxisFontItalic
     ///
@@ -320,7 +320,7 @@ public:
     static const char *docAxisFontItalic();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter TextColor
     ///
@@ -332,7 +332,7 @@ public:
     static const char *docTextColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HiliteColor
     ///
@@ -345,7 +345,7 @@ public:
     static const char *docHiliteColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter FrontColor
     ///
@@ -358,7 +358,7 @@ public:
     static const char *docFrontColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter EdgeColor
     ///
@@ -370,7 +370,7 @@ public:
     static const char *docEdgeColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CornerColor
     ///
@@ -383,7 +383,7 @@ public:
     static const char *docCornerColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ButtonColor
     ///
@@ -396,7 +396,7 @@ public:
     static const char *docButtonColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter BorderColor
     ///
@@ -409,7 +409,7 @@ public:
     static const char *docBorderColor();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter AxisLabelColor
     ///
@@ -421,7 +421,7 @@ public:
     static const char *docAxisLabelColor();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class NaviCubeParams
 } // namespace Gui
 //[[[end]]]

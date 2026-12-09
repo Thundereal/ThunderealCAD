@@ -32,10 +32,10 @@ import DlgSettingsUI
 DlgSettingsUI.declare_begin()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:583)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_begin)
 #include <Gui/PropertyPage.h>
 #include <Gui/PrefWidgets.h>
-// Auto generated code (Tools/params_utils.py:590)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_begin)
 class QLabel;
 class QGroupBox;
 
@@ -72,12 +72,12 @@ protected:
 
 private:
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupGeneral = nullptr;
     QLabel *labelTextCursorWidth = nullptr;
     Gui::PrefSpinBox *TextCursorWidth = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupViews = nullptr;
     Gui::PrefCheckBox *UseViewArea = nullptr;
     Gui::PrefCheckBox *PerViewEdit = nullptr;
@@ -95,7 +95,7 @@ private:
     QLabel *labelMinimumCellSize = nullptr;
     Gui::PrefSpinBox *MinimumCellSize = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupTreeview = nullptr;
     QLabel *labelItemBackgroundPadding = nullptr;
     Gui::PrefSpinBox *ItemBackgroundPadding = nullptr;
@@ -106,7 +106,7 @@ private:
     Gui::PrefCheckBox *HideHeaderView = nullptr;
     Gui::PrefCheckBox *TreeToolTipIcon = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupExpression = nullptr;
     Gui::PrefCheckBox *AutoHideEditorIcon = nullptr;
     QLabel *labelEditorTrigger = nullptr;
@@ -115,7 +115,7 @@ private:
     QLabel *labelEditDialogBGAlpha = nullptr;
     Gui::PrefSpinBox *EditDialogBGAlpha = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupPiemenu = nullptr;
     QLabel *labelPieMenuIconSize = nullptr;
     Gui::PrefSpinBox *PieMenuIconSize = nullptr;
@@ -136,7 +136,7 @@ private:
     Gui::PrefComboBox *PieMenuAnimationCurve = nullptr;
     Gui::PrefCheckBox *PieMenuPopup = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupOverlay = nullptr;
     Gui::PrefCheckBox *DockOverlayHideTabBar = nullptr;
     Gui::PrefCheckBox *DockOverlayHidePropertyViewScrollBar = nullptr;
@@ -217,7 +217,7 @@ import DlgSettingsUI
 DlgSettingsUI.declare_end()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:637)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_end)
 };
 } // namespace Dialog
 } // namespace Gui

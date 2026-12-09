@@ -28,11 +28,11 @@ import LinkParams
 LinkParams.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:82)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 #include <Base/Parameter.h>
 
 
-// Auto generated code (Tools/params_utils.py:90)
+// Auto generated code (Tools/params_utils.py:declare_begin)
 namespace App {
 /** Convenient class to obtain App::Link related parameters
 
@@ -68,7 +68,7 @@ class AppExport LinkParams {
 public:
     static ParameterGrp::handle getHandle();
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter HideScaleVector
     ///
@@ -82,7 +82,7 @@ public:
     static const char *docHideScaleVector();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CreateInPlace
     ///
@@ -96,7 +96,7 @@ public:
     static const char *docCreateInPlace();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CreateInContainer
     ///
@@ -109,7 +109,7 @@ public:
     static const char *docCreateInContainer();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ActiveContainerKey
     ///
@@ -122,7 +122,7 @@ public:
     static const char *docActiveContainerKey();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter CopyOnChangeApplyToAll
     ///
@@ -135,7 +135,7 @@ public:
     static const char *docCopyOnChangeApplyToAll();
     //@}
 
-    // Auto generated code (Tools/params_utils.py:139)
+    // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
     /// Accessor for parameter ShowElement
     ///
@@ -149,7 +149,7 @@ public:
     static const char *docShowElement();
     //@}
 
-// Auto generated code (Tools/params_utils.py:179)
+// Auto generated code (Tools/params_utils.py:declare_end)
 }; // class LinkParams
 } // namespace App
 //[[[end]]]

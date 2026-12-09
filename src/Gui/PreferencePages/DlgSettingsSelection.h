@@ -28,10 +28,10 @@ import DlgSettingsSelection
 DlgSettingsSelection.declare()
 ]]]*/
 
-// Auto generated code (Tools/params_utils.py:583)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_begin)
 #include <Gui/PropertyPage.h>
 #include <Gui/PrefWidgets.h>
-// Auto generated code (Tools/params_utils.py:590)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_begin)
 class QLabel;
 class QGroupBox;
 
@@ -68,7 +68,7 @@ protected:
 
 private:
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupTreeViewSelection = nullptr;
     Gui::PrefCheckBox *SyncView = nullptr;
     Gui::PrefCheckBox *SyncSelection = nullptr;
@@ -76,7 +76,7 @@ private:
     Gui::PrefCheckBox *RecordSelection = nullptr;
     Gui::PrefCheckBox *PreSelection = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupDViewSelection = nullptr;
     Gui::PrefCheckBox *EnablePreselection = nullptr;
     Gui::PrefCheckBox *EnableSelection = nullptr;
@@ -92,7 +92,7 @@ private:
     QLabel *labelSelectionColorDifference = nullptr;
     Gui::PrefDoubleSpinBox *SelectionColorDifference = nullptr;
 
-    // Auto generated code (Tools/params_utils.py:490)
+    // Auto generated code (Tools/params_utils.py:widgets_declare)
     QGroupBox * groupPreselectionToolTip = nullptr;
     QLabel *labelPreselectionToolTipCorner = nullptr;
     Gui::PrefComboBox *PreselectionToolTipCorner = nullptr;
@@ -102,7 +102,7 @@ private:
     Gui::PrefSpinBox *PreselectionToolTipOffsetY = nullptr;
     QLabel *labelPreselectionToolTipFontSize = nullptr;
     Gui::PrefSpinBox *PreselectionToolTipFontSize = nullptr;
-// Auto generated code (Tools/params_utils.py:637)
+// Auto generated code (Tools/params_utils.py:preference_dialog_declare_end)
 };
 } // namespace Dialog
 } // namespace Gui

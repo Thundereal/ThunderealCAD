@@ -118,6 +118,20 @@ class PyCxxExceptions(unittest.TestCase):
         if not python:
             self.skipTest("no plain Python interpreter found")
         lib = os.path.join(FreeCAD.getHomePath(), "lib")
+        # The bare import first, in a child of its own. Where that alone dies
+        # by a signal, the interpreter cannot load FreeCAD at all -- on macOS
+        # conda's python3 has the interpreter built in while FreeCAD.so links
+        # libpython, two runtimes in one process, and PyInit_FreeCAD faults in
+        # PySys_GetObject -- and nothing about the hook can be judged here.
+        # Decided by what the child does, not by the platform: the day the
+        # import works the body below runs by itself.
+        probe = "import sys\nsys.path.append(%r)\nimport FreeCAD\nprint('IMPORTED', flush=True)\n"
+        rc, _, text = self.runChild([python], probe % lib)
+        if rc < 0 and "IMPORTED" not in text:
+            self.skipTest(
+                "a plain Python cannot import FreeCAD here: the bare import died by signal %d"
+                " (FreeCAD.so links libpython while %s has its own built in)" % (-rc, python)
+            )
         script = "import sys\nsys.path.append(%r)\nimport FreeCAD, Fem\n" % lib + CALL
         rc, seen, text = self.runChild([python], script)
         self.checkSeen(seen, text)

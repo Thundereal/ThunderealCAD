@@ -712,6 +712,42 @@ class TestWorkerPool(unittest.TestCase):
         self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
         self.assertTrue(self.pool.info()["Available"], self.pool.info())
 
+    def testSwitchedOffNoneAvailable(self):
+        """The workers' master switch (Workers/Enabled, the status bar's
+        worker button, docs/WorkerProcess.md sec 104): off, none is to be
+        had, whatever the pool size says, and the reason says so; on, the
+        next start has them again"""
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        self.addCleanup(group.RemBool, "Enabled")
+        group.SetBool("Enabled", False)
+        self.assertFalse(self.pool.start())
+        info = self.pool.info()
+        self.assertFalse(info["Available"], info)
+        self.assertIn("switched off", info["Reason"], info)
+        self.assertEqual(info["Workers"], 0, info)
+        group.SetBool("Enabled", True)
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        self.assertTrue(self.pool.info()["Available"], self.pool.info())
+
+    def testSwitchedOffLetsWorkersAndCopyGo(self):
+        """Switched off, the pool lets its idle workers go at once, a kept
+        one with them, drops its copy, and no worker stands by: nothing is
+        left copying for a worker (docs/WorkerProcess.md sec 104)"""
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        self.addCleanup(group.RemBool, "Enabled")
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        self.submit("test.echo")
+        self.assertTrue(self.pool.wait(120), self.pool.info())
+        info = self.pool.info()
+        self.assertGreaterEqual(info["Workers"], 1, info)
+        self.assertTrue(info["Copy"], info)
+        group.SetBool("Enabled", False)
+        self.assertTrue(self.waitFor(lambda: self.pool.info()["Workers"] == 0
+                                     and not self.pool.info()["Pids"], 10), self.pool.info())
+        self.assertFalse(self.pool.info()["Copy"], self.pool.info())
+        self.assertFalse(self.waitFor(lambda: self.pool.standby()["Pid"] > 0, 2),
+                         self.pool.standby())
+
     def testAStandingWorkerIsTakenForTheNextJob(self):
         """Once a pool's worker is up another is started, standing for the
         next worker any pool needs: that one is taken, and has its guest up

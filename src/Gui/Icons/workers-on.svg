@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Workers indicator, on: three process boxes side by side, work handed
+     out. Paired with workers-off.svg: one object in two states, so the
+     status-bar button reads as a switch, as the sandbox padlock does.
+     (No double hyphen in this comment: XML forbids it.) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <rect x="1.2" y="4.2" width="4" height="7.6" rx="0.9"
+        fill="#3aa163" stroke="#256b3f" stroke-width="0.9"/>
+  <rect x="6" y="4.2" width="4" height="7.6" rx="0.9"
+        fill="#3aa163" stroke="#256b3f" stroke-width="0.9"/>
+  <rect x="10.8" y="4.2" width="4" height="7.6" rx="0.9"
+        fill="#3aa163" stroke="#256b3f" stroke-width="0.9"/>
+  <rect x="2.2" y="5.6" width="2" height="1" fill="#f0faf3"/>
+  <rect x="7" y="5.6" width="2" height="1" fill="#f0faf3"/>
+  <rect x="11.8" y="5.6" width="2" height="1" fill="#f0faf3"/>
+</svg>

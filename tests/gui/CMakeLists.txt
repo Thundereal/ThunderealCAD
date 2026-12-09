@@ -2525,6 +2525,13 @@ fc_add_gui_test(GuiEditRecomputeByWorker_tests_run
                 edit-recompute-by-worker.py
                 --timeout 180)
 
+# The status bar's worker button flips the workers' master switch
+# (Preferences/Workers: Enabled): off, Refresh recomputes here and the pool
+# lets its workers and copy go; a running job finishes first.
+fc_add_gui_test(GuiWorkerToggleStatusBar_tests_run
+                worker-toggle-status-bar.py
+                --timeout 300)
+
 # The combo view's Tasks tab shows the panel of the ACTIVE view
 # (docs/TaskPanelPerView.md sec 5.1, milestone 2): a dialog's page while
 # its view is active, the watchers and a line saying where the panel is

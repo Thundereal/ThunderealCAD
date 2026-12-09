@@ -135,7 +135,8 @@ void readSettings()
 {
     auto grp = params();
     Settings read;
-    read.workers = grp->GetInt("ServiceWorkers", 0);
+    // none with workers switched off (Enabled, the status bar's worker button)
+    read.workers = grp->GetBool("Enabled", true) ? grp->GetInt("ServiceWorkers", 0) : 0;
     read.kept = grp->GetInt("ServiceWorkersKept", 2);
     read.idle = grp->GetFloat("ServiceIdleSeconds", 30.0);
     read.command = grp->GetASCII("Command", "");

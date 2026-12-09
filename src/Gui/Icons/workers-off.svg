@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Workers indicator, off: the same three process boxes, greyed and
+     struck through: all work runs in this process. Paired with
+     workers-on.svg. (No double hyphen in this comment: XML forbids it.) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <rect x="1.2" y="4.2" width="4" height="7.6" rx="0.9"
+        fill="#c9c9c9" stroke="#7a7a7a" stroke-width="0.9"/>
+  <rect x="6" y="4.2" width="4" height="7.6" rx="0.9"
+        fill="#c9c9c9" stroke="#7a7a7a" stroke-width="0.9"/>
+  <rect x="10.8" y="4.2" width="4" height="7.6" rx="0.9"
+        fill="#c9c9c9" stroke="#7a7a7a" stroke-width="0.9"/>
+  <path d="M2 14.2L14 1.8" stroke="#b03a2e" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

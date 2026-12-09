@@ -22,7 +22,9 @@
 
 #include "PreCompiled.h"
 
+#include <cstring>
 #include <zlib.h>
+#include <App/Application.h>
 #include <App/DocumentParams.h>
 #include <App/License.h>
 
@@ -67,6 +69,19 @@ DlgSettingsDocumentImp::DlgSettingsDocumentImp( QWidget* parent )
 
     connect(ui->prefLicenseType, qOverload<int>(&QComboBox::currentIndexChanged),
             this, &DlgSettingsDocumentImp::onLicenseTypeChanged);
+
+    // The master switch of the worker processes (docs/WorkerProcess.md sec
+    // 104): the kinds below it greyed while it is off, and it follows the
+    // status bar's worker button while the page is open
+    connect(ui->prefWorkersEnabled, &QCheckBox::toggled,
+            this, &DlgSettingsDocumentImp::showWorkersEnabled);
+    workersSwitch = App::GetApplication().GetUserParameter().signalParamChanged.connect(
+        [this](ParameterGrp* grp, ParameterGrp::ParamType, const char* name, const char*) {
+            if (grp && name && std::strcmp(name, "Enabled") == 0
+                && grp->GetPath().find("BaseApp/Preferences/Workers") != std::string::npos) {
+                ui->prefWorkersEnabled->setChecked(grp->GetBool("Enabled", true));
+            }
+        });
 
     // Library paths (docs/LibraryPaths.md 3.9), above the closing spacer.
     libraryPaths = new LibraryPathsEditor(this);
@@ -115,6 +130,7 @@ void DlgSettingsDocumentImp::saveSettings()
     ui->prefExportByWorker->onSave();
     ui->prefCheckByWorker->onSave();
     ui->prefRecomputeEditsByWorker->onSave();
+    ui->prefWorkersEnabled->onSave();
     ui->prefLicenseType->onSave();
     ui->prefLicenseUrl->onSave();
     ui->prefAuthor->onSave();
@@ -131,6 +147,14 @@ void DlgSettingsDocumentImp::saveSettings()
     DocumentParams::setThumbnailNoBackground(ui->prefThumbnailNoBackground->isChecked());
     DocumentParams::setThumbnailSampleSize(ui->prefThumbnailSampleSize->value());
     libraryPaths->save();
+}
+
+void DlgSettingsDocumentImp::showWorkersEnabled(bool on)
+{
+    ui->prefRecomputeByWorker->setEnabled(on);
+    ui->prefExportByWorker->setEnabled(on);
+    ui->prefCheckByWorker->setEnabled(on);
+    ui->prefRecomputeEditsByWorker->setEnabled(on);
 }
 
 void DlgSettingsDocumentImp::loadSettings()
@@ -153,6 +177,8 @@ void DlgSettingsDocumentImp::loadSettings()
     ui->prefExportByWorker->onRestore();
     ui->prefCheckByWorker->onRestore();
     ui->prefRecomputeEditsByWorker->onRestore();
+    ui->prefWorkersEnabled->onRestore();
+    showWorkersEnabled(ui->prefWorkersEnabled->isChecked());
     ui->prefLicenseType->onRestore();
     ui->prefLicenseUrl->onRestore();
     libraryPaths->load();

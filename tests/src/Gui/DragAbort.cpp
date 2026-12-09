@@ -277,6 +277,58 @@ namespace
 //! an application filter that takes every Esc key press it is shown, as an
 //! application-wide Esc does (the abort question of a recompute with the
 //! workers, the notice of an Esc that ends no edit)
+//! Stands for the window (QWidgetWindow) a mouse event passes through before
+//! it reaches a widget
+class WindowCounter: public QObject
+{
+public:
+    int mouse = 0;
+
+protected:
+    bool event(QEvent* e) override
+    {
+        switch (e->type()) {
+            case QEvent::MouseButtonPress:
+            case QEvent::MouseButtonRelease:
+            case QEvent::MouseMove:
+            case QEvent::Wheel:
+                ++mouse;
+                return true;
+            default:
+                return QObject::event(e);
+        }
+    }
+};
+
+// The window keeps Qt's record of the gesture (the widget that took the
+// press, the implicit grab): taken there, it outlived an aborted drag and the
+// next context menu went to the dragged widget. Only a widget's delivery is
+// judged and taken.
+TEST_F(DragAbortTest, theWindowsEventsPassItsWidgetsAreTaken)
+{
+    WindowCounter window;
+    auto send = [&window](QEvent::Type type, Qt::MouseButton button, Qt::MouseButtons buttons) {
+        QMouseEvent ev(type, QPointF(5, 5), QPointF(5, 5), button, buttons, Qt::NoModifier);
+        QApplication::sendEvent(&window, &ev);
+    };
+    beginDrag();
+    send(QEvent::MouseButtonPress, Qt::RightButton, Qt::LeftButton | Qt::RightButton);
+    EXPECT_EQ(window.mouse, 1) << "the window sees the press";
+    EXPECT_EQ(aborts, 0) << "the press aborts on its way to the widget, not at the window";
+    press(view.get(), Qt::RightButton, Qt::LeftButton | Qt::RightButton);
+    EXPECT_EQ(aborts, 1);
+    send(QEvent::MouseMove, Qt::NoButton, Qt::LeftButton | Qt::RightButton);
+    send(QEvent::MouseButtonRelease, Qt::RightButton, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, Qt::LeftButton, Qt::NoButton);
+    EXPECT_EQ(window.mouse, 4) << "the rest of the gesture passes the window";
+    EXPECT_TRUE(DragAbort::watching()) << "the window's release does not end the taking";
+    release(view.get(), Qt::RightButton, Qt::LeftButton);
+    release(view.get(), Qt::LeftButton, Qt::NoButton);
+    EXPECT_EQ(view->releases, 0) << "the widget's are taken";
+    QCoreApplication::processEvents();
+    EXPECT_FALSE(DragAbort::watching());
+}
+
 class EscTaker: public QObject
 {
 public:

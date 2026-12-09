@@ -65,7 +65,7 @@ While a drag is registered, an event filter on the application:
   `otherButtonsAbort`, and takes the press.
 
 After an abort, until no mouse button is held, it takes every mouse event,
-wheel event, double click, context menu and Esc, for any receiver: the rest
+wheel event, double click, context menu and Esc, for any widget: the rest
 of the gesture does nothing. A context menu that arrives with the last
 release (Windows sends it then) is taken too; then the filter goes. With no
 drag registered there is no filter at all.
@@ -74,6 +74,15 @@ One drag at a time: a `begin()` while another drag is registered aborts that
 one first. A registration whose owner is destroyed ends with it, `abort()`
 not called. A drag is aborted when the application goes inactive -- its
 button's release would not be seen.
+
+Mouse and wheel events are judged and taken only on their way to a widget,
+never at the window (`QWidgetWindow`) they come through first. The window
+keeps Qt's own record of the gesture -- which widget took the press, the
+implicit grab -- and updates it before handing the event on; taken there,
+the record outlived the aborted gesture and the next right click's context
+menu went to the dragged widget, which opened none (found 2026-12-09 with
+every navigation style, after a Sketcher label drag abort:
+`tests/gui/drag-abort-navigation.py`).
 
 The buttons held are tracked from the events the filter sees, not
 `QGuiApplication::mouseButtons()`, which synthetic events (tests) do not

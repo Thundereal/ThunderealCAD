@@ -3898,6 +3898,25 @@ class SaveBackupPolicyCases(unittest.TestCase):
             self.assertEqual(self.valueIn(path), 20 + i, "save %d" % (i + 1))
 
 
+class _ShapeKept:
+    """A Part::FeaturePython whose execute() leaves its Shape alone, or
+    fails when Fail is set (docs/WorkerProcess.md sec 104)"""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyBool", "Fail")
+        obj.Proxy = self
+
+    def execute(self, obj):
+        if obj.Fail:
+            raise RuntimeError("the test's failure")
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+
 class TransactionBranchCases(unittest.TestCase):
     # Branches of the transaction log in a file (docs/TransactionLogJournal.md
     # sec 17, 26): the branch travels with the embedded history, and a file
@@ -7519,6 +7538,153 @@ class TransactionBranchCases(unittest.TestCase):
         self.assertEqual([o.Name for o in doc.Objects if "MigrationPending" in o.State], [])
         self.assertNotIn("Touched", doc.Plain.State)
         self.assertEqual(sorted(doc.Plain.Shape.ElementMap.items()), names)
+
+    def olderCountedFile(self, fail=False):
+        """A file of the naming before (15) and of string ids counted, as a
+        build before content ids wrote it: a box, a plain feature and a
+        Python feature holding its shape, and a binder of another box. Its
+        open asks for the migration recompute, whose Yes spells the table
+        by content first (docs/StringTableContentIds.md sec 12): the two
+        that keep their shape are of another version from then on, which
+        keepMigratedNames() does not take (docs/WorkerProcess.md sec 104)"""
+        import re
+        import zipfile
+
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+        group.SetBool("ContentStringIds", False)
+        try:
+            doc = self.track(FreeCAD.newDocument("Checked"))
+        finally:
+            group.RemBool("ContentStringIds")
+        doc.BlobCompression = "Deflate"  # entries Python's zipfile reads
+        box = doc.addObject("Part::Box", "Box")
+        doc.recompute()
+        plain = doc.addObject("Part::Feature", "Plain")
+        plain.Shape = box.Shape
+        kept = doc.addObject("Part::FeaturePython", "Kept")
+        _ShapeKept(kept)
+        kept.Shape = box.Shape
+        bound = doc.addObject("Part::Box", "Bound")
+        binder = doc.addObject("Part::SubShapeBinder", "Binder")
+        binder.Support = [(bound, "")]
+        doc.recompute()
+        kept.Fail = fail
+        self.assertTrue(plain.Shape.ElementMap)
+        path = os.path.join(self.dir, "checked.FCStd")
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        older = os.path.join(self.dir, "checked-older.FCStd")
+        with zipfile.ZipFile(path) as src, zipfile.ZipFile(older, "w") as dst:
+            for item in src.infolist():
+                data = src.read(item.filename)
+                if item.filename == "Document.xml":
+                    data, count = re.subn(
+                        rb'ElementMap="([01])\.\d+\.', rb'ElementMap="\1.15.', data
+                    )
+                    self.assertEqual(count, 5)
+                dst.writestr(item, data)
+        return older
+
+    @staticmethod
+    def migrationPending(doc):
+        return sorted(o.Name for o in doc.Objects if "MigrationPending" in o.State)
+
+    def savedAndOpened(self, doc, name):
+        """doc saved as name, closed and opened again"""
+        path = os.path.join(self.dir, name)
+        doc.saveAs(path)
+        FreeCAD.closeDocument(doc.Name)
+        return self.track(FreeCAD.openDocument(path))
+
+    @staticmethod
+    def checkedInFile(path):
+        import re
+        import zipfile
+
+        with zipfile.ZipFile(path) as z:
+            xml = z.read("Document.xml")
+        return len(re.findall(rb'<Part [^>]*ElementMapChecked="', xml))
+
+    def testAShapeTheMigrationKeptIsCheckedOnce(self):
+        # docs/WorkerProcess.md sec 104: a shape the migration recompute
+        # keeps, of another version than this build's, was saved with the
+        # version it was read with, and every open after asked again. Now
+        # the recompute leaves it checked, and the open after asks nothing.
+        self.param.SetInt("TransactionLog", 0)
+        doc = self.track(FreeCAD.openDocument(self.olderCountedFile()))
+        self.assertEqual(self.migrationPending(doc), ["Binder", "Bound", "Box", "Kept", "Plain"])
+        self.assertGreater(doc.spellNamesByContent(), 0)
+        doc.recompute()
+        self.assertEqual(self.migrationPending(doc), [])
+        names = sorted(doc.Plain.Shape.ElementMap.items())
+        doc = self.savedAndOpened(doc, "checked-again.FCStd")
+        self.assertEqual(self.checkedInFile(doc.FileName), 2)
+        self.assertEqual(self.migrationPending(doc), [])
+        self.assertEqual(sorted(o.Name for o in doc.Objects if "Touched" in o.State), [])
+        self.assertEqual(sorted(doc.Plain.Shape.ElementMap.items()), names)
+        # and so it stays, saved again without a recompute
+        doc = self.savedAndOpened(doc, "checked-third.FCStd")
+        self.assertEqual(self.checkedInFile(doc.FileName), 2)
+        self.assertEqual(self.migrationPending(doc), [])
+
+    def testADeclinedMigrationIsNotChecked(self):
+        # No to the question: nothing ran, nothing is checked, and the open
+        # after asks again
+        self.param.SetInt("TransactionLog", 0)
+        doc = self.track(FreeCAD.openDocument(self.olderCountedFile()))
+        doc = self.savedAndOpened(doc, "declined.FCStd")
+        self.assertEqual(self.checkedInFile(doc.FileName), 0)
+        self.assertEqual(self.migrationPending(doc), ["Binder", "Bound", "Box", "Kept", "Plain"])
+
+    def testAFailedMigrationRecomputeChecksNothing(self):
+        # The Python feature's recompute fails: it is not checked, and asks
+        # again; the plain feature's succeeded, and is
+        self.param.SetInt("TransactionLog", 0)
+        doc = self.track(FreeCAD.openDocument(self.olderCountedFile(fail=True)))
+        doc.spellNamesByContent()
+        doc.recompute()
+        self.assertIn("Invalid", doc.Kept.State)
+        self.assertEqual(self.migrationPending(doc), ["Kept"])
+        doc = self.savedAndOpened(doc, "failed.FCStd")
+        self.assertEqual(self.checkedInFile(doc.FileName), 1)
+        self.assertEqual(self.migrationPending(doc), ["Kept"])
+
+    def testAnUndoneMigrationAsksAgain(self):
+        # The migration recompute made in an undo step, as an edit's own
+        # (Document::recomputeMigration) is: the check is part of the step,
+        # and undoing it leaves the shapes as the file had them, asking
+        # again. Redone, checked again. With the log and without.
+        for mode in (2, 0):
+            with self.subTest(TransactionLog=mode):
+                self.param.SetInt("TransactionLog", mode)
+                self.undoneMigration("m%d-" % mode)
+
+    def undoneMigration(self, prefix):
+        doc = self.track(FreeCAD.openDocument(self.olderCountedFile()))
+        doc.UndoMode = 1
+        doc.openTransaction("migration")
+        doc.spellNamesByContent()
+        doc.recompute()
+        doc.commitTransaction()
+        self.assertEqual(self.migrationPending(doc), [])
+        self.assertGreater(doc.UndoCount, 0)
+        while doc.UndoCount:
+            doc.undo()
+        undone = os.path.join(self.dir, prefix + "undone.FCStd")
+        doc.saveAs(undone)
+        self.assertEqual(self.checkedInFile(undone), 0)
+        doc.redo()
+        redone = os.path.join(self.dir, prefix + "redone.FCStd")
+        doc.saveAs(redone)
+        self.assertEqual(self.checkedInFile(redone), 2)
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(undone))
+        self.assertIn("Plain", self.migrationPending(doc))
+        self.assertIn("Kept", self.migrationPending(doc))
+        FreeCAD.closeDocument(doc.Name)
+        doc = self.track(FreeCAD.openDocument(redone))
+        self.assertEqual(self.migrationPending(doc), [])
+        FreeCAD.closeDocument(doc.Name)
 
     def testABinderCrossingDocumentsTakesTheIdsOfItsTable(self):
         # Sec 27.76 item 4, 27.78: a SubShapeBinder bound to another

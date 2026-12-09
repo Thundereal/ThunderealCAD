@@ -286,6 +286,31 @@ class _Counted:
         return None
 
 
+class _KeptShape:
+    """A Part::FeaturePython whose execute() leaves its Shape alone, after
+    sleeping Sleep seconds (docs/WorkerProcess.md sec 104)"""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyFloat", "Sleep")
+        obj.Proxy = self
+
+    def execute(self, obj):
+        if obj.Sleep:
+            time.sleep(obj.Sleep)
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+    def __getstate__(self):
+        return None
+
+    def __setstate__(self, state):
+        return None
+
+
 if not getattr(sys.modules.get("FreeCADGui"), "_worker_stand_in", False):
 
     class _OnlyHere(_Counted):
@@ -2319,6 +2344,114 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(ref.S[1], [name])
         self.assertEqual(kept(cut), [])
         self.assertEqual(self.touched(), [])
+
+    def olderCountedFile(self, sleep=0.0):
+        """Document.py's TransactionBranchCases.olderCountedFile(): a file of
+        the naming before and of string ids counted, whose plain feature and
+        Python feature keep their shapes in the migration recompute"""
+        import re
+        import zipfile
+
+        folder = _temp.mkdtemp(prefix="checked")
+        self.addCleanup(shutil.rmtree, folder, True)
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+        group.SetBool("ContentStringIds", False)
+        try:
+            doc = App.newDocument("Checked")
+        finally:
+            group.RemBool("ContentStringIds")
+        doc.BlobCompression = "Deflate"  # entries Python's zipfile reads
+        box = doc.addObject("Part::Box", "Box")
+        doc.recompute()
+        plain = doc.addObject("Part::Feature", "Plain")
+        plain.Shape = box.Shape
+        kept = doc.addObject("Part::FeaturePython", "Kept")
+        _KeptShape(kept)
+        kept.Shape = box.Shape
+        bound = doc.addObject("Part::Box", "Bound")
+        binder = doc.addObject("Part::SubShapeBinder", "Binder")
+        binder.Support = [(bound, "")]
+        doc.recompute()
+        kept.Sleep = sleep
+        path = os.path.join(folder, "checked.FCStd")
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        older = os.path.join(folder, "checked-older.FCStd")
+        with zipfile.ZipFile(path) as src, zipfile.ZipFile(older, "w") as dst:
+            for item in src.infolist():
+                data = src.read(item.filename)
+                if item.filename == "Document.xml":
+                    data, count = re.subn(
+                        rb'ElementMap="([01])\.\d+\.', rb'ElementMap="\1.15.', data
+                    )
+                    self.assertEqual(count, 5)
+                dst.writestr(item, data)
+        return older
+
+    def openedAgain(self, doc, path):
+        """doc saved to path, closed, and opened again: the document, and how
+        many shapes the file says are checked"""
+        import re
+        import zipfile
+
+        doc.saveAs(path)
+        App.closeDocument(doc.Name)
+        with zipfile.ZipFile(path) as z:
+            checked = len(re.findall(rb'<Part [^>]*ElementMapChecked="', z.read("Document.xml")))
+        doc = App.openDocument(path)
+        self.addCleanup(lambda name=doc.Name: name in App.listDocuments()
+                        and App.closeDocument(name))
+        return doc, checked
+
+    @staticmethod
+    def migrationPending(doc):
+        return sorted(o.Name for o in doc.Objects if "MigrationPending" in o.State)
+
+    def testAMigrationAWorkerMadeIsCheckedOnce(self):
+        """The migration recompute made by a worker: the shapes it kept, of
+        another version than this build's, are checked as an inline one
+        leaves them, and the open after asks nothing (docs/WorkerProcess.md
+        sec 104)"""
+        older = self.olderCountedFile()
+        doc = App.openDocument(older)
+        self.addCleanup(lambda name=doc.Name: name in App.listDocuments()
+                        and App.closeDocument(name))
+        self.assertEqual(self.migrationPending(doc), ["Binder", "Bound", "Box", "Kept", "Plain"])
+        self.assertGreater(doc.spellNamesByContent(), 0)
+        pool = App.workerPool(doc)
+        self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+        self.assertTrue(pool.waitRecompute(120), pool.recomputeInfo())
+        info = pool.recomputeInfo()
+        self.assertEqual((info["Unfit"], info["ExecutedHereNames"]), (0, []), info)
+        self.assertGreater(info["Applied"], 0, info)
+        self.assertEqual(self.migrationPending(doc), [])
+        doc, checked = self.openedAgain(doc, older.replace("-older", "-again"))
+        self.assertEqual(checked, 2)
+        self.assertEqual(self.migrationPending(doc), [])
+
+    def testACancelledMigrationChecksNothing(self):
+        """The migration recompute handed to a worker and cancelled before
+        it is put in: nothing ran here, nothing is checked, and the open
+        after asks again (docs/WorkerProcess.md sec 104)"""
+        older = self.olderCountedFile(sleep=3.0)
+        doc = App.openDocument(older)
+        self.addCleanup(lambda name=doc.Name: name in App.listDocuments()
+                        and App.closeDocument(name))
+        doc.spellNamesByContent()
+        pool = App.workerPool(doc)
+        self.assertTrue(pool.recompute(), pool.recomputeInfo()["Reason"])
+        deadline = time.time() + 60
+        while pool.info()["Busy"] < 1 and time.time() < deadline:
+            pool.wait(0.02)
+        self.assertEqual(pool.info()["Busy"], 1, pool.info())
+        pool.cancelRecompute("the test's")
+        self.assertFalse(pool.recomputing(), pool.recomputeInfo())
+        self.assertIn("Plain", self.migrationPending(doc))
+        self.assertIn("Kept", self.migrationPending(doc))
+        doc, checked = self.openedAgain(doc, older.replace("-older", "-cancelled"))
+        self.assertEqual(checked, 0)
+        self.assertIn("Plain", self.migrationPending(doc))
+        self.assertIn("Kept", self.migrationPending(doc))
 
     def testAWorkerSpellsNamesAsTheDocumentDoes(self):
         """An old file counts its string ids until its user accepts the

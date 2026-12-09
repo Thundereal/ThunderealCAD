@@ -6799,3 +6799,62 @@ indicator; off -> the pool empty, Refresh made here with no worker started
 and no copy; on -> a worker again; Python sets it, the button follows;
 off during a job -> put in, then empty; off read back by a second program
 from the same user.cfg).
+
+## 104. A shape the migration recompute kept is checked once (2026-12-09)
+
+Sec 60 left a plain feature asking for its migration recompute at every
+open unless its version differed from this build's in the naming and the
+kernel alone; `keepMigratedNames()` then takes this build's. Any other
+difference kept asking. The common one is a file older than content ids
+(docs/StringTableContentIds.md sec 12): its versions have no `.C`. The
+Yes to the question first spells the table by content, and the recompute
+remakes every shape it can. A shape the recompute keeps -- a plain
+`Part::Feature`, a Python feature whose execute leaves `Shape` alone --
+keeps `1.15.80001.4` against this build's `1.17.80001.4.C`, and is saved
+with it. Answered Yes and saved, a file from scratch (a box, a plain
+feature, a Python feature, a binder) asked again at the next open for
+the plain and the Python feature, inline and by a worker (the binder sets
+its shape, and does not).
+
+**Now.** Where an object marked `MigrationPending` leaves the mark through
+a recompute that ran and succeeded, `Document::_recomputeFeature` tells
+each of its `PropertyComplexGeoData` (`checkedByMigration()`). A worker's
+result is put in by the same call, so this covers both routes. Part's
+shape, still of an older version, records this build's version beside
+its own. Save writes it as the attribute `ElementMapChecked`; Restore
+reads it, and a shape whose checked version is this build's is not
+marked and does not ask. `_Ver` is not changed: the version stays the one
+the names were made with. An older build ignores the attribute and asks
+as before. A later build, whose version differs again, asks once more.
+
+Recorded nothing:
+- a recompute that failed, threw an abort, or was cancelled before a
+  worker's result was put in (nothing ran here);
+- an object the open did not mark, whatever its version;
+- a mark cleared otherwise (`purgeTouched()`);
+- a "?" shape, which Save already settles (commit `0358a4ac79`), and a
+  retained generation (`_BaseShape<N>`), which never asks;
+- a partial document; an export, which writes no version either.
+
+The check is taken as a change of the value without the change being
+announced (`aboutToSetValue()` only): an undo step open around the
+migration recompute -- an edit's `recomputeMigration()`, a script's
+transaction -- holds the value before it. Undoing the step brings the
+question back at the next open, and redoing it removes the question
+again. The shape itself is the same and is not drawn again. The
+transaction log's capture writes the attribute with the value; `Copy`
+and `Paste` carry it.
+
+| file from scratch, Yes, saved, opened again | asked before | after |
+|---|---|---|
+| inline | Kept, Plain | none |
+| one worker | Plain | none |
+
+Tests (Document, `TransactionBranchCases`):
+`testAShapeTheMigrationKeptIsCheckedOnce` (two shapes checked in the
+file, none asked, names the same, still so after a second save),
+`testADeclinedMigrationIsNotChecked`,
+`testAFailedMigrationRecomputeChecksNothing`,
+`testAnUndoneMigrationAsksAgain` (log on and off). TestWorkerPool
+(`TestWorkerRecompute`): `testAMigrationAWorkerMadeIsCheckedOnce`,
+`testACancelledMigrationChecksNothing`.

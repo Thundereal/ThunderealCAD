@@ -19846,6 +19846,8 @@ void Document::setErrorDescription(App::Property *Prop, const char *msg)
 int Document::_recomputeFeature(DocumentObject* Feat)
 {
     DocumentObjectExecReturn  *returnCode = DocumentObject::StdReturn;
+    // Whether the object's own recompute ran, and not only its expressions
+    bool ran = false;
 
     // Also asked of an explicit recompute of the one object (Python's
     // obj.recompute(), a task panel's), which upstream lets through. A
@@ -19899,6 +19901,7 @@ int Document::_recomputeFeature(DocumentObject* Feat)
                     Base::ConsoleContext context(Feat->getFullName());
                     returnCode = Feat->recompute();
                 }
+                ran = true;
                 // An input property changed inside execute(). Property::hasSetValue()
                 // threw, but AtomicPropertyChange's destructor swallows exceptions,
                 // so the latch is what makes this reliably fatal.
@@ -19964,6 +19967,20 @@ int Document::_recomputeFeature(DocumentObject* Feat)
 
     if (returnCode == DocumentObject::StdReturn) {
         Feat->resetError();
+        // The migration recompute the open asked for ran over it and
+        // succeeded: what it kept of an older version is checked, and the
+        // open after asks no more. Only here: not for a recompute of an
+        // object the open did not mark, nor for a mark cleared by other
+        // means (purgeTouched()), nor for a recompute that failed or was
+        // stopped. A worker's result is put in by this same call.
+        if (ran && Feat->testStatus(ObjectStatus::MigrationPending)) {
+            std::vector<Property*> props;
+            Feat->getPropertyList(props);
+            for (auto prop : props) {
+                if (prop->isDerivedFrom(PropertyComplexGeoData::getClassTypeId()))
+                    static_cast<PropertyComplexGeoData*>(prop)->checkedByMigration();
+            }
+        }
     }
     else {
         returnCode->Which = Feat;

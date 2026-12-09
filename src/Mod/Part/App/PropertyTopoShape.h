@@ -163,6 +163,7 @@ public:
 
     std::string getElementMapVersion(bool restored=false) const override;
     void resetElementMapVersion() {_Ver.clear();}
+    void checkedByMigration() override;
 
     void afterRestore() override;
 
@@ -275,6 +276,10 @@ private:
     /// The version a file gave where Restore() found no map to check it
     /// against yet, for afterRestore() to check once the map has come.
     std::string _VerRead;
+    /// This build's version, where a migration recompute kept the value of
+    /// the older one in _Ver (checkedByMigration()), written beside it as
+    /// ElementMapChecked; empty otherwise
+    std::string _VerChecked;
     mutable int _HasherIndex = 0;
     mutable bool _SaveHasher = false;
     mutable bool _RestorePending = false;

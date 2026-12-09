@@ -262,10 +262,6 @@ PyMOD_INIT_FUNC(Part)
     }
     Base::Console().Log("Module: Part\n");
 
-    // What meshShape needs of the parameters, read here on the main thread:
-    // it runs on worker threads, where no parameter is read (MeshService)
-    Part::readMeshSettings();
-
     // This is highly experimental and we should keep an eye on it
     // if we have mysterious crashes
     // The argument must be 'Standard_False' to avoid FPE caused by

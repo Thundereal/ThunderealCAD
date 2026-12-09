@@ -542,12 +542,6 @@ void onChanged(const App::Document& doc)
 namespace
 {
 
-ParameterGrp::handle workerParams()
-{
-    return App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/Workers");
-}
-
 bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
 {
     static fastsignals::scoped_connection conn =
@@ -598,7 +592,6 @@ bool Gui::recomputeByWorkers(App::Document& doc, bool force, bool warnErrors)
 bool Gui::editRecomputeIsLong(const App::Document& doc)
 {
     App::WorkerRecompute::trackTimes();
-    auto group = workerParams();
     if (!App::WorkerParams::getRecomputeEdits() || App::WorkerRecompute::running(doc)
         || !App::WorkerPool::supported()) {
         return false;
@@ -624,7 +617,6 @@ bool Gui::makeEditedFirst(App::DocumentObject& edited)
 {
     App::WorkerRecompute::trackTimes();
     App::Document* doc = edited.getDocument();
-    auto group = workerParams();
     if (!doc || !App::WorkerParams::getRecomputeEdits() || App::WorkerRecompute::running(*doc)
         || !App::WorkerPool::supported() || doc->testStatus(App::Document::Recomputing)) {
         return false;

@@ -17,6 +17,7 @@
 #include <App/Application.h>
 #include <App/DocumentParams.h>
 #include <App/ParamRegistry.h>
+#include <App/WorkerParams.h>
 #include <Base/Parameter.h>
 #include <src/App/InitApplication.h>
 
@@ -106,4 +107,34 @@ TEST_F(ParamThreadsTest, aClassIsMadeWhenItsSideOpens)
     EXPECT_EQ(made, 0);
     App::ParamRegistry::openSide(true);
     EXPECT_EQ(made, 1);
+}
+
+// docs/ParamThreads.md sec 5: the user parameter's signal comes before the
+// class's cache is updated, the class's own signal after it. Code that
+// follows a change listens to the second.
+TEST_F(ParamThreadsTest, aClassSignalComesAfterItsValue)
+{
+    using App::WorkerParams;
+    const bool old = WorkerParams::getEnabled();
+    bool inRaw = old;
+    bool inClass = old;
+    fastsignals::scoped_connection raw =
+        App::GetApplication().GetUserParameter().signalParamChanged.connect(
+            [&](ParameterGrp* grp, ParameterGrp::ParamType, const char* name, const char*) {
+                if (grp == WorkerParams::getHandle() && name
+                    && std::string(name) == "Enabled") {
+                    inRaw = WorkerParams::getEnabled();
+                }
+            });
+    fastsignals::scoped_connection own =
+        WorkerParams::signalParamChanged().connect([&](const char* name) {
+            if (name && std::string(name) == "Enabled") {
+                inClass = WorkerParams::getEnabled();
+            }
+        });
+    WorkerParams::getHandle()->SetBool("Enabled", !old);
+    EXPECT_EQ(inClass, !old) << "the class's signal sees the new value";
+    EXPECT_EQ(inRaw, old) << "the user parameter's signal comes first (the hazard)";
+    WorkerParams::setEnabled(old);
+    EXPECT_EQ(WorkerParams::getEnabled(), old);
 }

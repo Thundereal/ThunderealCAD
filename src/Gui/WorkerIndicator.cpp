@@ -35,44 +35,22 @@
 
 using namespace Gui;
 
-namespace
-{
-
-ParameterGrp::handle workerParams()
-{
-    return App::GetApplication().GetParameterGroupByPath(
-        "User parameter:BaseApp/Preferences/Workers");
-}
-
-}  // namespace
-
 /// Follows the switch whoever sets it: the preference page, Python, the
-/// parameter editor, another button
-class WorkerIndicator::ParamObserver: public ParameterGrp::ObserverType
+/// parameter editor, another button. Through the class's signal, which comes
+/// after its value is current (docs/ParamThreads.md sec 5)
+class WorkerIndicator::ParamObserver
 {
 public:
     explicit ParamObserver(WorkerIndicator* owner)
-        : indicator(owner)
-        , hGrp(workerParams())
-    {
-        hGrp->Attach(this);
-    }
-
-    ~ParamObserver() override
-    {
-        hGrp->Detach(this);
-    }
-
-    void OnChange(Base::Subject<const char*>&, const char* reason) override
-    {
-        if (reason && std::strcmp(reason, "Enabled") == 0) {
-            indicator->updateState();
-        }
-    }
+        : connection(App::WorkerParams::signalParamChanged().connect([owner](const char* name) {
+            if (name && std::strcmp(name, "Enabled") == 0) {
+                owner->updateState();
+            }
+        }))
+    {}
 
 private:
-    WorkerIndicator* indicator;
-    ParameterGrp::handle hGrp;
+    fastsignals::scoped_connection connection;
 };
 
 WorkerIndicator::WorkerIndicator(QWidget* parent)
@@ -91,7 +69,7 @@ WorkerIndicator::~WorkerIndicator() = default;
 
 void WorkerIndicator::updateState()
 {
-    const bool on = workerParams()->GetBool("Enabled", App::WorkerParams::defaultEnabled());
+    const bool on = App::WorkerParams::getEnabled();
     setChecked(on);
     setIcon(QIcon(on ? QStringLiteral(":/icons/workers-on.svg")
                      : QStringLiteral(":/icons/workers-off.svg")));
@@ -128,8 +106,7 @@ void WorkerIndicator::updateState()
 
 void WorkerIndicator::toggle()
 {
-    auto group = workerParams();
-    group->SetBool("Enabled", !group->GetBool("Enabled", App::WorkerParams::defaultEnabled()));
+    App::WorkerParams::setEnabled(!App::WorkerParams::getEnabled());
     // the observer has shown it; a value the same as before sends nothing
     updateState();
 }

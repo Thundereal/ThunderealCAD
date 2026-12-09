@@ -78,11 +78,6 @@ namespace
 constexpr const char* ServerVariable = "THUNDEREAL_SERVICE_SERVER";
 constexpr const char* TokenVariable = "THUNDEREAL_SERVICE_TOKEN";
 
-ParameterGrp::handle params()
-{
-    return GetApplication().GetParameterGroupByPath("User parameter:BaseApp/Preferences/Workers");
-}
-
 /** What the helpers are started by, read on the application's thread
  * (ServiceWorkers::init()): a call comes on a thread of the compute pool,
  * an owner's loop on its own, and a parameter group has no lock -- a read
@@ -134,13 +129,12 @@ std::string saved(const ParameterManager& manager)
 /// On the application's thread: the four values
 void readSettings()
 {
-    auto grp = params();
     Settings read;
     // none with workers switched off (Enabled, the status bar's worker button)
-    read.workers = grp->GetBool("Enabled", App::WorkerParams::defaultEnabled()) ? grp->GetInt("ServiceWorkers", App::WorkerParams::defaultServiceWorkers()) : 0;
-    read.kept = grp->GetInt("ServiceWorkersKept", App::WorkerParams::defaultServiceWorkersKept());
-    read.idle = grp->GetFloat("ServiceIdleSeconds", App::WorkerParams::defaultServiceIdleSeconds());
-    read.command = grp->GetASCII("Command", App::WorkerParams::defaultCommand().c_str());
+    read.workers = App::WorkerParams::getEnabled() ? App::WorkerParams::getServiceWorkers() : 0;
+    read.kept = App::WorkerParams::getServiceWorkersKept();
+    read.idle = App::WorkerParams::getServiceIdleSeconds();
+    read.command = App::WorkerParams::getCommand();
     std::lock_guard<std::mutex> lock(settingsLock());
     auto& s = settings();
     s.workers = read.workers;
@@ -1020,19 +1014,26 @@ void ServiceWorkers::init()
         });
     }
     static fastsignals::scoped_connection changed;
+    static fastsignals::scoped_connection workersChanged;
     // On the thread that changed it: the application's, the one that may
-    // read the groups
+    // read the groups. The helpers copy every group, keys of no table
+    // included, so any change makes the copies stale; the helpers' own
+    // settings are read again through their class's signal, which comes after
+    // its values are current -- the user parameter's signal comes before
+    // (docs/ParamThreads.md sec 5)
     changed = GetApplication().GetUserParameter().signalParamChanged.connect(
-        [](ParameterGrp* grp, ParameterGrp::ParamType, const char*, const char*) {
+        [](ParameterGrp*, ParameterGrp::ParamType, const char*, const char*) {
             if (!onAppThread()) {
                 return;
             }
             copiesStale = true;
-            if (grp && grp->GetPath().find("BaseApp/Preferences/Workers") != std::string::npos) {
-                readSettings();
-            }
             scheduleCopies();
         });
+    workersChanged = WorkerParams::signalParamChanged().connect([](const char*) {
+        if (onAppThread()) {
+            readSettings();
+        }
+    });
 }
 
 std::size_t ServiceWorkers::held()

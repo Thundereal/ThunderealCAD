@@ -1837,6 +1837,13 @@ fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
                 sketch-label-drag-abort.py
                 --timeout 300)
 
+# After a drag aborted in the 3D view (a sketch constraint label's), every
+# navigation style works as before: its next pan, rotate, selection and menu
+# are as from a clean state (docs/DragAbort.md sec 3,
+# NavigationStyle::letGoOfUnheldButtons).
+fc_add_gui_test(GuiDragAbortNavigation_tests_run
+                drag-abort-navigation.py --timeout 900)
+
 # An edit entered from the tree takes the keyboard, so Escape right away
 # leaves it (upstream 22a98d81f0); a click with a tool active keeps the
 # tool's cursor (a1487106ab).

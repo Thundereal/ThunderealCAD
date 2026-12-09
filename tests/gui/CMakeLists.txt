@@ -1830,6 +1830,13 @@ fc_add_gui_test(GuiSketchCancelEdit_tests_run
                 sketch-cancel-edit.py
                 --timeout 240)
 
+# A constraint label drag is aborted by Escape, the right or the middle
+# button: the labels, the undo list and the picture as at the press
+# (docs/DragAbort.md; ViewProviderSketch::abortConstraintDrag).
+fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
+                sketch-label-drag-abort.py
+                --timeout 300)
+
 # An edit entered from the tree takes the keyboard, so Escape right away
 # leaves it (upstream 22a98d81f0); a click with a tool active keeps the
 # tool's cursor (a1487106ab).

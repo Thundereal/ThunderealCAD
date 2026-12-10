@@ -15977,3 +15977,174 @@ class LibraryPathCases(unittest.TestCase):
         boltDoc = bolt.Document.Name
         FreeCAD.closeDocument(copy.Name)
         FreeCAD.closeDocument(boltDoc)
+
+
+class VersionCauseAndCommentCases(unittest.TestCase):
+    # Registers 342 and 344 (docs/TransactionLogJournal.md sec 16.3): a version the
+    # cadence takes -- every N commits, or the first commit the autosave
+    # interval after the last version -- is marked `cause` "auto"; a save and
+    # the Snapshot button are not, nor any version from before the mark (its
+    # trigger is not known). A version carries a comment, which keeps an
+    # unnamed version from eviction as a name does. Both are columns of the
+    # store's `version` table added with no new layout number: a store
+    # without them opens and gets them when written; a store with them opens
+    # in a build that does not know them (testAStoreWithTheColumnsOpens runs
+    # on such a build unchanged).
+
+    def setUp(self):
+        self.param = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document")
+        self.mode = self.param.GetInt("TransactionLog", 2)
+        self.every = self.param.GetInt("TransactionLogSnapshotTransactions", 200)
+        self.keep = self.param.GetInt("TransactionLogKeepVersions", 5)
+        self.param.SetInt("TransactionLog", 2)
+        self.dir = tempfile.mkdtemp(prefix="fc-vercause-")
+        self.docs = []
+
+    def tearDown(self):
+        for name in self.docs:
+            if name in FreeCAD.listDocuments():
+                FreeCAD.closeDocument(name)
+        self.param.SetInt("TransactionLog", self.mode)
+        self.param.SetInt("TransactionLogSnapshotTransactions", self.every)
+        self.param.SetInt("TransactionLogKeepVersions", self.keep)
+        shutil.rmtree(self.dir, True)
+
+    def track(self, doc):
+        self.docs.append(doc.Name)
+        return doc
+
+    def edit(self, doc, name, change):
+        doc.openTransaction(name)
+        change(doc)
+        doc.recompute()
+        doc.commitTransaction()
+
+    def made(self, name):
+        doc = self.track(FreeCAD.newDocument(name))
+        doc.UndoMode = 1
+        self.edit(doc, "create", lambda d: d.addObject("App::FeatureTest", "Obj"))
+        return doc
+
+    def versions(self, doc):
+        return {v["num"]: v for v in doc.getTransactionVersions()}
+
+    def testTheCadenceMarksItsVersionsAuto(self):
+        doc = self.made("Cadence")
+        self.param.SetInt("TransactionLogSnapshotTransactions", 3)
+        for i in range(3):
+            self.edit(doc, "edit", lambda d, i=i: setattr(d.Obj, "Integer", i))
+        self.param.SetInt("TransactionLogSnapshotTransactions", 200)
+        auto = [v for v in doc.getTransactionVersions() if v.get("cause") == "auto"]
+        self.assertEqual(len(auto), 1, doc.getTransactionVersions())
+        self.assertEqual(auto[0]["kind"], "unnamed")
+        # The Snapshot button and a save: no mark
+        snap = doc.snapshotTransactionLog()
+        self.assertEqual(self.versions(doc)[snap].get("cause"), "")
+        doc.saveAs(os.path.join(self.dir, "cadence.FCStd"))
+        saved = max(self.versions(doc))
+        self.assertNotEqual(saved, snap)
+        self.assertEqual(self.versions(doc)[saved].get("cause"), "")
+
+    def testACommentIsKeptAndKeepsTheVersion(self):
+        doc = self.made("Comment")
+        first = doc.snapshotTransactionLog()
+        self.assertTrue(doc.commentTransactionVersion(first, "before the fillets\nsecond line"))
+        self.assertEqual(self.versions(doc)[first]["comment"], "before the fillets\nsecond line")
+        self.assertEqual(self.versions(doc)[first]["kind"], "unnamed")
+        self.assertFalse(doc.commentTransactionVersion(999, "none"))
+        # Evicted as the unnamed are, but for the commented one
+        self.param.SetInt("TransactionLogKeepVersions", 2)
+        nums = []
+        for i in range(4):
+            self.edit(doc, "edit", lambda d, i=i: setattr(d.Obj, "Integer", 10 + i))
+            nums.append(doc.snapshotTransactionLog())
+        held = self.versions(doc)
+        self.assertIn(first, held)
+        self.assertNotIn(nums[0], held)
+        self.assertIn(nums[-1], held)
+        # Its comment cleared, it is evictable again
+        self.assertTrue(doc.commentTransactionVersion(first, ""))
+        self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 99))
+        doc.snapshotTransactionLog()
+        self.assertNotIn(first, self.versions(doc))
+
+    def folder(self, name):
+        path = os.path.join(self.dir, name)
+        os.makedirs(path)
+        doc = self.made(name)
+        doc.saveAs(path)
+        self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 5))
+        doc.save()
+        nums = sorted(self.versions(doc))
+        FreeCAD.closeDocument(doc.Name)
+        return path, nums
+
+    def columns(self, path):
+        import sqlite3
+
+        con = sqlite3.connect(os.path.join(path, "History.db"))
+        try:
+            return [r[1] for r in con.execute("PRAGMA table_info(version)")]
+        finally:
+            con.close()
+
+    def testAStoreWithTheColumnsOpens(self):
+        # What a build that knows the columns leaves: they and their values
+        # in the store. Read by one that does not, too.
+        import sqlite3
+
+        path, nums = self.folder("WithColumns")
+        con = sqlite3.connect(os.path.join(path, "History.db"))
+        try:
+            have = [r[1] for r in con.execute("PRAGMA table_info(version)")]
+            for column in ("cause", "comment"):
+                if column not in have:
+                    con.execute("ALTER TABLE version ADD COLUMN %s TEXT DEFAULT ''" % column)
+            con.execute("UPDATE version SET cause='auto', comment='by hand' WHERE num=?",
+                        (nums[0],))
+            con.commit()
+        finally:
+            con.close()
+        doc = self.track(FreeCAD.openDocument(path))
+        self.assertEqual(sorted(self.versions(doc)), nums)
+        self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 6))
+        doc.save()
+        self.assertGreater(len(self.versions(doc)), len(nums) - 1)
+
+    def testWhatTheColumnsHoldIsRead(self):
+        import sqlite3
+
+        path, nums = self.folder("ReadBack")
+        con = sqlite3.connect(os.path.join(path, "History.db"))
+        try:
+            con.execute("UPDATE version SET cause='auto', comment='by hand' WHERE num=?",
+                        (nums[0],))
+            con.commit()
+        finally:
+            con.close()
+        doc = self.track(FreeCAD.openDocument(path))
+        v = self.versions(doc)[nums[0]]
+        self.assertEqual((v["cause"], v["comment"]), ("auto", "by hand"))
+
+    def testAStoreWithoutTheColumnsGetsThemWhenWritten(self):
+        import sqlite3
+
+        path, nums = self.folder("WithoutColumns")
+        con = sqlite3.connect(os.path.join(path, "History.db"))
+        try:
+            for column in ("cause", "comment"):
+                if column in [r[1] for r in con.execute("PRAGMA table_info(version)")]:
+                    con.execute("ALTER TABLE version DROP COLUMN %s" % column)
+            con.commit()
+        finally:
+            con.close()
+        self.assertNotIn("comment", self.columns(path))
+        doc = self.track(FreeCAD.openDocument(path))
+        held = self.versions(doc)
+        self.assertEqual(sorted(held), nums)
+        self.assertTrue(all(v["cause"] == "" and v["comment"] == "" for v in held.values()),
+                        held)
+        self.assertTrue(doc.commentTransactionVersion(nums[0], "later"))
+        self.assertEqual(self.versions(doc)[nums[0]]["comment"], "later")
+        self.assertIn("comment", self.columns(path))
+        self.assertIn("cause", self.columns(path))

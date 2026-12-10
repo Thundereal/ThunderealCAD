@@ -4425,3 +4425,9 @@ fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
 # (register 316)
 fc_add_gui_test(GuiTdSectionOkOtherName_tests_run td-section-ok-other-name.py
                 --timeout 200)
+
+# A PartDesign handle's tip waiting to show is cancelled by any press: it
+# does not come up behind the handle's menu (339).
+fc_add_gui_test(GuiHandleTipCancelledByPress_tests_run
+                handle-tip-cancelled-by-press.py
+                --timeout 300)

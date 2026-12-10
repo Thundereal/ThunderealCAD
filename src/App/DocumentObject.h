@@ -84,6 +84,11 @@ enum ObjectStatus {
     // and not recomputed since; never saved. An edit recomputes what it
     // needs while any of that carries it (Document::recomputeMigration).
     MigrationPending = 23,
+    // The document's recompute in progress has come to it -- made it, or
+    // passed it over -- while it is PendingRecompute; cleared with that.
+    // What a callback asks of an object the recompute has still to come to
+    // is left to it (TechDraw::DrawView::leftToTheRecompute, register 297).
+    RecomputePassed = 24,
 };
 
 /** Return object for feature execution

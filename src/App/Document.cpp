@@ -19434,6 +19434,10 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
             FC_LOG("Recompute pass " << passes);
             for (; idx < topoSortedObjects.size(); ++idx) {
                 auto obj = topoSortedObjects[idx];
+                // come to, whatever is done with it below -- passed over for
+                // a dependency that failed too
+                if (obj->isAttachedToDocument())
+                    obj->setStatus(ObjectStatus::RecomputePassed, true);
                 if(!obj->isAttachedToDocument() || filter.find(obj)!=filter.end())
                     continue;
                 // A frozen object keeps its result, so the objects depending
@@ -19546,6 +19550,7 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
         if(!obj->isAttachedToDocument())
             continue;
         obj->setStatus(ObjectStatus::PendingRecompute,false);
+        obj->setStatus(ObjectStatus::RecomputePassed,false);
         obj->setStatus(ObjectStatus::Recompute2,false);
     }
 

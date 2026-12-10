@@ -355,6 +355,11 @@ void DrawPage::updateAllViews(bool reuseStored)
         getAllViews();//unordered list of views within page
 
     //first, make sure all the Parts have been executed so GeometryObjects exist
+    // What a part view made again makes of its balloons and dimensions when
+    // its making ends -- inline, inside recomputeFeature(), or later from
+    // its callbacks -- is not made here again: on an open, a balloon of a
+    // projection group's item was made twice (register 297)
+    std::set<App::DocumentObject*> madeByTheirViews;
     for (auto& v : featViews) {
         TechDraw::DrawViewPart* part = dynamic_cast<TechDraw::DrawViewPart*>(v);
         if (part) {
@@ -362,22 +367,33 @@ void DrawPage::updateAllViews(bool reuseStored)
             if (reuseStored && part->canReuseStoredGeometry()) {
                 continue;
             }
+            const uint64_t before = part->makingsBegun();
             part->recomputeFeature();
+            if (part->makingsBegun() == before) {
+                // nothing made: what derives from it is made below
+                continue;
+            }
+            for (auto* b : part->getBalloons()) {
+                madeByTheirViews.insert(b);
+            }
+            for (auto* d : part->getDimensions()) {
+                madeByTheirViews.insert(d);
+            }
         }
     }
     //second, do the rest of the views that may depend on a part view
-    updateDerivedViews();
+    updateDerivedViews(madeByTheirViews);
 }
 
 //! the views that are derived from a part view rather than from the model:
 //! dimensions, balloons, hatches, leader lines.  What they hold is transient
 //! and cheap, and it is read off the part view geometry.
 //TODO: check if we have 2 layers of dependency (ex. leader > weld > tile?)
-void DrawPage::updateDerivedViews()
+void DrawPage::updateDerivedViews(const std::set<App::DocumentObject*>& madeByTheirViews)
 {
     for (auto& v : getAllViews()) {
         TechDraw::DrawViewPart* part = dynamic_cast<TechDraw::DrawViewPart*>(v);
-        if (part) {
+        if (part || madeByTheirViews.count(v)) {
             continue;
         }
 

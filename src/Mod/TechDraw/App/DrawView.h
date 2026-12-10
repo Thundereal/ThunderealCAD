@@ -170,6 +170,16 @@ public:
      * docs/WorkerProcess.md sec 39.
      */
     static bool makesInline();
+    /** Whether `obj`, which a view's making asks to be made again at its
+     * end, is left to the document's recompute instead: that recompute has
+     * it in its queue still and comes to it after the view it depends on.
+     * Asked here as well, it was made twice in the one recompute -- by the
+     * view's callback, inline or pumped into the recompute by its progress
+     * bar, and by the engine (register 297; 288 for a dimension's error
+     * said twice). Marked to be recomputed, so that the engine does not
+     * pass over it for none of its own properties changing.
+     */
+    static bool leftToTheRecompute(App::DocumentObject* obj);
 
     void translateLabel(std::string context, std::string baseName, std::string uniqueName);
 

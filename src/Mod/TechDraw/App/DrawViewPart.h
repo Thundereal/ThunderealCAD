@@ -417,9 +417,6 @@ public:
 
     virtual void postHlrTasks();
     void makingFailed() override;
-    //! whether the dimension `dim`, asked again at a making's end, is left
-    //! to the document's recompute this view is executed in (inline)
-    bool leftToTheRecompute(const App::DocumentObject* dim) const;
     //! the view had nothing drawn when its file was opened, and has drawn
     //! nothing since: what a format kept by number alone is put on at its
     //! first drawing cannot be checked (CosmeticExtension::syncGeomFormatNames)
@@ -450,6 +447,9 @@ public:
     void checkHatchFaces(App::DocumentObject* hatch, const std::vector<std::string>& subNames);
     bool waitingForFaces() const { return m_waitingForFaces; }
     bool waitingForHlr() const { return m_waitingForHlr; }
+    //! how many makings of its geometry have begun (buildGeometryObject):
+    //! one begun makes the view's balloons and dimensions when it ends
+    uint64_t makingsBegun() const { return m_makingsBegun; }
     bool waitingForResult() const override;
 
 protected:
@@ -569,6 +569,7 @@ private:
     bool installStored();
     bool m_waitingForFaces = false;
     bool m_waitingForHlr = false;
+    uint64_t m_makingsBegun = 0;
 
     std::unique_ptr<QFutureWatcher<void>> m_hlrWatcher;
     std::unique_ptr<QFutureWatcher<void>> m_faceWatcher;

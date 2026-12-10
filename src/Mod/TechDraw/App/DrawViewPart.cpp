@@ -434,6 +434,7 @@ Part::TopoShape DrawViewPart::centerScaleRotate(DrawViewPart* dvp, Part::TopoSha
 void DrawViewPart::buildGeometryObject(const Part::TopoShape& shape, const gp_Ax2& viewAxis)
 {
     abortMakeGeometry();
+    ++m_makingsBegun;
 
     TechDraw::GeometryObjectPtr go(
         std::make_shared<TechDraw::GeometryObject>(getNameInDocument(), this));
@@ -811,22 +812,14 @@ void DrawViewPart::makingFailed()
     // formats' first drawing will be one they were not saved with
     noteDrawing(false);
     for (auto& d : getDimensions()) {
+        if (leftToTheRecompute(d)) {
+            continue;
+        }
         Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(
             App::ObjectStatus::NoTouch, d);
         d->enforceRecompute();
         d->recomputeFeature();
     }
-}
-
-//! A making ended inside this view's own execute() -- inline -- in a
-//! recompute of the document that has `dim` in its queue still: the document
-//! executes it right after this view, which it depends on. Asked here as
-//! well, it was executed twice in the one recompute, and an error of it said
-//! twice in the report (288)
-bool DrawViewPart::leftToTheRecompute(const App::DocumentObject* dim) const
-{
-    return testStatus(App::Recompute) && dim
-        && dim->testStatus(App::ObjectStatus::PendingRecompute);
 }
 
 //! run any tasks that need to been done after geometry is available
@@ -854,6 +847,10 @@ void DrawViewPart::postHlrTasks()
     //references will be invalid until the geometry exists
     std::vector<TechDraw::DrawViewBalloon*> bals = getBalloons();
     for (auto& b : bals) {
+        // one the recompute this making ends in comes to after: its own
+        if (leftToTheRecompute(b)) {
+            continue;
+        }
         Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, b);
         b->enforceRecompute();
         b->recomputeFeature();
@@ -865,10 +862,6 @@ void DrawViewPart::postHlrTasks()
         std::vector<TechDraw::DrawViewDimension*> dims = getDimensions();
         for (auto& d : dims) {
             if (leftToTheRecompute(d)) {
-                // to be judged against this making when the document comes
-                // to it, which it otherwise skips: none of its own
-                // properties changed (docs/WorkerProcess.md sec 111)
-                d->enforceRecompute();
                 continue;
             }
             Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, d);
@@ -992,8 +985,6 @@ void DrawViewPart::postFaceExtractionTasks()
     std::vector<TechDraw::DrawViewDimension*> dims = getDimensions();
     for (auto& d : dims) {
         if (leftToTheRecompute(d)) {
-            // to be judged when the document comes to it (postHlrTasks)
-            d->enforceRecompute();
             continue;
         }
         Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, d);

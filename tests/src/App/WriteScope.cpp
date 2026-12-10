@@ -137,6 +137,17 @@ TEST(WriteEffects, aDeferredLoadsValueIsNoChange)
     EXPECT_EQ(fx(C::DeferredLoad, "u"), 0U);
 }
 
+TEST(WriteEffects, anAdoptionsWriteHasAnEditsEffects)
+{
+    // The cause is read by the worker pool's judges only (register 302):
+    // what the write does to the undo stack, the file and the modified flag
+    // is an edit's, so an adopted look is saved as before
+    for (const char* which : {"", "v", "m", "u", "n", "l", "vu", "t"}) {
+        EXPECT_EQ(fx(C::Adoption, which), fx(C::Edit, which)) << which;
+        EXPECT_EQ(fx(C::Adoption | C::Restoring, which), fx(C::Restoring, which)) << which;
+    }
+}
+
 TEST(WriteEffects, aTouchIsAnEditButLeavesTheObjectsFileAlone)
 {
     // The touch state is saved in the document's own file, which every

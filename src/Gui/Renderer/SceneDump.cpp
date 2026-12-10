@@ -20,6 +20,7 @@
  ****************************************************************************/
 
 #include "SceneDump.h"
+#include "RenderLog.h"
 #include "ImageDecode.h"
 #include "MeshSimplify.h"
 #include "SceneLadder.h"
@@ -1412,8 +1413,8 @@ static void decodeInto(TextureImage &tex, const uint8_t *bytes, size_t size)
         // Said once per payload rather than swallowed: the map then
         // draws as missing, and a picture drawn wrong with no line in
         // the log is the one failure this transport must not have.
-        std::fprintf(stderr, "scene: texture payload of %zu bytes would "
-                             "not decode (%d components)\n",
+        FC_RENDER_WARN("scene: texture payload of %zu bytes would "
+                       "not decode (%d components)\n",
                      size, tex.numComponents);
         tex.pixels.clear();
     }

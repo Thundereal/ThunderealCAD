@@ -2098,7 +2098,7 @@ bgfx::ShaderHandle fcLoadShader(const char *name, const char *path)
     if (!bgfx::isValid(h)) {
         // Missing, unreadable, or not a shader binary this bgfx accepts
         // (createShader rejects a bad signature by itself).
-        qWarning() << "bgfx: shader unloadable:" << file.c_str();
+        FC_RENDER_ERR("bgfx: shader unloadable: %s\n", file.c_str());
         return h;
     }
     bgfx::setName(h, name);

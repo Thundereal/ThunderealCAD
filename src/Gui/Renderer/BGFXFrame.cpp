@@ -6846,7 +6846,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
                 static bool warned = false;
                 if (!warned) {
                     warned = true;
-                    fprintf(stderr,
+                    FC_RENDER_WARN(
                             "bgfx: overlay feed %d dropped (only %d"
                             " overlay views)\n", ov.first,
                             int(BGFXView::NumOverlayViews));
@@ -7427,7 +7427,7 @@ bool BGFXRenderer::Private::render(const QColor &col,
                 && !BGFXView::writeDumpImage(captureRequest.path,
                                              rgba.data(),
                                              capturePixW, capturePixH))
-            fprintf(stderr, "bgfx: frame dump write failed: %s\n",
+            FC_RENDER_WARN("bgfx: frame dump write failed: %s\n",
                     captureRequest.path.c_str());
 #endif
         captureReadyFrame = 0;
@@ -7844,8 +7844,8 @@ bool BGFXRenderer::Private::render(const QColor &col,
     }
 
     if (!hasScene && !scene.empty())
-        qDebug() << "bgfx: scene consumed:" << view->drawcount
-                 << "draws," << view->meshes.size() << "meshes";
+        FC_RENDER_LOG("bgfx: scene consumed: %d draws, %zu meshes\n",
+                      int(view->drawcount), view->meshes.size());
 
     if (getenv("FC_BGFX_DEBUG_READBACK"))
         fprintf(stderr, "bgfx frame %llu: scene=%zu sel=%zu hl=%zu"

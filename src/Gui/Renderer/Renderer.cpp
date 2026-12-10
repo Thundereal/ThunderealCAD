@@ -22,6 +22,7 @@
 
 #include "Renderer.h"
 #include "DeviceAdopt.h"
+#include "RenderLog.h"
 
 #include <chrono>
 #include <mutex>
@@ -321,7 +322,7 @@ std::unique_ptr<Renderer> RendererFactory::create(
     auto it = rendererTypes().find(type);
     if (it == rendererTypes().end()) {
         if (type.size() && type != "Default")
-            qWarning() << "Renderer '" << type.c_str() << "' not supported";
+            FC_RENDER_WARN("Renderer '%s' not supported\n", type.c_str());
     } else
         res = it->second->create(type, widget, publishOnly);
     return res;

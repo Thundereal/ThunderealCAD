@@ -1838,6 +1838,9 @@ bool ToolTip::eventFilter(QObject* o, QEvent*e)
     auto w = static_cast<QWidget*>(o);
     switch(e->type()) {
     case QEvent::MouseButtonPress:
+    // a menu opened by the keyboard as by a click: no tip waiting to show
+    // comes up behind it (339)
+    case QEvent::ContextMenu:
         hideText();
         break;
     case QEvent::KeyPress:

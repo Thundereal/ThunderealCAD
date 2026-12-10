@@ -396,6 +396,12 @@ public:
 protected:
     bool eventFilter(QObject* watched, QEvent* event) override
     {
+        // Any press, anywhere, and a context menu: the tip waiting to show
+        // does not come up behind what the click opens (339)
+        if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::ContextMenu) {
+            Gizmo::cancelTip();
+            return false;
+        }
         if (event->type() != QEvent::ToolTip || !tipHandle || !watched->isWidgetType()) {
             return false;
         }
@@ -428,6 +434,17 @@ void Gizmo::setMenu(MenuCallback callback, const QString& toolTip)
         filtered = true;
         qApp->installEventFilter(new HandleTipFilter(qApp));
     }
+}
+
+void Gizmo::cancelTip()
+{
+    if (!tipHandle) {
+        return;
+    }
+    // the rest's timer finds a serial not its own; the handle stays the one
+    // whose Qt tip requests are taken
+    ++tipHandle->tipSerial;
+    handleTip().hide(tipHandle->menuToolTip);
 }
 
 void Gizmo::restTip(const SbVec2s& pos)

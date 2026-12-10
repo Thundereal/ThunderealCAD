@@ -621,8 +621,20 @@ public:
          */
         explicit AtomicPropertyChange(P & prop, bool markChange=true) : mProp(prop) {
             mProp.signalCounter++;
-            if (markChange)
-                aboutToChange();
+            if (markChange) {
+                // A change refused before it is made (aboutToSetValue()
+                // throws: a pinned version, a document still loading) must
+                // not leave the count raised: this destructor does not run
+                // for a constructor that throws, and a count that never
+                // falls back to one silences every later change.
+                try {
+                    aboutToChange();
+                }
+                catch (...) {
+                    mProp.signalCounter--;
+                    throw;
+                }
+            }
         }
 
         /** Mark the property as changed
@@ -633,7 +645,14 @@ public:
         void aboutToChange() {
             if (!mProp.hasChanged) {
                 mProp.hasChanged = true;
-                mProp.aboutToSetValue();
+                try {
+                    mProp.aboutToSetValue();
+                }
+                catch (...) {
+                    // refused before the change: nothing changed to signal
+                    mProp.hasChanged = false;
+                    throw;
+                }
             }
         }
 

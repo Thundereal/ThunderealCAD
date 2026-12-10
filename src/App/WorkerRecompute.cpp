@@ -2130,6 +2130,11 @@ void apply(State& s)
         schedule(s);
         return;
     }
+    // The put-in is the program filling the document in, as a load is, not
+    // a user's edit. Its timer can fire in a command's nested event loop,
+    // with that command's edit guard standing, and a document still loading
+    // (LiveImport) would then refuse the put-in partway (register 308).
+    Document::UserEditSuspend program;
     const double reading = now();
     // The times of the part that came last, the one waited for
     const State::Part* last = nullptr;

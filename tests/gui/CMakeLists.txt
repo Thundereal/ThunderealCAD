@@ -67,6 +67,14 @@ if(EXISTS "${_fc_chess_glb}")
                     --timeout 420)
 endif()
 
+# A refused edit leaves nothing written (register 308, docs/DocumentLoad.md
+# sec 15.2): the edit guard asks before the change, the outermost guard
+# rolls back what the edit wrote before the refusal, the editors that are
+# no command raise the guard, and Std_Delete shows no box. A document held
+# loading by Gui.setLiveImport; the scores are in the commit messages.
+fc_add_gui_test(GuiEditRefusedBeforeChange_tests_run edit-refused-before-change.py
+                --timeout 300)
+
 # A remote pick on a headless serve source comes back as a scene push
 # (docs/ThinClient.md sec 8.9 step 0): the selection root fed nothing
 # without a viewer, and the source was no selection observer.

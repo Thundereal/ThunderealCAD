@@ -4881,10 +4881,14 @@ namespace
 // what it may not do is change ANY document that is still filling -- not only
 // the one that happened to be active when it started.
 bool s_userEditing = false;
+/// How many edits checkUserEdit() has refused, ever: a guard compares the
+/// count at its end with the one at its start (~UserEditGuard)
+unsigned s_userEditRefusals = 0;
 }  // namespace
 
 Document::UserEditGuard::UserEditGuard()
     : toggled(!s_userEditing)
+    , refusals(s_userEditRefusals)
 {
     if (toggled) {
         s_userEditing = true;
@@ -4893,8 +4897,30 @@ Document::UserEditGuard::UserEditGuard()
 
 Document::UserEditGuard::~UserEditGuard()
 {
-    if (toggled) {
-        s_userEditing = false;
+    if (!toggled) {
+        return;
+    }
+    s_userEditing = false;
+    if (s_userEditRefusals == refusals) {
+        return;
+    }
+    // A refused edit leaves nothing behind (register 308). The refusal stops
+    // the write it was asked at, before the value changes, but what the same
+    // command or widget wrote before it -- in a document that is not loading,
+    // or in one that has finished -- is in the active transaction, and the
+    // transaction's own committer commits whatever it holds as it unwinds.
+    // So the edit is aborted here: after the guard is down, so the rollback's
+    // own writes are not refused, and before the committer, which is declared
+    // ahead of the guard (Command::_invoke) and finds nothing left to commit.
+    // A write made with no transaction open (a NoTransaction command, undo
+    // turned off) has nothing to roll it back, and stays.
+    try {
+        GetApplication().closeActiveTransaction(true);
+    }
+    catch (Base::Exception &e) {
+        e.ReportException();
+    }
+    catch (...) {
     }
 }
 
@@ -4986,6 +5012,7 @@ void Document::checkUserEdit(const Document *doc, const DocumentObject *obj,
     // Said here, where the object and property are still known -- the command
     // itself could not have said it, which is the whole reason for this check.
     Base::Console().warning("%s\n", str.str().c_str());
+    ++s_userEditRefusals;
     // AbortException rather than a plain error: Command::_invoke() already
     // treats it as "this operation stopped, and has explained itself", so it
     // unwinds without the modal dialog a Base::Exception would raise -- and a

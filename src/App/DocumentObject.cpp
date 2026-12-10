@@ -1072,6 +1072,13 @@ void DocumentObject::onBeforeChange(const Property* prop)
                           || link->testFlag(PropertyLinkBase::LinkRestoring))))
         _pDoc->checkNotFrozen(prop->getName() ? prop->getName() : "a property");
 
+    // A user's edit of a document that is still loading is refused here,
+    // before the value changes (Document::UserEditGuard). Asked in
+    // onChanged() alone it was refused only after the write: the guard said
+    // "Stopped at" the property, and the property kept the new value, from a
+    // command and from the property editor alike (register 308).
+    Document::checkUserEdit(getDocument(), this, prop);
+
     if (prop == &Label)
         oldLabel = Label.getStrValue();
 

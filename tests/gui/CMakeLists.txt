@@ -3941,6 +3941,7 @@ fc_add_gui_test(GuiDocksFitTheScreen_tests_run docks-fit-the-screen.py --timeout
 # bgfx on OpenGL at MSAA 4x shows the view, PBR and volumetrics on too; a
 # refused depth framebuffer no longer drops the colour blit (SmokeTesting step 1).
 fc_add_gui_test(GuiBgfxGlMsaaViewDrawn_tests_run bgfx-gl-msaa-view-drawn.py --timeout 300)
+fc_add_gui_test(GuiRendererPrintsToLog_tests_run renderer-prints-to-log.py --timeout 300)
 # FreeCAD as a native Wayland client, on a private headless GNOME Shell
 # (gui-test.sh, `# gui-test: wayland`): the session's GL is desktop OpenGL,
 # the renderer's warm-up no longer crashes in Vulkan, and the 3D view's own

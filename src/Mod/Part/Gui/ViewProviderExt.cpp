@@ -4460,13 +4460,31 @@ void ViewProviderPartExt::giveClassAppearance()
         look.diffuseColor = PointColor.getValue();
         store.setBase(Store::Vertex, look);
     }
-    if(classLooks & ClassFlags) {
-        feat->MapFaceColor.setValue(MapFaceColor.getValue());
-        feat->MapLineColor.setValue(MapLineColor.getValue());
-        feat->MapPointColor.setValue(MapPointColor.getValue());
-        feat->MapTransparency.setValue(MapTransparency.getValue());
-        feat->ForceMapColors.setValue(ForceMapColors.getValue());
-    }
+    if(classLooks & ClassFlags)
+        giveMapFlags(feat);
+}
+
+/** The colour-mapping flags, into the object, each only where it differs
+ *
+ * A PropertyBool signals its object even when set to the value it holds, and
+ * that write is a change of the design to whoever is watching: a worker's
+ * migration recompute out during an older file's read was dropped with "the
+ * design changed: Box.MapFaceColor written" when the progressive drain made
+ * this view provider after the Yes (register 302). The flags are outputs that
+ * feed no execute (Part::Feature, Prop_Output); the same value written again
+ * changes nothing anyone could see.
+ */
+void ViewProviderPartExt::giveMapFlags(Part::Feature *feat) const
+{
+    auto give = [](App::PropertyBool &to, bool value) {
+        if (to.getValue() != value)
+            to.setValue(value);
+    };
+    give(feat->MapFaceColor, MapFaceColor.getValue());
+    give(feat->MapLineColor, MapLineColor.getValue());
+    give(feat->MapPointColor, MapPointColor.getValue());
+    give(feat->MapTransparency, MapTransparency.getValue());
+    give(feat->ForceMapColors, ForceMapColors.getValue());
 }
 
 /** Take into the object what a file older than its store has of its looks
@@ -4480,11 +4498,7 @@ void ViewProviderPartExt::giveClassAppearance()
 void ViewProviderPartExt::adoptAppearance(Part::Feature *feat)
 {
     Store &store = feat->ElementAppearance;
-    feat->MapFaceColor.setValue(MapFaceColor.getValue());
-    feat->MapLineColor.setValue(MapLineColor.getValue());
-    feat->MapPointColor.setValue(MapPointColor.getValue());
-    feat->MapTransparency.setValue(MapTransparency.getValue());
-    feat->ForceMapColors.setValue(ForceMapColors.getValue());
+    giveMapFlags(feat);
 
     Store::Edit edit(store);
     const App::MaterialAppearance base = ShapeAppearance.getBase();

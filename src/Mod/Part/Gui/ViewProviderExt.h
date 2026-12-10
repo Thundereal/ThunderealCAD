@@ -960,6 +960,8 @@ protected:
     void writeColours(int kind, const std::vector<App::Color> &values);
     void giveClassAppearance();
     void adoptAppearance(Part::Feature *feat);
+    /// The colour-mapping flags into the object, each only where it differs
+    void giveMapFlags(Part::Feature *feat) const;
     /// After a document is read: the looks taken from the object, or given
     /// to one that came out of a file with none
     void finishAppearance();

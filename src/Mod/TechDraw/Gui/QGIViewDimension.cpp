@@ -183,14 +183,7 @@ void QGIDatumLabel::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
         return;
     }
 
-    auto ViewProvider = dynamic_cast<ViewProviderDimension*>(
-        qgivDimension->getViewProvider(qgivDimension->getViewObject()));
-    if (!ViewProvider) {
-        qWarning() << "QGIDatumLabel::mouseDoubleClickEvent: No valid view provider";
-        return;
-    }
-
-    ViewProvider->startEdit();
+    qgivDimension->startEditFromPage();
     QGraphicsItem::mouseDoubleClickEvent(event);
 }
 
@@ -678,6 +671,30 @@ void QGIViewDimension::mousePressEvent(QGraphicsSceneMouseEvent* event)
         return;
     }
     QGraphicsItem::mousePressEvent(event);
+}
+
+void QGIViewDimension::startEditFromPage()
+{
+    auto vp = dynamic_cast<ViewProviderDimension*>(getViewProvider(getViewObject()));
+    if (!vp) {
+        qWarning() << "QGIViewDimension::startEditFromPage: No valid view provider";
+        return;
+    }
+    vp->startEdit();
+}
+
+void QGIViewDimension::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
+{
+    // Over the lines, the arrows, the extension lines and the reference flag
+    // the press -- and with it the double click -- comes to the dimension,
+    // not to its label (which takes its own). The whole dimension lights on
+    // hover, and a double click there started nothing (register 322).
+    if (event->button() == Qt::LeftButton) {
+        startEditFromPage();
+        event->accept();
+        return;
+    }
+    QGIView::mouseDoubleClickEvent(event);
 }
 
 void QGIViewDimension::hoverMoveEvent(QGraphicsSceneHoverEvent* event)

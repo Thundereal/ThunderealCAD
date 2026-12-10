@@ -1,0 +1,147 @@
+"""The bgfx renderer prints nothing to the terminal on a plain start; its
+narration is a log the "Renderer" level lets through.
+
+The user's console (2026-12-10, register 345): each 3D view the renderer
+set up wrote
+
+    bgfx: view init 1164x778 msaa 4
+    bgfx: blit cache create msaa 4 color 61 (isTex 1) depth 6 (isTex 1)
+
+to the terminal FreeCAD was started from: raw printf()s, past the console,
+the log file and the log levels alike. They now go through the console
+under the "Renderer" log tag (src/Gui/Renderer/RenderLog.h): narration at
+Log, silent by default; a lost effect or a fallback a warning.
+
+A 3D view on bgfx - OpenGL, the report view logging on:
+  - a plain start: nothing from the renderer on the process's stdout or
+    stderr (the test's run.log, read after a flush), and no renderer
+    line in the report view -- no Renderer warning on a plain start;
+  - FreeCAD.setLogLevel('Renderer', 'Log') and a new view: its
+    "bgfx: view init" in the report view, and still nothing on stdout.
+"""
+import ctypes
+import os
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+from PySide import QtCore, QtWidgets
+
+OUT = os.environ["GT_OUT"]
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+VIEW = "User parameter:BaseApp/Preferences/View"
+OUTPUT = "User parameter:BaseApp/Preferences/OutputWindow"
+GL = "bgfx - OpenGL"
+state = {"done": False, "saved": None}
+
+
+def note(msg):
+    with open(RESULT, "a", encoding="utf-8") as f:
+        f.write(str(msg) + "\n")
+        f.flush()
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def settle(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.02)
+
+
+def terminal():
+    """What the process wrote to its stdout and stderr so far: run.log,
+    after C's buffers are flushed"""
+    ctypes.CDLL(None).fflush(None)
+    try:
+        with open(os.path.join(OUT, "run.log"), encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def report():
+    view = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+    return view.toPlainText() if view else ""
+
+
+def renderer_lines(text):
+    return [line.strip()[:120] for line in text.splitlines() if "bgfx" in line]
+
+
+def a_view(tag):
+    """A new document's 3D view of a box, drawn by the renderer"""
+    doc = FreeCAD.newDocument("Log" + tag)
+    box = doc.addObject("Part::Box", "Box")
+    doc.recompute()
+    settle(1.0)
+    view = FreeCADGui.ActiveDocument.ActiveView
+    view.viewIsometric()
+    view.fitAll()
+    settle(3.0)
+    return doc
+
+
+def run():
+    prefs = FreeCAD.ParamGet(VIEW)
+    out = FreeCAD.ParamGet(OUTPUT)
+    state["level"] = FreeCAD.getLogLevel("Renderer")
+    state["saved"] = (prefs.GetInt("RenderCache", 0),
+                      prefs.GetGroup("Render").GetString("Type", ""),
+                      out.GetBool("checkLogging", False))
+    try:
+        prefs.SetInt("RenderCache", 3)
+        prefs.GetGroup("Render").SetString("Type", GL)
+        out.SetBool("checkLogging", True)
+        before = len(terminal())
+        doc = a_view("Plain")
+        view = FreeCADGui.ActiveDocument.ActiveView
+        kind = view.getRendererType() if hasattr(view, "getRendererType") else "?"
+        note("INFO the view's renderer: %s; Renderer log level %s"
+             % (kind, FreeCAD.getLogLevel("Renderer")))
+        said = renderer_lines(terminal()[before:])
+        check("a plain start: nothing from the renderer on the terminal", said == [], said[:4])
+        shown = renderer_lines(report())
+        check("a plain start: no Renderer warning in the report view", shown == [], shown[:4])
+        FreeCAD.closeDocument(doc.Name)
+        settle(0.5)
+
+        FreeCAD.setLogLevel("Renderer", "Log")
+        before = len(terminal())
+        doc = a_view("Logged")
+        shown = renderer_lines(report())
+        check("the Renderer level at Log: the view's init in the report view",
+              any("bgfx: view init" in line for line in shown), shown[:4])
+        said = renderer_lines(terminal()[before:])
+        check("the Renderer level at Log: still nothing on the terminal", said == [], said[:4])
+        FreeCAD.closeDocument(doc.Name)
+        settle(0.5)
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace(chr(10), " | "))
+    finally:
+        finish()
+
+
+def finish():
+    if state["done"]:
+        return
+    state["done"] = True
+    if "level" in state:
+        FreeCAD.setLogLevel("Renderer", state["level"])
+    if state["saved"]:
+        prefs = FreeCAD.ParamGet(VIEW)
+        prefs.SetInt("RenderCache", state["saved"][0])
+        prefs.GetGroup("Render").SetString("Type", state["saved"][1])
+        FreeCAD.ParamGet(OUTPUT).SetBool("checkLogging", state["saved"][2])
+    for name in list(FreeCAD.listDocuments().keys()):
+        FreeCAD.closeDocument(name)
+    note("DONE")
+    QtCore.QTimer.singleShot(300, QtCore.QCoreApplication.quit)
+
+
+QtCore.QTimer.singleShot(1500, run)

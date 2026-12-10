@@ -467,8 +467,10 @@ void QGIViewPart::drawAllEdges()
         }
 
         if (!(*itGeom)->getHlrVisible()) {
+            // the pattern for the width the line is drawn at: a standard of
+            // lengths (ANSI) divides them by the width given (register 360)
             item->setLinePen(m_dashedLineGenerator->getLinePen(Preferences::HiddenLineStyle(),
-                                                               vp->lineWidthScaled()));
+                                                               vp->hiddenWidthScaled()));
             item->setWidth(Rez::guiX(vp->hiddenWidthScaled()));   //thin
             item->setZValue(ZVALUE::HIDEDGE);
         }

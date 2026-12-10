@@ -2838,6 +2838,15 @@ fc_add_gui_test(GuiPreMeshWaitReleasesGil_tests_run premesh-wait-releases-gil.py
 fc_add_gui_test(GuiDrainClaimQuitExit_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitExit_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_QUIT_HOW=exit")
+# Keys reach their widgets during a load's drain (DocumentLoad.md sec
+# 15.1): the progress bar's filter acts only while a blocking sequence
+# runs. Typed text '' -> 'abc'; keys and the window's close still
+# swallowed during a blocking sequence.
+fc_add_gui_test(GuiDrainInputReaches_tests_run drain-input-reaches.py --timeout 300)
+# The main window's X during the drain: refused silently -> closed in 5.25 s.
+fc_add_gui_test(GuiDrainClaimQuitClose_tests_run drain-claim-quit.py --timeout 300)
+set_property(TEST GuiDrainClaimQuitClose_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_QUIT_HOW=close")
 
 # A load gives every object its first picture before it refines any
 # (docs/DocumentLoad.md sec 18.11, the user's ruling of 2026-10-09: show

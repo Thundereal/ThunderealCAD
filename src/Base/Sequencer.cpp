@@ -44,6 +44,8 @@ struct SequencerP {
     static std::vector<SequencerLauncher*> _launchers;
     static std::atomic<SequencerLauncher*> _topLauncher; /**< The outermost launcher */
     static std::atomic<size_t> _activeCount; /**< Lock-free count of live launchers */
+    /** ... of those owning the GUI thread (SequencerManager::blockingCount()) */
+    static std::atomic<size_t> _blockingCount;
     static QRecursiveMutex mutex; /**< A mutex-locker for the launcher */
     /** True if the active indicator is poll-driven, so worker-thread ticks
      * need not push into it. Read without the mutex: _instances only changes
@@ -106,6 +108,7 @@ std::vector<SequencerBase*> SequencerP::_instances;
 std::vector<SequencerLauncher*> SequencerP::_launchers;
 std::atomic<SequencerLauncher*> SequencerP::_topLauncher {nullptr};
 std::atomic<size_t> SequencerP::_activeCount {0};
+std::atomic<size_t> SequencerP::_blockingCount {0};
 QRecursiveMutex SequencerP::mutex;
 QThread *SequencerP::_thread = nullptr;
 }  // namespace Base
@@ -309,6 +312,10 @@ SequencerLauncher::SequencerLauncher(const char* pszStr, size_t steps,
     // Have we already an instance of SequencerLauncher created?
     SequencerP::_launchers.push_back(this);
     SequencerP::_activeCount.fetch_add(1, std::memory_order_relaxed);
+    bHoldsThread = !bKeepInteractive && ownerThread == SequencerP::_thread;
+    if (bHoldsThread) {
+        SequencerP::_blockingCount.fetch_add(1, std::memory_order_relaxed);
+    }
     if (steps != 0) {
         // Re-probing the top on every construction restarts the running
         // indicator each time — per-item churn when code stacks a launcher
@@ -331,6 +338,9 @@ SequencerLauncher::~SequencerLauncher()
     if (it != launchers.end()) {
         launchers.erase(it);
         SequencerP::_activeCount.fetch_sub(1, std::memory_order_relaxed);
+        if (bHoldsThread) {
+            SequencerP::_blockingCount.fetch_sub(1, std::memory_order_relaxed);
+        }
     }
     if (topLauncher == this) {
         SequencerBase::Instance().stop();
@@ -503,6 +513,11 @@ void SequencerLauncher::setStandalone(bool enable)
 size_t SequencerManager::activeCount()
 {
     return SequencerP::_activeCount.load(std::memory_order_relaxed);
+}
+
+size_t SequencerManager::blockingCount()
+{
+    return SequencerP::_blockingCount.load(std::memory_order_relaxed);
 }
 
 SequencerManager::Snapshot SequencerManager::snapshot(size_t maxLevels)

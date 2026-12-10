@@ -56,10 +56,6 @@ DlgSettingsGeneral::DlgSettingsGeneral(QWidget* parent)
     ui->fineSnapModifier->addItem(tr("Shift"), static_cast<int>(Qt::ShiftModifier));
     ui->fineSnapModifier->addItem(tr("Ctrl"), static_cast<int>(Qt::ControlModifier));
 
-    //: Part/PartDesign settings: drag behavior mode when not holding the snap modifier key
-    ui->defaultCoarseDragBehavior->addItem(tr("Coarse"), 0);
-    ui->defaultCoarseDragBehavior->addItem(tr("Fine"), 1);
-
     QObject::connect(ui->btnAuxGroup, &QPushButton::pressed, [this]() {
         bool checked = ui->checkBoxAuxGroup->isChecked();
         const char *typeName = "PartDesign::AuxGroup";
@@ -144,9 +140,8 @@ void DlgSettingsGeneral::saveSettings()
     ui->delayedGizmoUpdate->onSave();
     ui->enableCoarseSnap->onSave();
     ui->fineSnapModifier->onSave();
-    ui->defaultCoarseDragBehavior->onSave();
-    ui->coarseLinearSnapMultiplier->onSave();
-    ui->coarseRotationSnapMultiplier->onSave();
+    ui->linearDragStep->onSave();
+    ui->angularDragStep->onSave();
 }
 
 void DlgSettingsGeneral::loadSettings()
@@ -170,9 +165,8 @@ void DlgSettingsGeneral::loadSettings()
     ui->delayedGizmoUpdate->onRestore();
     ui->enableCoarseSnap->onRestore();
     ui->fineSnapModifier->onRestore();
-    ui->defaultCoarseDragBehavior->onRestore();
-    ui->coarseLinearSnapMultiplier->onRestore();
-    ui->coarseRotationSnapMultiplier->onRestore();
+    ui->linearDragStep->onRestore();
+    ui->angularDragStep->onRestore();
 }
 
 /**

@@ -16,15 +16,16 @@ serving process, on the driver's phase marks:
     (its arrow green, red before);
   - a tap on empty space: a click there, which clears the active value as
     a mouse click does (entry 159), with the camera still;
-  - a finger on the radius arrow, moved: the radius changes, by the coarse
-    step, and the camera stays (as the page's HUD reads it);
+  - a finger on the radius arrow, moved: the radius changes, by the step
+    (LinearDragStep 0.5 here), and the camera stays (as the page's HUD
+    reads it);
   - a finger held on the arrow, under the loupe: the handle's menu ("One
     radius"), not the view's;
-  - its Settings, "Default drag", "Fine", tapped in that menu: the
-    preference is fine -- a phone has no Shift;
+  - its Settings, "Snap to the step", tapped in that menu: the preference
+    is off -- a phone has no Shift; a drag moves by a tenth of the step;
   - Escape with that menu open closes the menu and nothing else: the edit
     goes on, and the key never goes up (entry 201);
-  - the same drag again: the radius changes off the coarse step;
+  - the same drag again: the radius changes off the step;
   - a tap on the value's label: its box in the page, and a value typed
     into it is the radius -- by keys, then as a phone keyboard types (a
     keydown naming no key, 229, and the text by CDP's Input.insertText),
@@ -203,7 +204,7 @@ def sample():
             "edit": in_edit(),
             "line": line_start(),
             "inputs": client["inputMsgs"] if client else None,
-            "coarse": FreeCAD.ParamGet(GIZMOS).GetInt("DefaultCoarseDragBehavior", 0)}
+            "snap": FreeCAD.ParamGet(GIZMOS).GetBool("EnableCoarseSnap", True)}
 
 
 def build():
@@ -230,8 +231,9 @@ def build():
         FreeCAD.ParamGet(VIEW).SetInt("RenderCache", 3)
         FreeCAD.ParamGet(VIEW + "/Render").SetString("Type", ENGINE)
         gizmos = FreeCAD.ParamGet(GIZMOS)
-        gizmos.SetInt("DefaultCoarseDragBehavior", 0)
         gizmos.SetBool("EnableCoarseSnap", True)
+        # the step the drags snap to (the top row's, 8.9), whatever the zoom
+        gizmos.SetFloat("LinearDragStep", 0.5)
         doc = FreeCAD.newDocument(DOC, hidden=True)
         state["doc"] = doc
         body = doc.addObject("PartDesign::Body", "Body")
@@ -355,7 +357,7 @@ def verify():
         # drag
         r1 = s["dragged"]["radius"]
         check("a finger on the arrow, moved, changes the radius", r1 != r0, (r0, r1))
-        check("... by the coarse step", abs(r1 * 2 - round(r1 * 2)) < 1e-6, r1)
+        check("... by the step, 0.5", abs(r1 * 2 - round(r1 * 2)) < 1e-6, r1)
         check("... and its press, moves and release went up",
               (s["dragged"]["inputs"] or 0) - (s["tapped"]["inputs"] or 0) >= 3,
               (s["tapped"]["inputs"], s["dragged"]["inputs"]))
@@ -368,11 +370,10 @@ def verify():
         held = said.get("menuWhileHeld") or []
         check("a finger held on the arrow opens the handle's menu", "One radius" in held, held)
         check("... with its Settings", "Settings" in held, held)
-        check("Settings, Default drag and Fine tapped in it",
-              said.get("tappedSettings") and said.get("tappedDefaultDrag")
-              and said.get("tappedFine"),
-              (said.get("settingsRows"), said.get("defaultDragRows")))
-        check("... make the default drag fine", s["fine"]["coarse"] == 1, s["fine"]["coarse"])
+        check("Settings and Snap to the step tapped in it",
+              said.get("tappedSettings") and said.get("tappedSnap"),
+              (said.get("settingsRows"), said.get("snapRows")))
+        check("... turn snapping off", s["fine"]["snap"] is False, s["fine"]["snap"])
 
         # Escape on the open menu is the menu's (entry 201)
         check("Escape with the menu open closes the menu",
@@ -391,7 +392,7 @@ def verify():
         fine_steps = steps_between(state["radii"], 0, 1e9)
         check("the same drag again changes the radius", r3 != r2, (r2, r3))
         off_coarse = [r for r in [r3] if abs(r * 2 - round(r * 2)) > 1e-6]
-        check("... off the coarse step: fine", bool(off_coarse), r3)
+        check("... off the step: free", bool(off_coarse), r3)
 
         # the label
         check("a tap on the value's label opens its box in the page",
@@ -461,7 +462,8 @@ def finish():
         return
     state["done"] = True
     try:
-        FreeCAD.ParamGet(GIZMOS).SetInt("DefaultCoarseDragBehavior", 0)
+        FreeCAD.ParamGet(GIZMOS).SetBool("EnableCoarseSnap", True)
+        FreeCAD.ParamGet(GIZMOS).RemFloat("LinearDragStep")
     except Exception:
         pass
     try:

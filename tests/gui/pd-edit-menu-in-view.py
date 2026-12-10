@@ -3,19 +3,19 @@
 docs/OnViewValueEditing.md sec 8: one menu for the right click on a handle,
 Space and an always shown menu button at the left of the top-middle label;
 it holds the value's own entries, "Show handles" (this view), the panel's
-"Show preview", and a "Settings" sub-menu of the six drag settings as
-widgets written to their preferences at once. A pad and a box, each in a
+"Show preview", and a "Settings" sub-menu of the drag settings as widgets
+written to their preferences at once -- the step itself is the top row's
+step label (8.9, tests/gui/on-view-step-label.py). A pad and a box, each in a
 body of its own:
   - Pad in edit: the menu button is shown, as tall as a label, at the top
     middle of the view (the label "Length" stands by its arrow now, entry
     241; with a label at the top middle the button is at its left);
   - a click on it opens the menu: "Show handles", "Show preview",
-    "Settings"; the sub-menu has two check boxes, two combo boxes and three
-    spin boxes (the third the labels' ground opacity);
-  - in the shown sub-menu, a click on "Enable coarse snapping while
-    dragging" flips the preference and the sub-menu stays open; the
-    multiplier set to 7 and the default drag to "Fine" are the preferences
-    at once;
+    "Settings"; the sub-menu has two check boxes, a combo box and a spin
+    box (the labels' ground opacity);
+  - in the shown sub-menu, a click on "Snap to the step" flips the
+    preference and the sub-menu stays open; the modifier set to Ctrl is
+    the preference at once;
   - "Show handles" off: no handle shown in the view; Tab still makes the
     length active, and its label is at the top; on again: shown;
   - "Show preview" from the menu: the panel's box follows, and so does
@@ -209,8 +209,7 @@ def run():
             "AutoSaveTimeout", 0)
         gizmos = FreeCAD.ParamGet(GIZMOS)
         gizmos.SetBool("EnableCoarseSnap", True)
-        gizmos.SetInt("CoarseLinearSnapMultiplier", 5)
-        gizmos.SetInt("DefaultCoarseDragBehavior", 0)
+        gizmos.SetInt("FineSnapModifier", 0x02000000)
         mw().activateWindow()
         doc = FreeCAD.newDocument(DOC)
 
@@ -345,9 +344,8 @@ def run():
             if not out["open"]:
                 return out
             coarse = sub.findChild(QtWidgets.QCheckBox, "OnViewSettingEnableCoarseSnap")
-            spin = sub.findChild(QtWidgets.QSpinBox, "OnViewSettingCoarseLinearSnapMultiplier")
-            combo = sub.findChild(QtWidgets.QComboBox, "OnViewSettingDefaultCoarseDragBehavior")
-            out["found"] = (coarse is not None, spin is not None, combo is not None)
+            combo = sub.findChild(QtWidgets.QComboBox, "OnViewSettingFineSnapModifier")
+            out["found"] = (coarse is not None, combo is not None)
             before = FreeCAD.ParamGet(GIZMOS).GetBool("EnableCoarseSnap", True)
             if coarse is not None:
                 QtTest.QTest.mouseClick(coarse, Qt.LeftButton,
@@ -355,14 +353,10 @@ def run():
                 pump(20)
             out["coarse"] = (before, FreeCAD.ParamGet(GIZMOS).GetBool("EnableCoarseSnap", True))
             out["still_open"] = sub.isVisible()
-            if spin is not None:
-                spin.setValue(7)
-                pump(5)
-            out["mult"] = FreeCAD.ParamGet(GIZMOS).GetInt("CoarseLinearSnapMultiplier", 5)
             if combo is not None:
                 combo.setCurrentIndex(1)
                 pump(5)
-            out["fine"] = FreeCAD.ParamGet(GIZMOS).GetInt("DefaultCoarseDragBehavior", 0)
+            out["modifier"] = FreeCAD.ParamGet(GIZMOS).GetInt("FineSnapModifier", 0)
             sub.close()
             return out
 
@@ -371,16 +365,16 @@ def run():
         note("INFO menu %s; settings widgets %s" % (names, kinds))
         check("a click on the button opens the menu with Show handles, Show preview, Settings",
               all(n in names for n in ("Show handles", "Show preview", "Settings")), names)
-        check("... the Settings sub-menu: 2 check boxes, 2 combo boxes, 3 spin boxes",
-              kinds.get("QCheckBox") == 2 and kinds.get("QComboBox") == 2
-              and kinds.get("QSpinBox") == 3, kinds)
+        check("... the Settings sub-menu: 2 check boxes, 1 combo box, 1 spin box",
+              kinds.get("QCheckBox") == 2 and kinds.get("QComboBox") == 1
+              and kinds.get("QSpinBox") == 1, kinds)
         note("INFO settings %s" % {k: v for k, v in out.items() if k != "read"})
         c = out.get("coarse", (None, None))
-        check("a click on the coarse check box flips the preference at once",
+        check("a click on 'Snap to the step' flips the preference at once",
               c[0] is not None and c[0] != c[1], c)
         check("... and the sub-menu stays open", out.get("still_open") is True, out)
-        check("the multiplier set to 7 is the preference at once", out.get("mult") == 7, out)
-        check("the default drag set to Fine is the preference at once", out.get("fine") == 1, out)
+        check("the modifier set to Ctrl is the preference at once",
+              out.get("modifier") == 0x04000000, out)
 
         # Show handles
         shown_before = handles_shown()

@@ -48,8 +48,8 @@ public:
     std::atomic<long> RecentMacros;
     std::atomic<long> ShortcutCount;
     std::string ShortcutModifiers;
-    std::atomic<long> CoarseLinearSnapMultiplier;
-    std::atomic<long> CoarseRotationSnapMultiplier;
+    std::atomic<double> LinearDragStep;
+    std::atomic<double> AngularDragStep;
     std::atomic<unsigned long> CacheLimit;
     std::atomic<long> CachePeriod;
     std::atomic<long> ShortcutTimeout;
@@ -64,7 +64,6 @@ public:
     std::atomic<bool> DelayedGizmoUpdate;
     std::atomic<bool> EnableCoarseSnap;
     std::atomic<long> FineSnapModifier;
-    std::atomic<long> DefaultCoarseDragBehavior;
     std::atomic<bool> PropertyViewAutoTransactionView;
     std::atomic<bool> PropertyViewAutoTransactionData;
     std::atomic<bool> PropertyViewAutoExpandView;
@@ -240,10 +239,10 @@ public:
         funcs["ShortcutCount"] = &MiscParamsP::updateShortcutCount;
         ShortcutModifiers = this->subHandles[0]->GetASCII("ShortcutModifiers", "Ctrl+Shift+");
         funcs["ShortcutModifiers"] = &MiscParamsP::updateShortcutModifiers;
-        CoarseLinearSnapMultiplier = this->subHandles[1]->GetInt("CoarseLinearSnapMultiplier", 5);
-        funcs["CoarseLinearSnapMultiplier"] = &MiscParamsP::updateCoarseLinearSnapMultiplier;
-        CoarseRotationSnapMultiplier = this->subHandles[1]->GetInt("CoarseRotationSnapMultiplier", 5);
-        funcs["CoarseRotationSnapMultiplier"] = &MiscParamsP::updateCoarseRotationSnapMultiplier;
+        LinearDragStep = this->subHandles[1]->GetFloat("LinearDragStep", 0.0);
+        funcs["LinearDragStep"] = &MiscParamsP::updateLinearDragStep;
+        AngularDragStep = this->subHandles[1]->GetFloat("AngularDragStep", 5.0);
+        funcs["AngularDragStep"] = &MiscParamsP::updateAngularDragStep;
         CacheLimit = this->subHandles[2]->GetUnsigned("Limit", 500);
         funcs["Limit"] = &MiscParamsP::updateCacheLimit;
         CachePeriod = this->subHandles[2]->GetInt("Period", 2);
@@ -272,8 +271,6 @@ public:
         funcs["EnableCoarseSnap"] = &MiscParamsP::updateEnableCoarseSnap;
         FineSnapModifier = this->subHandles[1]->GetInt("FineSnapModifier", 33554432);
         funcs["FineSnapModifier"] = &MiscParamsP::updateFineSnapModifier;
-        DefaultCoarseDragBehavior = this->subHandles[1]->GetInt("DefaultCoarseDragBehavior", 0);
-        funcs["DefaultCoarseDragBehavior"] = &MiscParamsP::updateDefaultCoarseDragBehavior;
         PropertyViewAutoTransactionView = this->subHandles[8]->GetBool("AutoTransactionView", false);
         funcs["AutoTransactionView"] = &MiscParamsP::updatePropertyViewAutoTransactionView;
         PropertyViewAutoTransactionData = this->subHandles[8]->GetBool("AutoTransactionData", true);
@@ -507,12 +504,12 @@ public:
         self->ShortcutModifiers = std::move(v);
     }
     // Auto generated code (Tools/params_utils.py:define)
-    static void updateCoarseLinearSnapMultiplier(MiscParamsP *self) {
-        self->CoarseLinearSnapMultiplier = self->subHandles[1]->GetInt("CoarseLinearSnapMultiplier", 5);
+    static void updateLinearDragStep(MiscParamsP *self) {
+        self->LinearDragStep = self->subHandles[1]->GetFloat("LinearDragStep", 0.0);
     }
     // Auto generated code (Tools/params_utils.py:define)
-    static void updateCoarseRotationSnapMultiplier(MiscParamsP *self) {
-        self->CoarseRotationSnapMultiplier = self->subHandles[1]->GetInt("CoarseRotationSnapMultiplier", 5);
+    static void updateAngularDragStep(MiscParamsP *self) {
+        self->AngularDragStep = self->subHandles[1]->GetFloat("AngularDragStep", 5.0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateCacheLimit(MiscParamsP *self) {
@@ -569,10 +566,6 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateFineSnapModifier(MiscParamsP *self) {
         self->FineSnapModifier = self->subHandles[1]->GetInt("FineSnapModifier", 33554432);
-    }
-    // Auto generated code (Tools/params_utils.py:define)
-    static void updateDefaultCoarseDragBehavior(MiscParamsP *self) {
-        self->DefaultCoarseDragBehavior = self->subHandles[1]->GetInt("DefaultCoarseDragBehavior", 0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updatePropertyViewAutoTransactionView(MiscParamsP *self) {
@@ -1037,14 +1030,15 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
         .setTitle("Recent macro shortcut modifiers")
         .setDoc("Modifier keys of the shortcuts of the recent macros menu, written\n"
 "as in a shortcut and ending in +, such as Ctrl+Shift+."),
-    App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "CoarseLinearSnapMultiplier", "CoarseLinearSnapMultiplier", App::ParamInfo::Int, 5)
-        .setTitle("Coarse linear step of a gizmo")
-        .setDoc("How many times larger the step of a linear gizmo is while the\n"
-"key for coarse steps is held."),
-    App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "CoarseRotationSnapMultiplier", "CoarseRotationSnapMultiplier", App::ParamInfo::Int, 5)
-        .setTitle("Coarse rotation step of a gizmo")
-        .setDoc("How many times larger the step of a rotation gizmo is while the\n"
-"key for coarse steps is held."),
+    App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "LinearDragStep", "LinearDragStep", App::ParamInfo::Float, 0.0)
+        .setTitle("Step of a length handle")
+        .setDoc("The length a drag of a handle snaps to, in millimetres; the key\n"
+"of Fine snap modifier held, a tenth of it. 0 follows the zoom: the\n"
+"power of ten the handle's size in the view is in."),
+    App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "AngularDragStep", "AngularDragStep", App::ParamInfo::Float, 5.0)
+        .setTitle("Step of an angle handle")
+        .setDoc("The angle a drag of a rotation handle snaps to, in degrees; the\n"
+"key of Fine snap modifier held, a tenth of it."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/CacheDirectory", "CacheLimit", "Limit", App::ParamInfo::UInt, 500)
         .setTitle("Cache size limit")
         .setDoc("Size in megabytes the cache directory may grow to before the\n"
@@ -1096,19 +1090,16 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
 "draggers. The shape updates only after release of the mouse\n"
 "button."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "EnableCoarseSnap", "EnableCoarseSnap", App::ParamInfo::Bool, true)
-        .setTitle("Enable coarse snapping while dragging")
-        .setDoc("Enables larger snapping increments while manipulating draggers."),
+        .setTitle("Snap to the step")
+        .setDoc("A drag of a handle snaps to the step shown in the view's top row\n"
+"(Step of a length handle, Step of an angle handle). Off, it moves\n"
+"by a tenth of the step from where it began, and the modifier key\n"
+"changes nothing."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "FineSnapModifier", "FineSnapModifier", App::ParamInfo::Int, 33554432)
         .setTitle("Fine snap modifier")
-        .setDoc("Defines the modifier key used for fine snapping while dragging,\n"
-"as Qt numbers it: 33554432 is Shift, 67108864 is Ctrl. Anything\n"
-"else is taken for Shift."),
-    App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Gui/Gizmos", "DefaultCoarseDragBehavior", "DefaultCoarseDragBehavior", App::ParamInfo::Int, 0)
-        .setTitle("Default coarse drag behavior")
-        .setDoc("Determines whether the drag is coarse or fine without holding\n"
-"the modifier key.")
-        .setProxy("ComboBox")
-        .setItems({{"Coarse", "", nullptr}, {"Fine", "", nullptr}}, false, true),
+        .setDoc("The key that, held, makes a drag snap to a tenth of the step, as\n"
+"Qt numbers it: 33554432 is Shift, 67108864 is Ctrl. Anything else\n"
+"is taken for Shift."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/PropertyView", "PropertyViewAutoTransactionView", "AutoTransactionView", App::ParamInfo::Bool, false)
         .setTitle("Property view: undo for the View tab")
         .setDoc("An edit in the View tab of the property view opens an undo step of\n"
@@ -1635,61 +1626,62 @@ void MiscParams::removeShortcutModifiers() {
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-const char *MiscParams::docCoarseLinearSnapMultiplier() {
+const char *MiscParams::docLinearDragStep() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"How many times larger the step of a linear gizmo is while the\n"
-"key for coarse steps is held.");
+"The length a drag of a handle snaps to, in millimetres; the key\n"
+"of Fine snap modifier held, a tenth of it. 0 follows the zoom: the\n"
+"power of ten the handle's size in the view is in.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-long MiscParams::getCoarseLinearSnapMultiplier() {
-    return instance()->CoarseLinearSnapMultiplier.load();
+double MiscParams::getLinearDragStep() {
+    return instance()->LinearDragStep.load();
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-const long & MiscParams::defaultCoarseLinearSnapMultiplier() {
-    const static long def = 5;
+const double & MiscParams::defaultLinearDragStep() {
+    const static double def = 0.0;
     return def;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-void MiscParams::setCoarseLinearSnapMultiplier(const long &v) {
-    instance()->subHandles[1]->SetInt("CoarseLinearSnapMultiplier",v);
-    instance()->CoarseLinearSnapMultiplier = v;
+void MiscParams::setLinearDragStep(const double &v) {
+    instance()->subHandles[1]->SetFloat("LinearDragStep",v);
+    instance()->LinearDragStep = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-void MiscParams::removeCoarseLinearSnapMultiplier() {
-    instance()->subHandles[1]->RemoveInt("CoarseLinearSnapMultiplier");
+void MiscParams::removeLinearDragStep() {
+    instance()->subHandles[1]->RemoveFloat("LinearDragStep");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-const char *MiscParams::docCoarseRotationSnapMultiplier() {
+const char *MiscParams::docAngularDragStep() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"How many times larger the step of a rotation gizmo is while the\n"
-"key for coarse steps is held.");
+"The angle a drag of a rotation handle snaps to, in degrees; the\n"
+"key of Fine snap modifier held, a tenth of it.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-long MiscParams::getCoarseRotationSnapMultiplier() {
-    return instance()->CoarseRotationSnapMultiplier.load();
+double MiscParams::getAngularDragStep() {
+    return instance()->AngularDragStep.load();
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-const long & MiscParams::defaultCoarseRotationSnapMultiplier() {
-    const static long def = 5;
+const double & MiscParams::defaultAngularDragStep() {
+    const static double def = 5.0;
     return def;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-void MiscParams::setCoarseRotationSnapMultiplier(const long &v) {
-    instance()->subHandles[1]->SetInt("CoarseRotationSnapMultiplier",v);
-    instance()->CoarseRotationSnapMultiplier = v;
+void MiscParams::setAngularDragStep(const double &v) {
+    instance()->subHandles[1]->SetFloat("AngularDragStep",v);
+    instance()->AngularDragStep = v;
 }
 
 // Auto generated code (Tools/params_utils.py:define)
-void MiscParams::removeCoarseRotationSnapMultiplier() {
-    instance()->subHandles[1]->RemoveInt("CoarseRotationSnapMultiplier");
+void MiscParams::removeAngularDragStep() {
+    instance()->subHandles[1]->RemoveFloat("AngularDragStep");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2045,7 +2037,10 @@ void MiscParams::removeDelayedGizmoUpdate() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docEnableCoarseSnap() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"Enables larger snapping increments while manipulating draggers.");
+"A drag of a handle snaps to the step shown in the view's top row\n"
+"(Step of a length handle, Step of an angle handle). Off, it moves\n"
+"by a tenth of the step from where it began, and the modifier key\n"
+"changes nothing.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2073,9 +2068,9 @@ void MiscParams::removeEnableCoarseSnap() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docFineSnapModifier() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"Defines the modifier key used for fine snapping while dragging,\n"
-"as Qt numbers it: 33554432 is Shift, 67108864 is Ctrl. Anything\n"
-"else is taken for Shift.");
+"The key that, held, makes a drag snap to a tenth of the step, as\n"
+"Qt numbers it: 33554432 is Shift, 67108864 is Ctrl. Anything else\n"
+"is taken for Shift.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2098,35 +2093,6 @@ void MiscParams::setFineSnapModifier(const long &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void MiscParams::removeFineSnapModifier() {
     instance()->subHandles[1]->RemoveInt("FineSnapModifier");
-}
-
-// Auto generated code (Tools/params_utils.py:define)
-const char *MiscParams::docDefaultCoarseDragBehavior() {
-    return QT_TRANSLATE_NOOP("MiscParams",
-"Determines whether the drag is coarse or fine without holding\n"
-"the modifier key.");
-}
-
-// Auto generated code (Tools/params_utils.py:define)
-long MiscParams::getDefaultCoarseDragBehavior() {
-    return instance()->DefaultCoarseDragBehavior.load();
-}
-
-// Auto generated code (Tools/params_utils.py:define)
-const long & MiscParams::defaultDefaultCoarseDragBehavior() {
-    const static long def = 0;
-    return def;
-}
-
-// Auto generated code (Tools/params_utils.py:define)
-void MiscParams::setDefaultCoarseDragBehavior(const long &v) {
-    instance()->subHandles[1]->SetInt("DefaultCoarseDragBehavior",v);
-    instance()->DefaultCoarseDragBehavior = v;
-}
-
-// Auto generated code (Tools/params_utils.py:define)
-void MiscParams::removeDefaultCoarseDragBehavior() {
-    instance()->subHandles[1]->RemoveInt("DefaultCoarseDragBehavior");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

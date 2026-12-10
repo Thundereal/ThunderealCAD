@@ -54,14 +54,19 @@ Params = [
         doc = "Modifier keys of the shortcuts of the recent macros menu, written\n"
               "as in a shortcut and ending in +, such as Ctrl+Shift+."),
     # --- Preferences/Gui/Gizmos
-    ParamInt('CoarseLinearSnapMultiplier', 5, subpath='Gui/Gizmos',
-        title = 'Coarse linear step of a gizmo',
-        doc = "How many times larger the step of a linear gizmo is while the\n"
-              "key for coarse steps is held."),
-    ParamInt('CoarseRotationSnapMultiplier', 5, subpath='Gui/Gizmos',
-        title = 'Coarse rotation step of a gizmo',
-        doc = "How many times larger the step of a rotation gizmo is while the\n"
-              "key for coarse steps is held."),
+    # The step a drag of a handle snaps to, shown and typed in the view's
+    # top row (340): a plain drag snaps to it, the modifier key to a tenth.
+    # In base units. They replace the coarse multipliers and the default
+    # coarse or fine drag, whose old values are not read.
+    ParamFloat('LinearDragStep', 0.0, subpath='Gui/Gizmos',
+        title = 'Step of a length handle',
+        doc = "The length a drag of a handle snaps to, in millimetres; the key\n"
+              "of Fine snap modifier held, a tenth of it. 0 follows the zoom: the\n"
+              "power of ten the handle's size in the view is in."),
+    ParamFloat('AngularDragStep', 5.0, subpath='Gui/Gizmos',
+        title = 'Step of an angle handle',
+        doc = "The angle a drag of a rotation handle snaps to, in degrees; the\n"
+              "key of Fine snap modifier held, a tenth of it."),
     # --- Preferences/CacheDirectory
     ParamUInt('CacheLimit', 500, subpath='CacheDirectory', param_name='Limit',
         title = 'Cache size limit',
@@ -120,18 +125,16 @@ Params = [
               "draggers. The shape updates only after release of the mouse\n"
               "button."),
     ParamBool('EnableCoarseSnap', True, subpath='Gui/Gizmos',
-        title = 'Enable coarse snapping while dragging',
-        doc = "Enables larger snapping increments while manipulating draggers."),
+        title = 'Snap to the step',
+        doc = "A drag of a handle snaps to the step shown in the view's top row\n"
+              "(Step of a length handle, Step of an angle handle). Off, it moves\n"
+              "by a tenth of the step from where it began, and the modifier key\n"
+              "changes nothing."),
     ParamInt('FineSnapModifier', 0x02000000, subpath='Gui/Gizmos',
         title = 'Fine snap modifier',
-        doc = "Defines the modifier key used for fine snapping while dragging,\n"
-              "as Qt numbers it: 33554432 is Shift, 67108864 is Ctrl. Anything\n"
-              "else is taken for Shift."),
-    ParamInt('DefaultCoarseDragBehavior', 0, subpath='Gui/Gizmos',
-        proxy = ParamComboBox(['Coarse', 'Fine']),
-        title = 'Default coarse drag behavior',
-        doc = "Determines whether the drag is coarse or fine without holding\n"
-              "the modifier key."),
+        doc = "The key that, held, makes a drag snap to a tenth of the step, as\n"
+              "Qt numbers it: 33554432 is Shift, 67108864 is Ctrl. Anything else\n"
+              "is taken for Shift."),
     # --- Preferences/PropertyView: the property view's settings, which no
     # page shows, and what it and the Add Property dialog keep for
     # themselves. The view applies a change a moment later.

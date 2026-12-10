@@ -134,6 +134,8 @@
 #else
 #  define FC_RENDER_MSG(...) Base::Console().Message(__VA_ARGS__)
 #endif
+// and the ones that are diagnostics, by severity
+#include "RenderLog.h"
 
 
 #include <bgfx/bgfx.h>

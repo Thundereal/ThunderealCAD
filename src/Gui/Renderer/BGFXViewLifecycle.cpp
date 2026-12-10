@@ -774,9 +774,16 @@ void BGFXView::updateEffect(EffectGroup g, bool want)
                 "volumetric", "bulb shadow", "reflection", "bloom",
                 "AO prepass", "shadow map", "output transform",
                 "temporal accumulation"};
-            std::printf("bgfx: no render target handles for the %s "
-                        "effect -- it stays off in this view\n",
-                        kNames[g]);
+            // Said once per effect for the session: the latch above
+            // clears on every resize, and the Report view is not a
+            // per-view, per-resize trace.
+            static bool told[NumEffectGroups] = {};
+            if (!told[g]) {
+                told[g] = true;
+                FC_RENDER_WARN("bgfx: no render target handles for the %s "
+                               "effect -- it stays off in this view\n",
+                               kNames[g]);
+            }
         }
     } else if (effectAllocated(g)) {
         freeEffect(g);
@@ -869,8 +876,8 @@ void BGFXView::init(bool keepShared)
     // 8.10c). It is applied there, and not with a clamp here, so that
     // the frame path's "do the targets still match what was asked for"
     // test can ask the same question and get the same answer.
-    std::printf("bgfx: view init %ux%u msaa %d\n",
-                unsigned(width), unsigned(height), msaaSamples);
+    FC_RENDER_LOG("bgfx: view init %ux%u msaa %d\n",
+                  unsigned(width), unsigned(height), msaaSamples);
     shaderGen = _BGFXLib.shaderGeneration;
     // Re-judged at the bottom, against the pack this generation loads.
     shaderFailed = false;
@@ -1003,13 +1010,13 @@ void BGFXView::init(bool keepShared)
         _BGFXLib.msaaTargetsUnavailable = true;
         // Which of the three was refused is the whole diagnosis, and
         // nothing else reports it: a release bgfx says nothing.
-        std::printf("bgfx: %dx MSAA scene targets could not be created on "
-                    "this backend (colour %s, depth %s, framebuffer %s) -- "
-                    "rebuilding without multisampling\n",
-                    msaaSamples,
-                    bgfx::isValid(bgfxColor) ? "made" : "REFUSED",
-                    bgfx::isValid(bgfxDepth) ? "made" : "REFUSED",
-                    bgfx::isValid(bgfxFbo) ? "made" : "REFUSED");
+        FC_RENDER_WARN("bgfx: %dx MSAA scene targets could not be created on "
+                       "this backend (colour %s, depth %s, framebuffer %s) -- "
+                       "rebuilding without multisampling\n",
+                       msaaSamples,
+                       bgfx::isValid(bgfxColor) ? "made" : "REFUSED",
+                       bgfx::isValid(bgfxDepth) ? "made" : "REFUSED",
+                       bgfx::isValid(bgfxFbo) ? "made" : "REFUSED");
         init(false);
         return;
     }
@@ -1017,8 +1024,8 @@ void BGFXView::init(bool keepShared)
         static bool warned = false;
         if (!warned) {
             warned = true;
-            std::printf("bgfx: out of render target handles -- this view "
-                        "falls back to Coin rendering\n");
+            FC_RENDER_WARN("bgfx: out of render target handles -- this view "
+                           "falls back to Coin rendering\n");
         }
     }
 
@@ -1621,8 +1628,8 @@ void BGFXView::init(bool keepShared)
         particleStateOk = bgfx::isValid(m_progPSimInit)
             && (fmtCaps & BGFX_CAPS_FORMAT_TEXTURE_FRAMEBUFFER) != 0;
         if (!particleStateOk)
-            std::printf("bgfx: no RGBA32F render target — stateful "
-                        "particle emitters fall back to stateless\n");
+            FC_RENDER_LOG("bgfx: no RGBA32F render target -- stateful "
+                          "particle emitters fall back to stateless\n");
         ensureProgram(m_progPImpact, "vs_fc_pimpact", "fs_fc_pimpact");
         ensureUniform(s_pimpsrc, "s_pimpsrc", bgfx::UniformType::Sampler);
         ensureUniform(u_impactFrame, "u_impactFrame", bgfx::UniformType::Vec4);
@@ -1855,10 +1862,10 @@ void BGFXView::blit(Render::RenderStats *stats,
         GLuint colorBuffer = bgfx::getInternal(source);
         GLuint depthBuffer = bgfx::getInternal(bgfxDepth);
         blitColorId = colorBuffer;
-        std::printf("bgfx: blit cache create msaa %d color %u (isTex %d) "
-                    "depth %u (isTex %d)\n", msaaSamples, colorBuffer,
-                    int(glIsTexture(colorBuffer)), depthBuffer,
-                    int(glIsTexture(depthBuffer)));
+        FC_RENDER_LOG("bgfx: blit cache create msaa %d color %u (isTex %d) "
+                      "depth %u (isTex %d)\n", msaaSamples, colorBuffer,
+                      int(glIsTexture(colorBuffer)), depthBuffer,
+                      int(glIsTexture(depthBuffer)));
         // The sampleable scene color is a texture (with MSAA it is
         // bgfx's single-sample resolve texture, resolved by the
         // frame-end framebuffer restore), while the write-only depth
@@ -1952,12 +1959,12 @@ void BGFXView::blit(Render::RenderStats *stats,
                                                     GL_RENDERBUFFER_HEIGHT, &rbH);
                     f->glBindRenderbuffer(GL_RENDERBUFFER, 0);
                 }
-                std::printf("bgfx: blit depth framebuffer status 0x%x, msaa %d, depth %u "
-                            "(%s, samples %d, format 0x%x, %dx%d); "
-                            "the frame is blitted without its depth\n",
-                            depthStatus, msaaSamples, depthBuffer,
-                            depthSampleable ? "a texture" : "a renderbuffer", rbSamples,
-                            rbFormat, rbW, rbH);
+                FC_RENDER_WARN("bgfx: blit depth framebuffer status 0x%x, msaa %d, depth %u "
+                               "(%s, samples %d, format 0x%x, %dx%d); "
+                               "the frame is blitted without its depth\n",
+                               depthStatus, msaaSamples, depthBuffer,
+                               depthSampleable ? "a texture" : "a renderbuffer", rbSamples,
+                               rbFormat, rbW, rbH);
             }
             while (glGetError() != GL_NO_ERROR) {
             }
@@ -1981,12 +1988,12 @@ void BGFXView::blit(Render::RenderStats *stats,
         static int logged = 0;
         if (logged++ < 4) {
             GLuint cb = bgfx::getInternal(bgfxColor);
-            std::printf("bgfx: blit color FAILED msaa %d readfbo %u "
-                        "status 0x%x cached-color tex %u (isTex %d) "
-                        "current-internal %u\n",
-                        msaaSamples, fbo,
-                        f->glCheckFramebufferStatus(GL_READ_FRAMEBUFFER),
-                        blitColorId, int(glIsTexture(blitColorId)), cb);
+            FC_RENDER_WARN("bgfx: blit color FAILED msaa %d readfbo %u "
+                           "status 0x%x cached-color tex %u (isTex %d) "
+                           "current-internal %u\n",
+                           msaaSamples, fbo,
+                           f->glCheckFramebufferStatus(GL_READ_FRAMEBUFFER),
+                           blitColorId, int(glIsTexture(blitColorId)), cb);
         }
     }
     if (fboDepth) {

@@ -871,9 +871,9 @@ public:
         f->glBindFramebuffer(GL_FRAMEBUFFER, GLuint(hostFbo));
         if (!presented) {
             presented = true;
-            std::printf("bgfx: draw surface first frame %dx%d "
-                        "(passes %u at %u)\n",
-                        width, height, numPasses, unsigned(baseId));
+            FC_RENDER_LOG("bgfx: draw surface first frame %dx%d "
+                          "(passes %u at %u)\n",
+                          width, height, numPasses, unsigned(baseId));
         }
 #endif
     }
@@ -1138,10 +1138,10 @@ public:
             s.presented = true;
             lastW = bind.width;
             lastH = bind.height;
-            std::printf("bgfx: attached draw surface first frame %dx%d "
-                        "(passes %u at %u, linear %d)\n",
-                        bind.width, bind.height, s.numPasses,
-                        unsigned(bind.ids[0]), int(bind.linearColor));
+            FC_RENDER_LOG("bgfx: attached draw surface first frame %dx%d "
+                          "(passes %u at %u, linear %d)\n",
+                          bind.width, bind.height, s.numPasses,
+                          unsigned(bind.ids[0]), int(bind.linearColor));
             std::fflush(stdout);
         }
     }

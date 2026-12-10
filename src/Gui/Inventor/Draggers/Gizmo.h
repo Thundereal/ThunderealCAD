@@ -164,6 +164,13 @@ public:
      * hint right click for context menu"). Null for neither.
      */
     void setMenu(MenuCallback callback, const QString& toolTip = QString());
+    /** A tip waiting to show, of the handle the pointer rests on, does not,
+     * and one up hides: any press, and a context menu (339, the user: "the
+     * tooltip of the handle shows a bit later behind the menu. so the fix,
+     * cancel tooltip timer with any mouse click"). The pointer's next rest
+     * on a handle shows its tip as ever.
+     */
+    static void cancelTip();
     /** The tool tip alone, the menu kept -- its value's text leads it and
      * changes with the value (entry 241 (d)); a tip showing it now shows
      * the new text

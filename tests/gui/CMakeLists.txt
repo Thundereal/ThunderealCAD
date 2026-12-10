@@ -708,6 +708,13 @@ fc_add_gui_test(GuiPMIBodyWithoutSolidBody_tests_run pmi-body-without-solid-body
 fc_add_gui_test(GuiToolBarTitleBarMenusAndDrags_tests_run toolbar-title-bar-menus-and-drags.py
                 --timeout 300)
 
+# Register 353, 2026-12-10: the custom title bar holds File, Edit and the
+# workbench toolbar, in that order; Classic puts them back where a toolbar
+# starts out, on the first row; an older profile gets File and Edit once, and
+# a toolbar dragged out stays out across a start.
+fc_add_gui_test(GuiTitleBarHoldsFileEditWorkbench_tests_run titlebar-holds-file-edit-workbench.py
+                --timeout 400)
+
 # A tool bar's menu buttons have their mark in a strip beside the icon, each of
 # them.
 fc_add_gui_test(GuiToolbarMenuButtons_tests_run

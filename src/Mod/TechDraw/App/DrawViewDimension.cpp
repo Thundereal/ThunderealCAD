@@ -56,6 +56,7 @@
 # include <Precision.hxx>
 # include <TopExp.hxx>
 # include <TopExp_Explorer.hxx>
+# include <TopoDS.hxx>
 # include <TopoDS_Edge.hxx>
 # include <TopoDS_Shape.hxx>
 #endif
@@ -90,6 +91,7 @@
 #include "GeometryMatcher.h"
 #include "GeometryObject.h"
 #include "Preferences.h"
+#include "ShapeUtils.h"
 
 using namespace TechDraw;
 using namespace Part;
@@ -854,7 +856,10 @@ void DrawViewDimension::measure(const ReferenceVector& references)
     if (Type.isValue("Distance") || Type.isValue("DistanceX") || Type.isValue("DistanceY")) {
         if (getRefType() == oneEdge) {
             m_linearPoints = getPointsOneEdge(references);
-            noExtentOnAxis(references);
+            if (m_drawFrom.empty()) {
+                // the last drawing is the one made, a distance of 0 and all
+                noExtentOnAxis(references);
+            }
         }
         else if (getRefType() == twoEdge) {
             m_linearPoints = getPointsTwoEdges(references);
@@ -1063,54 +1068,68 @@ double DrawViewDimension::getDimValue()
                                     getNameInDocument());
             return result;
         }
-        if (Type.isValue("Distance") || Type.isValue("DistanceX") || Type.isValue("DistanceY")) {
-            pointPair pts = getLinearPoints();
-            auto dbv = dynamic_cast<DrawBrokenView*>(getViewPart());
-            if (dbv) {
-                // raw pts from view are inverted Y, so we need to un-invert them
-                // before mapping.  raw pts are scaled, so we need to unscale them
-                // for mapPoint2dFromView, then rescale them for the distance
-                // calculation below.
-                double scale = getViewPart()->getScale();
-                pts.invertY();
-                pts.scale(1.0 / scale);
-                pts.first(dbv->mapPoint2dFromView(pts.first()));
-                pts.second(dbv->mapPoint2dFromView(pts.second()));
-                pts.invertY();
-                pts.scale(scale);
-            }
-            Base::Vector3d dimVec = pts.first() - pts.second();
-            if (Type.isValue("Distance")) {
-                result = dimVec.Length() / getViewPart()->getScale();
-            }
-            else if (Type.isValue("DistanceX")) {
-                result = fabs(dimVec.x) / getViewPart()->getScale();
-            }
-            else {
-                result = fabs(dimVec.y) / getViewPart()->getScale();
-            }
-        }
-        else if (Type.isValue("Radius")) {
-            arcPoints pts = m_arcPoints;
-            result =
-                pts.radius / getViewPart()->getScale();//Projected BaseGeom is scaled for drawing
-        }
-        else if (Type.isValue("Diameter")) {
-            arcPoints pts = m_arcPoints;
-            result = (pts.radius * 2.0)
-                / getViewPart()->getScale();//Projected BaseGeom is scaled for drawing
-        }
-        else if (Type.isValue("Angle") || Type.isValue("Angle3Pt")) {//same as case "Angle"?
-            anglePoints pts = m_anglePoints;
-            Base::Vector3d vertex = pts.vertex();
-            Base::Vector3d leg0 = pts.first() - vertex;
-            Base::Vector3d leg1 = pts.second() - vertex;
-            double legAngle = leg0.GetAngle(leg1) * 180.0 / M_PI;
-            result = legAngle;
-        }
+        result = projectedValue();
     }
 
-    result = fabs(result);
+    return signedValue(result);
+}
+
+//! the value of the points measured last (m_linearPoints, m_arcPoints,
+//! m_anglePoints), in the view's units, before signedValue()
+double DrawViewDimension::projectedValue()
+{
+    double result = 0.0;
+    if (Type.isValue("Distance") || Type.isValue("DistanceX") || Type.isValue("DistanceY")) {
+        pointPair pts = m_linearPoints;
+        auto dbv = dynamic_cast<DrawBrokenView*>(getViewPart());
+        if (dbv) {
+            // raw pts from view are inverted Y, so we need to un-invert them
+            // before mapping.  raw pts are scaled, so we need to unscale them
+            // for mapPoint2dFromView, then rescale them for the distance
+            // calculation below.
+            double scale = getViewPart()->getScale();
+            pts.invertY();
+            pts.scale(1.0 / scale);
+            pts.first(dbv->mapPoint2dFromView(pts.first()));
+            pts.second(dbv->mapPoint2dFromView(pts.second()));
+            pts.invertY();
+            pts.scale(scale);
+        }
+        Base::Vector3d dimVec = pts.first() - pts.second();
+        if (Type.isValue("Distance")) {
+            result = dimVec.Length() / getViewPart()->getScale();
+        }
+        else if (Type.isValue("DistanceX")) {
+            result = fabs(dimVec.x) / getViewPart()->getScale();
+        }
+        else {
+            result = fabs(dimVec.y) / getViewPart()->getScale();
+        }
+    }
+    else if (Type.isValue("Radius")) {
+        arcPoints pts = m_arcPoints;
+        result =
+            pts.radius / getViewPart()->getScale();//Projected BaseGeom is scaled for drawing
+    }
+    else if (Type.isValue("Diameter")) {
+        arcPoints pts = m_arcPoints;
+        result = (pts.radius * 2.0)
+            / getViewPart()->getScale();//Projected BaseGeom is scaled for drawing
+    }
+    else if (Type.isValue("Angle") || Type.isValue("Angle3Pt")) {//same as case "Angle"?
+        anglePoints pts = m_anglePoints;
+        Base::Vector3d vertex = pts.vertex();
+        Base::Vector3d leg0 = pts.first() - vertex;
+        Base::Vector3d leg1 = pts.second() - vertex;
+        double legAngle = leg0.GetAngle(leg1) * 180.0 / M_PI;
+        result = legAngle;
+    }
+    return result;
+}
+
+double DrawViewDimension::signedValue(double value) const
+{
+    double result = fabs(value);
     if (Inverted.getValue()) {
         if (Type.isValue("Angle") || Type.isValue("Angle3Pt")) {
             result = 360 - result;
@@ -1122,6 +1141,103 @@ double DrawViewDimension::getDimValue()
     return result;
 }
 
+std::string DrawViewDimension::formattedValueOf(double value, int partial)
+{
+    return m_formatter->getFormattedDimensionValue(partial, value);
+}
+
+//! The element reference `iRef` is on: the view's element `index`, or while
+//! lastGoodDrawing() measures, the saved geometry of the reference
+TechDraw::BaseGeomPtr DrawViewDimension::refEdge(size_t iRef, int index) const
+{
+    if (m_drawFrom.empty()) {
+        return getViewPart()->getGeomByIndex(index);
+    }
+    if (iRef >= m_drawFrom.size() || m_drawFrom.at(iRef).isNull()
+        || m_drawFrom.at(iRef).getShape().ShapeType() != TopAbs_EDGE) {
+        return {};
+    }
+    return BaseGeom::baseFactory(TopoDS::Edge(m_drawFrom.at(iRef).getShape()));
+}
+
+TechDraw::VertexPtr DrawViewDimension::refVertex(size_t iRef, int index) const
+{
+    if (m_drawFrom.empty()) {
+        return getViewPart()->getProjVertexByIndex(index);
+    }
+    if (iRef >= m_drawFrom.size() || m_drawFrom.at(iRef).isNull()
+        || m_drawFrom.at(iRef).getShape().ShapeType() != TopAbs_VERTEX) {
+        return {};
+    }
+    const gp_Pnt point = BRep_Tool::Pnt(TopoDS::Vertex(m_drawFrom.at(iRef).getShape()));
+    return std::make_shared<TechDraw::Vertex>(DrawUtil::toVector3d(point));
+}
+
+bool DrawViewDimension::lastGoodDrawing(LastDrawing& drawing)
+{
+    DrawViewPart* view = getViewPart();
+    if (!view || !view->hasGeometry() || !References3D.getValues().empty()
+        || MeasureType.isValue("True") || !has2DReferences()) {
+        return false;
+    }
+    const ReferenceVector references = getEffectiveReferences();
+    const std::vector<Part::TopoShape> saved = savedGeometryHere();
+    if (saved.size() != references.size()) {
+        return false;
+    }
+    // SavedGeometry is as ReferenceEntry::asCanonicalTopoShape() makes it:
+    // the view's element with its scale and rotation taken off. Put back,
+    // it is the element as the view would draw it now.
+    const double scale = view->getScale();
+    const double rotation = view->Rotation.getValue();
+    std::vector<Part::TopoShape> drawFrom;
+    for (const auto& entry : saved) {
+        if (entry.isNull()) {
+            return false;
+        }
+        TopoDS_Shape shape = entry.getShape();
+        if (rotation != 0.0) {
+            gp_Ax2 OXYZ;
+            shape = ShapeUtils::invertGeometry(shape);
+            shape = ShapeUtils::rotateShape(shape, OXYZ, rotation);
+            shape = ShapeUtils::invertGeometry(shape);
+        }
+        drawFrom.emplace_back(ShapeUtils::scaleShape(shape, scale));
+    }
+
+    // measured as execute() does, into the caches, which are put back: they
+    // stay what the references give
+    const pointPair linear = m_linearPoints;
+    const arcPoints arc = m_arcPoints;
+    const anglePoints angle = m_anglePoints;
+    const bool hadGeometry = m_hasGeometry;
+    const bool wasMeasuring = m_measuring;
+    m_measuring = true;
+    m_drawFrom = std::move(drawFrom);
+    bool made = false;
+    try {
+        measure(references);
+        drawing.linear = m_linearPoints;
+        drawing.arc = m_arcPoints;
+        drawing.angle = m_anglePoints;
+        drawing.value = signedValue(projectedValue());
+        made = true;
+    }
+    catch (const Base::Exception&) {
+    }
+    catch (const Standard_Failure&) {
+    }
+    catch (const std::exception&) {
+    }
+    m_drawFrom.clear();
+    m_measuring = wasMeasuring;
+    m_linearPoints = linear;
+    m_arcPoints = arc;
+    m_anglePoints = angle;
+    m_hasGeometry = hadGeometry;
+    return made;
+}
+
 pointPair DrawViewDimension::getPointsOneEdge(ReferenceVector references)
 {
     //    Base::Console().Message("DVD::getPointsOneEdge()\n");
@@ -1131,7 +1247,7 @@ pointPair DrawViewDimension::getPointsOneEdge(ReferenceVector references)
         && !references.at(0).getSubName().empty()) {
         //TODO: Notify if not straight line Edge?
         //this is a 2d object (a DVP + subelements)
-        TechDraw::BaseGeomPtr geom = getViewPart()->getGeomByIndex(iSubelement);
+        TechDraw::BaseGeomPtr geom = refEdge(0, iSubelement);
         if (!geom) {
             THROWM(Base::RuntimeError, notInView(references.at(0).getSubName()))
         }
@@ -1172,8 +1288,8 @@ pointPair DrawViewDimension::getPointsTwoEdges(ReferenceVector references)
     if (refObject->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())
         && !references.at(0).getSubName().empty()) {
         //this is a 2d object (a DVP + subelements)
-        TechDraw::BaseGeomPtr geom0 = getViewPart()->getGeomByIndex(iSubelement0);
-        TechDraw::BaseGeomPtr geom1 = getViewPart()->getGeomByIndex(iSubelement1);
+        TechDraw::BaseGeomPtr geom0 = refEdge(0, iSubelement0);
+        TechDraw::BaseGeomPtr geom1 = refEdge(1, iSubelement1);
         if (!geom0 || !geom1) {
             THROWM(Base::RuntimeError, notInView(references.at(geom0 ? 1 : 0).getSubName()))
         }
@@ -1205,8 +1321,8 @@ pointPair DrawViewDimension::getPointsTwoVerts(ReferenceVector references)
     if (refObject->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())
         && !references.at(0).getSubName().empty()) {
         //this is a 2d object (a DVP + subelements)
-        TechDraw::VertexPtr v0 = getViewPart()->getProjVertexByIndex(iSubelement0);
-        TechDraw::VertexPtr v1 = getViewPart()->getProjVertexByIndex(iSubelement1);
+        TechDraw::VertexPtr v0 = refVertex(0, iSubelement0);
+        TechDraw::VertexPtr v1 = refVertex(1, iSubelement1);
         if (!v0 || !v1) {
             THROWM(Base::RuntimeError, notInView(references.at(v0 ? 1 : 0).getSubName()))
         }
@@ -1246,12 +1362,12 @@ pointPair DrawViewDimension::getPointsEdgeVert(ReferenceVector references)
         TechDraw::BaseGeomPtr edge;
         TechDraw::VertexPtr vertex;
         if (DrawUtil::getGeomTypeFromName(references.at(0).getSubName()) == "Edge") {
-            edge = getViewPart()->getGeomByIndex(iSubelement0);
-            vertex = getViewPart()->getProjVertexByIndex(iSubelement1);
+            edge = refEdge(0, iSubelement0);
+            vertex = refVertex(1, iSubelement1);
         }
         else {
-            edge = getViewPart()->getGeomByIndex(iSubelement1);
-            vertex = getViewPart()->getProjVertexByIndex(iSubelement0);
+            edge = refEdge(1, iSubelement1);
+            vertex = refVertex(0, iSubelement0);
         }
         if (!vertex || !edge) {
             const bool edgeFirst =
@@ -1310,11 +1426,11 @@ arcPoints DrawViewDimension::getArcParameters(ReferenceVector references)
     if (refObject->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())
         && !references.at(0).getSubName().empty()) {
         //this is a 2d object (a DVP + subelements)
-        TechDraw::BaseGeomPtr geom = getViewPart()->getGeomByIndex(iSubelement);
+        TechDraw::BaseGeomPtr geom = refEdge(0, iSubelement);
         if (!geom) {
             THROWM(Base::RuntimeError, notInView(references.front().getSubName()))
         }
-        return arcPointsFromBaseGeom(getViewPart()->getGeomByIndex(iSubelement));
+        return arcPointsFromBaseGeom(refEdge(0, iSubelement));
     }
 
     //this is a 3d reference
@@ -1537,8 +1653,8 @@ anglePoints DrawViewDimension::getAnglePointsTwoEdges(ReferenceVector references
     if (refObject->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())
         && !references.at(0).getSubName().empty()) {
         //this is a 2d object (a DVP + subelements)
-        TechDraw::BaseGeomPtr geom0 = getViewPart()->getGeomByIndex(iSubelement0);
-        TechDraw::BaseGeomPtr geom1 = getViewPart()->getGeomByIndex(iSubelement1);
+        TechDraw::BaseGeomPtr geom0 = refEdge(0, iSubelement0);
+        TechDraw::BaseGeomPtr geom1 = refEdge(1, iSubelement1);
         if (!geom0 || !geom1) {
             THROWM(Base::RuntimeError, notInView(references.at(geom0 ? 1 : 0).getSubName()))
         }
@@ -1684,9 +1800,9 @@ anglePoints DrawViewDimension::getAnglePointsThreeVerts(ReferenceVector referenc
     if (refObject->isDerivedFrom(TechDraw::DrawViewPart::getClassTypeId())
         && !references.at(0).getSubName().empty()) {
         //this is a 2d object (a DVP + subelements)
-        TechDraw::VertexPtr vert0 = getViewPart()->getProjVertexByIndex(iSubelement0);
-        TechDraw::VertexPtr vert1 = getViewPart()->getProjVertexByIndex(iSubelement1);
-        TechDraw::VertexPtr vert2 = getViewPart()->getProjVertexByIndex(iSubelement2);
+        TechDraw::VertexPtr vert0 = refVertex(0, iSubelement0);
+        TechDraw::VertexPtr vert1 = refVertex(1, iSubelement1);
+        TechDraw::VertexPtr vert2 = refVertex(2, iSubelement2);
         if (!vert0 || !vert1 || !vert2) {
             THROWM(Base::RuntimeError,
                    notInView(references.at(!vert0 ? 0 : (!vert1 ? 1 : 2)).getSubName()))

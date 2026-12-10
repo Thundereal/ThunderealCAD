@@ -269,6 +269,11 @@ std::pair<std::string, std::string> DimensionFormatter::getFormattedToleranceVal
 //partial = 2 unit only
 std::string DimensionFormatter::getFormattedDimensionValue(const int partial) const
 {
+    return getFormattedDimensionValue(partial, m_dimension->getDimValue());
+}
+
+std::string DimensionFormatter::getFormattedDimensionValue(const int partial, double value) const
+{
     QString qFormatSpec = QString::fromUtf8(m_dimension->FormatSpec.getStrValue().data());
 
     if ( (m_dimension->Arbitrary.getValue() && !m_dimension->EqualTolerance.getValue())
@@ -290,11 +295,11 @@ std::string DimensionFormatter::getFormattedDimensionValue(const int partial) co
         !m_dimension->TheoreticalExact.getValue() &&
         (!DrawUtil::fpCompare(m_dimension->OverTolerance.getValue(), 0.0) ||
           m_dimension->ArbitraryTolerances.getValue())) {
-        QString labelText = QString::fromUtf8(formatValue(m_dimension->getDimValue(),
+        QString labelText = QString::fromUtf8(formatValue(value,
                                                           qFormatSpec,
                                                           1,
                                                           true).c_str()); //just the number pref/spec[unit]/suf
-        QString unitText = QString::fromUtf8(formatValue(m_dimension->getDimValue(),
+        QString unitText = QString::fromUtf8(formatValue(value,
                                                          qFormatSpec,
                                                          2,
                                                          false).c_str()); //just the unit
@@ -317,7 +322,7 @@ std::string DimensionFormatter::getFormattedDimensionValue(const int partial) co
     }
 
     //tolerance not specified, so just format dimension value?
-    std::string formattedValue = formatValue(m_dimension->getDimValue(), qFormatSpec, partial, true);
+    std::string formattedValue = formatValue(value, qFormatSpec, partial, true);
 
     return formattedValue;
 }

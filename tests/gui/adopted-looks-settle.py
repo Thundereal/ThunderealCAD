@@ -1,42 +1,50 @@
-"""The looks a document read from an older file adopted are settled without
+"""The looks a document read from an older file adopts are taken without
 dropping the worker's migration recompute.
 
 notes 12-10 (the user's "who cancelled my worker", 302): on dell the scanner's
 migration Yes, answered while the file was still being read, handed the
-recompute to a worker; the load then ended and ViewProviderPartExt's settle
-pass (settleAdopted -> Part::Feature::updateAppearance) wrote a binder's
-drawn looks, outside any recompute, while the job was out: "the design
-changed: Binder010.ElementAppearance written", the job dropped, nothing put
-in. What updateAppearance writes is derived output, the same the object's
-recompute makes: no change to the design.
+recompute to a worker, and the job was dropped for a look written while it
+was out ("the design changed: Binder010.ElementAppearance written").
 
 A made older-format document: a binder created before its source, the
-source box coloured, so the binder's looks adopted in the read are composed
-before its source's and the settle pass composes them again. The file is
-then made what an older file is: no ElementAppearance saved, and the colour
-mapping flags (MapFaceColor ...) on the VIEW PROVIDERS, not the objects -- a
-file saved by this version carries them on the object, and adopting the
-view provider's defaults over them is a change no older file makes. Opened
-with the migration question answered Yes the moment it shows (inside the
-read, as the user does), by a worker:
+source box coloured. The file is then made what an older file is: no
+ElementAppearance saved, and the colour mapping flags (MapFaceColor ...) on
+the VIEW PROVIDERS, not the objects. Opened with the migration question
+answered Yes the moment it shows (inside the read, as the user does), by a
+worker:
   - the recompute is put in, not dropped (Applied 1, Cancelled 0), and no
     Reason naming an ElementAppearance;
+  - no box shown but the question;
+  - the read opens no undo step;
   - an ElementAppearance written outside a recompute while the job was out
-    is reported (INFO) with its object, and the load's end;
-  - the settle pass opens no undo step;
-  - the binder is drawn in its source's colour.
+    is reported (INFO) with its object, and the load's end.
+And the guard on the other side, so what lets the adoption through hides no
+edit: opened again the same way, a user's write (in a transaction, as the
+property editor makes it) right after the open, while the job is out --
+to Box.MapFaceColor, and to Box.Length -- drops the job naming it, as before.
 
-The claim on every platform: "an older file answered Yes during the read:
-the worker's result is applied, nothing cancelled". It FAILS FIRST on
-Windows at main 5d2ab3d379: the question 9.25 s, Yes at once, the load's end
-11.56 s; Cancelled 1, "the design changed: Box.MapFaceColor written" -- the
-progressive load still makes view providers after the Yes, and
-ViewProviderPartExt::adoptAppearance sets the Map* flags on the feature
-unconditionally, the same value a Dirty write all the same; ElementAppearance
-of Box and Binder written again 0.12 s after the Yes, outside a recompute;
-the binder drawn (1.0, 0.84, 0.0), not its box's red. On Linux (dell) the
-settle pass's Binder010.ElementAppearance dropped the user's model's job
-the same way. Not registered until the fix that makes it pass.
+What the runs showed (Linux, 2026-12-11, main 5d2ab3d379): the question
+2.79 s, the load's end 3.29 s; Cancelled 1, "the design changed:
+Box.MapFaceColor written". The writes were the progressive load's: the
+default look an older object gets as it is restored
+(Part::Feature::onDocumentRestored -> giveDefaultAppearance, before the Yes),
+then, after it, Gui::Document::runDeferredRestoreSlice ->
+ViewProviderPartExt::finishRestoring -> finishAppearance -> adoptAppearance,
+which set the five flags on the object whether they differed or not and
+wrote the looks it took. With the flags written only where they differ the
+drop moved to "Box.ElementAppearance written", and past that to
+"Binder.ForceMapColors written": each a real change of how the objects are
+drawn, none a change of the design -- the worker's put-in carries the shapes
+alone (Box.Shape, Binder.Shape). The fix: those writes are made under
+App::WriteCause::Adoption, which neither the pool's judge nor the held
+result's counts as a design change.
+
+The first version of this test also claimed "the binder is drawn in its
+source's colour" from binder.ViewObject.ShapeColor. That can never pass: a
+binder draws its source's colour face by face (DiffuseColor), and its
+ShapeColor is the default yellow even in the document as made. The binder's
+faces do lose their red in an older file read -- with workers off as well --
+which is register 359 and its own test.
 """
 import os
 import shutil
@@ -87,6 +95,7 @@ class Boxes:
     def __init__(self):
         self.asked = False
         self.yesAt = None
+        self.others = []
         self.timer = QtCore.QTimer()
         self.timer.timeout.connect(self.look)
         self.timer.start(50)
@@ -100,7 +109,8 @@ class Boxes:
                 self.yesAt = time.time()
                 w.button(QtWidgets.QMessageBox.Yes).click()
                 return
-            if "Failed to recompute" in w.text():
+            if "migration" not in w.text():
+                self.others.append(w.text()[:80])
                 w.close()
                 return
 
@@ -214,6 +224,28 @@ def older(path):
     shutil.move(tmp, path)
 
 
+def edited(path, write):
+    """Open, Yes during the read; `write(doc)` right after the open returns,
+    while the worker has the job; wait for it all to settle"""
+    boxes = Boxes()
+    doc = FreeCAD.openDocument(path)
+    pool = FreeCAD.workerPool(doc)
+    handed = pool.recomputing()
+    if handed:
+        write(doc)
+    end = time.time() + 120
+    quiet = 0
+    while time.time() < end and quiet < 30:
+        pump(10)
+        quiet = 0 if (pool.recomputing() or doc.Recomputing or reading(doc)) else quiet + 1
+    pump(50)
+    boxes.stop()
+    info = pool.recomputeInfo()
+    FreeCAD.closeDocument(doc.Name)
+    pump(20)
+    return handed, info
+
+
 def run():
     warn = PARAM.GetBool("WarnRecomputeOnRestore", True)
     writes = None
@@ -248,12 +280,32 @@ def run():
         check("put in, not dropped", (info["Applied"], info["Cancelled"]) == (1, 0), brief)
         check("no drop names an ElementAppearance", "ElementAppearance" not in info["Reason"],
               info["Reason"])
-        check("the settle pass opens no undo step", doc.UndoCount == undo0,
+        check("no box shown but the question", boxes.others == [], boxes.others)
+        check("the read opens no undo step", doc.UndoCount == undo0,
               (undo0, doc.UndoCount, doc.UndoNames))
-        binder = doc.getObject("Binder")
-        colour = tuple(round(c, 2) for c in binder.ViewObject.ShapeColor[:3])
-        check("the binder is drawn in its source's colour", colour == RED, colour)
         FreeCAD.closeDocument(doc.Name)
+        pump(20)
+
+        # the guard: a user's write while the job is out drops it as before
+        def colour_map(d):
+            box = d.getObject("Box")
+            d.openTransaction("Change MapFaceColor")
+            box.MapFaceColor = not box.MapFaceColor
+            d.commitTransaction()
+
+        def length(d):
+            box = d.getObject("Box")
+            d.openTransaction("Change Length")
+            box.Length = box.Length.Value + 1
+            d.commitTransaction()
+
+        for what, write in (("Box.MapFaceColor", colour_map), ("Box.Length", length)):
+            handed, info = edited(path, write)
+            brief = {k: info[k] for k in keys}
+            note("INFO a user's write to %s under the job: %s" % (what, brief))
+            check("guard, %s: the job was out when it was written" % what, handed)
+            check("guard, %s: a user's write drops the job, naming it" % what,
+                  info["Cancelled"] >= 1 and what in info["Reason"], brief)
     except Exception:
         note("ABORT " + traceback.format_exc().replace(chr(10), " | "))
     finally:

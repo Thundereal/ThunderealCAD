@@ -1954,6 +1954,11 @@ fc_add_gui_test(GuiWorkerTableAfterOpen_tests_run
 # process: what one object's own recompute writes under the job does not
 # drop it, a drop that is no edit's is handed over again, and an object left
 # in error is said in the same box (docs/WorkerProcess.md sec 92).
+# An older file's looks, adopted as its read ends, do not drop the worker's
+# migration recompute answered Yes during the read; a user's write while the
+# job is out still does (register 302, WriteCause::Adoption)
+fc_add_gui_test(GuiAdoptedLooksSettle_tests_run
+                adopted-looks-settle.py --timeout 600)
 fc_add_gui_test(GuiMigrationRecomputeByWorkerEnds_tests_run
                 migration-recompute-by-worker-ends.py
                 --timeout 600)

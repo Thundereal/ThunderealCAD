@@ -1821,6 +1821,10 @@ worker's copy holds it untouched and its recompute passed it over. The
 sketch's Pad was not made again. `WorkerRecompute::start` sends, with
 the objects, those of them that must be recomputed here (`touched`), and
 the worker marks them before it recomputes.
+*Restated in sec 111:* the worker marked every one of them forced, and
+so made objects the asking process's skip rule passes over. The job now
+says which are forced and which are only marked, with their touched
+properties.
 
 What the estimate counts is everything that depends on the edited
 object. A recompute skips one whose inputs did not change (a feature
@@ -7116,3 +7120,72 @@ Tests: `TestWorkerPool.testADroppedJobNamesAnObjectAdded`,
 `testAHeldResultDroppedNamesAnObjectAddedOrDeleted` (the recompute's, a
 result held: polled in, its put-in a timer no event loop runs).
 `testAnEditDropsItForTheEditsOwnRecompute` matches the reason's prefix.
+
+## 111. A worker recomputes what the asking process would, and what it made is put in (2026-12-10)
+
+The principle: **a worker recomputes exactly what the asking process
+would have recomputed, no more and no less, and everything it made is
+put in.** Two asymmetries broke it, found on a migrated TechDraw page
+(313): after a worker's recompute the page's 24 dimensions kept the
+references they had, never judged against their views' new projections,
+where the recompute here followed eight by their saved names and found
+sixteen in error.
+
+**The worker made more than the asking process would.** A job sent the
+objects that must be recomputed here (`touched`, sec 31) and the worker
+forced each (`enforceRecompute()`). But an object can be marked only
+because what it depends on changed (`ObjectStatus::Enforce`, set on an
+object's InList after its recompute), with no property of its own
+touched; the recompute's skip rule (`OptimizeRecompute`) passes over it
+here. Forced in the copy, the worker made it. And the copy restores an
+object written touched with *all* its properties touched, so marking
+alone was not enough there. The job now says, per object of `touched`:
+
+- `forced`: forced here -- `enforceRecompute()`, `touch()`, or in error
+  (the recompute here makes an object in error whatever the skip rule
+  says). The copy forces it.
+- `touchedProperties`: for one only marked, the properties touched here.
+  The copy purges the touch of the others and sets the `Enforce` mark
+  alone, so its skip rule decides as this process's would.
+
+A job without these fields is forced throughout, as before. Workers are
+the asking process's children and end with it: a newer asking process
+never meets an older worker; an older one starting a worker from a
+rebuilt binary sends no `forced`, and gets the old behaviour.
+
+**The put-in dropped what the worker made.** An `execute()` there can
+force another object -- a TechDraw view whose making ends inside its own
+recompute leaves its dimensions to the document and marks them (below).
+A put-in does not execute, so here nothing forced them, and the skip rule
+passed over them *before* `DocumentObject::recompute` asked the hook: the
+worker's entries were never taken. `RecomputeHook::hasResult(obj)` now
+answers whether a result waits for the object (as `supply()` would: not
+what is made here, a join of the parts, or a crash's refusal, which
+answers), and `Document::_recomputeFeature` recomputes -- puts in -- one
+that has. Without the first half this put in work the asking process
+never asked for: a follower reading its source through a link the
+recompute does not follow came out 11 by a worker and 3 here.
+
+What bounds it: an entry is put in only inside the recompute it was made
+for, from a held result that a write or an add/delete since the job
+drops (secs 92, 110); the put-in itself is synchronous. `hasResult` only
+says an entry is waiting; it adds no way around those.
+
+**TechDraw: what a view leaves to the recompute it marks.** A making that
+ends inside the view's own recompute -- inline, or in a worker's copy --
+leaves its dimensions to the document, which comes to them next
+(`DrawViewPart::leftToTheRecompute`, 288). The skip rule passed over
+them: none of their own properties changed. `postHlrTasks` and
+`postFaceExtractionTasks` now mark them (`enforceRecompute()`), as the
+late making's re-ask does by hand. In the worker's copy they are then
+made, against the projection just made, and put in here by `hasResult`.
+
+What is left of 313's page is the drawing (312): three dimensions followed
+by name, their labels not redrawn after the put-in. That is TechDraw's
+updates being side effects of `execute()`, to be made property-driven
+(the user's ruling of 2026-12-10).
+
+Tests: `TestWorkerRecompute.testWhatTheSkipRuleWouldPassOverHereIsNotMadeByTheWorker`
+(the follower stays 3 and is not made by the worker; 11 with the put-in
+alone), `testWhatTheWorkersExecuteForcedIsPutIn` (an `_Enforcer` forcing
+what reads it: made by the worker and put in; lost without `hasResult`).

@@ -4423,6 +4423,14 @@ fc_add_gui_test(GuiEscHeldButtonNoWarning_tests_run
 # release commits (docs/DragAbort.md, rows 7, 8, 10)
 fc_add_gui_test(GuiTechDrawDragAbortDecorations_tests_run
                 techdraw-drag-abort-decorations.py --timeout 300)
+# Every drag on a TechDraw page leaves exactly one named step to undo, and a
+# click that moves nothing leaves none (the user, 2026-12-10: "dragging view
+# does not have explicit undo entry"; register 329 and the TechDraw undo
+# audit). Red where main still lacks the step: a section line's symbol and a
+# detail's reference letter (330, one step per move); the view rows (329)
+# pass from 30d8ef955f.
+fc_add_gui_test(GuiTdDragLeavesOneUndoStep_tests_run
+                td-drag-leaves-one-undo-step.py --timeout 600)
 
 # A drag of a TechDraw view is one named undo step, "Drag view", whatever
 # moved with it; a click is none (register 329)

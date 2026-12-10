@@ -146,6 +146,7 @@ For each drag:
 
 | Row | Drag | Abort puts back | Test | Since |
 |---|---|---|---|---|
+| 1-3 | TechDraw view (`QGIView`): a part view, an annotation and the other page views, every selected view moved with it, a projection group's view | the drag's "Drag view" step aborted, which takes back the X/Y its moves wrote; every moved view drawn where it was at the press; a recompute mark the drag alone made purged (one there before the press stays) and the document's modified flag as at the press | `GuiTdViewDragAbort` | td-view-drag-named-step |
 | 7 | TechDraw section line, dragged along its normal (`QGISectionLine`) | the line's place; nothing is written before the release | `GuiTechDrawDragAbortDecorations` | this branch |
 | 8 | TechDraw section line change point mark, turning the line (`QGISectionLine`) | the change points and the drawn line and marks as at the press | `GuiTechDrawDragAbortDecorations` | this branch |
 | 10 | TechDraw detail highlight, moving the anchor (`QGIHighlight`) | the circle's place; nothing is written before the release | `GuiTechDrawDragAbortDecorations` | this branch |
@@ -154,7 +155,9 @@ For each drag:
 The section line's symbols and the highlight's reference letter write their
 offsets on every move; they are not aborted yet (later TechDraw rows).
 
-TechDraw rows still to come here: 1-3 (views and items whose X/Y is written
-live), 5, 6, 9, 11 (per-move writes, to be made one transaction aborted on
+A TechDraw leader is not dragged by a press on it (`QGILeaderLine` takes
+the press as a plain item), so it has no drag to abort.
+
+TechDraw rows still to come here: 5, 6, 9, 11 (per-move writes, to be made one transaction aborted on
 abort), 12, 13-14 (Esc restores the page view); row 4 is to be confirmed
 dead code. Other workbenches' rows are added by their sessions.

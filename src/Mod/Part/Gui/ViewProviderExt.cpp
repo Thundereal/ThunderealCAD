@@ -5161,6 +5161,56 @@ bool ViewProviderPartExt::instancingCandidate() const
         && cachedShape.getShape().ShapeType() == TopAbs_COMPOUND;
 }
 
+/// Whether the instanced build takes \a shape by its shape alone, with its
+/// non-compound leaves (locations composed through nested compounds) in
+/// \a leaves: a compound of two leaves or more, some TShape repeated among
+/// them (else nothing to share), no mirrored placement (it flips the
+/// triangle winding), and no two leaves the same including the placement
+/// (TopExp::MapShapes would fold the second into the first and shift the
+/// global element numbering). buildInstanced asks this, and so does the
+/// load's pre-mesh, which leaves to the instanced build exactly the
+/// compounds it takes: it used to leave every compound, and a compound of
+/// distinct parts -- an imported assembly in one feature -- was then meshed
+/// by neither, but whole by the drain on the GUI thread (register 298,
+/// docs/DocumentLoad.md sec 18.20).
+static bool instancedByShape(const TopoDS_Shape &shape, std::vector<TopoDS_Shape> &leaves)
+{
+    leaves.clear();
+    if (shape.IsNull() || shape.ShapeType() != TopAbs_COMPOUND)
+        return false;
+    std::vector<TopoDS_Shape> pending;
+    pending.push_back(shape);
+    while (!pending.empty()) {
+        TopoDS_Shape s = pending.back();
+        pending.pop_back();
+        for (TopoDS_Iterator it(s); it.More(); it.Next()) {
+            if (it.Value().IsNull())
+                continue;
+            if (it.Value().ShapeType() == TopAbs_COMPOUND)
+                pending.push_back(it.Value());
+            else
+                leaves.push_back(it.Value());
+        }
+    }
+    if (leaves.size() < 2)
+        return false;
+    std::unordered_map<const void *, std::vector<int>> byTShape;
+    int maxCount = 0;
+    for (int i = 0; i < int(leaves.size()); ++i) {
+        const TopoDS_Shape &leaf = leaves[i];
+        if (leaf.Location().Transformation().IsNegative())
+            return false;
+        auto &group = byTShape[leaf.TShape().get()];
+        for (int j : group) {
+            if (leaf.IsSame(leaves[j]))
+                return false;
+        }
+        group.push_back(i);
+        maxCount = std::max(maxCount, int(group.size()));
+    }
+    return maxCount >= 2;
+}
+
 bool ViewProviderPartExt::buildInstanced()
 {
     if (!shapeInstancingActive())
@@ -5178,45 +5228,9 @@ bool ViewProviderPartExt::buildInstanced()
     // after the build (applyInstanced*Colors, called by the
     // setHighlighted* re-applies that follow).
 
-    // Collect the non-compound leaves (locations composed by the
-    // iterator through nested compounds).
+    // The leaves, and whether the shape qualifies (instancedByShape)
     std::vector<TopoDS_Shape> leaves;
-    std::vector<TopoDS_Shape> pending;
-    pending.push_back(cShape);
-    while (!pending.empty()) {
-        TopoDS_Shape s = pending.back();
-        pending.pop_back();
-        for (TopoDS_Iterator it(s); it.More(); it.Next()) {
-            if (it.Value().IsNull())
-                continue;
-            if (it.Value().ShapeType() == TopAbs_COMPOUND)
-                pending.push_back(it.Value());
-            else
-                leaves.push_back(it.Value());
-        }
-    }
-    if (leaves.size() < 2)
-        return false;
-
-    // Qualification: some TShape must repeat (else nothing to share), no
-    // mirror placements (they flip the triangle winding), and no two
-    // leaves identical including location (TopExp::MapShapes would
-    // deduplicate the second one and shift the global element numbering).
-    std::unordered_map<const void *, std::vector<int>> byTShape;
-    int maxCount = 0;
-    for (int i = 0; i < int(leaves.size()); ++i) {
-        const TopoDS_Shape &leaf = leaves[i];
-        if (leaf.Location().Transformation().IsNegative())
-            return false;
-        auto &group = byTShape[leaf.TShape().get()];
-        for (int j : group) {
-            if (leaf.IsSame(leaves[j]))
-                return false;
-        }
-        group.push_back(i);
-        maxCount = std::max(maxCount, int(group.size()));
-    }
-    if (maxCount < 2)
+    if (!instancedByShape(cShape, leaves))
         return false;
 
     // Per-leaf element counts, and the defensive contiguity check: the
@@ -6711,8 +6725,11 @@ static void collectPreMeshItems(App::Document *doc,
         // whose TShape the claim is about.
         shape = shape.Located(TopLoc_Location());
         // An instanced build shares one tessellation among a compound's
-        // members and asks per member: not this batch's business.
-        if (instancing && shape.ShapeType() == TopAbs_COMPOUND)
+        // members and asks per member: not this batch's business. Only a
+        // compound it takes, though: one of distinct parts is built flat,
+        // whole, and is this batch's like any other shape (register 298).
+        std::vector<TopoDS_Shape> leaves;
+        if (instancing && instancedByShape(shape, leaves))
             continue;
         int faces = 0;
         for (TopExp_Explorer xp(shape, TopAbs_FACE); xp.More(); xp.Next())

@@ -2810,6 +2810,15 @@ fc_add_gui_test(GuiSyncViewDoesNotMesh_tests_run sync-view-does-not-mesh.py
 fc_add_gui_test(GuiDrainWaitsForPreMesh_tests_run drain-waits-for-premesh.py
                 --timeout 200)
 
+# The visual drain of an open meshes nothing itself (register 298,
+# docs/DocumentLoad.md sec 18.20): the pre-mesh left every compound to the
+# instanced build, which takes only compounds whose parts repeat, so a
+# compound of distinct parts was meshed whole by the drain on the GUI
+# thread. Files made by FreeCADCmd, four plates of 486 faces, a 972-face
+# compound of two more, ten spheres. Before: 4 of 7, one drain mesh per load.
+fc_add_gui_test(GuiDrainMeshesNothingItself_tests_run drain-meshes-nothing-itself.py
+                --timeout 300)
+
 # A load gives every object its first picture before it refines any
 # (docs/DocumentLoad.md sec 18.11, the user's ruling of 2026-10-09: show
 # every object, coarse or not, as soon as possible). The landing of an

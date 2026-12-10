@@ -243,6 +243,13 @@ public:
         /// part: the seconds each took, and the blobs it linked and wrote
         /// (counts), in the order done; "why" first, 1 for a quiet move
         std::vector<std::vector<std::pair<std::string, double>>> copyPhases;
+        /// Copies made in the background and put in place, and those let
+        /// go of before (a job needed the copy at once, the document
+        /// closed, the version could not be had); one being made now
+        /// (Workers/CopyInBackground, docs/WorkerProcess.md sec 105)
+        long backgroundCopies = 0;
+        long abandonedCopies = 0;
+        bool copyPending = false;
         /// Values workers kept as they held them, moving across the rows
         /// their own result was put in as (sec 29)
         long kept = 0;

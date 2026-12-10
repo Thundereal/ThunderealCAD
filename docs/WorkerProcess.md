@@ -3688,6 +3688,12 @@ Why a move across those rows costs more than an open is not chased here.
 Until it is, a large change is caught up with faster by opening whole than
 by moving. That is the next item.
 
+Amended 2026-12-09 (sec 105): the copy made when the timer fires is made
+in the background -- the waits for the log's thread and the blobs put out
+off the GUI thread, only the commit and the snapshot on it. A job that
+comes while it is made does not wait for it: the copy is let go of and
+made for the job, as before.
+
 ## 58. A worker's move along the log checks no shape again (2026-11-23)
 
 Sec 57 found a live worker moving across one recompute made here took
@@ -6768,6 +6774,124 @@ goes for both. On the build before the filter no question is asked and its
 claims fail. For the bar's test, on the staged build of 39812cf099, which has no source, the
 five claims of what the bar shows fail and the rest pass. TestWorkerPool
 144 OK.
+
+## 105. The quiet copy is made off the GUI thread (2026-12-09)
+
+What was there. After a put-in the pool's quiet move (sec 57) took the
+newer copy on the GUI thread, in `takeCopy()`: on the reporter's laptop
+the window froze 13-25 s about two seconds after the result was put in,
+the GUI-thread sampler finding it in the log's flush, the snapshot, file
+creates and renames under the monitoring hooks, and `pruneCopies()`.
+Turning the quiet move off (`MoveWhenIdleSeconds` 0) only moved the
+freeze to the next Refresh (sec 57's trade, measured again: its `Start`
+10.85 s).
+
+Where the time went, measured part by part (`pool.info()["CopyPhases"]`,
+the last eight copies; scanner by a worker, then a second hand-over, two
+runs, a Windows laptop):
+
+| part | quiet copy after the put-in | the first hand-over's copy |
+|---|---|---|
+| wait for the log's thread before | 5.2 / 6.1 s | 0.33 / 0.32 s |
+| snapshot (`_snapshotToLog`) | 1.67 / 1.95 s | 0.36 / 0.33 s |
+| wait for the log's thread after | 11.8 / 1.2 s | 0.24 / 0.23 s |
+| blobs put out | 3.9 / 5.1 s (329 written) | 5.2 / 4.8 s (359 written) |
+| `user.cfg` + `system.cfg` | 0.024 / 0.037 s | 0.017 s |
+| proxies, workers told, pruning | 0.00x s | 0.00x s |
+| total | 22.6 / 14.4 s | 6.2 / 5.7 s |
+
+The waits are for what the log's own thread still has to write: before,
+the put-in's rows; after, the snapshot's version. Only the commit and the
+snapshot have to be on the GUI thread: they read the document.
+
+What it does now (`Workers/CopyInBackground`, hidden, on by default; off
+is the old path, whole, on the GUI thread). The quiet move's copy goes in
+six steps, each where what it touches lives:
+
+| step | thread | what |
+|---|---|---|
+| 1 | GUI | the copy's directory; the head and branch of the log; whether a version unchanged since may be taken (`ReuseVersion`, nothing unrecorded) |
+| 2 | the log's own (`TransactionLogCore::postReader`) | after what it still has to write: the version unchanged since, if any (`unchangedVersion()` without its flush), held there and then |
+| 3 | GUI | not busy (no recompute, restore, transaction): else let go of and tried again when quiet. The version: the one found if the design did not move since, else -- the reused one given back -- committed and snapshot here (`_snapshotToLog`) and held in the log (`holdVersion`) |
+| 4 | the log's own | after the snapshot's version is written: its row, and the blob files it reaches (`exportBlobs()`'s walk) -- the store and the log's held blobs are that thread's, read there without `store()`, whose every call waits for the queue |
+| 5 | the copy thread | the blobs put out: kept if put out before, linked if a file of its own, else read and written (its own part-file names) |
+| 6 | GUI | put in place, as `takeCopy()` puts its copy (`installCopy()`): the settings, the proxies, the workers told to move, the old copies pruned |
+
+The copy thread is one named thread of its own ("FC workers copy"),
+never the global `QThreadPool`, which a drawing's projections fill. The
+steps hand the copy on by a queued call to the pool's context object;
+the copy is never shared between threads, each moves it to the next, and
+the last moves it back to the GUI thread, where it is let go of -- the
+blob handles it carries are never released elsewhere.
+
+**The rules between the threads.**
+
+| rule | why |
+|---|---|
+| The log's thread and the copy thread look at `alive` under the copy's token mutex before they touch the document's blob manager or the pool (by a queued call), and hold it for a link and a rename into the pool's directory -- never while a blob is read or written | the GUI thread clears `alive` under it when it lets the copy go, and from then on they touch nothing of the pool's; a let go of waits for a look at most |
+| The copy thread holds the token's `writing` mutex for each blob it puts out; `~WorkerPool`, after letting the copy go (`dropCopy()`), waits for it on every copy it let go of before it deletes the pool's directory | a blob at most: the next one sees the copy let go of; the directory goes whole, no part file being written in it. A pool goes before its document (`signalDeleteDocument`) |
+| A GUI-thread wait on either mutex releases the GIL (`lockedFreeOfGil()`), and the copy thread says nothing through the Console -- what goes wrong is the copy's `failure`, said on the GUI thread | the thread waited for never waits for the GIL its waiter holds |
+| A copy let go of is never put in place | `installPending()` puts in place only the copy still `pending` |
+| The version is held from the moment it is known: a reused one by the log's thread as it finds it, under the token (a let go of reads it there and gives it back); a new one by the GUI thread as it snapshots it | the log's thread evicts only versions not held, and only in a later job of its own; a reused one is taken only if the design did not move since, else given back |
+| The copy thread is ended at the process's end, as the log's own (`std::atexit`): the job running is told (`ending()`) and waited for 5 s at most, the GIL released; what is queued is not run; on Windows a thread the system ended already is not waited for | a quit mid-copy ends at once; the pools are gone by then (`closeAllDocuments()`), their directories with them, and one left by a crash is named after its process and swept by the next start (`sweepPrivateDirectories()`) |
+| What changed after the version was taken is not in it | `staleMarks` (each time the copy goes stale) and `unrecordedMarks` (each write no row recorded) are compared at the put-in: moved, the copy is put in place stale and moved again when quiet, and the rows since stay unrecorded |
+| A job never waits for a copy made in the background | `takeCopy()` -- `start()`, `submit()` on a stale copy -- lets it go and makes the copy there, as before; so does `dropCopy()`, and a store that moves (`releaseDirectory()`) |
+| The copy thread's part files are its own (`<hash>.part-<serial>`), and a target written meanwhile counts as written | never one the GUI thread's `exportBlobs()` writes |
+
+Measured with it (2026-12-10, the Windows box, console, a copy of
+scanner.FCStd: every object touched, recomputed by a worker -- 670 of 686
+made from its values, 27 s -- then the quiet move after the put-in; two
+runs each, the second figure the other run's):
+
+| | in the background | on the GUI thread (`CopyInBackground` off) |
+|---|---|---|
+| wait for the log's thread before | 1.10 / 1.20 s, off the GUI thread | 1.13 s |
+| snapshot (`_snapshotToLog`) | 1.39 / 1.43 s | 1.40 s |
+| wait for the log's thread after | -- (the walk's job runs after it) | 0.32 s |
+| blobs walked and put out (330 written, 46 kept) | 0.64 / 0.62 s, off the GUI thread | 0.28 s |
+| the GUI thread's part (`here`) | 1.39 / 1.43 s | 3.14 / 3.17 s |
+| the whole copy (`total`) | 3.14 / 3.25 s | 3.14 / 3.17 s |
+| the event loop's longest stall meanwhile | 1.41 / 1.44 s | 3.15 / 3.18 s |
+
+What is left on the GUI thread is the snapshot, which reads the document.
+This box waits far less for the log's thread than the reporter's laptop
+(1.1 s against 5-6 s before, nothing against 1.2-11.8 s after), so its
+gain is smaller: on the laptop those waits were most of the freeze.
+
+Not changed: a hand-over's own copy (the first Refresh's 5-6 s, all but
+0.7 s of it the blobs put out) is still made on the GUI thread; a job
+cannot yet queue on a copy still being made. That is the next step, sized
+apart. Nor the cost of moving a worker along the rows (sec 57).
+
+`pool.info()`: `BackgroundCopies` (put in place), `AbandonedCopies` (let
+go of: a job needed the copy at once, another edit made the document
+busy, the document closed, a failure), `CopyPending`; `IdleCopies` counts
+the background ones too. `Workers/CopyDelaySeconds` (a test's) holds the
+copy thread that long mid-copy, after its first blob is put out -- a part
+file standing when it is one written -- or before it is done when it has
+none; a let go of or the process's end ends the hold.
+
+Tests: `TestWorkerRecompute.testACopyMadeInTheBackgroundStandsBeingCutShort`
+-- a chain of two, a worker up, `MoveWhenIdleSeconds` 0.05, round after
+round (40, or `FC_STRESS_LOOPS`) an edit and a recompute here, then one of
+five at random: the copy left to be made and put in place (not stale
+after); a job while it is made (let go of, the job made right); another
+edit while it is made (put in place stale, then made again); a
+transaction opened as its version would be taken; a job at once -- the
+copy thread slowed at random (0 to 0.2 s); every third round a job whose
+result is checked; each job adds one to `Started` and `Applied`, which
+count the document's (the WIP's failure, "Applied 3 != 2", was the test's
+own: it asserted the count as absolute).
+`testACopyMadeInTheBackgroundIsLetGoOfAsItsDocumentCloses` -- the copy
+thread held 10 s mid-copy, the document closed: the close takes under half
+the hold, and the pool's directory is gone and stays gone.
+`testAQuitMidCopyEndsAtOnceAndLeavesNoCopyBehind` -- a program of its own
+(its own home and temporary folder) quit as its script ends, its copy
+thread held 30 s mid-copy: it ends in under half the hold, exit code 0, the
+pool's directory gone, no part file and no `Workers-` folder left in its
+temporary folder.
+`testAQuietDocumentsWorkersMoveBeforeTheNextJob` (sec 57) runs the
+background path now.
 
 ## 106. One switch for all of it, in the status bar (2026-12-09)
 

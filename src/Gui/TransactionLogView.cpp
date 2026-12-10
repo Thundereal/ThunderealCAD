@@ -34,6 +34,7 @@
 # include <QDialog>
 # include <QDialogButtonBox>
 # include <QDir>
+# include <QDockWidget>
 # include <QEventLoop>
 # include <QPointer>
 # include <QFile>
@@ -85,6 +86,7 @@
 
 #include "ControlRow.h"
 #include "TransactionLogView.h"
+#include "TransactionLogViewParams.h"
 #include "Application.h"
 #include "Document.h"
 #include "DockWindowManager.h"
@@ -1261,6 +1263,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
 
     auto splitter = new QSplitter(Qt::Vertical, this);
     layout->addWidget(splitter, 1);
+    _panes = splitter;
     // The op selected, before against after, in the 3D view (sec 32.9)
     _diffBar = new TransactionDiffBar(this, {tr("before against after")});
     layout->addWidget(_diffBar);
@@ -1406,6 +1409,8 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     splitter->setStretchFactor(0, 3);
     splitter->setStretchFactor(1, 2);
     splitter->setStretchFactor(2, 2);
+    // What the user leaves is kept, for the orientation it was left in
+    connect(splitter, &QSplitter::splitterMoved, this, [this](int, int) { savePanes(); });
 
     _refreshTimer.setSingleShot(true);
     _refreshTimer.setInterval(0);
@@ -1600,6 +1605,114 @@ void TransactionLogView::showEvent(QShowEvent* ev)
     DockWindow::showEvent(ev);
     if (_stale)
         _refreshTimer.start();
+    // Moved to another side or floated: judged again, by the shape it has
+    // then -- not a rule of its own
+    if (!_dockWatched) {
+        if (auto dock = qobject_cast<QDockWidget*>(parentWidget())) {
+            _dockWatched = true;
+            auto again = [this]() { QTimer::singleShot(0, this, [this]() { judgeShape(); }); };
+            connect(dock, &QDockWidget::dockLocationChanged, this, again);
+            connect(dock, &QDockWidget::topLevelChanged, this, again);
+        }
+    }
+    judgeShape();
+}
+
+void TransactionLogView::resizeEvent(QResizeEvent* ev)
+{
+    DockWindow::resizeEvent(ev);
+    judgeShape();
+}
+
+namespace
+{
+// Side by side above this width to height, stacked again below the other:
+// between the two the panes stay as they are
+constexpr double SideBySideAbove = 1.6;
+constexpr double StackedBelow = 1.3;
+
+QList<int> panesFrom(const std::string& said, int count)
+{
+    QList<int> sizes;
+    int total = 0;
+    for (const QString& part : QString::fromStdString(said).split(QLatin1Char(','))) {
+        bool ok = false;
+        const int v = part.trimmed().toInt(&ok);
+        if (!ok || v < 0)
+            return {};
+        sizes.append(v);
+        total += v;
+    }
+    if (sizes.size() != count || total <= 0)
+        return {};
+    return sizes;
+}
+} // namespace
+
+void TransactionLogView::judgeShape()
+{
+    if (!_panes || width() <= 0 || height() <= 0)
+        return;
+    const double shape = double(width()) / double(height());
+    Qt::Orientation want = _panes->orientation();
+    if (want == Qt::Vertical && shape > SideBySideAbove)
+        want = Qt::Horizontal;
+    else if (want == Qt::Horizontal && shape < StackedBelow)
+        want = Qt::Vertical;
+    if (want == _panes->orientation()) {
+        if (!_panesSized)
+            restorePanes();
+        return;
+    }
+    // What the user left of this one is kept as they left it, by their
+    // drag (savePanes()): the panel's resize has squeezed it by now
+    _panes->setOrientation(want);
+    restorePanes();
+}
+
+void TransactionLogView::restorePanes()
+{
+    const bool side = _panes->orientation() == Qt::Horizontal;
+    QList<int> sizes = panesFrom(side ? TransactionLogViewParams::getPanesSideBySide()
+                                      : TransactionLogViewParams::getPanesStacked(),
+                                 _panes->count());
+    if (sizes.isEmpty()) {
+        // 3:2:2, as the stretch factors share what is added
+        sizes = {3, 2, 2};
+        while (sizes.size() > _panes->count())
+            sizes.removeLast();
+    }
+    // In the proportion left, to the room there is now: the splitter would
+    // give what is over or short by its stretch factors, not in proportion
+    const int room = (side ? _panes->width() : _panes->height())
+        - _panes->handleWidth() * (_panes->count() - 1);
+    int total = 0;
+    for (int v : sizes)
+        total += v;
+    if (room > 0 && total > 0) {
+        int given = 0;
+        for (int i = 0; i < sizes.size(); ++i) {
+            const int v = i + 1 < sizes.size()
+                ? int(double(sizes[i]) * room / total + 0.5)
+                : room - given;
+            sizes[i] = std::max(0, v);
+            given += sizes[i];
+        }
+    }
+    _panes->setSizes(sizes);
+    _panesSized = true;
+}
+
+void TransactionLogView::savePanes()
+{
+    QStringList said;
+    for (int v : _panes->sizes())
+        said.append(QString::number(v));
+    const std::string value = said.join(QLatin1Char(',')).toStdString();
+    if (_panes->orientation() == Qt::Horizontal)
+        TransactionLogViewParams::setPanesSideBySide(value);
+    else
+        TransactionLogViewParams::setPanesStacked(value);
 }
 
 void TransactionLogView::hideEvent(QHideEvent* ev)

@@ -98,6 +98,28 @@ From top to bottom:
 7. **The bar for the 3D view** -- two lines at the bottom, "Objects:" and
    "In the 3D view:" -- section 6.
 
+### Wide or tall: the panes follow the panel
+
+Items 4 to 6 -- the tabs, the detail and the value -- are three panes. When
+the panel is wide, docked at the bottom or the top, they stand side by side;
+when it is tall, docked on the left or the right, one above the other.
+
+![Docked at the bottom: the panes side by side](images/transaction-log/03-panes-wide.png)
+
+![Docked on the right: the panes one above the other](images/transaction-log/03-panes-tall.png)
+
+It is the panel's shape that decides, not where it is docked, so a floating
+panel follows too: side by side once it is more than 1.6 times as wide as it
+is high, one above the other again below 1.3. Between the two the panes stay
+as they are, so a resize near the line does not flip them back and forth.
+
+![Made wider and narrower: the panes flip past 1.6, not back until 1.3](images/transaction-log/03-panes-flip.gif)
+
+Drag the lines between the panes as you like: the sizes are kept for each
+arrangement, and come back when the panel takes that shape again, also in
+the next session (`PanesSideBySide` and `PanesStacked`, section 18). The row
+selected, the list's scroll and the tab shown are kept across a flip.
+
 ## 4. The bars at the top
 
 ![The filter and the branch bar](images/transaction-log/02-bars.png)
@@ -1020,6 +1042,8 @@ Edit parameters...**).
 | `FolderSaveSync` | true | a folder's save is flushed to the disk before it counts (section 14) |
 | `BlobCompression` | 0 | a new document's content: 0 zstd, 1 deflate (section 14) |
 | `Preferences/SceneShare/UploadLimitMB` | 16 | **Clients may send files up to:**, in the sharing panel (section 12) |
+| `Preferences/TransactionLogView/PanesSideBySide` | empty | the panes' widths side by side, as you left them, comma separated; empty 3:2:2 (section 3) |
+| `Preferences/TransactionLogView/PanesStacked` | empty | the same of their heights one above the other |
 
 ## 19. The same from Python
 
@@ -1090,3 +1114,10 @@ say in their first lines how they are run. `16-log-browser-graph.png` and
 
 The sections added for two FreeCADs on one file, folders, linked sets and
 pasting (13-16) have no pictures yet.
+
+The pictures of the panes' arrangement in section 3 (`03-panes-*`) are
+written by the GUI test `tests/gui/txn-panel-panes-follow-shape.py` into its
+output directory: `docked-bottom.png` as `03-panes-wide.png`,
+`docked-right.png` as `03-panes-tall.png`, and its `flip-NN.png` frames --
+every other one, at half size, there and back -- as `03-panes-flip.gif`. The
+test says the made home's folder as `...` in the status line.

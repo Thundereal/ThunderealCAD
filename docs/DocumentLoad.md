@@ -3525,6 +3525,37 @@ separate items. `drain-waits-for-premesh`, `close-during-visual-drain`,
 `reopen-visual-builds`, `reopen-claimed-child-pick`,
 `progressive-load-diff` and `part-tessellation-reload` pass with it.
 
+### 18.20 A compound of distinct parts is pre-meshed (2026-12-10)
+
+Register 298. With shape instancing active, `collectPreMeshItems` left
+every compound out: "an instanced build shares one tessellation among a
+compound's members and asks per member". But `buildInstanced` takes only a
+compound in which some leaf's TShape repeats, with no mirrored placement
+and no two leaves the same. A compound of distinct parts -- an imported
+assembly in one feature, a `Part::Feature` holding a compound -- was taken
+by neither. The drain built it flat and meshed it whole, on the GUI thread,
+waiting for the helper.
+
+Measured from scratch (files made by FreeCADCmd, so no view has meshed
+them; defaults: render cache 3, bgfx, coarse level 2, instancing on): four
+plates of 486 faces, a twin, "Pair" (a compound of two distinct plates,
+972 faces, 1.07 s to mesh) and ten spheres. Every visual came from a
+pre-mesh but Pair's. Its build, from the slow-build line: 0.77 to 0.95 s,
+of it 0.72 to 0.91 s the mesh. The GUI thread's longest gap of the open was
+0.80 to 0.98 s, and it was that mesh; no other gap passed 0.27 s.
+
+Now one predicate, `instancedByShape` in ViewProviderExt.cpp, says which
+compounds the instanced build takes by their shape, and both ask it: the
+build, and the pre-mesh, which leaves out only those. The build's other
+refusals (applied colours that diverge, no instancing roots, element
+numbering that is not the leaves' in order) are rare, and leave the shape
+to the drain as before (sec 18.21).
+
+`tests/gui/drain-meshes-nothing-itself.py`, the mesh service's calls by
+what was meshed, two measured loads: before, one call "a shape a view
+shows" in each drain and 14 pre-mesh calls for 15 shapes (4 of 7 checks);
+after, none in the drain and 15 for 15 (7 of 7).
+
 ## 19. Progressive load against eager (2026-09-29)
 
 ProgressiveLoad (sec 13, default on since `d53ba63848`) builds a restored

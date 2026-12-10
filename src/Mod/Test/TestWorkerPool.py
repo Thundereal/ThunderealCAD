@@ -327,6 +327,33 @@ class _Polygon:
         return None
 
 
+class _Follower(_Counted):
+    """A _Counted whose Result follows its Source's, read through a link the
+    recompute does not follow (NoRecompute): a change of the Source alone is
+    no reason to recompute it here (DocumentParams OptimizeRecompute), as a
+    TechDraw dimension is none when only its view's projection changed"""
+
+    def __init__(self, obj):
+        super().__init__(obj)
+        obj.addProperty("App::PropertyLink", "Source")
+        obj.setPropertyStatus("Source", "NoRecompute")
+
+    def execute(self, obj):
+        super().execute(obj)
+        if obj.Source:
+            obj.Result = obj.Source.Result + 1
+
+
+class _Enforcer(_Counted):
+    """A _Counted whose execute() forces what reads it to be recomputed, as
+    a TechDraw view does with the dimensions it leaves to the recompute"""
+
+    def execute(self, obj):
+        super().execute(obj)
+        for reader in obj.InList:
+            reader.enforceRecompute()
+
+
 class _Dropping(_Counted):
     """A _Counted whose execute() removes a property of its own, Scratch,
     and makes another again of another type, Retyped: an integer as added,
@@ -4193,6 +4220,58 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
         info = self.pool.recomputeInfo()
         self.assertEqual((info["Started"], info["Applied"], info["Cancelled"]), (2, 1, 1), info)
+        self.assertEqual(self.touched(), [])
+
+    def testWhatTheSkipRuleWouldPassOverHereIsNotMadeByTheWorker(self):
+        """A worker recomputes what the asking process would have, no more:
+        an object only marked because what it depends on changed -- none of
+        its own properties did, and the recompute's skip rule passes over it
+        -- is marked so in the worker's copy, and passed over there too.
+        Forced there, the worker made it, and its value, put in, differed
+        from a recompute here (docs/WorkerProcess.md sec 111)"""
+        base = self.counted("Base", Input=1)
+        follower = self.doc.addObject("App::FeaturePython", "Follower")
+        _Follower(follower)
+        follower.Source = base
+        self.doc.recompute()
+        self.assertEqual(follower.Result, 3)
+        here = follower.MadeBy
+        # its source recomputed alone: the follower is marked
+        # (ObjectStatus::Enforce), not forced, nothing of its own changed
+        base.Input = 5
+        self.doc.recompute([base])
+        self.assertIn("Follower", self.touched())
+        info = self.byWorker()
+        self.assertEqual((info["Applied"], info["Failed"]), (1, 0), info)
+        self.assertEqual(follower.MadeBy, here, "the follower is not made by the worker")
+        self.assertEqual(follower.Result, 3, "as a recompute here leaves it")
+        self.assertEqual(self.touched(), [])
+        # the same here, for the record
+        base.Input = 6
+        self.doc.recompute([base])
+        self.doc.recompute()
+        self.assertEqual((follower.Result, follower.MadeBy), (3, here))
+
+    def testWhatTheWorkersExecuteForcedIsPutIn(self):
+        """What an execute() there forced to be recomputed -- a TechDraw
+        view leaving its dimensions to the recompute -- is made there, and
+        put in here, though nothing marked it here: the put-in does not
+        execute, and the recompute's skip rule would pass over it. Skipped,
+        the worker's values were lost (docs/WorkerProcess.md sec 111)"""
+        source = self.doc.addObject("App::FeaturePython", "Source")
+        _Enforcer(source)
+        source.Input = 1
+        follower = self.doc.addObject("App::FeaturePython", "Follower")
+        _Follower(follower)
+        follower.Source = source
+        self.doc.recompute()
+        self.assertEqual(follower.Result, 3)
+        source.Input = 5
+        info = self.byWorker()
+        self.assertEqual((info["Applied"], info["Failed"]), (1, 0), info)
+        self.assertNotEqual(source.MadeBy, os.getpid(), "the source made by the worker")
+        self.assertEqual(follower.MadeBy, source.MadeBy, "the follower made by the worker")
+        self.assertEqual(follower.Result, 11, "its value put in")
         self.assertEqual(self.touched(), [])
 
     def testAnEditDropsItForTheEditsOwnRecompute(self):

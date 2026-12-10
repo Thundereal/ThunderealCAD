@@ -165,6 +165,12 @@ bool RecomputeHook::wasPutIn(const DocumentObject& obj) const
     return false;
 }
 
+bool RecomputeHook::hasResult(const DocumentObject& obj) const
+{
+    (void)obj;
+    return false;
+}
+
 bool RecomputeHook::isPutIn(const DocumentObject& obj)
 {
     auto doc = obj.getDocument();
@@ -726,13 +732,55 @@ WorkerPool::Reply makeRecompute(const WorkerPool::Request& request)
     // What the asking process has to recompute: an object it marked to be
     // recomputed (enforceRecompute) has nothing in the log that says so
     // (docs/WorkerProcess.md sec 31)
+    // Marked as it is marked there: forced (enforceRecompute, or in error)
+    // or only to be looked at because what it depends on changed, which the
+    // recompute's skip rule may pass over -- with the properties touched
+    // there, not all of them, as the copy restores an object written touched.
+    // Forced here as well, the worker made what that process skips, and its
+    // value, put in, differed from a recompute there (sec 111). A job from a
+    // process that does not say which is forced throughout, as before
+    std::set<std::string> forced;
+    auto force = inputs.find("forced");
+    const bool saysForced = force != inputs.end() && force->is_array();
+    if (saysForced) {
+        for (auto& item : *force) {
+            if (item.is_string()) {
+                forced.insert(item.get<std::string>());
+            }
+        }
+    }
+    json touchedProps = json::object();
+    if (auto t = inputs.find("touchedProperties"); t != inputs.end() && t->is_object()) {
+        touchedProps = *t;
+    }
     auto marked = inputs.find("touched");
     if (marked != inputs.end() && marked->is_array()) {
         for (auto& item : *marked) {
             if (auto obj = item.is_string() ? doc->getObject(item.get<std::string>().c_str())
                                             : nullptr) {
-                if (!obj->mustRecompute()) {
-                    obj->enforceRecompute();
+                if (!saysForced || forced.count(obj->getNameInDocument())) {
+                    if (!obj->isRecomputeEnforced()) {
+                        obj->enforceRecompute();
+                    }
+                }
+                else {
+                    std::set<std::string> there;
+                    auto props = touchedProps.find(obj->getNameInDocument());
+                    if (props != touchedProps.end() && props->is_array()) {
+                        for (auto& name : *props) {
+                            if (name.is_string()) {
+                                there.insert(name.get<std::string>());
+                            }
+                        }
+                    }
+                    std::vector<Property*> list;
+                    obj->getPropertyList(list);
+                    for (auto prop : list) {
+                        if (prop->isTouched() && !there.count(prop->getName())) {
+                            prop->purgeTouched();
+                        }
+                    }
+                    obj->setStatus(ObjectStatus::Enforce, true);
                 }
             }
         }
@@ -1686,6 +1734,23 @@ public:
 
     /// What make() said of each object in its current recompute
     std::map<const DocumentObject*, std::pair<bool, Made>> answered;
+
+    bool hasResult(const DocumentObject& obj) const override
+    {
+        // As supply() would answer it: what is made here, as it must be or
+        // as a join of the parts, has no result waiting; what crashed a
+        // worker has its refusal
+        if (!obj.isAttachedToDocument() || madeHere(obj)
+            || joined.count(obj.getNameInDocument())) {
+            return false;
+        }
+        std::string crash;
+        if (refuseCrashed(obj, crash)) {
+            return true;
+        }
+        auto it = entries.find(obj.getNameInDocument());
+        return it != entries.end() && !it->second.empty();
+    }
 
     bool wasPutIn(const DocumentObject& obj) const override
     {
@@ -3399,6 +3464,8 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
     auto jobOf = [&](const std::set<DocumentObject*>& part, std::vector<std::string>& names,
                      std::shared_ptr<WorkerPool::JobId> slot) {
         std::vector<std::string> touchedHere;
+        std::vector<std::string> forcedHere;
+        json touchedProps = json::object();
         json display = json::object();
         json numbers = json::object();
         for (auto obj : part) {
@@ -3413,6 +3480,22 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
             }
             if (obj->mustRecompute()) {
                 touchedHere.emplace_back(obj->getNameInDocument());
+                if (obj->isRecomputeEnforced() || obj->isError()) {
+                    forcedHere.emplace_back(obj->getNameInDocument());
+                }
+                else {
+                    // only marked: its properties touched here, which the
+                    // copy restores all touched
+                    json props = json::array();
+                    std::vector<Property*> list;
+                    obj->getPropertyList(list);
+                    for (auto prop : list) {
+                        if (prop->isTouched()) {
+                            props.push_back(prop->getName());
+                        }
+                    }
+                    touchedProps[obj->getNameInDocument()] = std::move(props);
+                }
             }
             // How the view here meshes it, for the worker to mesh it so
             if (Animation::displayHint) {
@@ -3437,6 +3520,8 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
         }
         job.inputs = json {{"objects", names},
                            {"touched", touchedHere},
+                           {"forced", forcedHere},
+                           {"touchedProperties", touchedProps},
                            {"display", meshes ? display : json::object()},
                            {"tables", s.tables},
                            {"contentIds", contentIds},

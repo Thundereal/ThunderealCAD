@@ -81,6 +81,16 @@ public:
     /// Whether the recompute of `obj` now under way was made from another
     /// process's values, put in, rather than executed here
     virtual bool wasPutIn(const DocumentObject& obj) const;
+    /** Whether a result of another process waits for `obj` in this
+     * recompute: asked before the document skips an object none of whose
+     * own properties changed (DocumentParams OptimizeRecompute). One that
+     * waits is recomputed -- put in -- whatever the skip rule says: the
+     * other process made it, and its values are the result. Skipped, they
+     * were lost, and the object kept what it had before: a TechDraw
+     * dimension's references never judged against its view's new
+     * projection (docs/WorkerProcess.md sec 111)
+     */
+    virtual bool hasResult(const DocumentObject& obj) const;
     /** The same asked of the hook installed for `obj`'s document: false
      * with none. What a class does around its execute() after the values
      * are in -- a Part feature's shape generations, made again from the

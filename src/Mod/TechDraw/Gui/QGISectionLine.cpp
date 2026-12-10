@@ -281,7 +281,7 @@ void QGISectionLine::calcSymbolPos(QPointF &symPos1, QPointF &symPos2)
 
 }
 
-void QGISectionLine::updateSymbolOffset()
+void QGISectionLine::updateSymbolOffset(bool store)
 {
     QPointF symPos1, symPos2;
     calcSymbolPos(symPos1, symPos2);
@@ -299,9 +299,16 @@ void QGISectionLine::updateSymbolOffset()
     pos2 += rect2.center() + QPointF(rect2.width()/2, rect2.height()/2);
     m_symbolOffset2 = pos2 - symPos2;
 
-    if (auto vp = getFeatureViewProvider<ViewProviderViewSection>()) {
+    // Written once, at the release, and only when the symbol moved: a step
+    // per move flooded the undo list, and a click left a step (register 330)
+    auto vp = store ? getFeatureViewProvider<ViewProviderViewSection>() : nullptr;
+    auto same = [](const Base::Vector3d& a, const QPointF& b) {
+        return (a - DrawUtil::toVector3d(b)).Length() < 1e-7;
+    };
+    if (vp && !(same(vp->SymbolOffset1.getValue(), m_symbolOffset1)
+                && same(vp->SymbolOffset2.getValue(), m_symbolOffset2))) {
         try {
-            App::AutoTransaction guard(QT_TRANSLATE_NOOP("Command", "Move section line"),
+            App::AutoTransaction guard(QT_TRANSLATE_NOOP("Command", "Move section symbol"),
                     /* tmpName */false, /* recordViewObject */true);
             Base::ObjectStatusLocker<App::Property::Status,App::Property> guard1(App::Property::User1, &vp->SymbolOffset1);
             Base::ObjectStatusLocker<App::Property::Status,App::Property> guard2(App::Property::User1, &vp->SymbolOffset2);
@@ -692,12 +699,13 @@ void QGISectionLine::followChangePoints()
     }
 }
 
-// Esc or another mouse button aborts a drag of the line or of a change
-// point mark (docs/DragAbort.md): neither writes before its release. The
-// symbols write their offsets as they move, and are not aborted.
+// Esc or another mouse button aborts a drag of the line, of a change
+// point mark or of a symbol (docs/DragAbort.md): none writes before its
+// release.
 bool QGISectionLine::canAbortDrag(QGraphicsItem *item) const
 {
-    return item == m_line || isChangePointMark(item);
+    return item == m_line || isChangePointMark(item) || item == m_symbol1
+        || item == m_symbol2;
 }
 
 // The line is back where it was at the press (QGIDecoration::abortDrag); a
@@ -705,6 +713,16 @@ bool QGISectionLine::canAbortDrag(QGraphicsItem *item) const
 void QGISectionLine::onDragAborted(QGraphicsItem *item)
 {
     m_dragStarted = false;
+    if (item == m_symbol1 || item == m_symbol2) {
+        // the offsets as stored, which the drag did not touch
+        if (auto vp = getFeatureViewProvider<ViewProviderViewSection>()) {
+            m_symbolOffset1 = DrawUtil::toQPointF(vp->SymbolOffset1.getValue());
+            m_symbolOffset2 = DrawUtil::toQPointF(vp->SymbolOffset2.getValue());
+        }
+        makeSymbols();
+        update();
+        return;
+    }
     if (item != m_line && m_markDragging) {
         m_markDragging = false;
         m_changePointData = m_changePointsAtPress;
@@ -735,7 +753,7 @@ void QGISectionLine::onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphics
         isDrag(ev);
     }
     if (item == m_symbol1 || item == m_symbol2) {
-        updateSymbolOffset();
+        updateSymbolOffset(ev->type() == QEvent::GraphicsSceneMouseRelease && hasDragMoved());
     }
     else if (item == m_line) {
         if (ev->type() == QEvent::GraphicsSceneMouseRelease) {

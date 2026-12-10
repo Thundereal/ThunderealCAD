@@ -1055,6 +1055,12 @@ fc_add_gui_test(GuiTdDimensionKeptByNumber_tests_run
 fc_add_gui_test(GuiTdDimensionKeptByNumberMismatch_tests_run
                 td-dimension-kept-by-number-mismatch.py
                 --timeout 600)
+# A migration recompute ends the same in process, with MakeInline and by a
+# worker: every dimension's references, value and error (docs/WorkerProcess.md
+# sec 111, 313)
+fc_add_gui_test(GuiTDMigrationRoutesAgree_tests_run
+                td-migration-routes-agree.py
+                --timeout 840)
 
 # A reference kept by a positional name is never left on another element:
 # where a change renumbered the view (measured, also for a file opened and

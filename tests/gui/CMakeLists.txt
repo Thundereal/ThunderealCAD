@@ -4445,3 +4445,9 @@ fc_add_gui_test(GuiTdSectionOkOtherName_tests_run td-section-ok-other-name.py
 fc_add_gui_test(GuiTxnGraphStripFollowsSelection_tests_run
                 txn-graph-strip-follows-selection.py
                 --timeout 300)
+
+# A PartDesign handle's tip waiting to show is cancelled by any press: it
+# does not come up behind the handle's menu (339).
+fc_add_gui_test(GuiHandleTipCancelledByPress_tests_run
+                handle-tip-cancelled-by-press.py
+                --timeout 300)

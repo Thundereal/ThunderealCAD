@@ -1933,6 +1933,14 @@ fc_add_gui_test(GuiMigrationRecomputeByWorkerEnds_tests_run
                 migration-recompute-by-worker-ends.py
                 --timeout 600)
 
+# A migrating document holding an object whose class is missing here (its
+# module removed) is recomputed by a worker all the same, with every object
+# as made in this process, the missing class said once, and the class kept
+# through the put-in (docs/WorkerProcess.md sec 93, report 294).
+fc_add_gui_test(GuiUnmadeObjectWorkersGoOn_tests_run
+                unmade-object-workers-go-on.py
+                --timeout 600)
+
 # A revert asks the migration question as an open does, and the Refresh it
 # leaves grey while the document loads says why and is lit again by itself
 # (docs/WorkerProcess.md sec 103.1; reports 287, 289).

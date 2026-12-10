@@ -24,6 +24,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <string>
 
 #include <QAbstractButton>
@@ -554,12 +555,16 @@ ParameterGrp::handle workerParams()
 void saidMadeHere(const App::Document& doc, const std::string& why)
 {
     // Not the passing ones either: a document busy, or its recompute with
-    // the workers already, is no recompute made here instead
+    // the workers already, is no recompute made here instead; nor one that
+    // skips recomputes, which this process does not make either
     if (why.empty() || why == "nothing to recompute" || why == "the document is busy"
-        || why == "a recompute is with the workers already" || !App::WorkerPool::supported()) {
+        || why == "a recompute is with the workers already"
+        || why == "the document skips recomputes" || !App::WorkerPool::supported()) {
         return;
     }
-    static std::map<std::string, std::string> told;
+    // Once for each reason, not only for a reason other than the last: two
+    // reasons taking turns are each said once
+    static std::map<std::string, std::set<std::string>> told;
     static fastsignals::scoped_connection forget =
         App::GetApplication().signalDeleteDocument.connect([](const App::Document& d) {
             told.erase(d.getName());
@@ -568,11 +573,9 @@ void saidMadeHere(const App::Document& doc, const std::string& why)
                              .arg(QString::fromUtf8(doc.Label.getValue()),
                                   QString::fromStdString(why));
     WorkerIndicator::noteMadeHere(text);
-    auto& last = told[doc.getName()];
-    if (last == why) {
+    if (!told[doc.getName()].insert(why).second) {
         return;
     }
-    last = why;
     Base::Console().warning("%s\n", text.toUtf8().constData());
 }
 

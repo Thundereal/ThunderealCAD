@@ -101,9 +101,16 @@ Params = [
               "Themes set it. Takes effect at once."),
     ParamBool('TitleBarToolBars', True,
         title = 'Tool bars in the title bar',
-        doc = "With the custom title bar, put the workbench tool bar into the\n"
-              "title bar instead of under the menu bar. No effect with the\n"
-              "platform's title bar. Takes effect at once."),
+        doc = "With the custom title bar, put the File, Edit and workbench tool\n"
+              "bars into the title bar instead of under the menu bar. No effect\n"
+              "with the platform's title bar. Takes effect at once."),
+    ParamBool('TitleBarHoldsFileEdit', False,
+        title = 'Title bar took File and Edit',
+        doc = "Set once the File and Edit tool bars have been moved into the\n"
+              "title bar beside the workbench tool bar, which a profile made\n"
+              "before the title bar held them gets once at its next start.\n"
+              "Never moved in again at a start after that: a tool bar dragged\n"
+              "out of the title bar stays out."),
     ParamBool('FoldTitleBarMenu', True,
         title = 'Fold the title bar menu',
         doc = "With the custom title bar, hide the menu bar behind the logo\n"

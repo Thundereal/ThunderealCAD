@@ -22,6 +22,9 @@
 
 #include "PreCompiled.h"
 #include <fastsignals/signal.h>
+#include <algorithm>
+#include <cstring>
+#include <iterator>
 #ifndef _PreComp_
 # include <QAction>
 # include <QApplication>
@@ -224,9 +227,22 @@ public:
         _layout->setContentsMargins(0, 0, 0, 0);
     }
 
+    /*! A menu-bar area keeps the toolbars in it at their full width, but for
+     * the workbench toolbar: when the title bar is short of room, it is the
+     * workbench tab bar that gives it up -- it has scroll arrows for that --
+     * rather than File and Edit losing their last buttons to the overflow.
+     * Below the width of their own hints they overflow as any toolbar does,
+     * because the area is laid out within what the title bar gives it.
+     */
+    void setHoldsWidths(bool hold)
+    {
+        _holdsWidths = hold;
+    }
+
     void addWidget(QWidget *w)
     {
         if (_layout->indexOf(w) < 0) {
+            holdWidth(w);
             _layout->addWidget(w);
             ToolBarManager::getInstance()->setToolBarMovable(qobject_cast<QToolBar*>(w));
             adjustParentSize();
@@ -245,6 +261,7 @@ public:
             return;
         if (index > 0)
             _layout->removeWidget(w);
+        holdWidth(w);
         _layout->insertWidget(idx, w);
         ToolBarManager::getInstance()->setToolBarMovable(qobject_cast<QToolBar*>(w));
         adjustParentSize();
@@ -261,6 +278,7 @@ public:
     void removeWidget(QWidget *w)
     {
         _layout->removeWidget(w);
+        releaseWidth(w);
         if (auto tb = qobject_cast<QToolBar*>(w)) {
             if (auto grip = tb->findChild<ToolBarGrip*>()) {
                 tb->removeAction(grip->action());
@@ -272,6 +290,34 @@ public:
         if (!name.isEmpty()) {
             Base::ConnectionBlocker block(_conn);
             _hParam->RemoveInt(name.toUtf8().constData());
+        }
+    }
+
+    /// The size policy a toolbar had before holdWidth(), given back when it
+    /// leaves: back in a dock it behaves as it did.
+    static constexpr const char *heldPolicy = "_fc_held_size_policy";
+
+    void holdWidth(QWidget *w)
+    {
+        if (!_holdsWidths || !w || w->property(heldPolicy).isValid()
+                || w->objectName() == QStringLiteral("Workbench")) {
+            return;
+        }
+        w->setProperty(heldPolicy, QVariant::fromValue(w->sizePolicy()));
+        QSizePolicy policy = w->sizePolicy();
+        policy.setHorizontalPolicy(QSizePolicy::Minimum);
+        w->setSizePolicy(policy);
+    }
+
+    void releaseWidth(QWidget *w)
+    {
+        if (!w) {
+            return;
+        }
+        QVariant held = w->property(heldPolicy);
+        if (held.isValid()) {
+            w->setSizePolicy(held.value<QSizePolicy>());
+            w->setProperty(heldPolicy, QVariant());
         }
     }
 
@@ -333,6 +379,7 @@ public:
 
 private:
     QHBoxLayout *_layout;
+    bool _holdsWidths = false;
     QPointer<QTimer> _sizingTimer;
     ParameterGrp::handle _hParam;
     fastsignals::advanced_scoped_connection &_conn;
@@ -516,7 +563,10 @@ ToolBarManager::ToolBarManager()
             "BaseApp/MainWindow/ToolBars");
 
     hMovable = hPref->GetGroup("Movable");
-    hWorkbenchReturn = hPref->GetGroup("WorkbenchReturn");
+    // Retired: where the workbench toolbar went back to when it left the
+    // title bar. The way out is to default positions now
+    // (moveOutOfTitleBar()), and what a profile still holds of it is dropped.
+    hPref->RemoveGrp("WorkbenchReturn");
 
     if (auto sb = getMainWindow()->statusBar()) {
         sb->installEventFilter(this);
@@ -529,8 +579,10 @@ ToolBarManager::ToolBarManager()
     if (auto mb = getMainWindow()->menuBar()) {
         mb->installEventFilter(this);
         menuBarLeftArea = new ToolBarArea(mb, hMenuBarLeft, connParam, &menuBarTimer);
+        menuBarLeftArea->setHoldsWidths(true);
         menuBarLeftArea->setObjectName(QStringLiteral("MenuBarLeftArea"));
         menuBarRightArea = new ToolBarArea(mb, hMenuBarRight, connParam, &menuBarTimer);
+        menuBarRightArea->setHoldsWidths(true);
         menuBarRightArea->setObjectName(QStringLiteral("MenuBarRightArea"));
         // Watch the areas themselves, not just the menu bar hosting them: with a
         // custom title bar they move out of the menu bar and a right click on
@@ -1318,82 +1370,14 @@ void ToolBarManager::relocateMenuBarAreas()
     }
 }
 
-QToolBar *ToolBarManager::nextDockToolBar(QToolBar *toolbar)
+namespace
 {
-    // QMainWindow does not hand out its dock order, but it has laid the
-    // toolbars out by the time anyone asks, and ToolBarKey already turns that
-    // geometry into the order the dock is in -- rows for a horizontal area,
-    // columns for a vertical one. Read for one toolbar only, and only while
-    // \a toolbar is still docked, so the layout is the one on screen.
-    auto mw = getMainWindow();
-    const auto area = mw->toolBarArea(toolbar);
-    std::map<ToolBarKey, QToolBar*> docked;
-    for (auto &v : toolBars()) {
-        QToolBar *tb = v.second;
-        if (tb && !tb->isHidden() && tb->parentWidget() == mw
-                && mw->toolBarArea(tb) == area) {
-            docked.emplace(ToolBarKey(tb), tb);
-        }
-    }
-    auto it = docked.find(ToolBarKey(toolbar));
-    if (it == docked.end() || ++it == docked.end()) {
-        return nullptr;
-    }
-    return it->second;
-}
-
-/*! The dock slot the workbench toolbar goes back to, under
- * MainWindow/ToolBars/WorkbenchReturn -- a subgroup for the same reason
- * Movable is one, so that writing it does not look like a toolbar preference
- * change and restart the 100 ms re-placement pass.
- *
- * Absent exactly when the toolbar is not in the title bar. Four entries,
- * because between them they are the whole slot: which dock area it was in,
- * which toolbar it stood in front of there, and where its row began and ended.
- * QMainWindow::removeToolBar() erases all of that from Qt's own
- * MainWindowState the moment the title bar takes the toolbar.
- *
- * The two breaks are read in different cases, and only one of them ever
- * matters at a time. Inserting in front of the anchor already puts the toolbar
- * at the head of that row if that is where it was, so BreakBefore is only
- * needed where there is no anchor to insert in front of -- the toolbar was
- * last in its area, and the break has to be appended before it. BreakAfter is
- * the opposite case: the anchor started the next row, so the toolbar had a row
- * that ended at it, and the anchor needs its break back or the two arrive as
- * one row.
+/*! The toolbars the custom title bar holds, in the order it holds them. The
+ * same three in every workbench: File and Edit are the standard workbench's
+ * first two, and the workbench selector is the one every workbench shares.
  */
-static const char *returnArea = "Area";
-static const char *returnAnchor = "Anchor";
-static const char *returnBreakBefore = "BreakBefore";
-static const char *returnBreakAfter = "BreakAfter";
-
-static const char *toolBarAreaName(Qt::ToolBarArea area)
-{
-    switch (area) {
-    case Qt::BottomToolBarArea:
-        return "Bottom";
-    case Qt::LeftToolBarArea:
-        return "Left";
-    case Qt::RightToolBarArea:
-        return "Right";
-    default:
-        return "Top";
-    }
-}
-
-static Qt::ToolBarArea toolBarAreaFromName(const std::string &name)
-{
-    if (name == "Bottom") {
-        return Qt::BottomToolBarArea;
-    }
-    if (name == "Left") {
-        return Qt::LeftToolBarArea;
-    }
-    if (name == "Right") {
-        return Qt::RightToolBarArea;
-    }
-    return Qt::TopToolBarArea;
-}
+const char *const TitleBarToolBarNames[] = {"File", "Edit", "Workbench"};
+}  // namespace
 
 void ToolBarManager::setTitleBarToolBars(bool enable)
 {
@@ -1401,113 +1385,232 @@ void ToolBarManager::setTitleBarToolBars(bool enable)
     if (!mw || !menuBarLeftArea || !menuBarRightArea) {
         return;
     }
+    // Only a change of place moves anything. Every theme clears and rewrites
+    // the title bar switches, so applying the theme in charge again, or
+    // another title bar theme, arrives here as well -- and would take back a
+    // toolbar the user has since dragged out of the title bar, or into it.
+    const int wanted = enable ? 1 : 0;
+    if (titleBarState == wanted) {
+        return;
+    }
+    titleBarState = wanted;
+    if (enable) {
+        moveIntoTitleBar(std::begin(TitleBarToolBarNames), std::end(TitleBarToolBarNames));
+        // The title bar holds File and Edit now, so the one-time move a start
+        // makes for an older profile (upgradeTitleBarToolBars()) is done.
+        MainWindowParams::setTitleBarHoldsFileEdit(true);
+    }
+    else {
+        moveOutOfTitleBar();
+    }
+}
 
-    // One named toolbar, not a measured row. The workbench selector is the same
-    // toolbar in every workbench and the one the title bar has room for; taking
-    // whatever happened to be laid out on the first row moved a different set
-    // per workbench, and moved toolbars the user had put there themselves.
-    // Asked of toolBars() rather than findChild(): recorded toolbars are
-    // pre-created empty so Qt can restore their position, so the window can
-    // hold two of this name and only that map knows which one is the real one.
+void ToolBarManager::upgradeTitleBarToolBars()
+{
+    // Where the start put the title bar's toolbars, which is what
+    // setTitleBarToolBars() is asked to change from.
+    auto win = getMainWindow();
+    titleBarState = win && win->isCustomTitleBar() && MainWindowParams::getTitleBarToolBars()
+        ? 1 : 0;
+
+    if (MainWindowParams::getTitleBarHoldsFileEdit()) {
+        return;
+    }
+    // Asked once per profile and never again, whatever the answer: a start
+    // after this one must not take back a toolbar the user has since dragged
+    // out of the title bar.
+    MainWindowParams::setTitleBarHoldsFileEdit(true);
+
+    auto mw = getMainWindow();
+    if (!mw || !menuBarLeftArea || !mw->isCustomTitleBar()
+            || !MainWindowParams::getTitleBarToolBars()) {
+        return;
+    }
+    // Only for a profile whose workbench toolbar is in the title bar, which is
+    // what the title bar held before it held File and Edit too. One that has
+    // the workbench toolbar out was taken out by the user.
     auto bars = toolBars();
     auto it = bars.find(QStringLiteral("Workbench"));
-    QToolBar *toolbar = it == bars.end() ? nullptr : it->second.data();
-    if (!toolbar) {
+    if (it == bars.end() || !it->second) {
         return;
     }
+    auto area = getToolBarArea(it->second);
+    if (area != menuBarLeftArea && area != menuBarRightArea) {
+        return;
+    }
+    const char *const fileEdit[] = {"File", "Edit"};
+    moveIntoTitleBar(std::begin(fileEdit), std::end(fileEdit));
+}
 
-    auto area = getToolBarArea(toolbar);
-    if (enable ? (area != nullptr) : (area != menuBarLeftArea && area != menuBarRightArea)) {
-        // Already where it is being asked to go, or somewhere this did not put
-        // it -- the status bar, or an area the user dragged it into.
-        return;
-    }
+void ToolBarManager::moveIntoTitleBar(const char *const *first, const char *const *last)
+{
+    auto mw = getMainWindow();
+    // Asked of toolBars() rather than findChild(): recorded toolbars are
+    // pre-created empty so Qt can restore their position, so the window can
+    // hold two of one name and only that map knows which one is the real one.
+    auto bars = toolBars();
+    auto find = [&bars](const char *name) -> QToolBar * {
+        auto it = bars.find(QString::fromUtf8(name));
+        return it == bars.end() ? nullptr : it->second.data();
+    };
 
     // Nothing below is the user's doing. Every move here hides the toolbar on
     // the way -- removeToolBar() and reparenting both do -- and onToggleToolBar
     // would otherwise write that into the toolbar's visibility preference,
     // where it outlives the session.
     Base::StateLocker guard(relocating);
-
-    // isHidden(), not isVisible(): the latter is false whenever an ancestor is
-    // hidden, and the area above this one is hidden for part of a title bar
-    // swap. What has to be kept is whether the toolbar was hidden in its own
-    // right.
-    const bool visible = !toolbar->isHidden();
-
     Base::ConnectionBlocker block(connParam);
 
-    if (enable) {
-        // The dock slot as it stands, so the toolbar can go back into it.
-        // addToolBar() appends to the end of the area instead, which turns every
-        // trip into the title bar and out again into a move to the bottom of the
-        // dock, and merges a row of its own into the one above.
-        //
-        // Written to the configuration rather than kept in a member: the trip
-        // out is usually not in the session that made the trip in. A start with
-        // the toolbar already parked -- which is what MainWindow/MenuBarLeft
-        // arranges -- has nothing in memory to go back to.
-        auto anchor = nextDockToolBar(toolbar);
-        hWorkbenchReturn->SetASCII(returnArea, toolBarAreaName(mw->toolBarArea(toolbar)));
-        hWorkbenchReturn->SetBool(returnBreakBefore, mw->toolBarBreak(toolbar));
-        hWorkbenchReturn->SetBool(returnBreakAfter, anchor && mw->toolBarBreak(anchor));
-        if (anchor) {
-            hWorkbenchReturn->SetASCII(returnAnchor, anchor->objectName().toUtf8());
+    for (auto name = first; name != last; ++name) {
+        QToolBar *toolbar = find(*name);
+        // Already in an area -- this one, the other, or the status bar the
+        // user dragged it into -- is left where it is.
+        if (!toolbar || getToolBarArea(toolbar)) {
+            continue;
         }
-        else {
-            hWorkbenchReturn->RemoveASCII(returnAnchor);
+        // isHidden(), not isVisible(): the latter is false whenever an
+        // ancestor is hidden, and the area above this one is hidden for part
+        // of a title bar swap. What has to be kept is whether the toolbar was
+        // hidden in its own right.
+        const bool visible = !toolbar->isHidden();
+
+        // In the title bar's own order: in front of the first of the toolbars
+        // after it in TitleBarToolBarNames that is there already, else last.
+        // A profile that had only the workbench toolbar there gets File and
+        // Edit in front of it, not after.
+        int index = menuBarLeftArea->count();
+        const auto own = std::find_if(std::begin(TitleBarToolBarNames),
+                                      std::end(TitleBarToolBarNames),
+                                      [name](const char *n) { return std::strcmp(n, *name) == 0; });
+        for (auto later = own == std::end(TitleBarToolBarNames) ? own : own + 1;
+                later != std::end(TitleBarToolBarNames); ++later) {
+            QToolBar *next = find(*later);
+            int at = next ? menuBarLeftArea->indexOf(next) : -1;
+            if (at >= 0) {
+                index = at;
+                break;
+            }
         }
+
         mw->removeToolBar(toolbar);
         toolbar->setOrientation(Qt::Horizontal);
-        // addWidget() gives it the grip to be dragged back out by, and records
-        // the area in MainWindow/MenuBarLeft so the next start puts it here.
-        menuBarLeftArea->addWidget(toolbar);
+        // insertWidget() gives it the grip to be dragged back out by, and
+        // records the order in MainWindow/MenuBarLeft so the next start puts
+        // the three here again.
+        menuBarLeftArea->insertWidget(index, toolbar);
+        setToolBarVisible(toolbar, visible);
     }
-    else {
+}
+
+void ToolBarManager::moveOutOfTitleBar()
+{
+    auto mw = getMainWindow();
+    auto bars = toolBars();
+    auto find = [&bars](const QString &name) -> QToolBar * {
+        auto it = bars.find(name);
+        return it == bars.end() ? nullptr : it->second.data();
+    };
+    auto dockedTop = [mw](QToolBar *tb) {
+        return tb && !tb->isHidden() && tb->parentWidget() == mw && !tb->isFloating()
+            && mw->toolBarArea(tb) == Qt::TopToolBarArea;
+    };
+
+    Base::StateLocker guard(relocating);
+    Base::ConnectionBlocker block(connParam);
+    Base::StateLocker adder(adding);
+
+    // Back to where a toolbar starts out, not to where it was before it went
+    // into the title bar: in front of the first toolbar after it in the
+    // active workbench's own order that is docked at the top, which puts the
+    // three back in the order the workbench lists them. Last one first, so
+    // that the toolbars after each in that order are back already when it is
+    // placed -- the workbench selector goes in front of Macro, Edit in front
+    // of Clipboard, File in front of Edit.
+    for (auto it = std::rbegin(TitleBarToolBarNames); it != std::rend(TitleBarToolBarNames); ++it) {
+        const QString name = QString::fromUtf8(*it);
+        QToolBar *toolbar = find(name);
+        if (!toolbar) {
+            continue;
+        }
+        auto area = getToolBarArea(toolbar);
+        // A toolbar the user dragged out of the title bar, or into the status
+        // bar, is theirs: left where it is.
+        if (area != menuBarLeftArea && area != menuBarRightArea) {
+            continue;
+        }
+        const bool visible = !toolbar->isHidden();
+
         // removeWidget() is the one that takes the grip off and drops the
         // area's parameter entry; without it the toolbar re-docks wearing a
         // grip it has no area to be dragged around by, and the parameter would
         // send it back to the area on the next start.
         area->removeWidget(toolbar);
 
-        // The anchor is a name, so it has to be looked up again: the workbench
-        // in charge now need not be the one that was there when it was
-        // recorded. Gone -- a workbench-specific toolbar, or a toolbar the user
-        // has since moved elsewhere -- and the end of the area is as good an
-        // answer as any.
         QToolBar *anchor = nullptr;
-        const QString name = QString::fromUtf8(hWorkbenchReturn->GetASCII(returnAnchor).c_str());
-        if (!name.isEmpty()) {
-            auto found = bars.find(name);
-            if (found != bars.end() && found->second && found->second->parentWidget() == mw) {
-                anchor = found->second;
+        const int own = toolbarNames.indexOf(name);
+        for (int i = own < 0 ? toolbarNames.size() : own + 1; i < toolbarNames.size(); ++i) {
+            QToolBar *next = find(toolbarNames[i]);
+            if (next != toolbar && dockedTop(next)) {
+                anchor = next;
+                break;
             }
         }
-        const auto dockArea = toolBarAreaFromName(hWorkbenchReturn->GetASCII(returnArea, "Top"));
-
-        Base::StateLocker adder(adding);
         if (anchor) {
-            // Inserting in front of the anchor lands the toolbar back on the
-            // anchor's row, at the head of it if that is where it was -- so the
-            // break before it needs nothing done. The break after it does: the
-            // anchor gave its own up when the two rows merged into one.
-            mw->insertToolBar(anchor, toolbar);
-            if (hWorkbenchReturn->GetBool(returnBreakAfter, false)
-                    && !mw->toolBarBreak(anchor)) {
-                mw->insertToolBarBreak(anchor);
-            }
+            insertInRow(anchor, toolbar);
         }
         else {
-            // Last in its area: appending is the right place, and the break has
-            // to go first because there is nothing to insert in front of.
-            if (hWorkbenchReturn->GetBool(returnBreakBefore, false)) {
-                mw->addToolBarBreak(dockArea);
-            }
-            mw->addToolBar(dockArea, toolbar);
+            appendToFirstRow(toolbar);
         }
-        hWorkbenchReturn->Clear();
+        setToolBarVisible(toolbar, visible);
     }
-    setToolBarVisible(toolbar, visible);
+}
+
+void ToolBarManager::appendToFirstRow(QToolBar *toolbar)
+{
+    auto mw = getMainWindow();
+    // QMainWindow does not hand out its rows, but it has laid the toolbars out
+    // by the time anyone asks, and ToolBarKey turns that geometry into the
+    // order the dock is in.
+    std::map<ToolBarKey, QToolBar *> docked;
+    for (auto &v : toolBars()) {
+        QToolBar *tb = v.second;
+        if (tb && tb != toolbar && !tb->isHidden() && tb->parentWidget() == mw
+                && !tb->isFloating() && mw->toolBarArea(tb) == Qt::TopToolBarArea) {
+            docked.emplace(ToolBarKey(tb), tb);
+        }
+    }
+    QToolBar *secondRow = nullptr;
+    for (auto it = docked.begin(); it != docked.end(); ++it) {
+        if (it != docked.begin() && mw->toolBarBreak(it->second)) {
+            secondRow = it->second;
+            break;
+        }
+    }
+    if (!secondRow) {
+        // One row, or none: appending lands on it.
+        mw->addToolBar(Qt::TopToolBarArea, toolbar);
+        return;
+    }
+    insertInRow(secondRow, toolbar);
+}
+
+void ToolBarManager::insertInRow(QToolBar *anchor, QToolBar *toolbar)
+{
+    auto mw = getMainWindow();
+    // In front of the anchor, which is where it lands when the anchor is
+    // inside a row.
+    mw->insertToolBar(anchor, toolbar);
+    if (!mw->toolBarBreak(toolbar)) {
+        return;
+    }
+    // The anchor began a row, and inserting in front of it puts the toolbar
+    // at the head of that row -- a row of the toolbars after it, which is not
+    // where it starts out. Taking the break away in front of it joins that row
+    // to the one above, and putting one back in front of the anchor splits
+    // them again: the toolbar ends the row before the anchor's, still in front
+    // of the anchor in reading order, and no row is made.
+    mw->removeToolBarBreak(toolbar);
+    mw->insertToolBarBreak(anchor);
 }
 
 ToolBarArea *ToolBarManager::getToolBarArea(QToolBar *toolbar)

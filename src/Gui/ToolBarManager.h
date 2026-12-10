@@ -222,15 +222,27 @@ public:
      */
     void detachMenuBarAreas();
 
-    /*! Move the workbench toolbar into the title bar's left area, or, with
-     * \a enable false, move it back to the top dock, in front of the toolbar it
-     * was in front of when it left. That anchor is remembered in the
-     * configuration, so the trip back works in a later session too.
+    /*! Move the File, Edit and workbench toolbars into the title bar's left
+     * area, in that order, or, with \a enable false, back to their default
+     * places in the top dock: each in front of the toolbar that follows it in
+     * the active workbench's own order, or at the end of the first row, and
+     * never on a row of their own.
      *
-     * Only that one toolbar, and only when it is where this left it: a toolbar
-     * the user dragged into an area is theirs, and so is one they dragged out.
+     * Only those three, and only when they are where this leaves them: a
+     * toolbar the user dragged into an area is theirs, and so is one they
+     * dragged out.
      */
     void setTitleBarToolBars(bool enable);
+
+    /*! Once per profile, at the start that follows restoreState(): a profile
+     * from before the title bar held File and Edit, whose workbench toolbar
+     * is there, gets the two moved in beside it. Marked by
+     * MainWindow/TitleBarHoldsFileEdit, which applying a title bar theme sets
+     * as well, so a toolbar dragged out later is never taken back at a start.
+     * Records too where the start put the title bar's toolbars, which is what
+     * setTitleBarToolBars() moves them from.
+     */
+    void upgradeTitleBarToolBars();
 
     /// The bars this manager knows, by name: the main window's, the
     /// status bar area's and the menu bar areas' (a registered status
@@ -263,10 +275,16 @@ protected:
      */
     QRect menuBarDropRect() const;
 
-    /*! The toolbar that follows \a toolbar in its own dock area, in the order
-     * the area lays them out. Null when it is the last one there.
-     */
-    QToolBar *nextDockToolBar(QToolBar *toolbar);
+    /// The named toolbars that are docked, into the title bar's left area, in
+    /// the title bar's own order (see setTitleBarToolBars()).
+    void moveIntoTitleBar(const char *const *first, const char *const *last);
+    /// The title bar's toolbars back to their default places in the top dock.
+    void moveOutOfTitleBar();
+    /// \a toolbar docked at the end of the top area's first row.
+    void appendToFirstRow(QToolBar *toolbar);
+    /// \a toolbar in front of \a anchor, ending the row before when \a anchor
+    /// begins one.
+    void insertInRow(QToolBar *anchor, QToolBar *toolbar);
 
     bool addToolBarToArea(QObject *, QMouseEvent*);
     bool showContextMenu(QObject *);
@@ -285,11 +303,6 @@ private:
     static ToolBarManager* _instance;
     ParameterGrp::handle hPref;
     ParameterGrp::handle hMovable;
-    /*! The dock slot the workbench toolbar left when the title bar took it:
-     * area, the toolbar it stood in front of, and whether it began a row.
-     * Qt's own MainWindowState loses all three at removeToolBar().
-     */
-    ParameterGrp::handle hWorkbenchReturn;
     ParameterGrp::handle hMainWindow;
     ParameterGrp::handle hGlobal;
     ParameterGrp::handle hStatusBar;
@@ -308,6 +321,12 @@ private:
      * switches were enough to record every toolbar as off and empty the window.
      */
     bool relocating = false;
+    /*! Whether the title bar's toolbars were last put into the title bar
+     * (1) or out of it (0), by setTitleBarToolBars() or by the start; -1 not
+     * known yet. A theme applied again asks for the place they are already
+     * in, and nothing is moved.
+     */
+    int titleBarState = -1;
     Qt::ToolBarArea defaultArea;
     Qt::ToolBarArea globalArea;
     std::set<QString> globalToolBarNames;

@@ -2892,6 +2892,9 @@ void MainWindow::loadWindowSettings()
     statusBar()->setVisible(showStatusBar);
 
     ToolBarManager::getInstance()->restoreState();
+    // A profile from before the custom title bar held File and Edit gets them
+    // there once, beside the workbench toolbar it already holds.
+    ToolBarManager::getInstance()->upgradeTitleBarToolBars();
     std::clog << "Toolbars restored" << std::endl;
 
     OverlayManager::instance()->restore();

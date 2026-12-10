@@ -257,6 +257,15 @@ generate_embed_from_py(FreeCADGuiInit GuiInitScript.h)
 # The output lands in the build tree and is not committed.
 generate_from_cog(FeaturePythonHookView.cog.h FeaturePythonHookView.h
                   "${CMAKE_SOURCE_DIR}/src/App/FeaturePythonHooks.py")
+# The transaction panel's layout (334), generated at build time as App's
+# WorkerParams: nothing of it committed (docs/ParamThreads.md)
+set(TransactionLogViewParams_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/TransactionLogViewParams.py"
+                                  "${CMAKE_SOURCE_DIR}/src/Tools/params_utils.py")
+generate_from_cog(TransactionLogViewParams.cog.h TransactionLogViewParams.h
+                  ${TransactionLogViewParams_DEPS})
+generate_from_cog(TransactionLogViewParams.cog.cpp TransactionLogViewParams.inl
+                  ${TransactionLogViewParams_DEPS})
+set_source_files_properties(TransactionLogViewParams.cog.cpp PROPERTIES HEADER_FILE_ONLY TRUE)
 
 # The XML files
 SET(FreeCADGui_XML_SRCS
@@ -768,6 +777,9 @@ SET(Dock_Windows_CPP_SRCS
     ReportView.cpp
     DragInProgress.cpp
     TransactionLogView.cpp
+    TransactionLogViewParams.cpp
+    TransactionLogViewParams.cog.cpp
+    ${CMAKE_CURRENT_BINARY_DIR}/TransactionLogViewParams.inl
     AnimationTimeline.cpp
     PieMenu.cpp
     ToolBox.cpp
@@ -787,6 +799,8 @@ SET(Dock_Windows_HPP_SRCS
     ReportView.h
     DragInProgress.h
     TransactionLogView.h
+    TransactionLogViewParams.cog.h
+    ${CMAKE_CURRENT_BINARY_DIR}/TransactionLogViewParams.h
     AnimationTimeline.h
     ControlRow.h
     PieMenu.h

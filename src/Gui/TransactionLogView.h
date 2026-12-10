@@ -45,6 +45,7 @@ class QMenu;
 class QAction;
 class QPlainTextEdit;
 class QPushButton;
+class QSplitter;
 class QStackedWidget;
 class QTabWidget;
 class QTreeView;
@@ -198,8 +199,17 @@ public Q_SLOTS:
 protected:
     void showEvent(QShowEvent*) override;
     void hideEvent(QHideEvent*) override;
+    void resizeEvent(QResizeEvent*) override;
 
 private:
+    /// The three panes side by side when the panel is wide, one above the
+    /// other when it is tall (334): judged by its shape, wherever it is --
+    /// docked on any side, floating, tabbed, an overlay -- and only past a
+    /// margin, so a resize near the line does not flip it back and forth.
+    void judgeShape();
+    /// The sizes the user left for the orientation the panes have now.
+    void restorePanes();
+    void savePanes();
     void attach(App::Document* doc);
     void detach();
     void reload();
@@ -326,6 +336,10 @@ public:
     struct GraphLayout;
 private:
     std::unique_ptr<GraphLayout> _graph;
+    /// The three panes: the transactions and versions, the detail, the value
+    QSplitter* _panes {nullptr};
+    bool _panesSized {false};
+    bool _dockWatched {false};
     QTabWidget* _tabs {nullptr};
     QStackedWidget* _detail {nullptr};
     QTreeWidget* _transactions {nullptr};

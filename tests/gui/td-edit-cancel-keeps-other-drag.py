@@ -60,6 +60,8 @@ SECTION_LINE = UT + 172
 HIGHLIGHT = UT + 176
 
 state = {"done": False}
+# the step each drag of another object made, by its kind (register 362)
+STEP_NAMES = {}
 
 
 def note(msg):
@@ -316,8 +318,9 @@ def drag_kind(tag, kind):
     grabbed = drag(where)
     after = values()
     moved = changed(before, after)
-    note("INFO %s: %s pressed on %s, wrote %s; undo %s" % (
-        tag, kind, grabbed, moved, list(doc().UndoNames)))
+    names = list(doc().UndoNames)
+    note("INFO %s: %s pressed on %s, wrote %s; undo %s" % (tag, kind, grabbed, moved, names))
+    STEP_NAMES.setdefault(kind, names[0] if names else None)
     ok = check("%s: dragging %s writes what it is to" % (tag, kind),
                set(moved) == set(keys), "wrote %s, expected %s" % (moved, keys))
     return ok, before, after
@@ -496,6 +499,10 @@ def run():
         other_row("balloon", ("the balloon",), start)
         other_row("section symbol", ("the section's symbol",), start)
         other_row("detail letter", ("the detail's letter",), start)
+        # register 362, recorded and not judged: the names of the undo steps
+        # a section-symbol drag and a detail-letter drag get while A is in edit
+        note("NOTE 362 step names, A in edit: the section's symbol %r, the detail's letter %r"
+             % (STEP_NAMES.get("the section's symbol"), STEP_NAMES.get("the detail's letter")))
         own_row("own A", "A", A, start)
         own_row("own balloon", "Balloon", "the balloon", start)
         own_row("own section symbol", "Section", "the section's symbol", start)

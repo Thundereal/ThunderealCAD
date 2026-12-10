@@ -4406,6 +4406,10 @@ fc_add_gui_test(GuiEscHeldButtonNoWarning_tests_run
 fc_add_gui_test(GuiTechDrawDragAbortDecorations_tests_run
                 techdraw-drag-abort-decorations.py --timeout 300)
 
+# A drag of a TechDraw view is one named undo step, "Drag view", whatever
+# moved with it; a click is none (register 329)
+fc_add_gui_test(GuiTdViewDragNamedStep_tests_run td-view-drag-named-step.py --timeout 300)
+
 # A constraint label drag is aborted by Escape, the right or the middle
 # button: the labels, the undo list and the picture as at the press
 # (docs/DragAbort.md; ViewProviderSketch::abortConstraintDrag).

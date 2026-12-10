@@ -4000,6 +4000,12 @@ fc_add_gui_test(GuiOverlayTaskTitleButton_tests_run
                 overlay-task-title-button.py
                 --timeout 180)
 
+# A hover that shows or hides an overlay's title bar leaves the task
+# panel's buttons where they are (306).
+fc_add_gui_test(GuiOverlayHoverButtonsStill_tests_run
+                overlay-hover-buttons-still.py
+                --timeout 180)
+
 # The console's and the report view's colours stand out on their grounds.
 fc_add_gui_test(GuiOverlayTextColours_tests_run
                 overlay-text-colours.py

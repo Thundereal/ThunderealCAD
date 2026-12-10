@@ -1356,6 +1356,18 @@ void OverlayTabWidget::setRevealTime(const QTime &time)
     revealTime = time;
 }
 
+namespace {
+// A style sheet set again, the same text, re-polishes the widget and every
+// widget in it: a button box lays its buttons out at the unstyled size and
+// back, and a paint in between shows them jump -- each time a hover shows or
+// hides an overlay's title bar (306). So it is set only when it differs
+void setStyleSheetIfChanged(QWidget *widget, const QString &sheet)
+{
+    if (widget->styleSheet() != sheet)
+        widget->setStyleSheet(sheet);
+}
+}
+
 void OverlayTabWidget::_setOverlayMode(QWidget *widget, OverlayOption option)
 {
     if(!widget)
@@ -1378,10 +1390,10 @@ void OverlayTabWidget::_setOverlayMode(QWidget *widget, OverlayOption option)
                 if (scrollArea->verticalScrollBar() == widget) {
                     if (!OverlayParams::getDockOverlayHidePropertyViewScrollBar()
                             || option == OverlayOption::Disable)
-                        widget->setStyleSheet(QString());
+                        setStyleSheetIfChanged(widget, QString());
                     else {
                         static QString _style = QStringLiteral("*{width:0}");
-                        widget->setStyleSheet(_style);
+                        setStyleSheetIfChanged(widget, _style);
                     }
                 }
             }
@@ -1391,10 +1403,10 @@ void OverlayTabWidget::_setOverlayMode(QWidget *widget, OverlayOption option)
                 if (scrollArea->verticalScrollBar() == widget) {
                     if (!TreeParams::getHideScrollBarInOverlay()
                             || option == OverlayOption::Disable)
-                        widget->setStyleSheet(QString());
+                        setStyleSheetIfChanged(widget, QString());
                     else {
                         static QString _style = QStringLiteral("*{width:0}");
-                        widget->setStyleSheet(_style);
+                        setStyleSheetIfChanged(widget, _style);
                     }
                 }
             }
@@ -1402,7 +1414,7 @@ void OverlayTabWidget::_setOverlayMode(QWidget *widget, OverlayOption option)
             if (treeView) {
                 auto header = treeView->header();
                 if (!TreeParams::getHideHeaderView() || option==OverlayOption::Disable)
-                    header->setStyleSheet(QString());
+                    setStyleSheetIfChanged(header, QString());
                 else {
                     static QString _style = QStringLiteral(
                             "QHeaderView:section {"
@@ -1410,7 +1422,7 @@ void OverlayTabWidget::_setOverlayMode(QWidget *widget, OverlayOption option)
                               "background-color: transparent;"
                               "padding: 0px;"
                               "border: transparent;}");
-                    header->setStyleSheet(_style);
+                    setStyleSheetIfChanged(header, _style);
                 }
             }
         }
@@ -1637,8 +1649,8 @@ void OverlayTabWidget::setOverlayMode(bool enable)
         option = enable?OverlayOption::Enable:OverlayOption::Disable;
     }
 
-    proxyWidget->setStyleSheet(stylesheet);
-    this->setStyleSheet(stylesheet);
+    setStyleSheetIfChanged(proxyWidget, stylesheet);
+    setStyleSheetIfChanged(this, stylesheet);
     setOverlayMode(this, option);
     OverlayManager::updateScrollBars(this);
 

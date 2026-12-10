@@ -386,6 +386,8 @@ def run_one(args, name, script, timeout, mode, desktop, test_env=()):
 
 
 TRACEBACK = "Traceback (most recent call last)"
+# a skip's reason naming an environment variable the run did not set
+UNSET = re.compile(r"\b([A-Z][A-Z0-9_]+) is unset\b")
 
 
 def load(args, name, mode):
@@ -463,6 +465,13 @@ def summarise(args, tests, modes):
             # meaning); the counts below tell the two apart by _skipped
             row[m] = v[m]["passed"] or v[m].get("skipped", False)
             row[m + "_skipped"] = v[m].get("skipped", False)
+            # the variables a skip says are unset ("SKIP PUPPETEER_PATH is
+            # unset ..."): the browser rows skip so under a runner that sets
+            # none of them, and quietly, unless the summary says it
+            row[m + "_unset"] = sorted({u for l in read(os.path.join(args.out, m, name,
+                                                                     "result.txt"))
+                                        if l.startswith("SKIP")
+                                        for u in UNSET.findall(l)}) if row[m + "_skipped"] else []
             row[m + "_stale"] = v[m].get("stale_viewer", False)
             # a pass whose log has Python tracebacks: a WARN, not a failure
             row[m + "_tracebacks"] = v[m].get("tracebacks", 0) if v[m]["passed"] else 0
@@ -492,6 +501,12 @@ def summarise(args, tests, modes):
     skipped = count(lambda r: any(r[m + "_skipped"] for m in modes))
     lines.append("%d skipped in some mode (SKIP and nothing else; each says why in its "
                  "result.txt): %s" % (len(skipped), ", ".join(r["name"] for r in skipped) or "none"))
+    unset = sorted({u for r in rows for m in modes for u in r[m + "_unset"]})
+    if unset:
+        lines.append("%d of them for an unset variable (%s): this run did not set what "
+                     "they need (docs/Testing.md, \"A GUI test's skip\")" % (
+                         len(count(lambda r: any(r[m + "_unset"] for m in modes))),
+                         ", ".join(unset)))
     warned = count(lambda r: any(r[m + "_tracebacks"] for m in modes))
     lines.append("%d passed with Python tracebacks in some mode (a WARN, not a failure: "
                  "an exception the test did not claim; checks.txt lists them, FreeCAD.log "

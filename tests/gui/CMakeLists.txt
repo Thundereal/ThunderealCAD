@@ -4412,3 +4412,9 @@ fc_add_gui_test(GuiTechDrawDragAbortDecorations_tests_run
 fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
                 sketch-label-drag-abort.py
                 --timeout 300)
+
+# The transaction panel's graph pane repaints a row's band past its lanes
+# with the row when the selection changes, not only its column (333).
+fc_add_gui_test(GuiTxnGraphStripFollowsSelection_tests_run
+                txn-graph-strip-follows-selection.py
+                --timeout 300)

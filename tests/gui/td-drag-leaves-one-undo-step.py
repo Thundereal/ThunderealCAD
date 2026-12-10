@@ -411,8 +411,10 @@ def ready(first=True):
           and items(DATUM_LABEL) and items(BALLOON_LABEL),
           [len(items(k)) for k in (SECTION_LINE, HIGHLIGHT, ANNOTATION, DATUM_LABEL,
                                    BALLOON_LABEL)])
-    # the reference letter writes to the view provider whose property it is
-    keys = [k for k in values() if k.endswith(".Reference")]
+    # the letter is the detail's: its drag writes the detail's view provider
+    # (QGIHighlight::getFeatureViewProvider), never the base view's, whose
+    # HighlightAdjust/Offset belong to no letter dragged here
+    keys = [k for k in values() if k == "Detail.Reference"]
     for i, case in enumerate(CASES):
         if case[2] is None:
             CASES[i] = (case[0], case[1], keys, case[3], case[4])

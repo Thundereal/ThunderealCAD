@@ -1011,33 +1011,91 @@ bool FileInfo::deleteDirectory() const
 #endif
 }
 
+namespace
+{
+
+/// What a directory entry is, looked at as the entry itself: a link is never
+/// followed -- what it points at is not the directory's to delete
+enum class Entry
+{
+    Gone,           ///< not there any more: another process cleared it meanwhile
+    Directory,      ///< a directory of its own, emptied and then removed
+    DirectoryLink,  ///< Windows: a junction or a directory symlink, removed as a link
+    File,           ///< a regular file
+    Other           ///< a link, a socket, a FIFO, a device: removed as an entry
+};
+
+Entry entryOf(const FileInfo& fi)
+{
+#if defined(FC_OS_WIN32)
+    const std::wstring wstr = fi.toStdWString();
+    const DWORD attr = ::GetFileAttributesW(wstr.c_str());
+    if (attr == INVALID_FILE_ATTRIBUTES) {
+        const DWORD err = ::GetLastError();
+        return err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND ? Entry::Gone
+                                                                          : Entry::Other;
+    }
+    if (attr & FILE_ATTRIBUTE_DIRECTORY) {
+        return attr & FILE_ATTRIBUTE_REPARSE_POINT ? Entry::DirectoryLink : Entry::Directory;
+    }
+    return attr & FILE_ATTRIBUTE_REPARSE_POINT ? Entry::Other : Entry::File;
+#else
+    // clang-format off
+    struct stat st {};
+    // clang-format on
+    if (::lstat(fi.filePath().c_str(), &st) != 0) {
+        return errno == ENOENT || errno == ENOTDIR ? Entry::Gone : Entry::Other;
+    }
+    if (S_ISDIR(st.st_mode)) {
+        return Entry::Directory;
+    }
+    return S_ISREG(st.st_mode) ? Entry::File : Entry::Other;
+#endif
+}
+
+}  // namespace
+
 bool FileInfo::deleteDirectoryRecursive() const
 {
-    if (!isDir()) {
-        return false;
+    // Every kind of entry a directory holds is removed, and none is followed
+    // through a link. An entry gone between the listing and the look -- a
+    // worker clearing its own folder inside the pool's copy as the pool
+    // clears the copy (docs/WorkerProcess.md sec 108) -- is gone. Nothing
+    // here throws: what could not be removed leaves the directory standing,
+    // and the result false. Named as a link to a directory, the link goes:
+    // what it points at is not its to delete -- followed, it was emptied
+    const Entry self = entryOf(*this);
+    if (self != Entry::Directory) {
+        if (self == Entry::Gone || !isDir()) {
+            return false;
+        }
+        return self == Entry::DirectoryLink ? deleteDirectory() : deleteFile();
     }
-    std::vector<Base::FileInfo> List = getDirectoryContent();
-
-    for (Base::FileInfo& fi : List) {
-        if (fi.isDir()) {
-            // At least on Linux, directory needs execute permission to be
-            // deleted. We don't really need to set permission for directory
-            // anyway, since FC code does not touch directory permission.
-            //
-            // It->setPermissions(FileInfo::ReadWrite);
-
-            fi.deleteDirectoryRecursive();
-        }
-        else if (fi.isFile()) {
-            fi.setPermissions(FileInfo::ReadWrite);
-            fi.deleteFile();
-        }
-        else {
-            THROWM(Base::FileException,
-                "FileInfo::deleteDirectoryRecursive(): Unknown object Type in directory!");
+    bool all = true;
+    for (Base::FileInfo& fi : getDirectoryContent()) {
+        switch (entryOf(fi)) {
+            case Entry::Gone:
+                break;
+            case Entry::Directory:
+                // At least on Linux, directory needs execute permission to be
+                // deleted. We don't really need to set permission for directory
+                // anyway, since FC code does not touch directory permission.
+                all = fi.deleteDirectoryRecursive() && all;
+                break;
+            case Entry::DirectoryLink:
+                all = (fi.deleteDirectory() || entryOf(fi) == Entry::Gone) && all;
+                break;
+            case Entry::File:
+                fi.setPermissions(FileInfo::ReadWrite);
+                all = (fi.deleteFile() || entryOf(fi) == Entry::Gone) && all;
+                break;
+            case Entry::Other:
+                // Never chmod: on a link it would change what the link points at
+                all = (fi.deleteFile() || entryOf(fi) == Entry::Gone) && all;
+                break;
         }
     }
-    return deleteDirectory();
+    return deleteDirectory() && all;
 }
 
 std::vector<Base::FileInfo> FileInfo::getDirectoryContent() const

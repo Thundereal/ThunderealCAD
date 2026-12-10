@@ -64,6 +64,13 @@
       </Documentation>
       <Parameter Name="Value" Type="Float"/>
     </Attribute>
+    <Attribute Name="Id" ReadOnly="true">
+      <Documentation>
+        <UserDocu>What the constraint is, kept by the file: unique in its sketch, and given to
+no other in any version of the file. 0 for a constraint not in a sketch yet.</UserDocu>
+      </Documentation>
+      <Parameter Name="Id" Type="Long"/>
+    </Attribute>
     <Attribute Name="Name" ReadOnly="false">
       <Documentation>
         <UserDocu>Name of the constraint</UserDocu>

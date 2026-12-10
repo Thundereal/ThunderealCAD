@@ -1247,6 +1247,11 @@ void ConstraintPy::setThirdPos(Py::Long arg)
     }
 }
 
+Py::Long ConstraintPy::getId() const
+{
+    return Py::Long(this->getConstraintPtr()->Id);
+}
+
 Py::String ConstraintPy::getName() const
 {
     return Py::String(this->getConstraintPtr()->Name);

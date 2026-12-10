@@ -1074,6 +1074,12 @@ fc_add_gui_test(GuiTdDimensionKeptByNumberMismatch_tests_run
 fc_add_gui_test(GuiTdDimensionErrorDrawnRed_tests_run
                 td-dimension-error-drawn-red.py
                 --timeout 300)
+# An edit of a template's text by its click handle is an undo step of its
+# own, "Edit template text"; none for a cancel or an unchanged text; an
+# open step takes the write and stays open (331).
+fc_add_gui_test(GuiTdTemplateTextEditUndoStep_tests_run
+                td-template-text-edit-undo-step.py
+                --timeout 300)
 
 # A reference kept by a positional name is never left on another element:
 # where a change renumbered the view (measured, also for a file opened and

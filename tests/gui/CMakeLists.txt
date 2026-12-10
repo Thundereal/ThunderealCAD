@@ -4412,11 +4412,10 @@ fc_add_gui_test(GuiWorkerProgressEsc_tests_run
 fc_add_gui_test(GuiEscOneEndEdit_tests_run
                 esc-one-end-edit.py --timeout 300)
 
-# The notice a plain Escape gets in an edit it no longer ends
-# (Gui::EscapeEndsEditNotice): not for an Escape that cancels a tool or a
-# drag; bottom-centre in the edit's view, focus kept, gone after ten
-# seconds or with the edit; once per edit, three times in all; its two
-# buttons.
+# What a plain Escape in an edit says when it cancels nothing: a status bar
+# message each time, naming End edit's key and the preference by their real
+# names; silent when Escape quit a tool, a drag, a selection, a popup or an
+# inline editor; never outside an edit or with the preference ticked (338).
 fc_add_gui_test(GuiEscEndEditNotice_tests_run
                 esc-end-edit-notice.py --timeout 300)
 

@@ -11,6 +11,10 @@ whatever it holds as it unwinds (register 308). It is now asked in
 onBeforeChange as well, before the value changes, and the outermost guard
 aborts the active transaction when anything was refused under it.
 
+The property editor, the tree's rename and an expression binding are no
+commands, and wrote a loading document unrefused: they now raise the guard
+a command has.
+
 What is done: two documents, made here. "EditLive" holds Nest (a
 Part::Feature box) and Props (a FeaturePython with a bool, an enum, a
 colour and a length); "EditOther" holds Keep. EditLive is held loading with
@@ -22,6 +26,10 @@ box that opens, and says so. Then, while it is held:
   - a command sets Nest's view property LineWidth (a view property: lets
     through, as before -- the guard exempts the object's ViewObject mirror);
   - a command sets Keep.Label alone (EditOther is not loading: lands);
+  - a Label is typed into the property editor, and an expression ("=7")
+    into Props.Length's row; a bool, an enum and a colour of Props are
+    changed by their editors' own widgets, as a mouse does;
+  - Nest is renamed in the tree (F2's editor).
 And once EditLive is no longer held: an expression set on Props.Length is
 evaluated by a recompute, and the bool's box writes again.
 
@@ -530,6 +538,12 @@ def main():
         FreeCADGui.setLiveImport(doc, True)
         check("the document is held loading", bool(doc.LiveImport))
         by_command()
+        property_value(doc)
+        by_mouse(doc, "Flag", "a bool's box in the property editor", pick_other)
+        by_mouse(doc, "Choice", "an enum's combo in the property editor", pick_other)
+        by_mouse(doc, "Tint", "a colour button in the property editor", pick_red)
+        expression_typed(doc)
+        tree_rename(doc)
         check("the document was still held loading after the last of them",
               bool(doc.LiveImport))
         FreeCADGui.setLiveImport(doc, False)

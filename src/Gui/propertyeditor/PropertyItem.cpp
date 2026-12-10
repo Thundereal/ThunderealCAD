@@ -708,6 +708,12 @@ void PropertyItem::setPropertyValue(const QString& value)
         return;
 
     try {
+        // The edit guard, as a command has it (Command::_invoke): a document
+        // that is still loading refuses the write, says why in the report,
+        // and throws -- reported below, no box. The editor is no command,
+        // and wrote during a load unrefused, by keyboard and mouse alike
+        // (register 308).
+        App::Document::UserEditGuard userEdit;
         Gui::Command::runCommand(Gui::Command::App, cmd.c_str());
     }
     catch (Base::PyException &e) {
@@ -4727,6 +4733,8 @@ void PropertyLinkItem::setFile(const QString &file)
     if (!obj || !*obj || file.isEmpty())
         return;
     try {
+        // refused, said and reported, while the document loads (as above)
+        App::Document::UserEditGuard userEdit;
         auto subs = xlink->getSubValues();
         xlink->setValue(std::string(file.toUtf8().constData()),
                         std::string(obj), std::move(subs));

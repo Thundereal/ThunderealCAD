@@ -116,6 +116,9 @@ protected:
     //! the drag aborted, the item put back where it was at the press: what
     //! else it changed goes back too. Nothing is written.
     virtual void onDragAborted(QGraphicsItem *item);
+    //! whether the item pressed has moved since its press: a release of
+    //! one that has not is a click, which stores nothing
+    bool hasDragMoved() const { return m_dragHasMoved; }
 
     bool sceneEventFilter(QGraphicsItem *watched, QEvent *event) override;
     QVariant itemChange(GraphicsItemChange change, const QVariant &value) override;
@@ -158,6 +161,7 @@ private:
     QGraphicsItem *m_dragItem = nullptr;
     QPointF m_dragStart;
     quint64 m_dragToken = 0;
+    bool m_dragHasMoved = false;
 
 private:
     bool m_busy = false;

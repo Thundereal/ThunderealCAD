@@ -126,7 +126,7 @@ void QGIHighlight::makeHighlight()
     m_shape->setPath(path);
 }
 
-void QGIHighlight::updateReferencePos()
+void QGIHighlight::updateReferencePos(bool store)
 {
     QRectF r(m_start, m_end);
     auto pos = m_reference->pos() - r.center();
@@ -142,7 +142,12 @@ void QGIHighlight::updateReferencePos()
     }
     m_referenceOffset = l - r.width() / 2.0;
 
-    if (auto detailVp = getFeatureViewProvider<ViewProviderViewPart>()) {
+    // Written once, at the release, and only when the letter moved: a step
+    // per move flooded the undo list, and a click left a step (register 330)
+    auto detailVp = store ? getFeatureViewProvider<ViewProviderViewPart>() : nullptr;
+    if (detailVp
+        && !(std::fabs(detailVp->HighlightAdjust.getValue() - m_referenceAngle) < 1e-7
+             && std::fabs(detailVp->HighlightOffset.getValue() - m_referenceOffset) < 1e-7)) {
         try {
             App::AutoTransaction guard(QT_TRANSLATE_NOOP("Command", "Move detail view reference"),
                     /* tmpName */false, /* recordViewObject */true);
@@ -229,18 +234,33 @@ void QGIHighlight::setInteractive(bool state)
     m_reference->setAcceptHoverEvents(state);
 }
 
-// Esc or another mouse button aborts a drag of the highlight, which writes
-// nothing before its release (docs/DragAbort.md); the reference letter
-// writes its offset as it moves, and is not aborted.
+// Esc or another mouse button aborts a drag of the highlight or of its
+// reference letter, neither of which writes before its release
+// (docs/DragAbort.md)
 bool QGIHighlight::canAbortDrag(QGraphicsItem *item) const
 {
-    return item == m_shape;
+    return item == m_shape || item == m_reference;
 }
 
-void QGIHighlight::onItemMoved(QGraphicsItem *item, QPointF &, QGraphicsSceneMouseEvent *)
+// the letter back where its stored angle and offset put it, which the drag
+// did not touch
+void QGIHighlight::onDragAborted(QGraphicsItem *item)
+{
+    if (item != m_reference) {
+        return;
+    }
+    if (auto detailVp = getFeatureViewProvider<ViewProviderViewPart>()) {
+        m_referenceAngle = detailVp->HighlightAdjust.getValue();
+        m_referenceOffset = detailVp->HighlightOffset.getValue();
+    }
+    makeReference();
+    update();
+}
+
+void QGIHighlight::onItemMoved(QGraphicsItem *item, QPointF &, QGraphicsSceneMouseEvent *ev)
 {
     if (item == m_reference)
-        updateReferencePos();
+        updateReferencePos(ev->type() == QEvent::GraphicsSceneMouseRelease && hasDragMoved());
 }
 
 void QGIHighlight::setBounds(double x1, double y1, double x2, double y2)

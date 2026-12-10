@@ -324,12 +324,16 @@ void QGIDecoration::dragPressed(QGraphicsItem *item)
     m_dragToken = 0;
     m_dragItem = item;
     m_dragStart = item == m_moveProxy ? pos() : item->pos();
+    m_dragHasMoved = false;
 }
 
 //! the first move of the item pressed: a drag, registered so that Esc or
 //! another mouse button aborts it (docs/DragAbort.md)
 void QGIDecoration::dragMoved(QGraphicsItem *item)
 {
+    if (item == m_dragItem) {
+        m_dragHasMoved = true;
+    }
     if (m_dragToken || item != m_dragItem || !canAbortDrag(item)) {
         return;
     }
@@ -346,6 +350,7 @@ void QGIDecoration::dragEnded()
     Gui::DragAbort::end(m_dragToken);
     m_dragToken = 0;
     m_dragItem = nullptr;
+    m_dragHasMoved = false;
 }
 
 //! Esc or another mouse button during the drag: the item back where it was

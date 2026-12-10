@@ -73,7 +73,10 @@ protected:
     QColor getHighlightColor();
     void makeHighlight();
     void makeReference();
-    void updateReferencePos();
+    /** The reference's angle and offset from where it is drawn; stored in
+     * the view provider -- one step, at a drag's release -- only when
+     * \a store */
+    void updateReferencePos(bool store);
     void setTools();
     int getHoleStyle(void);
     void setPrettyNormal() override;
@@ -82,6 +85,7 @@ protected:
     void setupEventFilter() override;
     void onItemMoved(QGraphicsItem *item, QPointF &oldPos, QGraphicsSceneMouseEvent *) override;
     bool canAbortDrag(QGraphicsItem *item) const override;
+    void onDragAborted(QGraphicsItem *item) override;
 
 private:
     QString            m_refText;

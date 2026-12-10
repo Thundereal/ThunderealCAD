@@ -77,7 +77,9 @@ public:
     void setSymbolOffsets(const QPointF &p1, const QPointF &p2);
 
 protected:
-    void updateSymbolOffset();
+    /** The symbols' offsets from where they are drawn; stored in the view
+     * provider -- one step, at a drag's release -- only when \a store */
+    void updateSymbolOffset(bool store);
     void calcSymbolPos(QPointF &symPos1, QPointF &symPos2);
     void setPrettyNormal() override;
     void setPrettyPre() override;

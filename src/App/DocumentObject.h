@@ -201,6 +201,15 @@ public:
     bool isTouched() const;
     /// Enforce this document object to be recomputed
     void enforceRecompute();
+    /** Whether it is to be executed whatever the recompute's skip rule says
+     * (enforceRecompute(), touch()), rather than only marked because what it
+     * depends on changed: a worker's copy is marked the same way
+     * (docs/WorkerProcess.md sec 111)
+     */
+    bool isRecomputeEnforced() const
+    {
+        return _enforceRecompute;
+    }
     /// Test if this document object must be recomputed
     bool mustRecompute() const;
     /// reset this document object touched

@@ -19876,6 +19876,12 @@ int Document::_recomputeFeature(DocumentObject* Feat)
             bool doRecompute = Feat->isError() || Feat->_enforceRecompute
                                                || !DocumentParams::getOptimizeRecompute()
                                                || testStatus(Status::Restoring);
+            if (!doRecompute) {
+                // A result another process made of it waits: put in, not
+                // skipped (RecomputeHook::hasResult)
+                auto hook = RecomputeHook::of(*this);
+                doRecompute = hook && hook->hasResult(*Feat);
+            }
             if(!doRecompute) {
                 static unsigned long long mask = (1<<Property::Output)
                                                | (1<<Property::PropOutput)

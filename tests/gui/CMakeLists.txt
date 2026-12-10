@@ -4397,3 +4397,11 @@ fc_add_gui_test(GuiTechDrawDragAbortDecorations_tests_run
 fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
                 sketch-label-drag-abort.py
                 --timeout 300)
+
+# A drawing's objects are made once in one recompute: the views' callbacks
+# (postHlrTasks, postFaceExtractionTasks, reportReady) no longer make again
+# what the recompute makes, inside it -- pumped in by the progress bar while a
+# slow object runs -- or after it.
+fc_add_gui_test(GuiTechDrawRecomputeOnce_tests_run
+                techdraw-recompute-once.py
+                --timeout 300)

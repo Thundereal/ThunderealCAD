@@ -211,6 +211,7 @@ SET(TDTest_SRCS
     TDTest/DrawStoredGeometryTest.py
     TDTest/DrawPageRemoveTest.py
     TDTest/DrawViewUndoTest.py
+    TDTest/RecomputeOnceTest.py
     TDTest/RestoredEnumerationTest.py
     TDTest/DimensionReferenceTest.py
     TDTest/ReferenceByNameTest.py

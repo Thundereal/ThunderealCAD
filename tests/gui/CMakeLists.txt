@@ -4525,3 +4525,11 @@ fc_add_gui_test(GuiTdVgFramesFollowToggle_tests_run
 fc_add_gui_test(GuiTDMigrationRoutesAgree_tests_run
                 td-migration-routes-agree.py
                 --timeout 840)
+
+# A drawing's objects are made once in one recompute: the views' callbacks
+# (postHlrTasks, postFaceExtractionTasks, reportReady) no longer make again
+# what the recompute makes, inside it -- pumped in by the progress bar while a
+# slow object runs -- or after it.
+fc_add_gui_test(GuiTechDrawRecomputeOnce_tests_run
+                techdraw-recompute-once.py
+                --timeout 300)

@@ -4518,3 +4518,10 @@ fc_add_gui_test(GuiHandleTipCancelledByPress_tests_run
 fc_add_gui_test(GuiTdVgFramesFollowToggle_tests_run
                 td-vg-frames-follow-toggle.py
                 --timeout 300)
+
+# A migration recompute ends the same in process, with MakeInline and by a
+# worker: every dimension's references, value and error (docs/WorkerProcess.md
+# sec 111, 313)
+fc_add_gui_test(GuiTDMigrationRoutesAgree_tests_run
+                td-migration-routes-agree.py
+                --timeout 840)

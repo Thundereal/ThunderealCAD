@@ -279,6 +279,10 @@ Params = [
         title='Fault injection object',
         doc="Test only: names an object whose execute hook throws, as a real\n"
             "fault would, once it was put in from a worker's result. Empty: none."),
+    ParamBool('SwitchOffFault', False,
+        title='Fault injection on switch-off',
+        doc="Test only: the pool's listener of the switch throws once it has let\n"
+            "its workers go, as a failure in it would (docs/WorkerProcess.md sec 108)."),
 ]
 
 

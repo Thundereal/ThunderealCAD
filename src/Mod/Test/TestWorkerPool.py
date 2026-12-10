@@ -748,6 +748,74 @@ class TestWorkerPool(unittest.TestCase):
         self.assertFalse(self.waitFor(lambda: self.pool.standby()["Pid"] > 0, 2),
                          self.pool.standby())
 
+    def testSwitchedOffKeepsTheCopyUntilItsWorkersEnded(self):
+        """Switched off, the pool tells its workers to quit, and each clears
+        its own folder in the pool's copy as it closes: the copy goes once
+        they have ended, never beside them -- the two deletes met, and the
+        pool's threw out of a socket's read and ended the program
+        (docs/WorkerProcess.md sec 108). Over and over in one process, the
+        worker idle and in the middle of a job: the copy stands as long as
+        its worker does, and is gone after"""
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        self.addCleanup(group.RemBool, "Enabled")
+        rounds = 6
+        for working in (False, True):
+            for n in range(rounds):
+                where = (working, n)
+                group.SetBool("Enabled", True)
+                self.assertTrue(self.pool.start(), (where, self.pool.info()["Reason"]))
+                self.submit("test.echo")
+                self.assertTrue(self.pool.wait(120), (where, self.pool.info()))
+                copy = self.pool.info()["Copy"]
+                self.assertTrue(copy and os.path.isdir(copy), (where, self.pool.info()))
+                if working:
+                    self.submit("test.sleep", {"Seconds": 1.0})
+                    self.assertTrue(
+                        self.waitFor(lambda: self.pool.info()["Busy"] >= 1, 30),
+                        (where, self.pool.info()),
+                    )
+                self.assertTrue(self.pool.info()["Pids"], (where, self.pool.info()))
+                group.SetBool("Enabled", False)
+                # No event loop since: no worker of it can have been reaped
+                self.assertTrue(os.path.isdir(copy), (where, copy))
+                if working:
+                    self.assertTrue(self.pool.wait(120), (where, self.pool.info()))
+                # The moment the copy goes, no worker is left on it: the one
+                # that made the job included, which the old order dropped the
+                # copy beside as its result came in
+                left = None
+                end = time.time() + 20
+                while time.time() < end:
+                    if not os.path.exists(copy):
+                        left = self.pool.info()["Pids"]
+                        break
+                    self.pool.poll(10)
+                self.assertEqual(left, [], (where, copy))
+                self.assertFalse(self.pool.info()["Copy"], (where, self.pool.info()))
+                # and nothing stands by: the switch's other listeners ran too
+                self.assertEqual(self.pool.standby()["Pid"], 0, (where, self.pool.standby()))
+
+    def testAFailingSwitchListenerLeavesTheStandbyRetired(self):
+        """The pool's listener of the switch failing -- made to throw once it
+        has let its workers go (Workers/SwitchOffFault) -- keeps no other
+        listener from running: the standing worker is retired all the same.
+        A throw out of it once ended the signal's call there, and the standby
+        stood on, switched off (docs/WorkerProcess.md sec 108)"""
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        self.addCleanup(group.RemBool, "Enabled")
+        self.addCleanup(group.RemBool, "SwitchOffFault")
+        self.assertTrue(self.pool.start(), self.pool.info()["Reason"])
+        self.submit("test.echo")
+        self.assertTrue(self.pool.wait(120), self.pool.info())
+        before = self.standing()
+        self.assertGreater(before["Pid"], 0, before)
+        group.SetBool("SwitchOffFault", True)
+        group.SetBool("Enabled", False)
+        after = self.pool.standby()
+        self.assertEqual(after["Pid"], 0, after)
+        self.assertEqual(after["Retired"], before["Retired"] + 1, (before, after))
+        self.assertTrue(self.waitFor(lambda: not self.pool.info()["Pids"], 20), self.pool.info())
+
     def testAStandingWorkerIsTakenForTheNextJob(self):
         """Once a pool's worker is up another is started, standing for the
         next worker any pool needs: that one is taken, and has its guest up

@@ -1632,7 +1632,32 @@ bool Page2D::render(uint16_t viewId, uint16_t width, uint16_t height)
     // the page, whatever layer and kind it was fed on, and text under
     // every fill.
     bgfx::setViewMode(viewId, bgfx::ViewMode::Sequential);
+
+    // The other half of the transform split: pan, rotation and the
+    // residual zoom (1/sqrt(2)..sqrt(2)) go into the bgfx view matrix,
+    // so they never touch the vg state scale and every cached
+    // tessellation stays valid across pan/zoom/rotate within a band.
+    const float residual = pageView.zoom / band;
+    float viewMtx[16];
+    // bx's rotation convention is opposite to the page's (positive =
+    // clockwise on a y-down screen, the Qt convention), hence the sign.
+    bx::mtxSRT(viewMtx, residual, residual, 1.0f, 0.0f, 0.0f,
+               -pageView.rotation, pageView.panX, pageView.panY, 0.0f);
+
     vg::begin(ctx, viewId, width, height, pageView.devicePixelRatio);
+    // Text is drawn at its size on the device, its origin on a whole
+    // device pixel (register 310): vg sees only the band, so it is told
+    // what the view matrix does after it -- the same matrix, read off by
+    // the points it moves, so the two cannot disagree. The view's units
+    // are device pixels: the page view is given zoom and pan in them.
+    {
+        const bx::Vec3 o = bx::mul(bx::Vec3 {0.0f, 0.0f, 0.0f}, viewMtx);
+        const bx::Vec3 ex = bx::mul(bx::Vec3 {1.0f, 0.0f, 0.0f}, viewMtx);
+        const bx::Vec3 ey = bx::mul(bx::Vec3 {0.0f, 1.0f, 0.0f}, viewMtx);
+        const float device[6] = {ex.x - o.x, ex.y - o.y, ey.x - o.x,
+                                 ey.y - o.y, o.x, o.y};
+        vg::setTextDeviceTransform(ctx, device);
+    }
     vg::transformScale(ctx, band, band);
     // one device pixel, in the units vg measures a stroke's width in
     // once the state scale is applied (its fringe width)
@@ -1685,16 +1710,6 @@ bool Page2D::render(uint16_t viewId, uint16_t width, uint16_t height)
     vg::end(ctx);
     vg::frame(ctx);
 
-    // The other half of the transform split: pan, rotation and the
-    // residual zoom (1/sqrt(2)..sqrt(2)) go into the bgfx view matrix,
-    // so they never touch the vg state scale and every cached
-    // tessellation stays valid across pan/zoom/rotate within a band.
-    const float residual = pageView.zoom / band;
-    float viewMtx[16];
-    // bx's rotation convention is opposite to the page's (positive =
-    // clockwise on a y-down screen, the Qt convention), hence the sign.
-    bx::mtxSRT(viewMtx, residual, residual, 1.0f, 0.0f, 0.0f,
-               -pageView.rotation, pageView.panX, pageView.panY, 0.0f);
     float proj[16];
     bx::mtxOrtho(proj, 0.0f, (float)width, (float)height, 0.0f, 0.0f, 1.0f,
                  0.0f, bgfx::getCaps()->homogeneousDepth);

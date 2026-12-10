@@ -345,10 +345,16 @@ def build():
         doc.saveAs(os.path.join(made_temp(prefix="fc-log-acts-browser-"), "log.FCStd"))
         for name, prop, value in (("taller", "Height", 16), ("wider", "Length", 14),
                                   ("deeper", "Width", 12)):
+            # the last a version the cadence takes (342): "*N" on the card
+            if name == "deeper":
+                p.SetInt("TransactionLogSnapshotTransactions", 1)
             doc.openTransaction(name)
             setattr(box, prop, value)
             doc.recompute()
             doc.commitTransaction()
+        p.RemInt("TransactionLogSnapshotTransactions")
+        state["auto"] = [v["num"] for v in doc.getTransactionVersions()
+                         if v.get("cause") == "auto"]
         # A branch of the host's that the page's user does not read: listed
         # to it greyed (sec 32.30)
         main = doc.getTransactionCursor()["branch"]
@@ -537,6 +543,16 @@ def verify():
         check("a version from before the serving point is marked",
               any(v.get("before") for v in out.get("versions") or []),
               [(v.get("num"), v.get("name"), v.get("before")) for v in out.get("versions") or []])
+        cards = out.get("versions") or []
+        starred = [v for v in cards if v.get("numText", "").startswith("*")]
+        check("the version the cadence took reads '*N' on the card, 'Auto saved' first in its "
+              "tooltip; no other is starred (342)",
+              bool(state.get("auto")) and [v.get("num") for v in starred] == state.get("auto")
+              and all(v.get("title", "").startswith("Auto saved") for v in starred)
+              and not any(v.get("title", "").startswith("Auto saved") for v in cards
+                          if v not in starred),
+              (state.get("auto"), [(v.get("num"), v.get("numText"), v.get("title", "")[:30])
+                                   for v in cards]))
 
         branched = s.get("branched", {})
         no_name = out.get("branchNoName") or {}

@@ -462,7 +462,9 @@ The XML fragment of a logged value and its attachments, or None.</UserDocu>
 
 The versions of this document's log (docs/TransactionLogJournal.md sec 16.3),
 each a dict with num, uuid, branch, kind, name, seq, env, docxml, schema,
-created, and manifest: a list of (entry, hash).</UserDocu>
+created, cause ("auto" for a version the cadence took, every N commits or the
+autosave interval; "" for a save, a snapshot, and a version from before the
+mark), comment, and manifest: a list of (entry, hash).</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="getHistoryRetention">
@@ -608,6 +610,17 @@ object's name or id is taken, is refused whichever is asked.</UserDocu>
 Name version `num` of the transaction log (docs/TransactionLogJournal.md sec
 16.3): a named version is never evicted. An empty name makes it unnamed
 again. False if there is no log or no such version.</UserDocu>
+      </Documentation>
+    </Methode>
+    <Methode Name="commentTransactionVersion">
+      <Documentation>
+        <UserDocu>commentTransactionVersion(num, comment) -> bool
+
+Give version `num` of the transaction log a comment, free text (register
+344); an empty one takes it away. An unnamed version with a comment is not
+evicted, as a named one is not -- by this build: an older one, knowing no
+comments, evicts it as any unnamed version. The kind and the name stay.
+False if there is no log or no such version.</UserDocu>
       </Documentation>
     </Methode>
     <Methode Name="getTransactionBranches">

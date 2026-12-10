@@ -50,7 +50,8 @@ import type { Accessor } from 'solid-js';
 
 import {
   logApply, logBranches, logBring, logCloseRequest, logDeleteBranch, logDropFile, logKeep,
-  logKeepObject, logKept, logMergeImport, logMergeRequest, logNameVersion, logNewBranch, logOps,
+  logCommentVersion, logKeepObject, logKept, logMergeImport, logMergeRequest, logNameVersion,
+  logNewBranch, logOps,
   logPreview, logRelease, logRenameBranch, logRequest, logRequests, logRestore, logRollBack,
   logRows, logSnapshot, logSquash, logSwitchBranch, logTrim, logUndoRows, logValue, logVersions,
   onConnection, onLogChanged, showKeptValue, showRowChange,
@@ -749,6 +750,34 @@ export function LogPanel(props: LogPanelProps) {
     await logNameVersion(v.num, '', props.doc());
     return `Version ${v.num} has no name now`;
   });
+  // A comment (344): one line here, as the page asks; emptied, it goes
+  const commentVersion = (v: LogVersion) => question({
+    label: `Comment on version ${v.num}:`,
+    text: v.comment ?? '',
+    yes: 'Keep',
+    run: async (text) => {
+      await logCommentVersion(v.num, text, props.doc());
+      return text ? `Version ${v.num}: commented` : `Version ${v.num} has no comment now`;
+    },
+  });
+  /// The row's one tooltip (342), as the desktop's: "Auto saved" first on
+  /// one the cadence took, a line a field, the comment's first lines; no
+  /// line longer than 80
+  const versionTitle = (v: LogVersion) => {
+    const clip = (s: string) => (s.length <= 80 ? s : s.slice(0, 77) + '...');
+    const lines: string[] = [];
+    if (v.auto) lines.push('Auto saved');
+    lines.push(clip(`Version: ${v.num}`), clip(`Kind: ${v.named ? 'named' : 'unnamed'}`));
+    if (v.name) lines.push(clip(`Name: ${v.name}`));
+    lines.push(clip(`Branch: ${v.branchName}`), clip(`Row: ${v.seq || '-'}`),
+               clip(`When: ${logWhen(v.time)}`));
+    if (v.comment) {
+      const c = v.comment.split('\n');
+      lines.push('Comment:', ...c.slice(0, 3).map((l) => clip('  ' + l)));
+      if (c.length > 3) lines.push('  ...');
+    }
+    return lines.join('\n');
+  };
 
   // What is kept in the file (sec 32.27). Nothing of it is a row: the list
   // is asked again after each act, and the host's cue says when another
@@ -1306,10 +1335,14 @@ export function LogPanel(props: LogPanelProps) {
                           'fc-log-before': reach().write && !reach().host && !v.within,
                         }}
                         data-num={v.num}
+                        title={versionTitle(v)}
                         onClick={() => setVersion(v.num)}>
-                      <td class="fc-log-num">{v.num}</td>
+                      <td class="fc-log-num">{v.auto ? '*' : ''}{v.num}</td>
                       <td>
                         {v.name || 'unnamed'}
+                        <Show when={v.comment}>
+                          <span class="fc-log-comment">{v.comment!.split('\n')[0]}</span>
+                        </Show>
                         <Show when={v.head}><span class="fc-log-kind">now</span></Show>
                       </td>
                       <td classList={{ 'fc-log-unread': v.branchRead === false }}
@@ -1344,6 +1377,14 @@ export function LogPanel(props: LogPanelProps) {
                              || 'a named version is never evicted'}
                       onClick={() => nameVersion(chosenVersion()!)}>
                 {chosenVersion()!.named ? 'Rename...' : 'Name...'}
+              </button>
+              <button class="fc-log-act" data-act="comment-version"
+                      disabled={busy() || !!versionWhy(chosenVersion()!, reach())}
+                      title={versionWhy(chosenVersion()!, reach())
+                             || 'a note kept with the version; an unnamed version with one '
+                                + 'is not evicted'}
+                      onClick={() => commentVersion(chosenVersion()!)}>
+                Comment...
               </button>
               <Show when={chosenVersion()!.named}>
                 <button class="fc-log-act" data-act="unname-version"

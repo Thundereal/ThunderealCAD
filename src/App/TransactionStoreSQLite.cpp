@@ -151,10 +151,15 @@ const TableDef Tables[] = {
     {"name", "(id INTEGER PRIMARY KEY, text TEXT UNIQUE)"},
     // `manifest` names the version's entry list, an entity of kind
     // `manifest` (sec 27.54).
+    // `cause` and `comment` (registers 342, 344): added with no new layout
+    // version, as `objcount` was -- a store without them gets them when
+    // opened to be written (addVersionColumns()) and reads '' for both
+    // otherwise; a build that does not know them names its columns and
+    // leaves them at their defaults.
     {"version",
      "(num INTEGER PRIMARY KEY, uuid TEXT, branch INTEGER,"
      " kind TEXT, name TEXT, seq INTEGER, env INTEGER, docxml_hash TEXT, schema INTEGER,"
-     " created REAL, manifest BLOB)"},
+     " created REAL, manifest BLOB, cause TEXT DEFAULT '', comment TEXT DEFAULT '')"},
     // Sec 27.40 item 3: the file's object names, one to one.
     {"objname", "(cid INTEGER PRIMARY KEY, name TEXT UNIQUE)"},
     // Sec 36.3: the file's object UIDs, one to one.
@@ -314,6 +319,9 @@ public:
             else {
                 setUp();
             }
+            // Read as they are wherever the store is not written: no ALTER,
+            // nothing said (a store without them reads '' for both)
+            versionExtras = hasColumn("version", "cause") && hasColumn("version", "comment");
         }
         catch (...) {
             for (auto& st : stmts)
@@ -381,6 +389,7 @@ public:
             exec(std::string("CREATE TABLE IF NOT EXISTS main.") + t.name + t.columns);
         if (version < StoreVersion)
             migrate(version);
+        addVersionColumns();
         // A copy travels without them (dropIndexes()).
         for (const char* index : Indexes) {
             if (!copy)
@@ -539,6 +548,41 @@ public:
     {
         Statement s(db, sql);
         return stepRow(s.stmt) ? sqlite3_column_int(s.stmt, 0) : 0;
+    }
+
+    bool hasColumn(const char* table, const char* column)
+    {
+        Statement s(db, std::string("PRAGMA main.table_info(") + table + ")");
+        while (stepRow(s.stmt)) {
+            auto t = reinterpret_cast<const char*>(sqlite3_column_text(s.stmt, 1));
+            if (t && std::strcmp(t, column) == 0)
+                return true;
+        }
+        return false;
+    }
+
+    /** `version`'s columns of registers 342 and 344, on a store opened to be
+     * written that lacks them -- one of a build before them, of the same
+     * layout number. Each is added with its default: the rows before read
+     * '' (a version's trigger before the mark is not known), and no row is
+     * rewritten.
+     */
+    void addVersionColumns()
+    {
+        for (const char* column : {"cause", "comment"}) {
+            if (!hasColumn("version", column))
+                exec(std::string("ALTER TABLE main.version ADD COLUMN ") + column
+                     + " TEXT DEFAULT ''");
+        }
+    }
+
+    /// What versions are read with: the two columns, or '' for each where
+    /// the store has them not (read as it is)
+    std::string versionColumns() const
+    {
+        return versionExtras
+            ? "num,uuid,branch,kind,name,seq,env,docxml_hash,schema,created,manifest,cause,comment"
+            : "num,uuid,branch,kind,name,seq,env,docxml_hash,schema,created,manifest,'',''";
     }
 
     bool hasTable(const char* name)
@@ -2671,6 +2715,18 @@ public:
         return sqlite3_changes(db) > 0;
     }
 
+    bool commentVersion(int64_t num, const std::string& comment) override
+    {
+        // A store read as it is has no column to write: never written
+        if (!versionExtras)
+            return false;
+        auto s = prepare("UPDATE version SET comment=? WHERE num=?");
+        bindText(s, 1, comment);
+        sqlite3_bind_int64(s, 2, num);
+        step(s);
+        return sqlite3_changes(db) > 0;
+    }
+
     void evictVersion(int64_t num) override
     {
         evictVersions({num});
@@ -2858,7 +2914,8 @@ public:
         try {
             v.manifest = putManifest(manifest);
             auto s = prepare("INSERT INTO version(num,uuid,branch,kind,name,seq,env,docxml_hash,"
-                             "schema,created,manifest) VALUES(?,?,?,?,?,?,?,?,?,?,?)");
+                             "schema,created,manifest,cause,comment)"
+                             " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
             if (v.num > 0)
                 sqlite3_bind_int64(s, 1, v.num);
             else
@@ -2873,6 +2930,8 @@ public:
             sqlite3_bind_int(s, 9, v.schema);
             sqlite3_bind_double(s, 10, v.created);
             bindHash(s, 11, v.manifest);
+            bindText(s, 12, v.cause);
+            bindText(s, 13, v.comment);
             step(s);
             v.num = sqlite3_last_insert_rowid(db);
             commit();
@@ -2897,6 +2956,8 @@ public:
         v.schema = sqlite3_column_int(s, 8);
         v.created = sqlite3_column_double(s, 9);
         v.manifest = columnHash(s, 10);
+        v.cause = text(s, 11);
+        v.comment = text(s, 12);
     }
 
     int64_t lastVersion() override
@@ -2911,8 +2972,7 @@ public:
 
     std::vector<LogVersion> versions() override
     {
-        auto s = prepare("SELECT num,uuid,branch,kind,name,seq,env,docxml_hash,schema,created,manifest"
-                         " FROM version ORDER BY num");
+        auto s = prepare("SELECT " + versionColumns() + " FROM version ORDER BY num");
         std::vector<LogVersion> out;
         while (stepRow(s)) {
             LogVersion v;
@@ -2925,8 +2985,7 @@ public:
 
     bool getVersion(int64_t num, LogVersion& v) override
     {
-        auto s = prepare("SELECT num,uuid,branch,kind,name,seq,env,docxml_hash,schema,created,manifest"
-                         " FROM version WHERE num=?");
+        auto s = prepare("SELECT " + versionColumns() + " FROM version WHERE num=?");
         sqlite3_bind_int64(s, 1, num);
         bool found = stepRow(s);
         if (found)
@@ -2937,8 +2996,8 @@ public:
 
     bool findVersion(const std::string& hash, LogVersion& v) override
     {
-        auto s = prepare("SELECT num,uuid,branch,kind,name,seq,env,docxml_hash,schema,created,manifest"
-                         " FROM version WHERE docxml_hash=? ORDER BY num DESC LIMIT 1");
+        auto s = prepare("SELECT " + versionColumns()
+                         + " FROM version WHERE docxml_hash=? ORDER BY num DESC LIMIT 1");
         bindText(s, 1, hash);
         bool found = stepRow(s);
         if (found)
@@ -3341,6 +3400,11 @@ private:
         }
     }
 
+    sqlite3_stmt* prepare(const std::string& sql)
+    {
+        return prepare(sql.c_str());
+    }
+
     sqlite3_stmt* prepare(const char* sql)
     {
         auto it = stmts.find(sql);
@@ -3613,6 +3677,8 @@ private:
     sqlite3* db {nullptr};
     /// The copy a file carries, brought up to date (openSQLiteCopy()).
     bool copy {false};
+    /// `version` has `cause` and `comment` (versionColumns())
+    bool versionExtras {false};
 #ifdef FC_SQLITE_SESSION
     /// What changed since beginChanges().
     sqlite3_session* session {nullptr};

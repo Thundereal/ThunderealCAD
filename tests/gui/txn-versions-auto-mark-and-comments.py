@@ -33,6 +33,11 @@ import FreeCAD
 import FreeCADGui
 from PySide import QtCore, QtGui, QtWidgets
 
+try:
+    from PySide6 import QtTest
+except ImportError:
+    from PySide2 import QtTest
+
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "VersionsMarked"
@@ -141,7 +146,9 @@ def edit_comment(tree, item, text):
         for a in menu.actions():
             if a.text().replace("&", "").startswith("Edit comment"):
                 answer_later(shown_dialog, on_dialog)
-                a.trigger()
+                # chosen as a user chooses it: exec() returns it
+                menu.setActiveAction(a)
+                QtTest.QTest.keyClick(menu, QtCore.Qt.Key_Return)
                 return
         menu.close()
 

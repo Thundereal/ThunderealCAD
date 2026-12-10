@@ -26,7 +26,8 @@ four lines is added up, fractions of a pixel included:
     each is drawn as wide as was asked, but their soft edges add up -- a
     pixel half covered by each reads three quarters dark -- and a 0.35 mm
     line read as 0.375. That is the backend drawing two lines, not one at
-    the wrong width;
+    the wrong width, so the pocket is narrower at its floor than at its top
+    and its outlines lie a millimetre apart;
   - with the setting PageRendererVgRoundLineWidth turned on while the page
     is up ("Add a techdraw setting for backend rendering line width
     rounding") -- by its check box on TechDraw's Advanced preference page
@@ -218,9 +219,19 @@ def make():
     doc = FreeCAD.newDocument(DOC)
     outer = doc.addObject("Part::Box", "Outer")
     outer.Length, outer.Width, outer.Height = 30, 20, 10
-    inner = doc.addObject("Part::Box", "Inner")
-    inner.Length, inner.Width, inner.Height = 16, 10, 5
-    inner.Placement.Base = FreeCAD.Vector(7, 5, 0)
+    # the pocket, 16 by 10 at its top and 16 by 8 at its floor: its long
+    # sides' top outlines, 5 mm either side of the middle, are each one
+    # hidden edge -- a straight-sided pocket's floor outline lies under its
+    # top one and the two strokes' soft edges add up (see the top)
+    import Part
+
+    def rect(y0, y1, z):
+        pts = [FreeCAD.Vector(7, y0, z), FreeCAD.Vector(23, y0, z),
+               FreeCAD.Vector(23, y1, z), FreeCAD.Vector(7, y1, z)]
+        return Part.makePolygon(pts + pts[:1])
+
+    inner = doc.addObject("Part::Feature", "Inner")
+    inner.Shape = Part.makeLoft([rect(6, 14, 0), rect(5, 15, 5)], True, True)
     cut_ = doc.addObject("Part::Cut", "Cut")
     cut_.Base, cut_.Tool = outer, inner
     doc.recompute()

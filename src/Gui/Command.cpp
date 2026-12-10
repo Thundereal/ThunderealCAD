@@ -525,9 +525,18 @@ void Command::invoke(int i, TriggerSource trigger)
         // in -- and while they are not, the Restoring test below catches it.
         // Std_Refresh is not among them: it asks refusedNow() below, the
         // question its button's state asks (docs/WorkerProcess.md sec 103)
+        //
+        // Nor is Std_Quit: a quit closes the document, which a load is
+        // made to survive once its objects are in -- the drain that builds
+        // the views after them checks for its document closed under it,
+        // and the close drops the pre-mesh's claims on its shapes. It is
+        // refused only while objects are still arriving, with the saves
+        // below. Refused for the whole load, it kept a user who asked to
+        // leave waiting for as long as a mesh helper took to mesh a claimed
+        // visual -- up to its timeout (register 298).
         static const std::set<std::string> refusedWhileFilling = {
             "Std_Undo", "Std_Redo",
-            "Std_Revert", "Std_Quit",
+            "Std_Revert",
             "Std_MergeProjects", "Std_Import", "Std_ProjectUtil",
         };
         const std::string name = sName ? sName : "";
@@ -538,8 +547,10 @@ void Command::invoke(int i, TriggerSource trigger)
             && (refusedWhileFilling.count(name)
                 // A document whose objects are still arriving cannot be
                 // written out: the flush that makes a save safe deliberately
-                // does nothing while the restore itself is running.
-                || (partial && name.compare(0, 8, "Std_Save") == 0))) {
+                // does nothing while the restore itself is running. Nor
+                // closed, under the restore that is filling it.
+                || (partial
+                    && (name.compare(0, 8, "Std_Save") == 0 || name == "Std_Quit")))) {
                 // Say so where it can be read afterwards, not only in a
                 // status bar line that is gone in three seconds. A command
                 // that does nothing and explains nothing reads as a bug in

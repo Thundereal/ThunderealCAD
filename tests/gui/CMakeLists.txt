@@ -681,6 +681,10 @@ fc_add_gui_test(GuiTdDimensionReattachOneRow_tests_run td-dimension-reattach-one
 # edit and starts its own; a command's task is asked about (register 315)
 fc_add_gui_test(GuiTdDoubleClickSwitchesEdit_tests_run td-double-click-switches-edit.py
                 --timeout 300)
+# A double click on a dimension's lines, arrows and extension lines starts
+# its edit, not its label alone (register 322)
+fc_add_gui_test(GuiTdDimensionDoubleClickAnywhere_tests_run td-dimension-double-click-anywhere.py
+                --timeout 300)
 
 # 2026-11-26: TechDraw hover sets the preselection (the status bar names what
 # is under the mouse), and a dimension's arrow heads have no holes for the

@@ -315,6 +315,20 @@ public:
     using QTreeView::QTreeView;
 
 protected:
+    /// What a selection change repaints: each row whole, its band past the
+    /// column with it. The tree's own covers the visible column only, and
+    /// the band kept the selection it had until the pane was painted again
+    /// (333: "updates slower than the rest. once I move my mouse out of the
+    /// list view, it is updated")
+    QRegion visualRegionForSelection(const QItemSelection& selection) const override
+    {
+        QRegion rows;
+        const int width = viewport()->width();
+        for (const QRect& r : QTreeView::visualRegionForSelection(selection))
+            rows += QRect(0, r.y(), width, r.height());
+        return rows;
+    }
+
     void drawRow(QPainter* painter, const QStyleOptionViewItem& option,
                  const QModelIndex& index) const override
     {

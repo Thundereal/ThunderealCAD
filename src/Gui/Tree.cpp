@@ -8602,7 +8602,18 @@ void DocumentObjectItem::setData (int column, int role, const QVariant & value)
         std::ostringstream ss;
         ss << "Change " << getName() << '.' << label.getName();
         App::AutoTransaction committer(ss.str().c_str());
-        label.setValue((const char *)value.toString().toUtf8());
+        try {
+            // The edit guard, as a command has it (Command::_invoke): a
+            // document that is still loading refuses the rename and says
+            // why in the report. A rename is no command, and renamed during
+            // a load unrefused (register 308). After the committer, so it
+            // goes first (docs/DocumentLoad.md sec 15.3).
+            App::Document::UserEditGuard userEdit;
+            label.setValue((const char *)value.toString().toUtf8());
+        }
+        catch (const Base::AbortException &) {
+            // refused, and said why: the item shows the label kept
+        }
         myValue = QString::fromUtf8(label.getValue());
     }
     QTreeWidgetItem::setData(column, role, myValue);

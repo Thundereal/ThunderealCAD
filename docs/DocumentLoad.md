@@ -942,7 +942,8 @@ strict, refusing commands that only look, and too loose, admitting one
 that deletes.
 
 So the question is asked where the answer is certain: **at the write.**
-`App::Document::UserEditGuard` is alive while a command runs, and
+`App::Document::UserEditGuard` is alive while a command runs (and, since
+register 308, while an editor that is no command writes), and
 `checkUserEdit()` throws if a document carrying `LiveImport` is changed,
 naming the object and property -- which the command itself could not have
 done. It is checked at the four places a change actually happens:
@@ -976,6 +977,12 @@ commits whatever it holds as it unwinds. Now:
   refusal is rolled back, and no undo step is left. It is down by then, so
   the rollback is not refused. A write made with no transaction open (a
   `NoTransaction` command, undo off) has nothing to roll it back and stays.
+- The editors that write without a command raise the guard a command
+  has: the property editor's commit (`PropertyItem::setPropertyValue`,
+  the link editor's file), so typed values and the mouse's check box,
+  combo and colour button alike; the tree's rename (F2); and an expression
+  binding (`ExpressionBinding::setExpression`: the property editor's `=`,
+  every task panel's spin box). Each was refused nowhere before.
 - A worker's put-in steps the guard down (`UserEditSuspend`), as a load
   does: it is the program filling the document in, and its timer can fire
   in a command's nested event loop.
@@ -983,6 +990,18 @@ commits whatever it holds as it unwinds. Now:
   (so a view property set during a load lands, as before), Legacy and
   NoModify properties, bookkeeping, a transaction being performed.
 
+Write paths from widgets looked at and left as they are:
+- the tree's drag and drop and its double click: refused whole while any
+  document is live (`refuseWhileImporting`, Tree.cpp), before any write;
+- the tree's context-menu toggles: commands (`Std_ToggleVisibility` and
+  the like), under `Command::_invoke`'s guard, and visibility is exempt;
+- the placement dialog: writes from a Qt slot on every spin-box change
+  (`PlacementHandler::applyPlacement`, `property->setValue`) and through
+  `runCommand` on Apply, with no catch -- a guard there needs a catch as
+  well, so it is not the same call; not changed;
+- the property editor's context menu (add or remove a property, rename a
+  group, the status flags, Touched): not guarded; not changed;
+- task panels' own writes, the Python console and macros: out, as before.
 Test: `edit-refused-before-change.py`.
 
 **What stays allowed, deliberately:**

@@ -72,6 +72,13 @@ void Gui::ExpressionBinding::setExpression(std::shared_ptr<Expression> expr)
         return;
 
     try {
+        // The edit guard, as a command has it (Command::_invoke): a document
+        // that is still loading refuses the expression, says why in the
+        // report, and its transaction is rolled back -- shown below on the
+        // label, no box. A binding is no command, and wrote during a load
+        // unrefused, from the property editor and every task panel's spin
+        // box alike (register 308).
+        App::Document::UserEditGuard userEdit;
         if (expr) {
             const std::string error = docObj->ExpressionEngine.validateExpression(path, expr);
 

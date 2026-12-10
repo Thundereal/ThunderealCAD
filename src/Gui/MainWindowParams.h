@@ -227,14 +227,30 @@ public:
     //@{
     /// Accessor for parameter TitleBarToolBars
     ///
-    /// With the custom title bar, put the workbench tool bar into the
-    /// title bar instead of under the menu bar. No effect with the
-    /// platform's title bar. Takes effect at once.
+    /// With the custom title bar, put the File, Edit and workbench tool
+    /// bars into the title bar instead of under the menu bar. No effect
+    /// with the platform's title bar. Takes effect at once.
     static bool getTitleBarToolBars();
     static const bool & defaultTitleBarToolBars();
     static void removeTitleBarToolBars();
     static void setTitleBarToolBars(const bool &v);
     static const char *docTitleBarToolBars();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
+    /// Accessor for parameter TitleBarHoldsFileEdit
+    ///
+    /// Set once the File and Edit tool bars have been moved into the
+    /// title bar beside the workbench tool bar, which a profile made
+    /// before the title bar held them gets once at its next start.
+    /// Never moved in again at a start after that: a tool bar dragged
+    /// out of the title bar stays out.
+    static bool getTitleBarHoldsFileEdit();
+    static const bool & defaultTitleBarHoldsFileEdit();
+    static void removeTitleBarHoldsFileEdit();
+    static void setTitleBarHoldsFileEdit(const bool &v);
+    static const char *docTitleBarHoldsFileEdit();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)

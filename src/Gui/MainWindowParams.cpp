@@ -60,6 +60,7 @@ public:
         signalParamChanged("ThemeStyleParametersFile");
         signalParamChanged("CustomTitleBar");
         signalParamChanged("TitleBarToolBars");
+        signalParamChanged("TitleBarHoldsFileEdit");
         signalParamChanged("FoldTitleBarMenu");
         signalParamChanged("TitleBarMenuClickGuard");
         signalParamChanged("DefaultToolBarArea");
@@ -89,6 +90,7 @@ public:
     std::string ThemeStyleParametersFile;
     std::atomic<bool> CustomTitleBar;
     std::atomic<bool> TitleBarToolBars;
+    std::atomic<bool> TitleBarHoldsFileEdit;
     std::atomic<bool> FoldTitleBarMenu;
     std::atomic<long> TitleBarMenuClickGuard;
     std::string DefaultToolBarArea;
@@ -134,6 +136,8 @@ public:
         funcs["CustomTitleBar"] = &MainWindowParamsP::updateCustomTitleBar;
         TitleBarToolBars = this->handle->GetBool("TitleBarToolBars", true);
         funcs["TitleBarToolBars"] = &MainWindowParamsP::updateTitleBarToolBars;
+        TitleBarHoldsFileEdit = this->handle->GetBool("TitleBarHoldsFileEdit", false);
+        funcs["TitleBarHoldsFileEdit"] = &MainWindowParamsP::updateTitleBarHoldsFileEdit;
         FoldTitleBarMenu = this->handle->GetBool("FoldTitleBarMenu", true);
         funcs["FoldTitleBarMenu"] = &MainWindowParamsP::updateFoldTitleBarMenu;
         TitleBarMenuClickGuard = this->handle->GetInt("TitleBarMenuClickGuard", 1000);
@@ -242,6 +246,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateTitleBarToolBars(MainWindowParamsP *self) {
         self->TitleBarToolBars = self->handle->GetBool("TitleBarToolBars", true);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateTitleBarHoldsFileEdit(MainWindowParamsP *self) {
+        self->TitleBarHoldsFileEdit = self->handle->GetBool("TitleBarHoldsFileEdit", false);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateFoldTitleBarMenu(MainWindowParamsP *self) {
@@ -382,9 +390,16 @@ static const App::ParamRegistry::Registrar _MainWindowParamsRegistrar({
 "Themes set it. Takes effect at once."),
     App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "TitleBarToolBars", "TitleBarToolBars", App::ParamInfo::Bool, true)
         .setTitle("Tool bars in the title bar")
-        .setDoc("With the custom title bar, put the workbench tool bar into the\n"
-"title bar instead of under the menu bar. No effect with the\n"
-"platform's title bar. Takes effect at once."),
+        .setDoc("With the custom title bar, put the File, Edit and workbench tool\n"
+"bars into the title bar instead of under the menu bar. No effect\n"
+"with the platform's title bar. Takes effect at once."),
+    App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "TitleBarHoldsFileEdit", "TitleBarHoldsFileEdit", App::ParamInfo::Bool, false)
+        .setTitle("Title bar took File and Edit")
+        .setDoc("Set once the File and Edit tool bars have been moved into the\n"
+"title bar beside the workbench tool bar, which a profile made\n"
+"before the title bar held them gets once at its next start.\n"
+"Never moved in again at a start after that: a tool bar dragged\n"
+"out of the title bar stays out."),
     App::ParamInfo("Gui", "MainWindowParams", "User parameter:BaseApp/Preferences/MainWindow", "FoldTitleBarMenu", "FoldTitleBarMenu", App::ParamInfo::Bool, true)
         .setTitle("Fold the title bar menu")
         .setDoc("With the custom title bar, hide the menu bar behind the logo\n"
@@ -832,9 +847,9 @@ void MainWindowParams::removeCustomTitleBar() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MainWindowParams::docTitleBarToolBars() {
     return QT_TRANSLATE_NOOP("MainWindowParams",
-"With the custom title bar, put the workbench tool bar into the\n"
-"title bar instead of under the menu bar. No effect with the\n"
-"platform's title bar. Takes effect at once.");
+"With the custom title bar, put the File, Edit and workbench tool\n"
+"bars into the title bar instead of under the menu bar. No effect\n"
+"with the platform's title bar. Takes effect at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -857,6 +872,38 @@ void MainWindowParams::setTitleBarToolBars(const bool &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void MainWindowParams::removeTitleBarToolBars() {
     instance()->handle->RemoveBool("TitleBarToolBars");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *MainWindowParams::docTitleBarHoldsFileEdit() {
+    return QT_TRANSLATE_NOOP("MainWindowParams",
+"Set once the File and Edit tool bars have been moved into the\n"
+"title bar beside the workbench tool bar, which a profile made\n"
+"before the title bar held them gets once at its next start.\n"
+"Never moved in again at a start after that: a tool bar dragged\n"
+"out of the title bar stays out.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+bool MainWindowParams::getTitleBarHoldsFileEdit() {
+    return instance()->TitleBarHoldsFileEdit.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const bool & MainWindowParams::defaultTitleBarHoldsFileEdit() {
+    const static bool def = false;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MainWindowParams::setTitleBarHoldsFileEdit(const bool &v) {
+    instance()->handle->SetBool("TitleBarHoldsFileEdit",v);
+    instance()->TitleBarHoldsFileEdit = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void MainWindowParams::removeTitleBarHoldsFileEdit() {
+    instance()->handle->RemoveBool("TitleBarHoldsFileEdit");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

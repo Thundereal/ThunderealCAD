@@ -908,6 +908,8 @@ html.fc-split-forbidden * {
 }
 .fc-log-head { cursor: move; }
 .fc-log-valuehead { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+/* a version's comment, its first line (344) */
+.fc-log-comment { margin-left: 6px; color: #a8b4c4; font-style: italic; }
 .fc-log-title { font-weight: 600; }
 .fc-log-spacer { flex: 1; }
 .fc-log-branch,

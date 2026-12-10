@@ -450,7 +450,7 @@ public:
     /// The unnamed version between saves (sec 16.3), from
     /// Document::snapshotToLog: like onSave, with a `snapshot` record.
     int64_t onSnapshot(const Captures& entries, const Blobs& blobs, int schema,
-                       const char* kind = "snapshot");
+                       const char* kind = "snapshot", const char* cause = "");
     /** The string ids the version the next save or snapshot records uses
      * (docs/TransactionLogJournal.md sec 27.50 item 4): what its save marked. A
      * version recorded without them -- a file as read -- keeps every id the
@@ -704,7 +704,7 @@ private:
     /// A version from the file's entries plus the record (`save` or
     /// `restore`) that names it; what onSave and onRestore share.
     int64_t snapshot(const char* kind, const std::string& path, const Captures& entries,
-                     const Blobs& blobs, int schema);
+                     const Blobs& blobs, int schema, const char* cause = "");
     /// Serialise each task's copy and write what it fills and resolves.
     /// Worker thread. Should anything escape, none of the tasks' values
     /// counts as held (see the .cpp) and the exception is rethrown.

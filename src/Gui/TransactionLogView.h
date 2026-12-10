@@ -286,6 +286,10 @@ private:
     App::Document* _doc {nullptr};
     int64_t _lastSeq {0};
     int64_t _lastVersion {0};
+    /// What the versions list was built from -- each version's number,
+    /// kind, name, cause and comment: rebuilt when it differs, so that a
+    /// comment or a name given from Python or a client shows too
+    std::string _versionsKey;
     bool _stale {true};
     QTimer _refreshTimer;
     std::vector<fastsignals::scoped_connection> _connections;

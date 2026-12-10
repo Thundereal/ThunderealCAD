@@ -8377,3 +8377,63 @@ TEST(FileHistorySamePath, aShortNameAndItsLongOneAreOneFile)
     fs::remove_all(dir);
 }
 #endif
+
+// Registers 342 and 344: `version`'s `cause` and `comment`, added with no new
+// layout number. A store without them -- a build's before them -- is read
+// as it is where it is not written: '' for both, no ALTER, nothing said,
+// however often it is opened; opened to be written, it gets them, and its
+// rows read the defaults.
+TEST_F(TransactionLogTest, versionColumnsComeWithAWriteAndAreReadQuietlyWithout)
+{
+    const std::string path = Base::FileInfo::getTempFileName("txnlog-vercols") + ".db";
+    const char* count = "SELECT count(*) FROM pragma_table_info('version')"
+                        " WHERE name IN ('cause','comment')";
+    int64_t num = 0;
+    {
+        auto store = App::TransactionStore::openSQLite(path);
+        App::LogVersion v;
+        v.uuid = "vercols";
+        v.cause = "auto";
+        v.comment = "kept";
+        num = store->addVersion(v, {});
+        const auto vs = store->versions();
+        ASSERT_EQ(vs.size(), 1U);
+        EXPECT_EQ(vs[0].cause, "auto");
+        EXPECT_EQ(vs[0].comment, "kept");
+        EXPECT_TRUE(store->commentVersion(num, "again"));
+        App::LogVersion back;
+        ASSERT_TRUE(store->getVersion(num, back));
+        EXPECT_EQ(back.comment, "again");
+        EXPECT_EQ(back.kind, "unnamed");
+    }
+    EXPECT_EQ(rawInt(path, count), 2);
+    // A store of a build before them: the same layout number, no columns
+    rawSql(path, "ALTER TABLE version DROP COLUMN cause; ALTER TABLE version DROP COLUMN comment;");
+    ASSERT_EQ(rawInt(path, count), 0);
+    {
+        WarningsHeard heard;
+        for (int i = 0; i < 3; ++i) {
+            auto store = App::TransactionStore::openSQLite(path, true);
+            const auto vs = store->versions();
+            ASSERT_EQ(vs.size(), 1U);
+            EXPECT_EQ(vs[0].cause, "");
+            EXPECT_EQ(vs[0].comment, "");
+            App::LogVersion one;
+            EXPECT_TRUE(store->getVersion(num, one));
+            EXPECT_FALSE(store->commentVersion(num, "not here"));
+            auto reader = App::TransactionStore::openSQLiteReader(path);
+            EXPECT_EQ(reader->versions().size(), 1U);
+        }
+        EXPECT_TRUE(heard.said.empty()) << heard.said.front();
+    }
+    EXPECT_EQ(rawInt(path, count), 0);
+    {
+        auto store = App::TransactionStore::openSQLite(path);
+        const auto vs = store->versions();
+        ASSERT_EQ(vs.size(), 1U);
+        EXPECT_EQ(vs[0].comment, "");
+        EXPECT_TRUE(store->commentVersion(num, "later"));
+    }
+    EXPECT_EQ(rawInt(path, count), 2);
+    Base::FileInfo(path).deleteFile();
+}

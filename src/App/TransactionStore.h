@@ -318,6 +318,14 @@ struct LogVersion
     int schema {0};                 ///< the document schema it was written under
     double created {0};
     std::string manifest;           ///< the entity holding its entries (sec 27.54)
+    /// What took it (registers 342, 344): "auto" for the cadence -- every N
+    /// commits, or the autosave interval -- and "" for a save, the Snapshot
+    /// button, and a version from before the mark (its trigger not known).
+    /// The `version` table's column, added with no new layout number.
+    std::string cause;
+    /// The user's comment, free text: an unnamed version with one is not
+    /// evicted, as a named one is not (344). A column like `cause`.
+    std::string comment;
 };
 
 /// One entry of a version's manifest: archive entry name -> entity hash.
@@ -542,6 +550,9 @@ public:
     /// Make a version named (kind `named`, never evicted) with `name`; an
     /// empty name makes it unnamed again. False if there is no such version.
     virtual bool nameVersion(int64_t num, const std::string& name) = 0;
+    /// Give a version `comment`; an empty one takes it away. Its kind and
+    /// name stay. False if there is no such version.
+    virtual bool commentVersion(int64_t num, const std::string& comment) = 0;
 
     /// The branches, by id (sec 26). Every store has `main`, id 1.
     virtual std::vector<LogBranch> branches() = 0;

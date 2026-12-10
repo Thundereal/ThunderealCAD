@@ -24,6 +24,7 @@
 
 #ifndef _PreComp_
 # include <algorithm>
+# include <cctype>
 # include <map>
 # include <memory>
 # include <set>
@@ -1003,6 +1004,11 @@ QJsonObject versionsOp(const QJsonObject& req, const std::string& boundDoc, uint
             item[QLatin1String("num")] = double(v.num);
             item[QLatin1String("named")] = v.kind == "named";
             item[QLatin1String("name")] = QString::fromStdString(v.name);
+            // The cadence's (342) and the user's note (344)
+            if (v.cause == "auto")
+                item[QLatin1String("auto")] = true;
+            if (!v.comment.empty())
+                item[QLatin1String("comment")] = QString::fromStdString(v.comment);
             // (the point a branch is written from may be a version of a
             // branch the asker does not read: named, and said so)
             item[QLatin1String("branch")] = double(v.branch);
@@ -1136,6 +1142,39 @@ QJsonObject nameVersionOp(const QJsonObject& req, const std::string& boundDoc, u
             return notReached(id, reach.writes(version.branch) ? kBeforePoint : kNeedsWrite);
         if (!doc->nameLogVersion(num, name))
             return sceneControlError(id, "Refused", QStringLiteral("not named"));
+        QJsonObject reply = placeReply(id, doc, log);
+        reply[QLatin1String("version")] = double(num);
+        queueTell(doc->getName());
+        return reply;
+    }
+    catch (const Base::Exception& e) {
+        return sceneControlError(id, "LogError", QString::fromUtf8(e.what()));
+    }
+}
+
+/// `log.commentVersion`: give a version a comment, or with none take it away
+/// (344). Who may name it may comment on it: a comment keeps it as a name does.
+QJsonObject commentVersionOp(const QJsonObject& req, const std::string& boundDoc, uint64_t)
+{
+    const QJsonValue id = req.value(QLatin1String("id"));
+    App::Document* doc = nullptr;
+    QJsonObject refusal;
+    App::TransactionLog* log = logOf(req, boundDoc, doc, refusal);
+    if (!log)
+        return refusal;
+    const int64_t num = req.value(QLatin1String("version")).toInteger(0);
+    std::string comment = req.value(QLatin1String("comment")).toString().toStdString();
+    while (!comment.empty() && std::isspace(static_cast<unsigned char>(comment.back())))
+        comment.pop_back();
+    try {
+        App::LogVersion version;
+        const Reach reach = reachOf(doc, log);
+        if (num <= 0 || !log->store().getVersion(num, version) || !reach.sees(version))
+            return sceneControlError(id, "UnknownVersion", QString::number(num));
+        if (!reach.names(version))
+            return notReached(id, reach.writes(version.branch) ? kBeforePoint : kNeedsWrite);
+        if (!doc->commentLogVersion(num, comment))
+            return sceneControlError(id, "Refused", QStringLiteral("not commented"));
         QJsonObject reply = placeReply(id, doc, log);
         reply[QLatin1String("version")] = double(num);
         queueTell(doc->getName());
@@ -2740,6 +2779,7 @@ void Gui::installSceneLogOps()
     registerSceneControlOp(QStringLiteral("log.undo"), true, undoRowsOp);
     registerSceneControlOp(QStringLiteral("log.snapshot"), true, snapshotOp);
     registerSceneControlOp(QStringLiteral("log.nameVersion"), true, nameVersionOp);
+    registerSceneControlOp(QStringLiteral("log.commentVersion"), true, commentVersionOp);
     registerSceneControlOp(QStringLiteral("log.restore"), true, restoreOp);
     registerSceneControlOp(QStringLiteral("log.branch"), true, newBranchOp);
     registerSceneControlOp(QStringLiteral("log.switch"), true, switchOp);

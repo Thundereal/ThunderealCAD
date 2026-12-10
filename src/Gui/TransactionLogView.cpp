@@ -117,8 +117,8 @@ constexpr int RoleBranch = Qt::UserRole + 2;   // on TxnBranch: the branch id
 constexpr int RoleRecord = Qt::UserRole + 3;   // on TxnKind: true for a row with no ops
 constexpr int RoleMerged = Qt::UserRole + 4;   // on TxnMerged: a merge's second parent
 enum OpColumn { OpIdx, OpOp, OpContainer, OpProp, OpType, OpBefore, OpAfter, OpDerived, OpColumns };
-enum VerColumn { VerNum, VerKind, VerName, VerBranch, VerSeq, VerSchema, VerCreated, VerDocXml,
-                 VerEntries, VerColumns };
+enum VerColumn { VerNum, VerKind, VerName, VerComment, VerBranch, VerSeq, VerSchema, VerCreated,
+                 VerDocXml, VerEntries, VerColumns };
 enum ManColumn { ManEntry, ManSource, ManHash, ManColumns };
 enum ChangeColumn { ChgObject, ChgProp, ChgType, ChgWhat, ChgColumns };
 enum KeptColumn { KeptWhat, KeptObject, KeptProp, KeptRow, KeptValue, KeptColumns };
@@ -129,6 +129,70 @@ QString shortRef(const std::string& ref)
     if (ref.empty())
         return QStringLiteral("-");
     return QString::fromStdString(ref.substr(0, 12));
+}
+
+/// The longest line a version's tooltip has (342: "watch out for the
+/// tooltip length")
+constexpr int TipLineWidth = 80;
+/// The lines of a comment the tooltip shows; "..." says there are more
+constexpr int TipCommentLines = 3;
+
+QString clipLine(const QString& line, int width = TipLineWidth)
+{
+    return line.size() <= width ? line : line.left(width - 3) + QStringLiteral("...");
+}
+
+QString byteSize(uint64_t bytes)
+{
+    if (bytes < 1024)
+        return QObject::tr("%1 B").arg(bytes);
+    if (bytes < 1024 * 1024)
+        return QObject::tr("%1 KB").arg(double(bytes) / 1024, 0, 'f', 1);
+    return QObject::tr("%1 MB").arg(double(bytes) / (1024 * 1024), 0, 'f', 1);
+}
+
+/** One tooltip for a version's row, every column the same (342: "combine
+ * all the column informations to spare the user for scrolling, and show
+ * 'Auto saved' for those * versions"): "Auto saved" first on one the
+ * cadence took, a line per field, the comment's first lines (344), and the
+ * version's own size -- its Document.xml as stored whole and its entry
+ * list (344). No line is longer than TipLineWidth.
+ */
+QString versionTip(const App::LogVersion& v, const QString& branch, size_t entries,
+                   uint64_t docBytes, uint64_t manifestBytes)
+{
+    QStringList lines;
+    if (v.cause == "auto")
+        lines << QObject::tr("Auto saved");
+    auto field = [&lines](const QString& name, const QString& value) {
+        lines << clipLine(name + QStringLiteral(": ") + value);
+    };
+    field(QObject::tr("Version"), QString::number(v.num));
+    field(QObject::tr("Kind"), QString::fromStdString(v.kind));
+    if (!v.name.empty())
+        field(QObject::tr("Name"), QString::fromStdString(v.name));
+    field(QObject::tr("Branch"), branch);
+    field(QObject::tr("Seq"), QString::number(v.seq));
+    field(QObject::tr("Schema"), QString::number(v.schema));
+    field(QObject::tr("Created"),
+          QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(v.created * 1000))
+              .toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")));
+    field(QObject::tr("Document.xml"), shortRef(v.docxml_hash));
+    field(QObject::tr("Entries"), QString::number(entries));
+    field(QObject::tr("Size"), QObject::tr("%1 (Document.xml %2, entry list %3)")
+                                   .arg(byteSize(docBytes + manifestBytes),
+                                        byteSize(docBytes), byteSize(manifestBytes)));
+    field(QObject::tr("UUID"), QString::fromStdString(v.uuid));
+    if (!v.comment.empty()) {
+        lines << QObject::tr("Comment:");
+        const QStringList comment =
+            QString::fromStdString(v.comment).split(QLatin1Char('\n'));
+        for (int i = 0; i < comment.size() && i < TipCommentLines; ++i)
+            lines << clipLine(QStringLiteral("  ") + comment[i]);
+        if (comment.size() > TipCommentLines)
+            lines << QStringLiteral("  ...");
+    }
+    return lines.join(QLatin1Char('\n'));
 }
 
 QString containerText(const App::LogOp& op)
@@ -1438,15 +1502,17 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _versions = new QTreeWidget(_tabs);
     _tabs->addTab(_versions, tr("Versions"));
     _versions->setColumnCount(VerColumns);
-    _versions->setHeaderLabels({tr("Num"), tr("Kind"), tr("Name"), tr("Branch"), tr("Seq"),
-                                tr("Schema"), tr("Created"), tr("Document.xml"), tr("Entries")});
+    _versions->setHeaderLabels({tr("Num"), tr("Kind"), tr("Name"), tr("Comment"), tr("Branch"),
+                                tr("Seq"), tr("Schema"), tr("Created"), tr("Document.xml"),
+                                tr("Entries")});
     _versions->setRootIsDecorated(false);
     _versions->setAlternatingRowColors(true);
     _versions->setUniformRowHeights(true);
     _versions->setSelectionMode(QAbstractItemView::SingleSelection);
     _versions->setContextMenuPolicy(Qt::CustomContextMenu);
     _versions->header()->setStretchLastSection(false);
-    _versions->header()->setSectionResizeMode(VerName, QHeaderView::Stretch);
+    // The comment takes what is left (344); a name is as wide as it is
+    _versions->header()->setSectionResizeMode(VerComment, QHeaderView::Stretch);
 
     // What a save keeps of the values a recompute wrote (sec 32.12)
     _kept = new QTreeWidget(_tabs);
@@ -1913,12 +1979,20 @@ void TransactionLogView::refreshVersions()
     auto l = log();
     if (!l)
         return;
-    // Few rows, rebuilt whole whenever the count moved either way.
+    // Few rows, rebuilt whole whenever the count moved either way, or what
+    // a row shows of a version: a name or a comment given elsewhere
     auto versions = l->store().versions();
     int64_t last = versions.empty() ? 0 : versions.back().num;
-    if (last == _lastVersion && static_cast<int>(versions.size()) == _versions->topLevelItemCount())
+    std::string key;
+    for (const auto& v : versions) {
+        key += std::to_string(v.num) + '\x1f' + v.kind + '\x1f' + v.name + '\x1f' + v.cause
+            + '\x1f' + v.comment + '\x1e';
+    }
+    if (last == _lastVersion && key == _versionsKey
+        && static_cast<int>(versions.size()) == _versions->topLevelItemCount())
         return;
     _lastVersion = last;
+    _versionsKey = std::move(key);
     _versions->clear();
     _manifest->clear();
     _changes->clear();
@@ -1927,10 +2001,15 @@ void TransactionLogView::refreshVersions()
         branches[b.id] = b.name;
     for (const auto& v : versions) {
         auto item = new QTreeWidgetItem(_versions);
-        item->setText(VerNum, QString::number(v.num));
+        // One the cadence took, "*3" (342: "how about prefix with a *")
+        item->setText(VerNum, v.cause == "auto" ? QStringLiteral("*%1").arg(v.num)
+                                                : QString::number(v.num));
         item->setData(VerNum, Qt::UserRole, QVariant::fromValue(static_cast<qlonglong>(v.num)));
         item->setText(VerKind, QString::fromStdString(v.kind));
         item->setText(VerName, QString::fromStdString(v.name));
+        // Its first line, the rest in the tooltip (344)
+        const QString comment = QString::fromStdString(v.comment);
+        item->setText(VerComment, clipLine(comment.section(QLatin1Char('\n'), 0, 0), 48));
         item->setText(VerBranch, QString::fromStdString(branches[v.branch]));
         item->setText(VerSeq, QString::number(v.seq));
         item->setText(VerSchema, QString::number(v.schema));
@@ -1938,14 +2017,37 @@ void TransactionLogView::refreshVersions()
                       QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(v.created * 1000))
                           .toString(QStringLiteral("HH:mm:ss.zzz")));
         item->setText(VerDocXml, shortRef(v.docxml_hash));
-        item->setToolTip(VerDocXml, QString::fromStdString(v.docxml_hash));
-        item->setText(VerEntries, QString::number(l->store().manifest(v.num).size()));
-        item->setToolTip(VerNum, QString::fromStdString(v.uuid));
+        const auto entries = l->store().manifest(v.num);
+        item->setText(VerEntries, QString::number(entries.size()));
+        // The version's own bytes (344): its Document.xml -- a composite
+        // (sec 23.3), what it holds itself and its skeleton, the property
+        // values it names being shared with the rows -- and its entry list
+        // (the entries are in name order: Document.xml is looked for)
+        uint64_t docBytes = 0;
+        uint64_t manifestBytes = 0;
+        std::string data;
+        App::LogEntity e;
+        for (const auto& entry : entries) {
+            if (entry.entry != "Document.xml" || !l->readBytes(entry.hash, data, &e))
+                continue;
+            docBytes = data.size();
+            App::TransactionLog::Composite c;
+            std::string skeleton;
+            if (e.kind == "composite" && c.decode(data) && l->readBytes(c.skeleton, skeleton))
+                docBytes += skeleton.size();
+            break;
+        }
+        if (!v.manifest.empty() && l->readBytes(v.manifest, data))
+            manifestBytes = data.size();
+        const QString tip = versionTip(v, QString::fromStdString(branches[v.branch]),
+                                       entries.size(), docBytes, manifestBytes);
+        for (int c = 0; c < VerColumns; ++c)
+            item->setToolTip(c, tip);
         for (int c : {VerNum, VerSeq, VerSchema, VerEntries})
             item->setTextAlignment(c, Qt::AlignRight | Qt::AlignVCenter);
     }
     for (int c = 0; c < VerColumns; ++c) {
-        if (c != VerName)
+        if (c != VerComment)
             _versions->resizeColumnToContents(c);
     }
 }
@@ -2811,7 +2913,10 @@ void TransactionLogView::layoutGraph()
         for (const auto& v : l->store().versions()) {
             if (!shown.count(v.seq))
                 continue;
-            QString text = QStringLiteral("v%1").arg(v.num);
+            // One the cadence took, "*v3" (342)
+            QString text = QStringLiteral("%1v%2")
+                               .arg(v.cause == "auto" ? QStringLiteral("*") : QString())
+                               .arg(v.num);
             if (!v.name.empty())
                 text += QLatin1Char(' ') + QString::fromStdString(v.name);
             versions[v.seq].append(text);
@@ -5240,6 +5345,11 @@ void TransactionLogView::onVersionContextMenu(const QPoint& pos)
                                      : tr("Name version %1...").arg(num));
     name->setToolTip(tr("A named version is never evicted (sec 16.3)"));
     auto unname = named ? menu.addAction(tr("Make version %1 unnamed").arg(num)) : nullptr;
+    // A comment (344): free text, kept with the version, and one keeps an
+    // unnamed version from eviction as a name does
+    auto comment = menu.addAction(tr("Edit comment..."));
+    comment->setToolTip(tr("A note on this version, kept with it; an unnamed version with a "
+                           "comment is not evicted"));
     menu.addSeparator();
     auto branchFrom = menu.addAction(tr("Branch from version %1...").arg(num));
     branchFrom->setToolTip(tr("A new branch from this version, switched to; the version is "
@@ -5328,6 +5438,22 @@ void TransactionLogView::onVersionContextMenu(const QPoint& pos)
         }
         else if (chosen == unname) {
             doc->nameLogVersion(num, std::string());
+        }
+        else if (chosen == comment) {
+            App::LogVersion v;
+            std::string had;
+            if (auto l = log(); l && l->store().getVersion(num, v))
+                had = v.comment;
+            bool ok = false;
+            QString text = QInputDialog::getMultiLineText(
+                this, tr("Comment on version %1").arg(num), tr("Comment:"),
+                QString::fromStdString(had), &ok);
+            if (!ok)
+                return;
+            // trailing blank lines and spaces are no part of it
+            while (!text.isEmpty() && text.back().isSpace())
+                text.chop(1);
+            doc->commentLogVersion(num, text.toStdString());
         }
         _lastVersion = -1;   // rows rebuilt
         refresh();

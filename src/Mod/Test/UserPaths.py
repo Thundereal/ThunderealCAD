@@ -315,3 +315,147 @@ class ParameterFileCases(unittest.TestCase):
         self.assertEqual(done.returncode, 0, said[-2000:])
         self.assertNotIn("parameter file", said.lower(), said[-2000:])
         self.assertNotIn("error", said.lower(), said[-2000:])
+
+
+TINY = (
+    "import json, os, subprocess, unittest\n"
+    "import FreeCAD\n"
+    "from freecad import worker\n"
+    "def where(doc, inputs, out):\n"
+    "    return {'config': FreeCAD.getUserConfigDir(), 'pid': os.getpid()}\n"
+    "worker.register('testrun.where', where)\n"
+    "class Tiny(unittest.TestCase):\n"
+    "    def testWhereItRuns(self):\n"
+    "        child = subprocess.run([%r, '-c', %r], capture_output=True, timeout=300)\n"
+    "        doc = FreeCAD.newDocument('TestRunHome')\n"
+    "        group = FreeCAD.ParamGet('User parameter:BaseApp/Preferences/Workers')\n"
+    "        group.SetInt('Workers', 1)\n"
+    "        pool = FreeCAD.workerPool(doc)\n"
+    "        found = {}\n"
+    "        if pool.start():\n"
+    "            job = pool.submit('testrun.where', {}, module=__name__)\n"
+    "            if job > 0 and pool.wait(120):\n"
+    "                found = pool.result(job).get('Output') or {}\n"
+    "        found.setdefault('reason', pool.info().get('Reason', ''))\n"
+    "        FreeCAD.closeDocument(doc.Name)\n"
+    "        with open(%r, 'w') as f:\n"
+    "            json.dump({'config': FreeCAD.getUserConfigDir(),\n"
+    "                       'home': os.environ.get('FREECAD_USER_HOME', ''),\n"
+    "                       'own': os.environ.get('FC_TEST_OWN_HOME', ''),\n"
+    "                       'child': child.returncode,\n"
+    "                       'worker': found, 'pid': os.getpid()}, f)\n"
+)
+
+CHILD = (
+    "import FreeCAD, json\n"
+    "with open(%r, 'w') as f:\n"
+    "    json.dump({'config': FreeCAD.getUserConfigDir()}, f)\n"
+)
+
+
+class TestRunCases(unittest.TestCase):
+    """A Python suite run (-t) given no profile of its own -- no
+    FREECAD_USER_HOME, not both -u and -s -- makes a home of its own and
+    removes it at the end; before, it read and wrote the account's own
+    user.cfg and system.cfg (register 320, the mini 2026-12-10). The default
+    profile is pointed into the scratch root where the platform lets an
+    environment variable move it: XDG_CONFIG_HOME on Linux, and on macOS
+    CFFIXED_USER_HOME, which moves Qt's standard locations (not the CF
+    preferences, which a console run does not write). Windows finds
+    %APPDATA% by the shell's folder, which no variable moves: there the
+    account's own files are guarded by their stamps alone, and a change
+    fails the case aloud."""
+
+    def setUp(self):
+        self.exe = consoleExe()
+        if not self.exe:
+            self.fail("no console program beside this build")
+        self.root = tempfile.mkdtemp(prefix="fc-testrun-")
+        self.real = realDefaults()
+        self.realBefore = [stamp(p) for p in self.real]
+        fake = os.path.join(self.root, "account")
+        tmp = os.path.join(self.root, "tmp")
+        os.makedirs(fake)
+        os.makedirs(tmp)
+        self.env = {
+            k: v
+            for k, v in os.environ.items()
+            if k
+            not in ("FREECAD_USER_HOME", "FREECAD_USER_DATA", "FREECAD_USER_TEMP", "FC_TEST_OWN_HOME")
+        }
+        self.env.update(
+            HOME=fake,
+            XDG_CONFIG_HOME=os.path.join(fake, "config"),
+            XDG_DATA_HOME=os.path.join(fake, "data"),
+            XDG_CACHE_HOME=os.path.join(fake, "cache"),
+            TMPDIR=tmp,
+            PYTHONPATH=os.pathsep.join([self.root] + [os.environ.get("PYTHONPATH", "")]),
+        )
+        if sys.platform == "darwin":
+            self.env["CFFIXED_USER_HOME"] = fake
+        if sys.platform == "win32":
+            self.env.update(TEMP=tmp, TMP=tmp)
+        self.fake = fake
+        self.tmp = tmp
+
+    def tearDown(self):
+        shutil.rmtree(self.root, ignore_errors=True)
+        self.assertEqual(
+            [stamp(p) for p in self.real],
+            self.realBefore,
+            "THE ACCOUNT'S OWN DEFAULT PROFILE WAS WRITTEN: %s" % self.real,
+        )
+
+    @unittest.skipIf(
+        sys.platform == "win32",
+        "the account's config folder cannot be faked on Windows; a regressed fix would write"
+        " the real profile",
+    )
+    def testASuiteRunGivenNoHomeMakesItsOwn(self):
+        # A module name of its own: one named like an installed module would
+        # be that module
+        name = "fc_testrun_tiny_%d" % os.getpid()
+        out = os.path.join(self.root, "where.json")
+        grandchild = os.path.join(self.root, "grandchild.json")
+        with open(os.path.join(self.root, name + ".py"), "w") as f:
+            f.write(TINY % (self.exe, CHILD % grandchild, out))
+        done = subprocess.run(
+            [self.exe, "-t", name], env=self.env, capture_output=True, timeout=600
+        )
+        said = (done.stdout + done.stderr).decode("utf-8", "replace")
+        self.assertEqual(done.returncode, 0, said[-3000:])
+        self.assertIn("Ran 1 test", said, said[-3000:])
+        with open(out) as f:
+            where = json.load(f)
+
+        home = where["home"]
+        self.assertTrue(
+            home and inside(home, self.tmp) and os.path.basename(home).startswith("fc-home-"),
+            "the run had no home of its own in its temporary folder: %r (%s)" % (where, said[-1500:]),
+        )
+        self.assertEqual(where["own"], "1", where)
+        self.assertTrue(inside(where["config"], home), "its settings: %r" % where)
+        self.assertIn(os.path.normcase(home), os.path.normcase(said), "not said: " + said[-1500:])
+        self.assertFalse(os.path.exists(home), "the made home was left behind: %s" % home)
+
+        # what the suite starts inherits the made home
+        self.assertEqual(where["child"], 0, where)
+        with open(grandchild) as f:
+            child = json.load(f)
+        self.assertTrue(inside(child["config"], home), "a program it started: %r" % child)
+        # and a worker it starts: its settings under the made home
+        found = where["worker"]
+        self.assertTrue(
+            found.get("config") and found.get("pid") != where["pid"]
+            and inside(found["config"], home),
+            "a worker it started: %r" % where,
+        )
+
+        # and nothing of the account's: no settings file in the (fake) default
+        written = [
+            os.path.join(d, f)
+            for d, _, fs in os.walk(self.fake)
+            for f in fs
+            if f in ("user.cfg", "system.cfg")
+        ]
+        self.assertEqual(written, [], "the default profile was written")

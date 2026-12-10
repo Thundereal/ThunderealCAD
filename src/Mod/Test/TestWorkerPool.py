@@ -4485,8 +4485,10 @@ class TestWorkerRecompute(unittest.TestCase):
         self.addCleanup(group.RemFloat, "ReadySeconds")
         heard = []
 
+        # Its warning, said once; the document's own "in error" line for an
+        # invalid object comes with every recompute of it, as for any other
         def observer(notifier, message, level):
-            if "took longer than expected" in message:
+            if level == "Warning" and "took longer than expected" in message:
                 heard.append((level, message))
 
         App.Console.AttachObserver(observer)

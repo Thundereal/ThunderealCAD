@@ -20,7 +20,8 @@ exactly. Claims, state only:
   - sizes dragged side by side, then stacked, come back as they were left after
     the panel goes tall and wide again, and the other way; and after it is
     closed and shown again; and they are what the table holds;
-  - a flip keeps the row selected, the list's scroll and the tab shown.
+  - a flip keeps the row selected, the list's scroll and the tab shown;
+  - every list of the panel stripes its rows (335).
 Pictures for the user (widget renders, never the screen): the panel docked
 at the bottom and docked on the right, and frames of a resize across the
 margin.
@@ -172,6 +173,14 @@ def run():
             pump(0.2)
         check("the list has the steps", lst is not None and lst.topLevelItemCount() >= STEPS,
               lst.topLevelItemCount() if lst else None)
+
+        # every list of the panel stripes its rows (335, the user: "also use
+        # alternative item background for the lists in the transaction panel")
+        trees = [t for t in log.findChildren(QtWidgets.QTreeView)]
+        plain = [t.objectName() or t.metaObject().className() for t in trees
+                 if not t.alternatingRowColors()]
+        check("every list of the panel stripes its rows", bool(trees) and not plain,
+              (len(trees), plain))
 
         # wide, tall
         r = shape(dock, log, 1500, 450)

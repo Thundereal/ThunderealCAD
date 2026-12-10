@@ -12,6 +12,14 @@ items" (a task panel's OK). Claims:
     by a worker the same way;
   - with nothing long after it, OK makes it all here at once.
 
+"At once" is measured against the same edit's end with nothing long after
+it, in the same run: no longer than that one plus half of what the long
+object takes (SLEEP). Not a number of seconds of its own: what an OK takes
+is the machine's -- 0.02 to 0.2 s for the same plain OK on the Windows box
+from one run to the next -- and a box whose monitor sleeps paces its frames
+about 6 times slower (docs/Testing.md, "A sleeping monitor slows the
+frames"). What is claimed is the relation: the long object not waited for.
+
 Register 406 (2026-12-11): each hand-over to a worker took a snapshot of
 the document to the log, and that snapshot drew a new thumbnail from the
 3D view on the GUI thread -- a framebuffer readback no worker reads; on a
@@ -41,6 +49,8 @@ import TestWorkerPool
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 V = FreeCAD.Vector
+# what the long object's execute() takes, the time an OK must not wait for
+SLEEP = 1.0
 
 
 def note(msg):
@@ -102,7 +112,7 @@ def run():
         pad.Length = 5
         slow = doc.addObject("App::FeaturePython", "Slow")
         TestWorkerPool._Counted(slow)
-        slow.Sleep = 1.0
+        slow.Sleep = SLEEP
         slow.setExpression("Input", "Pad.Shape.Volume")
         doc.recompute()  # each made once here: what it takes is known
         pool = FreeCAD.workerPool(doc)
@@ -128,6 +138,7 @@ def run():
         padTook = time.time() - began
         drawn = FreeCADGui.thumbnailRenders() - drawn
         pump(0.2)
+        # how long, judged below against the plain OK
         check("the Pad's OK closed the dialog", FreeCADGui.Control.activeDialog() is False)
         check("... and drew no thumbnail", drawn == 0, drawn)
         check("... the Pad made here", abs(pad.Shape.Volume - 700) < 1e-6
@@ -167,13 +178,12 @@ def run():
         drawn = FreeCADGui.thumbnailRenders()
         began = time.time()
         FreeCADGui.ActiveDocument.resetEdit()
-        took = time.time() - began
+        sketchTook = time.time() - began
         drawn = FreeCADGui.thumbnailRenders() - drawn
         pump(0.2)
-        check("leaving the sketch came back at once", took < 0.6, took)
-        check("... and drew no thumbnail", drawn == 0, drawn)
+        check("leaving the sketch drew no thumbnail", drawn == 0, drawn)
         check("the Pad's OK took no more than 2.5 times as long as leaving the sketch",
-              padTook <= 2.5 * took, (round(padTook, 3), round(took, 3)))
+              padTook <= 2.5 * sketchTook, (round(padTook, 3), round(sketchTook, 3)))
         check("... the sketch made here", "Touched" not in sketch.State
               and abs(sketch.Shape.BoundBox.XLength - 12) < 1e-6, sketch.State)
         check("... the rest with a worker", pool.recomputing(), pool.recomputeInfo())
@@ -193,12 +203,35 @@ def run():
         pump(1.0)
         typeInto("lengthEdit", "9")
         pump(1.0)
+        began = time.time()
         FreeCADGui.Control.activeTaskDialog().accept()
+        padPlain = time.time() - began
         pump(0.2)
         check("nothing long after: made here at once",
               not pool.recomputing() and slow.Result == 2 * round(pad.Shape.Volume)
               and slow.MadeBy == os.getpid() and pad.Length.Value == 9,
               (slow.Result, slow.MadeBy))
+        FreeCADGui.ActiveDocument.setEdit(sketch.Name)
+        pump(1.0)
+        sketch.setDatum(4, FreeCAD.Units.Quantity("11 mm"))
+        pump(0.3)
+        began = time.time()
+        FreeCADGui.ActiveDocument.resetEdit()
+        sketchPlain = time.time() - began
+        pump(0.2)
+        check("nothing long after: leaving the sketch made it all here",
+              not pool.recomputing() and "Touched" not in sketch.State
+              and slow.Result == 2 * round(pad.Shape.Volume) and slow.MadeBy == os.getpid(),
+              (slow.Result, slow.MadeBy, sketch.State))
+
+        # "At once": against the same edit's end with nothing long after
+        # it, in this run -- the long object's time not waited for
+        for what, took, plain in (("the Pad's OK closed the dialog at once", padTook, padPlain),
+                                  ("leaving the sketch came back at once", sketchTook,
+                                   sketchPlain)):
+            check(what, took < plain + 0.5 * SLEEP,
+                  "%.3f s; with nothing long after %.3f s; bound %.3f s"
+                  % (took, plain, plain + 0.5 * SLEEP))
 
         # A save draws the file's thumbnail, once
         import zipfile

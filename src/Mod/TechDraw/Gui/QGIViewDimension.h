@@ -182,6 +182,10 @@ public:
 
     void drawBorder() override;
     void updateView(bool update = false) override;
+    /// The dimension's edit, started from the page: a double click on its
+    /// label, or on its lines, arrows, extension lines and reference flag
+    /// (register 322). One path: ViewProviderDimension::startEdit().
+    void startEditFromPage();
     /** Whether it was last drawn as in error: its last good drawing in the
      * error colour, or where there is none, a "?" at its label
      * (docs/TechDrawErrors.md 4)
@@ -214,6 +218,7 @@ public Q_SLOTS:
 
 protected:
     void mousePressEvent( QGraphicsSceneMouseEvent * event) override;
+    void mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event) override;
     void mouseMoveEvent( QGraphicsSceneMouseEvent * event) override;
     void mouseReleaseEvent( QGraphicsSceneMouseEvent * event) override;
     void hoverMoveEvent(QGraphicsSceneHoverEvent* event) override;

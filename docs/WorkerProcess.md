@@ -7160,6 +7160,10 @@ the two waits at the quit that had no bound have one (B2, B3 below):
   `Part::meshShape`'s log line. Without a quit, B1 held the open for its
   whole 120 s cap. Tests: `drain-claim-quit.py` (exit),
   `premesh-wait-releases-gil.py`.
+- A user's quit is no longer refused for the whole load, only while its
+  objects are still arriving; once they are in it closes the documents,
+  their claims are dropped, and the helpers are stopped within the bound
+  above (DocumentLoad.md sec 15.2's table).
 
 The rest are the user's to rule on; none is started.
 

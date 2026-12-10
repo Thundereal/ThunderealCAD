@@ -1642,8 +1642,8 @@ public:
      * What this cannot cover, and what a caller must still refuse by name:
      * an operation that mutates in bulk and would be left half-done by a
      * throw (undo and redo), and one that damages the document without
-     * changing an object at all (revert, recompute, quit, saving a document
-     * whose objects are still arriving).
+     * changing an object at all (revert, recompute, and quitting or saving
+     * while its objects are still arriving).
      */
     class AppExport UserEditGuard {
     public:

@@ -1627,8 +1627,17 @@ public:
      * So the question is asked where the answer is certain -- at the write.
      * While this guard is alive, any attempt to touch an object, change a
      * property of one, or add or remove an object of a document that is
-     * still loading throws, saying why. A command that only looks runs
-     * exactly as it always did, and needs no declaration to be trusted.
+     * still loading throws, saying why, before anything changes. A command
+     * that only looks runs exactly as it always did, and needs no
+     * declaration to be trusted.
+     *
+     * A refused edit leaves nothing behind: the outermost guard, as it ends,
+     * aborts the active transaction if anything was refused while it stood,
+     * so what the edit wrote before the refusal is rolled back and no undo
+     * step is left. A guard is raised by Command::_invoke, after its
+     * transaction's committer, and by the editors that write without a
+     * command -- the property editor, the tree's rename, an expression
+     * binding.
      *
      * What this cannot cover, and what a caller must still refuse by name:
      * an operation that mutates in bulk and would be left half-done by a
@@ -1644,6 +1653,7 @@ public:
         UserEditGuard &operator=(const UserEditGuard &) = delete;
     private:
         bool toggled;
+        unsigned refusals; ///< checkUserEdit()'s count when this was raised
     };
 
     /** Scope in which the program fills a document in, whoever asked for it.

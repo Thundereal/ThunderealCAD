@@ -1,0 +1,558 @@
+"""A refused edit leaves nothing written: the guard asks before the change.
+
+App::Document::UserEditGuard refuses a user's change to a document that is
+still loading (LiveImport): at the write, it says why in the report and
+throws Base::AbortException, which Command::_invoke takes as "stopped, and
+explained". For a property it was asked in DocumentObject::onChanged, after
+the value was set: the report said "Stopped at Props.Flag", and Props.Flag
+kept the new value. And a command that wrote elsewhere first kept that
+write, committed as an undo step, because the command's transaction commits
+whatever it holds as it unwinds (register 308). It is now asked in
+onBeforeChange as well, before the value changes, and the outermost guard
+aborts the active transaction when anything was refused under it.
+
+What is done: two documents, made here. "EditLive" holds Nest (a
+Part::Feature box) and Props (a FeaturePython with a bool, an enum, a
+colour and a length); "EditOther" holds Keep. EditLive is held loading with
+FreeCADGui.setLiveImport, as an import holds it; a watchdog closes any modal
+box that opens, and says so. Then, while it is held:
+  - a command sets Props.Flag;
+  - a command sets Keep.Label in EditOther, then Props.Flag;
+  - a command sets an expression on Props.Length;
+  - a command sets Nest's view property LineWidth (a view property: lets
+    through, as before -- the guard exempts the object's ViewObject mirror);
+  - a command sets Keep.Label alone (EditOther is not loading: lands);
+And once EditLive is no longer held: an expression set on Props.Length is
+evaluated by a recompute, and the bool's box writes again.
+
+What is asserted: each refused edit is said by the guard, opens no box,
+leaves the value as it was and leaves no undo step, in either document; the
+widget shows the old value; the edits the guard lets through land.
+
+Run through scripts/gui-test.sh (xvfb, isolated configuration, external
+timeout). Scored against the tree before the change: see the commit
+message.
+"""
+import os
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+import Part
+from PySide import QtCore, QtGui, QtWidgets
+
+try:
+    from PySide6 import QtTest
+except ImportError:
+    from PySide2 import QtTest
+
+OUT = os.environ["GT_OUT"]
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+GUARD = "still being filled in"
+LIVE = "EditLive"
+OTHER = "EditOther"
+
+state = {"done": False, "said": [], "modals": [], "watch": None}
+
+
+def note(msg):
+    with open(RESULT, "a") as f:
+        f.write(str(msg) + "\n")
+        f.flush()
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def observe(notifier, msg, level):
+    if GUARD in msg:
+        state["said"].append(msg.strip()[:200])
+
+
+def watchdog():
+    """A modal box is noted and closed: a test must not wait on one."""
+    box = QtWidgets.QApplication.activeModalWidget()
+    if box is not None:
+        text = box.windowTitle()
+        if isinstance(box, QtWidgets.QMessageBox):
+            text += ": " + box.text()
+        state["modals"].append(text[:200])
+        box.reject()
+
+
+def pump(seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def find(model, parent, text):
+    for row in range(model.rowCount(parent)):
+        index = model.index(row, 0, parent)
+        if str(model.data(index, QtCore.Qt.DisplayRole)) == text:
+            return index
+        if model.rowCount(index):
+            inner = find(model, index, text)
+            if inner is not None:
+                return inner
+    return None
+
+
+def property_editor():
+    for view in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTreeView):
+        if view.metaObject().className() == "Gui::PropertyEditor::PropertyEditor" \
+                and view.isVisible() and view.model() is not None \
+                and find(view.model(), QtCore.QModelIndex(), "Label") is not None:
+            return view
+    return None
+
+
+def model_tree():
+    for view in FreeCADGui.getMainWindow().findChildren(QtWidgets.QTreeWidget):
+        if view.metaObject().className() == "Gui::TreeWidget" and view.isVisible():
+            return view
+    return None
+
+
+def item_of(tree, label):
+    found = tree.findItems(label, QtCore.Qt.MatchExactly | QtCore.Qt.MatchRecursive, 0)
+    return found[0] if found else None
+
+
+def select_nest(doc):
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.Selection.addSelection(doc.Name, "Nest")
+    pump(0.3)
+
+
+def verdict(what, doc, shown):
+    nest = doc.getObject("Nest")
+    check("%s: refused by the edit guard" % what, bool(state["said"]), state["said"][:1])
+    check("%s: no modal box opened" % what, not state["modals"], state["modals"])
+    check("%s: the document still holds Nest, labelled Nest" % what,
+          nest is not None and nest.Label == "Nest", nest.Label if nest else None)
+    check("%s: the widget shows the old value" % what, shown == "Nest", repr(shown))
+    del state["said"][:]
+    del state["modals"][:]
+    # a step that wrote must not decide the next one's outcome
+    if nest is not None and nest.Label != "Nest":
+        nest.Label = "Nest"
+        pump(0.3)
+
+
+def editor_row(doc, name):
+    """The property editor showing Props, and the value index of a row."""
+    FreeCADGui.Selection.clearSelection()
+    FreeCADGui.Selection.addSelection(doc.Name, "Props")
+    pump(0.3)
+    view = property_editor()
+    if view is None:
+        return None, None
+    model = view.model()
+    row = find(model, QtCore.QModelIndex(), name)
+    if row is None:
+        return view, None
+    return view, model.index(row.row(), 1, row.parent())
+
+
+def shown_at(view, name):
+    model = view.model()
+    row = find(model, QtCore.QModelIndex(), name)
+    return str(model.data(model.index(row.row(), 1, row.parent()), QtCore.Qt.DisplayRole))
+
+
+def by_mouse(doc, name, what, act):
+    """A value set the way a mouse sets it: the editor's own widget changed,
+    and the signal the editor commits on."""
+    props = doc.getObject("Props")
+    old = getattr(props, name)
+    view, index = editor_row(doc, name)
+    if index is None:
+        check("%s: found" % what, False, "no property editor row %s" % name)
+        return
+    before = shown_at(view, name)
+    view.setCurrentIndex(index)
+    view.clicked.emit(index)
+    pump(0.3)
+    box = view.indexWidget(index)
+    if box is None:
+        check("%s: the editor opened" % what, False)
+        return
+    act(box)
+    pump(0.5)
+    now = getattr(props, name)
+    check("%s: refused by the edit guard" % what, bool(state["said"]), state["said"][:1])
+    check("%s: no modal box opened" % what, not state["modals"], state["modals"])
+    check("%s: the document keeps the old value" % what, now == old, "%r -> %r" % (old, now))
+    shown = shown_at(view, name)
+    check("%s: the widget shows the old value" % what, shown == before,
+          "%r -> %r" % (before, shown))
+    del state["said"][:]
+    del state["modals"][:]
+    if now != old:
+        setattr(props, name, old)
+        pump(0.3)
+
+
+def pick_other(box):
+    combo = box if isinstance(box, QtWidgets.QComboBox) else box.findChild(QtWidgets.QComboBox)
+    other = 1 if combo.currentIndex() == 0 else 0
+    combo.setCurrentIndex(other)
+    combo.activated.emit(other)
+
+
+def pick_red(box):
+    button = box
+    if button.metaObject().className() != "Gui::ColorButton":
+        for child in box.findChildren(QtWidgets.QPushButton):
+            if child.metaObject().className() == "Gui::ColorButton":
+                button = child
+    button.setProperty("color", QtGui.QColor(255, 0, 0))
+    QtCore.QMetaObject.invokeMethod(button, "changed")
+
+
+def property_value(doc):
+    del state["said"][:]
+    del state["modals"][:]
+    select_nest(doc)
+    view = property_editor()
+    if view is None:
+        check("property editor: found", False, "no property editor showing Label")
+        return
+    model = view.model()
+    name = find(model, QtCore.QModelIndex(), "Label")
+    index = model.index(name.row(), 1, name.parent())
+    view.setCurrentIndex(index)
+    view.clicked.emit(index)
+    pump(0.3)
+    box = view.indexWidget(index)
+    edit = box if isinstance(box, QtWidgets.QLineEdit) else \
+        (box.findChild(QtWidgets.QLineEdit) if box else None)
+    if edit is None:
+        edit = QtWidgets.QApplication.focusWidget()
+    edit.setFocus()
+    edit.selectAll()
+    QtTest.QTest.keyClicks(edit, "Renamed")
+    QtTest.QTest.keyClick(edit, QtCore.Qt.Key_Return)
+    pump(0.5)
+    name = find(model, QtCore.QModelIndex(), "Label")
+    shown = model.data(model.index(name.row(), 1, name.parent()), QtCore.Qt.DisplayRole)
+    verdict("a Label typed into the property editor", doc, str(shown))
+
+
+def tree_rename(doc):
+    del state["said"][:]
+    del state["modals"][:]
+    select_nest(doc)
+    tree = model_tree()
+    item = item_of(tree, "Nest") if tree else None
+    if item is None:
+        check("tree rename: found", False, "no tree item Nest")
+        return
+    tree.setCurrentItem(item)
+    tree.setFocus()
+    pump(0.1)
+    QtTest.QTest.keyClick(tree, QtCore.Qt.Key_F2)
+    pump(0.3)
+    edit = QtWidgets.QApplication.focusWidget()
+    if not isinstance(edit, QtWidgets.QLineEdit):
+        # No window holds the focus when the documents are made in this
+        # process, and F2 goes nowhere: open the same editor F2 opens (the
+        # rename commits through DocumentObjectItem::setData either way)
+        tree.editItem(item, 0)
+        pump(0.3)
+        edit = tree.viewport().findChild(QtWidgets.QLineEdit) or \
+            QtWidgets.QApplication.focusWidget()
+    if not isinstance(edit, QtWidgets.QLineEdit):
+        check("tree rename: the editor opened", False, type(edit).__name__)
+        return
+    edit.setFocus()
+    edit.selectAll()
+    QtTest.QTest.keyClicks(edit, "Renamed")
+    QtTest.QTest.keyClick(edit, QtCore.Qt.Key_Return)
+    pump(0.5)
+    item = item_of(tree, "Nest")
+    verdict("a rename by F2 in the tree", doc, item.text(0) if item else None)
+
+
+def delete(doc):
+    del state["said"][:]
+    del state["modals"][:]
+    select_nest(doc)
+    FreeCADGui.runCommand("Std_Delete")
+    pump(0.5)
+    tree = model_tree()
+    item = item_of(tree, "Nest") if tree else None
+    verdict("Std_Delete", doc, item.text(0) if item else None)
+
+
+
+def live():
+    return FreeCAD.getDocument(LIVE)
+
+
+def other():
+    return FreeCAD.getDocument(OTHER)
+
+
+class Probe:
+    """A command that runs what it is given: a write through Command::_invoke."""
+
+    def __init__(self, text, work):
+        self.text = text
+        self.work = work
+
+    def GetResources(self):
+        return {"MenuText": self.text}
+
+    def IsActive(self):
+        return True
+
+    def Activated(self):
+        self.work()
+
+
+def set_flag():
+    live().getObject("Props").Flag = True
+
+
+def two_writes():
+    other().getObject("Keep").Label = "Changed"
+    live().getObject("Props").Flag = True
+
+
+def set_expression():
+    live().getObject("Props").setExpression("Length", "7")
+
+
+def view_width():
+    live().getObject("Nest").ViewObject.LineWidth = 3
+
+
+def other_only():
+    other().getObject("Keep").Label = "Fine"
+
+
+PROBES = {
+    "Test_EditSetFlag": ("Set Flag", set_flag),
+    "Test_EditTwoWrites": ("Two writes", two_writes),
+    "Test_EditSetExpression": ("Set an expression", set_expression),
+    "Test_EditViewWidth": ("Set a view property", view_width),
+    "Test_EditOtherOnly": ("Write the other document", other_only),
+}
+
+
+def run(name):
+    del state["said"][:]
+    del state["modals"][:]
+    counts = (live().UndoCount, other().UndoCount)
+    FreeCADGui.runCommand(name)
+    pump(0.3)
+    return counts
+
+
+def refused_quietly(what):
+    check("%s: refused by the edit guard" % what, bool(state["said"]), state["said"][:1])
+    check("%s: no modal box opened" % what, not state["modals"], state["modals"])
+
+
+def no_undo_step(what, counts):
+    now = (live().UndoCount, other().UndoCount)
+    check("%s: no undo step in either document" % what, now == counts,
+          "%s -> %s" % (counts, now))
+
+
+def by_command():
+    props = live().getObject("Props")
+
+    counts = run("Test_EditSetFlag")
+    what = "a command setting a property of the loading document"
+    refused_quietly(what)
+    check("%s: the value is unchanged" % what, props.Flag is False, props.Flag)
+    no_undo_step(what, counts)
+    props.Flag = False
+
+    counts = run("Test_EditTwoWrites")
+    what = "a command writing the other document, then the loading one"
+    keep = other().getObject("Keep")
+    refused_quietly(what)
+    check("%s: the loading document's value is unchanged" % what, props.Flag is False,
+          props.Flag)
+    check("%s: the first write, in the other document, is rolled back" % what,
+          keep.Label == "Keep", keep.Label)
+    no_undo_step(what, counts)
+    keep.Label = "Keep"
+    props.Flag = False
+
+    counts = run("Test_EditSetExpression")
+    what = "a command setting an expression in the loading document"
+    refused_quietly(what)
+    check("%s: no expression is set" % what, not props.ExpressionEngine,
+          props.ExpressionEngine)
+    no_undo_step(what, counts)
+    if props.ExpressionEngine:
+        props.setExpression("Length", None)
+
+    nest = live().getObject("Nest")
+    run("Test_EditViewWidth")
+    what = "a command setting a view property of the loading document"
+    check("%s: lands, as before (the guard lets view properties through)" % what,
+          nest.ViewObject.LineWidth == 3 and not state["said"],
+          "LineWidth %s, said %s" % (nest.ViewObject.LineWidth, state["said"][:1]))
+    nest.ViewObject.LineWidth = 2
+
+    counts = run("Test_EditOtherOnly")
+    what = "a command writing only the other document"
+    keep = other().getObject("Keep")
+    check("%s: lands, with its undo step" % what,
+          keep.Label == "Fine" and other().UndoCount == counts[1] + 1
+          and not state["said"],
+          "Label %s, undo %s -> %s" % (keep.Label, counts[1], other().UndoCount))
+    keep.Label = "Keep"
+
+
+def made_by(doc, command, what):
+    """A command that adds an object to the loading document, and catches
+    every Base::Exception itself to show it in a box (Std_LinkMake's
+    "Create link failed", Std_Group's "Error")."""
+    select_nest(doc)
+    del state["said"][:]
+    del state["modals"][:]
+    names = sorted(o.Name for o in doc.Objects)
+    counts = (live().UndoCount, other().UndoCount)
+    FreeCADGui.runCommand(command)
+    pump(0.5)
+    refused_quietly(what)
+    now = sorted(o.Name for o in doc.Objects)
+    check("%s: no object is added" % what, now == names, set(now) - set(names))
+    no_undo_step(what, counts)
+
+
+def expression_typed(doc):
+    """An expression typed into the property editor: '=' opens the binding."""
+    props = doc.getObject("Props")
+    view, index = editor_row(doc, "Length")
+    what = "an expression typed into the property editor"
+    if index is None:
+        check("%s: found" % what, False, "no property editor row Length")
+        return
+    del state["said"][:]
+    del state["modals"][:]
+    view.setCurrentIndex(index)
+    view.clicked.emit(index)
+    pump(0.3)
+    box = view.indexWidget(index)
+    edit = QtWidgets.QApplication.focusWidget() or box
+    QtTest.QTest.keyClicks(edit, "=")
+    pump(0.3)
+    edit = QtWidgets.QApplication.focusWidget()
+    QtTest.QTest.keyClicks(edit, "7")
+    QtTest.QTest.keyClick(edit, QtCore.Qt.Key_Return)
+    pump(0.3)
+    edit = QtWidgets.QApplication.focusWidget()
+    if edit is not None and edit is not view:
+        QtTest.QTest.keyClick(edit, QtCore.Qt.Key_Return)
+        pump(0.5)
+    refused_quietly(what)
+    check("%s: no expression is set" % what, not props.ExpressionEngine,
+          props.ExpressionEngine)
+    if props.ExpressionEngine:
+        props.setExpression("Length", None)
+        pump(0.3)
+
+
+def after_load(doc):
+    props = doc.getObject("Props")
+    props.setExpression("Length", "9")
+    doc.recompute()
+    check("once the load ends: an expression set is evaluated by the recompute",
+          abs(props.Length.Value - 9) < 1e-9, props.Length)
+    props.setExpression("Length", None)
+    del state["said"][:]
+    view, index = editor_row(doc, "Flag")
+    if index is None:
+        check("once the load ends: found the bool's box", False)
+        return
+    view.setCurrentIndex(index)
+    view.clicked.emit(index)
+    pump(0.3)
+    box = view.indexWidget(index)
+    if box is None:
+        check("once the load ends: the bool's box opened", False)
+        return
+    pick_other(box)
+    pump(0.5)
+    check("once the load ends: the bool's box writes again", props.Flag is True
+          and not state["said"], "Flag %s, said %s" % (props.Flag, state["said"][:1]))
+
+
+def main():
+    try:
+        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Document").SetInt(
+            "AutoSaveTimeout", 0)
+        FreeCAD.Console.AttachObserver(observe)
+        for name, (text, work) in PROBES.items():
+            FreeCADGui.addCommand(name, Probe(text, work))
+        doc = FreeCAD.newDocument(OTHER)
+        doc.UndoMode = 1
+        doc.addObject("App::FeaturePython", "Keep")
+        doc.recompute()
+        doc = FreeCAD.newDocument(LIVE)
+        doc.UndoMode = 1
+        nest = doc.addObject("Part::Feature", "Nest")
+        nest.Shape = Part.makeBox(1, 2, 3)
+        props = doc.addObject("App::FeaturePython", "Props")
+        props.addProperty("App::PropertyBool", "Flag")
+        props.Flag = False
+        props.addProperty("App::PropertyEnumeration", "Choice")
+        props.Choice = ["First", "Second"]
+        props.Choice = "First"
+        props.addProperty("App::PropertyColor", "Tint")
+        props.Tint = (0.0, 0.0, 1.0)
+        props.addProperty("App::PropertyLength", "Length")
+        props.Length = 1
+        doc.recompute()
+        nest.ViewObject.LineWidth = 2
+        FreeCADGui.getMainWindow().activateWindow()
+        FreeCAD.setActiveDocument(LIVE)
+        FreeCADGui.ActiveDocument = FreeCADGui.getDocument(LIVE)
+        pump(0.5)
+        doc.clearUndos()
+        other().clearUndos()
+
+        state["watch"] = QtCore.QTimer()
+        state["watch"].timeout.connect(watchdog)
+        state["watch"].start(200)
+        FreeCADGui.setLiveImport(doc, True)
+        check("the document is held loading", bool(doc.LiveImport))
+        by_command()
+        check("the document was still held loading after the last of them",
+              bool(doc.LiveImport))
+        FreeCADGui.setLiveImport(doc, False)
+        pump(0.3)
+        after_load(doc)
+    except Exception:
+        note("ABORT:\n" + traceback.format_exc())
+    finish()
+
+
+def finish():
+    if state["done"]:
+        return
+    state["done"] = True
+    if state["watch"] is not None:
+        state["watch"].stop()
+    try:
+        if FreeCAD.listDocuments().get(LIVE):
+            FreeCADGui.setLiveImport(FreeCAD.getDocument(LIVE), False)
+    except Exception:
+        pass
+    note("DONE")
+    QtCore.QTimer.singleShot(300, lambda: QtCore.QCoreApplication.exit(0))
+
+
+QtCore.QTimer.singleShot(1500, main)

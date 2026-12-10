@@ -950,13 +950,40 @@ done. It is checked at the four places a change actually happens:
 | site | covers |
 |---|---|
 | `DocumentObject::touch()` | direct touches |
-| the property write in `DocumentObject::onChanged()` | every property assignment |
+| the property write in `DocumentObject::onBeforeChange()`, before the value changes; `onChanged()` again as a backstop | every property assignment |
 | `Document::addObject()` (both overloads) | creation |
 | `Document::removeObject()` / `removeObjects()` | deletion |
 
 The last two carry the weight: neither goes through `touch()`, so they
 are what covers delete, cut, paste and duplicate -- **and every
 third-party command**, which a list of names never will.
+
+UPDATE 2026-12-10 (register 308): **a refused edit leaves nothing
+written.** Until then a property was asked in `onChanged()` alone, after
+the value was set: the report said "Stopped at Props.Flag" and Props.Flag
+kept the new value, and a command that wrote another document first kept
+that write too, committed as an undo step -- the command's transaction
+commits whatever it holds as it unwinds. Now:
+
+- The property is asked in `onBeforeChange()`, beside the pinned-version
+  check, so a refused write changes nothing. `AtomicPropertyChange` gives
+  back its count when the change it opens is refused (a throw from its
+  constructor skipped its destructor, and a count that never fell back to
+  one silenced every later change of that property -- an expression set
+  after the load was never evaluated).
+- The outermost guard, as it ends, aborts the active transaction if
+  anything was refused while it stood: what the edit wrote before the
+  refusal is rolled back, and no undo step is left. It is down by then, so
+  the rollback is not refused. A write made with no transaction open (a
+  `NoTransaction` command, undo off) has nothing to roll it back and stays.
+- A worker's put-in steps the guard down (`UserEditSuspend`), as a load
+  does: it is the program filling the document in, and its timer can fire
+  in a command's nested event loop.
+- Exemptions unchanged: Visibility, TreeRank and the ViewObject mirror
+  (so a view property set during a load lands, as before), Legacy and
+  NoModify properties, bookkeeping, a transaction being performed.
+
+Test: `edit-refused-before-change.py`.
 
 **What stays allowed, deliberately:**
 

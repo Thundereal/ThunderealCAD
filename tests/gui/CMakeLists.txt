@@ -1055,6 +1055,13 @@ fc_add_gui_test(GuiTdDimensionKeptByNumber_tests_run
 fc_add_gui_test(GuiTdDimensionKeptByNumberMismatch_tests_run
                 td-dimension-kept-by-number-mismatch.py
                 --timeout 600)
+# A dimension in error keeps its last good drawing, in the error colour, and
+# stays selectable, draggable and editable; with nothing to draw it from, a
+# "?"; saved and opened the same; repointed, valid and drawn as ever in one
+# recompute (docs/TechDrawErrors.md 4, 304).
+fc_add_gui_test(GuiTdDimensionErrorDrawnRed_tests_run
+                td-dimension-error-drawn-red.py
+                --timeout 300)
 
 # A reference kept by a positional name is never left on another element:
 # where a change renumbered the view (measured, also for a file opened and

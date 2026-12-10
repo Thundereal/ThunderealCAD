@@ -41,6 +41,7 @@
 #include <Gui/Application.h>
 #include <Gui/Command.h>
 #include <Gui/Document.h>
+#include <Gui/DragAbort.h>
 #include <Gui/Selection.h>
 #include <Gui/Tools.h>
 #include <Gui/ViewProvider.h>
@@ -306,9 +307,108 @@ void QGIView::mouseMoveEvent(QGraphicsSceneMouseEvent * event)
     // The move below moves this view and every selected one, each writing
     // its X/Y (itemChange): the step goes first
     if ((event->buttons() & Qt::LeftButton) && (flags() & QGraphicsItem::ItemIsMovable)) {
+        if (!m_dragToken) {
+            beginDragAbort();
+        }
         openDragStep();
     }
     inherited::mouseMoveEvent(event);
+}
+
+QGIView::~QGIView()
+{
+    // a drag still registered calls back into this view no more
+    Gui::DragAbort::end(m_dragToken);
+}
+
+void QGIView::beginDragAbort()
+{
+    // what the move about to come moves: this view and every selected one
+    m_dragStarts.clear();
+    std::vector<QGIView*> moved {this};
+    if (scene()) {
+        for (QGraphicsItem* item : scene()->selectedItems()) {
+            auto view = dynamic_cast<QGIView*>(item);
+            if (view && view != this && (view->flags() & QGraphicsItem::ItemIsMovable)) {
+                moved.push_back(view);
+            }
+        }
+    }
+    for (QGIView* view : moved) {
+        DragStart start;
+        start.item = view;
+        start.pos = view->pos();
+        if (auto obj = view->getViewObject()) {
+            start.x = obj->X.getValue();
+            start.y = obj->Y.getValue();
+            start.touched = obj->isTouched();
+        }
+        m_dragStarts.push_back(start);
+    }
+    m_dragDocModified = true;
+    if (viewObj) {
+        if (auto gdoc = Gui::Application::Instance->getDocument(viewObj->getDocument())) {
+            m_dragDocModified = gdoc->isModified();
+        }
+    }
+    Gui::DragAbort::Drag drag;
+    drag.button = Qt::LeftButton;
+    drag.abort = [this] { abortDrag(); };
+    drag.name = "Drag view";
+    drag.owner = this;
+    m_dragToken = Gui::DragAbort::begin(std::move(drag));
+}
+
+//! Esc or another mouse button during the drag: the drag's step aborted,
+//! which takes back every X/Y the moves wrote; every moved view back where
+//! it was at the press and its X/Y as then (one inside an edit's step,
+//! which is not the drag's to abort); a recompute mark the drag alone made
+//! purged -- one there before the press stays, as the Sketcher label's
+//! abort does -- and the document's modified flag as at the press; the
+//! mouse let go of. The release that would have committed it is taken by
+//! Gui::DragAbort.
+void QGIView::abortDrag()
+{
+    m_dragToken = 0;
+    int step = m_dragStep;
+    m_dragStep = 0;
+    bool aborted = false;
+    if (step) {
+        int open = 0;
+        App::GetApplication().getActiveTransaction(&open, viewObj ? viewObj->getDocument() : nullptr);
+        if (open == step) {
+            App::GetApplication().closeActiveTransaction(true, step);
+            aborted = true;
+        }
+    }
+    std::vector<DragStart> starts;
+    starts.swap(m_dragStarts);
+    for (const DragStart& start : starts) {
+        if (!start.item) {
+            continue;
+        }
+        TechDraw::DrawView* obj = start.item->getViewObject();
+        if (obj) {
+            // the data first: the item's move below writes what is there
+            obj->setPosition(start.x, start.y, true);
+        }
+        start.item->setPos(start.pos);
+        if (obj && !start.touched && obj->isTouched()) {
+            obj->purgeTouched();
+        }
+    }
+    // the drag's own step taken back, nothing of it is left: the document
+    // as it was at the press, unmodified if it was
+    if (aborted && !m_dragDocModified && viewObj) {
+        if (auto gdoc = Gui::Application::Instance->getDocument(viewObj->getDocument())) {
+            gdoc->setModified(false);
+        }
+    }
+    if (scene()) {
+        if (QGraphicsItem* grabber = scene()->mouseGrabberItem()) {
+            grabber->ungrabMouse();
+        }
+    }
 }
 
 void QGIView::openDragStep()
@@ -327,6 +427,10 @@ void QGIView::openDragStep()
 
 void QGIView::closeDragStep()
 {
+    // the drag is over: Esc no longer aborts it
+    Gui::DragAbort::end(m_dragToken);
+    m_dragToken = 0;
+    m_dragStarts.clear();
     if (!m_dragStep) {
         return;
     }

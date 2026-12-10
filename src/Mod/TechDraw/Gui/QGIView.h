@@ -35,6 +35,8 @@
 #include <QTransform>
 #include <QPen>
 #include <QPointF>
+#include <QPointer>
+#include <vector>
 
 #include <Base/Parameter.h>
 #include <Base/Vector3D.h>
@@ -80,6 +82,7 @@ class TechDrawGuiExport  QGIView : public QObject, public QGraphicsItemGroup
     Q_OBJECT
 public:
     QGIView();
+    ~QGIView() override;
 
     enum {Type = QGraphicsItem::UserType + 101};
     int type() const override { return Type;}
@@ -224,6 +227,11 @@ protected:
      * opened while another step is open: the drag joins it. */
     void openDragStep();
     void closeDragStep();
+    /** Esc or another mouse button during the drag aborts it
+     * (Gui::DragAbort, docs/DragAbort.md): registered at the first move,
+     * with where each moved view was, its X/Y, and whether it was touched */
+    void beginDragAbort();
+    void abortDrag();
 
     // Preselection events:
     void hoverEnterEvent(QGraphicsSceneHoverEvent *event) final;
@@ -249,6 +257,17 @@ private:
     bool m_innerView;                                                  //View is inside another View
     bool m_multiselectActivated;
     int m_dragStep = 0;     ///< the "Drag view" step this view's drag opened
+    quint64 m_dragToken = 0;  ///< the drag's Gui::DragAbort registration
+    struct DragStart
+    {
+        QPointer<QGIView> item;
+        QPointF pos;
+        double x = 0.0;
+        double y = 0.0;
+        bool touched = false;
+    };
+    std::vector<DragStart> m_dragStarts;
+    bool m_dragDocModified = false;  ///< the document's modified flag at the press
 
     QPen m_pen;
     QBrush m_brush;

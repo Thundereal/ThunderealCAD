@@ -209,6 +209,8 @@ static App::SubObjectT addGroup(const char *type, const char *name, const QStrin
         Command::updateActive();
 
         return ctx;
+    } catch (const Base::AbortException&) {
+        throw; // refused, and already said why (the edit guard): no box (register 308)
     } catch (Base::Exception &e) {
         e.ReportException();
         QMessageBox::critical(getMainWindow(),

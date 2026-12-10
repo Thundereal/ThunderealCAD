@@ -1710,6 +1710,14 @@ void StdCmdDelete::activated(int iMsg)
             for(auto &v : docs)
                 v.first->recompute();
         }
+    } catch (const Base::AbortException&) {
+        // Stopped, and already said why: the edit guard of a document that
+        // is still loading (App::Document::checkUserEdit) says it in the
+        // report and throws this so that Command::_invoke unwinds without
+        // a box -- the one thing a user clicking through a live load must
+        // not be given. Caught as any Base::Exception below, it was shown
+        // in a modal "Delete failed" box all the same (register 308).
+        throw;
     } catch (const Base::Exception& e) {
         QMessageBox::critical(getMainWindow(), QObject::tr("Delete failed"),
                 QString::fromUtf8(e.what()));

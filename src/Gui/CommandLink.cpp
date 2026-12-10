@@ -288,6 +288,8 @@ void StdCmdLinkMakeGroup::activated(int option) {
                     doc->getName(),groupName.c_str());
         }
         updateActive();
+    } catch (const Base::AbortException&) {
+        throw; // refused, and already said why (the edit guard): no box (register 308)
     } catch (const Base::Exception& e) {
         committer.close(true);
         QMessageBox::critical(getMainWindow(), QObject::tr("Create link group failed"),
@@ -399,6 +401,8 @@ void StdCmdLinkMake::activated(int) {
         }
         Selection().selStackPush();
         updateActive();
+    } catch (const Base::AbortException&) {
+        throw; // refused, and already said why (the edit guard): no box (register 308)
     } catch (const Base::Exception& e) {
         committer.close(true);
         QMessageBox::critical(getMainWindow(), QObject::tr("Create link failed"),
@@ -557,6 +561,8 @@ void StdCmdLinkMakeRelative::activated(int) {
         }
         Selection().selStackPush();
         updateActive();
+    } catch (const Base::AbortException&) {
+        throw; // refused, and already said why (the edit guard): no box (register 308)
     } catch (const Base::Exception& e) {
         committer.close(true);
         QMessageBox::critical(getMainWindow(), QObject::tr("Failed to create relative link"),
@@ -686,6 +692,8 @@ static void linkConvert(bool unlink) {
                 unlink?QObject::tr("Unlink"):QObject::tr("Replace link"),
                 QObject::tr("Recompute cancelled"));
         return;
+    } catch (const Base::AbortException&) {
+        throw; // refused, and already said why (the edit guard): no box (register 308)
     } catch (const Base::Exception& e) {
         committer.close(true);
         auto title = unlink?QObject::tr("Unlink failed"):QObject::tr("Replace link failed");
@@ -841,6 +849,8 @@ void StdCmdLinkImport::activated(int) {
 
         updateActive();
 
+    } catch (const Base::AbortException&) {
+        throw; // refused, and already said why (the edit guard): no box (register 308)
     }catch (const Base::Exception& e) {
         committer.close(true);
         QMessageBox::critical(getMainWindow(), QObject::tr("Failed to import links"),
@@ -879,6 +889,8 @@ void StdCmdLinkImportAll::activated(int) {
         if(doc)
             newImportGroup(doc->importLinks());
         updateActive();
+    } catch (const Base::AbortException&) {
+        throw; // refused, and already said why (the edit guard): no box (register 308)
     } catch (const Base::Exception& e) {
         committer.close(true);
         QMessageBox::critical(getMainWindow(), QObject::tr("Failed to import all links"),
@@ -1257,6 +1269,9 @@ void StdCmdLinkPin::activated(int)
         }
         commitCommand();
     }
+    catch (const Base::AbortException&) {
+        throw; // refused, and already said why (the edit guard): no box (register 308)
+    }
     catch (const Base::Exception& e) {
         abortCommand();
         QMessageBox::critical(getMainWindow(), QObject::tr("Pin to version"),
@@ -1292,6 +1307,9 @@ void StdCmdLinkUnpin::activated(int)
         for (auto& link : links)
             FCMD_OBJ_CMD(link.owner, "unpinLink('" << link.prop->getName() << "')");
         commitCommand();
+    }
+    catch (const Base::AbortException&) {
+        throw; // refused, and already said why (the edit guard): no box (register 308)
     }
     catch (const Base::Exception& e) {
         abortCommand();

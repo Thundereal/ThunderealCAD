@@ -197,7 +197,13 @@ void TaskReferenceList::onSelectionChanged(const Gui::SelectionChanges& msg)
     if (std::string(msg.pDocName) != dvp->getDocument()->getName()
         || std::string(msg.pObjectName) != dvp->getNameInDocument()
         || !m_kinds.contains(QString::fromStdString(kind))) {
-        // not an element of the view this is on, of a kind it takes: wait
+        // not an element of the view this is on, of a kind it takes: wait,
+        // and say what is waited for -- not silently (register 305)
+        Gui::getMainWindow()->showMessage(
+            tr("Reattach: pick a %1 of %2")
+                .arg(m_kinds.join(QStringLiteral(" or ")).toLower(),
+                     QString::fromUtf8(dvp->Label.getValue())),
+            5000);
         return;
     }
     const int index = item->data(Qt::UserRole).toInt();

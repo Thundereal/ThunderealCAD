@@ -583,9 +583,11 @@ void ViewProviderDrawingView::showEditDialog(Gui::TaskView::TaskDialog* dlg,
 bool ViewProviderDrawingView::makeWayForEdit(const Gui::ViewProviderDocumentObject* next)
 {
     // The dialog that keeps one of the view being handled from showing:
-    // its own, or one it may not have beside it. Under PerViewEdit another
-    // view's dialog that holds no transaction is none -- the new panel
-    // lands in this view, and the other stays (ControlSingleton::blockerOf)
+    // its own, or one it may not have beside it -- activeDialog() is
+    // blockerOf(TaskOwner::current()). Under PerViewEdit another view's
+    // dialog that holds no transaction is none: the new panel lands in this
+    // view, and the other stays. So the user's "only prompt if the edit
+    // task will land there" is what this call answers (register 315)
     Gui::TaskView::TaskDialog* blocker = Gui::Control().activeDialog();
     if (!blocker) {
         return true;

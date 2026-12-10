@@ -15,9 +15,11 @@ reference list of the hatch's panel). Claims:
   - Two, edited, no row current: the box asks which, Reattach stays up;
   - the hatch, edited, no row current: Reattach goes down without a box,
     the next face picked repoints it.
-Observed, said as INFO lines (register 305's two questions, not claims):
-whether an edge selected before Reattach is pressed is taken, and what a
-pick on the other view does.
+  - a pick on the other view leaves the reference and Reattach as they
+    were, and the status bar says what Reattach waits for.
+Observed, said as INFO lines (register 305's two questions): whether an
+edge selected before Reattach is pressed is taken, and what a pick on the
+other view does.
 """
 import glob
 import os
@@ -76,6 +78,14 @@ def press(role):
             settle(1.5)
             return True
     return False
+
+
+def action_label():
+    """the status bar's message, as MainWindow::showMessage() writes it:
+    its action label (SB_ActionLabel, actionLabel once the status bar has
+    it among its items)"""
+    return next((w for w in mw().statusBar().findChildren(QtWidgets.QLabel)
+                 if w.objectName() in ("actionLabel", "SB_ActionLabel")), None)
 
 
 def watch_boxes():
@@ -182,10 +192,18 @@ def one_row(doc, views, flat, one):
                                "used" if sub(one) == [target] else "not used, picked again"))
 
     # register 305 (b): a pick on the other view
+    label = action_label()
+    if label is not None:
+        label.setText("")
     FreeCADGui.Selection.addSelection(doc.Name, other.Name, target)
     settle(1.0)
-    note("INFO 305 (b): a pick on the other view -- reference %s, Reattach %s, boxes %s"
-         % (sub(one), "still down" if button.isChecked() else "up", state["boxes"]))
+    said = label.text() if label is not None else ""
+    note("INFO 305 (b): a pick on the other view -- reference %s, Reattach %s, boxes %s, "
+         "status bar %r" % (sub(one), "still down" if button.isChecked() else "up",
+                            state["boxes"], said))
+    check("One: a pick on the other view is waited past, and the status bar says what "
+          "is waited for", sub(one) == [start] and button.isChecked()
+          and "Reattach" in said and view.Label in said, (sub(one), said))
     FreeCADGui.Selection.clearSelection()
     settle(0.3)
 

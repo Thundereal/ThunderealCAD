@@ -1191,6 +1191,34 @@ void TransactionLogCore::post(std::function<void()> job)
     _wake.notify_one();
 }
 
+bool TransactionLogCore::postReader(Reader job)
+{
+    if (_readsOther)
+        return false;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        if (_stop)
+            return false;
+    }
+    post([this, job = std::move(job)]() {
+        const std::function<FileBlobHandle(const std::string&)> held =
+            [this](const std::string& hash) {
+                auto it = _blobs.find(hash);
+                return it != _blobs.end() ? it->second : FileBlobHandle();
+            };
+        try {
+            job(*_store, held);
+        }
+        catch (std::exception& e) {
+            FC_ERR("transaction log reader: " << e.what());
+        }
+        catch (...) {
+            FC_ERR("transaction log reader: unknown exception");
+        }
+    });
+    return true;
+}
+
 void TransactionLogCore::flush()
 {
     {

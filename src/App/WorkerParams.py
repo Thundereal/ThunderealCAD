@@ -221,9 +221,6 @@ Params = [
         title="Workers read from the log's store",
         doc="Workers read the design's version from this process's log store\n"
             "themselves. Off, it is written out as a folder for them to open."),
-    # Defined ahead of use: read by the background copy (docs/WorkerProcess.md
-    # sec 105) once that lands; a check for entries nobody reads must not
-    # count these two
     ParamBool('CopyInBackground', True,
         title='Make the workers\' copy in the background',
         doc="The copy the workers move to when the document is quiet is made off\n"
@@ -232,9 +229,11 @@ Params = [
             "Off: made whole on the GUI thread, as before."),
     ParamFloat('CopyDelaySeconds', 0.0,
         title='Background copy delay (s)',
-        doc="Test only: the copy thread waits this long before it writes a\n"
-            "background copy's blobs, so a test can cut the copy short (at most\n"
-            "30 s; 0 or below, none)."),
+        doc="Test only: the copy thread waits this long mid-copy -- after a\n"
+            "background copy's first blob is put out, its part file standing\n"
+            "when it is one written -- so a test can cut the copy short. A let\n"
+            "go of or the process's end ends the wait (at most 30 s; 0 or\n"
+            "below, none)."),
     ParamInt('IdBlock', 16384,
         title='String id block per worker',
         doc="Size of the first block of string ids lent to each worker; it\n"

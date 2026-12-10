@@ -121,8 +121,8 @@ TEST_F(ParamRegistryTest, searchRunsOverPathNameAndDoc)
 
 // The settings of the worker processes are in the omni search (report 290):
 // the first class generated at build time, App::WorkerParams, registers every
-// entry of Preferences/Workers -- among them the master switch, the entries
-// defined ahead of their readers, and the test-only ones.
+// entry of Preferences/Workers -- among them the master switch, the
+// background copy's, and the test-only ones.
 TEST_F(ParamRegistryTest, workerSettingsAreListed)
 {
     auto& reg = ParamRegistry::instance();

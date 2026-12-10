@@ -865,6 +865,10 @@ void DrawViewPart::postHlrTasks()
         std::vector<TechDraw::DrawViewDimension*> dims = getDimensions();
         for (auto& d : dims) {
             if (leftToTheRecompute(d)) {
+                // to be judged against this making when the document comes
+                // to it, which it otherwise skips: none of its own
+                // properties changed (docs/WorkerProcess.md sec 111)
+                d->enforceRecompute();
                 continue;
             }
             Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, d);
@@ -988,6 +992,8 @@ void DrawViewPart::postFaceExtractionTasks()
     std::vector<TechDraw::DrawViewDimension*> dims = getDimensions();
     for (auto& d : dims) {
         if (leftToTheRecompute(d)) {
+            // to be judged when the document comes to it (postHlrTasks)
+            d->enforceRecompute();
             continue;
         }
         Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, d);

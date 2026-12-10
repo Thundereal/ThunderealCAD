@@ -54,9 +54,10 @@ void QGVNavStyleBlender::handleKeyReleaseEvent(QKeyEvent *event)
 void QGVNavStyleBlender::handleMousePressEvent(QMouseEvent *event)
 {
 //    Base::Console().Message("QGVNSBlender::handleMousePressEvent() - button: %d buttons: %d\n", event->button(), event->buttons());
-    // a new gesture: no two buttons in it yet
+    // a new gesture: no two buttons in it yet, and no menu waiting
     if (event->buttons() == event->button()) {
         twoButtons = false;
+        menuPending = false;
     }
     // LMB + RMB down is the pan's chord, moved or not (entry 237, the
     // reporter: "Two button press should not open menu")
@@ -120,6 +121,17 @@ void QGVNavStyleBlender::handleMouseReleaseEvent(QMouseEvent *event)
             event->accept();
         }
     }
+
+    // The menu asked for at the right button's press opens now, at its
+    // release, unless the gesture became the two-button chord: the release is
+    // the one moment every platform knows which it was.
+    if (event->button() == Qt::RightButton && menuPending) {
+        menuPending = false;
+        if (!twoButtons && !(event->buttons() & Qt::LeftButton)) {
+            event->accept();
+            pseudoContextEvent();
+        }
+    }
 }
 
 bool QGVNavStyleBlender::allowContextMenu(QContextMenuEvent *event)
@@ -129,6 +141,19 @@ bool QGVNavStyleBlender::allowContextMenu(QContextMenuEvent *event)
         //must check for a button combination involving context menu button
         if (QGuiApplication::mouseButtons() & Qt::LeftButton) {
             //LeftButton is down, so this is LMB + RMB - don't allow context menu
+            menuPending = false;
+            return false;
+        }
+        // Asked for at the right button's PRESS, as xcb asks (styleHints()
+        // ->contextMenuTrigger() is Press there; Windows asks at the release):
+        // whether this is a click or the start of the LMB + RMB pan is not
+        // known yet. Opening here put the menu up at the first button of a
+        // right-first chord, and the pan never started (register 323, the
+        // user: "the last one I did flash the menu instead of trigger the
+        // pan"). The page keeps the event (QGVPage::contextMenuEvent); the
+        // release decides (handleMouseReleaseEvent).
+        if (QGuiApplication::mouseButtons() & Qt::RightButton) {
+            menuPending = true;
             return false;
         }
         // LMB + RMB whose LMB went up first: the menu comes with the RMB's

@@ -52,6 +52,9 @@ private:
     /// down, a pan or not: no context menu at its end, whichever button is
     /// let go of last
     bool twoButtons = false;
+    /// The menu was asked for while the right button was still down (xcb asks
+    /// at the press): it is decided at that button's release instead
+    bool menuPending = false;
 };
 
 }

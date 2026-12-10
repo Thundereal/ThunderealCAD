@@ -4412,3 +4412,10 @@ fc_add_gui_test(GuiTechDrawDragAbortDecorations_tests_run
 fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
                 sketch-label-drag-abort.py
                 --timeout 300)
+
+# Under the Light theme a list's second rows are told apart: the property
+# editor's and the transaction panel's, the selection and the pointer's row
+# apart from both, greyed text still read (335).
+fc_add_gui_test(GuiLightThemeRowsStripe_tests_run
+                light-theme-rows-stripe.py
+                --timeout 300)

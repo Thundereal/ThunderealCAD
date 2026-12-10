@@ -148,6 +148,12 @@ public:
     virtual void hideValueDiff();
     /// What showValueDiff() shows now, as numbers by name; empty where nothing is
     virtual std::map<std::string, double> getValueDiff() const;
+    /** Why the last showValueDiff() showed nothing, for the user to be told
+     * (336): "shape", no such thing of the property is drawn here; "read",
+     * a value was not there to read; "faces", the two were read and have no
+     * face to compare. Empty after one that showed.
+     */
+    virtual const char *valueDiffRefusal() const;
     /** The newest change of property \a prop of this object that the log
      * holds on the branch the document is on: the refs of the value before
      * it and after, as showValueDiff() takes them -- "-" for none before,

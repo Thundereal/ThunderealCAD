@@ -4325,6 +4325,24 @@ bool TransactionLog::rowsBackTo(int64_t seq, std::vector<TouchedRow>& rows)
     return true;
 }
 
+int64_t TransactionLog::recentRows(int64_t from, std::vector<TouchedRow>& rows)
+{
+    rows.clear();
+    if (_recentAt != _c._rewrites) {
+        _recent.clear();
+        _recentAt = _c._rewrites;
+    }
+    int64_t cur = _head;
+    for (; cur > 0 && cur >= from;) {
+        auto it = _recent.find(cur);
+        if (it == _recent.end())
+            return cur;
+        rows.push_back(it->second);
+        cur = it->second.parent;
+    }
+    return 0;
+}
+
 int64_t TransactionLog::onCommit(const Transaction& txn, const char* kind, const char* origin,
                                  int64_t inverts, bool* unchanged)
 {

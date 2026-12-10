@@ -720,7 +720,10 @@ public:
     /// Open another process's live store to read it (docs/WorkerProcess.md
     /// sec 3): read-only, through its WAL -- not immutable, since its
     /// owner goes on writing it -- never migrated, never written.
-    static std::unique_ptr<TransactionStore> openSQLiteReader(const std::string& path);
+    /// `busyMs`: how long a read waits for a lock before it fails with
+    /// SQLITE_BUSY (thrown); 0 for a reader that must not wait at all.
+    static std::unique_ptr<TransactionStore> openSQLiteReader(const std::string& path,
+                                                              int busyMs = 5000);
 };
 
 } // namespace App

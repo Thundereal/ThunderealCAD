@@ -981,7 +981,15 @@ void ProgressBar::setupTaskBarProgress()
 
 bool ProgressBar::eventFilter(QObject* o, QEvent* e)
 {
-    if (sequencer->isRunning() && e) {
+    // Only while a sequence owns the GUI thread. The filter is installed by
+    // a blocking sequence and held through the teardown's grace period, and
+    // the teardown waits for every sequence to end -- a progressive load's
+    // KeepInteractive drain among them. With the test on isRunning() alone,
+    // the file read's filter outlived it by the whole drain: every key on
+    // the GUI thread was swallowed, and the main window's close was refused
+    // without a word, though a drain is sliced on the event loop precisely
+    // so the window stays usable (register 298).
+    if (sequencer->isRunning() && Base::SequencerManager::blockingCount() > 0 && e) {
         QThread* currentThread = QThread::currentThread();
         QThread* thr = this->thread(); // this is the main thread
         if (thr != currentThread) {

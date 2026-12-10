@@ -458,6 +458,8 @@ private:
     bool bKeepInteractive {false};
     bool bNoException {false};
     bool bStandalone {false};
+    /// counted in SequencerManager::blockingCount() for as long as it lives
+    bool bHoldsThread {false};
     QThread *ownerThread {nullptr};
 
     SequencerLauncher(const SequencerLauncher&) = delete;
@@ -522,6 +524,12 @@ public:
 
     /** Lock-free count of live launchers (cheap "is anything running?"). */
     static size_t activeCount();
+    /** Lock-free count of live launchers that own the GUI thread: made on
+     * it and not KeepInteractive. Zero while only sliced sequences run --
+     * a progressive load's drain -- however many of them there are, and
+     * what the indicator's input filter asks before it swallows anything
+     * (Gui::ProgressBar::eventFilter). */
+    static size_t blockingCount();
     /** Consolidated snapshot of all running sequences (locks briefly),
      * reporting at most \a maxLevels nesting levels per thread. */
     static Snapshot snapshot(size_t maxLevels = 5);

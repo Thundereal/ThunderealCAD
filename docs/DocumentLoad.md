@@ -907,6 +907,14 @@ of sec 4 -- so a filter taken for a phase of seconds is held for the entire
 load. `KeepInteractive` correctly declines to install one but cannot
 release one already held.
 
+UPDATE 2026-12-10 (register 298): the pointer was given back below, but
+the held filter went on swallowing every key and the main window's close
+for the whole load. The filter now asks
+`Base::SequencerManager::blockingCount()` -- the live launchers that own
+the GUI thread -- before it swallows anything, so a held filter is inert
+while only sliced sequences run. The hold itself is unchanged
+(`drain-input-reaches.py`).
+
 WARNING -- The wheel worked throughout, which reads like a deliberate exemption
 and is not one: `QEvent::Wheel` appears in neither the swallow list nor
 the press case and falls through the `default:` arm. Nothing exempted

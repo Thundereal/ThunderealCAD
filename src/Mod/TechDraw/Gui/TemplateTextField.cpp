@@ -29,6 +29,8 @@
   #include <QTextDocument>
 #endif // #ifndef _PreCmp_
 
+#include <App/Application.h>
+#include <App/Document.h>
 #include <Base/Console.h>
 #include <Mod/TechDraw/App/DrawTemplate.h>
 
@@ -82,7 +84,21 @@ void TemplateTextField::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
 //            QString qsClean = ui.getFieldContent().toHtmlEscaped();
             QString qsClean = ui.getFieldContent();
             std::string utf8Content = qsClean.toUtf8().constData();
-            tmplte->EditableTexts.setValue(fieldNameStr, utf8Content);
+            // An undo step of its own, as the annotation editors make
+            // theirs; none for a text left as it was. A step already open
+            // -- a task panel's -- takes the write and stays open (331)
+            if (utf8Content != tmplte->EditableTexts[fieldNameStr]) {
+                App::Document* doc = tmplte->getDocument();
+                const bool open = App::GetApplication().getActiveTransaction()
+                    || (doc && doc->hasPendingTransaction());
+                if (!open) {
+                    App::GetApplication().setActiveTransaction("Edit template text");
+                }
+                tmplte->EditableTexts.setValue(fieldNameStr, utf8Content);
+                if (!open) {
+                    App::GetApplication().closeActiveTransaction();
+                }
+            }
         }
 
     } else {

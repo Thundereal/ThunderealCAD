@@ -26,9 +26,15 @@ Qt6 / toolchain / mcp_console work.
 | FreeCAD fork | `~/works/sw/fcad` | `LinkVibe` → `realthunder/FreeCAD` | main project |
 | OCCT fork | `~/works/sw/occt` | `LinkVibe-801` → `realthunder/OCCT` | geometry kernel (patched), **the version FreeCAD builds against**; `LinkVibe` is the same fork on 7.7.2 |
 | Coin3D fork | `~/works/sw/coin` | `LinkVibe` → `realthunder/coin` | scene graph |
-| pivy 0.6.10 | `~/works/sw/pivy` | `rt-0.6.10` (local; origin is upstream `coin3d/pivy`) | Coin Python bindings (patched) |
+| pivy 0.6.10 | `~/works/sw/pivy` | `rt-0.6.10` -> `realthunder/pivy` (was local, with upstream `coin3d/pivy` as origin) | Coin Python bindings (patched) |
 | freecad-rt-feedstock | `~/works/sw/freecad-rt-feedstock` | `LinkVibe` → `realthunder/...` | FreeCAD conda recipe (Qt6, builds from FreeCAD `LinkVibe`) |
 | pivy-feedstock | `~/works/sw/pivy-feedstock` | `LinkVibe` → `realthunder/...` | pivy conda recipe (carries the rpath patch) |
+
+**The FreeCAD row is history for where work lands (2026-12-10).** Work on this
+tree now lands on `main` of the product repo, `Thundereal/ThunderealCAD`, not
+on `LinkVibe` of `realthunder/FreeCAD`; clone that and branch off `main`. The
+sibling forks are unchanged -- OCCT `LinkVibe-801`, Coin `LinkVibe` and pivy
+`rt-0.6.10`, each cloned from its `realthunder` GitHub fork.
 
 Paths above are the Linux box; the Windows box mirrors the same set of repos and
 branches under a different root — see [Layout](#layout-1) in the Windows section.
@@ -2291,7 +2297,7 @@ absolute root is written down.
 |---|---|
 | miniforge | `..\miniforge3` |
 | conda env | `.conda\freecad` |
-| FreeCAD fork | `.` (branch `LinkVibe`) |
+| FreeCAD fork | `.` (branch `main` of the product repo since 2026-12-10; `LinkVibe` before -- see [Repositories](#repositories)) |
 | OCCT fork | `..\occt` (branch `LinkVibe-801`) |
 | Coin fork | `..\coin` (branch `LinkVibe`) |
 | pivy fork | `..\pivy` (branch `rt-0.6.10`) |
@@ -2299,6 +2305,12 @@ absolute root is written down.
 | Coin install | `..\install\coin-win-relwithdebinfo` |
 | FreeCAD build | `build\win-relwithdebinfo-801` |
 | dev shell | `.conda\run.cmd` |
+
+**The programs are branded (2026-12-10):** the build's `bin` holds
+`Thundereal.exe` (the GUI) and `ThunderealCmd.exe` (the console), not
+`FreeCAD.exe` and `FreeCADCmd.exe`. Commands in this section name the new
+ones; where an older account below names the old ones, it is describing what
+ran at the time.
 
 The env prefix is **not** arbitrary: the repo's `conda-windows` preset hardcodes
 `${sourceDir}/.conda/freecad`. `.conda/` is already covered by the repo's `.*`
@@ -2343,7 +2355,14 @@ and keeps the Linux-style in-repo layout.
   the same and also clears stale artefacts from renamed targets.
 - **Miniforge** (not Miniconda — see the channel note below). Installs unattended with
   `Miniforge3-Windows-x86_64.exe /InstallationType=JustMe /RegisterPython=0 /AddToPath=0
-  /S /D=<prefix>` (`/D` last, unquoted).
+  /S /D=<prefix>` (`/D` last, unquoted). On a box with endpoint security the
+  silent install took about 10 minutes on 2026-12-10 and looks stalled while it
+  works -- see [the endpoint-security section](#when-processes-start-and-then-never-run-endpoint-security)
+  before killing it.
+- **The clones** (2026-12-10): this repo from the product repo, branch `main`
+  (see [Repositories](#repositories)); OCCT `LinkVibe-801`, Coin `LinkVibe` and
+  pivy `rt-0.6.10` from their `realthunder` GitHub forks, into the sibling
+  directories of the layout table.
 - Git for Windows, and optionally the gh CLI (the winget MSI needs elevation; the
   portable zip from the GitHub releases page needs none). Set `user.name`/`user.email`
   before the first commit — a fresh box has neither, and the failure only surfaces at
@@ -2357,6 +2376,19 @@ and keeps the Linux-style in-repo layout.
   it configures fine until the next pull and then stops. `src/3rdParty/cycles` is the
   one submodule to leave alone unless you want the path tracer -- `BUILD_CYCLES`
   defaults OFF and the tree does not need it.
+
+  **The list has grown since (2026-12-10)**, and `--init --recursive` takes all
+  of it: besides `bgfx`, `OndselSolver`, `vg-renderer` and `cycles` there are
+  `src/3rdParty/MaterialX`, `src/3rdParty/imgui-node-editor`,
+  `src/3rdParty/chrono`, `src/3rdParty/spectra` and `tests/render/refs`.
+  `chrono` and `spectra` are what `BUILD_ASSEMBLY_CHRONO` needs (see "Building
+  FreeCAD" below), `MaterialX` carries an asset a GUI test imports, and
+  `tests/render/refs` holds the render tests' reference pictures. (The note
+  above that `BUILD_CYCLES` defaults OFF is older than the Cycles section
+  below, which records it ON since 2026-10-19.)
+- **Developer Mode, optional** (2026-12-10). It lets an unelevated process make
+  symlinks, which turns `ParameterSave.aLinkStaysALinkAndItsTargetIsWritten`
+  from a SKIP into a pass. Nothing in the build needs it.
 - **If an older Miniconda is also installed**, it exports `CONDA_EXE` into the ambient
   environment, and `conda.bat activate` honours a pre-set `CONDA_EXE`: the *old* conda
   then generates the activation script in its old format, the new `_conda_activate.bat`
@@ -2374,6 +2406,12 @@ serves conda-forge from independent infrastructure. On the first box
 IPs refusing TCP 443, IPv6-first DNS → `WinError 10051`), which forced the issue.
 `mirrored_channels` in `.condarc` is **not honored** by conda 26.3.2 — it still
 resolved to `conda.anaconda.org` — so give the channel URL directly.
+
+**Miniforge 26.9.4-2 ships that setting itself (2026-12-10).** Its installed
+`.condarc` already carries `mirrored_channels: conda-forge:` with
+`anaconda.org` and `prefix.dev` as the mirrors. Whether conda 26.9.4 honours
+that list was not tested: the file was replaced with the full-URL prefix.dev
+form below, as before.
 
 ```bat
 :: install-scoped .condarc at <miniforge>\.condarc
@@ -2394,6 +2432,30 @@ conda install -y -p .conda\freecad --override-channels -c realthunder -c conda-f
 (echo eigen=5.0.1=*_103& echo eigen-abi=5.0.1.100=*_103) >> .conda\freecad\conda-meta\pinned
 ```
 
+**The create line above is not the whole env (2026-12-10).** A box brought up
+fresh from it lacked packages the working boxes carry, each found later as a
+failure in its own place. What a complete env holds on top of the create line:
+
+- from conda-forge (the prefix.dev URL): `ply typing_extensions requests
+  defusedxml gitpython pyshp pysolar opencamlib debugpy openimageio embree
+  openimagedenoise calculix cogapp six packaging pillow shapely
+  cgal-cpp=6.2.1 rocksdb=10.6.2 gmp mpfr hdf5=1.14.6 av`
+- from the realthunder channel: `smesh`, `libarea` and `v8-embed`, installed
+  in one go together with conda-forge's `occt=8.0.1=novtk_*` so the solve
+  succeeds, and that `occt` then force-removed (`conda remove --force`, which
+  takes the one package and leaves its dependents) so no `TK*.dll` stays in
+  the env; then `ifcopenshell`, `splishsplash=2.19.1` and Eigen build 103 as
+  above
+- `pthreads-win32` by an `@EXPLICIT` file -- it cannot be solved, see the
+  [SMESH section](#smesh-install-it-without-letting-conda-resolve-occt)
+- `gmsh` in an env of its own (`.conda\gmsh`), never in this one -- the Linux
+  [FEM section](#fem-and-the-external-smesh-it-links) says why
+
+On that box the env's `conda-meta\pinned` already lists everything the next
+block asks for -- `qt6-main` and `pyside6` 6.11.2, `vtk` 9.6.2, `python` 3.12
+-- and the Eigen build 103 pins above (`eigen 5.0.1`), so a later install
+cannot move any of them.
+
 **`mcp` is there for the MCP debug console, and nothing fails without it until an
 agent tries to connect.** The env on this box was recreated on 2026-09-07 from a
 create line that did not have it, and every note written afterwards still said
@@ -2404,6 +2466,7 @@ or `NOT FOUND` -- so look there after rebuilding an env.
 silently.** `Mod/CAM`'s tool-bit serializers `import yaml` at module scope, so
 without it `TestCAMApp` does not import -- and `FreeCADCmd -t 0` reports that as
 one loader error among thousands of passes rather than as a missing module.
+(The program is `ThunderealCmd.exe` now, 2026-12-10; the run is the same.)
 Read the total, as the note at the top of `docs/Testing.md` says. It is in the
 env on the Linux box only because something else pulled it in.
 
@@ -2473,6 +2536,13 @@ Check afterwards that `<env>\Library\bin` carries `SMESH.dll` and friends and
 the `occt` dependency, so a later plain `conda install` into this env has to be
 given the same explicit-file treatment.
 
+**A second route, taken on a fresh box on 2026-12-10:** install `smesh`,
+`libarea` and `v8-embed` in one solve together with conda-forge's
+`occt=8.0.1=novtk_*`, which satisfies the dependency, then remove that `occt`
+alone with `conda remove --force`. The end state is the same -- smesh's
+record in `conda-meta`, no `occt` record and no `TK*.dll` -- and the same
+check afterwards applies.
+
 `cMake/FindSMESH.cmake` then finds it with no extra hints -- the env's `Library`
 is already first on `CMAKE_PREFIX_PATH`. Two things about that path are worth
 knowing:
@@ -2512,6 +2582,12 @@ conda install -p <env> -y --file pthreads_explicit.txt
 The explicit-file form is used here for the reason given above: the env's smesh
 record names an `occt` no channel can supply, so every plain `conda install`
 into it now fails to solve.
+
+**It is also the only form that works at all (2026-12-10).** Even in an env
+with no smesh, `pthreads-win32` cannot be solved: its conda-forge record asks
+for `vc 9`. So it always goes in by the `@EXPLICIT` file, from the mirror, and
+the download is checked against the `sha256` of its entry in that mirror's own
+`win-64/repodata.json` before installing.
 
 ### IfcOpenShell
 
@@ -2614,6 +2690,23 @@ both answered HTTP 200 in well under a second, and `conda search --override-chan
 the workaround below -- but check rather than assume, in either direction: whether
 it works is a property of the network you are on, not of the box.
 
+**The channel can also be down, not blocked (2026-12-10).** That day every
+host -- not only this network -- got HTTP 503 "no healthy upstream" from
+`conda.anaconda.org/realthunder`, so no relay would have helped either. The
+fallback was a package cache from another machine that has the packages: its
+`pkgs` directory holds the `.conda` files and, under `pkgs\cache`, its cached
+copy of the channel's index, and each file was checked against the `sha256`
+that cached index gives for it before being installed by `@EXPLICIT` as below.
+
+**A gmsh env from a down channel** (2026-12-10). gmsh and its `occt` both
+come from the realthunder channel, but most of what they depend on is
+conda-forge's. Solve those dependencies from the conda-forge mirror first --
+`fltk` 1.3.10, `libmed` 4.2 (`nompi`), `metis` 5.1.0, `tinyxml2` 11.0,
+`freeimage` 3.18 and the rest of the two packages' `depends` -- into
+`.conda\gmsh`, then add `gmsh` and `occt` on top by one `@EXPLICIT` file from
+the cached packages. The order matters: `@EXPLICIT` resolves nothing, so the
+dependencies have to be there before it runs.
+
 The route that works is to fetch the file somewhere with reachability and install it
 locally. Any host will do; this one uses the Linode in `~/.ssh/config`. Note that
 the `.ssh` directory in the Windows profile is a **symlink into WSL**, so Git Bash
@@ -2675,7 +2768,10 @@ before laying the package over it. Delete `Library\bin\area.dll`,
 `Library\include\libarea` first if the channel ever becomes reachable.
 
 `smesh` has no such fallback -- so a box in this position builds with
-`BUILD_FEM=OFF`, which is what the preset table below already has. IfcOpenShell
+`BUILD_FEM=OFF`, which is what the preset table below already has. (2026-12-10:
+the table below has since moved to the external `smesh` package; a box that
+cannot get it at all falls back to the bundled-SMESH settings that table
+records as history.) IfcOpenShell
 has a third route: not conda-forge, which carries only upstream, but a GitHub
 release asset off the fork's own repo -- see [IfcOpenShell](#ifcopenshell)
 above.
@@ -2783,7 +2879,7 @@ interactive prompt.
 ```
 
 The `PATH` entries are not optional: **Windows has no rpath**, so the locally built
-OCCT and Coin DLLs must be findable or `FreeCAD.exe` dies at load with a bare
+OCCT and Coin DLLs must be findable or `Thundereal.exe` dies at load with a bare
 `0xc0000135`. This is the Windows counterpart of the `$ORIGIN` problem the OCCT
 section above describes.
 
@@ -2843,8 +2939,11 @@ inherits `conda-windows-release` and overrides:
 | `BUILD_BGFX=ON` | the renderer |
 | `FREECAD_USE_PCL=OFF` | same trim as the Linux local preset |
 | `BUILD_WEB=ON` | the env above installs a matched `qt6-webengine`, so Web/Help/AddonManager build; the version-skew dance later in this section is only for an env already pinned to an older Qt. It costs the Web module's targets and a `-DQTWEBENGINE` on every FreeCADGui TU, so decide before the cold build rather than after |
-| `BUILD_FEM=ON`, `FREECAD_USE_EXTERNAL_SMESH=OFF`, `BUILD_FEM_NETGEN=OFF` | 2026-09-19: FEM builds here against the **bundled** `src/3rdParty/salomesmesh`, so it needs no `smesh` package at all -- which is what makes it reachable on this box, the `realthunder` channel being unreachable from this network. MEDFile resolves straight out of `.conda/freecad`, and `ply` must be installed there too. `BUILD_FEM_NETGEN` must stay OFF: MSVC defaults it ON, but it adds `-DFCWithNetgen` and links `NETGENPlugin`, a target only the external smesh package supplies. Linux uses the external SMESH instead |
+| `BUILD_FEM=ON`, `FREECAD_USE_EXTERNAL_SMESH=ON`, `BUILD_FEM_NETGEN=ON` | 2026-12-10: current boxes link the external `smesh` package from the realthunder channel, NETGEN on, as Linux does -- see [SMESH](#smesh-install-it-without-letting-conda-resolve-occt) (the package, `pthreads-win32` for the netgen headers) and, on a box that cannot reach the channel, [the fallback](#libarea-and-fetching-a-realthunder-package-when-anacondaorg-is-blocked). What follows is the earlier setting, `FREECAD_USE_EXTERNAL_SMESH=OFF` and `BUILD_FEM_NETGEN=OFF`, still the route for a box with no `smesh` package at all. 2026-09-19: FEM builds here against the **bundled** `src/3rdParty/salomesmesh`, so it needs no `smesh` package at all -- which is what makes it reachable on this box, the `realthunder` channel being unreachable from this network. MEDFile resolves straight out of `.conda/freecad`, and `ply` must be installed there too. `BUILD_FEM_NETGEN` must stay OFF: MSVC defaults it ON, but it adds `-DFCWithNetgen` and links `NETGENPlugin`, a target only the external smesh package supplies. Linux uses the external SMESH instead |
 | `ENABLE_DEVELOPER_TESTS=ON` | as on Linux since 2026-09-04; see "Running the C++ (GoogleTest) suites" |
+| `BUILD_ASSEMBLY_CHRONO=ON`, `CHRONO_BUILD_JOBS` | 2026-12-10, as the Linux preset: the Assembly's dynamics tests skip without Chrono. Needs the `chrono` and `spectra` submodules. Chrono builds as an ExternalProject with `CHRONO_BUILD_JOBS` compilers of its own, on top of the job pool -- see "Choosing N" below |
+| `BUILD_FLUID_SPLISHSPLASH=ON` | 2026-12-10, as the Linux preset: needs the `splishsplash=2.19.1` package from the realthunder channel, or the configure stops |
+| `FREECAD_PYODIDE_DIR`, `FREECAD_FCX_IMAGE_WHEEL`, `FREECAD_BUNDLED_WHEELS` | 2026-12-10: the sandbox's runtime, guest wheel and bundled wheels, all paths on this box -- see [The pyodide sandbox on Windows](#the-pyodide-sandbox-on-windows) |
 
 *** **On this box the preset is the authority on build flags, not your command
 line.** `tools\build-fcad.cmd` re-runs `cmake --preset win-relwithdebinfo-local`
@@ -2872,6 +2971,12 @@ and the bare `TKFillet.lib` has no `/LIBPATH`. **Configure still succeeds** and 
 prints a plausible OCCT version and library directory; the failure only appears at a
 link step thousands of targets later. Our OCCT ships
 `cmake/OpenCASCADEConfig.cmake`, which resolves every toolkit to an absolute path.
+
+**Do not chase the summary's `OCC:` line** (2026-12-10). The configure
+summary prints the library directory as `win64/vc14/lib` for a RelWithDebInfo
+OCCT, whose libraries are in `libi`. With the fallback OFF that is harmless:
+`build.ninja` links the absolute `libi\TK*.lib` paths that
+`OpenCASCADEConfig.cmake` gives.
 
 **bgfx is STATIC on Windows**, unlike the SHARED build used on Linux, and
 `src/3rdParty/CMakeLists.txt` now selects that per platform. bgfx applies its
@@ -2972,6 +3077,22 @@ pool. Measured on a bare `ninja`, whose own default here is 18, sampling running
 of the whole tree (7765 edges, `BUILD_WEB=ON`, bgfx's shader tools included)
 took about 75 minutes with no `C1060`. Copy the structure, not the 6.
 
+**When boxes share one machine, the number is assigned, not chosen** (2026-12-10).
+The 6 and the 12 above are each a whole machine's budget; where two boxes
+build on the same machine, each is given its share of it when it is set up,
+and that share is what goes into `run.cmd` and the pool.
+
+**Chrono adds compilers the pool does not count.** With
+`BUILD_ASSEMBLY_CHRONO=ON`, Chrono is an ExternalProject that runs its own
+build with `CHRONO_BUILD_JOBS` compilers on top of the pool, so while it
+builds the machine runs the pool plus four more (`CHRONO_BUILD_JOBS=4`).
+Budget for that, or lower `CHRONO_BUILD_JOBS`.
+
+Measured on a fresh 20-thread box at 6 jobs (2026-12-10): OCCT about 15
+minutes, Coin about 10, pivy about 3; FreeCAD's configure 200 s plus 40 s of
+generate; and a full cold build of `main` -- 10075 edges, with FEM, Chrono,
+SPlisHSPlasH and Web on -- about 1 h 50 min.
+
 Note also that `BGFX_BUILD_TOOLS_SHADER=ON` drags in **tint/Dawn** from bgfx's
 3rdparty tree — hundreds of heavy C++ TUs that dwarf FreeCAD's own code. It is needed
 to compile shaders (`ninja Renderer_assets`), but it is the single largest
@@ -3026,6 +3147,20 @@ launching. Neither script is in version control, so this is the record of it.
 Do not reach for these on a box without the problem; a stall watchdog will
 eventually misfire on a genuinely slow link.
 
+**The fingerprint has a false positive: Miniforge's silent installer**
+(2026-12-10). Run with `/S`, the installer exe sits at about 0.1 s of CPU, its
+threads in a `UserRequest` wait, for minutes on end -- exactly the stall
+above. But the work is done by its child, `_conda.exe constructor
+--extract-conda-pkgs`, which is progressing. Before killing an installer,
+look at its children and at the file count under the target prefix; if
+either is moving, wait. The install took about 10 minutes there.
+
+**The GUI suite meets it too** (2026-12-10). Run at 3 jobs under an endpoint
+scanner, about 3 of 655 GUI tests never started within the suite's 240 s
+guard: exit 124, no output, no `user.cfg` written. They are not defects --
+re-run alone (`--filter`, 1 job), all three passed. `docs/Testing.md`, "The
+GUI tests", has the rule that follows from it.
+
 ### The wrapper scripts in `..\tools`
 
 Everything above is the underlying command. Day to day these wrap it, and they carry
@@ -3047,10 +3182,22 @@ covered in the next section.
 **`build-fcad.cmd`** exists because `run.cmd` alone hid cmake failures -- it
 propagates the exit code, printing `BUILD-FCAD: CONFIGURE FAILED` or
 `BUILD-FCAD: BUILD FAILED` and ending with `BUILD-FCAD: OK`, which is the string
-worth grepping a log for. It also stages `area.dll` beside `FreeCAD.exe` after every
+worth grepping a log for. It also stages `area.dll` beside `Thundereal.exe` after every
 build: the libarea package's DLL is only ever imported by `.pyd` modules, and Python
 3.8+ does not search `PATH` for those -- only the app directory, `system32` and
 `os.add_dll_directory()` entries.
+
+**`pytest-fcad-pty.cmd` runs `pty_run.py` on the Miniforge base python**, not
+the env's, so `pywinpty` has to be in the base (2026-12-10). Install it there
+from the conda-forge mirror:
+
+```bat
+..\miniforge3\Scripts\conda.exe install -y -n base --override-channels -c https://prefix.dev/conda-forge pywinpty
+```
+
+**Keep the `.cmd` files CRLF.** Git Bash's `sed -i` writes a CRLF file back
+with LF line ends (2026-12-10), so a `.cmd` edited that way stops being CRLF.
+Edit them with a tool that keeps the line ends, or check with `file` after.
 
 **`run_cdb.ps1`** owns ONE console for the whole session, so do not hand-roll a
 `Start-Process` line. Plain invocation launches or relaunches, `-Status` prints the
@@ -3075,7 +3222,7 @@ that used to live here in `..\tools`, with its port 8791 and `FCAD_MCP_URL`
 dance, went with the 2026-09-06 rebuild of this box, and nothing said so:
 
 ```bat
-.conda\run.cmd python scripts\mcp_run.py --launch -- build\win-relwithdebinfo-801\bin\FreeCAD.exe
+.conda\run.cmd python scripts\mcp_run.py --launch -- build\win-relwithdebinfo-801\bin\Thundereal.exe
 .conda\run.cmd python scripts\mcp_run.py probe.py
 ```
 
@@ -3175,7 +3322,7 @@ every PDB it touches, so there the saving does not last past the next link.
 `-NoPdb` stages without them and deletes the ones already there.
 
 **The launcher** activates `.conda\user`, puts `deps\occt` and `deps\coin` first
-on `PATH`, and starts `bin\FreeCAD.exe` with the arguments it was given. The
+on `PATH`, and starts `bin\Thundereal.exe` with the arguments it was given. The
 user's FreeCAD keeps the default user directory (`%APPDATA%\FreeCAD`) -- that is
 their configuration; a test in the dev tree passes its own `--user-cfg` /
 `--system-cfg` and never the default. Two settings keep the MCP console from
@@ -3187,7 +3334,7 @@ the user's session on purpose, set the same `FC_MCP_ENDPOINT_DIR` for
 `mcp_run.py`; `FC_MCP_PORT=0` before the launcher turns the console off.
 
 **Under a debugger: `..\tools\fcad-user-cdb.cmd`.** The same launcher with
-`FCAD_USER_CDB` set, which starts `bin\FreeCAD.exe` as a child of
+`FCAD_USER_CDB` set, which starts `bin\Thundereal.exe` as a child of
 `..\tools\dbg\cdb.exe` in a console of its own -- a crash stops there at a
 prompt, and closing that window kills FreeCAD. It sets `_NO_DEBUG_HEAP=1`
 ([why](#four-things-that-will-waste-your-time)), and carries `-server
@@ -3428,7 +3575,7 @@ which is `Gui::Application(false)` and makes no window. **Until it was fixed it
 aborted, and had done since 2021.** It no longer aborts, but it still does not
 bind the Application methods -- `Gui::Application(false)` does not add them to
 the module -- so it is not the route to `cyclesDevices()` either. Run the script
-under `FreeCAD.exe`, where a real `QApplication` exists. (`showMainWindow()`
+under `Thundereal.exe`, where a real `QApplication` exists. (`showMainWindow()`
 under `FreeCADCmd` does bind them, but paints an unstyled window that never
 responds, because `FreeCADCmd` runs no event loop. Do not use it.)
 
@@ -3646,6 +3793,12 @@ Coin renames the library), which is the same
 no-rpath problem as everything else — the `.pth` in the section below already covers
 it, and `run.cmd`'s `PATH` covers a plain `python -c "from pivy import coin"`.
 
+**Next step of a bring-up, right after pivy: write `fcad-dev-dlls.pth`**
+(2026-12-10). It is a required step, not a fix for when something breaks --
+see [the `.pth` section](#python-cannot-find-the-occtcoin-dlls--path-is-not-enough)
+below. Nothing writes it for you, and a box without it fails its first
+console run.
+
 ### Windows-only source fixes
 
 The tree had never been built on Windows in this configuration — Qt6 (the port so far
@@ -3694,6 +3847,11 @@ calls only when **both** of these hold, and each is silent about the other:
    1. This box does; a stock Windows 10/11 install does not.
 2. The **process** declares `longPathAware` in its manifest.
 
+Setting the key needs no reboot (2026-12-10): it takes effect for every
+process started after it is set. Verified on a fresh box -- Miniforge's
+`python.exe`, started right after the key was written, wrote a 266-character
+path.
+
 Point 2 was missing until 2026-09-12, and the way it showed up is worth
 remembering, because it looks like a code bug: the conda env's `python.exe`
 wrote a 281-character path happily while `FreeCADCmd.exe` raised
@@ -3723,8 +3881,14 @@ has the account of that and the two other Windows-only defects beside it.
 
 ### Python cannot find the OCCT/Coin DLLs — `PATH` is not enough
 
+**This is a required bring-up step, not troubleshooting** (2026-12-10). Write
+the `.pth` below by hand into the env right after [building pivy](#building-pivy)
+and before the first run of FreeCAD: no script and no conda package creates
+it. A fresh box without it fails its very first console run, on `import
+Part` inside `freecad.fc_cadquery`. The rest of this section is why.
+
 `run.cmd` puts the OCCT and Coin binary directories on `PATH`, which is what
-`FreeCAD.exe` and `FreeCADCmd.exe` themselves need. It does **not** help
+`Thundereal.exe` and `ThunderealCmd.exe` themselves need. It does **not** help
 `import Part`: since Python 3.8 extension modules are loaded with
 `LOAD_LIBRARY_SEARCH_DEFAULT_DIRS`, which deliberately excludes `PATH`. The symptom
 is a startup that otherwise looks healthy — banner, version, embedded interpreter all
@@ -3748,7 +3912,7 @@ import os; [os.add_dll_directory(p) for p in (os.environ.get("FCAD_DEV_OCCT_BIN"
 section. Unset, the line is what it always was.
 
 `.pth` lines beginning with `import` are executed at interpreter startup, so this
-covers `FreeCADCmd`, the GUI, and any plain `python` in the env. The `isdir` guard
+covers `ThunderealCmd`, the GUI, and any plain `python` in the env. The `isdir` guard
 matters: `os.add_dll_directory()` raises on a missing path, which would otherwise
 break interpreter startup entirely. Copying the dependency DLLs into `build\bin`
 alongside the executables works too and is closer to the shipped layout, at the cost
@@ -3791,7 +3955,7 @@ whose `OCCT_BIN` is that package's `Library\bin` and which sets
 `FCAD_DEV_OCCT_BIN` to the same (`tools\run-upstream.cmd`, written by
 `mk_run_upstream.py`). `PATH` alone changes nothing, as above: the `.pth`
 names the fork's directory. Then `run-upstream.cmd
-build\...\bin\FreeCADCmd.exe <script>`; ask `GetModuleFileName` of
+build\...\bin\ThunderealCmd.exe <script>`; ask `GetModuleFileName` of
 `TKBRep.dll` which one was loaded before believing a result. Without the
 fork nothing is frozen (`ImmutableShapeValues` defaults off there), a STEP
 file is read in one go, and the fork's fixes to fillets, drafts and
@@ -3976,7 +4140,7 @@ non-interactive shell.
 ```bat
 :: dbg.txt:  sxe ld:FreeCADApp / g / .reload /f FreeCADApp.dll / lm vm FreeCADApp / k / q
 .conda\run.cmd ..\tools\dbg\cdb.exe -cf dbg.txt ^
-    build\win-relwithdebinfo-801\bin\FreeCADCmd.exe script.py
+    build\win-relwithdebinfo-801\bin\ThunderealCmd.exe script.py
 ```
 
 **Launch through `run.cmd`.** A debugger started outside it hands the child no
@@ -4048,6 +4212,47 @@ two substitutes that work on a release build are PageHeap (needs the SDK's `gfla
 which the WinDbg package does not include, or the IFEO registry keys — both admin) and
 MSVC's ASan, `/fsanitize=address`, which is compatible with `/MD` and with
 RelWithDebInfo. Neither has been tried here yet.
+
+### The pyodide sandbox on Windows
+
+Staged on a fresh box on 2026-12-10, so that the sandbox suites run rather
+than skip (`docs/Testing.md`, "The sandbox runtime"). **No emsdk is needed for
+the suites**: everything below is downloaded and checked, nothing is
+cross-built. The pieces, each checked before use:
+
+1. **The runtime**: `pyodide-core-314.0.6.tar.bz2` from pyodide's GitHub
+   release. Its sha256 is in the table in `src/App/ExpressionPyodide.cpp`
+   (`releases()`); check the tarball against it, unpack it, and check the six
+   runtime files the same table lists -- `pyodide.js`, `pyodide.mjs`,
+   `pyodide.asm.mjs`, `pyodide.asm.wasm`, `python_stdlib.zip`,
+   `pyodide-lock.json`.
+2. **numpy 2.4.6**, the pyodide wheel from the jsDelivr pyodide CDN, into the
+   same folder, checked against the sha256 that folder's `pyodide-lock.json`
+   gives for it.
+3. **The guest wheel**: `fcx_image` from PyPI, fetched and renamed from the
+   `pyemscripten` tag to the `pyodide` one as
+   [the guest toolchain section](#the-pyodide-sandbox-guest-toolchain) shows.
+   But see the open question below.
+4. **The bundled wheels**, `ipywidgets` and `traitlets`, by
+   `scripts/sandbox-fetch-wheels.py <dir>`, which checks their pinned hashes
+   and prints the value for the preset.
+
+Then name all three in `CMakeUserPresets.json`, so the first configure has
+them: `FREECAD_PYODIDE_DIR` (the unpacked runtime folder),
+`FREECAD_FCX_IMAGE_WHEEL` (the renamed wheel) and `FREECAD_BUNDLED_WHEELS`
+(the two wheels, `;`-separated, as the script prints them).
+
+**The PyPI guest wheel is older than the host.** `fcx_image` 0.1.0 on PyPI
+predates the guest's `_app.Version` (`OpAppVersion` in
+`src/App/ExpressionImage/FcxWire.h`), so with it
+`ExpressionImageAcceptanceTest.appVersionIsTheHosts` fails -- 1 of 103. It
+needs a guest wheel built from `main`. Not settled yet:
+
+- does the Windows build make the guest wheel itself when a cross-build env
+  is present, as the Linux box's build does?
+- where do the other Windows boxes get theirs? One carries a hand-kept wheel
+  of 2026-11-28. The durable answer is a newer published `fcx_image`, and
+  publishing one waits on the user's word.
 
 ### The WASM viewer on Windows
 

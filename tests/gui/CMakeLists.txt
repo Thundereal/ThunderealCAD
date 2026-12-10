@@ -1178,6 +1178,13 @@ fc_add_gui_test(GuiPdEditMenuInView_tests_run
                 pd-edit-menu-in-view.py
                 --timeout 180)
 
+# Register 340: the step label in the view's top row -- a plain drag snaps to
+# the step, the fine snap modifier to a tenth; typed, pinned, followed zoom;
+# a handle's own step greyed; the coarse settings gone from the edit's menu.
+fc_add_gui_test(GuiOnViewStepLabel_tests_run
+                on-view-step-label.py
+                --timeout 400)
+
 # The origin a PartDesign box's edit shows is highlighted under the pointer
 # whether or not the Origin group is visible (docs/HandsOnQueue.md entry 239,
 # the reporter 2026-10-28:

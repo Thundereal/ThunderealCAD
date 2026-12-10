@@ -63,6 +63,9 @@ public:
     App::PropertyDistance KinkLength;
 
     short mustExecute() const override;
+    /// Its view is still projecting its edges: made when they land
+    /// (DrawViewPart::postHlrTasks; register 297)
+    bool waitsForInputs() const override;
 
     DrawView* getParentView() const;
     QPointF origin;//WF never used??

@@ -99,6 +99,9 @@ public:
     Base::Vector3d getXYPosition(const char *viewTypeCStr);
 
     short mustExecute() const override;
+    /// Distributed automatically, with an item still projecting: made when
+    /// the last one lands (reportReady(); register 297)
+    bool waitsForInputs() const override;
     /** @name methods override Feature */
     //@{
     /// recalculate the Feature

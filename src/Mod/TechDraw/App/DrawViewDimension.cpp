@@ -658,6 +658,17 @@ short DrawViewDimension::mustExecute() const
     return DrawView::mustExecute();
 }
 
+bool DrawViewDimension::waitsForInputs() const
+{
+    for (auto obj : References2D.getValues()) {
+        auto view = dynamic_cast<DrawViewPart*>(obj);
+        if (view && view->waitingForResult()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 App::DocumentObjectExecReturn* DrawViewDimension::execute()
 {
 //    Base::Console().Message("DVD::execute() - %s\n", getNameInDocument());

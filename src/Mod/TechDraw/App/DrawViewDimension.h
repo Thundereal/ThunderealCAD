@@ -129,6 +129,9 @@ enum DimensionType {
 
 
     short mustExecute() const override;
+    /// A view it measures is still projecting: made at its end
+    /// (DrawViewPart::postHlrTasks, postFaceExtractionTasks; register 297)
+    bool waitsForInputs() const override;
     virtual bool has2DReferences() const;
     virtual bool has3DReferences() const;
     bool hasOverUnderTolerance() const;

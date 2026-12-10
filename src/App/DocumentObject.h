@@ -88,6 +88,7 @@ enum ObjectStatus {
     // passed it over -- while it is PendingRecompute; cleared with that.
     // What a callback asks of an object the recompute has still to come to
     // is left to it (TechDraw::DrawView::leftToTheRecompute, register 297).
+    // Set too on one passed over for waitsForInputs().
     RecomputePassed = 24,
 };
 
@@ -217,6 +218,17 @@ public:
     }
     /// Test if this document object must be recomputed
     bool mustRecompute() const;
+    /** Whether what it is made from is still being made outside the
+     * document's recompute -- on a thread, say -- by work that makes it when
+     * it ends. The recompute passes over it and leaves it touched: made now,
+     * it would be made against inputs not there yet, and again when they
+     * land (register 297). Nothing it depends on is held up by it, and what
+     * depends on it is made with what it has.
+     */
+    virtual bool waitsForInputs() const
+    {
+        return false;
+    }
     /// reset this document object touched
     void purgeTouched();
     /** The touched state as the transaction log records it

@@ -417,6 +417,9 @@ public:
 
     virtual void postHlrTasks();
     void makingFailed() override;
+    void makingCancelled();
+    std::vector<App::DocumentObject*> madeAtItsEnd() const override;
+    void facesEndedWithout();
     //! the view had nothing drawn when its file was opened, and has drawn
     //! nothing since: what a format kept by number alone is put on at its
     //! first drawing cannot be checked (CosmeticExtension::syncGeomFormatNames)

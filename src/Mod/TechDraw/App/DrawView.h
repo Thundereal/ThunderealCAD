@@ -144,6 +144,9 @@ public:
     /// After an error of the making, late or held: what is made from this
     /// view and can tell by itself that it failed is asked once
     virtual void makingFailed() {}
+    /// What waits for this view's making (App::DocumentObject::waitsForInputs)
+    /// and is made at its end (makeAtMakingsEnd()): nothing here
+    virtual std::vector<App::DocumentObject*> madeAtItsEnd() const { return {}; }
     /// The warnings since the last recompute, one per line
     const std::string& getLateWarnings() const { return m_lateWarnings; }
     App::DocumentObjectExecReturn* recompute() override;
@@ -180,6 +183,14 @@ public:
      * pass over it for none of its own properties changing.
      */
     static bool leftToTheRecompute(App::DocumentObject* obj);
+    /** Make `obj` -- a balloon, a dimension, a group -- at the end of the
+     * making it waited for (App::DocumentObject::waitsForInputs()), unless
+     * the recompute is still to come to it (leftToTheRecompute()). Made, it
+     * is up to date, and the touch the recompute left on it when it passed
+     * over it is purged; failed, it stays touched, as a recompute leaves
+     * one (register 297).
+     */
+    static void makeAtMakingsEnd(App::DocumentObject* obj);
 
     void translateLabel(std::string context, std::string baseName, std::string uniqueName);
 
@@ -216,6 +227,9 @@ private:
     /// leaves exactly these touched: the document takes everything above a
     /// failed object out of its queue, unmade (docs/TechDrawErrors.md 3.5)
     std::vector<App::DocumentObjectT> m_dueAbove;
+    /// The making outlived the view's recompute in the document's: what
+    /// waits for it was passed over there (madeAtItsEnd(), register 297)
+    bool m_leftAbove = false;
     /// reportLateError() outside a recompute: the view in error, as a failed
     /// recompute would have left it and what is above it
     void applyLateError(const std::string& why);

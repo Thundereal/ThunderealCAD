@@ -65,6 +65,8 @@ public:
     void unsetupObject() override;
 
     void postHlrTasks() override;
+    /// ... and its group, distributed automatically (reportReady())
+    std::vector<App::DocumentObject*> madeAtItsEnd() const override;
 
     DrawProjGroup* getPGroup() const;
     double getRotateAngle();

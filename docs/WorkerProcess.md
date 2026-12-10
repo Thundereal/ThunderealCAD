@@ -6903,6 +6903,16 @@ them: none of their own properties changed. `postHlrTasks` and
 late making's re-ask does by hand. In the worker's copy they are then
 made, against the projection just made, and put in here by `hasResult`.
 
+The made page first carried a fixture fault: the boxes' shapes, put back
+without element names, were put without their placements, so the
+migration's recompute moved the cutout to the origin and sixteen
+dimensions lost the corners they were made on -- rightly in error, no
+fault of the recovery ladder. On that broken fixture two dimensions, in
+error, had both their references put on one vertex (`Vertex5, Vertex5`):
+seen only there. Seen on a sound model, that is a ladder defect. The test's
+fixture keeps the placements, and takes the cutout away on purpose, so
+that the routes agree on errors as well as on the references followed.
+
 What is left of 313's page is the drawing (312): three dimensions followed
 by name, their labels not redrawn after the put-in. That is TechDraw's
 updates being side effects of `execute()`, to be made property-driven

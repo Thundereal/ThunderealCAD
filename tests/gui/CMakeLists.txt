@@ -694,6 +694,12 @@ fc_add_gui_test(GuiTdDoubleClickSwitchesEdit_tests_run td-double-click-switches-
 fc_add_gui_test(GuiTdDimensionDoubleClickAnywhere_tests_run td-dimension-double-click-anywhere.py
                 --timeout 300)
 
+# 2026-12-11, register 358: Cancel of a dimension's edit takes back the
+# edit's own drag, and no other's -- another dimension dragged on the page
+# meanwhile keeps its place and its undo step
+fc_add_gui_test(GuiTdEditCancelKeepsOtherDrag_tests_run td-edit-cancel-keeps-other-drag.py
+                --timeout 300)
+
 # 2026-11-26: TechDraw hover sets the preselection (the status bar names what
 # is under the mouse), and a dimension's arrow heads have no holes for the
 # face under them to take the mouse through.

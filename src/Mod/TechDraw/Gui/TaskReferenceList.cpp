@@ -133,12 +133,35 @@ void TaskReferenceList::refresh()
     m_message->setVisible(!text.isEmpty());
 }
 
+QListWidgetItem* TaskReferenceList::reattachRow(QListWidget* list)
+{
+    QListWidgetItem* current = list->currentItem();
+    if (current && (current->flags() & Qt::ItemIsEnabled)) {
+        return current;
+    }
+    QListWidgetItem* only = nullptr;
+    for (int i = 0; i < list->count(); ++i) {
+        QListWidgetItem* item = list->item(i);
+        if (!(item->flags() & Qt::ItemIsEnabled)) {
+            continue;
+        }
+        if (only) {
+            return nullptr;
+        }
+        only = item;
+    }
+    if (only) {
+        list->setCurrentItem(only);
+    }
+    return only;
+}
+
 void TaskReferenceList::onReattachToggled(bool checked)
 {
     if (!checked) {
         return;
     }
-    if (!m_list->currentItem()) {
+    if (!reattachRow(m_list)) {
         QSignalBlocker block(m_reattach);
         m_reattach->setChecked(false);
         QMessageBox::warning(Gui::getMainWindow(), tr("No reference selected"),

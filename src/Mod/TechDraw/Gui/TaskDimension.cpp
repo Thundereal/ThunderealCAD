@@ -44,6 +44,7 @@
 
 #include "ui_TaskDimension.h"
 #include "TaskDimension.h"
+#include "TaskReferenceList.h"
 #include "QGIViewDimension.h"
 #include "ViewProviderDimension.h"
 
@@ -270,8 +271,7 @@ void TaskDimension::showMessage()
 void TaskDimension::onReattachToggled(bool checked)
 {
     if (checked) {
-        auto item = ui->lwReferences->currentItem();
-        if (!item || !(item->flags() & Qt::ItemIsEnabled)) {
+        if (!TaskReferenceList::reattachRow(ui->lwReferences)) {
             QSignalBlocker block(ui->pbReattach);
             ui->pbReattach->setChecked(false);
             QMessageBox::warning(Gui::getMainWindow(), tr("No reference selected"),

@@ -4,16 +4,23 @@ threaded or with MakeInline, or by a worker (docs/WorkerProcess.md sec 111,
 
 A cut solid on a page in three views, with 24 DistanceX/DistanceY
 dimensions on pairs of each view's vertices, all of them top-level objects.
-Saved with the hole moved after the projection was stored and the boxes'
-shapes without element names, so the file asks for the migration and its
+Saved with the hole moved and the cutout taken clear of the solid after the
+projection was stored, and the boxes' shapes without element names (each
+keeping its placement), so the file asks for the migration and its
 recompute numbers the views' vertices afresh. The page is open when the
 migration is accepted. Claims, per route:
   - the recompute ends, by a worker where asked (one applied, none failed);
+  - in process, some dimensions are in error (the cutout's corners are
+    gone) and some valid;
   - every dimension's references, its formatted value and its error state
     are the in-process threaded route's: some followed to their vertices'
     new numbers by name, some in error; by a worker, before sec 111, all 24
     kept their old references, unjudged, and measured whatever vertex now
     held the old number.
+
+The first fixture lost the cutout's placement with its shape (makeBox
+without one), which moved the cutout and left 16 dimensions in error for
+a reason the test did not intend (sec 111, "the fixture's fault").
 """
 import os
 import time
@@ -115,12 +122,18 @@ def make(path):
     settle(doc)
     # the hole moved after the projection was stored: the migration's
     # recompute numbers the views' vertices afresh
-    b.Placement.Base = FreeCAD.Vector(6, 15, -5)
+    b.Placement.Base = FreeCAD.Vector(8, 15, -5)
+    # and the cutout gone (the box clear of the solid): what was made on its corners has no element
+    # there any more, in error on every route
+    c.Placement.Base = FreeCAD.Vector(60, -5, 14)
     # shapes with no element names: the file asks for the migration
     for obj in (a, c):
-        obj.Shape = Part.makeBox(obj.Length.Value, obj.Width.Value, obj.Height.Value)
+        # keeping its placement: the box's shape put without one moves it
+        bare = Part.makeBox(obj.Length.Value, obj.Width.Value, obj.Height.Value)
+        bare.Placement = obj.Placement
+        obj.Shape = bare
     for obj in doc.Objects:
-        if obj is not b:
+        if obj not in (b, c):
             obj.purgeTouched()
     doc.saveAs(path)
     FreeCAD.closeDocument(doc.Name)
@@ -184,7 +197,12 @@ def run():
         asked, here, _ = migrated(path, False, False)
         check("the migration asked and accepted", asked)
         check("24 dimensions after it", len(here) == 24, len(here))
-        note("INFO in process: %d in error" % sum(v[2] for v in here.values()))
+        check("some in error, the cutout's corners gone", any(v[2] for v in here.values()),
+              sorted(n for n, v in here.items() if v[2]))
+        check("some valid, followed or kept", any(not v[2] for v in here.values()))
+        note("INFO in process: %d in error, %d references moved" % (
+            sum(v[2] for v in here.values()),
+            sum(1 for v in here.values() if v[0] != ("Vertex0", "Vertex1"))))
         for name, worker, inline in (
             ("in process, MakeInline", False, True),
             ("by a worker", True, False),

@@ -154,6 +154,31 @@ serve-undo 8, split-view 44):
 Each driver launches the browser headless with no profile folder named, so it
 gets a throwaway one.
 
+**Setting up the browser rows on Windows (2026-12-10).** No admin is needed,
+and nothing goes into the repository or the user's own browser. Node comes
+with emsdk (`<emsdk>\node\<version>_64bit`, put on `PATH`). In a tools folder
+of your choice, outside the repository:
+
+    cd <tools>\puppeteer
+    npm init -y
+    npm i puppeteer-core @puppeteer/browsers
+    npx @puppeteer/browsers install chrome@stable --path <tools>\puppeteer\browsers
+
+The last line downloads Chrome for Testing from Google's own storage into
+`browsers\chrome\win64-<version>\chrome-win64\chrome.exe` (about 310 MB;
+puppeteer-core is about 16 MB). The runner then needs two variables:
+
+    set PUPPETEER_PATH=<tools>\puppeteer\node_modules\puppeteer-core
+    set CHROME=<tools>\puppeteer\browsers\chrome\win64-<version>\chrome-win64\chrome.exe
+
+The installed Edge or Google Chrome works as `CHROME` too (headless, with a
+throwaway profile). Chrome for Testing keeps the test off the browser the
+user browses with. **The plain `scripts/gui-test-suite.py` sets neither
+variable**, so under it the browser rows SKIP ("PUPPETEER_PATH is unset").
+Set them in the shell that runs the suite, or in a wrapper script. The
+suite's summary counts the rows skipped for an unset variable on a line of
+its own and names the variables. Keep `--out` short (above).
+
 **A browser test under a deep work directory (Windows, 2026-11-29).** puppeteer
 makes the browser's profile in the temporary folder, and `scripts/gui-test.cmd`
 points TEMP at `<outdir>\tmp`. Under a deep `<outdir>` the profile's IndexedDB

@@ -3348,6 +3348,15 @@ fc_add_gui_test(GuiTechDrawPageBackendLineWidths_tests_run
                 techdraw-page-backend-line-widths.py
                 --timeout 180)
 
+# Small text on a page drawn by the backend is as crisp and as dark as Qt
+# draws it, and does not shimmer as it moves: glyphs rasterised at their size
+# on the device, the text's origin on a whole device pixel (register 310)
+fc_add_gui_test(GuiTdPageTextSnapped_tests_run td-page-text-snapped.py --timeout 500)
+# the same at a device pixel ratio of 2
+fc_add_gui_test(GuiTdPageTextSnappedDpr2_tests_run td-page-text-snapped.py --timeout 500)
+set_property(TEST GuiTdPageTextSnappedDpr2_tests_run APPEND PROPERTY
+             ENVIRONMENT "QT_SCALE_FACTOR=2")
+
 # A TechDraw page drawn by the backend has the Qt page's hatch on a cut face:
 # zoomed out most of its lines were dropped and the rest drawn at full
 # strength, zoomed in it went soft.

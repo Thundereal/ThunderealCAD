@@ -11,6 +11,14 @@ items" (a task panel's OK). Claims:
   - a sketch's edit left after a change: the sketch made here, the rest
     by a worker the same way;
   - with nothing long after it, OK makes it all here at once.
+
+"At once" is measured against the same edit's end with nothing long after
+it, in the same run: no longer than that one plus half of what the long
+object takes (SLEEP). Not a number of seconds of its own: what an OK takes
+is the machine's -- 0.02 to 0.2 s for the same plain OK on the Windows box
+from one run to the next -- and a box whose monitor sleeps paces its frames
+about 6 times slower (docs/Testing.md, "A sleeping monitor slows the
+frames"). What is claimed is the relation: the long object not waited for.
 """
 import os
 import time
@@ -27,6 +35,8 @@ import TestWorkerPool
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 V = FreeCAD.Vector
+# what the long object's execute() takes, the time an OK must not wait for
+SLEEP = 1.0
 
 
 def note(msg):
@@ -88,7 +98,7 @@ def run():
         pad.Length = 5
         slow = doc.addObject("App::FeaturePython", "Slow")
         TestWorkerPool._Counted(slow)
-        slow.Sleep = 1.0
+        slow.Sleep = SLEEP
         slow.setExpression("Input", "Pad.Shape.Volume")
         doc.recompute()  # each made once here: what it takes is known
         pool = FreeCAD.workerPool(doc)
@@ -102,10 +112,10 @@ def run():
         pump(1.0)  # the panel's preview made
         began = time.time()
         FreeCADGui.Control.activeTaskDialog().accept()
-        took = time.time() - began
+        padTook = time.time() - began
         pump(0.2)
-        check("the Pad's OK closed the dialog at once",
-              FreeCADGui.Control.activeDialog() is False and took < 0.6, took)
+        # how long, judged below against the plain OK
+        check("the Pad's OK closed the dialog", FreeCADGui.Control.activeDialog() is False)
         check("... the Pad made here", abs(pad.Shape.Volume - 700) < 1e-6
               and "Touched" not in pad.State, (pad.Shape.Volume, pad.State))
         check("... what reads it with a worker", pool.recomputing() and slow.Result == 1000,
@@ -123,9 +133,8 @@ def run():
         pump(0.3)
         began = time.time()
         FreeCADGui.ActiveDocument.resetEdit()
-        took = time.time() - began
+        sketchTook = time.time() - began
         pump(0.2)
-        check("leaving the sketch came back at once", took < 0.6, took)
         check("... the sketch made here", "Touched" not in sketch.State
               and abs(sketch.Shape.BoundBox.XLength - 12) < 1e-6, sketch.State)
         check("... the rest with a worker", pool.recomputing(), pool.recomputeInfo())
@@ -145,12 +154,35 @@ def run():
         pump(1.0)
         typeInto("lengthEdit", "9")
         pump(1.0)
+        began = time.time()
         FreeCADGui.Control.activeTaskDialog().accept()
+        padPlain = time.time() - began
         pump(0.2)
         check("nothing long after: made here at once",
               not pool.recomputing() and slow.Result == 2 * round(pad.Shape.Volume)
               and slow.MadeBy == os.getpid() and pad.Length.Value == 9,
               (slow.Result, slow.MadeBy))
+        FreeCADGui.ActiveDocument.setEdit(sketch.Name)
+        pump(1.0)
+        sketch.setDatum(4, FreeCAD.Units.Quantity("11 mm"))
+        pump(0.3)
+        began = time.time()
+        FreeCADGui.ActiveDocument.resetEdit()
+        sketchPlain = time.time() - began
+        pump(0.2)
+        check("nothing long after: leaving the sketch made it all here",
+              not pool.recomputing() and "Touched" not in sketch.State
+              and slow.Result == 2 * round(pad.Shape.Volume) and slow.MadeBy == os.getpid(),
+              (slow.Result, slow.MadeBy, sketch.State))
+
+        # "At once": against the same edit's end with nothing long after
+        # it, in this run -- the long object's time not waited for
+        for what, took, plain in (("the Pad's OK closed the dialog at once", padTook, padPlain),
+                                  ("leaving the sketch came back at once", sketchTook,
+                                   sketchPlain)):
+            check(what, took < plain + 0.5 * SLEEP,
+                  "%.3f s; with nothing long after %.3f s; bound %.3f s"
+                  % (took, plain, plain + 0.5 * SLEEP))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

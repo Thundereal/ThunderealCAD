@@ -1643,6 +1643,21 @@ FreeCAD, while a window without one still reads as drawn. A 1 px
 `SendInput` mouse nudge wakes it; awake, `view-cell-close-keeps-the-picture.py`
 passes on the screen.
 
+**A sleeping monitor slows the frames on the hidden desktop too**
+(2026-12-10). Asleep, a spinning 3D view there got 6 to 14 frames a
+second; awake, 60 to 64, the screen's refresh -- so anything paced by
+frames runs about 6 times slower while the display sleeps, which on a
+box whose monitor is kept off is most of a night run. The logic is the
+same either way: `readback-frame-mode.py` failed 10 runs of 10 alone,
+every mode's waits right, because it counted a report line as the spin's
+only at 20 frames or more (319). So a test claims no number of frames per
+line or per second, and no milliseconds a GPU's speed sets: it judges by
+relation -- one mode against another, a line by its share of the busiest
+line. To see whether a failure is the display's, run the test once with
+the display woken (a 1 px `SendInput` mouse nudge there and back, the
+pointer left where it was) and put it back to sleep after
+(`PostMessage(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, 2)`).
+
 **A Windows run is shaped like the xvfb one** (2026-11-24): the tests count
 pixels, pick and measure widgets against `gui-test.sh`'s screen, and a
 wide high-DPI monitor is not that screen. `gui-test.cmd` sets

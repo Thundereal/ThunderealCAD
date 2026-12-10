@@ -278,7 +278,7 @@ class SQLiteStore : public TransactionStore
 {
 public:
     explicit SQLiteStore(const std::string& path, bool readOnly = false, bool copy = false,
-                         bool shared = false)
+                         bool shared = false, int busyMs = 5000)
         : copy(copy)
     {
         // Read as it is: immutable says no lock and no -shm, so a blob
@@ -300,7 +300,7 @@ public:
         }
         // A second connection to the file (sec 29.1) waits for a lock
         // instead of failing at once with SQLITE_BUSY (37.7 item 7).
-        sqlite3_busy_timeout(db, 5000);
+        sqlite3_busy_timeout(db, busyMs);
         sqlite3_commit_hook(db, countCommit, nullptr);
         try {
             if (shared) {
@@ -3636,9 +3636,10 @@ std::unique_ptr<TransactionStore> TransactionStore::openSQLite(const std::string
     return std::make_unique<SQLiteStore>(path, readOnly);
 }
 
-std::unique_ptr<TransactionStore> TransactionStore::openSQLiteReader(const std::string& path)
+std::unique_ptr<TransactionStore> TransactionStore::openSQLiteReader(const std::string& path,
+                                                                    int busyMs)
 {
-    return std::make_unique<SQLiteStore>(path, true, false, true);
+    return std::make_unique<SQLiteStore>(path, true, false, true, busyMs);
 }
 
 std::unique_ptr<TransactionStore> TransactionStore::openSQLiteCopy(const std::string& path)

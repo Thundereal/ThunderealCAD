@@ -1155,24 +1155,44 @@ void readRecorded(const Document& doc, Times& slot)
     if (!log || log->head() <= 0) {
         return;
     }
+    auto take = [&slot](const std::string& script) {
+        json record = json::parse(script, nullptr, false);
+        if (!record.is_object()) {
+            return;
+        }
+        for (const auto& o : record.value("objects", json::array())) {
+            auto s = o.find("s");
+            if (!o.is_object() || s == o.end() || !s->is_number()) {
+                continue;
+            }
+            const long id = o.value("id", 0L);
+            double& most = slot.recorded[id];
+            most = std::max(most, s->get<double>());
+        }
+    };
+    const int64_t head = log->head();
+    const int64_t from = std::max<int64_t>(0, head - 2000);
+    // On the GUI thread, at a worker recompute's start: never through the
+    // log's store(), which first waits for every write still queued --
+    // about 1 s on a large document. The rows this session made are in
+    // memory; the older ones are read through a reader of their own, as
+    // the log reads another process's, which takes no lock it would wait
+    // for (WAL; busy, nothing more is read and what there is stands)
+    std::vector<TransactionLog::TouchedRow> recent;
+    const int64_t rest = log->recentRows(from, recent);
+    for (const auto& row : recent) {
+        if (row.kind == "recompute" && !row.script.empty()) {
+            take(row.script);
+        }
+    }
+    if (rest <= 0 || log->path().empty() || !Base::FileInfo(log->path()).exists()) {
+        return;
+    }
     try {
-        const int64_t head = log->head();
-        for (const auto& t : log->store().chain(head, std::max<int64_t>(0, head - 2000))) {
-            if (t.kind != "recompute" || t.script.empty()) {
-                continue;
-            }
-            json record = json::parse(t.script, nullptr, false);
-            if (!record.is_object()) {
-                continue;
-            }
-            for (const auto& o : record.value("objects", json::array())) {
-                auto s = o.find("s");
-                if (!o.is_object() || s == o.end() || !s->is_number()) {
-                    continue;
-                }
-                const long id = o.value("id", 0L);
-                double& most = slot.recorded[id];
-                most = std::max(most, s->get<double>());
+        auto reader = TransactionStore::openSQLiteReader(log->path(), 0);
+        for (const auto& t : reader->chain(rest, from)) {
+            if (t.kind == "recompute" && !t.script.empty()) {
+                take(t.script);
             }
         }
     }
@@ -1770,6 +1790,9 @@ struct State
     bool retried = false;
     /// start() called by startAgain(), not by a client
     bool startingAgain = false;
+    /// start() called by handOverRisky(): what it reaches crashed a worker
+    /// before, so a death over it is not tried again (WorkerPool::Job::once)
+    bool handingOver = false;
     /// The last reason a recompute was not handed over for a class this
     /// process could not make: said once, not at each recompute (sec 93)
     std::string toldUnmade;
@@ -2426,6 +2449,55 @@ void quarantine(State& s, const WorkerPool::Result& r)
     FC_ERR(obj->getFullName() << ": " << why);
 }
 
+/** A recompute handed over for what crashed a worker before that did not
+ * end in `bound` seconds (handOverRisky()): its job is cancelled, and the
+ * object its worker was executing then -- or, not said, what it reaches
+ * that crashed one -- is left as a death leaves it: in an error that says
+ * so, not executed here, where it would hold the application as long.
+ * Said once for each object in a session.
+ */
+void tookTooLong(State& s, double bound)
+{
+    std::set<std::string> at;
+    if (auto pool = WorkerPool::of(s.doc, false)) {
+        for (auto& p : pool->progress()) {
+            if (p.tag == s.tag && p.stage == WorkerPool::Progress::Stage::Making
+                && !p.at.empty()) {
+                at.insert(p.at);
+            }
+        }
+    }
+    if (at.empty()) {
+        for (auto& name : s.names) {
+            if (s.risky.count(name)) {
+                at.insert(name);
+            }
+        }
+    }
+    WorkerRecompute::cancel(s.doc, "it took longer than expected in a worker");
+    static std::set<std::string> told;
+    for (auto& name : at) {
+        DocumentObject* obj = s.doc.getObject(name.c_str());
+        if (!obj) {
+            continue;
+        }
+        std::ostringstream ss;
+        ss << "its recompute, handed to a worker because it crashed one before, took longer than "
+              "expected there: not done after "
+           << static_cast<long>(bound)
+           << " s, and ended. It is not recomputed in this process, which it would hold as "
+              "long: change it, or what it uses, to have it tried again";
+        const std::string why = ss.str();
+        s.crashed[name] = why;
+        s.risky.insert(name);
+        s.clean.erase(name);
+        s.doc.setErrorDescription(obj, why.c_str());
+        if (told.insert(std::string(s.doc.getName()) + "#" + name).second) {
+            FC_WARN(obj->getFullName() << ": " << why);
+        }
+    }
+}
+
 /// Whether `obj` is not to be executed here (RecomputeHook::setRefusal)
 bool refuseCrashed(const DocumentObject& obj, std::string& why)
 {
@@ -2598,8 +2670,14 @@ bool handOverRisky(Document& doc, const std::vector<DocumentObject*>& objs)
     }
     std::string why;
     // Reached from a recompute that is being made: of a document that skips
-    // recomputes, a forced one
-    if (!WorkerRecompute::start(doc, objs, &why, doc.testStatus(Document::SkipRecompute))) {
+    // recomputes, a forced one. Not tried again on a second worker when its
+    // worker dies: it crashed one before, and this is the GUI's thread
+    // waiting (WorkerPool::Job::once)
+    s->handingOver = true;
+    const bool started =
+        WorkerRecompute::start(doc, objs, &why, doc.testStatus(Document::SkipRecompute));
+    s->handingOver = false;
+    if (!started) {
         FC_LOG(doc.getName() << ": a recompute reaching what crashed a worker made here: " << why);
         return false;
     }
@@ -2608,9 +2686,19 @@ bool handOverRisky(Document& doc, const std::vector<DocumentObject*>& objs)
     const long failed = s->info.failed;
     const long applied = s->info.applied;
     // Put in as it comes (wait() applies it), or the worker died again:
-    // what crashed is then refused here (quarantine)
-    WorkerRecompute::wait(doc);
-    return stateOf(doc) == s && (s->info.applied > applied || s->info.failed > failed);
+    // what crashed is then refused here (quarantine). Waited for so long
+    // only: a worker's time to be ready, and the job's -- four times what
+    // it reaches took when last made, at least a minute. A job that hangs
+    // would otherwise hold this thread for ever
+    const double bound = WorkerPool::readySeconds()
+        + std::max(60.0, 4 * WorkerRecompute::expectedSeconds(doc, objs));
+    WorkerRecompute::wait(doc, bound);
+    s = stateOf(doc);
+    if (s && making(*s)) {
+        tookTooLong(*s, bound);
+        return true;
+    }
+    return s && (s->info.applied > applied || s->info.failed > failed);
 }
 
 State& stateFor(Document& doc)
@@ -3332,6 +3420,7 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
         WorkerPool::Job job;
         job.kind = RecomputeKind;
         job.writes = true;
+        job.once = s.handingOver;
         job.tag = s.tag;
         job.reads = names;
         json view = json::object();

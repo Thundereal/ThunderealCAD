@@ -240,7 +240,16 @@ def look(doc, name, shot):
     return got
 
 
-def dark_enough(got):
+#: the Good label as this run draws it: what another label's ink is judged
+#: against (dark_enough)
+GOOD = {}
+
+
+def glyphs(got):
+    return max(1, len("".join((got or {}).get("text", "").split())))
+
+
+def dark_enough(got, against=None):
     """the normal colour's text drawn dark: its ink, the pixels dark or black
     together -- how the antialiasing splits a glyph between the two differs
     by platform (the "40": dark 24 black 33 on macOS, dark 16 black 27
@@ -248,10 +257,22 @@ def dark_enough(got):
     27 or more on both. Read with
     Qt drawing the page: the backend layer's thin glyphs blend into the
     background's blue, and what 304 changes is the error colour, which is
-    read either way"""
+    read either way.
+
+    The Good label is the reference, held to that bound. Any other label is
+    held to Good as this run drew it, ink per glyph (356): a fixed bound
+    cannot hold across platforms and texts -- on Windows the repointed "20"
+    has 15 (dark 8, black 13), 0.45 of the "40"'s 33 per glyph, its glyphs
+    thinner. At least a third of Good's ink per glyph: the dark "20" there
+    is 7.5 a glyph against 5.5, a red label's antialiased fringe 2.6 (the
+    "34.64": ink 13 under 61 red), so the bound sits between the two"""
     if TDGEN.GetBool("PageRendererVg", False):
         return True
-    return got.get("label_ink", 0) > 15
+    if not against or not against.get("label_ink"):
+        # no Good drawn to judge by: the reference's own bound
+        return got.get("label_ink", 0) > 15
+    per_glyph = against.get("label_ink", 0) / glyphs(against)
+    return got.get("label_ink", 0) / glyphs(got) >= per_glyph / 3.0
 
 
 def same_rect(a, b, tol=2.0):
@@ -398,6 +419,8 @@ def scenario(doc, page, views, dims, made):
     check("Good: valid, drawn dark with its number, not red",
           not in_error(good) and got and got["text"].startswith("40")
           and got.get("label_red", 1) < 5 and dark_enough(got), show(got))
+    if got:
+        GOOD.update(got)
 
     for tag, dim in (("Lost", lost), ("Flat", flat), ("Blank", blank)):
         check("%s: in error, said in its status" % tag,
@@ -563,8 +586,8 @@ def run():
               "with its number, nothing red, no flag",
               not in_error(flat) and abs(flat.getRawValue() - 20.0) < 1e-6 and got
               and got["text"].startswith("20") and got.get("label_red", 1) < 5
-              and dark_enough(got) and not got["flag"] and got["lines"] is not None,
-              (flat.State, show(got)))
+              and dark_enough(got, GOOD) and not got["flag"] and got["lines"] is not None,
+              (flat.State, show(got), "Good's ink %s" % GOOD.get("label_ink")))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

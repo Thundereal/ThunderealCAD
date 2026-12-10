@@ -50,6 +50,7 @@
 #include <Mod/TechDraw/App/Geometry.h>
 
 #include "QGIViewDimension.h"
+#include "DragStepOwner.h"
 #include "PreferencesGui.h"
 #include "QGIArrow.h"
 #include "QGIDimLines.h"
@@ -855,6 +856,9 @@ void QGIViewDimension::datumLabelDragFinished()
         && std::fabs(-y - dim->Y.getValue()) < Precision::Confusion()) {
         return;
     }
+    // the drag's step is the dragged object's own, not that of another
+    // object's edit running in the page (register 358)
+    DragStepOwner owner(dim);
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Drag Dimension"));
     Gui::cmdAppObject(dim, std::ostringstream() << "X = " << x);
     Gui::cmdAppObject(dim, std::ostringstream() << "Y = " << -y);

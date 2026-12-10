@@ -2873,6 +2873,8 @@ bool ViewProviderPartExt::showValueDiff(const char *prop, const std::string &a,
                                         const std::string &b, float position,
                                         bool differencesOnly, const std::string &mode)
 {
+    // Why nothing is shown, if it is not: what does not hold the property
+    diffRefused = "shape";
     ShapeDiffView::Mode how = ShapeDiffView::Mode::Faces;
     if (mode == "material")
         how = ShapeDiffView::Mode::Material;
@@ -2916,6 +2918,7 @@ bool ViewProviderPartExt::showValueDiff(const char *prop, const std::string &a,
             return !shape.isNull();
         };
         Part::TopoShape shapeA, shapeB;
+        diffRefused = "read";
         if (!at(a, shapeA) || !at(b, shapeB) || (shapeA.isNull() && shapeB.isNull()))
             return false;
         // What a value is known by, for what is kept of the two: its ref,
@@ -2928,6 +2931,8 @@ bool ViewProviderPartExt::showValueDiff(const char *prop, const std::string &a,
         // In its edit mode the two states are the session's, and outside
         // it the document's scene has them (sec 32.19)
         auto view = std::make_unique<ShapeDiffView>(*this, diffSession, diffWorld);
+        // Read, and nothing to compare of them: no face
+        diffRefused = "faces";
         if (!view->show(shapeA, shapeB, how, known(a), known(b)))
             return false;
         diffView = std::move(view);
@@ -2935,6 +2940,7 @@ bool ViewProviderPartExt::showValueDiff(const char *prop, const std::string &a,
         diffA = a;
         diffB = b;
     }
+    diffRefused = "";
     diffView->setMode(how);
     diffView->setOptions(position, differencesOnly);
     return true;
@@ -2956,6 +2962,11 @@ void ViewProviderPartExt::hideValueDiff()
 bool ViewProviderPartExt::showsValueDiffOf(const char *prop) const
 {
     return prop && !hasGivenShape && std::string(getShapePropertyName()) == prop;
+}
+
+const char *ViewProviderPartExt::valueDiffRefusal() const
+{
+    return diffRefused;
 }
 
 std::map<std::string, double> ViewProviderPartExt::getValueDiff() const

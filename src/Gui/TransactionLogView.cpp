@@ -534,11 +534,17 @@ public:
         auto layout = new QHBoxLayout();
         layout->setContentsMargins(0, 0, 0, 0);
         rows->addLayout(layout);
-        layout->addWidget(new QLabel(QObject::tr("In the 3D view:"), this));
+        // On or off, in front of what it shows: it was the pair list's last
+        // item, "nothing" (336, the user: "if 'nothing' means off, why not
+        // just use a checkbox as enable/disable"), and is kept as left
+        _inView = new QCheckBox(QObject::tr("Show in the 3D view:"), this);
+        _inView->setObjectName(QStringLiteral("diffInView"));
+        _inView->setToolTip(QObject::tr("Draw the two values compared over their objects"));
+        _inView->setChecked(TransactionLogViewParams::getDiffInView());
+        layout->addWidget(_inView);
         _pair = new ShortCombo(this);
         _pair->setObjectName(QStringLiteral("diffPair"));
         _pair->addItems(pairs);
-        _pair->addItem(QObject::tr("nothing"));
         // As wide as some 14 characters when there is room, a few when
         // not, whatever the pairs are named: setPairLabel() names them
         // again, and a combo as wide as its longest item made the panel's
@@ -589,6 +595,14 @@ public:
                          [this](int) { update(); });
         QObject::connect(_position, &QSlider::valueChanged, this, [this](int) { update(); });
         QObject::connect(_only, &QCheckBox::toggled, this, [this](bool) { update(); });
+        QObject::connect(_inView, &QCheckBox::toggled, this, [this](bool on) {
+            TransactionLogViewParams::setDiffInView(on);
+            enableControls();
+            if (on && _pairChosen)
+                _pairChosen(_pair->currentIndex());
+            update();
+        });
+        enableControls();
         // What is picked is taken once the selection has settled: not from
         // inside its own signal, which taking it clears
         _again.setSingleShot(true);
@@ -689,10 +703,10 @@ public:
         setValues(doc, {{cid, prop, std::move(pairs), std::string()}}, false);
     }
 
-    /// The pair chosen now, by its place
+    /// The pair chosen now, by its place; -1 while nothing is shown
     int pair() const
     {
-        return _pair->currentIndex();
+        return _inView->isChecked() ? _pair->currentIndex() : -1;
     }
 
     /// Called when another pair is chosen, before its values are shown: for
@@ -739,6 +753,15 @@ private:
         return obj ? Base::freecad_dynamic_cast<ViewProviderDocumentObject>(
                          Application::Instance->getViewProvider(obj))
                    : nullptr;
+    }
+
+    /// What chooses how the two are shown, there only while they are
+    void enableControls()
+    {
+        const bool on = _inView->isChecked();
+        for (QWidget* control : {static_cast<QWidget*>(_pair), static_cast<QWidget*>(_mode),
+                                 static_cast<QWidget*>(_position), static_cast<QWidget*>(_only)})
+            control->setEnabled(on);
     }
 
     void hideAll()
@@ -867,7 +890,7 @@ private:
 
     void update()
     {
-        const int index = _pair->currentIndex();
+        const int index = pair();
         std::vector<App::DocumentObjectT> shown;
         std::set<ViewProviderDocumentObject*> views;
         std::map<std::string, double> found;
@@ -883,6 +906,19 @@ private:
         // The states read for what the log let go, and what of it there is
         std::set<int64_t> rows;
         LetGo letGo;
+        // Why an object meant is not shown, the likeliest first (336, the
+        // user: "say so when cannot compared"): by the order of the objects
+        std::vector<App::DocumentObject*> unshown;
+        std::map<App::DocumentObject*, Why> why;
+        auto cannot = [&](App::DocumentObject* obj, Why reason) {
+            auto it = why.find(obj);
+            if (it == why.end()) {
+                unshown.push_back(obj);
+                why.emplace(obj, reason);
+            }
+            else if (reason > it->second)
+                it->second = reason;
+        };
         // A copy: reading what the log let go opens a document, and the
         // panel may be put on another one under the loop, which clears
         // _values (sec 39, G2).
@@ -899,11 +935,22 @@ private:
             if (_chosenOnly && !value.elsewhere && !chosen.count(obj))
                 continue;
             auto view = viewOf(value.object);
+            if (!view) {
+                cannot(obj, Why::NotShape);
+                continue;
+            }
             // One thing of an object at a time: its first value that shows
-            if (!view || views.count(view))
+            if (views.count(view))
                 continue;
             const Pair& pair = value.pairs[index];
             const bool shape = view->showsValueDiffOf(value.prop.c_str());
+            if (!shape) {
+                // Not this value: one of its others may be its shape. If it
+                // has none the view draws, it is no shape to compare.
+                if (!showsAny(obj, view))
+                    cannot(obj, Why::NotShape);
+                continue;
+            }
             std::string a = shape ? heldRef(pair.a, pair.aRow, rows, letGo, false) : pair.a;
             std::string b = shape ? heldRef(pair.b, pair.bRow, rows, letGo, false) : pair.b;
             auto show = [&]() {
@@ -921,8 +968,16 @@ private:
                 b = heldRef(b, pair.bRow, rows, letGo, true);
                 ok = (a != wasA || b != wasB) && show();
             }
-            if (!ok)
+            if (!ok) {
+                // As the view says: its shapes read and no face of them to
+                // compare; or one it could not read, which the log let go
+                // and nothing here has made again
+                const std::string refused = view->valueDiffRefusal();
+                cannot(obj, refused == "faces"   ? Why::NoFaces
+                            : refused == "shape" ? Why::NotShape
+                                                 : Why::LetGo);
                 continue;
+            }
             views.insert(view);
             shown.push_back(value.object);
             for (const auto& count : view->getValueDiff())
@@ -993,6 +1048,41 @@ private:
             _pending.stop();
         if (_picking != NotPicking)
             text = QObject::tr("Pick an object in the tree or the view");
+        // Of those not shown, how many, and the first one's reason
+        unshown.erase(std::remove_if(unshown.begin(), unshown.end(),
+                                     [&](App::DocumentObject* obj) {
+                                         auto view = viewOf(App::DocumentObjectT(obj));
+                                         return view && views.count(view);
+                                     }),
+                      unshown.end());
+        if (!unshown.empty() && _picking == NotPicking) {
+            App::DocumentObject* first = unshown.front();
+            const QString name = QString::fromUtf8(first->Label.getValue());
+            QString reason;
+            switch (why[first]) {
+            case Why::NoFaces:
+                reason = QObject::tr("%1 has no faces to compare (a sketch, a wire)").arg(name);
+                break;
+            case Why::NotShape:
+                reason = QObject::tr("%1 is not a Part shape (a mesh, points, no geometry): "
+                                     "nothing to compare").arg(name);
+                break;
+            case Why::LetGo:
+                reason = QObject::tr("%1: the log let go of its shape here, and nothing here "
+                                     "has it").arg(name);
+                break;
+            }
+            if (unshown.size() > 1)
+                reason = QObject::tr("%n object(s) cannot be compared; %1", "",
+                                     static_cast<int>(unshown.size())).arg(reason);
+            else
+                reason = QObject::tr("Cannot be compared: %1").arg(reason);
+            // With nothing shown it is what there is to say: not that no
+            // shape changed, which of these it did
+            text = text.isEmpty() || _shown.empty() ? reason : text + QStringLiteral("; ") + reason;
+            // Said of the objects: not again as a count of shapes
+            letGo.lost = 0;
+        }
         if (letGo.again > 0)
             text += (text.isEmpty() ? QString() : QStringLiteral("; "))
                   + QObject::tr("%n shape(s) the log let go, computed again at their row", "",
@@ -1003,10 +1093,26 @@ private:
                                 letGo.lost);
         auto own = _pairNotes.find(index);
         const QString note = own != _pairNotes.end() ? own->second : _note;
-        if (!note.isEmpty() && index >= 0 && index < _pair->count() - 1)
+        if (!note.isEmpty() && index >= 0 && index < _pair->count())
             text += (text.isEmpty() ? QString() : QStringLiteral("; ")) + note;
         _said->setText(text);
         _said->setToolTip(text);
+    }
+
+    /// Why an object is not shown, by how much it tells: the later the more
+    enum class Why { NotShape, NoFaces, LetGo };
+
+    /// Whether the view draws any property of `obj`: a shape to compare,
+    /// whose value did not change in this pair, or no shape at all
+    static bool showsAny(App::DocumentObject* obj, ViewProviderDocumentObject* view)
+    {
+        std::vector<App::Property*> props;
+        obj->getPropertyList(props);
+        for (auto prop : props) {
+            if (view->showsValueDiffOf(prop->getName()))
+                return true;
+        }
+        return false;
     }
 
     /// Of what update() asked for: shapes the log no longer holds, read from
@@ -1080,6 +1186,7 @@ private:
         }
     }
 
+    QCheckBox* _inView {nullptr};
     QComboBox* _pair {nullptr};
     QComboBox* _mode {nullptr};
     QSlider* _position {nullptr};

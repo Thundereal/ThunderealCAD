@@ -430,6 +430,7 @@ public:
     void hideValueDiff() override;
     std::map<std::string, double> getValueDiff() const override;
     bool showsValueDiffOf(const char *prop) const override;
+    const char *valueDiffRefusal() const override;
     //@}
 
     void setHighlightFaceEdges(bool enable);
@@ -1015,6 +1016,8 @@ protected:
     std::string diffProp;
     std::string diffA;
     std::string diffB;
+    /// Why the last showValueDiff() showed nothing (valueDiffRefusal())
+    const char *diffRefused = "";
     /// The edit session whose node what showValueDiff() shows is, and the
     /// frame the two states are in there; null outside the edit mode
     /// ViewProvider::ValueDiff, where it hangs under the object's root

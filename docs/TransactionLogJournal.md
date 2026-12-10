@@ -18533,7 +18533,10 @@ at here.
   cannot be turned while it is open. From a row it can. Making the merge
   dialog not modal is a change to the merge's flow, and a question.
 - *A value the log let go* (32.8): nothing is shown, and nothing says
-  why. The state's document is not yet asked.
+  why. The state's document is not yet asked. *(Asked since: 32.33. Said,
+  of the object, with the other reasons a change is not drawn -- no faces,
+  not a Part shape -- since 336: the guide's "When it cannot be
+  compared".)*
 - *Lines are not ghosted*: a kind's edges are drawn full at either end
   of the slider.
 - *A refresh of the panel drops it*: any commit rebuilds the op list,
@@ -18676,7 +18679,8 @@ newest of its run; an object kept, every shape its recomputes make.
 - The document is not marked modified by keeping; what is kept is
   written by the next save all the same. *(Marked since: 32.30.)*
 - 32.9's "a value the log let go" stands: nothing says why nothing is
-  shown, and the state's document is not asked.
+  shown, and the state's document is not asked. *(Both done since: 32.33
+  asks the state, 336 says why.)*
 
 **Tests.** `parttests.ShapeDiffTest.KeptShapesTest` (+5): left out when
 not kept; kept and read back with its names after the file is closed and

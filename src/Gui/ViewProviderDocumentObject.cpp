@@ -827,6 +827,11 @@ bool ViewProviderDocumentObject::showsValueDiffOf(const char *) const
     return false;
 }
 
+const char *ViewProviderDocumentObject::valueDiffRefusal() const
+{
+    return "shape";
+}
+
 namespace {
 /// The property whose change update() handles, for updateChildren(): what a
 /// group holding the object exports follows only its link properties

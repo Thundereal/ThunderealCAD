@@ -232,11 +232,12 @@ The two values are drawn over the object by their **material**:
 Here the bracket was made taller: what was added is the slab on top, and
 the status says how much.
 
-The line "In the 3D view:" has:
+The line "Show in the 3D view:" has:
 
 | Control | What it does |
 |---|---|
-| The first list (`before against after`) | Which two values are compared; `nothing` turns the overlay off. |
+| **Show in the 3D view:** | Draws the two values over their objects, or not. Off, the controls after it are greyed out; it stays as you left it, also in the next session. |
+| The first list (`before against after`) | Which two values are compared. |
 | The second list (`Material` / `Faces`) | How a shape is shown: see below. |
 | The slider | From the first of the two (left) to the second (right): which one is drawn solid and which as a ghost. |
 | **Differences only** | Leaves out what did not change. |
@@ -276,6 +277,26 @@ find), and for anything that is not a solid.
 Where one of the two values is no solid -- a shell, a sketch's face, or
 an object that did not exist yet -- its faces are shown whichever is
 asked for, and the text says so: `not two solids, by the faces: ...`.
+
+### When it cannot be compared
+
+Not everything that changed can be drawn this way, and when it cannot, the
+text says why:
+
+![A sketch's change: no faces to compare](images/transaction-log/06-cannot-compare.png)
+
+| The text | Why |
+|---|---|
+| `Cannot be compared: Sketch has no faces to compare (a sketch, a wire)` | Both values were read and neither has a face: a sketch, a wire, points of a shape. |
+| `... is not a Part shape (a mesh, points, no geometry): nothing to compare` | The object is a mesh, a point cloud, or has no geometry at all. |
+| `...: the log let go of its shape here, and nothing here has it` | The log no longer holds the shape, and there is no version of the document to compute it again from (section 8; a document never saved has none). |
+
+With several objects chosen, it is said once: how many cannot be compared,
+and the reason of the first, as `2 object(s) cannot be compared; Sketch has
+no faces to compare (a sketch, a wire)`.
+
+An operation that made the property -- its first value, with none before it
+-- has nothing to compare against, and nothing is drawn for it.
 
 ### A whole row, a version or a merge: choose the objects
 
@@ -1044,6 +1065,7 @@ Edit parameters...**).
 | `Preferences/SceneShare/UploadLimitMB` | 16 | **Clients may send files up to:**, in the sharing panel (section 12) |
 | `Preferences/TransactionLogView/PanesSideBySide` | empty | the panes' widths side by side, as you left them, comma separated; empty 3:2:2 (section 3) |
 | `Preferences/TransactionLogView/PanesStacked` | empty | the same of their heights one above the other |
+| `Preferences/TransactionLogView/DiffInView` | true | **Show in the 3D view:**, in the panel and a merge's preview (section 6) |
 
 ## 19. The same from Python
 
@@ -1121,3 +1143,6 @@ output directory: `docked-bottom.png` as `03-panes-wide.png`,
 `docked-right.png` as `03-panes-tall.png`, and its `flip-NN.png` frames --
 every other one, at half size, there and back -- as `03-panes-flip.gif`. The
 test says the made home's folder as `...` in the status line.
+
+`06-cannot-compare.png` is `bar-why.png` of the GUI test
+`tests/gui/txn-diff-bar-enable-and-says-why.py`.

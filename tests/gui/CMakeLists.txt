@@ -4682,3 +4682,10 @@ fc_add_gui_test(GuiTdPageCompositeOffRedraws_tests_run
 fc_add_gui_test(GuiPutInSameShapeDrawn_tests_run
                 put-in-same-shape-drawn.py
                 --timeout 300)
+
+# The transaction panel's three panes stand side by side when it is wide,
+# one above the other when it is tall, past a margin, with the sizes kept
+# for each (334; docs/TransactionLogGuide.md section 3).
+fc_add_gui_test(GuiTxnPanelPanesFollowShape_tests_run
+                txn-panel-panes-follow-shape.py
+                --timeout 400)

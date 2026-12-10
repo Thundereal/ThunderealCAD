@@ -2727,10 +2727,12 @@ State& stateFor(Document& doc)
         [&s, reaches](const DocumentObject& obj, const Property& prop) {
             // One object's own recompute output, made outside a recompute
             // of the document, is no change of the design: as the pool
-            // takes it (sec 92)
+            // takes it (sec 92); nor are an older file's looks adopted as
+            // its read ends (register 302)
             if (!hasResult(s) || s.applying || s.doc.testStatus(Document::Recomputing)
                 || obj.isRecomputing()
-                || (WriteScope::causes() & (WriteCause::Animation | WriteCause::Recompute))) {
+                || (WriteScope::causes()
+                    & (WriteCause::Animation | WriteCause::Recompute | WriteCause::Adoption))) {
                 return;
             }
             const unsigned fx = s.doc.writeEffects(prop);

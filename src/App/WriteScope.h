@@ -48,6 +48,12 @@ enum : unsigned
     /// A deferred load serving the file's value to one object
     /// (docs/DocumentLoad.md sec 14): the restore's value, not a change
     DeferredLoad = 1U << 6,
+    /// An older file's looks taken into its objects as the read ends (Part's
+    /// ViewProviderPartExt::adoptAppearance and the pass settling them): a
+    /// change of how they are drawn, saved, but of nothing any execute()
+    /// reads -- no change of the design to a worker's job (register 302).
+    /// Its effects are an edit's: the table does not read it.
+    Adoption = 1U << 7,
 };
 }  // namespace WriteCause
 

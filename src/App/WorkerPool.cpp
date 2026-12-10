@@ -1866,7 +1866,11 @@ bool WorkerPool::Private::takeCopy()
             // it; the jobs stand, and a recompute's result for that object
             // is the later one, made from what the whole recompute made
             // (docs/WorkerProcess.md sec 92)
-            if (obj.isRecomputing() || (WriteScope::causes() & WriteCause::Recompute)) {
+            // An older file's looks adopted as its read ends: how the
+            // objects are drawn, read by no execute(); the copy is behind by
+            // it as by a derived output, and the jobs stand (register 302)
+            if (obj.isRecomputing()
+                || (WriteScope::causes() & (WriteCause::Recompute | WriteCause::Adoption))) {
                 stale = true;
                 armMove();
                 changedNotice();

@@ -109,11 +109,14 @@
 #include <boost/iostreams/device/array.hpp>
 #include <boost/iostreams/stream.hpp>
 
+#include <optional>
+
 #include <App/Animation.h>
 #include <App/Application.h>
 #include <App/Document.h>
 #include <App/DocumentObserver.h>
 #include <App/MappedElement.h>
+#include <App/WriteScope.h>
 #include <App/PropertyAppearance.h>
 #include <map>
 #include <set>
@@ -4259,6 +4262,8 @@ void settleAdopted(const App::Document &doc, int tries = 0)
     if(objs.empty() || doc.testStatus(App::Document::Restoring))
         return;
     const std::set<App::DocumentObject*> adopted(objs.begin(), objs.end());
+    // the adoption settled, not an edit (finishAppearance())
+    App::WriteScope adopting(App::WriteCause::Adoption);
     try {
         // Sorted with what an object is made from before it
         for(auto obj : App::Document::getDependencyList(objs, App::Document::DepSort)) {
@@ -4581,6 +4586,12 @@ void ViewProviderPartExt::finishAppearance()
     if(!feat)
         return;
     const bool adopted = !feat->ElementAppearance.wasRestored();
+    // Taking an older file's looks is no edit of the design: a worker's
+    // migration recompute sent while the read still made view providers
+    // was dropped by it (register 302, App::WriteCause::Adoption)
+    std::optional<App::WriteScope> adopting;
+    if(adopted)
+        adopting.emplace(App::WriteCause::Adoption);
     if(adopted) {
         try {
             adoptAppearance(feat);

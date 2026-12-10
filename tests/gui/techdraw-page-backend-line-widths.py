@@ -17,10 +17,16 @@ off the item now, which knows what it was asked for.
 The page is drawn by Qt and then by the backend at 20 pixels to the
 millimetre, where a twentieth of a millimetre is a pixel, and the ink across
 four lines is added up, fractions of a pixel included:
-  - a visible edge (0.7 mm asked for), a hidden line (0.375), a dashed
-    cosmetic line (0.35), a section line (0.375): each in the backend's
-    picture as wide as was asked, within half a pixel -- and Qt's noted
-    beside it, which is the whole tenths below;
+  - a visible edge (0.7 mm asked for), a hidden line (0.35), a dashed
+    cosmetic line (0.35), a section line (0.35): each in the backend's
+    picture as wide as was asked, within half a pixel, the hidden line
+    within a quarter -- and Qt's noted beside it, which is the whole tenths
+    below. The hidden line is one stroke: where two hidden edges lie on top
+    of each other (a pocket's top and bottom outlines, seen from above),
+    each is drawn as wide as was asked, but their soft edges add up -- a
+    pixel half covered by each reads three quarters dark -- and a 0.35 mm
+    line read as 0.375. That is the backend drawing two lines, not one at
+    the wrong width;
   - with the setting PageRendererVgRoundLineWidth turned on while the page
     is up ("Add a techdraw setting for backend rendering line width
     rounding") -- by its check box on TechDraw's Advanced preference page
@@ -149,6 +155,10 @@ LINES = {
     "section line": ((0.0, 2.5), True, (-6.0, 6.0)),
 }
 SELECTED = ("cosmetic line", "hidden line")
+# How far, in pixels, the backend's width may be from the one asked for: half
+# a pixel, the hidden line a quarter -- it is drawn as one stroke (see the top of
+# the file), the others keep the bound they were measured against
+WIDTH_BOUND = {"hidden line": 0.25}
 
 
 def widest(img, name, paper):
@@ -392,8 +402,9 @@ def compare():
                      "Qt %.2f px, the backend %.2f px" % (q, v)):
             continue
         asked = ASKED[name]
-        check("the %s is as wide as was asked for" % name,
-              abs(v - asked * ZOOM) <= 0.5,
+        bound = WIDTH_BOUND.get(name, 0.5)
+        check("the %s is as wide as was asked for, within %.2f px" % (name, bound),
+              abs(v - asked * ZOOM) <= bound,
               "asked %.3f mm (%.2f px), the backend %.3f mm (%.2f px); Qt %.3f mm, "
               "which sets whole tenths, %.1f" % (
                   asked, asked * ZOOM, v / ZOOM, v, q / ZOOM,

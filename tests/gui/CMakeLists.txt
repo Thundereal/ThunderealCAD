@@ -673,6 +673,10 @@ fc_add_gui_test(GuiTechDrawDimensionReattach_tests_run techdraw-dimension-reatta
                 --timeout 200)
 fc_add_gui_test(GuiTechDrawHatchCenterLineReattach_tests_run techdraw-hatch-centerline-reattach.py
                 --timeout 200)
+# OK in a section's panel does not abort on a section named otherwise
+# (register 316)
+fc_add_gui_test(GuiTdSectionOkOtherName_tests_run td-section-ok-other-name.py
+                --timeout 200)
 
 # 2026-11-26: TechDraw hover sets the preselection (the status bar names what
 # is under the mouse), and a dimension's arrow heads have no holes for the

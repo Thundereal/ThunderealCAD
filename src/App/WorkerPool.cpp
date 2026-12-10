@@ -53,6 +53,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -748,6 +749,40 @@ void sweepPrivateDirectories(const std::string& base)
     }
 }
 
+/** A directory of the workers' removed, as far as it goes. A failed delete
+ * never reaches the caller: that is often a socket's read in the event loop,
+ * where an exception ends the program (docs/WorkerProcess.md sec 108). What
+ * stays is said once a session and left to the cleanup at the pool's end, or
+ * to the next session's sweep (sweepPrivateDirectories())
+ */
+void removeTree(const std::string& path)
+{
+    if (path.empty()) {
+        return;
+    }
+    std::string why;
+    try {
+        Base::FileInfo info(path);
+        if (!info.exists() || info.deleteDirectoryRecursive() || !info.exists()) {
+            return;
+        }
+    }
+    catch (const Base::Exception& e) {
+        why = e.what();
+    }
+    catch (const std::exception& e) {
+        why = e.what();
+    }
+    static std::atomic<bool> said {false};
+    if (!said.exchange(true)) {
+        FC_WARN("cannot remove " << path << (why.empty() ? std::string() : ": " + why)
+                                 << " -- left for the cleanup at the end");
+    }
+    else {
+        FC_LOG("cannot remove " << path << (why.empty() ? std::string() : ": " + why));
+    }
+}
+
 /** What an ended worker leaves in the user cache: the transient directory of
  * its copy of the document and the one of its reader of this process's
  * store (FileHistory::openReader), each named after its pid. A worker that
@@ -768,7 +803,7 @@ void removeLeftovers(long pid)
         const bool ours = name.rfind(exe + "_Doc_", 0) == 0 || name.rfind(exe + "_Reader_", 0) == 0;
         if (ours && name.size() > tail.size()
             && name.compare(name.size() - tail.size(), tail.size(), tail) == 0 && entry.isDir()) {
-            entry.deleteDirectoryRecursive();
+            removeTree(entry.filePath());
         }
     }
 }
@@ -868,7 +903,7 @@ public:
         said.clear();
         server.reset();
         if (!dir.empty() && !App::WorkerParams::getKeepJob()) {
-            Base::FileInfo(dir).deleteDirectoryRecursive();
+            removeTree(dir);
         }
         dir.clear();
     }
@@ -1626,7 +1661,7 @@ bool WorkerPool::Private::takeCopy()
     {
         Base::FileInfo info(where);
         if (info.exists()) {
-            info.deleteDirectoryRecursive();
+            removeTree(where);
         }
         if (!info.createDirectories()) {
             reason = "cannot make " + where;
@@ -1730,7 +1765,7 @@ bool WorkerPool::Private::takeCopy()
         }
     }
     if (file.empty() && readFrom.empty()) {
-        Base::FileInfo(where).deleteDirectoryRecursive();
+        removeTree(where);
         reason = "the document could not be copied for the workers"
             + (failure.empty() ? std::string() : ": " + failure);
         return false;
@@ -1999,7 +2034,7 @@ void WorkerPool::Private::pruneCopies()
             heldCopies.erase(held);
         }
         if (!App::WorkerParams::getKeepJob()) {
-            Base::FileInfo(*it).deleteDirectoryRecursive();
+            removeTree(*it);
         }
         it = oldCopies.erase(it);
     }
@@ -2293,15 +2328,12 @@ void WorkerPool::Private::dropCopy()
         oldCopies.push_back(dir);
     }
     dir.clear();
-    if (!App::WorkerParams::getKeepJob()) {
-        for (auto& old : oldCopies) {
-            Base::FileInfo info(old);
-            if (info.exists()) {
-                info.deleteDirectoryRecursive();
-            }
-        }
-    }
-    oldCopies.clear();
+    // Each copy once no worker is on it: one told to quit as the workers are
+    // switched off still has its document open there, and clears its own
+    // folder in it as it closes -- removed beside it, the two deletes met
+    // (docs/WorkerProcess.md sec 108). A copy a worker is still on stays in
+    // oldCopies, for the pruneCopies() after that worker has ended
+    pruneCopies();
 }
 
 bool WorkerPool::Private::spawn()
@@ -3505,8 +3537,23 @@ WorkerPool::WorkerPool(Document& doc)
     // sec 5): supported() reads them
     d->switchWatch = WorkerParams::signalParamChanged().connect([this](const char* name) {
         if (name && std::strcmp(name, "Enabled") == 0 && !supported()) {
-            Private::Depth guard(*d, true);
-            d->switchedOff();
+            // Nothing thrown out of here: it would end the signal's call of
+            // the listeners after this one -- the standby's retire among
+            // them, which a throw from dropCopy() once kept standing
+            // (docs/WorkerProcess.md sec 108)
+            try {
+                Private::Depth guard(*d, true);
+                d->switchedOff();
+                if (App::WorkerParams::getSwitchOffFault()) {
+                    THROWM(Base::RuntimeError, "a failure made for a test (SwitchOffFault)");
+                }
+            }
+            catch (const Base::Exception& e) {
+                FC_ERR(d->doc.getName() << ": workers switched off: " << e.what());
+            }
+            catch (const std::exception& e) {
+                FC_ERR(d->doc.getName() << ": workers switched off: " << e.what());
+            }
         }
     });
 }
@@ -3534,7 +3581,7 @@ WorkerPool::~WorkerPool()
     d->jobs.clear();
     d->dropCopy();
     if (!d->root.empty() && !App::WorkerParams::getKeepJob()) {
-        Base::FileInfo(d->root).deleteDirectoryRecursive();
+        removeTree(d->root);
     }
     keptResults().erase(this);
 }
@@ -4669,7 +4716,7 @@ int WorkerPool::serve()
         // Gone with the document, unless kept, as the pool keeps its own,
         // for a look
         if (!folder.empty() && !App::WorkerParams::getKeepJob()) {
-            Base::FileInfo(folder).deleteDirectoryRecursive();
+            removeTree(folder);
         }
         folder.clear();
     };

@@ -6799,3 +6799,70 @@ indicator; off -> the pool empty, Refresh made here with no worker started
 and no copy; on -> a worker again; Python sets it, the button follows;
 off during a job -> put in, then empty; off read back by a second program
 from the same user.cfg).
+
+## 108. A switch-off no longer deletes the copy beside the workers still in it (2026-12-10)
+
+The macOS rig aborted once in 11 runs of GuiWorkerToggleStatusBar:
+"FileInfo::deleteDirectoryRecursive(): Unknown object Type in directory!"
+thrown out of `dropCopy()` <- `switchedOff()` <- `dispatch()` <- a socket's
+read, where an exception ends the program.
+
+**What the entry was.** A live worker's part of the pool's copy is only its
+own folder, `<copy>/worker<N>` (`setupFor()`): the unpacked project it
+writes when it reads the pool's store -- `Document.xml` and `blobs/`,
+regular files and directories, no socket, no FIFO (the sockets have their
+own folder, sec 89). Switched off, `switchedOff()` told each idle worker to
+quit and called `dropCopy()` at once, which deleted the whole copy while the
+worker was still running (measured: the copy gone, the worker's pid still
+in `Pids`). The quitting worker clears that same folder as it closes its
+document (`closeDoc()`). Two recursive deletes on one tree: an entry the
+worker removed between the pool's `exists()` and its `stat()` was neither
+a file nor a directory to `deleteDirectoryRecursive()`, which threw. The
+stack's depth (the call recursing twice) puts it under `worker<N>/blobs`.
+
+The same run's earlier FAIL, "no standby left" (`Retired` 0, the standing
+worker still connected), is the same race one click before: the idle
+switch-off's `dropCopy()` threw inside the parameter signal, which ended the
+signal's call of the listeners after the pool's -- the standby's retire among
+them -- and `ParameterGrp::Notify` caught it ("Unhandled Base::Exception
+caught when notifying observer"). The second throw, from a socket's read
+after the job, had no such catch. The pool's switch listener now catches
+too, so a throw there can never keep another listener from running.
+
+**The order.** `dropCopy()` now deletes nothing itself: it hands its copies
+to `pruneCopies()`, which leaves one a worker is still on -- `copyDir`,
+`nextCopyDir`, an `opening` of a worker not yet `over` -- in `oldCopies`. The
+`pruneCopies()` in the ended handler removes it once that worker has ended
+and been reaped. `stop()` and the pool's end kill and wait for their workers
+first, as before.
+
+**Deletes that cannot end the program.** `Base::FileInfo::
+deleteDirectoryRecursive()` takes each entry as itself (`lstat`; Windows:
+the attributes, a junction or a directory symlink removed as a link): a
+directory is emptied and removed; a link to a directory named as the
+directory to delete is removed as the link (followed, its target was
+emptied -- a hazard of the call itself: no caller names a link today, and a
+save onto a link to a folder is saved as a folder through it, never
+deleted); anything else -- a file, a link, a
+socket, a FIFO -- is removed as an entry, never chmod-ed (on a link that
+changed what it pointed at); an entry gone meanwhile is gone. A link to a
+directory was followed before, and what it pointed at emptied. It never
+throws; false when something stayed. The pool's and the worker's deletes go
+through `removeTree()`, which also catches: what stays is said once a
+session as a warning, then logged, and left to the pool's end or the next
+session's `sweepPrivateDirectories()`.
+
+Tests: `tests/src/Base/DeleteDirectory.cpp` (a tree holding a socket, a
+FIFO, a read-only file, links to a directory and a file outside and to
+nothing: removed, what the links pointed at kept, no throw; a link named
+removed as the link; two threads clearing one tree, ten rounds); `TestWorkerPool.
+testSwitchedOffKeepsTheCopyUntilItsWorkersEnded` (six switch-offs with the
+worker idle and six with it in a job, in one process: the copy stands
+right after the switch, no worker is left the moment it goes -- the old
+order dropped it beside the worker whose result had just come in -- and no
+standby is left). `testAFailingSwitchListenerLeavesTheStandbyRetired`: with
+`Workers/SwitchOffFault` (test only) the pool's switch listener throws once
+it has let its workers go, and the standing worker is retired all the same.
+It shows the catch only where the standby's listener comes after the pool's
+-- the standby made after the pool, as in a run of that test alone; the
+listeners run in the order they were connected.

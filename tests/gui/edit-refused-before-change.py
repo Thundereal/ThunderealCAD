@@ -13,7 +13,9 @@ aborts the active transaction when anything was refused under it.
 
 The property editor, the tree's rename and an expression binding are no
 commands, and wrote a loading document unrefused: they now raise the guard
-a command has.
+a command has. Std_Delete showed the guard's abort in a modal "Delete
+failed" box, and so did the Link commands and Std_Group / Std_Part in
+boxes of their own; they now let the abort through.
 
 What is done: two documents, made here. "EditLive" holds Nest (a
 Part::Feature box) and Props (a FeaturePython with a bool, an enum, a
@@ -29,7 +31,8 @@ box that opens, and says so. Then, while it is held:
   - a Label is typed into the property editor, and an expression ("=7")
     into Props.Length's row; a bool, an enum and a colour of Props are
     changed by their editors' own widgets, as a mouse does;
-  - Nest is renamed in the tree (F2's editor).
+  - Nest is renamed in the tree (F2's editor); Std_Delete is run on Nest,
+    then Std_LinkMake on it, then Std_Group.
 And once EditLive is no longer held: an expression set on Props.Length is
 evaluated by a recompute, and the bool's box writes again.
 
@@ -544,6 +547,9 @@ def main():
         by_mouse(doc, "Tint", "a colour button in the property editor", pick_red)
         expression_typed(doc)
         tree_rename(doc)
+        delete(doc)
+        made_by(doc, "Std_LinkMake", "Std_LinkMake on Nest")
+        made_by(doc, "Std_Group", "Std_Group")
         check("the document was still held loading after the last of them",
               bool(doc.LiveImport))
         FreeCADGui.setLiveImport(doc, False)

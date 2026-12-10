@@ -983,6 +983,13 @@ commits whatever it holds as it unwinds. Now:
   combo and colour button alike; the tree's rename (F2); and an expression
   binding (`ExpressionBinding::setExpression`: the property editor's `=`,
   every task panel's spin box). Each was refused nowhere before.
+- `Std_Delete` showed the guard's abort in a modal "Delete failed" box,
+  because it caught every `Base::Exception` itself; it lets the abort
+  through to `Command::_invoke` now. So do the commands that caught the
+  same way: `addGroup` (Std_Group, Std_Part) and the Link commands (make,
+  make group, make relative, replace and unlink, import, import all, pin,
+  unpin). A command that writes through Python gets the abort back as
+  itself (`PyException::raiseException`), so the same two lines serve.
 - A worker's put-in steps the guard down (`UserEditSuspend`), as a load
   does: it is the program filling the document in, and its timer can fire
   in a command's nested event loop.

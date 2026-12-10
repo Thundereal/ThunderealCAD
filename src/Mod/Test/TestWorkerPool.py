@@ -1633,6 +1633,40 @@ class TestWorkerPool(unittest.TestCase):
         self.assertEqual(self.pool.info()["Ended"], 0)
         self.assertEqual(heard, [])
 
+    def droppedBy(self, change):
+        """What a running job that says nothing of what it reads is dropped
+        with when `change` is made to the document"""
+        self.settings(1)
+        self.assertTrue(self.pool.start())
+        job = self.submit("test.sleep", {"Seconds": 0.5})
+        self.assertTrue(self.waitFor(lambda: self.pool.state(job) == "Running"))
+        change()
+        result = self.pool.result(job)
+        self.assertTrue(self.pool.wait(120))
+        return result["Status"], result["Error"]
+
+    def testADroppedJobNamesAnObjectAdded(self):
+        """A drop names what changed, where it is shown with no log on: an
+        object added -- by its first write, the Label addObject() gives it
+        before the document says it is added; a job that says nothing of what
+        it reads is dropped by that (docs/WorkerProcess.md sec 109)"""
+        got = self.droppedBy(lambda: self.doc.addObject("App::FeatureTest", "Added"))
+        self.assertEqual(got, ("Cancelled", "the design changed: Added.Label written"))
+
+    def testADroppedJobNamesAnObjectDeleted(self):
+        """... an object deleted"""
+        self.doc.addObject("App::FeatureTest", "Gone")
+        self.doc.recompute()
+        got = self.droppedBy(lambda: self.doc.removeObject("Gone"))
+        self.assertEqual(got, ("Cancelled", "the design changed: Gone deleted"))
+
+    def testADroppedJobNamesAPropertyAddedAndRemoved(self):
+        """... a property added to an object, and one removed"""
+        got = self.droppedBy(lambda: self.obj.addProperty("App::PropertyInteger", "Extra"))
+        self.assertEqual(got, ("Cancelled", "the design changed: Feature.Extra added"))
+        got = self.droppedBy(lambda: self.obj.removeProperty("Extra"))
+        self.assertEqual(got, ("Cancelled", "the design changed: Feature.Extra removed"))
+
     def testAnEditDropsTheJobsAndMovesTheWorkers(self):
         """An edit drops the jobs that say nothing of what they read; the
         workers stay, and move to the next copy along the log's rows
@@ -1654,7 +1688,7 @@ class TestWorkerPool(unittest.TestCase):
         for job in jobs:
             result = self.pool.result(job)
             self.assertEqual(result["Status"], "Cancelled")
-            self.assertEqual(result["Error"], "the design changed")
+            self.assertEqual(result["Error"], "the design changed: Feature.Integer written")
         # The next job is made on the design as it is now, by the same
         # worker, moved there
         job = self.submit("test.read", {"Object": "Feature", "Property": "Integer"})
@@ -3803,7 +3837,7 @@ class TestWorkerRecompute(unittest.TestCase):
         info = self.pool.recomputeInfo()
         self.assertEqual((info["Started"], info["Applied"], info["Cancelled"], info["Failed"]),
                          (1, 0, 1, 0), info)
-        self.assertEqual(info["Reason"], "the design changed")
+        self.assertTrue(info["Reason"].startswith("the design changed"), info)
         self.assertEqual(self.touched(), ["Chain0", "Chain1", "Chain2", "Failing"])
         info = self.byWorker()
         self.assertEqual(info["Applied"], 1, info)
@@ -4519,6 +4553,50 @@ class TestWorkerRecompute(unittest.TestCase):
             self.assertTrue(spelled, obj.Name)
             missing = [s for s in spelled if not self.doc.Hasher.getIDBySpelling(s)]
             self.assertEqual(missing, [], obj.Name)
+
+    def held(self):
+        """A recompute by a worker whose result came and is not put in: with
+        no event loop the put-in, a timer's, waits for one"""
+        counted = self.counted("Slow", Sleep=0.2)
+        self.doc.recompute()
+        counted.Input = 3
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        end = time.time() + 120
+        while self.pool.recomputeProgress()["Results"] < 1 and time.time() < end:
+            self.pool.poll(20)
+        self.assertEqual(self.pool.recomputeProgress()["Results"], 1, self.pool.recomputeProgress())
+        self.assertEqual(self.pool.recomputeInfo()["Cancelled"], 0)
+        return counted
+
+    def testAHeldResultDroppedNamesTheWrite(self):
+        """A result held and dropped names what changed: a value written
+        (docs/WorkerProcess.md sec 109)"""
+        counted = self.held()
+        counted.Input = 4
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Cancelled"], 1, info)
+        self.assertEqual(info["Reason"], "the design changed: Slow.Input written")
+
+    def testAHeldResultDroppedNamesAnObjectAddedOrDeleted(self):
+        """... an object added; another time, one deleted"""
+        self.held()
+        self.doc.addObject("App::FeaturePython", "Added")
+        info = self.pool.recomputeInfo()
+        self.assertEqual(
+            (info["Cancelled"], info["Reason"]), (1, "the design changed: Added added"), info
+        )
+        self.assertTrue(self.pool.waitRecompute(0))
+        self.doc.recompute()
+        self.doc.getObject("Slow").Input = 5
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        end = time.time() + 120
+        while self.pool.recomputeProgress()["Results"] < 1 and time.time() < end:
+            self.pool.poll(20)
+        self.doc.removeObject("Added")
+        info = self.pool.recomputeInfo()
+        self.assertEqual(
+            (info["Cancelled"], info["Reason"]), (2, "the design changed: Added deleted"), info
+        )
 
     def testAnEditDropsIt(self):
         counted = self.counted("Slow", Sleep=1.5)

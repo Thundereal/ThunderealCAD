@@ -2749,9 +2749,15 @@ State& stateFor(Document& doc)
                     || ((fx & WriteEffect::Step)
                         && !(WriteScope::causes()
                              & (WriteCause::ViewFit | WriteCause::Bookkeeping)));
+                FC_LOG(s.doc.getName() << ": the result held dropped: "
+                       << (obj.getNameInDocument() ? obj.getNameInDocument() : "?") << "."
+                       << (prop.getName() ? prop.getName() : "?") << " written, "
+                       << (edit ? "an edit" : "no edit") << " (effects " << fx << ", causes "
+                       << WriteScope::causes() << ")");
                 dropFile(s);
                 ++s.info.cancelled;
-                s.info.reason = edit ? "the design changed" : WorkerPool::NotAnEdit;
+                s.info.reason = edit ? WorkerPool::designChangedBy(&obj, &prop, "written")
+                                     : std::string(WorkerPool::NotAnEdit);
                 if (!edit) {
                     s.redo = true;
                     settleDrop(s);
@@ -2768,16 +2774,21 @@ State& stateFor(Document& doc)
             }
         }
     }));
-    auto object = [&s](const DocumentObject&) {
-        if (hasResult(s) && !s.applying) {
-            dropFile(s);
-            ++s.info.cancelled;
-            s.info.reason = "the design changed";
-            changed(s);
-        }
+    auto object = [&s](const char* what) {
+        return [&s, what](const DocumentObject& obj) {
+            if (hasResult(s) && !s.applying) {
+                FC_LOG(s.doc.getName() << ": the result held dropped: "
+                       << (obj.getNameInDocument() ? obj.getNameInDocument() : "?") << " "
+                       << what << " (causes " << WriteScope::causes() << ")");
+                dropFile(s);
+                ++s.info.cancelled;
+                s.info.reason = WorkerPool::designChangedBy(&obj, nullptr, what);
+                changed(s);
+            }
+        };
     };
-    s.conns.emplace_back(doc.signalNewObject.connect(object));
-    s.conns.emplace_back(doc.signalDeletedObject.connect(object));
+    s.conns.emplace_back(doc.signalNewObject.connect(object("added")));
+    s.conns.emplace_back(doc.signalDeletedObject.connect(object("deleted")));
     return s;
 }
 

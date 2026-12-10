@@ -6799,3 +6799,43 @@ indicator; off -> the pool empty, Refresh made here with no worker started
 and no copy; on -> a worker again; Python sets it, the button follows;
 off during a job -> put in, then empty; off read back by a second program
 from the same user.cfg).
+
+## 109. A dropped job or recompute names what changed (2026-12-10)
+
+The user's report (302): after the migration prompt's Yes the recompute
+went to a worker and no "Recompute error" box came. A read-only look in the
+user's session found the recompute dropped -- `recomputeInfo()`: Started 1,
+Applied 0, Cancelled 1, Reason "the design changed" -- and the drop's
+branch in `WorkerRecomputeGui.cpp` says a 15 s status line and nothing
+else. What wrote the document while the worker made it could not be told:
+the reason named no writer, and the pool's log line for a property written
+is an FC_LOG, off by default.
+
+So the reason itself names it, where it is already shown -- the status
+line, `recomputeInfo()["Reason"]`, a job's `Error`:
+
+| Drop | Reason |
+|---|---|
+| a saved property written, an edit (pool, a running job; recompute, a result held) | `the design changed: Box.Length written` |
+| an object added / deleted (both) | `the design changed: Box added` / `... deleted`; a job reading anything is dropped first by the new object's Label, which `addObject()` writes before it says the object is added: `the design changed: Box.Label written` |
+| a dynamic property added / removed (pool) | `the design changed: Box.Extra added` / `... removed` |
+
+`WorkerPool::designChangedBy()` spells it. A write judged no edit keeps
+`WorkerPool::NotAnEdit` unchanged: `WorkerRecompute` compares a job's
+error with it to hand the recompute over again. Each drop also says one
+FC_LOG with the write scope's causes and the write's effect bits (the pool's
+property line had them; the others now do too), for the judgement behind
+it.
+
+What the drop should lead to -- said where the user will see it, redone
+when no edit caused it, the box at the end of whatever recompute completes
+the migration -- is the next section's.
+
+Tests: `TestWorkerPool.testADroppedJobNamesAnObjectAdded`,
+`testADroppedJobNamesAnObjectDeleted`,
+`testADroppedJobNamesAPropertyAddedAndRemoved`, and the existing
+`testAnEditDropsTheJobsAndMovesTheWorkers` now asserting the named text
+(the pool's sites); `TestWorkerRecompute.testAHeldResultDroppedNamesTheWrite`,
+`testAHeldResultDroppedNamesAnObjectAddedOrDeleted` (the recompute's, a
+result held: polled in, its put-in a timer no event loop runs).
+`testAnEditDropsItForTheEditsOwnRecompute` matches the reason's prefix.

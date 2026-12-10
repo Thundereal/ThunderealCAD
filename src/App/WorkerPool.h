@@ -90,6 +90,11 @@ public:
     /// a command, a script, an undo -- says "the design changed"
     /// (docs/WorkerProcess.md sec 92)
     static const char* const NotAnEdit;
+    /// Result::error of a job dropped by an edit, naming what changed:
+    /// "the design changed: Box.Length written", "...: Box added" -- so a
+    /// drop says its writer where it is shown, with no log on (sec 109)
+    static std::string designChangedBy(const DocumentObject* obj, const Property* prop,
+                                       const char* what);
 
     /// What became of a job, handed to its client once
     struct Result

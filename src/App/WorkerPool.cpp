@@ -139,6 +139,20 @@ fastsignals::signal<void(const WorkerPool&)> WorkerPool::signalChanged;
 fastsignals::signal<void(const std::string&)> WorkerPool::signalUnavailable;
 const char* const WorkerPool::NotAnEdit = "the document changed under it, by no edit";
 
+std::string WorkerPool::designChangedBy(const DocumentObject* obj, const Property* prop,
+                                        const char* what)
+{
+    std::string text = "the design changed: ";
+    text += obj && obj->getNameInDocument() ? obj->getNameInDocument() : "?";
+    if (prop) {
+        text += '.';
+        text += prop->getName() ? prop->getName() : "?";
+    }
+    text += ' ';
+    text += what;
+    return text;
+}
+
 namespace
 {
 
@@ -1815,26 +1829,40 @@ bool WorkerPool::Private::takeCopy()
                    << "." << (prop.getName() ? prop.getName() : "?") << " written, "
                    << (edit ? "an edit" : "no edit") << " (effects " << fx << ", causes "
                    << WriteScope::causes() << ")");
-            dropReached(&obj, edit ? "the design changed" : WorkerPool::NotAnEdit, &prop);
+            dropReached(&obj,
+                        edit ? WorkerPool::designChangedBy(&obj, &prop, "written")
+                             : std::string(WorkerPool::NotAnEdit),
+                        &prop);
         });
-        auto object = [this](const DocumentObject& obj) {
-            if (copying || copy.empty() || obj.isDerivedFrom<Animation>()) {
-                return;
-            }
-            dropReached(&obj, "the design changed");
+        auto object = [this](const char* what) {
+            return [this, what](const DocumentObject& obj) {
+                if (copying || copy.empty() || obj.isDerivedFrom<Animation>()) {
+                    return;
+                }
+                FC_LOG(doc.getName() << ": " << (obj.getNameInDocument() ? obj.getNameInDocument() : "?")
+                       << " " << what << " (causes " << WriteScope::causes() << ")");
+                dropReached(&obj, WorkerPool::designChangedBy(&obj, nullptr, what));
+            };
         };
-        made.emplace_back(doc.signalNewObject.connect(object));
-        made.emplace_back(doc.signalDeletedObject.connect(object));
-        auto property = [this](const Property& prop) {
-            auto obj = freecad_cast<DocumentObject*>(prop.getContainer());
-            if (copying || copy.empty() || !obj || obj->getDocument() != &doc
-                || obj->isDerivedFrom<Animation>()) {
-                return;
-            }
-            dropReached(obj, "the design changed");
+        made.emplace_back(doc.signalNewObject.connect(object("added")));
+        made.emplace_back(doc.signalDeletedObject.connect(object("deleted")));
+        auto property = [this](const char* what) {
+            return [this, what](const Property& prop) {
+                auto obj = freecad_cast<DocumentObject*>(prop.getContainer());
+                if (copying || copy.empty() || !obj || obj->getDocument() != &doc
+                    || obj->isDerivedFrom<Animation>()) {
+                    return;
+                }
+                FC_LOG(doc.getName() << ": " << (obj->getNameInDocument() ? obj->getNameInDocument() : "?")
+                       << "." << (prop.getName() ? prop.getName() : "?") << " " << what
+                       << " (causes " << WriteScope::causes() << ")");
+                dropReached(obj, WorkerPool::designChangedBy(obj, &prop, what));
+            };
         };
-        made.emplace_back(GetApplication().signalAppendDynamicProperty.connect(property));
-        made.emplace_back(GetApplication().signalRemoveDynamicProperty.connect(property));
+        made.emplace_back(
+            GetApplication().signalAppendDynamicProperty.connect(property("added")));
+        made.emplace_back(
+            GetApplication().signalRemoveDynamicProperty.connect(property("removed")));
     }
     if (again) {
         // Told in turn, after whatever job each is on: a socket keeps order,

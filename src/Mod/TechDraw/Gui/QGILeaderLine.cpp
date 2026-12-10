@@ -156,6 +156,8 @@ void QGILeaderLine::mousePressEvent(QGraphicsSceneMouseEvent* event)
 void QGILeaderLine::mouseReleaseEvent(QGraphicsSceneMouseEvent* event)
 {
     //    Base::Console().Message("QGILL::mouseReleaseEvent() - %s\n", getViewName());
+    // its X/Y written on every move went into the drag's step (QGIView)
+    closeDragStep();
     QGraphicsItem::mouseReleaseEvent(event);
 }
 

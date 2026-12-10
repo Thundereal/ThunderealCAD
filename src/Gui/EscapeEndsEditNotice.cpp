@@ -20,17 +20,13 @@
 
 #include "PreCompiled.h"
 
-#include <algorithm>
-
-#include <QEvent>
-#include <QHBoxLayout>
+#include <QAction>
 #include <QKeySequence>
-#include <QLabel>
-#include <QPushButton>
 
 #include <App/Document.h>
 
 #include "EscapeEndsEditNotice.h"
+#include "Action.h"
 #include "Application.h"
 #include "Command.h"
 #include "Document.h"
@@ -38,62 +34,65 @@
 #include "View3DInventor.h"
 #include "View3DInventorViewer.h"
 #include "ViewParams.h"
-#include "ViewProviderDocumentObject.h"
+
 
 using namespace Gui;
 
 namespace
 {
-/// Counts the edits started, so that the notice shows once in each
-int editSerial = 0;
-/// The edit the notice last showed in
-int shownSerial = -1;
-QPointer<EscapeEndsEditNotice> shown;
-bool watching = false;
+
+/// A menu or command text as the user reads it: no mnemonic marker
+QString plain(QString text)
+{
+    return text.remove(QLatin1Char('&'));
+}
+
 }  // namespace
 
-void EscapeEndsEditNotice::watchEdits()
+QString EscapeEndsEditNotice::text()
 {
-    if (watching) {
-        return;
-    }
-    watching = true;
-    Application::Instance->signalInEdit.connect([](const ViewProviderDocumentObject&) {
-        ++editSerial;
-    });
-    // Gone with the edit it was about: by then the session's viewers have
-    // left it (Document::_resetEditSession)
-    Application::Instance->signalResetEdit.connect([](const ViewProviderDocumentObject&) {
-        if (shown && (!shown->viewer || !shown->viewer->isEditingViewProvider())) {
-            shown->close();
+    // The names the user sees where they are shown: the preferences
+    // dialog's own (Gui::Dialog::DlgSettingsNavigation and DlgPreferences,
+    // whose .ui files hold them; the group as DlgPreferencesImp translates
+    // it), the menu bar's and the command's
+    const QString box =
+        QCoreApplication::translate("Gui::Dialog::DlgSettingsNavigation", "Escape ends the edit");
+    const QString page =
+        QCoreApplication::translate("Gui::Dialog::DlgSettingsNavigation", "Navigation");
+    const QString group = QCoreApplication::translate("QObject", "Display");
+    const QString dialog = QCoreApplication::translate("Gui::Dialog::DlgPreferences", "Preferences");
+
+    QString key;
+    QString command;
+    if (Command* cmd = Application::Instance->commandManager().getCommandByName("Std_ResetEdit")) {
+        // the key as it is now: the user may have bound End edit to another
+        key = QKeySequence(cmd->getShortcut()).toString(QKeySequence::NativeText);
+        if (Action* action = cmd->getAction()) {
+            command = plain(action->action()->text());
         }
-    });
+        else {
+            command = plain(QCoreApplication::translate(cmd->className(), cmd->getMenuText()));
+        }
+    }
+    if (!key.isEmpty()) {
+        return tr("Esc does not end the edit. Press %1, or tick '%2' in %3 > %4 > %5.")
+            .arg(key, box, dialog, group, page);
+    }
+    const QString menu = plain(QCoreApplication::translate("Workbench", "&Edit"));
+    return tr("Esc does not end the edit. Use %1 > %2, or tick '%3' in %4 > %5 > %6.")
+        .arg(menu, command, box, dialog, group, page);
 }
 
 void EscapeEndsEditNotice::offer(View3DInventorViewer* viewer)
 {
-    if (!viewer || !viewer->isVisible() || !viewer->isEditingViewProvider()) {
+    if (!viewer || !viewer->isEditingViewProvider()) {
         return;
     }
     if (ViewParams::getEscapeEndsEdit()) {
         return;
     }
-    const long count = ViewParams::getEscapeEndsEditNoticeShown();
-    if (count >= MaxShows) {
-        return;
-    }
-    watchEdits();
-    if (shownSerial == editSerial) {
-        return;
-    }
-    shownSerial = editSerial;
-    ViewParams::setEscapeEndsEditNoticeShown(count + 1);
-    if (shown) {
-        shown->close();
-    }
-    shown = new EscapeEndsEditNotice(viewer);
-    shown->show();
-    shown->raise();
+    // The action message: the same text again only restarts its timer
+    getMainWindow()->showMessage(text());
 }
 
 void EscapeEndsEditNotice::offerInActiveView(const char* docName)
@@ -109,85 +108,3 @@ void EscapeEndsEditNotice::offerInActiveView(const char* docName)
     }
     offer(view->getViewer());
 }
-
-EscapeEndsEditNotice::EscapeEndsEditNotice(View3DInventorViewer* viewer)
-    : QFrame(viewer)
-    , viewer(viewer)
-{
-    setObjectName(QStringLiteral("EscapeEndsEditNotice"));
-    setAttribute(Qt::WA_DeleteOnClose);
-    setAttribute(Qt::WA_ShowWithoutActivating);
-    setFocusPolicy(Qt::NoFocus);
-    setFrameShape(QFrame::StyledPanel);
-    setAutoFillBackground(true);
-    setBackgroundRole(QPalette::ToolTipBase);
-    setForegroundRole(QPalette::ToolTipText);
-
-    // The key as it is now: the user may have bound End edit to another
-    QString key;
-    if (Command* cmd = Application::Instance->commandManager().getCommandByName("Std_ResetEdit")) {
-        key = QKeySequence(cmd->getShortcut()).toString(QKeySequence::NativeText);
-    }
-    label =
-        new QLabel(key.isEmpty() ? tr("Esc no longer ends the edit: use End edit (Edit menu)")
-                                 : tr("Esc no longer ends the edit: press %1 (End edit)").arg(key),
-                   this);
-    label->setObjectName(QStringLiteral("text"));
-    label->setWordWrap(true);
-    label->setFocusPolicy(Qt::NoFocus);
-    label->setForegroundRole(QPalette::ToolTipText);
-
-    auto again = new QPushButton(tr("Let Esc end edits again"), this);
-    again->setObjectName(QStringLiteral("letEscEnd"));
-    again->setFocusPolicy(Qt::NoFocus);
-    auto never = new QPushButton(tr("Do not show again"), this);
-    never->setObjectName(QStringLiteral("doNotShowAgain"));
-    never->setFocusPolicy(Qt::NoFocus);
-
-    auto layout = new QHBoxLayout(this);
-    layout->setContentsMargins(8, 4, 8, 4);
-    layout->addWidget(label, 1);
-    layout->addWidget(again);
-    layout->addWidget(never);
-
-    connect(again, &QPushButton::clicked, this, [this]() {
-        ViewParams::setEscapeEndsEdit(true);
-        close();
-    });
-    connect(never, &QPushButton::clicked, this, [this]() {
-        ViewParams::setEscapeEndsEditNoticeShown(MaxShows);
-        close();
-    });
-
-    timer.setSingleShot(true);
-    connect(&timer, &QTimer::timeout, this, &QWidget::close);
-    timer.start(10000);
-
-    viewer->installEventFilter(this);
-    place();
-}
-
-bool EscapeEndsEditNotice::eventFilter(QObject* obj, QEvent* ev)
-{
-    if (obj == viewer && ev->type() == QEvent::Resize) {
-        place();
-    }
-    return false;
-}
-
-void EscapeEndsEditNotice::place()
-{
-    if (!viewer) {
-        return;
-    }
-    // Bottom-centre, clear of the corners, where the navigation cube and
-    // the axis cross sit
-    const int margin = 12;
-    const int reserve = std::min(viewer->width() / 5, 160);
-    const int maxWidth = std::max(160, viewer->width() - 2 * reserve);
-    setMaximumWidth(maxWidth);
-    adjustSize();
-    move((viewer->width() - width()) / 2, std::max(0, viewer->height() - height() - margin));
-}
-
-#include "moc_EscapeEndsEditNotice.cpp"

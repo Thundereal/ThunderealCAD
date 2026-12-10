@@ -97,9 +97,9 @@ Several application-level handlers take a plain Esc:
 - dwin's Esc question while a recompute is with the workers
   (`WorkerRecomputeGui.cpp`, an application filter installed while such a
   recompute runs);
-- dell's notice when a plain Esc ends nothing in an edit
+- the status bar message when a plain Esc ends nothing in an edit
   (`Gui::EscapeEndsEditNotice`, offered from a task page's key handler and
-  from the 3D view's event callback);
+  from the 3D view's event callback; an in-view notice until 338);
 - a task dialog's Esc, the Esc shortcuts, a tool's own cancel.
 
 **A drag's Esc goes first, before all of them.** An Esc during a drag means

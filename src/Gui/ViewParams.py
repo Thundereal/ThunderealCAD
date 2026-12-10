@@ -754,10 +754,6 @@ Params = [
               "the Std_ResetEdit command (End edit, Shift+Esc). Off: Escape only\n"
               "cancels what is going on inside the edit, and a task dialog that is\n"
               "not an edit still takes its Cancel on it."),
-    ParamInt('EscapeEndsEditNoticeShown', 0,
-        doc = "How many times the notice that Escape no longer ends an edit has\n"
-              "shown (Gui::EscapeEndsEditNotice). It shows while this is below 3;\n"
-              "its 'Do not show again' sets it to 3."),
     ParamBool('EnableMenuBarCheckBox',  'FC_ENABLE_MENUBAR_CHECKBOX',
         doc = "Show the entries of the toolbar and dock window menus of the menu\n"
               "bar as checkboxes, the way the right-click menu of the main window\n"

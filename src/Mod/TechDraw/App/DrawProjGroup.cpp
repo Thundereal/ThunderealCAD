@@ -246,6 +246,10 @@ void DrawProjGroup::reportReady()
         // alike, until Auto Distribution was toggled (docs/HandsOnQueue.md
         // entry 216). The recompute of one object leaves the touch it ran
         // on, which a document's recompute purges: done, so is the touch.
+        // Still in the queue of the recompute its items end in: the
+        // engine comes to it after them, with them ready (297)
+        if (leftToTheRecompute(this))
+            return;
         enforceRecompute();
         if (recomputeFeature())
             purgeTouched();

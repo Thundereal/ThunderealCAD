@@ -188,6 +188,23 @@ void DrawView::makingSucceeded()
     }
 }
 
+bool DrawView::leftToTheRecompute(App::DocumentObject* obj)
+{
+    // in the queue, and not come to yet
+    if (!obj || !obj->testStatus(App::ObjectStatus::PendingRecompute)
+        || obj->testStatus(App::ObjectStatus::RecomputePassed)) {
+        return false;
+    }
+    App::Document* doc = obj->getDocument();
+    if (!doc || !doc->testStatus(App::Document::Recomputing)) {
+        return false;
+    }
+    // to be judged against this making when the document comes to it,
+    // which it otherwise skips (docs/WorkerProcess.md sec 111)
+    obj->enforceRecompute();
+    return true;
+}
+
 bool DrawView::makesInline()
 {
     // A console program has no QGuiApplication; one with sockets has a

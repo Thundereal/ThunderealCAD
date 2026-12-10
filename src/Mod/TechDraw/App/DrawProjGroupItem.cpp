@@ -187,6 +187,12 @@ void DrawProjGroupItem::onDocumentRestored()
         // to make (docs/TechDrawStoredGeometry.md)
         return;
     }
+    // A page that updates makes it, as it makes every view that cannot use
+    // what it stored (DrawPage::onDocumentRestored): made here too, it was
+    // made twice by the open, its balloons with it (register 297)
+    if (auto page = findParentPage(); page && page->canUpdate()) {
+        return;
+    }
     App::DocumentObjectExecReturn* rc = DrawProjGroupItem::execute();
     if (rc) {
         delete rc;

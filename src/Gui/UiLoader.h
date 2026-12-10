@@ -147,7 +147,7 @@ public:
      * the loader says so, naming the class, the object and the file, once
      * for each class and file.
      */
-    QWidget* load(QIODevice* device, QWidget* parentWidget = nullptr);
+    GuiExport QWidget* load(QIODevice* device, QWidget* parentWidget = nullptr);
 
 private:
     void warnDropped(const QString& className, const QString& name) const;

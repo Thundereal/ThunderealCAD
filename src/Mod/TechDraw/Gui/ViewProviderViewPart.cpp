@@ -311,7 +311,7 @@ bool ViewProviderViewPart::setEdit(int ModNum)
         }
         // clear the selection (convenience)
         Gui::Selection().clearSelection();
-        Gui::Control().showDialog(new TaskDlgDetail(dvd));
+        showEditDialog(new TaskDlgDetail(dvd), this);
         Gui::Selection().clearSelection();
         Gui::Selection().addSelection(dvd->getDocument()->getName(),
                                         dvd->getNameInDocument());
@@ -326,10 +326,12 @@ bool ViewProviderViewPart::doubleClicked()
     // the object locked, the tree marking it, the session the page's
     // (docs/HandsOnQueue.md entry 232). Any other view has no panel.
     if (dynamic_cast<TechDraw::DrawViewDetail*>(getViewObject())) {
-        startDefaultEditMode();
+        startEditFor(this);
         return true;
     }
-    setEdit(ViewProvider::Default);
+    if (makeWayForEdit(this)) {
+        setEdit(ViewProvider::Default);
+    }
     return true;
 }
 

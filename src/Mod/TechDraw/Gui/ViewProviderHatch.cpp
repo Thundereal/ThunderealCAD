@@ -85,13 +85,15 @@ bool ViewProviderHatch::setEdit(int ModNum)
 
     // clear the selection (convenience)
     Gui::Selection().clearSelection();
-    Gui::Control().showDialog(new TaskDlgHatch(this));
+    ViewProviderDrawingView::showEditDialog(new TaskDlgHatch(this), this);
     return true;
 }
 
 bool ViewProviderHatch::doubleClicked()
 {
-    setEdit(0);
+    if (ViewProviderDrawingView::makeWayForEdit(this)) {
+        setEdit(0);
+    }
     return true;
 }
 

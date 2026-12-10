@@ -105,12 +105,15 @@ bool ViewProviderWeld::setEdit(int ModNum)
     }
     // clear the selection (convenience)
     Gui::Selection().clearSelection();
-    Gui::Control().showDialog(new TaskDlgWeldingSymbol(getFeature()));
+    showEditDialog(new TaskDlgWeldingSymbol(getFeature()), this);
     return true;
 }
 
 bool ViewProviderWeld::doubleClicked()
 {
+    if (!makeWayForEdit(this)) {
+        return true;
+    }
 //    Base::Console().Message("VPW::doubleClicked()\n");
     setEdit(ViewProvider::Default);
     return true;

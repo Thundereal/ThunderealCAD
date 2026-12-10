@@ -42,6 +42,7 @@
 #include <Gui/Control.h>
 #include <Gui/Document.h>
 #include <Gui/MainWindow.h>
+#include <Gui/TaskView/TaskDialog.h>
 
 #include <Mod/TechDraw/App/DrawPage.h>
 #include <Mod/TechDraw/App/DrawView.h>
@@ -53,6 +54,7 @@
 #include "QGIView.h"
 #include "QGSPage.h"
 #include "ViewProviderPage.h"
+#include "TaskProjGroup.h"
 
 using namespace TechDrawGui;
 namespace sp = std::placeholders;
@@ -551,6 +553,95 @@ const char*  ViewProviderDrawingView::whoAmI() const
 TechDraw::DrawView* ViewProviderDrawingView::getViewObject() const
 {
     return dynamic_cast<TechDraw::DrawView*>(pcObject);
+}
+
+namespace
+{
+/// What an edit's dialog carries (showEditDialog()): the object it edits
+constexpr const char* EditOfProperty = "TechDrawEditOf";
+
+QString editName(const Gui::ViewProviderDocumentObject* vp)
+{
+    App::DocumentObject* obj = vp ? vp->getObject() : nullptr;
+    if (!obj || !obj->isAttachedToDocument()) {
+        return {};
+    }
+    return QString::fromStdString(obj->getFullName());
+}
+}  // namespace
+
+void ViewProviderDrawingView::showEditDialog(Gui::TaskView::TaskDialog* dlg,
+                                             const Gui::ViewProviderDocumentObject* vp)
+{
+    if (!dlg) {
+        return;
+    }
+    dlg->setProperty(EditOfProperty, editName(vp));
+    Gui::Control().showDialog(dlg);
+}
+
+bool ViewProviderDrawingView::makeWayForEdit(const Gui::ViewProviderDocumentObject* next)
+{
+    // The dialog that keeps one of the view being handled from showing:
+    // its own, or one it may not have beside it. Under PerViewEdit another
+    // view's dialog that holds no transaction is none -- the new panel
+    // lands in this view, and the other stays (ControlSingleton::blockerOf)
+    Gui::TaskView::TaskDialog* blocker = Gui::Control().activeDialog();
+    if (!blocker) {
+        return true;
+    }
+    const QVariant editOf = blocker->property(EditOfProperty);
+    // A projection group's dialog is ended as an edit's too: entry 219,
+    // "I want to dismiss projection group edit and launch dimension edit"
+    if (editOf.isValid() || qobject_cast<TaskDlgProjGroup*>(blocker)) {
+        if (editOf.isValid() && editOf.toString() == editName(next)) {
+            // its own edit, double clicked again: it goes on as it is
+            return false;
+        }
+        // Another TechDraw object's edit, as the rest of the application
+        // ends one when the next starts: its changes kept, never aborted,
+        // one undo step -- here as OK ends it, which is what its panel
+        // knows to do (Gui::Document::setEdit ends the session only)
+        Gui::Control().accept(blocker->owner());
+        // An OK the panel declined (its input not valid) leaves it in edit
+        return Gui::Control().mayShowDialog();
+    }
+    // Another workbench's edit (a sketch, a feature): ended the way
+    // Gui::Document::setEdit ends one when the next starts -- its view
+    // provider closes its dialog, its changes kept -- with no question
+    Gui::Document* gdoc = blocker->owner().document();
+    if (!gdoc) {
+        gdoc = Gui::Application::Instance->editDocument();
+    }
+    const auto editing = Gui::Application::Instance->editDocuments();
+    if (gdoc && std::find(editing.begin(), editing.end(), gdoc) != editing.end()) {
+        gdoc->resetEdit();
+        blocker = Gui::Control().activeDialog();
+        if (!blocker) {
+            return true;
+        }
+    }
+    // No edit's: a command's task. Asked, as Sketcher's and PartDesign's
+    // setEdit ask (TaskDialog::tryClose); No keeps it
+    if (!blocker->canClose()) {
+        return false;
+    }
+    Gui::Control().closeDialog(blocker->owner());
+    return Gui::Control().mayShowDialog();
+}
+
+void ViewProviderDrawingView::startEditFor(Gui::ViewProviderDocumentObject* vp)
+{
+    if (!vp || !makeWayForEdit(vp)) {
+        return;
+    }
+    vp->startDefaultEditMode();
+    // Refused after all (its setEdit): the "Edit" command opened for it
+    // would be left open, to commit whatever came next
+    Gui::Document* gdoc = vp->getDocument();
+    if (gdoc && vp->getObject() && !gdoc->isEditingObject(vp->getObject())) {
+        gdoc->abortCommand();
+    }
 }
 
 QString ViewProviderDrawingView::getToolTip(const QByteArray& iconTag) const

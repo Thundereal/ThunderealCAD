@@ -574,6 +574,13 @@ public:
      * the way is gone.
      */
     bool rowsBackTo(int64_t seq, std::vector<TouchedRow>& rows);
+    /** The rows from the head back to `from` that this document keeps in
+     * memory, newest first: the store is not read, so nothing waits for
+     * the worker. Returns where the walk left memory -- the head's chain
+     * from there on is the store's -- and 0 when it reached `from` or the
+     * root.
+     */
+    int64_t recentRows(int64_t from, std::vector<TouchedRow>& rows);
     /// Sec 27.16: a version document about to be saved as its file takes
     /// its branch now, as its first change would.
     void takeBranch() { ensureBranch(); }

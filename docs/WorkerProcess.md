@@ -1779,6 +1779,19 @@ A 0.4 s execute and what depends on it are recomputed, saved and opened
 again. An edit with nothing recomputed since is expected to take
 0.4-0.8 s, nothing unknown.
 
+**Read without waiting for the log (2026-12-10, register 301).** The
+records were read through the log's `store()`, which first waits for every
+write still queued (`flush()`): at the first worker recompute's start of a
+document, on the GUI's thread, about 1 s on a large document. Now the rows
+this session made come from the log's memory (`TransactionLog::recentRows`,
+the rows kept for sec 27.63), and the older ones through a reader of their
+own (`TransactionStore::openSQLiteReader(path, 0)`, as the log reads another
+process's store): no flush, and no wait for a lock -- busy, what is read
+stands and the in-process times are what there is. A log with no file has
+nothing older to read. Test `testTheRecordsAreReadWithoutWaitingForTheLog`
+(the log's writer held, a change queued: the estimate is the same, and no
+flush waited for the writer).
+
 ## 31. The recompute at the end of an edit, and the open items checked (2026-11-20)
 
 **A PartDesign dialog's OK, a sketch's edit left.** Both end in a
@@ -2209,6 +2222,48 @@ handed over; changed but still crashing, handed over, the worker dies, it
 is refused again; fixed, made by a worker; option off, made here). A
 control build without the `Document.cpp` change fails it: nothing is
 handed over and the object runs here.
+
+**The wait bounded (2026-12-10, register 301).** `handOverRisky()` waits on
+this process's thread -- the GUI's, for a command that recomputes at once --
+and waited without end. A worker's death did not end the wait at once: the
+pool puts a job its worker died over back in line once ("the death may not
+be the job's"), so the wait took a second worker's start, its copy's open
+and a second death. And a job that does not end -- a re-run that hangs
+rather than crashes -- held it for ever, since a worker in a job is never
+judged stalled (`checkStalled`, sec 75: "the job's time is its own").
+Now:
+
+- The handover's jobs are not tried again (`WorkerPool::Job::once`): the
+  object crashed a worker before, so its first death is the job's. It
+  **dies once**, is delivered Failed and quarantined at once (the error
+  says "crashed a worker process", no longer "twice").
+- The wait is bounded: `ReadySeconds` (a worker's time to be ready, 300 s)
+  plus the job's time, four times what it reaches took when last made
+  (`expectedSeconds`: the time each object took when last made here or by
+  a worker, else the most of its records in the log; an object never timed
+  counts nothing), and at least 60 s. A slow object that once crashed a
+  worker is given its own time four times over. Past the bound the job is
+  cancelled (its worker ended) and the object the worker was executing
+  then -- not said, what it reaches that crashed one -- is left as a death
+  leaves it: refused here, in an error that says its recompute "took longer
+  than expected" in a worker, not done after so many seconds, and ended.
+  It is said once for each object in a session (`FC_WARN`); the error stays
+  on the object.
+- What next for the user: as after a crash, the object is refused until it
+  or what it uses changes; a recompute again does not hand it over, nor
+  run it here. A change hands it over again, with the same bound. There is
+  no way to have it recomputed in this process on purpose while it is
+  refused, short of `Workers/HandOverRisky` false before the change (then
+  a change makes it here, where a hang holds the application).
+
+The wait still takes no input: `poll()` runs the events with user input
+excluded, so there is no Cancel while it waits; the bound is what ends it.
+
+Tests: `testAHandedOverRecomputeThatHangsEndsInItsBound` (a changed object
+that sleeps 200 s in a worker, ReadySeconds 20: the recompute returns in
+the bound, 75-120 s; refused, the error, said once; not run here; a
+recompute again is not handed over); the two tests above, restated: the
+worker dies once, the error does not say "twice".
 
 ## 38. Splitting one recompute over workers: measured, not built (2026-11-21)
 

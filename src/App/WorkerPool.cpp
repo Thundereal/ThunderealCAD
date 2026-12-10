@@ -362,6 +362,11 @@ std::string workerProgram()
     return {};
 }
 
+double WorkerPool::readySeconds()
+{
+    return App::WorkerParams::getReadySeconds();
+}
+
 /// How long an idle worker stays: IdleSeconds of Preferences/Workers, none
 /// with workers off (Enabled), so one whose job ends then goes at once
 double idleSeconds()
@@ -3067,7 +3072,7 @@ void WorkerPool::Private::finished(Proc& proc)
             if (it->second.dropped) {
                 jobs.erase(it);
             }
-            else if (++it->second.tries < 2
+            else if (++it->second.tries < 2 && !it->second.job.once
                      && (!it->second.job.pinned || it->second.copyDir == dir)) {
                 // Once more, first in line: the death may not be the job's.
                 // A pinned one only while its copy is the one standing. Not
@@ -3389,7 +3394,7 @@ void WorkerPool::Private::awaited(Proc& proc)
 
 void WorkerPool::Private::checkStalled()
 {
-    const double ready = App::WorkerParams::getReadySeconds();
+    const double ready = WorkerPool::readySeconds();
     const double quit = App::WorkerParams::getQuitSeconds();
     const double t = now();
     bool any = false;

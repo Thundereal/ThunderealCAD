@@ -181,6 +181,11 @@ public:
         /// is ahead of the document and its worker is let go: values the
         /// next job makes the same there would not be sent again (sec 75)
         bool writes = false;
+        /// Not put back in the queue when its worker dies over it: the
+        /// first death is the job's, delivered Failed at once. What a
+        /// recompute hands over for an object that crashed a worker before
+        /// (docs/WorkerProcess.md sec 37)
+        bool once = false;
         /// Called once, from the thread the pool runs in, unless the
         /// client cancels the job or claims it while it is queued
         std::function<void(Result&)> done;
@@ -263,6 +268,9 @@ public:
     /// Whether workers can be had: a build with processes, and Workers of
     /// Preferences/Workers not 0. `why` says why not
     static bool supported(std::string* why = nullptr);
+    /// How long a worker has to be ready, its copy open: ReadySeconds of
+    /// Preferences/Workers (sec 75)
+    static double readySeconds();
     /** A directory of this process's own in the system's temporary files,
      * for what its helper processes are given and write: `<kind>-<pid>-
      * <what>-<random>`, made here and for the user alone. Never one found

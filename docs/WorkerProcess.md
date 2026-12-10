@@ -6836,6 +6836,7 @@ blob handles it carries are never released elsewhere.
 | The copy thread is ended at the process's end, as the log's own (`std::atexit`): the job running is told (`ending()`) and waited for 5 s at most, the GIL released; what is queued is not run; on Windows a thread the system ended already is not waited for | a quit mid-copy ends at once; the pools are gone by then (`closeAllDocuments()`), their directories with them, and one left by a crash is named after its process and swept by the next start (`sweepPrivateDirectories()`) |
 | What changed after the version was taken is not in it | `staleMarks` (each time the copy goes stale) and `unrecordedMarks` (each write no row recorded) are compared at the put-in: moved, the copy is put in place stale and moved again when quiet, and the rows since stay unrecorded |
 | A job never waits for a copy made in the background | `takeCopy()` -- `start()`, `submit()` on a stale copy -- lets it go and makes the copy there, as before; so does `dropCopy()`, and a store that moves (`releaseDirectory()`) |
+| Switched off (sec 106), a copy being made in the background is let go of whatever runs, and its folder pruned | put in place, it would tell the workers to move, switched off; `dropCopy()` runs only with no job running, so `switchedOff()` lets it go itself |
 | The copy thread's part files are its own (`<hash>.part-<serial>`), and a target written meanwhile counts as written | never one the GUI thread's `exportBlobs()` writes |
 
 Measured with it (2026-12-10, the Windows box, console, a copy of
@@ -6890,6 +6891,12 @@ the hold, and the pool's directory is gone and stays gone.
 thread held 30 s mid-copy: it ends in under half the hold, exit code 0, the
 pool's directory gone, no part file and no `Workers-` folder left in its
 temporary folder.
+`testSwitchedOffWithAJobRunningLetsACopyBeingMadeGo` -- with
+`Workers/MoveBesideJobs` (test only: the quiet move does not wait for a
+running job; without it the case cannot arise), a job held 6 s and a copy
+held mid-copy, the workers switched off: the copy is let go of at once and
+its folder gone; after the job is put in, no copy was put in place and no
+worker moved.
 `testAQuietDocumentsWorkersMoveBeforeTheNextJob` (sec 57) runs the
 background path now.
 

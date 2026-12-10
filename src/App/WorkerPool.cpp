@@ -361,11 +361,6 @@ std::string workerProgram()
     return {};
 }
 
-double WorkerPool::readySeconds()
-{
-    return App::WorkerParams::getReadySeconds();
-}
-
 /// How long an idle worker stays: IdleSeconds of Preferences/Workers, none
 /// with workers off (Enabled), so one whose job ends then goes at once
 double idleSeconds()
@@ -430,6 +425,11 @@ std::uint32_t get32(const char* p)
 constexpr std::size_t MessageMost = 0xffffffffu;
 
 }  // namespace
+
+double WorkerPool::readySeconds()
+{
+    return App::WorkerParams::getReadySeconds();
+}
 
 std::size_t WorkerPool::messageMost()
 {

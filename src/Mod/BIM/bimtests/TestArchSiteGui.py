@@ -32,6 +32,98 @@ from bimtests import TestArchBaseGui
 
 class TestArchSiteGui(TestArchBaseGui.TestArchBaseGui):
 
+    def open_and_wait_for(self, path, step):
+        """Open `path` and run the event loop until the Site view provider's
+        `step` has run, then return the document.
+
+        The view-side restore is not one queued call. The view provider is
+        built by the drain after the open returns (docs/DocumentLoad.md
+        sec 13); two polls wait for it (_Site._restoreViewObject every
+        100 ms, _ViewProviderSite._wait_for_viewobject every 50 ms), and
+        only then are the properties set, migrated and constrained. A fixed
+        pump of 200 ms lost that race on a slow box: the test set 13 before
+        the 1..12 limit was there. So the step itself is waited for, bounded
+        by the open's own time in this run -- the step run for the document
+        opened: a Site made in the test's own document queues its own
+        restoreConstraints, which may run during the wait.
+        """
+        import time
+
+        import ArchSite
+
+        cls = ArchSite._ViewProviderSite
+        original = getattr(cls, step)
+        ran = []
+
+        def recording(proxy, vobj, *args, **kwargs):
+            result = original(proxy, vobj, *args, **kwargs)
+            try:
+                ran.append(vobj.Object.Document.Name)
+            except Exception:
+                pass
+            return result
+
+        setattr(cls, step, recording)
+        try:
+            start = time.monotonic()
+            doc = FreeCAD.openDocument(path)
+            opened = time.monotonic() - start
+            bound = max(10.0, 20 * opened)
+            while doc.Name not in ran and time.monotonic() - start < opened + bound:
+                self.pump_gui_events(20)
+        finally:
+            setattr(cls, step, original)
+        if doc.Name not in ran:
+            FreeCAD.closeDocument(doc.Name)
+            self.fail(
+                "the Site view provider's %s did not run within %.1f s of an open "
+                "that took %.2f s" % (step, bound, opened)
+            )
+        return doc
+
+    def test_view_wait_ends_when_the_document_is_closed(self):
+        """The view provider's wait for its view object reads a closed
+        document's object without raising: the wait ends instead."""
+        import ArchSite
+
+        doc = FreeCAD.newDocument("SiteViewWaitClosed")
+        obj = doc.addObject("App::FeaturePython", "Gone")
+        proxy = object.__new__(ArchSite._ViewProviderSite)
+        proxy.Object = obj
+        FreeCAD.closeDocument(doc.Name)
+
+        called = []
+        proxy._wait_for_viewobject(called.append)
+        self.assertEqual(called, [], "the wait went on to a closed document's view object")
+
+    def test_view_wait_is_bounded(self):
+        """A view provider whose view object never arrives stops polling
+        once its wait is over."""
+        import ArchSite
+
+        proxy = object.__new__(ArchSite._ViewProviderSite)
+        proxy._VIEWOBJECT_WAIT_SECONDS = 0.3
+        polls = []
+        wait = ArchSite._ViewProviderSite._wait_for_viewobject
+
+        def counting(*args, **kwargs):
+            polls.append(1)
+            return wait(proxy, *args, **kwargs)
+
+        proxy._wait_for_viewobject = counting
+        called = []
+        proxy._wait_for_viewobject(called.append)
+        self.pump_gui_events(800)
+        after_wait = len(polls)
+        self.pump_gui_events(300)
+        self.assertEqual(called, [])
+        self.assertEqual(
+            len(polls),
+            after_wait,
+            "still polling %.1f s after a wait of %.1f s (%d polls)"
+            % (0.8, proxy._VIEWOBJECT_WAIT_SECONDS, len(polls)),
+        )
+
     def test_new_site_creation(self):
         """Test: creating a new Site adds the view properties and sets defaults."""
         site = Arch.makeSite()
@@ -80,8 +172,9 @@ class TestArchSiteGui(TestArchBaseGui.TestArchBaseGui):
         try:
             self.document.saveCopy(path)
 
-            # Open the saved document (this returns a new Document instance)
-            reopened = FreeCAD.openDocument(path)
+            # Open the saved document (this returns a new Document instance),
+            # and wait for its constraints to be put back
+            reopened = self.open_and_wait_for(path, "restoreConstraints")
             try:
                 # Find the Site object in the reopened document by checking proxy type
                 found = None
@@ -90,9 +183,6 @@ class TestArchSiteGui(TestArchBaseGui.TestArchBaseGui):
                         found = o
                         break
                 self.assertIsNotNone(found, "Site object not found after reopen")
-
-                # Ensure async GUI setup completes
-                self.pump_gui_events()
 
                 vobj = found.ViewObject
 
@@ -140,12 +230,9 @@ class TestArchSiteGui(TestArchBaseGui.TestArchBaseGui):
             raise unittest.SkipTest("Legacy migration fixture not found; skipping test.")
 
         # If fixture exists, open and validate migration
-        d = FreeCAD.openDocument(fname)
+        # Wait for the view provider's migration itself, not a fixed time
+        d = self.open_and_wait_for(fname, "_migrate_legacy_solar_diagram_scale")
         try:
-            # Wait briefly so the document loader can attach the ViewObject and let the view
-            # provider's queued restore/migration callbacks (setProperties, migration,
-            # restoreConstraints) run on the GUI event loop before we inspect properties.
-            self.pump_gui_events()
             site = None
             for o in d.Objects:
                 if hasattr(o, "Proxy") and getattr(o.Proxy, "Type", None) == "Site":

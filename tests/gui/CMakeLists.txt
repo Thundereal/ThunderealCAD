@@ -4432,3 +4432,10 @@ fc_add_gui_test(GuiTxnPanelPanesFollowShape_tests_run
 fc_add_gui_test(GuiTxnDiffBarEnableAndSaysWhy_tests_run
                 txn-diff-bar-enable-and-says-why.py
                 --timeout 300)
+
+# Registers 342 and 344: the versions the cadence took marked "*" with
+# "Auto saved" first in one tooltip a row; a comment on a version, from
+# "Edit comment...", in its column and the tooltip, clipped when long.
+fc_add_gui_test(GuiTxnVersionsAutoMarkAndComments_tests_run
+                txn-versions-auto-mark-and-comments.py
+                --timeout 300)

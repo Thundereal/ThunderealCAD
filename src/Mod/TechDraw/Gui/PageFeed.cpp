@@ -388,8 +388,9 @@ EdgeStroke resolveEdgeStroke(TechDraw::DrawViewPart* dvp,
 
     if (!geom->getHlrVisible()) {
         if (vp) {
+            // the pattern for the hidden width, the one drawn (register 360)
             pen = lineGen.getLinePen(TechDraw::Preferences::HiddenLineStyle(),
-                                     lineWidthMm);
+                                     vp->hiddenWidthScaled());
             asked = Rez::guiX(vp->hiddenWidthScaled());
         }
         else {

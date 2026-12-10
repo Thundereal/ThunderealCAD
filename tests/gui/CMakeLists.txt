@@ -1882,6 +1882,12 @@ fc_add_gui_test(GuiSketchEscDragRedraws_tests_run
 fc_add_gui_test(GuiDragAbortNavigation_tests_run
                 drag-abort-navigation.py --timeout 900)
 
+# A TechDraw page in the Blender style decides its menu at the right button's
+# release: a chord begun with the right button pans, where xcb, which asks for
+# the menu at the press, opened it (register 323).
+fc_add_gui_test(GuiTdPageBlenderMenuAtRelease_tests_run
+                td-page-blender-menu-at-release.py --timeout 300)
+
 # An edit entered from the tree takes the keyboard, so Escape right away
 # leaves it (upstream 22a98d81f0); a click with a tool active keeps the
 # tool's cursor (a1487106ab).

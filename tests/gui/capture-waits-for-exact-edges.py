@@ -35,7 +35,13 @@ What is asserted of each:
     pixels of the settled picture (the edges held for the coarse rung);
   - the waiting capture has at least 95% of the settled picture's edge
     pixels;
-  - and it took under 5 s.
+  - and it waited for the refine, not for the bound that ends a wait
+    (captureRefineWaitMs, 10 s): no more than FRAMES of this run's own
+    frames. A frame is timed in the same run -- the GL widget's swaps
+    while the view redraws -- because with the monitor asleep the frames
+    come about 6 times slower (docs/Testing.md, "A sleeping monitor slows
+    the frames"): the same wait took 0.04 s awake and 0.5 s asleep, a
+    bound of seconds of its own would be the screen's, not the capture's.
 """
 import os
 import time
@@ -44,12 +50,15 @@ import traceback
 import FreeCAD as App
 import FreeCADGui as Gui
 import Part
-from PySide import QtGui
+from PySide import QtGui, QtWidgets
+from PySide6 import QtOpenGLWidgets
 
 OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 W, H = 360, 300
 V = App.Vector
+# the most frames of this run a waiting capture may take
+FRAMES = 30
 
 
 def note(msg):
@@ -80,6 +89,31 @@ def settle(sec):
         time.sleep(0.05)
 
 
+def gl_widget():
+    best = None
+    for w in Gui.getMainWindow().findChildren(QtOpenGLWidgets.QOpenGLWidget):
+        if w.isVisible() and (best is None or w.width() * w.height() > best.width() * best.height()):
+            best = w
+    return best
+
+
+def frame_seconds(view, frames=20, most=10.0):
+    """This run's frame: the mean time between the GL widget's swaps while
+    the view is asked to redraw at every turn of the event loop"""
+    w = gl_widget()
+    times = []
+    w.frameSwapped.connect(lambda: times.append(time.perf_counter()))
+    end = time.time() + most
+    while len(times) <= frames and time.time() < end:
+        view.redraw()
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.001)
+    w.frameSwapped.disconnect()
+    if len(times) < 3:
+        return None
+    return (times[-1] - times[0]) / (len(times) - 1)
+
+
 def camera(eye, up, center, height):
     # An orthographic camera looking at center from eye's direction, set
     # in one step (fitAll and the view-direction commands animate).
@@ -107,7 +141,7 @@ def shapes():
             ("cylinder", Part.makeCylinder(5, 10))]
 
 
-def shoot(view, tag):
+def shoot(view, tag, frame):
     for _ in range(3):
         Gui.updateGui()
     view.redraw()
@@ -125,7 +159,10 @@ def shoot(view, tag):
     check("%s: the case arose -- the frame as it stands lacks the edges" % tag,
           c > 0 and a < 0.8 * c, detail)
     check("%s: the waiting capture has the edges" % tag, c > 0 and b >= 0.95 * c, detail)
-    check("%s: ... and took under 5 s" % tag, took < 5.0, "%.2f s" % took)
+    check("%s: ... and waited for the refine, no more than %d of this run's frames"
+          % (tag, FRAMES), frame is not None and took < FRAMES * frame,
+          "%.3f s, %.1f frames of %.1f ms" % (took, took / frame, 1000 * frame)
+          if frame else "%.3f s; no frame timed" % took)
 
 
 def run():
@@ -134,6 +171,11 @@ def run():
         for name, shape in shapes():
             doc = App.newDocument("Capture")
             Gui.updateGui()
+            # timed while the view is empty: redraws after the shape is in
+            # would let its exact rung land before the shots
+            frame = frame_seconds(Gui.ActiveDocument.ActiveView)
+            note("NOTE %s: a frame of this run %s" % (
+                name, "%.1f ms" % (1000 * frame) if frame else "not timed"))
             obj = doc.addObject("Part::Feature", "S")
             obj.Shape = shape
             obj.ViewObject.LineColor = (1.0, 0.0, 0.0)
@@ -141,12 +183,12 @@ def run():
             doc.recompute()
             view = Gui.ActiveDocument.ActiveView
             view.setCamera(CAM)
-            shoot(view, name)
+            shoot(view, name, frame)
             edited = shape.copy()
             edited.scale(1.1, V(5, 5, 5))
             obj.Shape = edited
             doc.recompute()
-            shoot(view, name + "-edited")
+            shoot(view, name + "-edited", frame)
             App.closeDocument(doc.Name)
             Gui.updateGui()
     except Exception:

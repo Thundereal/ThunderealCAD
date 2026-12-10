@@ -1061,11 +1061,48 @@ Test: `edit-refused-before-change.py`.
   away rather than make one.
 
 **What a write-time guard cannot cover is still refused by name**, and
-the list is eight rather than most of the application: `Std_Undo` and
+the list is seven rather than most of the application: `Std_Undo` and
 `Std_Redo`, because a bulk transaction replay left half-done by a throw
 is worse than one never started; and `Std_Refresh`, `Std_Revert`,
-`Std_Quit`, `Std_MergeProjects`, `Std_Import`, `Std_ProjectUtil`, which
+`Std_MergeProjects`, `Std_Import`, `Std_ProjectUtil`, which
 damage the document without changing an object at all.
+
+| command | refused while |
+|---|---|
+| `Std_Undo`, `Std_Redo`, `Std_Revert`, `Std_MergeProjects`, `Std_Import`, `Std_ProjectUtil` | the document is loading (`LiveImport`), the visual drain included |
+| `Std_Refresh` | `refusedNow()` says so (WorkerProcess.md sec 103) |
+| `Std_Save*`, `Std_Quit` | the objects are still arriving (`Restoring`) |
+
+`Std_Quit` was on the first row until 2026-12-10 (register 298). Once every
+object is in, a quit closes the document, and a load is made to survive
+that: the drain checks for its document closed under it, and the close
+drops the pre-mesh's claims on its shapes. With the drain's builds claimed
+(sec 18.21), refusing the quit for the whole load kept a user who asked to
+leave waiting as long as a mesh helper took, up to its 120 s timeout. The
+main window's close (its X) was refused for as long, silently: the progress
+bar's input filter, installed by the file read's blocking sequence, was held
+through the teardown's grace period, and the teardown waits for every
+sequence to end, the drain's sliced one included. It swallowed every key on
+the GUI thread with it. The filter now acts only while a sequence that owns
+the GUI thread lives (`Base::SequencerManager::blockingCount()`), so during
+the drain keys reach their widgets and the window's close reaches
+`MainWindow::closeEvent`. During the file read both stay swallowed, and
+`Std_Quit` reached by Ctrl+Q there (a shortcut gets past the filter) is
+refused by name. Tests: `drain-claim-quit.py` (exit, Std_Quit, the X, Ctrl+Q,
+and a drain with no claim), `drain-input-reaches.py`,
+`quit-refused-while-restoring.py`.
+
+What became reachable by keyboard during the drain is plain keys into
+widgets, nothing more. A shortcut was never swallowed (it arrives as a
+ShortcutOverride and a Shortcut event, not a KeyPress), so Ctrl+Q reached
+Std_Quit before too, and the gate refused it. Esc never cancelled the drain:
+its sequence calls `next()` without `canAbort`. An edit typed into a widget
+is refused by the write-time guard like any other: the property editor and
+the tree's rename raise the edit guard as a command does, and the guard is
+asked before a property changes (register 308; `drain-edits-refused-quietly.py`).
+UNEXPLAINED: the Delete key in the tree, with an object selected, reaches
+nothing during the drain, before the change and after it. Nothing is
+deleted, nothing is logged, and Std_Delete does not run. Not chased.
 
 NOTE -- **Saving is deliberately not on that list.** `Gui::Document::Save()`
 calls `flushDeferredRestore()`, which runs the sec 13 drain to completion

@@ -2808,6 +2808,22 @@ fc_add_gui_test(GuiDrainInputReaches_tests_run drain-input-reaches.py --timeout 
 fc_add_gui_test(GuiDrainClaimQuitClose_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitClose_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_QUIT_HOW=close")
+# Std_Quit is refused only while objects are still arriving (DocumentLoad.md
+# sec 15.2's table): refused during the drain -> quit in 5.24 s (Std_Quit),
+# 5.21 s (Ctrl+Q), 0.06 s (no claim out).
+fc_add_gui_test(GuiDrainClaimQuitStdQuit_tests_run drain-claim-quit.py --timeout 300)
+set_property(TEST GuiDrainClaimQuitStdQuit_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_QUIT_HOW=quit")
+fc_add_gui_test(GuiDrainClaimQuitCtrlQ_tests_run drain-claim-quit.py --timeout 300)
+set_property(TEST GuiDrainClaimQuitCtrlQ_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_QUIT_HOW=ctrlq")
+fc_add_gui_test(GuiDrainClaimQuitNone_tests_run drain-claim-quit.py --timeout 300)
+set_property(TEST GuiDrainClaimQuitNone_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_QUIT_HOW=none")
+# ...and is still refused, by name, while they are: Std_Quit and the window's
+# close from inside the restore. Passes before and after.
+fc_add_gui_test(GuiQuitRefusedWhileRestoring_tests_run quit-refused-while-restoring.py
+                --timeout 200)
 
 # A load gives every object its first picture before it refines any
 # (docs/DocumentLoad.md sec 18.11, the user's ruling of 2026-10-09: show

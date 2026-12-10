@@ -27,6 +27,13 @@ of the test's own, a second after the event.
 
   With 'Wait': the first four again, and the frames of a spin wait.
 
+  Between the modes: a spin waits more per frame in 'Wait' than in either
+  pipelined mode. What a copy costs is the GPU's (0.1 to 0.4 ms on the
+  Windows box), so no claim is a number of milliseconds; and a report line
+  counts as the spin's by its share of the busiest line, not by a number of
+  frames: a sleeping display paces even the hidden desktop's frames to about
+  10 a second, where the screen gives about 60.
+
 The waiting is read from the renderer's own report (Render/DebugTiming,
 "render readback composite"), which only a read-back backend prints; on
 OpenGL the frame is blitted, those claims are noted as not applicable
@@ -51,6 +58,8 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "FrameMode"
 RENDER = "User parameter:BaseApp/Preferences/View/Render"
 MODES = {0: "Wait", 1: "Pipelined while animating", 2: "Pipelined"}
+# each mode's wait per frame over its spin (ms), for the claim between modes
+SPIN_WAIT = {}
 REPORT = re.compile(r"render readback composite \(ms/frame\):.*?wait ([0-9.]+) .*?-- (\d+) frames")
 
 
@@ -451,8 +460,17 @@ def spin(view, tag, readback, waits):
     # the first line may hold frames from before the spin, the last one
     # frames from after it
     body = lines[1:-1] if len(lines) > 2 else lines
-    busy = [l for l in body if l[1] >= 20]
+    # A line of the spin carries the frames of a second of it: about 60 where
+    # the screen paces the frames, about 10 where the display sleeps -- the
+    # hidden desktop's frames are paced by it too (2026-12-10: 60, then 8-12
+    # in the same run once the monitor went off). So a line counts as the
+    # spin's by its share of the busiest line, not by a number of frames.
+    most = max([l[1] for l in body] or [0])
+    busy = [l for l in body if l[1] >= max(3, most / 2.0)]
     text = ", ".join("%.2f ms over %d frames" % l for l in lines)
+    note("NOTE %s: the spin's frames per report line %s" % (tag, [l[1] for l in body]))
+    if busy:
+        SPIN_WAIT[tag] = sum(l[0] * l[1] for l in busy) / sum(l[1] for l in busy)
     if waits:
         check(tag + ": the frames of a spin wait for their copy",
               bool(busy) and all(l[0] > 0.0 for l in busy), text)
@@ -514,6 +532,15 @@ def run():
                 steady.pop("three resizes")
             check("%s: no copy is drained where the view keeps its size or takes one" % tag,
                   not any(steady.values()), steady)
+        # Between the modes, whatever a frame's copy costs on this GPU: a
+        # spin in 'Wait' waits more per frame than one in either pipelined mode
+        if len(SPIN_WAIT) == 3:
+            check("a spin waits more per frame in 'Wait' than in either pipelined mode",
+                  SPIN_WAIT["mode0"] > max(SPIN_WAIT["mode1"], SPIN_WAIT["mode2"]),
+                  ", ".join("%s %.3f ms" % (k, v) for k, v in sorted(SPIN_WAIT.items())))
+        elif readback or report():
+            check("each mode's spin is measured, for the claim between the modes", False,
+                  sorted(SPIN_WAIT))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

@@ -269,6 +269,12 @@ public:
 
     bool isActive {true};
 
+    /// What the constraint is, kept by the file (docs/ConstraintIds.md):
+    /// unique in its sketch and given to no other in any version or branch
+    /// of the file. Kept by clone(), not by copy(). 0: none yet -- the
+    /// sketch's constraint list gives one (PropertyConstraintList).
+    long Id {0};
+
     GeoElementId getElement(size_t index) const;
     void setElement(size_t index, GeoElementId element);
     void addElement(GeoElementId element);

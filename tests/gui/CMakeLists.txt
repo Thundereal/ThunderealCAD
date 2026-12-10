@@ -1973,6 +1973,8 @@ fc_add_gui_test(GuiWorkerTableAfterOpen_tests_run
 # job is out still does (register 302, WriteCause::Adoption)
 fc_add_gui_test(GuiAdoptedLooksSettle_tests_run
                 adopted-looks-settle.py --timeout 600)
+fc_add_gui_test(GuiBinderKeepsFaceColoursOnOlderRead_tests_run
+                binder-keeps-face-colours-on-older-read.py --timeout 600)
 fc_add_gui_test(GuiMigrationRecomputeByWorkerEnds_tests_run
                 migration-recompute-by-worker-ends.py
                 --timeout 600)

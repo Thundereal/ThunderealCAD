@@ -147,6 +147,9 @@ public:
         if (ec) {
             return;
         }
+        // KEEP ALIKE with App/Application.cpp's initConfig, which gives a
+        // Python suite run (-t) the same home: the name fc-home-... in the
+        // temporary folder, FREECAD_USER_HOME, FC_TEST_OWN_HOME=1 (register 320)
         const char* given = std::getenv("FREECAD_USER_HOME");
         if (!given || !*given) {
             m_home = madeFolder(base, "fc-home-");

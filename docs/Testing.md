@@ -222,13 +222,21 @@ and rejects it outright (`script: illegal option -- e`), so on the mac box the
 same run is:
 
     cd build/mac-relwithdebinfo-801
-    script -q /dev/null ~/works/sw/fcad/.conda/run.sh ./bin/FreeCADCmd -t 0 > pytest.log
+    mkdir -p /tmp/fchome
+    FREECAD_USER_HOME=/tmp/fchome \
+      script -q /dev/null ~/works/sw/fcad/.conda/run.sh ./bin/FreeCADCmd -t 0 > pytest.log
 
 Note the shape differs as well as the flags: BSD takes the output file first and
 then the command as plain arguments, not as one quoted string.
 
 A single module instead of everything: `FreeCADCmd -t TestPartApp`, or from
 the Python console `import Test; Test.runTestApp()`.
+
+Give a run its home, as both lines above do. A `-t` run given none makes
+one of its own and says where (register 320, see "The account's own
+profile" below), so leaving it out no longer touches your settings. But the
+home a run makes is removed at its end, and with it whatever a failed test
+left there to look at.
 
 #### Python, split by module
 
@@ -948,6 +956,28 @@ On the mini a full ctest with no FREECAD_USER_HOME left the real
 preferences and data folder unchanged (195 entries hashed before and
 after), no `fc-home-*` behind, and the sandbox suites' counts as with a
 home given.
+
+**Nor the Python suites' (register 320, 2026-12-10).** `FreeCADCmd -t ...`
+is no ctest row, and TempGuard never wrapped it. Started with no
+FREECAD_USER_HOME, it read and wrote the account's own user.cfg and
+system.cfg (the mini, a bare `-t TestTechDrawApp`). Now the `-t` start
+itself, in `App/Application.cpp` (initConfig), gives the run a home of its
+own unless FREECAD_USER_HOME is given, or both `-u` and `-s` are. It makes
+the home before the first parameter is read, as TempGuard does: a folder
+`fc-home-XXXXXX` in the temporary folder, FREECAD_USER_HOME and
+`FC_TEST_OWN_HOME=1` set in the environment. So what the run starts gets
+the home too: its workers, and a console program a test spawns. It says so
+in one line ("no FREECAD_USER_HOME: this test run uses its own profile at
+...") and removes the home at the end. A run that crashes leaves it behind.
+A FREECAD_USER_DATA given is kept. The Test workbench run from a user's own
+session (`import Test; Test.runTestApp()`) is not changed: that is a user
+in their own profile. The two places must stay alike; each says so.
+`UserPaths.TestRunCases` claims it. It starts a `-t` child on a one-test
+module with the default profile pointed into a scratch "account"
+(`XDG_CONFIG_HOME` on Linux; `CFFIXED_USER_HOME` on macOS, which moves Qt's
+standard locations). It is SKIPPED on Windows: `%APPDATA%` comes from the
+shell's folder, which no variable moves, and a regressed fix would write
+the real profile there.
 
 **The sandbox runtime (2026-12-04).** The suites that evaluate in the
 expression sandbox's guest -- ExpressionImageHostTest and the six fixtures

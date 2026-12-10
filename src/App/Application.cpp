@@ -53,7 +53,9 @@
 
 #include <boost/algorithm/string/predicate.hpp>
 #include <functional>
+#include <iostream>
 #include <thread>
+#include <QTemporaryDir>
 
 #include <atomic>
 #include <QCoreApplication>
@@ -2222,6 +2224,23 @@ void Application::cleanupUnits()
 namespace
 {
 std::atomic<bool> shuttingDown {false};
+
+// The home a Python suite run (-t) made for itself, removed at its end
+// (initConfig, register 320). Empty when none was made.
+std::string& madeTestHome()
+{
+    static std::string path;
+    return path;
+}
+
+void setTestVariable(const char* name, const QString& value)
+{
+#if defined(FC_OS_WIN32)
+    _wputenv_s(QString::fromLatin1(name).toStdWString().c_str(), value.toStdWString().c_str());
+#else
+    ::setenv(name, value.toUtf8().constData(), 1);
+#endif
+}
 }
 
 bool App::isShuttingDown()
@@ -2312,6 +2331,13 @@ void Application::destruct()
     Base::InterpreterSingleton::Destruct();
     Base::Type::destruct();
     ParameterManager::Terminate();
+
+    // The home of a test run, made at its start: the parameters above were
+    // its last writes (a run that crashes leaves it, to be looked at)
+    if (!madeTestHome().empty()) {
+        QDir(QString::fromUtf8(madeTestHome().c_str())).removeRecursively();
+        madeTestHome().clear();
+    }
 }
 
 void Application::destructObserver()
@@ -3517,6 +3543,35 @@ void Application::initConfig(int argc, char ** argv)
 
     if (vm.count("keep-deprecated-paths")) {
         mConfig["KeepDeprecatedPaths"] = "1";
+    }
+
+    // A Python suite run (-t) given no profile of its own -- no
+    // FREECAD_USER_HOME, and not both -u and -s -- read and wrote the
+    // account's own user.cfg and system.cfg (register 320, the mini
+    // 2026-12-10). It gets a home of its own instead: made here, before the
+    // first parameter is read; set in the environment, so that what it
+    // starts -- a worker, a console program -- has it too; removed at the
+    // end (destruct). A FREECAD_USER_DATA given is kept: it is the caller's.
+    // The Test workbench run in a user's own session does not come here.
+    // KEEP ALIKE with tests/src/TempGuard.cpp, which gives every C++ test
+    // executable the same: a folder named fc-home-... in the temporary
+    // folder, FREECAD_USER_HOME, FC_TEST_OWN_HOME=1.
+    if (vm.count("run-test") && qEnvironmentVariableIsEmpty("FREECAD_USER_HOME")
+        && !(vm.count("user-cfg") && vm.count("system-cfg"))) {
+        QTemporaryDir made(QDir::tempPath() + QStringLiteral("/fc-home-XXXXXX"));
+        if (!made.isValid()) {
+            // rather no run than one on the account's own profile
+            THROWM(Base::FileSystemError,
+                   "no FREECAD_USER_HOME, and no home of its own could be made for this test "
+                   "run in " + QDir::tempPath().toStdString() + ": " + made.errorString().toStdString());
+        }
+        made.setAutoRemove(false);
+        const QString path = QDir::toNativeSeparators(made.path());
+        setTestVariable("FREECAD_USER_HOME", path);
+        setTestVariable("FC_TEST_OWN_HOME", QStringLiteral("1"));
+        madeTestHome() = path.toUtf8().constData();
+        std::cout << "no FREECAD_USER_HOME: this test run uses its own profile at "
+                  << madeTestHome() << " (removed at the end)" << std::endl;
     }
 
     // extract home paths

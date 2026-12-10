@@ -179,15 +179,9 @@ void TaskFeatureParameters::showDraggerHints()
     }
 
     const Gui::InputHint::UserInput key = Gui::GizmoContainer::getFineSnapKey();
-    const bool coarseByDefault = Gui::GizmoContainer::isCoarseByDefault();
-
-    QString message;
-    if (coarseByDefault) {
-        message = tr("%1 fine dragging");
-    }
-    else {
-        message = tr("%1 coarse dragging");
-    }
+    // a plain drag snaps to the step in the view's top row, the key held to
+    // a tenth of it
+    const QString message = tr("%1 drag by a tenth of the step");
 
     Gui::getMainWindow()->showHints({{
         .message = message,

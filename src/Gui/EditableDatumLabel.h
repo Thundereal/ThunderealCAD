@@ -176,6 +176,11 @@ public:
     bool getQuantity(Base::Quantity& quantity) const;
     /// Whether the box has the Qt focus. Never on a view without widgets.
     bool hasFocus() const;
+    /// The pointer is over the label, as its last pick said (a pickable one)
+    bool isHovered() const
+    {
+        return hovered;
+    }
     //@}
 
     // NOLINTBEGIN

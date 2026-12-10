@@ -351,7 +351,7 @@ void OnViewValueSet::viewerLeftButton(ViewerContext* viewer, bool press, const Q
                 QPointer<OnViewValueSet> self(set);
                 QTimer::singleShot(0, set, [self, before]() {
                     if (self && self->activations == before && self->active >= 0
-                        && self->typing < 0 && !self->dragHandle) {
+                        && self->typing < 0 && !self->stepTyping && !self->dragHandle) {
                         self->setActive(-1);
                     }
                 });
@@ -589,6 +589,14 @@ void OnViewValueSet::setupHandle(int index, Gizmo* handle)
         }
         self->highlight();
     });
+    // A step that follows the zoom changed with it: the step label says so
+    // (8.9)
+    handle->setStepListener([self = QPointer<OnViewValueSet>(this), handle]() {
+        if (self && handle == self->stepHandle()) {
+            self->updateStepLabel();
+            self->placeLabels();
+        }
+    });
     // Past a value that failed, the drag is held at the last that worked
     // (entry 191; heldDragValue())
     handle->setValueFilter([self = QPointer<OnViewValueSet>(this), handle](double value) {
@@ -757,6 +765,7 @@ void OnViewValueSet::clearHandles(int index)
         handle->setMenu(nullptr);
         handle->setDragCallback(nullptr);
         handle->setHoverCallback(nullptr);
+        handle->setStepListener(nullptr);
         handle->setPreselected(false);
         handle->setHiddenInView(false);
         if (handle == rightPressHandle) {
@@ -1065,6 +1074,7 @@ void OnViewValueSet::makeLabels()
         connect(label.get(), &EditableDatumLabel::clicked, this, &OnViewValueSet::onLabelClicked);
         entry->label = std::move(label);
     }
+    makeStepLabel();
     for (int i = 0; i < count(); ++i) {
         updateLabel(i);
     }
@@ -1073,6 +1083,8 @@ void OnViewValueSet::makeLabels()
 
 void OnViewValueSet::dropLabels()
 {
+    endStepTyping();
+    stepLabel.reset();
     for (auto& entry : entries) {
         entry->label.reset();
     }
@@ -1095,6 +1107,7 @@ void OnViewValueSet::showLabels()
             label->deactivate();
         }
     }
+    updateStepLabel();
 }
 
 void OnViewValueSet::placeLabels()
@@ -1134,7 +1147,16 @@ void OnViewValueSet::placeLabels()
             }
         }
     }
-    const int needed = widest + 2 * (menuButtonSide() + 8);
+    // The step label (8.9) stands right of the button, or of the first
+    // label: room for it on either side, the column staying in the middle
+    int stepWidth = 0;
+    if (stepLabel && stepLabel->isActive()) {
+        if (!stepLabel->isInEdit() || stepShownSize.isEmpty()) {
+            stepShownSize = labelTextSize(stepLabel.get());
+        }
+        stepWidth = stepShownSize.width();
+    }
+    const int needed = widest + 2 * (menuButtonSide() + 8) + (stepWidth > 0 ? 2 * (stepWidth + 8) : 0);
     int middle = clearMiddle(needed);
     const short middlePixel = middle >= 0 ? short(middle * ratio) : short(size[0] / 2);
     placeMenuButton(middle, firstWidth);
@@ -1158,6 +1180,19 @@ void OnViewValueSet::placeLabels()
         const int mid = int(width / 2);
         const int x = firstWidth > 0 ? mid - firstWidth / 2 - 8 - side : mid - side / 2;
         viewerButton = {std::max(0, x), std::max(0, below + TopMargin - side / 2), side};
+    }
+
+    if (stepWidth > 0) {
+        // In the top row: after the first top-middle label, which the button
+        // stands at the left of; with none, after the button
+        const int side = menuButtonSide();
+        const double mid = middle >= 0 ? middle : size[0] / ratio / 2.0;
+        const double left = firstWidth > 0 ? mid + firstWidth / 2.0 + 8 : mid + side / 2.0 + 8;
+        const SbVec2s pixel(short((left + stepWidth / 2.0) * ratio),
+                            short(size[1] - int((below + TopMargin) * ratio)));
+        const SbVec3f p = view->getPointOnFocalPlane(pixel);
+        stepLabel->setPlacement(Base::Placement(Base::Vector3d(p[0], p[1], p[2]), rotation));
+        stepLabel->setPoints(SbVec3f(0, 0, 0), SbVec3f(0, 0, 0));
     }
 
     int row = 0;
@@ -1578,25 +1613,17 @@ void OnViewValueSet::addSettingsMenu(QMenu& menu)
         MiscParams::setDelayedGizmoUpdate(on);
     });
 
-    QCheckBox* coarse = nullptr;
-    settings->addAction(checkRow(settings, tr("Enable coarse snapping while dragging"), coarse));
-    coarse->setObjectName(QStringLiteral("OnViewSettingEnableCoarseSnap"));
-    coarse->setChecked(MiscParams::getEnableCoarseSnap());
-    coarse->setToolTip(tr("Enables larger snapping increments while manipulating draggers"));
-    connect(coarse, &QCheckBox::toggled, [](bool on) {
+    // The step itself is the top row's (the step label, 8.9); here whether
+    // a drag snaps to it, and the key that makes it a tenth
+    QCheckBox* snap = nullptr;
+    settings->addAction(checkRow(settings, tr("Snap to the step"), snap));
+    snap->setObjectName(QStringLiteral("OnViewSettingEnableCoarseSnap"));
+    snap->setChecked(MiscParams::getEnableCoarseSnap());
+    snap->setToolTip(tr("A drag snaps to the step shown at the top of the view. Off, it moves "
+                        "by a tenth of the step from where it began."));
+    connect(snap, &QCheckBox::toggled, [](bool on) {
         MiscParams::setEnableCoarseSnap(on);
     });
-
-    // The key toggles: held, the drag is the other of the default -- fine when
-    // coarse is the default, coarse when fine is -- and its row says which
-    auto behavior = new QComboBox;
-    behavior->setObjectName(QStringLiteral("OnViewSettingDefaultCoarseDragBehavior"));
-    behavior->addItem(tr("Coarse"), 0);
-    behavior->addItem(tr("Fine"), 1);
-    behavior->setCurrentIndex(GizmoContainer::isCoarseByDefault() ? 0 : 1);
-    behavior->setToolTip(
-        tr("Whether a drag is coarse or fine without the modifier key held"));
-    settings->addAction(fieldRow(settings, tr("Default drag"), behavior));
 
     auto modifier = new QComboBox;
     modifier->setObjectName(QStringLiteral("OnViewSettingFineSnapModifier"));
@@ -1604,44 +1631,10 @@ void OnViewValueSet::addSettingsMenu(QMenu& menu)
     modifier->addItem(tr("Ctrl"), static_cast<int>(Qt::ControlModifier));
     modifier->setCurrentIndex(
         GizmoContainer::getFineSnapModifier() == Qt::ControlModifier ? 1 : 0);
-    settings->addAction(fieldRow(settings, QString(), modifier));
-    auto modifierLabel = modifier->parentWidget()->findChild<QLabel*>();
-    auto nameModifier = [modifier, modifierLabel](bool coarseByDefault) {
-        modifierLabel->setText(coarseByDefault ? tr("Hold for fine drag")
-                                               : tr("Hold for coarse drag"));
-        modifier->setToolTip(coarseByDefault
-                                 ? tr("The key that makes a drag fine while held")
-                                 : tr("The key that makes a drag coarse while held"));
-    };
-    nameModifier(GizmoContainer::isCoarseByDefault());
+    modifier->setToolTip(tr("The key that, held, makes a drag snap to a tenth of the step"));
+    settings->addAction(fieldRow(settings, tr("Hold for a tenth of the step"), modifier));
     connect(modifier, qOverload<int>(&QComboBox::currentIndexChanged), [modifier](int i) {
         MiscParams::setFineSnapModifier(modifier->itemData(i).toInt());
-    });
-    connect(behavior, qOverload<int>(&QComboBox::currentIndexChanged),
-            [behavior, nameModifier](int i) {
-        MiscParams::setDefaultCoarseDragBehavior(behavior->itemData(i).toInt());
-        nameModifier(GizmoContainer::isCoarseByDefault());
-    });
-
-    auto linear = new QSpinBox;
-    linear->setObjectName(QStringLiteral("OnViewSettingCoarseLinearSnapMultiplier"));
-    linear->setRange(1, 100);
-    linear->setValue(int(MiscParams::getCoarseLinearSnapMultiplier()));
-    linear->setToolTip(tr("Multiplies the base movement increment when coarse snapping is active"));
-    settings->addAction(fieldRow(settings, tr("Coarse movement multiplier"), linear));
-    connect(linear, qOverload<int>(&QSpinBox::valueChanged), [](int v) {
-        MiscParams::setCoarseLinearSnapMultiplier(v);
-    });
-
-    auto rotation = new QSpinBox;
-    rotation->setObjectName(QStringLiteral("OnViewSettingCoarseRotationSnapMultiplier"));
-    rotation->setRange(1, 100);
-    rotation->setValue(int(MiscParams::getCoarseRotationSnapMultiplier()));
-    rotation->setToolTip(
-        tr("Sets the rotation step in degrees applied when coarse snapping is active"));
-    settings->addAction(fieldRow(settings, tr("Coarse rotation step (degrees)"), rotation));
-    connect(rotation, qOverload<int>(&QSpinBox::valueChanged), [](int v) {
-        MiscParams::setCoarseRotationSnapMultiplier(v);
     });
 
     // the values' labels' ground, the tree's item colour (entry 240): its
@@ -1827,15 +1820,40 @@ void OnViewValueSet::writeTyped()
 
 bool OnViewValueSet::takeLabelKey(QKeyEvent* event)
 {
-    if (typing < 0 || typing >= count()) {
-        return false;
-    }
     const int key = event->key();
     auto taken = [this](int k) {
         if (std::find(takenKeys.begin(), takenKeys.end(), k) == takenKeys.end()) {
             takenKeys.push_back(k);
         }
     };
+    if (stepTyping) {
+        // The step label (8.9): Enter and Tab write the step and close it --
+        // refused, it stays open with the step it had, selected; Escape
+        // closes it as it was
+        if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Tab
+            || key == Qt::Key_Backtab) {
+            taken(key);
+            if (writeStepTyped()) {
+                endStepTyping();
+            }
+            else if (Gizmo* handle = stepHandle(); handle && stepLabel) {
+                const Base::Quantity step = stepQuantity(handle);
+                stepLabel->setSpinboxValue(step.getValue(), step.getUnit());
+                stepLabel->isSet = false;
+                stepLabel->setFocusToSpinbox();
+            }
+            return true;
+        }
+        if (key == Qt::Key_Escape) {
+            taken(key);
+            endStepTyping();
+            return true;
+        }
+        return false;
+    }
+    if (typing < 0 || typing >= count()) {
+        return false;
+    }
     if (key == Qt::Key_Return || key == Qt::Key_Enter) {
         // Committed, the label left open, its number selected for the next
         // (the reporter, 10:07: "Press enter, commit change and trigger
@@ -1896,6 +1914,245 @@ void OnViewValueSet::endTyping(bool keep)
     }
     updateLabel(index);
     focusView();
+}
+
+Gizmo* OnViewValueSet::stepHandle() const
+{
+    // the active value's handle, shown in this view: what a drag here moves
+    if (!handlesShown || active < 0 || active >= count() || !activeHandle) {
+        return nullptr;
+    }
+    return activeHandle;
+}
+
+Base::Quantity OnViewValueSet::stepQuantity(Gizmo* handle) const
+{
+    const double step = handle->dragStep();
+    switch (handle->stepKind()) {
+        case Gizmo::StepKind::Length:
+            return Base::Quantity(step, Base::Unit::Length);
+        case Gizmo::StepKind::Angle:
+            return Base::Quantity(step, Base::Unit::Angle);
+        case Gizmo::StepKind::Own:
+            break;
+    }
+    // the handle's own, in its value's unit: a surface's weight has none
+    const QuantitySpinBox* box = active >= 0 && active < count() ? entries[active]->box.data()
+                                                                 : nullptr;
+    return Base::Quantity(step, box ? box->value().getUnit() : Base::Unit());
+}
+
+QString OnViewValueSet::stepLabelText() const
+{
+    Gizmo* handle = stepHandle();
+    if (!handle) {
+        return {};
+    }
+    // "Step 1 mm", not "Step 1.00 mm", as a value's label reads
+    const QString step = trimTrailingZeros(
+        QString::fromStdString(stepQuantity(handle).getUserString()), QLocale());
+    QString text = tr("Step %1").arg(step);
+    if (handle->stepFollowsZoom()) {
+        text += QLatin1Char(' ') + tr("(zoom)");
+    }
+    return text;
+}
+
+void OnViewValueSet::makeStepLabel()
+{
+    if (stepLabel || !view) {
+        return;
+    }
+    stepLabel = std::make_unique<EditableDatumLabel>(view, Base::Placement());
+    stepLabel->setLabelType(SoDatumLabel::TEXT, EditableDatumLabel::Function::Dimensioning);
+    stepLabel->setPoints(SbVec3f(0, 0, 0), SbVec3f(0, 0, 0));
+    stepLabel->setPickable(true);
+    setGround(stepLabel.get());
+    setOutline(stepLabel.get());
+    connect(stepLabel.get(), &EditableDatumLabel::clicked, this, [this]() {
+        onStepClicked();
+    });
+}
+
+void OnViewValueSet::updateStepLabel()
+{
+    if (!stepLabel) {
+        return;
+    }
+    Gizmo* handle = stepHandle();
+    if (!handle) {
+        endStepTyping();
+        if (stepLabel->isActive()) {
+            stepLabel->deactivate();
+        }
+        return;
+    }
+    if (!stepLabel->isInEdit()) {
+        // a handle's own step is not the user's to set: greyed
+        const bool own = handle->stepKind() == Gizmo::StepKind::Own;
+        stepLabel->setColor(onBackground(own ? SbColor(0.55F, 0.55F, 0.55F) : dimensionColor()));
+        stepLabel->label->string = stepLabelText().toUtf8().constData();
+    }
+    if (!stepLabel->isActive()) {
+        stepLabel->activate();
+    }
+}
+
+void OnViewValueSet::onStepClicked()
+{
+    // a click on it is no click away from the active value (entry 159)
+    ++activations;
+    startStepTyping();
+}
+
+bool OnViewValueSet::startStepTyping()
+{
+    Gizmo* handle = stepHandle();
+    if (!stepLabel || !stepLabel->isActive() || !handle
+        || handle->stepKind() == Gizmo::StepKind::Own || !liveView()) {
+        return false;
+    }
+    if (stepTyping) {
+        return true;
+    }
+    // a value's open label is left as a click away leaves it: what was
+    // typed in it written
+    if (typing >= 0) {
+        writeTyped();
+        endTyping(true);
+    }
+    stepTyping = true;
+    const Base::Quantity step = stepQuantity(handle);
+    stepLabel->startEdit(step.getValue(), this);
+    stepLabel->setSpinboxValue(step.getValue(), step.getUnit());
+    // what is typed from here: the step shown is not typed (isSet)
+    stepLabel->isSet = false;
+    stepLabel->setFocusToSpinbox();
+    // the key that closes it is let go in the view: its release is taken
+    auto closedBy = [this](std::initializer_list<int> keys) {
+        for (int k : keys) {
+            if (std::find(takenKeys.begin(), takenKeys.end(), k) == takenKeys.end()) {
+                takenKeys.push_back(k);
+            }
+        }
+    };
+    // Emptied: a length step follows the zoom again
+    stepTypingConnections.push_back(connect(
+        stepLabel.get(), &EditableDatumLabel::parameterUnset, this, [this, closedBy]() {
+            closedBy({Qt::Key_Return, Qt::Key_Enter, Qt::Key_Tab});
+            Gizmo* handle = stepHandle();
+            if (handle && handle->stepKind() == Gizmo::StepKind::Length) {
+                followZoom();
+            }
+            endStepTyping();
+        }));
+    // The focus going elsewhere writes what was typed, as a value's label
+    stepTypingConnections.push_back(
+        connect(stepLabel.get(), &EditableDatumLabel::focusLost, this, [this]() {
+            QTimer::singleShot(0, this, [this]() {
+                if (stepTyping) {
+                    writeStepTyped();
+                    endStepTyping();
+                }
+            });
+        }));
+    placeLabels();
+    return true;
+}
+
+bool OnViewValueSet::writeStepTyped()
+{
+    Gizmo* handle = stepHandle();
+    if (!stepLabel || !handle || handle->stepKind() == Gizmo::StepKind::Own) {
+        return true;
+    }
+    if (stepLabel->getText().trimmed().isEmpty()) {
+        // emptied: a length step follows the zoom again
+        if (handle->stepKind() == Gizmo::StepKind::Length) {
+            followZoom();
+            return true;
+        }
+        return false;
+    }
+    // What the label's box parsed as it was typed (isSet), as a value's
+    // label reads it (writeTyped()): nothing typed, nothing to write
+    if (!stepLabel->isSet) {
+        return true;
+    }
+    // In base units, mm and deg, whatever unit it was typed in. No step is 0
+    // or less: refused, nothing written (an absurd one is the user's).
+    const double step = stepLabel->value;
+    if (!(step > 0.0)) {
+        return false;
+    }
+    if (handle->stepKind() == Gizmo::StepKind::Length) {
+        MiscParams::setLinearDragStep(step);
+    }
+    else {
+        MiscParams::setAngularDragStep(step);
+    }
+    return true;
+}
+
+void OnViewValueSet::endStepTyping()
+{
+    for (const auto& connection : stepTypingConnections) {
+        disconnect(connection);
+    }
+    stepTypingConnections.clear();
+    if (!stepTyping) {
+        return;
+    }
+    stepTyping = false;
+    if (!keyWidget && liveView()) {
+        view->onViewParameterFocused(nullptr);
+    }
+    // the preference is written already (writeStepTyped()): the label shows
+    // it from there
+    if (stepLabel && stepLabel->isInEdit()) {
+        stepLabel->stopEdit(false);
+    }
+    updateStepLabel();
+    placeLabels();
+    focusView();
+}
+
+void OnViewValueSet::followZoom()
+{
+    MiscParams::setLinearDragStep(0.0);
+    if (!stepTyping) {
+        updateStepLabel();
+        placeLabels();
+    }
+}
+
+void OnViewValueSet::openStepMenu(const QPoint& globalPos)
+{
+    Gizmo* handle = stepHandle();
+    if (!handle || handle->stepKind() == Gizmo::StepKind::Own) {
+        return;
+    }
+    QMenu menu(keyWidget);
+    menu.setObjectName(QStringLiteral("OnViewStepMenu"));
+    // after the menu has closed: typing takes the focus
+    QAction* type = menu.addAction(tr("Type a step"));
+    connect(type, &QAction::triggered, this, [this]() {
+        QTimer::singleShot(0, this, [this]() {
+            startStepTyping();
+        });
+    });
+    if (handle->stepKind() == Gizmo::StepKind::Length) {
+        QAction* follow = menu.addAction(tr("Follow zoom"));
+        follow->setCheckable(true);
+        follow->setChecked(handle->stepFollowsZoom());
+        follow->setToolTip(tr("The step is the power of ten the view's zoom is in"));
+        // pinned it is the typed step's; following, a typed step pins it
+        follow->setEnabled(!handle->stepFollowsZoom());
+        connect(follow, &QAction::triggered, this, [this]() {
+            followZoom();
+        });
+    }
+    menu.exec(globalPos);
 }
 
 void OnViewValueSet::focusView()
@@ -2002,7 +2259,8 @@ bool OnViewValueSet::eventFilter(QObject* watched, QEvent* event)
 {
     // The open label's box: Enter, Tab and Escape are this set's, ahead of
     // the label (it is the only box this set watches)
-    if (watched != keyWidget && typing >= 0 && qobject_cast<QuantitySpinBox*>(watched)) {
+    if (watched != keyWidget && (typing >= 0 || stepTyping)
+        && qobject_cast<QuantitySpinBox*>(watched)) {
         if (event->type() == QEvent::ShortcutOverride) {
             const int key = static_cast<QKeyEvent*>(event)->key();
             if (key == Qt::Key_Return || key == Qt::Key_Enter || key == Qt::Key_Escape
@@ -2040,6 +2298,26 @@ bool OnViewValueSet::eventFilter(QObject* watched, QEvent* event)
     if (watched == keyWidget && cancelButton && event->type() == QEvent::MouseButtonRelease
         && static_cast<QMouseEvent*>(event)->button() == cancelButton) {
         cancelButton = 0;
+        return true;
+    }
+    // A right click on the step label: its menu (8.9), not the view's
+    if (watched == keyWidget && !dragHandle && event->type() == QEvent::MouseButtonPress
+        && static_cast<QMouseEvent*>(event)->button() == Qt::RightButton) {
+        Gizmo* handle = stepHandle();
+        stepRightPress = stepLabel && stepLabel->isActive() && stepLabel->isHovered() && handle
+            && handle->stepKind() != Gizmo::StepKind::Own;
+        if (stepRightPress) {
+            return true;
+        }
+    }
+    if (watched == keyWidget && stepRightPress && event->type() == QEvent::MouseButtonRelease
+        && static_cast<QMouseEvent*>(event)->button() == Qt::RightButton) {
+        stepRightPress = false;
+        const QPoint at = static_cast<QMouseEvent*>(event)->globalPosition().toPoint();
+        // after the event: the menu runs a loop of its own
+        QTimer::singleShot(0, this, [this, at]() {
+            openStepMenu(at);
+        });
         return true;
     }
     // A right click on a handle: its menu (entry 135), not the view's
@@ -2123,7 +2401,8 @@ bool OnViewValueSet::eventFilter(QObject* watched, QEvent* event)
         if ((at - clickPos).manhattanLength() <= QApplication::startDragDistance()) {
             const int before = clickActivations;
             QTimer::singleShot(0, this, [this, before]() {
-                if (activations == before && active >= 0 && typing < 0 && !dragHandle) {
+                if (activations == before && active >= 0 && typing < 0 && !stepTyping
+                    && !dragHandle) {
                     setActive(-1);
                 }
             });

@@ -620,6 +620,14 @@ Each shown on the real screen with a test, as set A was.
 
 ## 8. The edit's menu: Settings sub-menu and a menu button (entries 171, 173): BUILT
 
+**Changed by register 340 (2026-12-10): the coarse/fine model is gone.** A
+drag snaps to a STEP shown and typed in the view's top row (8.9); the
+Settings sub-menu lost "Default drag" and the two coarse multipliers, whose
+preferences left the table (old values are not read), and its "Enable
+coarse snapping while dragging" is now "Snap to the step". What follows is
+the menu as built in October, kept as the record; 8.1, 8.2 and 8.5 are
+updated where they list the settings.
+
 **Built 2026-10-19 (`d59ba8850c`)**, after "173 all agree" (10:01). Where
 the build differs from the design below: "Show handles" is one switch for
 all the edit's handles in the view, and the same item (from the button or
@@ -659,14 +667,17 @@ Asked by the reporter 2026-10-18 21:48 - 22:09 (171) and 2026-10-19
 
 ### 8.1 What exists (read in the source)
 
-- The six settings are live `MiscParams` with setters, under
+- The settings are live `MiscParams` with setters, under
   `BaseApp/Preferences/Gui/Gizmos`, read by `Gizmo.cpp` on every drag:
   `DelayedGizmoUpdate` ("Disable recompute while dragging"),
-  `EnableCoarseSnap`, `FineSnapModifier` (Shift / Ctrl),
-  `DefaultCoarseDragBehavior` (Coarse / Fine), `CoarseLinearSnapMultiplier`
-  and `CoarseRotationSnapMultiplier` (1 - 100). Writing one through its
-  setter is all "takes effect at once" needs; the preferences page shows the
-  new value the next time it opens.
+  `EnableCoarseSnap` ("Snap to the step" since 340), `FineSnapModifier`
+  (Shift / Ctrl: "Hold for a tenth of the step"), and since 340 the steps
+  themselves, `LinearDragStep` (mm, 0 = follow the zoom) and
+  `AngularDragStep` (deg, 5) -- typed in the step label (8.9), not in the
+  menu. Until 340 there were `DefaultCoarseDragBehavior` (Coarse / Fine),
+  `CoarseLinearSnapMultiplier` and `CoarseRotationSnapMultiplier` (1 - 100)
+  as well. Writing one through its setter is all "takes effect at once"
+  needs; the preferences page shows the new value the next time it opens.
 - A handle's menu is `OnViewValueSet::openMenu` filling a `QMenu` from the
   value's `MenuProvider` (`OnViewValue.cpp` 651); a value with no provider
   (the Box, Cylinder, Sphere) has no menu, and the right click does nothing.
@@ -701,11 +712,14 @@ and by the new button -- so the three never differ:
 3. "Settings" (sub-menu):
 
        [x] Disable recompute while dragging
-       [x] Enable coarse snapping while dragging
-       Fine snap modifier        [Shift v]
-       Default drag              [Coarse v]
-       Coarse movement multiplier  [  5 ]
-       Coarse rotation step (deg)  [  5 ]
+       [x] Snap to the step
+       Hold for a tenth of the step  [Shift v]
+       Label background opacity      [  0 %]
+
+   (since 340; until then "Enable coarse snapping while dragging", "Fine
+   snap modifier", "Default drag [Coarse v]", "Coarse movement multiplier"
+   and "Coarse rotation step (deg)" -- the step itself is the top row's
+   now, 8.9)
 
    Each a `QWidgetAction` (check box; label + combo; label + spin box), the
    label text the preference page's. A change writes the preference through
@@ -744,7 +758,8 @@ key opens it with no active value too.
 | Handles shown / hidden | the view | ruled 08:48; the container is attached to the view's editing root already (per view edit) |
 | Preview shown / hidden | the preference + the document | ruled 09:34, replacing 08:48: as the panel's check box (8.6) |
 | Active handle, open label | the view | already: the set is attached to one view |
-| The six drag settings | GLOBAL for now | they are preferences; a browser user changing one changes everyone's until preferences are user aware (later). Read and written through one accessor so that change is in one place |
+| The drag settings, and the two steps typed in the step label (8.9) | GLOBAL for now | they are preferences; a browser user changing one changes everyone's until preferences are user aware (later). Read and written through one accessor so that change is in one place |
+| A length step that follows the zoom | the view | it is the power of ten the handle's size in that view is in: each view's label shows its own |
 | The feature's recompute pause | the document | it is the document's object |
 
 Hidden handles: the values stay -- Tab, typing, the menu and the top-middle
@@ -802,6 +817,59 @@ not be redone.
   any other view of the document unchanged.
 - Show preview off in one view: the preview gone there, and still shown in
   any other view of the edit's session; the feature not recomputed.
+
+### 8.9 The step label (register 340): BUILT
+
+Asked through the note-taker (register 340, 2026-12-09/10): the step a
+drag snaps to, shown and typed in the view, replacing the coarse/fine
+model.
+
+- **What a drag does.** A plain drag snaps to the step N; the fine snap
+  modifier held (Shift, or Ctrl as set), to N/10. The dragger's own
+  increment is N/10, so a drag never moves coarser than the fine snap.
+  With "Snap to the step" off a drag moves freely by N/10 from where it
+  began and the modifier changes nothing -- as it changed nothing with
+  coarse snapping off before. `Gizmo::snapToDragStep`, `Gizmo::dragStep`.
+- **The step.** A length handle's is `LinearDragStep`; 0 (the default)
+  follows the zoom: the power of ten the handle's size in the view is in,
+  per view -- what the old fine step was. An angle handle's is
+  `AngularDragStep`, 5 deg by default (the old plain drag). Both are in
+  base units, mm and deg, whatever unit they were typed in. A handle with a
+  step of its own (`LinearGizmo::setValueStep`, a surface's weight 0.05)
+  keeps it; no preference changes it.
+- **The label.** An `EditableDatumLabel` the `OnViewValueSet` makes with
+  the values' labels, in the view's editing root, so each view (each
+  browser user) has its own. Shown while a value with a shown handle is
+  active; it reads "Step 1 mm (zoom)", "Step 2 mm", "Step 5 deg" in the
+  user's unit schema, and a handle's own step greyed ("Step 0.05"). It
+  stands in the top row: right of the menu button, or right of the first
+  top-middle label when there is one (the button stands at that label's
+  left), in the band `clearMiddle()` keeps clear of overlays.
+- **Typing.** A click opens it as a value's label opens: Enter or Tab
+  writes the preference and closes it, Escape closes it as it was, the
+  focus leaving writes what was typed. 0 and negative steps are refused --
+  nothing written, the label stays open with the step it had, selected; an
+  absurd one is accepted, it is the user's number. Emptied, a length step
+  follows the zoom again. Its right click: "Type a step" and "Follow
+  zoom". A handle's own step takes no typing.
+- **Who it changes.** Someone who had "Default drag" set to Fine had the
+  fine step as a plain drag and the coarse one with the modifier; now a
+  plain drag is N and the modifier N/10. No mapping: old values are
+  ignored, as ruled. The Part / Part Design preferences page has the two
+  steps in place of the three removed rows.
+- **Tests.** `tests/gui/on-view-step-label.py` (17 checks): hidden with no
+  active value; the length's label, its place right of the button, 10x the
+  step at 10x the zoom; "2", "1 in" (25.4 stored), "0" and "-3" refused,
+  Escape, "Follow zoom", emptied; a plain drag at step 2 writes multiples
+  of 2, with Shift multiples of 0.2; the Settings rows; the revolution's
+  "Step 5" and its drag in multiples of 5; the surface's weight's own step,
+  not typed. `pd-edit-menu-in-view.py` and `serve-handle-touch-browser.py`
+  follow the new rows (the phone taps "Snap to the step" off where it chose
+  "Default drag: Fine").
+- **Not seen.** The step label in a browser: it is a scene node, so the
+  page draws it, and a tap should reach it as a click on a value's label
+  does -- neither is tested yet. Its right click there has no menu of its
+  own (the right-press filter is the desktop view widget's).
 
 ## 9. In the browser (entry 172): SIZED, NOT BUILT
 

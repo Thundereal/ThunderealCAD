@@ -84,7 +84,8 @@ def field_text(node, name):
 
 
 def text_labels():
-    """(text, world point) of each text-only datum label under the on-view root"""
+    """(text, world point) of each text-only datum label under the on-view
+    root, the values' -- not the step label"""
     from pivy import coin
 
     search = coin.SoSearchAction()
@@ -107,6 +108,10 @@ def text_labels():
         if field_text(label, "datumtype") != "TEXT":
             continue
         text = field_text(label, "string").strip().strip('"')
+        # the top row's step label (docs/OnViewValueEditing.md 8.9) is no
+        # value's
+        if text.startswith("Step "):
+            continue
         transform = p.getNodeFromTail(1).getChild(0)
         point = None
         if transform.isOfType(coin.SoTransform.getClassTypeId()):

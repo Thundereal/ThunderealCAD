@@ -49,6 +49,9 @@ public:
 
     /// The parameter's value shown: the icon, the check and the tooltip
     void updateState();
+    /// The last recompute made in this process although workers are on, and
+    /// why (report 294): on the tooltip of every worker button
+    static void noteMadeHere(const QString& text);
 
 private:
     void toggle();

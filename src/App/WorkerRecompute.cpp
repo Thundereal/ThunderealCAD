@@ -3217,7 +3217,7 @@ std::string unmadeHere(const Document& doc)
             const std::string error = py->restoreError();
             if (!error.empty()) {
                 return std::string(obj->getFullName()) + " (" + py->unrestoredClass()
-                    + ") cannot be made in this process, nor in a worker: " + error;
+                    + "): its class is missing (" + error + ")";
             }
         }
     }
@@ -3266,19 +3266,17 @@ bool WorkerRecompute::start(Document& doc, const std::vector<DocumentObject*>& o
     if (all.empty()) {
         return refuse("nothing to recompute");
     }
-    // A Python object whose class this process could not make: the
-    // worker's copy tries the same import, fails it the same way and is
-    // answered unfit -- after the copy was saved, a worker started and the
-    // copy opened (scanner without its addons: 160 s against 47 s here).
-    // Known now, so no worker is started for it, and said once (sec 93)
+    // A Python object whose class this process could not make: made by
+    // its base class here, and so by the worker, whose copy fails the same
+    // import -- the pool tells it so (setup "unmadeHere"), and only a class
+    // that fails in the worker alone makes the copy unfit (sec 72). Handed
+    // over all the same, said once (sec 93 as amended, report 294: one such
+    // object sent the whole recompute here, where it was made no better)
     const std::string unmade = unmadeHere(doc);
-    if (!unmade.empty()) {
-        if (s.toldUnmade != unmade) {
-            s.toldUnmade = unmade;
-            Base::Console().message("%s: recomputed in this process, not by a worker: %s\n",
-                                    doc.Label.getValue(), unmade.c_str());
-        }
-        return refuse(unmade);
+    if (!unmade.empty() && s.toldUnmade != unmade) {
+        s.toldUnmade = unmade;
+        Base::Console().warning("%s: %s; it is made by its base class\n", doc.Label.getValue(),
+                                unmade.c_str());
     }
     WorkerPool* pool = WorkerPool::of(doc);
     // The document as it is now, if the pool's copy is not

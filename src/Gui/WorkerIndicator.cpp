@@ -24,6 +24,7 @@
 
 #include <cstring>
 
+#include <QApplication>
 #include <QIcon>
 
 #include <App/Application.h>
@@ -88,6 +89,28 @@ WorkerIndicator::WorkerIndicator(QWidget* parent)
 
 WorkerIndicator::~WorkerIndicator() = default;
 
+namespace
+{
+QString& lastMadeHere()
+{
+    static QString text;
+    return text;
+}
+}  // namespace
+
+void WorkerIndicator::noteMadeHere(const QString& text)
+{
+    if (lastMadeHere() == text) {
+        return;
+    }
+    lastMadeHere() = text;
+    for (auto w : QApplication::allWidgets()) {
+        if (auto b = qobject_cast<WorkerIndicator*>(w)) {
+            b->updateState();
+        }
+    }
+}
+
 void WorkerIndicator::updateState()
 {
     const bool on = workerParams()->GetBool("Enabled", true);
@@ -122,7 +145,12 @@ void WorkerIndicator::updateState()
     }
     const QString where = tr("The same switch is \"Use worker processes\" on "
                              "Preferences > General > Document.");
-    setToolTip(QStringLiteral("%1<br/><br/>%2<br/><br/>%3").arg(state, action, where));
+    QString tip = QStringLiteral("%1<br/><br/>%2<br/><br/>%3").arg(state, action, where);
+    if (!lastMadeHere().isEmpty()) {
+        tip += QStringLiteral("<br/><br/>")
+            + tr("Last made in this process: %1").arg(lastMadeHere().toHtmlEscaped());
+    }
+    setToolTip(tip);
 }
 
 void WorkerIndicator::toggle()

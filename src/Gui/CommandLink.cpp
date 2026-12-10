@@ -692,8 +692,6 @@ static void linkConvert(bool unlink) {
                 unlink?QObject::tr("Unlink"):QObject::tr("Replace link"),
                 QObject::tr("Recompute cancelled"));
         return;
-    } catch (const Base::AbortException&) {
-        throw; // refused, and already said why (the edit guard): no box (register 308)
     } catch (const Base::Exception& e) {
         committer.close(true);
         auto title = unlink?QObject::tr("Unlink failed"):QObject::tr("Replace link failed");

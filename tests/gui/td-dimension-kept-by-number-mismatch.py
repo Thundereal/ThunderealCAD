@@ -13,7 +13,8 @@ command: Riser's number is now the 6 mm riser of the step below, and no
 edge has the geometry it was made on. Claims, with the recompute here
 (threaded makings and MakeInline) and by workers:
   - Riser is in error, its status says why and what to do, it is marked
-    (KeptByNumber), the page draws it in the error style with no number;
+    (KeptByNumber), the page draws it in the error style: its last good
+    drawing, the riser's number, no reference error flag (304);
   - nothing else held up: Outer follows its edge by its geometry, Top and
     both views are valid and drawn with their numbers, a worker's result
     put in; the report says it once, no box comes (the Recompute command
@@ -195,8 +196,10 @@ def numbered(got):
 
 
 def in_error_style(got):
-    """drawn in the error style: shown, the flag, no number, no lines"""
-    return got is not None and got[0] and got[1] < 15 and got[2] and not got[3]
+    """drawn in the error style: shown, its last good drawing -- a number and
+    its lines -- and no reference error flag; the error colour itself is
+    td-dimension-error-drawn-red.py's to read (304)"""
+    return got is not None and got[0] and got[1] > 15 and not got[2] and got[3]
 
 
 def value(dim):
@@ -312,7 +315,8 @@ def scenario(tag, inline, workers, boxes):
     check("... its status says why and what to do", SAID in status and REMEDY in status,
           status)
     got = drawn(doc, "Riser")
-    check("... the page draws it in the error style, no number", in_error_style(got), got)
+    check("... the page draws it in the error style, its last good drawing", in_error_style(got),
+          got)
     others = {n: (state(doc.getObject(n))[0], value(doc.getObject(n)), drawn(doc, n))
               for n in ("Outer", "Top")}
     check("... Outer and Top valid, measured as made, drawn with their numbers",

@@ -4425,3 +4425,10 @@ fc_add_gui_test(GuiTxnGraphStripFollowsSelection_tests_run
 fc_add_gui_test(GuiTxnPanelPanesFollowShape_tests_run
                 txn-panel-panes-follow-shape.py
                 --timeout 400)
+
+# The transaction panel's diff bar is turned on and off by a box, kept, and
+# says why what is chosen cannot be compared: no faces, not a Part shape, a
+# shape the log let go (336; docs/TransactionLogGuide.md section 6).
+fc_add_gui_test(GuiTxnDiffBarEnableAndSaysWhy_tests_run
+                txn-diff-bar-enable-and-says-why.py
+                --timeout 300)

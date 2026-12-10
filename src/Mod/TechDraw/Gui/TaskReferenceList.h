@@ -27,6 +27,7 @@
 
 class QLabel;
 class QListWidget;
+class QListWidgetItem;
 class QPushButton;
 
 namespace TechDraw
@@ -70,6 +71,12 @@ public:
 
     /// The amber note for what was taken by name, empty for nothing
     static QString refoundNote(const std::vector<TechDraw::ReferenceNameMatch>& refound);
+
+    /// The row Reattach works on: the current one; with none current, the
+    /// only row that can be reattached, made current -- with one there is
+    /// nothing to ask (register 305); null when there are several to choose
+    /// from, or none.
+    static QListWidgetItem* reattachRow(QListWidget* list);
 
 private:
     void onReattachToggled(bool checked);

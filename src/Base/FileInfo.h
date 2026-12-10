@@ -143,7 +143,10 @@ public:
     std::vector<Base::FileInfo> getDirectoryContent() const;
     /// Delete an empty directory
     bool deleteDirectory() const;
-    /// Delete a directory and all its content.
+    /// Delete a directory and all its content: each entry as itself, a link
+    /// never followed -- a link to a directory named here is removed as the
+    /// link -- one that went meanwhile taken as gone. Never throws; false
+    /// when the directory, or something in it, stayed
     bool deleteDirectoryRecursive() const;
     //@}
 

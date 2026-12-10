@@ -8,6 +8,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/BoundBox.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/Builder3D.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/CoordinateSystem.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/DeleteDirectory.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/DualNumber.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/DualQuaternion.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/FileRetry.cpp

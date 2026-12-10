@@ -1029,6 +1029,17 @@ public:
 
     void run();
     void post(std::function<void()> job);
+    /// A reader that must not keep the main thread waiting for the queue
+    /// (docs/WorkerProcess.md sec 105): `job` runs on the log's own thread
+    /// after everything posted so far, with the store as that thread owns
+    /// it -- never store(), whose every call waits for the queue, which
+    /// from this thread would never end -- and a lookup of the blob files
+    /// the log holds (heldBlob() without its flush). Main thread only, as
+    /// post(). False when it will never run: a log that reads another's,
+    /// or one ending.
+    using Reader = std::function<void(TransactionStore& store,
+                                      const std::function<FileBlobHandle(const std::string&)>& held)>;
+    bool postReader(Reader job);
     void flush();
     /// flush() until `deadline`; the jobs not written by then, 0 when done.
     size_t flushUntil(std::chrono::steady_clock::time_point deadline);

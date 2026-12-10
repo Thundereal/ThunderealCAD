@@ -3476,6 +3476,150 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(second.Result, 16)
         self.assertEqual(self.touched(), [])
 
+    def testACopyMadeInTheBackgroundStandsBeingCutShort(self):
+        """The copy a quiet document's workers move to is made in the
+        background (Workers/CopyInBackground, docs/WorkerProcess.md sec 105):
+        the wait for the log's thread and the blobs put out run off this
+        thread. Cut short in every way, round after round -- a job that needs
+        the copy at once, another edit while it is made, its thread slowed
+        (Workers/CopyDelaySeconds, a test's), the document busy -- it never
+        hangs, a copy let go of is never put in place, and every job is made
+        on the design as it is. FC_STRESS_LOOPS sets the rounds (40 by
+        default; a few hundred for a stress run)"""
+        import random
+
+        from PySide import QtCore
+
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetFloat("MoveWhenIdleSeconds", 0.05)
+        self.addCleanup(group.RemFloat, "MoveWhenIdleSeconds")
+        self.addCleanup(group.RemFloat, "CopyDelaySeconds")
+        first = self.counted("First", Input=1)
+        second = self.counted("Second")
+        second.setExpression("Input", "First.Result")
+        self.doc.recompute()
+        first.Input = 2
+        self.byWorker()  # a worker up
+        self.assertEqual(second.Result, 8)
+
+        def pump(until, seconds=20):
+            end = time.time() + seconds
+            while time.time() < end and not until():
+                QtCore.QCoreApplication.processEvents()
+                self.pool.poll(5)
+            return until()
+
+        def info():
+            return self.pool.info()
+
+        rounds = int(os.environ.get("FC_STRESS_LOOPS", "40"))
+        rng = random.Random(105)
+        value = 2
+        ways = {}
+        for n in range(rounds):
+            group.SetFloat("CopyDelaySeconds", rng.choice((0.0, 0.0, 0.01, 0.05, 0.2)))
+            value += 1
+            first.Input = value
+            self.doc.recompute()  # made here: the copy behind
+            before = info()
+            way = rng.randrange(5)
+            ways[way] = ways.get(way, 0) + 1
+            where = (n, way, before)
+            if way == 0:
+                # made and put in place
+                self.assertTrue(pump(lambda: info()["BackgroundCopies"] > before["BackgroundCopies"]
+                                     and not info()["CopyPending"]), (where, info()))
+                self.assertFalse(info()["Stale"], (where, info()))
+            elif way == 1:
+                # a job while it is made: it is let go of, the copy made here
+                pump(lambda: info()["CopyPending"], 2)
+                pending = info()["CopyPending"]
+                value += 1
+                first.Input = value
+                result = self.byWorker()
+                self.assertEqual(result["Applied"], 2, (where, result))
+                self.assertEqual(second.Result, 4 * value, (where, result))
+                if pending:
+                    self.assertGreater(info()["AbandonedCopies"], before["AbandonedCopies"],
+                                       (where, info()))
+            elif way == 2:
+                # another edit while it is made: put in place stale, then
+                # made again
+                pump(lambda: info()["CopyPending"], 2)
+                value += 1
+                first.Input = value
+                self.doc.recompute()
+                self.assertTrue(pump(lambda: not info()["CopyPending"] and not info()["Stale"]),
+                                (where, info()))
+            elif way == 3:
+                # the document busy as its version would be taken: not taken
+                pump(lambda: info()["CopyPending"], 2)
+                self.doc.UndoMode = 1
+                self.doc.openTransaction("busy")
+                pump(lambda: not info()["CopyPending"], 1)
+                self.doc.commitTransaction()
+                self.assertTrue(pump(lambda: not info()["CopyPending"] and not info()["Stale"]),
+                                (where, info()))
+            else:
+                # a job at once
+                value += 1
+                first.Input = value
+                result = self.byWorker()
+                self.assertEqual(result["Applied"], 2, (where, result))
+                self.assertEqual(second.Result, 4 * value, (where, result))
+            # what is made is the design as it is
+            if rng.randrange(3) == 0 or n == rounds - 1:
+                self.assertTrue(pump(lambda: not info()["CopyPending"]), (where, info()))
+                value += 1
+                first.Input = value
+                result = self.byWorker()
+                self.assertEqual(result["Applied"], 2, (where, result))
+                self.assertEqual(second.Result, 4 * value, (where, result))
+                self.assertEqual(self.touched(), [], where)
+        end = info()
+        App.Console.PrintLog("background copy rounds %d ways %s: %d put in place, %d let go of\n"
+                             % (rounds, ways, end["BackgroundCopies"], end["AbandonedCopies"]))
+        self.assertGreater(end["BackgroundCopies"], 0, end)
+        self.assertGreater(end["AbandonedCopies"], 0, end)
+
+    def testACopyMadeInTheBackgroundIsLetGoOfAsItsDocumentCloses(self):
+        """Closed while its blobs are being put out, slowed (CopyDelaySeconds):
+        nothing is put in place, nothing waits, nothing is left touching the
+        pool's directory (docs/WorkerProcess.md sec 105)"""
+        from PySide import QtCore
+
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetFloat("MoveWhenIdleSeconds", 0.05)
+        self.addCleanup(group.RemFloat, "MoveWhenIdleSeconds")
+        group.SetFloat("CopyDelaySeconds", 1.0)
+        self.addCleanup(group.RemFloat, "CopyDelaySeconds")
+        first = self.counted("First", Input=1)
+        second = self.counted("Second")
+        second.setExpression("Input", "First.Result")
+        self.doc.recompute()
+        first.Input = 2
+        self.byWorker()
+        first.Input = 3
+        self.doc.recompute()
+        end = time.time() + 10
+        while time.time() < end and not self.pool.info()["CopyPending"]:
+            QtCore.QCoreApplication.processEvents()
+            self.pool.poll(5)
+        self.assertTrue(self.pool.info()["CopyPending"], self.pool.info())
+        root = self.pool.info()["Directory"]
+        began = time.time()
+        name = self.doc.Name
+        App.closeDocument(name)
+        self.doc = App.newDocument("WorkerRecompute")  # for tearDown
+        self.pool = App.workerPool(self.doc)
+        self.assertLess(time.time() - began, 3.0)
+        # the copy thread wakes, finds it let go of, and writes nothing
+        end = time.time() + 3
+        while time.time() < end:
+            QtCore.QCoreApplication.processEvents()
+            time.sleep(0.05)
+        self.assertFalse(os.path.exists(root), root)
+
     def testAPartChainMadeByAWorker(self):
         import Part  # noqa: F401
 

@@ -57,6 +57,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <condition_variable>
 #include <deque>
 #include <filesystem>
 #include <map>
@@ -1148,6 +1149,191 @@ void syncParameters(ParameterGrp& to, ParameterGrp& from)
     }
 }
 
+/// Where a copy's time goes, part by part (Info::copyPhases)
+struct PhaseClock
+{
+    std::vector<std::pair<std::string, double>> phases;
+    double began = now();
+    double last = began;
+    void mark(const char* name)
+    {
+        const double t = now();
+        phases.emplace_back(name, t - last);
+        last = t;
+    }
+};
+
+/** The one thread the files of a copy made in the background are written on
+ * (docs/WorkerProcess.md sec 105): its own and named, never the global
+ * QThreadPool, which a drawing's projections can fill. Made on first use and
+ * never destroyed -- a process ending leaves it as it leaves the log's
+ * thread (TransactionLogCore::stopWorker); a job cut short leaves at most a
+ * part file in a pool's directory, which goes with the directory.
+ */
+class CopyThread: public QThread
+{
+public:
+    static CopyThread& instance()
+    {
+        static CopyThread* thread = []() {
+            auto made = new CopyThread;
+            made->setObjectName(QStringLiteral("FC workers' copy"));
+            made->start();
+            return made;
+        }();
+        return *thread;
+    }
+
+    void post(std::function<void()> job)
+    {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            jobs.push_back(std::move(job));
+        }
+        wake.notify_one();
+    }
+
+protected:
+    void run() override
+    {
+        for (;;) {
+            std::function<void()> job;
+            {
+                std::unique_lock<std::mutex> lock(mutex);
+                wake.wait(lock, [this]() { return !jobs.empty(); });
+                job = std::move(jobs.front());
+                jobs.pop_front();
+            }
+            try {
+                job();
+            }
+            catch (std::exception& e) {
+                FC_ERR("the workers' copy: " << e.what());
+            }
+            catch (...) {
+                FC_ERR("the workers' copy: unknown exception");
+            }
+        }
+    }
+
+private:
+    std::mutex mutex;
+    std::condition_variable wake;
+    std::deque<std::function<void()>> jobs;
+};
+
+/** What lets the log's thread and the copy thread touch a pool's things --
+ * the document's blob manager, the pool's directory, the pool itself by a
+ * queued call -- for a copy being made in the background. They hold
+ * `mutex` around every such use and look at `alive` first; the GUI thread
+ * clears `alive` under it when the copy is let go of or the pool goes, and
+ * from then on neither touches them.
+ */
+struct CopyToken
+{
+    std::mutex mutex;
+    bool alive = true;
+    QObject* context = nullptr;  ///< the pool's, for the queued calls
+    void* owner = nullptr;       ///< the pool's Private
+};
+
+/** A copy being made in the background (sec 105). The log's thread and the
+ * copy thread hand it on, never share it: each moves it to the next, the
+ * last moves it back to the GUI thread, where it is let go of -- so the
+ * blob handles it carries are never released elsewhere.
+ */
+struct CopyPending
+{
+    long serial = 0;
+    std::shared_ptr<CopyToken> token;
+    FileBlobManager* blobManager = nullptr;  ///< the document's: under token
+    std::weak_ptr<TransactionLogCore> core;
+    std::string where;     ///< the copy's directory
+    std::string blobs;     ///< the pool's root/blobs
+    std::string readFrom;  ///< the store the workers read
+    bool reuse = false;    ///< a version unchanged since may be taken
+    int64_t branch = 0;
+    int64_t head = 0;
+    int64_t num = 0;  ///< the version
+    int64_t seq = 0;
+    bool held = false;  ///< num held in the log, by the GUI thread
+    long marks = 0;     ///< Private::staleMarks the version is the design at
+    long unrecordedMarks = 0;  ///< Private::unrecordedMarks then
+    double delay = 0;   ///< test hook: seconds the copy thread waits first
+    double posted = 0;  ///< when last handed off the GUI thread
+    PhaseClock clock;
+    // Made on the log's thread
+    std::vector<std::pair<std::string, FileBlobHandle>> files;
+    // Made on the copy thread
+    std::size_t linked = 0;
+    std::size_t written = 0;
+    std::size_t kept = 0;
+    std::string failure;
+    bool done = false;
+};
+
+/** `call` on the GUI thread with `p`, from the log's thread or the copy
+ * thread, while the copy is not let go of; let go of there otherwise. `p`
+ * is moved: nothing of it is left on the calling thread.
+ */
+template<class Owner>
+void toGui(std::shared_ptr<CopyPending>&& p,
+           std::function<void(Owner&, const std::shared_ptr<CopyPending>&)> call)
+{
+    auto token = p->token;
+    std::lock_guard<std::mutex> lock(token->mutex);
+    if (token->alive) {
+        auto owner = static_cast<Owner*>(token->owner);
+        QMetaObject::invokeMethod(
+            token->context,
+            [owner, p = std::move(p), call = std::move(call)]() { call(*owner, p); },
+            Qt::QueuedConnection);
+    }
+    else if (auto app = QCoreApplication::instance()) {
+        QMetaObject::invokeMethod(app, [p = std::move(p)]() {}, Qt::QueuedConnection);
+    }
+}
+
+/// unchangedVersion() on the log's own thread, from the store as that
+/// thread has it: no wait for the queue
+int64_t reusableVersion(TransactionStore& st, int64_t branch, int64_t head)
+{
+    LogVersion best;
+    for (const auto& v : st.versions()) {
+        if (v.branch == branch && v.seq <= head && v.num > best.num) {
+            best = v;
+        }
+    }
+    if (best.num <= 0) {
+        return 0;
+    }
+    if (best.seq > 0) {
+        // TransactionLogCore::unchangedSince()
+        if (head == best.seq) {
+            return best.num;
+        }
+        if (head < best.seq) {
+            return 0;
+        }
+        bool reached = false;
+        for (const auto& t : st.chain(head, best.seq)) {
+            if (t.seq == best.seq) {
+                reached = true;
+            }
+            else if (t.seq > best.seq && !st.ops(t.seq).empty()) {
+                return 0;
+            }
+        }
+        return reached ? best.num : 0;
+    }
+    for (const auto& t : st.chain(head, 0)) {
+        if (!st.ops(t.seq).empty()) {
+            return 0;
+        }
+    }
+    return best.num;
+}
+
 }  // namespace
 
 // --------------------------------------------------------------------------
@@ -1304,6 +1490,35 @@ struct WorkerPool::Private
     bool quietMove = false;  ///< takeCopy() called by moveWhenIdle()
     std::size_t blobsLinked = 0;
     std::size_t blobsWritten = 0;
+    std::size_t blobsKept = 0;
+    /// A copy made in the background (Workers/CopyInBackground,
+    /// docs/WorkerProcess.md sec 105): the one being made, null for none
+    std::shared_ptr<CopyPending> pending;
+    long pendingSerial = 0;
+    long backgroundCopies = 0;
+    long abandonedCopies = 0;
+    /// Counted each time the design moves past the copy (`stale` set) and
+    /// each time a write no row records is made (`unrecorded` set): what a
+    /// copy made in the background compares, at its install, with the
+    /// counts when its version was taken
+    long staleMarks = 0;
+    long unrecordedMarks = 0;
+    enum class Background
+    {
+        NotHere,  ///< not made in the background: made here, as ever
+        Started,
+        Failed,   ///< `reason` says why
+    };
+    Background copyInBackground();
+    void versionForPending(const std::shared_ptr<CopyPending>& p);
+    void installPending(const std::shared_ptr<CopyPending>& p);
+    /// The copy being made in the background let go of: the threads touch
+    /// nothing of the pool's from here, its version is not held
+    void abandonPending(const char* why);
+    bool copyDirectory(std::string& where);
+    void installCopy(const std::string& where, const std::string& file,
+                     const std::string& readFrom, int64_t num, int64_t seq, bool held,
+                     bool staleAfter, bool unrecordedAfter, PhaseClock& clock);
     void armMove();
     void moveWhenIdle();
     std::unique_ptr<QLocalServer> server;
@@ -1570,27 +1785,8 @@ int64_t unchangedVersion(Document& doc)
 }
 }  // namespace
 
-bool WorkerPool::Private::takeCopy()
+bool WorkerPool::Private::copyDirectory(std::string& where)
 {
-    if (!copy.empty() && !stale) {
-        return true;
-    }
-    // A copy standing that the design moved past: the workers on it are
-    // moved to the new one (docs/WorkerProcess.md sec 4)
-    const bool again = !copy.empty();
-    // Where the time goes, part by part (Info::copyPhases): what is still
-    // on this thread is what the window waits for
-    std::vector<std::pair<std::string, double>> phases;
-    phases.emplace_back("why", quietMove ? 1.0 : 0.0);
-    const double copyBegan = now();
-    double lastMark = copyBegan;
-    auto mark = [&](const char* name) {
-        const double t = now();
-        phases.emplace_back(name, t - lastMark);
-        lastMark = t;
-    };
-    blobsLinked = 0;
-    blobsWritten = 0;
     program = workerProgram();
     if (program.empty()) {
         reason = "no console program found to run the workers";
@@ -1617,7 +1813,7 @@ bool WorkerPool::Private::takeCopy()
         return false;
     }
     static int copies = 0;
-    const std::string where = root + "/copy-" + std::to_string(++copies);
+    where = root + "/copy-" + std::to_string(++copies);
     {
         Base::FileInfo info(where);
         if (info.exists()) {
@@ -1627,6 +1823,31 @@ bool WorkerPool::Private::takeCopy()
             reason = "cannot make " + where;
             return false;
         }
+    }
+    return true;
+}
+
+bool WorkerPool::Private::takeCopy()
+{
+    if (!copy.empty() && !stale) {
+        return true;
+    }
+    // One being made in the background is not waited for: a job needs the
+    // copy now, and it is made here, as ever (sec 105)
+    abandonPending("a copy is needed at once");
+    // Where the time goes, part by part (Info::copyPhases): what is still
+    // on this thread is what the window waits for
+    PhaseClock clock;
+    clock.phases.emplace_back("why", quietMove ? 1.0 : 0.0);
+    auto mark = [&clock](const char* name) {
+        clock.mark(name);
+    };
+    blobsLinked = 0;
+    blobsWritten = 0;
+    blobsKept = 0;
+    std::string where;
+    if (!copyDirectory(where)) {
+        return false;
     }
     std::string file;
     std::string failure;
@@ -1747,6 +1968,21 @@ bool WorkerPool::Private::takeCopy()
             + (failure.empty() ? std::string() : ": " + failure);
         return false;
     }
+    installCopy(where, file, readFrom, num, seq, held, false, false, clock);
+    return true;
+}
+
+void WorkerPool::Private::installCopy(const std::string& where, const std::string& file,
+                                      const std::string& readFrom, int64_t num, int64_t seq,
+                                      bool held, bool staleAfter, bool unrecordedAfter,
+                                      PhaseClock& clock)
+{
+    auto mark = [&clock](const char* name) {
+        clock.mark(name);
+    };
+    // A copy standing that the design moved past: the workers on it are
+    // moved to the new one (docs/WorkerProcess.md sec 4)
+    const bool again = !copy.empty();
     // The copy before is let go of: its version is not held any more -- a
     // worker moving from it reads the rows after it, and the values of the
     // new one -- and its directory goes once no worker is on it. Unless a
@@ -1792,7 +2028,8 @@ bool WorkerPool::Private::takeCopy()
     }
     mark("proxies");
     copy = store.empty() ? file : store;
-    stale = false;
+    // What changed while a copy was made in the background is not in it
+    stale = staleAfter;
     if (!changed.connected()) {
         // A change of the design makes the copy stale, and drops the jobs
         // it reaches. An Animation's own properties are its business: it
@@ -1817,6 +2054,7 @@ bool WorkerPool::Private::takeCopy()
             // (docs/WorkerProcess.md sec 92)
             if (obj.isRecomputing() || (WriteScope::causes() & WriteCause::Recompute)) {
                 stale = true;
+                ++staleMarks;
                 armMove();
                 changedNotice();
                 return;
@@ -1872,7 +2110,7 @@ bool WorkerPool::Private::takeCopy()
         }
     }
     mark("tell workers");
-    unrecorded = false;
+    unrecorded = unrecordedAfter;
     pruneCopies();
     mark("prune");
     for (auto& [done, result] : told) {
@@ -1887,9 +2125,19 @@ bool WorkerPool::Private::takeCopy()
         }
     }
     mark("clients");
+    auto& phases = clock.phases;
+    // What this thread spent: every part but those made off it ("bg ...")
+    double here = 0;
+    for (const auto& [name, value] : phases) {
+        if (name != "why" && name.compare(0, 3, "bg ") != 0) {
+            here += value;
+        }
+    }
     phases.emplace_back("blobs linked", static_cast<double>(blobsLinked));
     phases.emplace_back("blobs written", static_cast<double>(blobsWritten));
-    phases.emplace_back("total", now() - copyBegan);
+    phases.emplace_back("blobs kept", static_cast<double>(blobsKept));
+    phases.emplace_back("here", here);
+    phases.emplace_back("total", now() - clock.began);
     if (FC_LOG_INSTANCE.isEnabled(FC_LOGLEVEL_LOG)) {
         std::ostringstream s;
         for (const auto& [name, value] : phases) {
@@ -1901,7 +2149,9 @@ bool WorkerPool::Private::takeCopy()
     if (copyPhases.size() > 8) {
         copyPhases.erase(copyPhases.begin());
     }
-    return true;
+    if (stale) {
+        armMove();
+    }
 }
 
 json WorkerPool::Private::setupFor(Proc& proc)
@@ -2089,6 +2339,18 @@ void WorkerPool::Private::moveWhenIdle()
     if (!live) {
         return;
     }
+    if (pending) {
+        return;  // one is being made: its install looks again
+    }
+    switch (copyInBackground()) {
+        case Background::Started:
+            return;
+        case Background::Failed:
+            FC_LOG(doc.getName() << ": no newer copy for the workers while quiet: " << reason);
+            return;
+        case Background::NotHere:
+            break;
+    }
     quietMove = true;
     const bool took = takeCopy();
     quietMove = false;
@@ -2102,13 +2364,333 @@ void WorkerPool::Private::moveWhenIdle()
     changedNotice();
 }
 
+namespace
+{
+/// The blob files version `p.num` reaches, as exportBlobs() walks them, on
+/// the log's own thread: the store as that thread has it, the blobs the log
+/// holds, and the document's own (its blob manager, under the token)
+void walkPending(CopyPending& p, TransactionStore& st,
+                 const std::function<FileBlobHandle(const std::string&)>& held)
+{
+    for (const auto& v : st.versions()) {
+        if (v.num == p.num) {
+            p.seq = v.seq;
+        }
+    }
+    std::set<std::string> seen;
+    std::vector<std::string> todo;
+    for (const auto& e : st.manifest(p.num)) {
+        todo.push_back(e.hash);
+    }
+    while (!todo.empty()) {
+        std::string hash = std::move(todo.back());
+        todo.pop_back();
+        if (hash.empty() || !seen.insert(hash).second) {
+            continue;
+        }
+        LogEntity entity;
+        if (!st.getEntity(hash, entity)) {
+            p.failure = "entity " + hash + " of version " + std::to_string(p.num) + " not found";
+            return;
+        }
+        if (entity.enc == "delta") {
+            todo.push_back(entity.base);
+        }
+        for (const auto& r : entity.refs) {
+            todo.push_back(r.target);
+        }
+        if (entity.enc != "file") {
+            continue;
+        }
+        FileBlobHandle blob = held(hash);
+        if (!blob) {
+            std::lock_guard<std::mutex> lock(p.token->mutex);
+            if (!p.token->alive) {
+                p.failure = "let go of";
+                return;
+            }
+            blob = p.blobManager->find(hash);
+        }
+        if (!blob) {
+            p.failure = "blob " + hash + " of version " + std::to_string(p.num) + " not found";
+            return;
+        }
+        p.files.emplace_back(hash, std::move(blob));
+    }
+}
+
+/// The blob files put out for the workers, on the copy thread, as
+/// exportBlobs() puts them: one put out before (the same content) kept, a
+/// file of its own linked, the rest written. Each under the token: the
+/// pool's directory goes only once it is let go of
+void writePending(CopyPending& p)
+{
+    if (std::isfinite(p.delay) && p.delay > 0) {
+        std::this_thread::sleep_for(std::chrono::duration<double>(std::min(p.delay, 30.0)));
+    }
+    // Its own part files: never one a copy made on the GUI thread writes
+    const std::string tag = ".part-" + std::to_string(p.serial);
+    for (auto& [hash, blob] : p.files) {
+        std::lock_guard<std::mutex> lock(p.token->mutex);
+        if (!p.token->alive) {
+            p.failure = "let go of";
+            return;
+        }
+        const std::string target = p.blobs + "/" + hash;
+        if (Base::FileInfo(target).exists()) {
+            ++p.kept;
+            continue;
+        }
+        if (!blob->inPack() && !blob->inArchive()) {
+            std::error_code ec;
+            std::filesystem::create_hard_link(blob->path(), target, ec);
+            if (!ec) {
+                ++p.linked;
+                continue;
+            }
+        }
+        std::string bytes;
+        if (!blob->read(bytes)) {
+            p.failure = "blob " + hash + " could not be read";
+            return;
+        }
+        const std::string part = target + tag;
+        {
+            Base::ofstream out(Base::FileInfo(part), std::ios::out | std::ios::binary);
+            out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+            if (!out) {
+                p.failure = "cannot write " + part;
+                return;
+            }
+        }
+        if (!Base::FileInfo(part).renameFile(target.c_str())) {
+            Base::FileInfo(part).deleteFile();
+            if (!Base::FileInfo(target).exists()) {
+                p.failure = "cannot write " + target;
+                return;
+            }
+        }
+        ++p.written;
+    }
+    p.done = true;
+}
+}  // namespace
+
+WorkerPool::Private::Background WorkerPool::Private::copyInBackground()
+{
+    // What takeCopy() makes of a version the workers read from the store;
+    // anything else -- the log off, a transaction open, a saved copy -- is
+    // made there, as ever (docs/WorkerProcess.md sec 105)
+    if (!params()->GetBool("CopyInBackground", true) || !params()->GetBool("FromLog", true)
+        || !params()->GetBool("ReadStore", true)) {
+        return Background::NotHere;
+    }
+    TransactionLog* log = doc.getTransactionLog();
+    if (!log || doc.testStatus(Document::PartialDoc) || doc.testStatus(Document::Restoring)
+        || doc.hasPendingTransaction() || doc.isPerformingTransaction()) {
+        return Background::NotHere;
+    }
+    auto core = doc.getFileHistory().logCore();
+    if (!core) {
+        return Background::NotHere;
+    }
+    abandonPending("a newer one is made");
+    auto p = std::make_shared<CopyPending>();
+    p->clock.phases.emplace_back("why", 2.0);  // 2: a quiet move, in the background
+    if (!copyDirectory(p->where)) {
+        return Background::Failed;
+    }
+    p->blobs = root + "/blobs";
+    if (!Base::FileInfo(p->blobs).createDirectories()) {
+        Base::FileInfo(p->where).deleteDirectoryRecursive();
+        reason = "cannot make " + p->blobs;
+        return Background::Failed;
+    }
+    p->serial = ++pendingSerial;
+    p->token = std::make_shared<CopyToken>();
+    p->token->context = &context;
+    p->token->owner = this;
+    p->blobManager = &doc.getFileBlobManager();
+    p->core = core;
+    p->readFrom = doc.getFileHistory().directory() + "/history/log.db";
+    p->reuse = params()->GetBool("ReuseVersion", true) && !unrecorded;
+    p->branch = log->branch();
+    p->head = log->head();
+    p->marks = staleMarks;
+    p->unrecordedMarks = unrecordedMarks;
+    p->delay = params()->GetFloat("CopyDelaySeconds", 0.0);
+    p->clock.mark("prepare");
+    pending = p;
+    // Whether a version unchanged since will do, decided on the log's own
+    // thread after what it has still to write: here that wait was 5-6 s
+    // after a put-in on the reporter's laptop
+    const bool posted = core->postReader(
+        [p](TransactionStore& st, const std::function<FileBlobHandle(const std::string&)>&) mutable {
+            p->num = p->reuse ? reusableVersion(st, p->branch, p->head) : 0;
+            toGui<Private>(std::move(p), &Private::versionForPending);
+        });
+    if (!posted) {
+        pending.reset();
+        Base::FileInfo(p->where).deleteDirectoryRecursive();
+        return Background::NotHere;
+    }
+    FC_LOG(doc.getName() << ": the workers' copy " << p->serial << " made in the background");
+    return Background::Started;
+}
+
+void WorkerPool::Private::versionForPending(const std::shared_ptr<CopyPending>& p)
+{
+    if (pending != p) {
+        return;  // let go of meanwhile
+    }
+    p->clock.mark("bg log before");
+    // The version is taken here, as takeCopy() takes it: not in the middle
+    // of something, which would make it stale again or have it saved whole
+    if (doc.testStatus(Document::Recomputing) || doc.testStatus(Document::Restoring)
+        || doc.isPerformingTransaction() || doc.hasPendingTransaction()) {
+        abandonPending("the document is busy");
+        armMove();
+        return;
+    }
+    auto core = p->core.lock();
+    if (!core) {
+        abandonPending("the log ended");
+        return;
+    }
+    // One unchanged since the reader looked, and the design not moved since
+    int64_t num = staleMarks == p->marks ? p->num : 0;
+    if (num > 0) {
+        FC_LOG(doc.getName() << ": the workers copy version " << num << ", unchanged since");
+    }
+    else {
+        Base::FlagToggler<bool> flag(copying);
+        doc.commitImplicitTransaction();
+        p->marks = staleMarks;
+        p->unrecordedMarks = unrecordedMarks;
+        num = doc._snapshotToLog("workers");
+        p->clock.mark("snapshot");
+        if (num <= 0) {
+            reason = "no version of the log for the workers";
+            abandonPending("no version of the log");
+            return;
+        }
+    }
+    // Held from now: the log's thread cannot evict it before the workers
+    // read it, nor while its blobs are put out
+    core->holdVersion(num, true);
+    p->held = true;
+    p->num = num;
+    p->clock.mark("hold");
+    const bool posted = core->postReader(
+        // A copy of its own, not const: moved on from the log's thread
+        [p = std::shared_ptr<CopyPending>(p)](
+            TransactionStore& st,
+            const std::function<FileBlobHandle(const std::string&)>& held) mutable {
+            bool alive = false;
+            {
+                std::lock_guard<std::mutex> lock(p->token->mutex);
+                alive = p->token->alive;
+            }
+            if (!alive) {
+                toGui<Private>(std::move(p), &Private::installPending);
+                return;
+            }
+            walkPending(*p, st, held);
+            if (!p->failure.empty()) {
+                toGui<Private>(std::move(p), &Private::installPending);
+                return;
+            }
+            CopyThread::instance().post([p = std::move(p)]() mutable {
+                writePending(*p);
+                toGui<Private>(std::move(p), &Private::installPending);
+            });
+        });
+    if (!posted) {
+        abandonPending("the log ended");
+    }
+}
+
+void WorkerPool::Private::installPending(const std::shared_ptr<CopyPending>& p)
+{
+    if (pending != p) {
+        return;  // let go of meanwhile: nothing of it is put in place
+    }
+    pending.reset();
+    {
+        std::lock_guard<std::mutex> lock(p->token->mutex);
+        p->token->alive = false;  // done with: the threads have let go of it
+    }
+    p->clock.mark("bg walk and files");
+    // Its blob handles let go of here, never on another thread
+    p->files.clear();
+    if (!p->done) {
+        // Stale as before: the next job makes the copy, here
+        ++abandonedCopies;
+        if (p->held) {
+            if (auto core = p->core.lock()) {
+                core->holdVersion(p->num, false);
+            }
+        }
+        oldCopies.push_back(p->where);
+        pruneCopies();
+        FC_LOG(doc.getName() << ": the workers' copy " << p->serial
+                             << " made in the background failed: " << p->failure);
+        return;
+    }
+    blobsLinked = p->linked;
+    blobsWritten = p->written;
+    blobsKept = p->kept;
+    // What changed since its version was taken is not in it: stale again,
+    // and moved again once quiet; and a write no row recorded since, too
+    const bool staleAfter = staleMarks != p->marks;
+    const bool unrecordedAfter = unrecordedMarks != p->unrecordedMarks;
+    installCopy(p->where, std::string(), p->readFrom, p->num, p->seq, true, staleAfter,
+                unrecordedAfter, p->clock);
+    ++backgroundCopies;
+    ++idleCopies;
+    FC_LOG(doc.getName() << ": the workers moved to version " << version
+                         << " while quiet, made in the background"
+                         << (staleAfter ? " (stale again)" : ""));
+    changedNotice();
+}
+
+void WorkerPool::Private::abandonPending(const char* why)
+{
+    if (!pending) {
+        return;
+    }
+    auto p = std::move(pending);
+    pending.reset();
+    {
+        // Waits for a blob being read or written: from here the threads
+        // touch nothing of the pool's, and the copy is let go of where they
+        // hand it back
+        std::lock_guard<std::mutex> lock(p->token->mutex);
+        p->token->alive = false;
+    }
+    if (p->held) {
+        if (auto core = p->core.lock()) {
+            core->holdVersion(p->num, false);
+        }
+        p->held = false;
+    }
+    if (!p->where.empty()) {
+        oldCopies.push_back(p->where);
+    }
+    ++abandonedCopies;
+    FC_LOG(doc.getName() << ": the workers' copy " << p->serial
+                         << " made in the background let go of: " << why);
+}
+
 void WorkerPool::Private::dropReached(const DocumentObject* obj, const std::string& why,
                                       const Property* prop)
 {
     stale = !copy.empty();
+    ++staleMarks;
     armMove();
     if (!doc.hasPendingTransaction() && !doc.isPerformingTransaction()) {
         unrecorded = true;
+        ++unrecordedMarks;
     }
     // What `obj` reaches: itself and every object whose result depends on
     // it, through any link, an expression's hidden ones included -- what an
@@ -2232,6 +2814,7 @@ bool WorkerPool::Private::exportBlobs(TransactionLogCore& core, int64_t num)
         }
         const std::string target = blobs + "/" + hash;
         if (Base::FileInfo(target).exists()) {
+            ++blobsKept;
             continue;  // put out for an earlier copy: the same content
         }
         FileBlobHandle blob = core.heldBlob(hash);
@@ -2278,6 +2861,7 @@ bool WorkerPool::Private::exportBlobs(TransactionLogCore& core, int64_t num)
 
 void WorkerPool::Private::dropCopy()
 {
+    abandonPending("the copy is dropped");
     if (auto core = leased.lock()) {
         core->holdVersion(version, false);
     }
@@ -4004,6 +4588,10 @@ std::size_t WorkerPool::releaseDirectory(const std::string& dir)
     // set up on it opens it whole: the old path is no more
     if (under(d->store)) {
         d->stale = true;
+        ++d->staleMarks;
+    }
+    if (d->pending && under(d->pending->readFrom)) {
+        d->abandonPending("its store moves");
     }
     std::size_t ended = 0;
     std::size_t left = 0;
@@ -4200,6 +4788,9 @@ WorkerPool::Info WorkerPool::info() const
     info.moves = d->moves;
     info.idleCopies = d->idleCopies;
     info.copyPhases = d->copyPhases;
+    info.backgroundCopies = d->backgroundCopies;
+    info.abandonedCopies = d->abandonedCopies;
+    info.copyPending = d->pending != nullptr;
     info.reopens = d->reopens;
     info.ended = d->ended;
     info.kept = d->kept;
@@ -5503,6 +6094,9 @@ public:
             copies.append(one);
         }
         dict.setItem("CopyPhases", copies);
+        dict.setItem("BackgroundCopies", Py::Long(i.backgroundCopies));
+        dict.setItem("AbandonedCopies", Py::Long(i.abandonedCopies));
+        dict.setItem("CopyPending", Py::Boolean(i.copyPending));
         dict.setItem("Reopens", Py::Long(i.reopens));
         dict.setItem("Ended", Py::Long(i.ended));
         dict.setItem("Kept", Py::Long(i.kept));

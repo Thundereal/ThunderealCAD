@@ -480,6 +480,9 @@ void DrawViewPart::buildGeometryObject(const Part::TopoShape& shape, const gp_Ax
                         "TechDraw", "The hidden line projection failed: %1")
                         .arg(QString::fromStdString(*failure)).toStdString());
                 }
+                else {
+                    makingCancelled();
+                }
             };
 
         std::string message(Label.getValue());
@@ -573,6 +576,7 @@ void DrawViewPart::onHlrFinished(GeometryObjectPtr geometryObject)
                                     "do not work in this view: %1")
                         .arg(QString::fromStdString(*failure)).toStdString());
                 }
+                facesEndedWithout();
             };
 
         ExtractFaceParams params;
@@ -690,6 +694,50 @@ bool DrawViewPart::canReuseStoredGeometry() const
     }
     auto doc = getDocument();
     return (!m_restoredOutOfDate && !isTouched()) || (doc && doc->isReplaying());
+}
+
+//! The projection was cancelled -- its progress bar, the application
+//! going: what waited for it (waitsForInputs()) is made with what is drawn,
+//! as after a making that kept the last drawing (register 297)
+void DrawViewPart::makingCancelled()
+{
+    if (App::isShuttingDown() || !isAttachedToDocument()) {
+        return;
+    }
+    makingSucceeded();
+    for (auto& b : getBalloons()) {
+        makeAtMakingsEnd(b);
+    }
+    for (auto& d : getDimensions()) {
+        makeAtMakingsEnd(d);
+    }
+}
+
+//! The faces were not found, failed or cancelled: the edges are drawn, so
+//! the making is done, and the dimensions, which waited for the faces
+//! (waitsForInputs()), are made with the edges (register 297)
+void DrawViewPart::facesEndedWithout()
+{
+    if (App::isShuttingDown() || !isAttachedToDocument()) {
+        return;
+    }
+    makingSucceeded();
+    for (auto& d : getDimensions()) {
+        makeAtMakingsEnd(d);
+    }
+    requestPaint();
+}
+
+std::vector<App::DocumentObject*> DrawViewPart::madeAtItsEnd() const
+{
+    std::vector<App::DocumentObject*> made;
+    for (auto d : getDimensions()) {
+        made.push_back(d);
+    }
+    for (auto b : getBalloons()) {
+        made.push_back(b);
+    }
+    return made;
 }
 
 void DrawViewPart::abortMaking()
@@ -811,10 +859,9 @@ void DrawViewPart::makingFailed()
     // ended with nothing drawn: before any drawing since the open, the
     // formats' first drawing will be one they were not saved with
     noteDrawing(false);
+    // not left to the recompute (leftToTheRecompute()): it does not make
+    // what is above a failed view
     for (auto& d : getDimensions()) {
-        if (leftToTheRecompute(d)) {
-            continue;
-        }
         Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(
             App::ObjectStatus::NoTouch, d);
         d->enforceRecompute();
@@ -847,13 +894,7 @@ void DrawViewPart::postHlrTasks()
     //references will be invalid until the geometry exists
     std::vector<TechDraw::DrawViewBalloon*> bals = getBalloons();
     for (auto& b : bals) {
-        // one the recompute this making ends in comes to after: its own
-        if (leftToTheRecompute(b)) {
-            continue;
-        }
-        Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, b);
-        b->enforceRecompute();
-        b->recomputeFeature();
+        makeAtMakingsEnd(b);
     }
     // Dimensions need to be recomputed now if face finding is not going to take place.
     if (!handleFaces() || CoarseView.getValue()) {
@@ -861,12 +902,7 @@ void DrawViewPart::postHlrTasks()
         makingSucceeded();
         std::vector<TechDraw::DrawViewDimension*> dims = getDimensions();
         for (auto& d : dims) {
-            if (leftToTheRecompute(d)) {
-                continue;
-            }
-            Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, d);
-            d->enforceRecompute();
-            d->recomputeFeature();
+            makeAtMakingsEnd(d);
         }
     }
 
@@ -984,12 +1020,7 @@ void DrawViewPart::postFaceExtractionTasks()
     //  until all the geometry (including centerlines dependent on faces) exists.
     std::vector<TechDraw::DrawViewDimension*> dims = getDimensions();
     for (auto& d : dims) {
-        if (leftToTheRecompute(d)) {
-            continue;
-        }
-        Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(App::ObjectStatus::NoTouch, d);
-        d->enforceRecompute();
-        d->recomputeFeature();
+        makeAtMakingsEnd(d);
     }
 
     requestPaint();

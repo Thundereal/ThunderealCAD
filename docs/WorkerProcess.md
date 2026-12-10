@@ -6922,3 +6922,77 @@ Tests: `TestWorkerRecompute.testWhatTheSkipRuleWouldPassOverHereIsNotMadeByTheWo
 (the follower stays 3 and is not made by the worker; 11 with the put-in
 alone), `testWhatTheWorkersExecuteForcedIsPutIn` (an `_Enforcer` forcing
 what reads it: made by the worker and put in; lost without `hasResult`).
+
+## 112. A drawing's objects are made once in one recompute (2026-12-11)
+
+Register 297. A TechDraw view's making ends in callbacks
+(`DrawViewPart::postHlrTasks`, `postFaceExtractionTasks`,
+`DrawProjGroup::reportReady`) that make the view's balloons, dimensions
+and, distributed automatically, its group. The document's recompute made
+them too: a balloon twice in one recompute on a console, where the making
+ends inside the view's `execute()`; in the GUI, where it ends on a thread,
+once by the recompute against a view with nothing drawn yet, and again by
+the callback -- inside the recompute where its progress bar let the
+callback through, or after it.
+
+**Inline and console: the callback leaves it to the recompute.** An object
+the running recompute has in its queue and has not come to yet
+(`ObjectStatus::RecomputePassed`, bit 24, never saved, never sent to a
+worker) is marked and left to it (`DrawView::leftToTheRecompute`).
+
+**In the GUI: the recompute leaves it to the callback.** The engine asks
+each object `DocumentObject::waitsForInputs()`, false by default: whether
+what it is made from is still being made outside the recompute by work
+that makes it when it ends. One that waits is passed over -- not executed,
+not announced, left touched -- and is not one "still touched after
+recompute" (no second pass, no error). What it depends on and what depends
+on it are made as before. `mustExecute()` could not say it: the engine
+announces and purges a touched object it does not execute. TechDraw
+answers: a dimension while a view it measures is projecting
+(`waitingForResult()`), a balloon while its view's edges are (not its
+faces: it is made once the edges are there), a group with `AutoDistribute`
+while an item projects. The callback makes it with
+`DrawView::makeAtMakingsEnd()`: made, its touch is purged; failed, it stays
+touched as a recompute leaves one. Every ending makes it:
+
+- success: the callbacks;
+- the faces failed or cancelled: the edges are drawn, the making is done,
+  the dimensions made with them (`facesEndedWithout`);
+- the projection cancelled (its progress bar): made with what is drawn
+  (`makingCancelled`); not when the application is going;
+- superseded by a new making: the old one's end never comes, the new one's
+  makes them;
+- failed: as the inline failure ends (TechDrawErrors 3.5). What waited
+  (`DrawView::madeAtItsEnd()`) was touched by the recompute as above a view
+  made well, then passed over; above a failed view it is only due, so its
+  touch is taken back (`applyLateError`), and put on again where it was
+  touched when the recompute began (`m_dueAbove`). The dimensions are asked
+  once (`makingFailed`) -- made there, not left to the recompute, which
+  does not make what is above a failed view. Leaving them to it (part one
+  of 297 did) left an inline failure's dimension touched and unmade;
+- the view deleted: its dimensions and balloons go with it
+  (`unsetupObject`); `makeAtMakingsEnd` makes nothing detached;
+- the document closed: the making is dropped with the view.
+
+Inline, console and worker recomputes are unchanged: a view made inline
+has no making running when the engine comes to what is above it, so
+nothing waits. A recompute handed to a worker puts the view in from
+there (sec 39): nothing projects here, nothing waits.
+
+A dimension's dependents are no worse off. Its measured value is not a
+property, so no expression reads it; what depends on it is its page. While
+its view projects, the dimension's `execute()` has nothing to measure and
+returns with nothing written (`okToProceed`), so passing over it changes
+nothing its page sees; and the callback's recompute of one object never
+recomputed what depends on it, before or now.
+
+**Not done: an open's derived views left to the migration recompute.** On
+an open, the page's `updateDerivedViews` makes the balloons and dimensions
+that the migration recompute would make again. Leaving them to it would
+make them once -- but the migration recompute is a question, and a user
+who answers No would be left with dimensions never made.
+
+Tests: `WaitsForInputs_tests_run` (the engine's rule on a plain object, no
+workbench), `TDTest.RecomputeOnceTest` (console: one recompute, a plain
+open), `tests/gui/techdraw-recompute-once.py` (each ending above, and a
+recompute by a worker).

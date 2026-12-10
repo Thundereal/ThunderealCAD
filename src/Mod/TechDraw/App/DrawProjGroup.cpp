@@ -256,6 +256,20 @@ void DrawProjGroup::reportReady()
     }
 }
 
+bool DrawProjGroup::waitsForInputs() const
+{
+    if (!AutoDistribute.getValue()) {
+        return false;
+    }
+    for (const auto v : Views.getValues()) {
+        auto item = dynamic_cast<DrawProjGroupItem*>(v);
+        if (item && item->waitingForHlr()) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool DrawProjGroup::waitingForChildren() const
 {
     for (const auto v : Views.getValues()) {

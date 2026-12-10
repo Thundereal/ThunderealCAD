@@ -176,6 +176,7 @@ App::DocumentObjectExecReturn* DrawView::recompute()
         }
         // ... and whoever reports that recompute's end waits for it
         getDocument()->addLateWork(this);
+        m_leftAbove = true;
     }
     return ret;
 }
@@ -183,6 +184,7 @@ App::DocumentObjectExecReturn* DrawView::recompute()
 void DrawView::makingSucceeded()
 {
     m_dueAbove.clear();
+    m_leftAbove = false;
     if (isAttachedToDocument()) {
         getDocument()->endLateWork(this);
     }
@@ -203,6 +205,19 @@ bool DrawView::leftToTheRecompute(App::DocumentObject* obj)
     // which it otherwise skips (docs/WorkerProcess.md sec 111)
     obj->enforceRecompute();
     return true;
+}
+
+void DrawView::makeAtMakingsEnd(App::DocumentObject* obj)
+{
+    if (!obj || !obj->isAttachedToDocument() || leftToTheRecompute(obj)) {
+        return;
+    }
+    Base::ObjectStatusLocker<App::ObjectStatus, App::DocumentObject> guard(
+        App::ObjectStatus::NoTouch, obj);
+    obj->enforceRecompute();
+    if (obj->recomputeFeature()) {
+        obj->purgeTouched();
+    }
 }
 
 bool DrawView::makesInline()
@@ -269,6 +284,19 @@ void DrawView::applyLateError(const std::string& why)
     // (docs/TechDrawErrors.md 3.5)
     if (!isTouched()) {
         touch();
+    }
+    // What waited for the making the recompute passed over, having touched
+    // it as above a view made well; above a failed one it is not touched,
+    // only due. Put back so -- and touched below where it was when the
+    // recompute began (register 297)
+    if (m_leftAbove) {
+        for (auto obj : madeAtItsEnd()) {
+            if (obj && obj->isAttachedToDocument() && obj->isTouched()) {
+                obj->setLogTouchedBits(obj->getLogTouchedBits()
+                                       & ~App::DocumentObject::LogTouch);
+            }
+        }
+        m_leftAbove = false;
     }
     makingFailed();
     // ... and what was due above it when its recompute returned is due

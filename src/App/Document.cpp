@@ -19379,6 +19379,9 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
     bool canAbort = DocumentParams::getCanAbortRecompute();
 
     std::set<App::DocumentObject *> filter;
+    // passed over, touched, for DocumentObject::waitsForInputs(): made by the
+    // work they wait for when it ends, not still touched for this recompute
+    std::set<App::DocumentObject *> waiting;
     size_t idx = 0;
 
     // For the recompute record (docs/TransactionLogJournal.md sec 27.53): each
@@ -19431,6 +19434,15 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
                 // version is as it was saved, touched or not (sec 27.22).
                 if (obj->getDocument()->testStatus(Document::FrozenVersion))
                     continue;
+                // What it is made from is still being made outside this
+                // recompute, by work that makes it when it ends (register 297)
+                if (obj->waitsForInputs()) {
+                    FC_LOG("Passed over, waiting for its inputs " << obj->getFullName());
+                    waiting.insert(obj);
+                    if (seq)
+                        seq->next(true);
+                    continue;
+                }
                 // ask the object if it should be recomputed
                 bool doRecompute = false;
                 double took = 0;
@@ -19495,7 +19507,7 @@ int Document::recompute(const std::vector<App::DocumentObject*> &objs, bool forc
             for (size_t i=0;i<topoSortedObjects.size();++i) {
                 auto obj = topoSortedObjects[i];
                 obj->setStatus(ObjectStatus::Recompute2,false);
-                if(!filter.count(obj) && obj->isTouched()) {
+                if(!filter.count(obj) && !waiting.count(obj) && obj->isTouched()) {
                     if(passes>0)
                         FC_ERR(obj->getFullName() << " still touched after recompute");
                     else{

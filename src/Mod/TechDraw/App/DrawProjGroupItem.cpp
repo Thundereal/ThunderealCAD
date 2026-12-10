@@ -161,6 +161,16 @@ void DrawProjGroupItem::postHlrTasks()
     pGroup->reportReady();     //tell the parent DPG we are ready
 }
 
+std::vector<App::DocumentObject*> DrawProjGroupItem::madeAtItsEnd() const
+{
+    auto made = DrawViewPart::madeAtItsEnd();
+    DrawProjGroup* group = getPGroup();
+    if (group && group->AutoDistribute.getValue()) {
+        made.push_back(group);
+    }
+    return made;
+}
+
 void DrawProjGroupItem::autoPosition()
 {
 //    Base::Console().Message("DPGI::autoPosition(%s)\n", Label.getValue());

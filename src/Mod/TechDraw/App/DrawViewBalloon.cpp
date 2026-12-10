@@ -214,6 +214,13 @@ DrawView* DrawViewBalloon::getParentView() const
     return result;
 }
 
+bool DrawViewBalloon::waitsForInputs() const
+{
+    // made once the edges are there, before the faces are found
+    auto view = dynamic_cast<DrawViewPart*>(SourceView.getValue());
+    return view && view->waitingForResult() && !view->waitingForFaces();
+}
+
 App::DocumentObjectExecReturn* DrawViewBalloon::execute()
 {
     requestPaint();

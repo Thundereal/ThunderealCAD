@@ -4420,3 +4420,8 @@ fc_add_gui_test(GuiTechDrawDragAbortDecorations_tests_run
 fc_add_gui_test(GuiSketchLabelDragAbort_tests_run
                 sketch-label-drag-abort.py
                 --timeout 300)
+
+# OK in a section's panel does not abort on a section named otherwise
+# (register 316)
+fc_add_gui_test(GuiTdSectionOkOtherName_tests_run td-section-ok-other-name.py
+                --timeout 200)

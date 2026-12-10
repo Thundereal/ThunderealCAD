@@ -40,7 +40,9 @@
 #endif
 
 #include <chrono>
+#include <locale>
 #include <mutex>
+#include <sstream>
 
 #include <QVector>
 
@@ -239,10 +241,10 @@ int LineGenerator::fromQtStyle(Qt::PenStyle style)
 
 //! return the standard lengths for the various graphical elements described in ISO128,
 //! ANSI Y14.2 standards file
-std::map<std::string, int> LineGenerator::loadElements()
+std::map<std::string, double> LineGenerator::loadElements()
 {
 //    Base::Console().Message("DLG::loadElements()\n");
-    std::map<std::string, int> result;
+    std::map<std::string, double> result;
     // open file, for each record, parse element name and length, then insert into
     // the output map.
 
@@ -265,11 +267,15 @@ std::map<std::string, int> LineGenerator::loadElements()
         if (tokens.size() < 2) {
             continue;
         }
-        try {
-            result[tokens.front()] = std::stoi(tokens.back(), nullptr);
-        }
-        catch (const std::exception&) {
-            // a length that is not a number: the element is not defined
+        // A length may have a fraction -- ANSI's Gap is 1.5 mm -- and is
+        // read the same in any locale; one that is not a number leaves the
+        // element undefined (register 368: read as a whole number, the
+        // 1.5 was 1)
+        std::istringstream in(tokens.back());
+        in.imbue(std::locale::classic());
+        double length = 0.0;
+        if (in >> length) {
+            result[tokens.front()] = length;
         }
     }
     inFile.close();

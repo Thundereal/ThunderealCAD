@@ -80,10 +80,10 @@ public:
     static std::string getBodyFromString(std::string inString);
 
 private:
-    static std::map<std::string, int> loadElements();
+    static std::map<std::string, double> loadElements();
     static std::vector< std::vector<std::string> > getLineDefinitions();
 
-    std::map<std::string, int> m_elementDefs;
+    std::map<std::string, double> m_elementDefs;
     std::vector< std::vector<std::string> > m_lineDefs;
     std::vector< std::string > m_lineDescs;
 };

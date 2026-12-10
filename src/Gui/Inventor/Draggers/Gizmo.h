@@ -248,6 +248,46 @@ public:
     virtual void cancelDrag() {}
     //@}
 
+    /** @name The step a drag snaps to (docs/OnViewValueEditing.md 8.9)
+     * A plain drag snaps to the step, the fine snap modifier held to a tenth
+     * of it; with "Snap to the step" off (GizmoContainer::
+     * isCoarseSnapEnabled()) it moves by a tenth of the step from where it
+     * began. The step is the preference's (MiscParams LinearDragStep,
+     * AngularDragStep), a length handle's following the view's zoom while
+     * that is 0, or the handle's own (LinearGizmo::setValueStep()), which
+     * no preference changes. The view's top row shows and takes it
+     * (OnViewValueSet).
+     */
+    //@{
+    enum class StepKind
+    {
+        Length,
+        Angle,
+        /// the handle's own step, in its value's units: not the user's to set
+        Own,
+    };
+    virtual StepKind stepKind() const
+    {
+        return StepKind::Length;
+    }
+    /// The step now, in the value's units (mm and deg for the preferences')
+    virtual double dragStep() const
+    {
+        return 1.0;
+    }
+    /// A length step that follows the zoom: no step set in the preferences
+    virtual bool stepFollowsZoom() const
+    {
+        return false;
+    }
+    /// Told when the step changes with no preference changed: the zoom
+    /// moved a step that follows it
+    void setStepListener(std::function<void()> listener)
+    {
+        stepListener = std::move(listener);
+    }
+    //@}
+
     /** @name Reverse by dragging past the start (entry 170, the reporter
      * 2026-10-18 12:10: "support auto reverse on drag beyond")
      * A drag that goes back past the value's zero calls \a callback, which
@@ -324,6 +364,11 @@ protected:
 
     DragCallback dragCallback;
     ValueFilter valueFilter;
+    std::function<void()> stepListener;
+    /** \a value as the drag gives it, snapped: to the step, to a tenth of
+     * it with the fine snap modifier held -- as is, with snapping off
+     */
+    double snapToDragStep(double value, SoDragger* dragger) const;
     /** The drag's scope (Gui::DragInProgress): entered as a drag begins,
      * left once as it ends or the handle goes while dragged. What must not
      * move the view under the pointer -- the Report view's pop -- waits
@@ -400,11 +445,15 @@ public:
     void setMultFactor(const double val);
     void setAddFactor(const double val);
     void setDraggerStyle(LinearDraggerStyle style);
-    /** The value a drag moves it by, whatever the zoom: for a value that is
-     * not a length -- a surface's weight -- whose steps the view's scale
-     * (powers of ten of a millimetre) does not suit. None for the scale's.
+    /** The step a drag snaps to, whatever the zoom and the preferences: for
+     * a value that is not a length -- a surface's weight -- whose steps the
+     * view's scale (powers of ten of a millimetre) does not suit. None for
+     * the preference's, or the zoom's.
      */
     void setValueStep(std::optional<double> step);
+    StepKind stepKind() const override;
+    double dragStep() const override;
+    bool stepFollowsZoom() const override;
     void setClickCallback(ClickCallback callback);
     void setReleaseCallback(ReleaseCallback callback) override;
     void setVisibility(bool visible);
@@ -453,6 +502,11 @@ private:
     LinearDraggerStyle draggerStyle = LinearDraggerStyle::Arrow;
     std::optional<double> valueStep;
     float geometryScale = 1.0F;
+    /// The step the zoom gives: the power of ten the handle's scale is in
+    double zoomStep() const;
+    /// The dragger's increment: a tenth of the step, so that a drag moves
+    /// no coarser than the fine snap
+    void applyStep();
     bool hasDragged = false;
     bool highlighted = false;
     bool focusBoxOnRelease = true;
@@ -497,6 +551,11 @@ public:
     double getRotAngle();
     void setRotAngle(double angle);
     void setGeometryScale(float scale) override;
+    StepKind stepKind() const override
+    {
+        return StepKind::Angle;
+    }
+    double dragStep() const override;
     SoRotationDraggerContainer* getDraggerContainer();
     void orientAlongCamera(SoCamera* camera) override;
     void setProperty(QuantitySpinBox* property);
@@ -651,14 +710,12 @@ public:
 
     // Checks if the gizmos are enabled in the preferences
     static bool isEnabled();
-    // Checks if coarse snapping is enabled in the preferences
+    // Whether a drag snaps to the step ("Snap to the step", EnableCoarseSnap)
     static bool isCoarseSnapEnabled();
     // Returns the modifier key used for fine snapping (Shift or Ctrl)
     static Qt::KeyboardModifier getFineSnapModifier();
     // Returns the InputHint key for the fine snap modifier
     static InputHint::UserInput getFineSnapKey();
-    // Returns true when coarse dragging is the default behavior
-    static bool isCoarseByDefault();
 
     static std::unique_ptr<GizmoContainer> create(
         std::initializer_list<Gui::Gizmo*> gizmos,

@@ -108,28 +108,29 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
-    /// Accessor for parameter CoarseLinearSnapMultiplier
+    /// Accessor for parameter LinearDragStep
     ///
-    /// How many times larger the step of a linear gizmo is while the
-    /// key for coarse steps is held.
-    static long getCoarseLinearSnapMultiplier();
-    static const long & defaultCoarseLinearSnapMultiplier();
-    static void removeCoarseLinearSnapMultiplier();
-    static void setCoarseLinearSnapMultiplier(const long &v);
-    static const char *docCoarseLinearSnapMultiplier();
+    /// The length a drag of a handle snaps to, in millimetres; the key
+    /// of Fine snap modifier held, a tenth of it. 0 follows the zoom: the
+    /// power of ten the handle's size in the view is in.
+    static double getLinearDragStep();
+    static const double & defaultLinearDragStep();
+    static void removeLinearDragStep();
+    static void setLinearDragStep(const double &v);
+    static const char *docLinearDragStep();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
-    /// Accessor for parameter CoarseRotationSnapMultiplier
+    /// Accessor for parameter AngularDragStep
     ///
-    /// How many times larger the step of a rotation gizmo is while the
-    /// key for coarse steps is held.
-    static long getCoarseRotationSnapMultiplier();
-    static const long & defaultCoarseRotationSnapMultiplier();
-    static void removeCoarseRotationSnapMultiplier();
-    static void setCoarseRotationSnapMultiplier(const long &v);
-    static const char *docCoarseRotationSnapMultiplier();
+    /// The angle a drag of a rotation handle snaps to, in degrees; the
+    /// key of Fine snap modifier held, a tenth of it.
+    static double getAngularDragStep();
+    static const double & defaultAngularDragStep();
+    static void removeAngularDragStep();
+    static void setAngularDragStep(const double &v);
+    static const char *docAngularDragStep();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
@@ -294,7 +295,10 @@ public:
     //@{
     /// Accessor for parameter EnableCoarseSnap
     ///
-    /// Enables larger snapping increments while manipulating draggers.
+    /// A drag of a handle snaps to the step shown in the view's top row
+    /// (Step of a length handle, Step of an angle handle). Off, it moves
+    /// by a tenth of the step from where it began, and the modifier key
+    /// changes nothing.
     static bool getEnableCoarseSnap();
     static const bool & defaultEnableCoarseSnap();
     static void removeEnableCoarseSnap();
@@ -306,27 +310,14 @@ public:
     //@{
     /// Accessor for parameter FineSnapModifier
     ///
-    /// Defines the modifier key used for fine snapping while dragging,
-    /// as Qt numbers it: 33554432 is Shift, 67108864 is Ctrl. Anything
-    /// else is taken for Shift.
+    /// The key that, held, makes a drag snap to a tenth of the step, as
+    /// Qt numbers it: 33554432 is Shift, 67108864 is Ctrl. Anything else
+    /// is taken for Shift.
     static long getFineSnapModifier();
     static const long & defaultFineSnapModifier();
     static void removeFineSnapModifier();
     static void setFineSnapModifier(const long &v);
     static const char *docFineSnapModifier();
-    //@}
-
-    // Auto generated code (Tools/params_utils.py:declare_begin)
-    //@{
-    /// Accessor for parameter DefaultCoarseDragBehavior
-    ///
-    /// Determines whether the drag is coarse or fine without holding
-    /// the modifier key.
-    static long getDefaultCoarseDragBehavior();
-    static const long & defaultDefaultCoarseDragBehavior();
-    static void removeDefaultCoarseDragBehavior();
-    static void setDefaultCoarseDragBehavior(const long &v);
-    static const char *docDefaultCoarseDragBehavior();
     //@}
 
     // Auto generated code (Tools/params_utils.py:declare_begin)

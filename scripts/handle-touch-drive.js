@@ -13,9 +13,9 @@
 //   drag      a finger on the arrow, moved: the radius changes and the
 //             camera stays (as the page's HUD reads it);
 //   hold      a finger held on the arrow: the loupe, then the handle's
-//             menu ("One radius"); its Settings, "Default drag", "Fine"
+//             menu ("One radius"); its Settings, "Snap to the step"
 //             tapped in that menu;
-//   finedrag  the same drag as the first, now fine;
+//   finedrag  the same drag as the first, now free;
 //   label     a tap on the value's label: its box in the page, a value
 //             typed into it;
 //   orbit     a finger off the handles, moved: the camera turns and no
@@ -338,9 +338,8 @@ async function hudCamera(page) {
     phase('held');
     out.tappedSettings = await tapRow(page, 'Settings');
     out.settingsRows = await menuRows(page);
-    out.tappedDefaultDrag = await tapRow(page, 'Default drag');
-    out.defaultDragRows = await menuRows(page);
-    out.tappedFine = await tapRow(page, 'Fine');
+    out.tappedSnap = await tapRow(page, 'Snap to the step');
+    out.snapRows = await menuRows(page);
     await shot(page, '5-fine');
     phase('fine');
     // close the menu with Escape, a keyboard's: the menu's alone, the edit
@@ -364,8 +363,11 @@ async function hudCamera(page) {
 
     // the label: a tap on it opens its box in the page, which takes the
     // keys -- the phone's keyboard, here CDP's. The label stands beside
-    // the active handle (entry 241), so it is looked for by its kind.
-    const labels = await handleHits(page, 4, 2);
+    // the active handle (entry 241), so it is looked for by its kind --
+    // below the top row, where the step label stands (docs/
+    // OnViewValueEditing.md 8.9), as the arrow is looked for
+    const labelRect = await canvasRect(page);
+    const labels = (await handleHits(page, 4, 2)).filter(([x, y]) => y >= labelRect.y + 90);
     out.labelHits = labels.length;
     // its middle: the hits fill its box evenly, so the densest is a corner;
     // the mean of the hits around the densest, should another label show

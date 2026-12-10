@@ -73,8 +73,17 @@ def shown(path):
     return True
 
 
+def is_step(label):
+    """The step label of the view's top row (docs/OnViewValueEditing.md
+    8.9): no value's label"""
+    text = label.getField("string")
+    text = text.get().getString() if text else ""
+    return str(text).strip().strip('"').startswith("Step ")
+
+
 def labels():
-    """The values' labels shown: (text, alpha of its ground)"""
+    """The values' labels shown: (text, alpha of its ground); not the top
+    row's step label"""
     # from the aux root, so that every switch above a label is on its path
     found = coin.SoSearchAction()
     found.setType(coin.SoType.fromName("SoDatumLabel"))
@@ -87,7 +96,7 @@ def labels():
         text = label.getField("string")
         text = text.get().getString() if text else ""
         text = str(text).strip().strip('"')
-        if shown(p):
+        if shown(p) and not is_step(label):
             alpha = label.getField("backgroundAlpha")
             width = label.getField("outlineWidth")
             colour = label.getField("textColor")
@@ -106,7 +115,7 @@ def label_spot():
     found.setSearchingAll(True)
     found.apply(view().getAuxSceneGraph())
     for p in found.getPaths():
-        if not shown(p):
+        if not shown(p) or is_step(p.getTail()):
             continue
         parent = p.getNode(p.getLength() - 2)
         for i in range(p.getIndex(p.getLength() - 1) - 1, -1, -1):

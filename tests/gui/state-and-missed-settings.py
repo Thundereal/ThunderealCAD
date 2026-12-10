@@ -28,7 +28,7 @@ and Security). Only its switch could be reached from the interface:
     key removed -- the reader asks the class now, where it read the group;
   - all 14 are in the registry once, each with a title and a documentation.
 
-Small groups, in Gui::MiscParams, MainWindowParams and ViewParams -- 30
+Small groups, in Gui::MiscParams, MainWindowParams and ViewParams -- 31
 keys: the rest of the gizmos' group, the property view's settings and what
 it and the Add Property dialog keep, the panel mirror, the selection view,
 the DAG view, the custom orientation of a new document's view, and two
@@ -44,7 +44,7 @@ single ones:
     removed;
   - "/param crosshair cursor colour" lists View/CursorCrosshairColor and
     "/param clear the menu bar" MainWindow/ClearMenuBar;
-  - none of the 30 is in the registry twice, each has a title and a
+  - none of the 31 is in the registry twice, each has a title and a
     documentation.
 
 What the program keeps for itself in Gui's groups, and the last of Gui's
@@ -194,7 +194,7 @@ def sandbox():
 
 SMALL = {
     "Gui/Gizmos": ("EnableGizmos", "DelayedGizmoUpdate", "EnableCoarseSnap", "FineSnapModifier",
-                   "DefaultCoarseDragBehavior"),
+                   "LinearDragStep", "AngularDragStep"),
     "PropertyView": ("AutoTransactionView", "AutoTransactionData", "AutoExpandView",
                      "AutoExpandData", "HideHeader", "ViewSectionSize", "DataSectionSize",
                      "LastTabIndex", "NewPropertyType", "NewPropertyGroup", "NewPropertyAppend"),
@@ -257,8 +257,8 @@ def small_groups():
                 if not r["title"] or not 0 < len(r["doc"]) <= 400:
                     bare.append(r["entry"])
     want = sum(len(v) for v in SMALL.values())
-    check("the 30 are in the registry once each, with a title and a documentation",
-          want == 30 and len(count) == 30 and set(count.values()) == {1} and not bare,
+    check("the 31 are in the registry once each, with a title and a documentation",
+          want == 31 and len(count) == 31 and set(count.values()) == {1} and not bare,
           (want, len(count), sorted(k for k, n in count.items() if n != 1), bare[:4]))
 
 

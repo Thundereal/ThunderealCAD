@@ -447,10 +447,10 @@ Holes in files made before the choice existed keep circles and arcs.</string>
       <item>
        <widget class="Gui::PrefCheckBox" name="enableCoarseSnap">
         <property name="text">
-         <string>Enable coarse snapping while dragging</string>
+         <string>Snap to the step</string>
         </property>
         <property name="toolTip">
-         <string>Enables larger snapping increments while  manipulating draggers</string>
+         <string>A drag snaps to the step shown at the top of the view. Off, it moves by a tenth of the step from where it began.</string>
         </property>
         <property name="checked">
          <bool>true</bool>
@@ -468,14 +468,14 @@ Holes in files made before the choice existed keep circles and arcs.</string>
         <item>
          <widget class="QLabel" name="labelFineSnapModifier">
           <property name="text">
-           <string>Fine snap modifier</string>
+           <string>Hold for a tenth of the step</string>
           </property>
          </widget>
         </item>
         <item>
          <widget class="Gui::PrefComboBox" name="fineSnapModifier">
           <property name="toolTip">
-           <string>Defines the modifier key used for fine snapping while dragging</string>
+           <string>The key that, held, makes a drag snap to a tenth of the step</string>
           </property>
           <property name="prefEntry" stdset="0">
            <cstring>FineSnapModifier</cstring>
@@ -491,57 +491,33 @@ Holes in files made before the choice existed keep circles and arcs.</string>
        </layout>
       </item>
       <item>
-       <layout class="QHBoxLayout" name="horizontalLayoutDefaultCoarseDragBehavior">
+       <layout class="QHBoxLayout" name="horizontalLayoutLinearDragStep">
         <item>
-         <widget class="QLabel" name="labelDefaultCoarseDragBehavior">
+         <widget class="QLabel" name="labelLinearDragStep">
           <property name="text">
-           <string>Default coarse drag behavior</string>
+           <string>Step of a length handle (0: follow the zoom)</string>
           </property>
          </widget>
         </item>
         <item>
-         <widget class="Gui::PrefComboBox" name="defaultCoarseDragBehavior">
+         <widget class="Gui::PrefUnitSpinBox" name="linearDragStep">
           <property name="toolTip">
-           <string>Determines whether the drag is coarse or fine without holding the modifier key</string>
+           <string>The length a drag of a handle snaps to; the modifier key held, a tenth of it. 0 follows the zoom. Also set by typing in the step shown at the top of the view.</string>
           </property>
-          <property name="prefEntry" stdset="0">
-           <cstring>DefaultCoarseDragBehavior</cstring>
+          <property name="unit" stdset="0">
+           <string notr="true">mm</string>
           </property>
-          <property name="prefPath" stdset="0">
-           <cstring>Gui/Gizmos</cstring>
-          </property>
-          <property name="prefType" stdset="0">
-           <number>0</number>
-          </property>
-         </widget>
-        </item>
-       </layout>
-      </item>
-      <item>
-       <layout class="QHBoxLayout" name="horizontalLayoutCoarseLinearSnapMultiplier">
-        <item>
-         <widget class="QLabel" name="labelCoarseLinearSnapMultiplier">
-          <property name="text">
-           <string>Coarse movement multiplier</string>
-          </property>
-         </widget>
-        </item>
-        <item>
-         <widget class="Gui::PrefSpinBox" name="coarseLinearSnapMultiplier">
           <property name="minimum">
-           <number>1</number>
+           <double>0.000000000000000</double>
           </property>
           <property name="maximum">
-           <number>100</number>
+           <double>1000000.000000000000000</double>
           </property>
           <property name="value">
-           <number>5</number>
-          </property>
-          <property name="toolTip">
-           <string>Multiplies the base movement increment when coarse snapping is active</string>
+           <double>0.000000000000000</double>
           </property>
           <property name="prefEntry" stdset="0">
-           <cstring>CoarseLinearSnapMultiplier</cstring>
+           <cstring>LinearDragStep</cstring>
           </property>
           <property name="prefPath" stdset="0">
            <cstring>Gui/Gizmos</cstring>
@@ -551,30 +527,33 @@ Holes in files made before the choice existed keep circles and arcs.</string>
        </layout>
       </item>
       <item>
-       <layout class="QHBoxLayout" name="horizontalLayoutCoarseRotationSnapMultiplier">
+       <layout class="QHBoxLayout" name="horizontalLayoutAngularDragStep">
         <item>
-         <widget class="QLabel" name="labelCoarseRotationSnapMultiplier">
+         <widget class="QLabel" name="labelAngularDragStep">
           <property name="text">
-           <string>Coarse rotation step (degrees)</string>
+           <string>Step of an angle handle</string>
           </property>
          </widget>
         </item>
         <item>
-         <widget class="Gui::PrefSpinBox" name="coarseRotationSnapMultiplier">
+         <widget class="Gui::PrefUnitSpinBox" name="angularDragStep">
+          <property name="toolTip">
+           <string>The angle a drag of a rotation handle snaps to; the modifier key held, a tenth of it. Also set by typing in the step shown at the top of the view.</string>
+          </property>
+          <property name="unit" stdset="0">
+           <string notr="true">deg</string>
+          </property>
           <property name="minimum">
-           <number>1</number>
+           <double>0.000000000000000</double>
           </property>
           <property name="maximum">
-           <number>100</number>
+           <double>1000000.000000000000000</double>
           </property>
           <property name="value">
-           <number>5</number>
-          </property>
-          <property name="toolTip">
-          <string>Sets the rotation step in degrees applied when coarse snapping is active</string>
+           <double>5.000000000000000</double>
           </property>
           <property name="prefEntry" stdset="0">
-           <cstring>CoarseRotationSnapMultiplier</cstring>
+           <cstring>AngularDragStep</cstring>
           </property>
           <property name="prefPath" stdset="0">
            <cstring>Gui/Gizmos</cstring>
@@ -615,6 +594,16 @@ Holes in files made before the choice existed keep circles and arcs.</string>
   <customwidget>
    <class>Gui::PrefSpinBox</class>
    <extends>QSpinBox</extends>
+   <header>Gui/PrefWidgets.h</header>
+  </customwidget>
+  <customwidget>
+   <class>Gui::QuantitySpinBox</class>
+   <extends>QWidget</extends>
+   <header>Gui/QuantitySpinBox.h</header>
+  </customwidget>
+  <customwidget>
+   <class>Gui::PrefUnitSpinBox</class>
+   <extends>Gui::QuantitySpinBox</extends>
    <header>Gui/PrefWidgets.h</header>
   </customwidget>
  </customwidgets>

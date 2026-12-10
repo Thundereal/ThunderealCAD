@@ -91,29 +91,6 @@ using namespace Gui;
 
 namespace
 {
-enum class DefaultDragBehavior
-{
-    Coarse = 0,
-    Fine = 1,
-};
-
-
-int getCoarseLinearSnapMultiplier()
-{
-    int multiplier = static_cast<int>(
-        MiscParams::getCoarseLinearSnapMultiplier()
-    );
-    return std::max(1, multiplier);
-}
-
-int getCoarseRotationSnapMultiplier()
-{
-    int multiplier = static_cast<int>(
-        MiscParams::getCoarseRotationSnapMultiplier()
-    );
-    return std::max(1, multiplier);
-}
-
 double snapToStep(double value, double step)
 {
     if (step <= 0.0) {
@@ -884,23 +861,55 @@ void LinearGizmo::setDragLength(double dragLength)
 
 void LinearGizmo::setGeometryScale(float scale)
 {
+    const double before = zoomStep();
     geometryScale = scale;
     dragger->geometryScale = SbVec3f(scale, scale, scale);
-    if (valueStep) {
-        dragger->translationIncrement = multFactor * *valueStep;
-        return;
+    applyStep();
+    // a step that follows the zoom changed with it: the top row says so
+    if (zoomStep() != before && stepFollowsZoom() && stepListener) {
+        stepListener();
     }
-    // Scales the dragger increment in exponents of 10 based on the zoom level (scale)
-    constexpr float base = 10.0F;
-    dragger->translationIncrement = multFactor * std::pow(base, std::floor(std::log10(scale)));
+}
+
+double LinearGizmo::zoomStep() const
+{
+    // the power of ten of a millimetre the handle's scale is in
+    if (!(geometryScale > 0.0F)) {
+        return 1.0;
+    }
+    return std::pow(10.0, std::floor(std::log10(double(geometryScale))));
+}
+
+void LinearGizmo::applyStep()
+{
+    if (dragger) {
+        dragger->translationIncrement = multFactor * dragStep() / 10.0;
+    }
+}
+
+Gizmo::StepKind LinearGizmo::stepKind() const
+{
+    return valueStep ? StepKind::Own : StepKind::Length;
+}
+
+double LinearGizmo::dragStep() const
+{
+    if (valueStep) {
+        return *valueStep;
+    }
+    const double pinned = MiscParams::getLinearDragStep();
+    return pinned > 0.0 ? pinned : zoomStep();
+}
+
+bool LinearGizmo::stepFollowsZoom() const
+{
+    return !valueStep && !(MiscParams::getLinearDragStep() > 0.0);
 }
 
 void LinearGizmo::setValueStep(std::optional<double> step)
 {
     valueStep = step;
-    if (dragger) {
-        setGeometryScale(geometryScale);
-    }
+    applyStep();
 }
 
 SoLinearDraggerContainer* LinearGizmo::getDraggerContainer()
@@ -937,9 +946,7 @@ void LinearGizmo::setMultFactor(const double val)
     multFactor = val;
     setDragLength(property->value().getValue());
     // the increment is a length: the value's step times the factor
-    if (dragger && valueStep) {
-        setGeometryScale(geometryScale);
-    }
+    applyStep();
 }
 
 void LinearGizmo::setAddFactor(const double val)
@@ -975,6 +982,9 @@ void LinearGizmo::setHiddenInView(bool hidden)
 
 void LinearGizmo::draggingStarted()
 {
+    // the step as the preferences have it now, before the drag's frame
+    // measures in it: the top row may have changed it
+    applyStep();
     initialValue = property->value().getValue();
     startDragFrame();
     hasDragged = false;
@@ -1064,16 +1074,7 @@ void LinearGizmo::draggingContinued()
         return;
     }
     hasDragged = true;
-    double value = initialValue + getDragLength();
-
-    bool fineModifierPressed = fineModifierHeld(dragger);
-    bool coarseByDefault = GizmoContainer::isCoarseByDefault();
-    bool useCoarseSnap = coarseByDefault != fineModifierPressed;
-
-    if (GizmoContainer::isCoarseSnapEnabled() && useCoarseSnap) {
-        double baseStep = std::abs(dragger->translationIncrement.getValue() / multFactor);
-        value = snapToStep(value, baseStep * getCoarseLinearSnapMultiplier());
-    }
+    double value = snapToDragStep(initialValue + getDragLength(), dragger);
 
     // Held (OnViewValueSet), signed: the turn goes with the value
     if (valueFilter) {
@@ -1387,6 +1388,12 @@ void RotationGizmo::setGeometryScale(float scale)
     dragger->geometryScale = SbVec3f(scale, scale, scale);
 }
 
+double RotationGizmo::dragStep() const
+{
+    const double step = MiscParams::getAngularDragStep();
+    return step > 0.0 ? step : MiscParams::defaultAngularDragStep();
+}
+
 SoRotationDraggerContainer* RotationGizmo::getDraggerContainer()
 {
     assert(draggerContainer && "Forgot to call GizmoContainer::initGizmos?");
@@ -1395,6 +1402,9 @@ SoRotationDraggerContainer* RotationGizmo::getDraggerContainer()
 
 void RotationGizmo::draggingStarted()
 {
+    // a tenth of the step, in the dragger's radians: no coarser than the
+    // fine snap; before the drag's frame measures in it
+    dragger->rotationIncrement = std::abs(multFactor) * dragStep() / 10.0;
     initialValue = property->value().getValue();
     startDragFrame();
     lastDragOffset = 0.0;
@@ -1481,15 +1491,7 @@ void RotationGizmo::draggingContinued()
     const double period = getRotationPeriod(multFactor);
     double dragOffset = getClosestEquivalentAngle(getRotAngle(), lastDragOffset, period);
     lastDragOffset = dragOffset;
-    double value = initialValue + dragOffset;
-
-    bool fineModifierPressed = fineModifierHeld(dragger);
-    bool coarseByDefault = GizmoContainer::isCoarseByDefault();
-    bool useCoarseSnap = coarseByDefault != fineModifierPressed;
-
-    if (GizmoContainer::isCoarseSnapEnabled() && useCoarseSnap) {
-        value = snapToStep(value, getCoarseRotationSnapMultiplier());
-    }
+    double value = snapToDragStep(initialValue + dragOffset, dragger);
 
     // Held (OnViewValueSet), signed: the turn goes with the angle
     if (valueFilter) {
@@ -2068,18 +2070,23 @@ Qt::KeyboardModifier GizmoContainer::getFineSnapModifier()
     return Qt::ShiftModifier;
 }
 
+double Gizmo::snapToDragStep(double value, SoDragger* dragger) const
+{
+    if (!GizmoContainer::isCoarseSnapEnabled()) {
+        // free: the dragger's own increment, a tenth of the step, from the
+        // drag's start
+        return value;
+    }
+    const double step = dragStep();
+    return snapToStep(value, fineModifierHeld(dragger) ? step / 10.0 : step);
+}
+
 InputHint::UserInput GizmoContainer::getFineSnapKey()
 {
     if (getFineSnapModifier() == Qt::ControlModifier) {
         return InputHint::UserInput::ModifierCtrl;
     }
     return InputHint::UserInput::ModifierShift;
-}
-
-bool GizmoContainer::isCoarseByDefault()
-{
-    return MiscParams::getDefaultCoarseDragBehavior()
-        == static_cast<int>(DefaultDragBehavior::Coarse);
 }
 
 std::unique_ptr<GizmoContainer> GizmoContainer::create(

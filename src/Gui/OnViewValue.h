@@ -50,6 +50,11 @@ namespace App
 class Document;
 }
 
+namespace Base
+{
+class Quantity;
+}
+
 namespace Gui
 {
 
@@ -248,6 +253,28 @@ public:
     /// The handle made active last, if its value is still the active one
     Gizmo* getActiveHandle() const;
 
+    /** @name The step label (docs/OnViewValueEditing.md 8.9)
+     * In the top row, after the menu button: the step a drag of the active
+     * handle snaps to -- "Step 1 mm", "Step 5 deg" -- in the user's units,
+     * "(zoom)" after a length step that follows the zoom. A click opens it
+     * for typing, which sets the preference (in base units) and pins it;
+     * emptied, or "Follow zoom" from its right click, a length step follows
+     * the zoom again. A handle's own step is shown, greyed, not typed.
+     * Shown while a value with a shown handle is active.
+     */
+    //@{
+    /// The text it shows now, empty while it is not shown
+    QString stepLabelText() const;
+    /// Open it for typing, as a click on it does; false where it takes none
+    bool startStepTyping();
+    bool isStepTyping() const
+    {
+        return stepTyping;
+    }
+    /// The length step follows the zoom again: the preference cleared
+    void followZoom();
+    //@}
+
     /// Show the values in \a view; null takes them out of the view it had.
     void attach(ViewerContext* view);
     /** Show the values in the view \a vp is edited in, place the handles'
@@ -354,6 +381,20 @@ private:
     /// The view, or null once it is gone: a panel can outlive its view -- a
     /// closed document takes its views before the panel's deferred delete
     ViewerContext* liveView() const;
+    /// The active handle whose step the step label shows, or null
+    Gizmo* stepHandle() const;
+    /// The step of \a handle as a quantity in its value's unit
+    Base::Quantity stepQuantity(Gizmo* handle) const;
+    void makeStepLabel();
+    /// Its text from the active handle, shown or hidden with it
+    void updateStepLabel();
+    void onStepClicked();
+    /// What is typed in it, written to the preference if it is a step: more
+    /// than 0, else refused, the label kept open with the step it had
+    bool writeStepTyped();
+    void endStepTyping();
+    /// The step label's right click: "Follow zoom"
+    void openStepMenu(const QPoint& globalPos);
     /// The "Settings" sub-menu: the drag settings as widgets, each written
     /// to its preference as it changes (entry 171)
     void addSettingsMenu(QMenu& menu);
@@ -366,6 +407,14 @@ private:
     int clearMiddle(int needed) const;
 
     std::vector<std::unique_ptr<Entry>> entries;
+    /// The step label (8.9), made with the values' labels
+    std::unique_ptr<EditableDatumLabel> stepLabel;
+    bool stepTyping = false;
+    /// Its text's size as last shown: in edit its text is blank (entry 244)
+    QSize stepShownSize;
+    std::vector<QMetaObject::Connection> stepTypingConnections;
+    /// A right press on the step label, its menu opened on the release
+    bool stepRightPress = false;
     /// The handles' container frame, once told (setFrame())
     std::optional<Base::Matrix4D> frame;
     /// "Show handles": the values' handles shown in this view

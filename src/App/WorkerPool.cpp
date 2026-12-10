@@ -2530,6 +2530,13 @@ void WorkerPool::Private::armMove()
 void WorkerPool::Private::switchedOff()
 {
     moveTimer.stop();
+    // A copy being made in the background is let go of whatever runs: put
+    // in place, it would tell the workers to move, switched off. Its folder
+    // is no worker's: it goes now (docs/WorkerProcess.md sec 105)
+    if (pending) {
+        abandonPending("workers switched off");
+        pruneCopies();
+    }
     bool busy = !queue.empty();
     for (auto& proc : procs) {
         if (proc->over || proc->quitting) {
@@ -2579,7 +2586,7 @@ void WorkerPool::Private::moveWhenIdle()
         return;
     }
     for (auto& [id, entry] : jobs) {
-        if (entry.running) {
+        if (entry.running && !App::WorkerParams::getMoveBesideJobs()) {
             return;
         }
     }

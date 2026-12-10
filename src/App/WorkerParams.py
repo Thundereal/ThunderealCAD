@@ -282,6 +282,12 @@ Params = [
         title='Fault injection on switch-off',
         doc="Test only: the pool's listener of the switch throws once it has let\n"
             "its workers go, as a failure in it would (docs/WorkerProcess.md sec 108)."),
+    ParamBool('MoveBesideJobs', False,
+        title='Quiet move beside a running job',
+        doc="Test only: the quiet move makes the workers' newer copy while a job\n"
+            "still runs, which it otherwise waits out -- so a test can have a\n"
+            "copy being made in the background when the workers are switched\n"
+            "off with a job running (docs/WorkerProcess.md sec 105)."),
 ]
 
 

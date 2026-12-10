@@ -3782,6 +3782,67 @@ class TestWorkerRecompute(unittest.TestCase):
             time.sleep(0.05)
         self.assertFalse(os.path.exists(root), root)
 
+    def testSwitchedOffWithAJobRunningLetsACopyBeingMadeGo(self):
+        """Workers switched off while a job runs and a copy is being made in
+        the background: the copy is let go of at once, never put in place,
+        and its folder goes -- no worker is moved to it or reads it
+        (docs/WorkerProcess.md sec 105, 106). Not reachable without the
+        test's hold (Workers/MoveBesideJobs): a job started on a stale copy
+        lets a copy being made go first, and the quiet move waits for a job
+        running. Before, the switch-off let it go only with no job running,
+        and it was put in place, the workers told to move, switched off"""
+        from PySide import QtCore
+
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        for name, value in (("MoveWhenIdleSeconds", 0.05), ("CopyDelaySeconds", 10.0)):
+            group.SetFloat(name, value)
+            self.addCleanup(group.RemFloat, name)
+        group.SetBool("MoveBesideJobs", True)
+        self.addCleanup(group.RemBool, "MoveBesideJobs")
+        self.addCleanup(group.RemBool, "Enabled")
+        first = self.counted("First", Input=1)
+        second = self.counted("Second")
+        second.setExpression("Input", "First.Result")
+        self.doc.recompute()
+        first.Input = 2
+        self.byWorker()  # a worker up, the copy standing
+
+        def pump(seconds, until=lambda: False):
+            end = time.time() + seconds
+            while time.time() < end and not until():
+                QtCore.QCoreApplication.processEvents()
+                self.pool.poll(5)
+            return until()
+
+        info = self.pool.info
+        job = self.pool.submit("test.sleep", {"Seconds": 6.0}, module=MODULE)
+        self.assertGreater(job, 0, info()["Reason"])
+        self.assertTrue(pump(30, lambda: info()["Busy"] >= 1), info())
+        root = info()["Directory"]
+        copies = set(n for n in os.listdir(root) if n.startswith("copy-"))
+        first.Input = 3
+        self.doc.recompute()  # made here: the copy behind
+        self.assertTrue(pump(10, lambda: info()["CopyPending"]), info())
+        pump(1.5)  # its version taken, its thread in the hold
+        made = [n for n in os.listdir(root) if n.startswith("copy-") and n not in copies]
+        self.assertEqual(len(made), 1, (made, copies))
+        pending = os.path.join(root, made[0])
+        before = info()
+        self.assertGreaterEqual(before["Busy"], 1, before)
+        group.SetBool("Enabled", False)
+        after = info()
+        self.assertFalse(after["CopyPending"], after)
+        self.assertEqual(after["AbandonedCopies"], before["AbandonedCopies"] + 1, (before, after))
+        self.assertFalse(os.path.exists(pending), pending)
+        # the job finishes and is put in; nothing of the copy comes back
+        self.assertTrue(self.pool.wait(120), info())
+        pump(3)
+        end = info()
+        self.assertEqual(end["BackgroundCopies"], before["BackgroundCopies"], end)
+        self.assertEqual(end["IdleCopies"], before["IdleCopies"], end)
+        self.assertEqual(end["Moves"], before["Moves"], end)
+        self.assertFalse(os.path.exists(pending), pending)
+
     def testAQuitMidCopyEndsAtOnceAndLeavesNoCopyBehind(self):
         """A program quit while a copy made in the background is held
         mid-copy (Workers/CopyDelaySeconds 30 s, a test's, its first blob

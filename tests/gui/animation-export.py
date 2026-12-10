@@ -176,7 +176,13 @@ def run():
         anim.stop()
         pump(0.2)
         devices = videoexport.cyclesDevices()
-        if check("this build path traces", "CPU" in devices, devices):
+        if not devices:
+            # No device at all is a build without the engine: an optional
+            # renderer the build docs say may be left out, so its rows are
+            # skipped and say why. An engine without the CPU is a fault.
+            note("SKIP the path traced frames: this build has no Cycles engine "
+                 "(BUILD_CYCLES off, or the cycles submodule not checked out)")
+        elif check("this build path traces", "CPU" in devices, devices):
             traced = os.path.join(OUT, "traced.png")
             done = videoexport.exportAnimation(
                 anim, traced, size=(161, 120), renderer="Cycles",

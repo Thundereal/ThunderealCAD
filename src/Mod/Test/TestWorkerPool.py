@@ -4019,6 +4019,41 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertGreaterEqual(seconds, 0.4)
         self.assertLess(seconds, 0.8)
 
+    def testTheRecordsAreReadWithoutWaitingForTheLog(self):
+        """What a worker recompute's start reads of the log's recompute
+        records is history: read through a reader of its own, it does not
+        wait for the log's writes still queued, which took about 1 s on a
+        large document at the start of a worker recompute, on the GUI's
+        thread (docs/WorkerProcess.md sec 30). The estimate is the same"""
+        import shutil
+
+        folder = _temp.mkdtemp(prefix="fc-times-")
+        self.addCleanup(shutil.rmtree, folder, True)
+        slow = self.counted("Slow", Sleep=0.4, Input=1)
+        after = self.counted("After")
+        after.setExpression("Input", "Slow.Result")
+        self.doc.recompute()
+        slow.Input = 2
+        self.doc.recompute()
+        path = os.path.join(folder, "times.FCStd")
+        self.doc.saveAs(path)
+        App.closeDocument(self.doc.Name)
+        self.doc = App.openDocument(path)
+        self.pool = App.workerPool(self.doc)
+        slow = self.doc.getObject("Slow")
+        # A change, its row's write held back
+        App.transactionLogTestSeam(hold=True, reset=True)
+        self.addCleanup(App.transactionLogTestSeam, hold=False)
+        self.doc.openTransaction("change")
+        slow.Input = 3
+        self.doc.commitTransaction()
+        seconds, unknown = self.pool.expectedRecompute()
+        seam = App.transactionLogTestSeam(hold=False)
+        self.assertEqual(seam["flushesWhileHeld"], 0, seam)
+        self.assertEqual(unknown, 0)
+        self.assertGreaterEqual(seconds, 0.4)
+        self.assertLess(seconds, 0.8)
+
     def testWhatIsMarkedHereIsMadeThere(self):
         """An object marked here to be recomputed (enforceRecompute), which
         nothing in the log says, is recomputed by the worker too
@@ -4468,7 +4503,8 @@ class TestWorkerRecompute(unittest.TestCase):
         self.doc.recompute()
         self.assertEqual(self.pool.recomputeInfo()["HandedOver"], handed)
         # Changed, not fixed: the script's recompute goes to a worker, which
-        # dies in it twice, and it is refused again
+        # dies in it once -- not tried on a second worker: it crashed one
+        # before, and this process waits (sec 37) -- and it is refused again
         crash.Sleep = 0.01
         self.assertEqual(self.pool.recomputeInfo()["Crashed"], [])
         failed = self.pool.info()["Failed"]
@@ -4477,6 +4513,8 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(info["HandedOver"], handed + 1, info)
         self.assertEqual(info["Crashed"], ["Crash"], info)
         self.assertEqual(self.pool.info()["Failed"], failed + 1, self.pool.info())
+        self.assertIn("crashed a worker process", crash.getStatusString())
+        self.assertNotIn("twice", crash.getStatusString())
         self.assertNotIn("crashed here", _executions)
         self.assertIn("Invalid", crash.State)
         self.assertEqual(before.Result, 4)
@@ -4511,7 +4549,7 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertFalse(crash.recompute())
         self.assertEqual(self.pool.recomputeInfo()["HandedOver"], handed)
         self.assertNotIn("crashed here", _executions)
-        # Changed, not fixed: a worker dies in it, it is refused again
+        # Changed, not fixed: a worker dies in it, once, it is refused again
         crash.Sleep = 0.01
         failed = self.pool.info()["Failed"]
         self.assertFalse(crash.recompute())
@@ -4519,6 +4557,7 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(info["HandedOver"], handed + 1, info)
         self.assertEqual(info["Crashed"], ["Crash"], info)
         self.assertEqual(self.pool.info()["Failed"], failed + 1, self.pool.info())
+        self.assertNotIn("twice", crash.getStatusString())
         self.assertNotIn("crashed here", _executions)
         # Fixed: made by a worker
         crash.Crash = False
@@ -4536,6 +4575,51 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertTrue(crash.recompute())
         self.assertEqual(self.pool.recomputeInfo()["HandedOver"], handed + 2)
         self.assertEqual(crash.MadeBy, os.getpid())
+
+    def testAHandedOverRecomputeThatHangsEndsInItsBound(self):
+        """A recompute handed to a worker for what crashed one before is
+        waited for by this process's thread, which a hang in the worker held
+        for ever. It is waited for so long only: ReadySeconds and the job's
+        time, four times what it reaches took when last made, at least 60 s.
+        Past that the job is ended, the object left in an error that says it
+        took longer than expected in a worker, not run here, and that is
+        said once (docs/WorkerProcess.md sec 37)"""
+        before, crash, after = self.crashingChain()
+        self.byWorker()
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], ["Crash"])
+        group = App.ParamGet("User parameter:BaseApp/Preferences/Workers")
+        group.SetFloat("ReadySeconds", 20.0)
+        self.addCleanup(group.RemFloat, "ReadySeconds")
+        heard = []
+
+        def observer(notifier, message, level):
+            if "took longer than expected" in message:
+                heard.append((level, message))
+
+        App.Console.AttachObserver(observer)
+        self.addCleanup(App.Console.DetachObserver, observer)
+        # Changed: no crash now, but it does not end (in a worker; here it
+        # would raise). The bound: 20 s + 60 s, nothing of it timed
+        crash.Crash = False
+        crash.Sleep = 200.0
+        self.assertEqual(self.pool.recomputeInfo()["Crashed"], [])
+        handed = self.pool.recomputeInfo()["HandedOver"]
+        began = time.time()
+        self.doc.recompute()
+        waited = time.time() - began
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["HandedOver"], handed + 1, info)
+        self.assertLess(waited, 120, "the recompute took %.0f s" % waited)
+        self.assertGreaterEqual(waited, 75, "the recompute took %.0f s" % waited)
+        self.assertEqual(info["Crashed"], ["Crash"], info)
+        self.assertIn("Invalid", crash.State)
+        self.assertIn("took longer than expected", crash.getStatusString())
+        self.assertNotIn("crashed here", _executions)
+        self.assertNotEqual(crash.MadeBy, os.getpid())
+        # Again: refused, not handed over, not said again
+        self.doc.recompute()
+        self.assertEqual(self.pool.recomputeInfo()["HandedOver"], handed + 1)
+        self.assertEqual(len(heard), 1, heard)
 
     def testACrashAgainAfterAChangeIsRefusedAgain(self):
         """Tried again on a change that does not fix it: it crashes the

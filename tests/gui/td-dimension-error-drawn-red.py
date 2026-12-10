@@ -28,7 +28,6 @@ with PageRendererVg on):
     recompute, measured, drawn in the normal colour with its number.
 """
 import os
-import sys
 import time
 import traceback
 
@@ -36,9 +35,6 @@ import FreeCAD
 import FreeCADGui
 import shiboken6
 from PySide import QtCore, QtGui, QtWidgets
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from techdraw_page_grab import viewport_image  # noqa: E402 -- beside this script
 
 OUT = os.path.realpath(os.environ["GT_OUT"])
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
@@ -129,37 +125,16 @@ def is_dark(p):
 
 
 def picture(gv):
-    """the page's viewport as drawn now. With the backend layer, what the
-    screen shows: a grab of the widget paints the layer's last finished
-    frame, of the page before the latest changes (measured: the label of a
-    dimension selected a second before still in the selection colour, the
-    view not yet scrolled)"""
-    if not TDGEN.GetBool("PageRendererVg", False):
-        return viewport_image(gv)
+    """the page's viewport as drawn now, the widget's own grab -- never the
+    screen's pixels, which are the user's display. With the backend layer,
+    run() has it read back into a raster viewport (PageRendererVgComposite
+    off, as the techdraw-page-backend tests do), which a grab reads"""
     port = gv.viewport()
-    top = port.window()
-    at = port.mapTo(top, QtCore.QPoint(0, 0))
-    screen = top.screen() or QtGui.QGuiApplication.primaryScreen()
-
-    def shot():
-        return screen.grabWindow(top.winId(), at.x(), at.y(), port.width(),
-                                 port.height()).toImage()
-
-    # the layer's frame settles some time after the change: the picture is
-    # one the screen has shown twice running, 1.5 s on at the least
-    port.update()
-    start = time.time()
-    last = None
-    while True:
-        pump(0.5)
-        img = shot()
-        if img.isNull() or img.width() < port.width():
-            note("INFO the screen was not read: the widget's grab instead")
-            return viewport_image(gv)
-        if (last is not None and img == last and time.time() - start >= 1.5) \
-                or time.time() - start > 8.0:
-            return img
-        last = img
+    if port.metaObject().className() == "QOpenGLWidget":
+        note("INFO the viewport is a GL one a grab cannot read: the picture is not the page")
+    port.repaint()
+    pump(0.3)
+    return port.grab().toImage()
 
 
 def count(img, gv, rect, test):
@@ -400,6 +375,11 @@ def scenario(doc, page, views, dims, made):
     if not check("the page's view is shown", gv is not None):
         return
     note("INFO error colour %s, page renderer %s" % (error_rgb(), TDGEN.GetBool("PageRendererVg", False)))
+    if TDGEN.GetBool("PageRendererVg", False):
+        picture(gv)
+        covered = gv.property("vgItemsCovered")
+        check("with the backend layer on, the layer draws the page's items (read back)",
+              covered and covered > 0, (covered, gv.property("vgItemsPainted")))
 
     port = gv.viewport()
     note("INFO cursor %s, viewport on screen %s" % (QtGui.QCursor.pos().toTuple(), (
@@ -501,10 +481,10 @@ def drag_and_edit(doc, gv):
 
 def run():
     try:
-        # the recompute errors' pop-ups would cover the page in a picture
-        # of the screen (the backend layer's): this run's profile only
-        FreeCAD.ParamGet("User parameter:BaseApp/Preferences/NotificationArea").SetBool(
-            "NonIntrusiveNotificationsEnabled", False)
+        # with the backend layer, its picture read back into a raster
+        # viewport, which the widget's grab reads (this run's profile only)
+        TDGEN.SetBool("PageRendererVgComposite", False)
+        TDGEN.SetBool("PageRendererVgVerify", False)
         doc = FreeCAD.newDocument(DOC)
         page, views, dims = build(doc)
         lost = dims["Lost"]

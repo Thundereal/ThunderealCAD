@@ -609,15 +609,13 @@ number, lines, no flag); on main it fails in all three legs, the flag and
 no number.
 
 The test is run with the page drawn by Qt and by the backend layer
-(`PageRendererVg`, the family seeded on). With the layer it reads the
-screen, a picture shown twice running: a grab of the widget paints the
-layer's last finished frame, of the page before the latest change. It
-finds a dimension's item by where its label is, not by selecting it:
-with the layer, a page opened from a file kept a selection's light after
-the selection was cleared (its view's frame still shown), on main as
-well -- not 304's, and not looked into here. The dark of a normal
-dimension's text is judged with Qt only: the layer draws a small label's
-glyphs thinner, blended into the background.
+(`PageRendererVg`, the family seeded on). With the layer its picture is
+read back into a raster viewport (`PageRendererVgComposite` off, as the
+techdraw-page-backend tests do) and the widget's grab reads it; it never
+reads the screen. A claim says the layer drew the page's items. It finds a
+dimension's item by where its label is, not by selecting it. The dark of a
+normal dimension's text is judged with Qt only: the layer draws a small
+label's glyphs thinner, blended into the background.
 
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 

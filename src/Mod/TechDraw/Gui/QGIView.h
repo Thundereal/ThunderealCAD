@@ -217,6 +217,13 @@ protected:
 
     QVariant itemChange(GraphicsItemChange change, const QVariant &value) override;
     virtual void dragFinished();
+    /** A drag of the view writes its X/Y on every move (itemChange), and
+     * the same for every selected view moved with it: one named step,
+     * "Drag view", opened before the first write and committed at the
+     * release, puts them all back in one undo (register 329). Nothing is
+     * opened while another step is open: the drag joins it. */
+    void openDragStep();
+    void closeDragStep();
 
     // Preselection events:
     void hoverEnterEvent(QGraphicsSceneHoverEvent *event) final;
@@ -241,6 +248,7 @@ private:
     QHash<QString, QGraphicsItem*> alignHash;
     bool m_innerView;                                                  //View is inside another View
     bool m_multiselectActivated;
+    int m_dragStep = 0;     ///< the "Drag view" step this view's drag opened
 
     QPen m_pen;
     QBrush m_brush;

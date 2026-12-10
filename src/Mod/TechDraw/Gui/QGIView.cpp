@@ -248,7 +248,12 @@ void QGIView::dragFinished()
         return;
     }
 
-    bool ownTransaction = (viewObj->getDocument()->getTransactionID(true) == 0);
+    // a step open (the drag's, an edit's): the write joins it.
+    // getTransactionID(true) is no test for one: with none open it names
+    // the newest undo step, and the write went into no step at all
+    int open = 0;
+    App::GetApplication().getActiveTransaction(&open, viewObj->getDocument());
+    bool ownTransaction = (open == 0);
 
     if (ownTransaction) {
         Gui::Command::openCommand("Drag view");
@@ -276,6 +281,8 @@ void QGIView::mousePressEvent(QGraphicsSceneMouseEvent * event)
     Qt::KeyboardModifiers originalModifiers = event->modifiers();
     if (event->button()&Qt::LeftButton) {
         m_multiselectActivated = false;
+        // a drag whose release never came here
+        closeDragStep();
     }
 
     if (event->button() == Qt::LeftButton && PreferencesGui::multiSelection()) {
@@ -296,7 +303,40 @@ void QGIView::mousePressEvent(QGraphicsSceneMouseEvent * event)
 
 void QGIView::mouseMoveEvent(QGraphicsSceneMouseEvent * event)
 {
+    // The move below moves this view and every selected one, each writing
+    // its X/Y (itemChange): the step goes first
+    if ((event->buttons() & Qt::LeftButton) && (flags() & QGraphicsItem::ItemIsMovable)) {
+        openDragStep();
+    }
     inherited::mouseMoveEvent(event);
+}
+
+void QGIView::openDragStep()
+{
+    if (m_dragStep || !viewObj || !viewObj->getDocument()) {
+        return;
+    }
+    App::Document* doc = viewObj->getDocument();
+    int open = 0;
+    App::GetApplication().getActiveTransaction(&open, doc);
+    if (open) {
+        return;
+    }
+    m_dragStep = App::GetApplication().setActiveTransaction("Drag view", false, doc);
+}
+
+void QGIView::closeDragStep()
+{
+    if (!m_dragStep) {
+        return;
+    }
+    int step = m_dragStep;
+    m_dragStep = 0;
+    int open = 0;
+    App::GetApplication().getActiveTransaction(&open, viewObj ? viewObj->getDocument() : nullptr);
+    if (open == step) {
+        App::GetApplication().closeActiveTransaction(false, step);
+    }
 }
 
 void QGIView::mouseReleaseEvent(QGraphicsSceneMouseEvent * event)
@@ -312,6 +352,7 @@ void QGIView::mouseReleaseEvent(QGraphicsSceneMouseEvent * event)
     }
 
     dragFinished();
+    closeDragStep();
     inherited::mouseReleaseEvent(event);
 
     event->setModifiers(originalModifiers);

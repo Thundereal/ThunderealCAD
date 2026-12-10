@@ -156,20 +156,10 @@ bool ViewProviderDimension::doubleClicked()
 
 void ViewProviderDimension::startEdit()
 {
-    // A projection group's edit is a dialog of its own, no edit of the
-    // document's: nothing ended it, and setEdit() below refuses while any
-    // dialog is up -- a double click on a dimension did nothing, the
-    // transaction it opened left open (docs/HandsOnQueue.md entry 219; the
-    // reporter: "I want to dismiss projection group edit and launch
-    // dimension edit"). Ended as OK ends it, its changes kept as their own
-    // undo step, before the dimension's opens.
-    if (qobject_cast<TaskDlgProjGroup*>(Gui::Control().activeDialog())) {
-        Gui::Control().accept();
-        if (Gui::Control().activeDialog()) {
-            return;
-        }
-    }
-    startDefaultEditMode();
+    // The edit in the way ended first -- another TechDraw object's as OK
+    // ends it, a projection group's dialog too (docs/HandsOnQueue.md entry
+    // 219), register 315
+    startEditFor(this);
 }
 
 void ViewProviderDimension::setupContextMenu(QMenu* menu, QObject* receiver, const char* member)
@@ -196,7 +186,7 @@ bool ViewProviderDimension::setEdit(int ModNum)
     Gui::Selection().clearSelection();
     auto qgivDimension(dynamic_cast<QGIViewDimension*>(getQView()));
     if (qgivDimension) {
-        Gui::Control().showDialog(new TaskDlgDimension(qgivDimension, this));
+        showEditDialog(new TaskDlgDimension(qgivDimension, this), this);
     }
     return true;
 }

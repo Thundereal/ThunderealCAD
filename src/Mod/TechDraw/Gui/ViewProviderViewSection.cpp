@@ -148,10 +148,10 @@ bool ViewProviderViewSection::setEdit(int ModNum)
 
     auto dcs = dynamic_cast<TechDraw::DrawComplexSection*>(getViewObject());
     if (dcs) {
-        Gui::Control().showDialog(new TaskDlgComplexSection(dcs));
+        showEditDialog(new TaskDlgComplexSection(dcs), this);
         return true;
     }
-    Gui::Control().showDialog(new TaskDlgSectionView(getViewObject()));
+    showEditDialog(new TaskDlgSectionView(getViewObject()), this);
     return true;
 }
 
@@ -166,7 +166,9 @@ bool ViewProviderViewSection::editHoldsTransaction(int ModNum) const
 
 bool ViewProviderViewSection::doubleClicked()
 {
-    Gui::Application::Instance->activeDocument()->setEdit(this, ViewProvider::Default);
+    if (makeWayForEdit(this)) {
+        Gui::Application::Instance->activeDocument()->setEdit(this, ViewProvider::Default);
+    }
     return true;
 }
 

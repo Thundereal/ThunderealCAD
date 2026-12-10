@@ -144,7 +144,8 @@ void QGIBalloonLabel::mouseDoubleClickEvent(QGraphicsSceneMouseEvent* event)
         return;
     }
 
-    ViewProvider->startDefaultEditMode();
+    // the edit in the way ended first (register 315)
+    ViewProviderDrawingView::startEditFor(ViewProvider);
     QGraphicsItem::mouseDoubleClickEvent(event);
 }
 

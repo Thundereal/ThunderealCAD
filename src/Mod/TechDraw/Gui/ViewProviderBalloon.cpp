@@ -80,7 +80,7 @@ ViewProviderBalloon::~ViewProviderBalloon()
 
 bool ViewProviderBalloon::doubleClicked()
 {
-    startDefaultEditMode();
+    startEditFor(this);
     return true;
 }
 
@@ -90,7 +90,7 @@ void ViewProviderBalloon::setupContextMenu(QMenu* menu, QObject* receiver, const
     QAction* act = menu->addAction(QObject::tr("Edit %1").arg(QString::fromUtf8(getObject()->Label.getValue())));
     act->setData(QVariant((int)ViewProvider::Default));
     func->trigger(act, [this]() {
-        this->startDefaultEditMode();
+        startEditFor(this);
     });
 
     ViewProviderDrawingView::setupContextMenu(menu, receiver, member);
@@ -108,7 +108,7 @@ bool ViewProviderBalloon::setEdit(int ModNum)
     Gui::Selection().clearSelection();
     auto qgivBalloon(dynamic_cast<QGIViewBalloon*>(getQView()));
     if (qgivBalloon) {
-        Gui::Control().showDialog(new TaskDlgBalloon(qgivBalloon, this));
+        showEditDialog(new TaskDlgBalloon(qgivBalloon, this), this);
     }
     return true;
 }

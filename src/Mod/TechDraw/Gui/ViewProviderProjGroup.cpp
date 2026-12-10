@@ -85,9 +85,9 @@ bool ViewProviderProjGroup::setEdit(int ModNum)
     // start the edit dialog
     if (projDlg) {
         projDlg->setCreateMode(false);
-        Gui::Control().showDialog(projDlg);
+        showEditDialog(projDlg, this);
     } else {
-        Gui::Control().showDialog(new TaskDlgProjGroup(getObject(), false));
+        showEditDialog(new TaskDlgProjGroup(getObject(), false), this);
     }
 
     return true;
@@ -97,8 +97,8 @@ bool ViewProviderProjGroup::doubleClicked()
 {
     // The document's edit, as a dimension's is: the object locked, the
     // tree marking it, the session the page's (docs/HandsOnQueue.md
-    // entry 232)
-    startDefaultEditMode();
+    // entry 232) -- the edit in the way ended first (register 315)
+    startEditFor(this);
     return true;
 }
 

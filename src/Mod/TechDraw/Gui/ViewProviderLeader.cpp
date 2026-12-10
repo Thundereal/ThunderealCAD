@@ -93,7 +93,7 @@ bool ViewProviderLeader::setEdit(int ModNum)
         return false; //TaskPanel already open!
     }
     Gui::Selection().clearSelection();
-    Gui::Control().showDialog(new TaskDlgLeaderLine(this));
+    showEditDialog(new TaskDlgLeaderLine(this), this);
     return true;
 }
 
@@ -103,7 +103,7 @@ bool ViewProviderLeader::doubleClicked()
     // The document's edit, as a dimension's is: the object locked, the
     // tree marking it, the session the page's (docs/HandsOnQueue.md
     // entry 232)
-    startDefaultEditMode();
+    startEditFor(this);
     return true;
 }
 

@@ -84,9 +84,10 @@ bool ViewProviderGeomHatch::setEdit(int ModNum)
     // start the edit dialog
     if (projDlg) {
         projDlg->setCreateMode(false);
-        Gui::Control().showDialog(projDlg);
+        ViewProviderDrawingView::showEditDialog(projDlg, this);
     } else {
-        Gui::Control().showDialog(new TaskDlgGeomHatch(getViewObject(), this, false));
+        ViewProviderDrawingView::showEditDialog(new TaskDlgGeomHatch(getViewObject(), this, false),
+                                                this);
     }
 
     return true;
@@ -94,7 +95,9 @@ bool ViewProviderGeomHatch::setEdit(int ModNum)
 
 bool ViewProviderGeomHatch::doubleClicked()
 {
-    setEdit(0);
+    if (ViewProviderDrawingView::makeWayForEdit(this)) {
+        setEdit(0);
+    }
     return true;
 }
 

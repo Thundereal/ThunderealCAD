@@ -37,6 +37,12 @@ namespace TechDraw {
 class DrawView;
 }
 
+namespace Gui {
+namespace TaskView {
+class TaskDialog;
+}
+}
+
 namespace TechDrawGui {
 class QGIView;
 class MDIViewPage;
@@ -125,6 +131,27 @@ public:
     static void paintOnceRestored(const std::string& docName,
                                   const std::string& viewName,
                                   int tries);
+
+    /// Shows \a dlg as the dialog of \a vp's edit, marked as one: a double
+    /// click on another TechDraw object ends it as OK ends it
+    /// (makeWayForEdit()). For the view providers' setEdit().
+    static void showEditDialog(Gui::TaskView::TaskDialog* dlg,
+                               const Gui::ViewProviderDocumentObject* vp);
+    /// Before an edit of \a next starts from a double click: the dialog in
+    /// the way of its panel -- where the panel would land, which with
+    /// PerViewEdit may be no other view's (Control's blockerOf()) -- is
+    /// ended. Another TechDraw object's edit as OK ends it, its values
+    /// kept as their own undo step; another workbench's edit as
+    /// Gui::Document::setEdit ends one, its changes kept; neither asks. A
+    /// dialog that is no edit's is asked about, as Sketcher and PartDesign
+    /// ask, and No keeps it. Whether the edit may start: not when the question was answered
+    /// No, OK was declined, or \a next is the one in edit already.
+    /// (register 315)
+    static bool makeWayForEdit(const Gui::ViewProviderDocumentObject* next);
+    /// The default edit of \a vp from a double click: the way made, then
+    /// started; the "Edit" command it opened taken back when the edit did
+    /// not start after all, and nothing else touched.
+    static void startEditFor(Gui::ViewProviderDocumentObject* vp);
 
 private:
     void multiParentPaint(std::vector<TechDraw::DrawPage*>& pages);

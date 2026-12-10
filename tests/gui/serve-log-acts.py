@@ -12,6 +12,7 @@ does with it, each an op the host does or refuses with the reason
   log.versions      the versions, and which is the document as it stands
   log.snapshot      a version of the document as it stands, named or not
   log.nameVersion   a version named, or unnamed again
+  log.commentVersion  a version given a comment, or none (register 344)
   log.restore       the document made what a version was
   log.branches      the branches, and which the document is on
   log.branch        a new branch, from here, a row or a version
@@ -134,6 +135,7 @@ NEAR, FAR = 10.0, 400.0
 VW, VH = 800, 600
 
 ACTS = ("log.undo", "log.apply", "log.versions", "log.snapshot", "log.nameVersion",
+        "log.commentVersion",
         "log.restore", "log.branches", "log.branch", "log.switch", "log.renameBranch",
         "log.deleteBranch", "log.requests", "log.request", "log.closeRequest",
         "log.mergeRequest", "log.trim", "log.squash", "log.bring", "log.dropFile",
@@ -485,6 +487,15 @@ class Client(threading.Thread):
                                "name": "kept"})
         got["name_none"] = ask(hs, {"id": 13, "op": "log.nameVersion", "version": 999999,
                                     "name": "x"})
+        # A comment (344): who may name a version may comment on it
+        got["a_comment"] = self.do(ws, "log.commentVersion", version=num, comment="mine")
+        got["comment"] = ask(hs, {"id": 90, "op": "log.commentVersion", "version": num,
+                                  "comment": "from the host\nsecond line  "})
+        got["comment_none"] = ask(hs, {"id": 91, "op": "log.commentVersion",
+                                       "version": 999999, "comment": "x"})
+        got["comment_listed"] = ask(hs, {"id": 92, "op": "log.versions"})
+        got["host_comment"] = on_host(lambda: {
+            v["num"]: v.get("comment") for v in FreeCAD.getDocument(DOC).getTransactionVersions()})
         got["host_changed"] = on_host(change("taller still", Height=30))
         got["versions_changed"] = self.do(ws, "log.versions")
         got["restore"] = ask(hs, {"id": 14, "op": "log.restore", "version": num})
@@ -1004,6 +1015,15 @@ def verify_shared(got, watcher):
     check("and unnames it", ok(got.get("unname"))
           and got.get("host_unname", {}).get("versions", {}).get(num, ("", ""))[0] == "unnamed",
           (got.get("unname"), got.get("host_unname", {}).get("versions", {}).get(num)))
+    listed = {v["num"]: v for v in (got.get("comment_listed") or {}).get("versions", [])}
+    check("the host comments on it: the comment, its trailing blanks gone, and listed",
+          ok(got.get("comment"))
+          and (got.get("host_comment") or {}).get(num) == "from the host\nsecond line"
+          and listed.get(num, {}).get("comment") == "from the host\nsecond line",
+          (got.get("comment"), (got.get("host_comment") or {}).get(num), listed.get(num)))
+    check("the client may not comment, and a version there is none of is said so",
+          forbidden(got, "a_comment") and code(got.get("comment_none")) == "UnknownVersion",
+          (got.get("a_comment"), got.get("comment_none")))
     check("a version there is none of is said so",
           code(got.get("name_none")) == "UnknownVersion"
           and code(got.get("restore_none")) == "UnknownVersion",

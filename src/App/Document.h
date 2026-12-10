@@ -533,6 +533,11 @@ public:
     /// say so: the panels refresh, and with the log embedded the document
     /// is modified. False without a log or such a version.
     bool nameLogVersion(int64_t num, const std::string& name);
+    /// Give version `num` of the log a comment, an empty one taking it away
+    /// (register 344): an unnamed version with one is not evicted. Its kind
+    /// and name stay. Says so as nameLogVersion() does. False without a log
+    /// or such a version.
+    bool commentLogVersion(int64_t num, const std::string& comment);
     /** Save to the log only (docs/TransactionLogJournal.md sec 27.22, 27.28): the
      * log records a version of the document, named `name` so that it is
      * kept, and the file is written again with the new history in it -- its
@@ -2348,7 +2353,9 @@ protected:
                            const std::vector<std::string>& objNames = {});
     /// Sec 27.7: share `history`, another document's of the same file.
     void _joinHistory(const std::shared_ptr<FileHistory>& history);
-    int64_t _snapshotToLog(const char* kind);
+    /// `cause`: what the version is marked as taken by -- "auto" for the
+    /// cadence (register 342), "" for the rest
+    int64_t _snapshotToLog(const char* kind, const char* cause = "");
     /// openFileVersion() once it is known no open document is the version.
     static Document* _openVersionDocument(const std::shared_ptr<FileHistory>& history,
                                           const LogVersion& version, bool createView,

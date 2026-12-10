@@ -2988,7 +2988,7 @@ void Document::_commitTransaction(bool notify)
             }
         }
         else if (snapshotDue)
-            snapshotToLog();
+            _snapshotToLog("snapshot", "auto");
     }
 }
 
@@ -8595,6 +8595,20 @@ int64_t Document::snapshotToLog()
     return _snapshotToLog("snapshot");
 }
 
+bool Document::commentLogVersion(int64_t num, const std::string& comment)
+{
+    TransactionLog* log = getTransactionLog();
+    if (!log || !log->store().commentVersion(num, comment))
+        return false;
+    // The panels list it; with the log embedded, it reaches the file by a
+    // save (32.11), as a name does
+    for (auto doc : log->documents())
+        doc->signalBranchesChanged(*doc);
+    if (DocumentParams::getTransactionLog() == 2)
+        signalLogKeptChanged(*this);
+    return true;
+}
+
 bool Document::nameLogVersion(int64_t num, const std::string& name)
 {
     TransactionLog* log = getTransactionLog();
@@ -8634,7 +8648,7 @@ bool Document::nameLogVersion(int64_t num, const std::string& name)
     return true;
 }
 
-int64_t Document::_snapshotToLog(const char* kind)
+int64_t Document::_snapshotToLog(const char* kind, const char* cause)
 {
     TransactionLog* log = getTransactionLog();
     if (!log || d->snapshotting || testStatus(PartialDoc) || testStatus(Restoring)
@@ -8698,7 +8712,7 @@ int64_t Document::_snapshotToLog(const char* kind)
         TransactionLog::Blobs blobs = getFileBlobManager().versionEntries();
         TransactionLog::Captures entries = std::move(d->captures);
         d->captures.clear();
-        int64_t num = log->onSnapshot(entries, blobs, writer.getSchemaVersion(), kind);
+        int64_t num = log->onSnapshot(entries, blobs, writer.getSchemaVersion(), kind, cause);
         if (num)
             noteVersionTaken();
         return num;
@@ -12632,7 +12646,8 @@ std::vector<int64_t> undoneMergeAtHead(TransactionLog& log, int64_t& before,
     for (const auto& v : store.versions()) {
         if (!gone.count(v.seq))
             continue;
-        if (v.kind != "unnamed")
+        // a name or a comment keeps it (344): the rows under it stay too
+        if (v.kind != "unnamed" || !v.comment.empty())
             return {};
         evict.push_back(v.num);
         versionsGone.insert(v.num);
@@ -14783,7 +14798,8 @@ int Document::rollBackSetDecision(int step)
     for (const auto& v : store.versions()) {
         if (!gone.count(v.seq))
             continue;
-        if (v.kind != "unnamed")
+        // a name or a comment keeps it (344): the rows under it stay too
+        if (v.kind != "unnamed" || !v.comment.empty())
             return -1;
         evict.push_back(v.num);
     }

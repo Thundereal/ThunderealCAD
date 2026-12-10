@@ -51,6 +51,8 @@ const HELPERS = () => {
                    before: tr.classList.contains('fc-log-before')}));
   window.__fcVersions = () => [...document.querySelectorAll('.fc-log-versions tbody tr')]
     .map((tr) => ({num: Number(tr.dataset.num),
+                   numText: tr.querySelectorAll('td')[0].innerText.trim(),
+                   title: tr.title || '',
                    name: first(tr.querySelectorAll('td')[1]),
                    now: !!tr.querySelector('.fc-log-kind'),
                    before: tr.classList.contains('fc-log-before'),

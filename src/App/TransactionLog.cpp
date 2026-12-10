@@ -402,6 +402,8 @@ public:
             _core.anchorVersion(num);
         return true;
     }
+    bool commentVersion(int64_t num, const std::string& comment) override
+    { return inner().commentVersion(num, comment); }
     std::vector<LogBranch> branches() override { return inner().branches(); }
     bool getBranch(int64_t id, LogBranch& branch) override
     { return inner().getBranch(id, branch); }
@@ -3013,9 +3015,9 @@ bool TransactionLogCore::restoreBlob(const std::string& hash, const std::string&
 }
 
 int64_t TransactionLog::onSnapshot(const Captures& entries, const Blobs& blobs, int schema,
-                                   const char* kind)
+                                   const char* kind, const char* cause)
 {
-    return snapshot(kind, _doc.FileName.getValue(), entries, blobs, schema);
+    return snapshot(kind, _doc.FileName.getValue(), entries, blobs, schema, cause);
 }
 
 TransactionLog::Blobs TransactionLog::versionBlobs(const Entries& entries, const Blobs& blobs)
@@ -3085,7 +3087,8 @@ int64_t TransactionLog::onRestore(const std::string& path, const Entries& entrie
 }
 
 int64_t TransactionLog::snapshot(const char* kind, const std::string& path,
-                                 const Captures& entries, const Blobs& blobs, int schema)
+                                 const Captures& entries, const Blobs& blobs, int schema,
+                                 const char* cause)
 {
     if (entries.empty() || entries.front().first != "Document.xml") {
         FC_ERR("transaction log: a snapshot needs Document.xml first");
@@ -3119,6 +3122,8 @@ int64_t TransactionLog::snapshot(const char* kind, const std::string& path,
         v.env = _c._environment;
         v.schema = schema;
         v.created = now();
+        // The cadence's is marked (342); its record is a `snapshot` as before
+        v.cause = cause ? cause : "";
 
         LogTransaction t;
         number(t);
@@ -3181,9 +3186,11 @@ void TransactionLogCore::evictVersions(long keep)
         std::lock_guard<std::mutex> lock(_leaseMutex);
         kept.insert(_leases.begin(), _leases.end());
     }
+    // An unnamed version with a comment stays, as a named one does (344);
+    // an older build, knowing no comments, evicts it as any unnamed one
     std::vector<int64_t> unnamed;
     for (const auto& v : versions) {
-        if (v.kind == "unnamed" && !kept.count(v.num))
+        if (v.kind == "unnamed" && v.comment.empty() && !kept.count(v.num))
             unnamed.push_back(v.num);
     }
     // What is left is the older unnamed ones; keep the last (keep - 1) of

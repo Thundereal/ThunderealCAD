@@ -402,10 +402,36 @@ value pane.
 | **Restore to version N** | Makes the document what it was at that version, as one step you can undo. |
 | **Open version N** | Opens the version as a document of its own, beside this one. It is read from the same file; its first change makes it a branch. |
 | **Name version N... / Rename... / Make unnamed** | A named version is never dropped. |
+| **Edit comment...** | A note on the version, as many lines as you like. A version with a comment is not dropped either, named or not. Empty it to take it away. |
 | **Branch from version N...** | A new branch starting at the version, switched to. |
 | **Trim BRANCH to version N...** | Removes the branch's history before the version. Asked first; it cannot be undone. What another branch holds, and named versions, stay. |
 | **Squash to version N from...** | Folds the rows between an older version and this one into one row. Asked first; it cannot be undone. |
 | **Keep the selected objects as they are at version N** / **Let go of...** | Section 8. |
+
+### Which were saved by you, and what you wrote on them
+
+A version is taken when you save, when you press **Snapshot**, and on its
+own while you work: every so many steps, and when the autosave interval has
+passed since the last one. Those taken on their own are marked with a `*`
+before their number -- `*3` in the list, `*v3` in the history graph -- so
+that they do not read as saves.
+
+![The versions list: version 1 taken on its own, a comment on each](images/transaction-log/10-versions-marked.png)
+
+Rest the pointer on a version for all it has in one tooltip, so you need not
+scroll the columns: **Auto saved** first on one taken on its own, then its
+number, kind, name, branch, row, when, its entries and **Size** -- what the
+version itself holds, its `Document.xml` and its list of entries -- then the
+first lines of its comment. Long lines and long comments are cut short.
+
+![A version's tooltip](images/transaction-log/10-version-tooltip.png)
+
+The **Comment** column shows a comment's first line. A comment keeps an
+unnamed version from being dropped, as a name does; a copy of FreeCAD older
+than this one does not know comments, and tidying the log there may drop a
+commented version that has no name. Name it, too, if it must stay whatever
+opens the file. Versions taken before this mark existed carry none: what
+took them is not known.
 
 ### A pinned version
 
@@ -1080,6 +1106,7 @@ Everything the panel does is a method of the document.
 | the material added and removed | `before.diffMaterial(after)` |
 | the overlay in the 3D view | `obj.ViewObject.showValueDiff("Shape", refBefore, refAfter, mode="material")`, `getValueDiff()`, `hideValueDiff()` |
 | Snapshot, name a version | `doc.snapshotTransactionLog()`, `doc.nameTransactionVersion(num, name)` |
+| A version's comment | `doc.commentTransactionVersion(num, text)`; `getTransactionVersions()` gives each version's `comment`, and `cause`: `"auto"` for one taken on its own |
 | the versions | `doc.getTransactionVersions()` |
 | Changed since | `doc.compareTransactionStates(seq, 0)` |
 | Restore, Open version | `doc.restoreTransactionVersion(num)`, `doc.openTransactionVersion(num)` |
@@ -1146,3 +1173,9 @@ test says the made home's folder as `...` in the status line.
 
 `06-cannot-compare.png` is `bar-why.png` of the GUI test
 `tests/gui/txn-diff-bar-enable-and-says-why.py`.
+
+`10-versions-marked.png` and `10-version-tooltip.png` are `versions-list.png`
+and `versions-tooltip.png` of the GUI test
+`tests/gui/txn-versions-auto-mark-and-comments.py`, which writes them into
+its output directory's `pics` folder. `10-versions.png` is the script's and
+was taken before the Comment column; it is taken again with the rest.

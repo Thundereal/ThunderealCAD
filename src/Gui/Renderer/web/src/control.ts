@@ -635,6 +635,8 @@ export interface LogVersion {
   num: number;
   named: boolean;            // a named one is never evicted
   name: string;
+  auto?: boolean;            // the cadence took it (342): shown "*3", "Auto saved"
+  comment?: string;          // the user's note (344): keeps an unnamed one too
   branch: number;
   branchName: string;
   branchRead?: boolean;      // false: of a branch the one who asks does not read
@@ -707,6 +709,12 @@ export function logSnapshot(name?: string, doc?: string): Promise<LogPlace & { v
 /// Name a version; with no name, make it unnamed again.
 export function logNameVersion(version: number, name: string, doc?: string): Promise<LogPlace> {
   return sendOp('log.nameVersion', withDoc(doc, { version, name }));
+}
+
+/// Give a version a comment (344); an empty one takes it away.
+export function logCommentVersion(version: number, comment: string,
+                                  doc?: string): Promise<LogPlace> {
+  return sendOp('log.commentVersion', withDoc(doc, { version, comment }));
 }
 
 /// The document made what a version was, as one step that undo takes back.

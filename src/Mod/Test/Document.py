@@ -16146,5 +16146,8 @@ class VersionCauseAndCommentCases(unittest.TestCase):
                         held)
         self.assertTrue(doc.commentTransactionVersion(nums[0], "later"))
         self.assertEqual(self.versions(doc)[nums[0]]["comment"], "later")
+        # the folder's store is the copy a save brings up to date
+        self.edit(doc, "edit", lambda d: setattr(d.Obj, "Integer", 7))
+        doc.save()
         self.assertIn("comment", self.columns(path))
         self.assertIn("cause", self.columns(path))

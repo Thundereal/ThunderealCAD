@@ -1249,6 +1249,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _requests->setObjectName(QStringLiteral("TransactionRequests"));
     _requests->setRootIsDecorated(false);
     _requests->setUniformRowHeights(true);
+    _requests->setAlternatingRowColors(true);
     _requests->setHeaderLabels(
         {tr("Request"), tr("From"), tr("When"), tr("What"), tr("Conflicts")});
     _requests->setToolTip(tr("Changes offered to this file: a file a client of the shared "
@@ -3675,6 +3676,7 @@ public:
         _list = new QTreeWidget(this);
         _list->setObjectName(QStringLiteral("TransactionAccessList"));
         _list->setRootIsDecorated(false);
+        _list->setAlternatingRowColors(true);
         _list->setHeaderLabels({QObject::tr("User"), QObject::tr("Branch"), QObject::tr("May"),
                                 QObject::tr("From")});
         layout->addWidget(_list, 1);

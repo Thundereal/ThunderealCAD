@@ -1429,6 +1429,11 @@ class _ViewProviderSite:
         The view provider to turn into a site view provider.
     """
 
+    # The restore's wait for its view object (_wait_for_viewobject): as long
+    # as the object's own (_Site), and how often to look.
+    _VIEWOBJECT_WAIT_SECONDS = _Site._VIEWOBJECT_WAIT_SECONDS
+    _VIEWOBJECT_POLL_MS = 50
+
     def __init__(self, vobj):
         vobj.Proxy = self
         vobj.addExtension("Gui::ViewProviderGroupExtensionPython")
@@ -2156,20 +2161,44 @@ class _ViewProviderSite:
             # Non-fatal: never let migration break document restore.
             FreeCAD.Console.PrintError(f"ArchSite: Failed during legacy migration: {e}\n")
 
-    def _wait_for_viewobject(self, callback):
-        """Polls until the ViewObject is available, then executes the callback."""
+    def _wait_for_viewobject(self, callback, deadline=None):
+        """Polls until the ViewObject is available, then executes the callback.
+
+        Bounded, as _Site._restoreViewObject is: the view provider is built
+        by the drain after the open returns (docs/DocumentLoad.md sec 13),
+        and one that never arrives must not leave a timer cycling forever.
+        A document closed while we wait ends the wait; the object is gone,
+        and reading it raises ReferenceError from inside a timer.
+        """
+        import time
+
         from PySide import QtCore
 
-        # Try common ways to obtain the ViewObject
-        vobj = getattr(self, "__vobject__", None)
-        if vobj is None:
-            appobj = getattr(self, "Object", None)
-            if appobj is not None:
-                vobj = getattr(appobj, "ViewObject", None)
+        try:
+            # Try common ways to obtain the ViewObject
+            vobj = getattr(self, "__vobject__", None)
+            if vobj is None:
+                appobj = getattr(self, "Object", None)
+                if appobj is not None:
+                    vobj = getattr(appobj, "ViewObject", None)
+        except ReferenceError:
+            return
 
         if vobj is None:
             # ViewObject binding not ready yet: schedule a retry
-            QtCore.QTimer.singleShot(50, lambda: self._wait_for_viewobject(callback))
+            now = time.monotonic()
+            if deadline is None:
+                deadline = now + self._VIEWOBJECT_WAIT_SECONDS
+            elif now >= deadline:
+                FreeCAD.Console.PrintLog(
+                    "ArchSite: no view object after %gs, skipping the view-side restore\n"
+                    % self._VIEWOBJECT_WAIT_SECONDS
+                )
+                return
+            QtCore.QTimer.singleShot(
+                self._VIEWOBJECT_POLL_MS,
+                lambda: self._wait_for_viewobject(callback, deadline),
+            )
             return
 
         # ViewObject is ready, execute the callback

@@ -37,6 +37,7 @@
 #include <Mod/TechDraw/App/DrawUtil.h>
 
 #include "QGIHighlight.h"
+#include "DragStepOwner.h"
 #include "PreferencesGui.h"
 #include "QGIViewPart.h"
 #include "Rez.h"
@@ -149,6 +150,9 @@ void QGIHighlight::updateReferencePos(bool store)
         && !(std::fabs(detailVp->HighlightAdjust.getValue() - m_referenceAngle) < 1e-7
              && std::fabs(detailVp->HighlightOffset.getValue() - m_referenceOffset) < 1e-7)) {
         try {
+            // the drag's step is the detail's own, not that of another
+            // object's edit running in the page (register 358)
+            DragStepOwner owner(detailVp->getObject());
             App::AutoTransaction guard(QT_TRANSLATE_NOOP("Command", "Move detail view reference"),
                     /* tmpName */false, /* recordViewObject */true);
             Base::ObjectStatusLocker<App::Property::Status,App::Property> guard1(App::Property::User1, &detailVp->HighlightAdjust);

@@ -42,6 +42,7 @@
 #include <Mod/TechDraw/App/DrawUtil.h>
 
 #include "Rez.h"
+#include "DragStepOwner.h"
 #include "PreferencesGui.h"
 #include "QGIArrow.h"
 #include "QGIEdge.h"
@@ -308,6 +309,9 @@ void QGISectionLine::updateSymbolOffset(bool store)
     if (vp && !(same(vp->SymbolOffset1.getValue(), m_symbolOffset1)
                 && same(vp->SymbolOffset2.getValue(), m_symbolOffset2))) {
         try {
+            // the drag's step is the section's own, not that of another
+            // object's edit running in the page (register 358)
+            DragStepOwner owner(vp->getObject());
             App::AutoTransaction guard(QT_TRANSLATE_NOOP("Command", "Move section symbol"),
                     /* tmpName */false, /* recordViewObject */true);
             Base::ObjectStatusLocker<App::Property::Status,App::Property> guard1(App::Property::User1, &vp->SymbolOffset1);

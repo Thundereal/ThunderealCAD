@@ -335,6 +335,7 @@ SET(TechDrawGuiView_SRCS
     QGIBreakLine.h
     QGIDecoration.cpp
     QGIDecoration.h
+    DragStepOwner.h
     QGICenterLine.cpp
     QGICenterLine.h
     QGIHighlight.cpp

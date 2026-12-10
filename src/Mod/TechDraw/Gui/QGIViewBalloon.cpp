@@ -49,6 +49,7 @@
 #include <Mod/TechDraw/App/Geometry.h>
 
 #include "QGIViewBalloon.h"
+#include "DragStepOwner.h"
 #include "PreferencesGui.h"
 #include "QGIArrow.h"
 #include "QGIDimLines.h"
@@ -504,6 +505,9 @@ void QGIViewBalloon::balloonLabelDragFinished()
 
     //set feature position (x, y) from graphic position
     double x = Rez::appX(balloonLabel->X() / scale), y = Rez::appX(balloonLabel->Y() / scale);
+    // the drag's step is the dragged object's own, not that of another
+    // object's edit running in the page (register 358)
+    DragStepOwner owner(dvb);
     Gui::Command::openCommand(QT_TRANSLATE_NOOP("Command", "Drag Balloon"));
     Gui::cmdAppObjectArgs(dvb,"X = %f", x);
     Gui::cmdAppObjectArgs(dvb,"Y = %f", -y);

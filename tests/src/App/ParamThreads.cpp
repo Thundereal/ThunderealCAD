@@ -121,8 +121,7 @@ TEST_F(ParamThreadsTest, aClassSignalComesAfterItsValue)
     fastsignals::scoped_connection raw =
         App::GetApplication().GetUserParameter().signalParamChanged.connect(
             [&](ParameterGrp* grp, ParameterGrp::ParamType, const char* name, const char*) {
-                if (grp == WorkerParams::getHandle() && name
-                    && std::string(name) == "Enabled") {
+                if (grp == WorkerParams::getHandle() && name && std::string(name) == "Enabled") {
                     inRaw = WorkerParams::getEnabled();
                 }
             });

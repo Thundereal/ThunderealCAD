@@ -116,6 +116,11 @@ def is_red(p):
     return p.red() > 120 and p.red() - max(p.green(), p.blue()) > 60
 
 
+def is_black(p):
+    """black, of any hue: the core of a glyph"""
+    return max(p.red(), p.green(), p.blue()) < 60
+
+
 def is_dark(p):
     """black or grey, as the normal colour's text is drawn, blended or not
     (the backend layer draws a small label's glyphs thinner than Qt); not
@@ -218,8 +223,8 @@ def look(doc, name, shot):
         img.save(os.path.join(OUT, shot + "-label.png"))
         got["label_red"] = count(img, gv, lr, is_red)
         got["label_dark"] = count(img, gv, lr, is_dark)
-        got["label_black"] = count(
-            img, gv, lr, lambda p: max(p.red(), p.green(), p.blue()) < 60)
+        got["label_black"] = count(img, gv, lr, is_black)
+        got["label_ink"] = count(img, gv, lr, lambda p: is_dark(p) or is_black(p))
     gv.centerOn(it.sceneBoundingRect().center())
     pump(1.0)
     img = picture(gv)
@@ -236,12 +241,17 @@ def look(doc, name, shot):
 
 
 def dark_enough(got):
-    """the normal colour's text drawn dark. Read with Qt drawing the page:
-    the backend layer's thin glyphs blend into the background's blue, and
-    what 304 changes is the error colour, which is read either way"""
+    """the normal colour's text drawn dark: its ink, the pixels dark or black
+    together -- how the antialiasing splits a glyph between the two differs
+    by platform (the "40": dark 24 black 33 on macOS, dark 16 black 27
+    under xvfb on Linux), and the two as one set hold at least the larger,
+    27 or more on both. Read with
+    Qt drawing the page: the backend layer's thin glyphs blend into the
+    background's blue, and what 304 changes is the error colour, which is
+    read either way"""
     if TDGEN.GetBool("PageRendererVg", False):
         return True
-    return got.get("label_dark", 0) > 20
+    return got.get("label_ink", 0) > 15
 
 
 def same_rect(a, b, tol=2.0):

@@ -304,7 +304,12 @@ void TaskDimension::onSelectionChanged(const Gui::SelectionChanges& msg)
         || std::string(msg.pDocName ? msg.pDocName : "") != dim->getDocument()->getName()
         || std::string(msg.pObjectName) != dvp->getNameInDocument()
         || (kind != "Edge" && kind != "Vertex")) {
-        // not an element of the dimension's view: wait for one
+        // not an element of the dimension's view: wait for one, and say so
+        // -- not silently (register 305)
+        Gui::getMainWindow()->showMessage(
+            tr("Reattach: pick an edge or a vertex of %1")
+                .arg(dvp ? QString::fromUtf8(dvp->Label.getValue()) : tr("the dimension's view")),
+            5000);
         return;
     }
     const int index = item->data(Qt::UserRole).toInt();

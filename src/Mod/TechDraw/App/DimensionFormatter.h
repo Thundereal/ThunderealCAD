@@ -45,6 +45,9 @@ public:
     std::string getFormattedToleranceValue(const int partial) const;
     std::pair<std::string, std::string> getFormattedToleranceValues(const int partial) const;
     std::string getFormattedDimensionValue(const int partial) const;
+    //! the same, of `value` -- what the page draws of a dimension in error
+    //! is its last good value, which getDimValue() does not give
+    std::string getFormattedDimensionValue(const int partial, double value) const;
     QStringList getPrefixSuffixSpec(const QString& fSpec) const;
     std::string getDefaultFormatSpec(bool isToleranceFormat) const;
     bool isTooSmall(const double value, const QString& formatSpec) const;

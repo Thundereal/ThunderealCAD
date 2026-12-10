@@ -610,9 +610,46 @@ void QGIViewDimension::setViewPartFeature(TechDraw::DrawViewDimension* obj)
     draw();
 }
 
+struct QGIViewDimension::LastDrawn: TechDraw::DrawViewDimension::LastDrawing
+{
+};
+
+pointPair QGIViewDimension::linearPoints(TechDraw::DrawViewDimension* dimension) const
+{
+    return m_drawnInError && m_lastDrawn ? m_lastDrawn->linear : dimension->getLinearPoints();
+}
+
+arcPoints QGIViewDimension::arcPointsOf(TechDraw::DrawViewDimension* dimension) const
+{
+    return m_drawnInError && m_lastDrawn ? m_lastDrawn->arc : dimension->getArcPoints();
+}
+
+anglePoints QGIViewDimension::anglePointsOf(TechDraw::DrawViewDimension* dimension) const
+{
+    return m_drawnInError && m_lastDrawn ? m_lastDrawn->angle : dimension->getAnglePoints();
+}
+
+//! The error colour stands in for the normal one alone: selected and
+//! preselected read as they do for any dimension. Lightened on a dark page
+//! as any colour is, but not made the monochrome text colour, which would
+//! leave nothing to tell an error by.
+QColor QGIViewDimension::errorColor()
+{
+    App::Color color;
+    color.setPackedValue(TechDraw::TechDrawParams::getDimensionErrorColor());
+    if (Preferences::lightOnDark()) {
+        color = Preferences::lightenColor(color);
+    }
+    return color.asValue<QColor>();
+}
+
 void QGIViewDimension::setNormalColorAll()
 {
     QColor qc = prefNormalColor();
+    if (m_drawnInError) {
+        qc = errorColor();
+        setNormalColor(qc);
+    }
     datumLabel->setColor(qc);
     dimLines->setNormalColor(qc);
     aHead1->setNormalColor(qc);
@@ -695,7 +732,11 @@ void QGIViewDimension::updateView(bool update)
         updateDim();
     }
 
-    if (dim->goodReferenceGeometry() && !dim->isError()) {
+    // In error it is drawn in the error colour instead (updateDim()): the
+    // flag over it hid what the user is to repair, and it was a cross where
+    // the dimension had been, not the dimension (the reporter: "Visual cue
+    // is good, but not like this")
+    if (dim->goodReferenceGeometry() || dim->isError()) {
         m_refFlag->hide();
     } else {
 //        m_refFlag->setPos(datumLabel->pos());
@@ -719,25 +760,39 @@ void QGIViewDimension::updateDim()
 
     // In error, what it is on is not what it is to measure: a number read
     // from there would be a wrong one drawn as right (288, "0.00" on the
-    // wrong edge). No number, and no lines (draw()); the reference error
-    // flag says it, the tree and its status why (docs/TechDrawErrors.md 4)
+    // wrong edge). What is drawn is its last good drawing, measured from the
+    // elements it was last good on, in the error colour: the user's handle
+    // on it, to select, drag, edit, repair or delete (the reporter: "the old
+    // wrong dimension label and arrow should be kept and selectable ... make
+    // it shown red"). With nothing to draw it from, a "?" at its label. The
+    // tree and its status say why, and so does the tooltip
+    // (docs/TechDrawErrors.md 4)
+    const bool wasInError = m_drawnInError;
     m_drawnInError = dim->isError();
+    m_lastDrawn.reset();
     if (m_drawnInError) {
-        prepareGeometryChange();
-        datumLabel->setDimString(QString());
-        datumLabel->getTolTextOver()->setPlainText(QString());
-        datumLabel->getTolTextOver()->hide();
-        datumLabel->getTolTextUnder()->setPlainText(QString());
-        datumLabel->getTolTextUnder()->hide();
-        datumLabel->setPosFromCenter(datumLabel->X(), datumLabel->Y());
-        return;
+        auto drawn = std::make_shared<LastDrawn>();
+        if (dim->lastGoodDrawing(*drawn)) {
+            m_lastDrawn = drawn;
+        }
     }
+    if (wasInError != m_drawnInError) {
+        setNormalColorAll();
+    }
+    const char* status = m_drawnInError ? dim->getStatusString() : nullptr;
+    datumLabel->setToolTip(status ? QString::fromUtf8(status) : QString());
 
-    QString labelText =
-        QString::fromUtf8(dim->getFormattedDimensionValue(1).c_str());// pre value [unit] post
-    if (dim->isMultiValueSchema()) {
-        labelText =
-            QString::fromUtf8(dim->getFormattedDimensionValue(0).c_str());//don't format multis
+    // pre value [unit] post; multis are not formatted
+    const int partial = dim->isMultiValueSchema() ? 0 : 1;
+    QString labelText;
+    if (!m_drawnInError) {
+        labelText = QString::fromUtf8(dim->getFormattedDimensionValue(partial).c_str());
+    }
+    else if (m_lastDrawn) {
+        labelText = QString::fromUtf8(dim->formattedValueOf(m_lastDrawn->value, partial).c_str());
+    }
+    else {
+        labelText = QStringLiteral("?");
     }
 
     QFont font = datumLabel->getFont();
@@ -748,7 +803,15 @@ void QGIViewDimension::updateDim()
 
     prepareGeometryChange();
     datumLabel->setDimString(labelText);
-    datumLabel->setToleranceString();
+    if (m_drawnInError && !m_lastDrawn) {
+        datumLabel->getTolTextOver()->setPlainText(QString());
+        datumLabel->getTolTextOver()->hide();
+        datumLabel->getTolTextUnder()->setPlainText(QString());
+        datumLabel->getTolTextUnder()->hide();
+    }
+    else {
+        datumLabel->setToleranceString();
+    }
     datumLabel->setPosFromCenter(datumLabel->X(), datumLabel->Y());
 
     datumLabel->setFramed(dim->TheoreticalExact.getValue());
@@ -816,7 +879,9 @@ void QGIViewDimension::draw()
     if (!refObj) {
         return;
     }
-    if (!refObj->hasGeometry()) {//nothing to draw yet (restoring)
+    // nothing to draw yet (restoring); in error, its "?" all the same: the
+    // view failed, and the dimension is still the user's to repair
+    if (!refObj->hasGeometry() && !dim->isError()) {
         datumLabel->hide();
         hide();
         return;
@@ -836,9 +901,10 @@ void QGIViewDimension::draw()
     resetArrows();
     show();
 
-    // in error: no lines -- they would be of what it is on, not of what it
-    // is to measure (updateDim())
-    if (!dim->isError()
+    // in error: the lines of its last drawing, none where it has none --
+    // never those of what it is on, which is not what it is to measure
+    // (updateDim())
+    if ((!dim->isError() || (m_drawnInError && m_lastDrawn))
         && vp->RenderingExtent.getValue() > ViewProviderDimension::REND_EXTENT_NONE) {
         // We are expected to draw something, not just display the value
         const char* dimType = dim->Type.getValueAsString();
@@ -2180,7 +2246,7 @@ void QGIViewDimension::drawDistance(TechDraw::DrawViewDimension* dimension,
     Base::BoundBox2d labelRectangle(
         fromQtGui(mapRectFromItem(datumLabel, datumLabel->boundingRect())));
 
-    pointPair linePoints = dimension->getLinearPoints();
+    pointPair linePoints = linearPoints(dimension);
     const char* dimensionType = dimension->Type.getValueAsString();
 
     double lineAngle;
@@ -2216,7 +2282,7 @@ void QGIViewDimension::drawRadius(TechDraw::DrawViewDimension* dimension,
 {
     Base::BoundBox2d labelRectangle(
         fromQtGui(mapRectFromItem(datumLabel, datumLabel->boundingRect())));
-    arcPoints curvePoints = dimension->getArcPoints();
+    arcPoints curvePoints = arcPointsOf(dimension);
 
     double endAngle;
     double startRotation;
@@ -2249,7 +2315,7 @@ void QGIViewDimension::drawDiameter(TechDraw::DrawViewDimension* dimension,
         fromQtGui(mapRectFromItem(datumLabel, datumLabel->boundingRect())));
     Base::Vector2d labelCenter(labelRectangle.GetCenter());
 
-    arcPoints curvePoints = dimension->getArcPoints();
+    arcPoints curvePoints = arcPointsOf(dimension);
 
     Base::Vector2d curveCenter(fromQtApp(curvePoints.center));
     double curveRadius = curvePoints.radius;
@@ -2417,7 +2483,7 @@ void QGIViewDimension::drawAngle(TechDraw::DrawViewDimension* dimension,
     Base::Vector2d labelCenter(labelRectangle.GetCenter());
     double labelAngle = 0.0;
 
-    anglePoints anglePoints = dimension->getAnglePoints();
+    anglePoints anglePoints = anglePointsOf(dimension);
 
     Base::Vector2d angleVertex = fromQtApp(anglePoints.vertex());
     Base::Vector2d startPoint = fromQtApp(anglePoints.first());

@@ -136,6 +136,7 @@ public:
     std::atomic<unsigned long> FaceColor;
     std::atomic<unsigned long> GeomHatch;
     std::atomic<unsigned long> Hatch;
+    std::atomic<unsigned long> DimensionErrorColor;
     std::atomic<unsigned long> HiddenColor;
     std::atomic<unsigned long> LightTextColor;
     std::atomic<unsigned long> NormalColor;
@@ -397,6 +398,8 @@ public:
         funcs["GeomHatch"] = &TechDrawParamsP::updateGeomHatch;
         Hatch = this->subHandles[5]->GetUnsigned("Hatch", 0x00FF00FF);
         funcs["Hatch"] = &TechDrawParamsP::updateHatch;
+        DimensionErrorColor = this->subHandles[5]->GetUnsigned("DimensionErrorColor", 0xE01B1BFF);
+        funcs["DimensionErrorColor"] = &TechDrawParamsP::updateDimensionErrorColor;
         HiddenColor = this->subHandles[5]->GetUnsigned("HiddenColor", 0x000000FF);
         funcs["HiddenColor"] = &TechDrawParamsP::updateHiddenColor;
         LightTextColor = this->subHandles[5]->GetUnsigned("LightTextColor", 0xFFFFFFFF);
@@ -872,6 +875,10 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateHatch(TechDrawParamsP *self) {
         self->Hatch = self->subHandles[5]->GetUnsigned("Hatch", 0x00FF00FF);
+    }
+    // Auto generated code (Tools/params_utils.py:define)
+    static void updateDimensionErrorColor(TechDrawParamsP *self) {
+        self->DimensionErrorColor = self->subHandles[5]->GetUnsigned("DimensionErrorColor", 0xE01B1BFF);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateHiddenColor(TechDrawParamsP *self) {
@@ -1490,6 +1497,14 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "Hatch", "Hatch", App::ParamInfo::Hex, 0x00FF00FF)
         .setTitle("Hatch colour")
         .setDoc("Colour of new SVG hatches. Applies to hatches created afterwards.")
+        .setProxy("Color")
+        .setTransparency(false),
+    App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "DimensionErrorColor", "DimensionErrorColor", App::ParamInfo::Hex, 0xE01B1BFF)
+        .setTitle("Dimension error colour")
+        .setDoc("Colour a dimension in error is drawn in: its last good drawing,\n"
+"kept on the page for the user to repair or delete. Lightened on a\n"
+"dark page like any colour, but never turned into the monochrome\n"
+"text colour. Takes effect when the dimension is redrawn.")
         .setProxy("Color")
         .setTransparency(false),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Colors", "HiddenColor", "HiddenColor", App::ParamInfo::Hex, 0x000000FF)
@@ -4399,6 +4414,37 @@ void TechDrawParams::setHatch(const unsigned long &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void TechDrawParams::removeHatch() {
     instance()->subHandles[5]->RemoveUnsigned("Hatch");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const char *TechDrawParams::docDimensionErrorColor() {
+    return QT_TRANSLATE_NOOP("TechDrawParams",
+"Colour a dimension in error is drawn in: its last good drawing,\n"
+"kept on the page for the user to repair or delete. Lightened on a\n"
+"dark page like any colour, but never turned into the monochrome\n"
+"text colour. Takes effect when the dimension is redrawn.");
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+unsigned long TechDrawParams::getDimensionErrorColor() {
+    return instance()->DimensionErrorColor.load();
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+const unsigned long & TechDrawParams::defaultDimensionErrorColor() {
+    const static unsigned long def = 0xE01B1BFF;
+    return def;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::setDimensionErrorColor(const unsigned long &v) {
+    instance()->subHandles[5]->SetUnsigned("DimensionErrorColor",v);
+    instance()->DimensionErrorColor = v;
+}
+
+// Auto generated code (Tools/params_utils.py:define)
+void TechDrawParams::removeDimensionErrorColor() {
+    instance()->subHandles[5]->RemoveUnsigned("DimensionErrorColor");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

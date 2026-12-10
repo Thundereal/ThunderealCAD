@@ -31,7 +31,10 @@
 #include <QGraphicsObject>
 #include <QStyleOptionGraphicsItem>
 
+#include <memory>
+
 #include <Base/Vector3D.h>
+#include <Mod/TechDraw/App/DimensionGeometry.h>
 
 #include "QGCustomText.h"
 #include "QGIView.h"
@@ -179,10 +182,13 @@ public:
 
     void drawBorder() override;
     void updateView(bool update = false) override;
-    /** Whether it was last drawn as in error: the reference error flag, no
-     * number, no lines (docs/TechDrawErrors.md 4, "Kept by number")
+    /** Whether it was last drawn as in error: its last good drawing in the
+     * error colour, or where there is none, a "?" at its label
+     * (docs/TechDrawErrors.md 4)
      */
     bool drawnInError() const { return m_drawnInError; }
+    //! the colour a dimension in error is drawn in (DimensionErrorColor)
+    static QColor errorColor();
     QColor prefNormalColor();
     QString getLabelText();
     void setPrettyPre();
@@ -325,6 +331,14 @@ private:
 
     QGCustomSvg* m_refFlag;
     bool m_drawnInError = false;
+    //! in error, what it was last drawn as (DrawViewDimension::lastGoodDrawing());
+    //! null when there is nothing to draw it from
+    struct LastDrawn;
+    std::shared_ptr<LastDrawn> m_lastDrawn;
+    //! the points drawn: the dimension's, or in error its last drawing's
+    TechDraw::pointPair linearPoints(TechDraw::DrawViewDimension* dimension) const;
+    TechDraw::arcPoints arcPointsOf(TechDraw::DrawViewDimension* dimension) const;
+    TechDraw::anglePoints anglePointsOf(TechDraw::DrawViewDimension* dimension) const;
 
 };
 

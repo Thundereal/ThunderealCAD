@@ -154,6 +154,9 @@ enum DimensionType {
     virtual bool haveTolerance();
 
     virtual double getDimValue();
+    //! `value` formatted as the value of this dimension is: the number its
+    //! last good drawing shows in error (lastGoodDrawing())
+    std::string formattedValueOf(double value, int partial);
     QStringList getPrefixSuffixSpec(QString fSpec);
 
     virtual DrawViewPart* getViewPart() const;
@@ -187,6 +190,25 @@ enum DimensionType {
     bool isExtentDim() const;
     virtual ReferenceVector getEffectiveReferences() const;
     bool goodReferenceGeometry() const { return m_referencesCorrect; }
+
+    //! What a dimension was last drawn as, while it is in error: its points
+    //! and its value measured from SavedGeometry -- the elements its
+    //! references were last set or vouched for on, in the view's frame of now
+    //! -- not from what the references are on now. For the page alone: the
+    //! user's handle on a dimension to repair, drawn as an error (the
+    //! reporter: "the old wrong dimension label and arrow should be kept and
+    //! selectable"). Nothing that reads a measurement gets it: getDimValue()
+    //! and the points stay what the references give (docs/TechDrawErrors.md 4).
+    struct LastDrawing
+    {
+        pointPair linear;
+        arcPoints arc;
+        anglePoints angle;
+        double value {0.0};
+    };
+    //! false where there is nothing to draw it from: 3D references, a
+    //! reference with no saved entry, a view that has nothing drawn
+    bool lastGoodDrawing(LastDrawing& drawing);
 
     //! A 2D reference whose saved name another element carries now
     using NameMatch = ReferenceNameMatch;
@@ -335,6 +357,14 @@ private:
     mutable unsigned long m_measuredAgainst {0};
     mutable bool m_measureValid {false};
     mutable bool m_measuring {false};
+    //! The elements the measuring reads, by reference, while
+    //! lastGoodDrawing() measures; empty otherwise (refEdge(), refVertex())
+    std::vector<Part::TopoShape> m_drawFrom;
+    TechDraw::BaseGeomPtr refEdge(size_t iRef, int index) const;
+    TechDraw::VertexPtr refVertex(size_t iRef, int index) const;
+    //! the value of the points measured last, before its sign (getDimValue())
+    double projectedValue();
+    double signedValue(double value) const;
     //! Set while Source's values are being taken, so they are not written back
     bool m_syncing {false};
     //! saved geometry is only checked for the pre-rotation-independent

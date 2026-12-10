@@ -4410,6 +4410,12 @@ fc_add_gui_test(GuiTechDrawDragAbortDecorations_tests_run
 # moved with it; a click is none (register 329)
 fc_add_gui_test(GuiTdViewDragNamedStep_tests_run td-view-drag-named-step.py --timeout 300)
 
+# Esc, or another mouse button, aborts a drag of a TechDraw view -- a part
+# view, a selection, a projection group's view, a leader: X/Y, the drawn
+# place, the undo list as at the press (docs/DragAbort.md rows 1-3,
+# register 328)
+fc_add_gui_test(GuiTdViewDragAbort_tests_run td-view-drag-abort.py --timeout 400)
+
 # A constraint label drag is aborted by Escape, the right or the middle
 # button: the labels, the undo list and the picture as at the press
 # (docs/DragAbort.md; ViewProviderSketch::abortConstraintDrag).

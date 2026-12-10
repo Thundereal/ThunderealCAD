@@ -2374,8 +2374,9 @@ and keeps the Linux-style in-repo layout.
   miss** because it arrived after the others: it is unconditional inside the
   `BUILD_BGFX` block of `src/3rdParty/CMakeLists.txt`, so a working tree that predates
   it configures fine until the next pull and then stops. `src/3rdParty/cycles` is the
-  one submodule to leave alone unless you want the path tracer -- `BUILD_CYCLES`
-  defaults OFF and the tree does not need it.
+  one submodule to leave alone unless you want the path tracer -- the tree does
+  not need it. `BUILD_CYCLES` defaults ON, and without the `cycles` submodule
+  checked out the configure warns and turns it OFF (2026-12-10).
 
   **The list has grown since (2026-12-10)**, and `--init --recursive` takes all
   of it: besides `bgfx`, `OndselSolver`, `vg-renderer` and `cycles` there are
@@ -2383,9 +2384,7 @@ and keeps the Linux-style in-repo layout.
   `src/3rdParty/chrono`, `src/3rdParty/spectra` and `tests/render/refs`.
   `chrono` and `spectra` are what `BUILD_ASSEMBLY_CHRONO` needs (see "Building
   FreeCAD" below), `MaterialX` carries an asset a GUI test imports, and
-  `tests/render/refs` holds the render tests' reference pictures. (The note
-  above that `BUILD_CYCLES` defaults OFF is older than the Cycles section
-  below, which records it ON since 2026-10-19.)
+  `tests/render/refs` holds the render tests' reference pictures.
 - **Developer Mode, optional** (2026-12-10). It lets an unelevated process make
   symlinks, which turns `ParameterSave.aLinkStaysALinkAndItsTargetIsWritten`
   from a SKIP into a pass. Nothing in the build needs it.
@@ -2823,6 +2822,8 @@ conda-forge does, and the gap is not a uniform lag you can wait out. Installing
 the fork's `ifcopenshell` needed `cgal-cpp >=6.2.1` and `libxml2-16 >=2.15.4`;
 prefix.dev's win-64 ceiling was `cgal-cpp 6.2` and `libxml2-16 2.15.3`, one
 patch release short in both cases, while conda-forge proper had both.
+By 2026-12-10 prefix.dev had caught up on `cgal-cpp`: a fresh env took
+`cgal-cpp 6.2.1` from it, and that is what the env holds.
 
 **A package built against a current conda-forge can therefore be simply
 unsatisfiable here.** The near-miss is the trap: two versions that close reads

@@ -1286,6 +1286,21 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
+    /// Accessor for parameter DimensionErrorColor
+    ///
+    /// Colour a dimension in error is drawn in: its last good drawing,
+    /// kept on the page for the user to repair or delete. Lightened on a
+    /// dark page like any colour, but never turned into the monochrome
+    /// text colour. Takes effect when the dimension is redrawn.
+    static unsigned long getDimensionErrorColor();
+    static const unsigned long & defaultDimensionErrorColor();
+    static void removeDimensionErrorColor();
+    static void setDimensionErrorColor(const unsigned long &v);
+    static const char *docDimensionErrorColor();
+    //@}
+
+    // Auto generated code (Tools/params_utils.py:declare_begin)
+    //@{
     /// Accessor for parameter HiddenColor
     ///
     /// Colour of hidden lines. Takes effect when a view is redrawn.

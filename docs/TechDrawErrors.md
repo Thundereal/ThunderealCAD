@@ -483,12 +483,13 @@ A reference whose saved geometry is on an edge follows it as before; one
 whose number a measured drawing vouches for (rule D, sec 5) is kept and its
 geometry recorded as before.
 
-The page draws a dimension in error with the reference error flag at its
-label, no number and no lines (`QGIViewDimension`): any number read there
-would be a measurement of what it is on, not of what it is to measure.
-This holds for every dimension in error, not this one alone -- one whose
-reference is "not the element it was made on" was drawn with the lazy
-measurement of the wrong element before. Its error is a status, set after
+The page never draws a dimension in error from what it is on: any number
+read there would be a measurement of what it is on, not of what it is to
+measure. This holds for every dimension in error, not this one alone --
+one whose reference is "not the element it was made on" was drawn with the
+lazy measurement of the wrong element before. It was drawn with the
+reference error flag, no number and no lines; since 304 it is drawn with
+its last good drawing in the error colour ("Drawn red", below). Its error is a status, set after
 its `execute()` has painted, so `ViewProviderDimension` draws it again on
 the document's recompute signals where it is in error or its error changed.
 
@@ -515,7 +516,8 @@ three steps, a section through all three with a DistanceY on the top step's
 plane moved out of the block, saved, opened, and put in again past the top
 step by the Recompute command -- here threaded, with MakeInline, and by
 workers. The riser's dimension is in error, marked, its status says why
-and what to do, the page draws it with the flag and no number; the others
+and what to do, the page draws its last good drawing (304: the riser's
+number, its lines, no flag; it was the flag and no number); the others
 valid and drawn with their numbers, the views valid, the worker's result
 put in, the error once in the report and no box; still in error at its own
 next recompute, at the view's next drawing, and saved and opened with its
@@ -542,6 +544,80 @@ stay one. Test: `TDTest.DimensionReferenceTest`, in the console list
 vertical one in error with those words, a DistanceX of the horizontal edge
 10, the DistanceY turned into a DistanceX valid again; a DistanceY of two
 vertices at one height, and of two vertical edges, valid at 0.
+
+**Drawn red (2026-12-10, 304).** The reporter, of the flag: "Visual cue is
+good, but not like this. the old wrong dimension label and arrow should be
+kept and selectable, so the user can operate on it. make it shown red to
+indicate error". A dimension in error is now drawn as it was last good --
+its number, tolerance, dimension and extension lines and arrows -- in the
+error colour, with its status as the label's tooltip and no flag. The
+label is the dimension's ordinary label: selected, dragged, double-clicked
+into the task panel, repaired or deleted as any other.
+
+Where the last good drawing comes from. The points are not kept: they are
+a cache of what the references are on now (sec 3.3), and in error that is
+the wrong element or none. What is kept, and saved in the file, is
+`SavedGeometry`: each reference's element as it was when the reference was
+last set or vouched for, with the view's scale and rotation taken off
+(`ReferenceEntry::asCanonicalTopoShape`). On every error path of 288 it is
+the element the dimension was last good on -- kept by number: kept as
+made; a name moved or a reference lost: not written; no extent on the
+axis: the edge the "0.00" was drawn on. `DrawViewDimension::lastGoodDrawing()`
+puts the view's rotation and scale back on `savedGeometryHere()` -- the
+saved entries moved into the view's frame of now -- and measures it as
+`execute()` would (the measuring functions read an element through
+`refEdge()`/`refVertex()`, which give the saved entry while it runs). The
+value is the projected value of those points, formatted with the
+dimension's own format and tolerance. Nothing that reads a measurement
+gets it: `getDimValue()` and the points stay what the references give, and
+the caches are put back. A distance with no extent on its axis is drawn as
+it was made, a distance of 0.
+
+Nothing to draw it from -- references in 3D, a reference with no saved
+entry (a file older than saved geometry), a view that has never drawn --
+and it is a "?" at its label in the error colour, its status as the
+tooltip, with the same handles. A view whose own recompute failed keeps
+its last drawing (a section whose cut leaves nothing is drawn as it was),
+so its dimensions are drawn from their saved geometry as above.
+
+The colour. `DimensionErrorColor` (TechDraw `Colors`, default `#E01B1B`)
+stands in for the dimension's normal colour alone: selected and
+preselected read in their own colours. Lightened on a dark page as any
+colour is (`Preferences::lightenColor`), but not made the monochrome text
+colour, which would leave nothing to tell an error by. The drawing is
+the Qt items' (pen, brush, text colour), so the page's backend layer
+(`PageRendererVg`) draws it the same, and SVG export, PDF and print, which
+render the scene as shown, carry it red.
+
+Test: `tests/gui/td-dimension-error-drawn-red.py`
+(GuiTdDimensionErrorDrawnRed): a DistanceX on a view rotated 30 deg and
+scaled 1.5 after it was made, whose source then becomes a cylinder about
+the same centre (its edge gone); a DistanceY on a horizontal edge (no
+extent); a dimension whose saved geometry was emptied, on the same gone
+edge. In error and said; drawn with the last good number (34.64, as drawn
+before), its lines where the valid drawing had them, the label and lines
+in the error colour, no flag, the status as the tooltip; the emptied one a
+"?"; selected, the error colour gives way; the label dragged by the mouse,
+Y follows; a double click opens the task panel; saved, opened and
+recomputed, the same; the DistanceY repointed onto a vertical edge, valid
+at 20 in that recompute and drawn dark with its number; exported as SVG,
+the page carries the error colour. On main before it the three in error
+were the flag over an empty label, no lines, no tooltip: 23 of its 32 claims
+failed, those of the drawing. `GuiTdDimensionKeptByNumberMismatch`'s
+"error style" claim is restated to the last good drawing (the riser's
+number, lines, no flag); on main it fails in all three legs, the flag and
+no number.
+
+The test is run with the page drawn by Qt and by the backend layer
+(`PageRendererVg`, the family seeded on). With the layer it reads the
+screen, a picture shown twice running: a grab of the widget paints the
+layer's last finished frame, of the page before the latest change. It
+finds a dimension's item by where its label is, not by selecting it:
+with the layer, a page opened from a file kept a selection's light after
+the selection was cleared (its view's frame still shown), on main as
+well -- not 304's, and not looked into here. The dark of a normal
+dimension's text is judged with Qt only: the layer draws a small label's
+glyphs thinner, blended into the background.
 
 ## 5. A positional name is not an identity where the view was renumbered (2026-12-08)
 

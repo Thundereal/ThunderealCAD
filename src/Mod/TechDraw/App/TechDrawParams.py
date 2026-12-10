@@ -481,6 +481,12 @@ Params = [
     ParamHex('Hatch', 0x00FF00FF, subpath='Colors', proxy=ParamColor(transparency=False),
         title = "Hatch colour",
         doc = "Colour of new SVG hatches. Applies to hatches created afterwards."),
+    ParamHex('DimensionErrorColor', 0xE01B1BFF, subpath='Colors', proxy=ParamColor(transparency=False),
+        title = "Dimension error colour",
+        doc = "Colour a dimension in error is drawn in: its last good drawing,\n"
+              "kept on the page for the user to repair or delete. Lightened on a\n"
+              "dark page like any colour, but never turned into the monochrome\n"
+              "text colour. Takes effect when the dimension is redrawn."),
     ParamHex('HiddenColor', 0x000000FF, subpath='Colors', proxy=ParamColor(transparency=False),
         title = "Hidden line colour",
         doc = "Colour of hidden lines. Takes effect when a view is redrawn."),

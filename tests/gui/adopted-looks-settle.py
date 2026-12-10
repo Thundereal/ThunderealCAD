@@ -43,11 +43,16 @@ The first version of this test also claimed "the binder is drawn in its
 source's colour" from binder.ViewObject.ShapeColor. That can never pass: a
 binder draws its source's colour face by face (DiffuseColor), and its
 ShapeColor is the default yellow even in the document as made. The binder's
-faces do lose their red in an older file read -- with workers off as well --
-which is register 359 and its own test.
+faces are claimed in binder-keeps-face-colours-on-older-read.py.
+
+The older file carries the looks where an older build kept them
+(scanner.FCStd): ShapeColor, and DiffuseColor in its own archive entry, on
+the view provider -- the box's red, the binder's own yellow, one entry. The
+first fixture kept no looks at all, which no real older file is.
 """
 import os
 import shutil
+import struct
 import time
 import traceback
 import zipfile
@@ -167,6 +172,9 @@ def make(path):
 
 #: what an older file kept on the view provider, the object now: moved back
 MAPS = ("MapFaceColor", "MapLineColor", "MapPointColor", "MapTransparency", "ForceMapColors")
+#: the looks an older build saved on the view provider, packed RGBA (this
+#: build's ProgramVersion: alpha is opacity, 0xff opaque)
+OLD_LOOKS = {"Box": 0xFF0000FF, "Binder": 0xFFD700FF}
 
 
 def older(path):
@@ -213,14 +221,36 @@ def older(path):
             put += 1
         if props.get("Count") is not None:
             props.set("Count", str(int(props.get("Count")) + len(flags)))
+    # and the looks themselves on the view provider, as an older build kept
+    # them: ShapeColor, and DiffuseColor in its own archive entry
+    looks = 0
+    for vp in gui.iter("ViewProvider"):
+        name = vp.get("name")
+        props = vp.find("Properties")
+        if name not in OLD_LOOKS or props is None:
+            continue
+        colour = OLD_LOOKS[name]
+        shape = ET.SubElement(props, "Property", name="ShapeColor", type="App::PropertyColor")
+        ET.SubElement(shape, "PropertyColor", value=str(colour))
+        entry = "%s.ViewObject.DiffuseColor.bin" % name
+        diffuse = ET.SubElement(props, "Property", name="DiffuseColor",
+                                type="App::PropertyColorList")
+        ET.SubElement(diffuse, "ColorList", file=entry)
+        files[entry] = struct.pack("<II", 1, colour)
+        if props.get("Count") is not None:
+            props.set("Count", str(int(props.get("Count")) + 2))
+        looks += 1
     note("INFO the file made older: ElementAppearance taken out %d; colour mapping flags "
-         "moved to the view providers %d of %d" % (gone, put, sum(len(v) for v in moved.values())))
+         "moved to the view providers %d of %d; looks put on the view providers %d"
+         % (gone, put, sum(len(v) for v in moved.values()), looks))
     files["Document.xml"] = text(doc)
     files["GuiDocument.xml"] = text(gui)
     tmp = path + ".tmp"
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
         for item, _ in items:
-            zout.writestr(item, files[item.filename])
+            zout.writestr(item, files.pop(item.filename))
+        for name, data in files.items():
+            zout.writestr(name, data)
     shutil.move(tmp, path)
 
 

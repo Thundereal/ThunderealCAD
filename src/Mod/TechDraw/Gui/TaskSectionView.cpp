@@ -630,7 +630,14 @@ void TaskSectionView::updateSectionView()
 std::string TaskSectionView::makeSectionLabel(QString symbol)
 {
     const std::string objectName("SectionView");
-    std::string uniqueSuffix{m_sectionName.substr(objectName.length(), std::string::npos)};
+    // The suffix getUniqueObjectName() put after the command's prefix. A
+    // section named otherwise -- made from Python, by another workbench --
+    // has none; cut there, a shorter name threw std::out_of_range,
+    // uncaught, and OK aborted the process (register 316)
+    std::string uniqueSuffix;
+    if (m_sectionName.compare(0, objectName.length(), objectName) == 0) {
+        uniqueSuffix = m_sectionName.substr(objectName.length());
+    }
     std::string uniqueLabel = "Section" + uniqueSuffix;
     std::string temp = Base::Tools::toStdString(symbol);
     return ( uniqueLabel + " " + temp + " - " + temp );

@@ -138,6 +138,19 @@ target_include_directories(RestoreDrain_tests_run PRIVATE
 target_link_libraries(RestoreDrain_tests_run gtest_main FreeCADApp FreeCADBase)
 add_test(NAME RestoreDrain_tests_run COMMAND RestoreDrain_tests_run)
 
+# The recompute passing over an object that waits for its inputs
+# (DocumentObject::waitsForInputs, register 297): the engine's own rule,
+# shown on a plain object with no workbench in it.
+add_executable(WaitsForInputs_tests_run ${CMAKE_CURRENT_SOURCE_DIR}/WaitsForInputs.cpp)
+target_include_directories(WaitsForInputs_tests_run PRIVATE
+    ${CMAKE_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/src
+    ${CMAKE_BINARY_DIR}/src
+    ${Python3_INCLUDE_DIRS}
+    ${XercesC_INCLUDE_DIRS})
+target_link_libraries(WaitsForInputs_tests_run gtest_main FreeCADApp FreeCADBase)
+add_test(NAME WaitsForInputs_tests_run COMMAND WaitsForInputs_tests_run)
+
 # The element-map core -- IndexedName, MappedName, MappedElement, the
 # StringHasher that backs them, ElementMap itself, and ComplexGeoData's
 # serialization of the map -- is the oldest part of the topological-naming

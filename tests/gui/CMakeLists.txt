@@ -3348,6 +3348,19 @@ fc_add_gui_test(GuiTechDrawPageBackendLineWidths_tests_run
                 techdraw-page-backend-line-widths.py
                 --timeout 180)
 
+# A hidden line's dashes and gaps are as long as its line standard asks, at
+# the hidden width (registers 360, 368): one run per standard, the page
+# renderer reading a standard's elements once.
+fc_add_gui_test(GuiTdHiddenDashLengthsAnsi_tests_run td-hidden-dash-lengths.py --timeout 180)
+set_property(TEST GuiTdHiddenDashLengthsAnsi_tests_run APPEND PROPERTY
+             ENVIRONMENT "TD_DASH_STANDARD=0")
+fc_add_gui_test(GuiTdHiddenDashLengthsAsme_tests_run td-hidden-dash-lengths.py --timeout 180)
+set_property(TEST GuiTdHiddenDashLengthsAsme_tests_run APPEND PROPERTY
+             ENVIRONMENT "TD_DASH_STANDARD=1")
+fc_add_gui_test(GuiTdHiddenDashLengthsIso_tests_run td-hidden-dash-lengths.py --timeout 180)
+set_property(TEST GuiTdHiddenDashLengthsIso_tests_run APPEND PROPERTY
+             ENVIRONMENT "TD_DASH_STANDARD=2")
+
 # A TechDraw page drawn by the backend has the Qt page's hatch on a cut face:
 # zoomed out most of its lines were dropped and the rest drawn at full
 # strength, zoomed in it went soft.

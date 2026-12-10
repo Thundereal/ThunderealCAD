@@ -679,7 +679,12 @@ void TaskComplexSection::updateComplexSection()
 std::string TaskComplexSection::makeSectionLabel(QString symbol)
 {
     const std::string objectName{QT_TR_NOOP("ComplexSection")};
-    std::string uniqueSuffix{m_sectionName.substr(objectName.length(), std::string::npos)};
+    // As TaskSectionView::makeSectionLabel: no suffix on a name made
+    // otherwise, rather than an abort on a shorter one (register 316)
+    std::string uniqueSuffix;
+    if (m_sectionName.compare(0, objectName.length(), objectName) == 0) {
+        uniqueSuffix = m_sectionName.substr(objectName.length());
+    }
     std::string uniqueLabel = "Section" + uniqueSuffix;
     std::string temp = Base::Tools::toStdString(symbol);
     return ( uniqueLabel + " " + temp + " - " + temp );

@@ -1,25 +1,32 @@
-"""The notice a plain Escape gets in an edit it no longer ends
-(Gui::EscapeEndsEditNotice; the transition aid the user chose, 2026-12-09).
+"""What a plain Escape in an edit says when it cancels nothing: a status bar
+message, each time (338; the user: "show it whenever the user press ESC
+with nothing to cancel while edit task is open").
 
-Escape stopped ending edits; Shift+Esc (End edit) does. A user used to the
-old key presses Escape and sees nothing happen, so the edit's 3D view says
-so, bottom-centre, with two buttons. Claims:
-  - not shown when Escape quits a sketch tool, nor when it cancels a point
-    drag;
-  - shown on a plain Escape with nothing to cancel, in the edit's view,
-    bottom-centre and clear of the corners, naming the key End edit has;
-    the focus stays where it was;
-  - it follows the view's resize; it hides after ten seconds; it shows once
-    per edit session;
-  - it goes with the edit (Shift+Esc);
-  - an Escape in the edit's task panel shows it in the edit's view;
-  - "Let Esc end edits again" turns View/EscapeEndsEdit on, and the next
-    Escape leaves the edit;
-  - after three shows it shows no more; "Do not show again" sets the count
-    to three.
+Escape stopped ending edits; Shift+Esc (End edit) does. The in-view notice
+that said so (once per edit, three times in all, two buttons) is gone; the
+status bar says it instead, every time Escape in an edit found nothing to
+cancel:
+  "Esc does not end the edit. Press <End edit's key>, or tick '<the
+  checkbox>' in <Preferences> > <Display> > <Navigation>."
+and, End edit bound to no key, "Use <Edit> > <End edit>, ..." in place of
+the key. Every name in it is read here from the real thing -- the key from
+Std_ResetEdit, the checkbox's text, its page's and group's titles and the
+dialog's title from the open preferences dialog, the menu and the command
+from the menu bar and the command's action -- so a later rename breaks
+this test, not the user's message.
 
-It is a child widget, not drawn into the GL frame: a render dump or a
-screenshot of the view's frame does not see it (no claim here).
+Claims, in a sketch edit (the status bar's own messageChanged signal is
+listened to; the report view is read):
+  - silent when Escape was taken: quitting a sketch tool, cancelling a point
+    drag, ending a box selection (Std_BoxSelection), closing a popup menu,
+    closing the constraint list's inline editor;
+  - shown on a plain Escape with nothing to cancel, in the 3D view and in
+    the task panel; again on a second one; the edit stays on;
+  - it names the key, the checkbox, the dialog, the group and the page;
+  - End edit bound to no key: it names the Edit menu and End edit instead;
+  - nothing in the report view; no in-view notice frame;
+  - never outside an edit; never with "Escape ends the edit" ticked (the
+    edit ends instead).
 """
 import os
 import time
@@ -38,8 +45,7 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "EscNotice"
 VIEW = "User parameter:BaseApp/Preferences/View"
-COUNT = "EscapeEndsEditNoticeShown"
-state = {"done": False}
+state = {"done": False, "said": [], "names": None, "shortcut": None}
 
 
 def note(msg):
@@ -86,19 +92,6 @@ def focus():
     return QtWidgets.QApplication.focusWidget()
 
 
-def notices():
-    return [w for w in viewer_widget().findChildren(QtWidgets.QFrame, "EscapeEndsEditNotice")
-            if w.isVisible()]
-
-
-def all_notices():
-    found = []
-    for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QFrame, "EscapeEndsEditNotice"):
-        if w.isVisible():
-            found.append(w)
-    return found
-
-
 def escape(target=None):
     w = target or focus() or FreeCADGui.getMainWindow()
     for kind in (QtCore.QEvent.ShortcutOverride, QtCore.QEvent.KeyPress, QtCore.QEvent.KeyRelease):
@@ -133,22 +126,6 @@ def leave():
         settle(0.5)
 
 
-def count():
-    return FreeCAD.ParamGet(VIEW).GetInt(COUNT, 0)
-
-
-def placed(n):
-    """Bottom-centre of the view, clear of its corners."""
-    v = viewer_widget()
-    g = n.geometry()
-    cx = g.x() + g.width() / 2.0
-    w, h = v.width(), v.height()
-    corner = min(w / 5.0, 160)
-    ok = (abs(cx - w / 2.0) <= 2 and h - 40 <= g.bottom() <= h
-          and g.x() >= corner - 1 and g.right() <= w - corner + 1)
-    return ok, (g.x(), g.y(), g.width(), g.height(), w, h)
-
-
 def point_drag(sk, with_escape=True):
     """Press on the line's end point, move, Escape while held, release."""
     # Past the double-click interval since the last click, or the press
@@ -181,145 +158,269 @@ def point_drag(sk, with_escape=True):
     return sk.getPoint(0, 2)
 
 
+def heard(msg):
+    state["said"].append(msg)
+
+
+def said_since(mark):
+    """The notice's messages since `mark`: those naming the checkbox"""
+    box = state["names"]["box"] if state["names"] else "Escape ends the edit"
+    return [m for m in state["said"][mark:] if box in m]
+
+
+def mark():
+    return len(state["said"])
+
+
+def frames():
+    return [w for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QFrame,
+                                                                "EscapeEndsEditNotice")
+            if w.isVisible()]
+
+
+def report():
+    view = FreeCADGui.getMainWindow().findChild(QtWidgets.QTextEdit, "Report view")
+    return view.toPlainText() if view else ""
+
+
+def plain(text):
+    return text.replace("&", "")
+
+
+def until(cond, bound=20.0):
+    end = time.monotonic() + bound
+    while time.monotonic() < end:
+        if cond():
+            return True
+        settle(0.1)
+    return cond()
+
+
+def dialog():
+    for w in QtWidgets.QApplication.topLevelWidgets():
+        if w.metaObject().className() == "Gui::Dialog::DlgPreferencesImp" and w.isVisible():
+            return w
+    return None
+
+
+def real_names():
+    """The checkbox's text, its page's and group's titles and the dialog's,
+    from the open preferences dialog; the Edit menu's and End edit's texts"""
+    FreeCADGui.runCommand("Std_DlgPreferences")
+    if not until(lambda: dialog() is not None):
+        raise RuntimeError("the preferences dialog did not open")
+    settle(0.5)
+    dlg = dialog()
+    names = {"dialog": dlg.windowTitle()}
+    for w in dlg.findChildren(QtWidgets.QCheckBox):
+        if bytes(w.property("prefEntry") or b"") != b"EscapeEndsEdit":
+            continue
+        names["box"] = w.text()
+        p = w.parentWidget()
+        while p is not None and not p.inherits("Gui::Dialog::PreferencePage"):
+            p = p.parentWidget()
+        names["page"] = p.windowTitle() if p is not None else None
+    tree = [v for v in dlg.findChildren(QtWidgets.QTreeView) if v.model() is not None]
+    for view in tree:
+        model = view.model()
+        for r in range(model.rowCount()):
+            group = model.index(r, 0)
+            for c in range(model.rowCount(group)):
+                if model.index(c, 0, group).data() == names.get("page"):
+                    names["group"] = group.data()
+    dlg.close()
+    until(lambda: dialog() is None)
+    settle(0.3)
+    mb = FreeCADGui.getMainWindow().menuBar()
+    for a in mb.actions():
+        if a.menu() is not None and a.menu().objectName() in ("&Edit", "Edit"):
+            names["menu"] = plain(a.text())
+    action = FreeCADGui.Command.get("Std_ResetEdit").getAction()
+    names["command"] = plain(action[0].text()) if action else None
+    return names
+
+
+def key_text():
+    seq = FreeCADGui.Command.get("Std_ResetEdit").getShortcut()
+    return QtGui.QKeySequence(seq).toString(QtGui.QKeySequence.NativeText)
+
+
+def names_all(msg, names, keyed):
+    want = [names["box"], names["dialog"], names["group"], names["page"]]
+    want += [key_text()] if keyed else [names["menu"], names["command"]]
+    missing = [w for w in want if not w or w not in msg]
+    return not missing, missing
+
+
 def run():
     try:
         import Part
+        import Sketcher
 
-        FreeCAD.ParamGet(VIEW).RemInt(COUNT)
         FreeCAD.ParamGet(VIEW).RemBool("EscapeEndsEdit")
         mw = FreeCADGui.getMainWindow()
         mw.showMaximized()
         mw.activateWindow()
+        mw.statusBar().messageChanged.connect(heard)
+        names = real_names()
+        state["names"] = names
+        note("INFO the real names: %s; the key %r" % (names, key_text()))
+        check("the real names are all found",
+              all(names.get(k) for k in ("box", "dialog", "group", "page", "menu", "command")),
+              names)
         doc = FreeCAD.newDocument(DOC)
         sk = doc.addObject("Sketcher::SketchObject", "Sketch")
         sk.addGeometry(Part.LineSegment(FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(10, 5, 0)), False)
+        sk.addConstraint(Sketcher.Constraint("Distance", 0, 125 ** 0.5))
         doc.recompute()
         settle(1.0)
 
-        # -- 1: what Escape cancels gets no notice; nothing to cancel does --
+        # -- outside an edit: never -------------------------------------------
+        gl().setFocus()
+        settle(0.2)
+        m = mark()
+        escape(gl())
+        check("outside an edit a plain Escape says nothing", not said_since(m), said_since(m))
+
+        # -- taken: silent ------------------------------------------------------
         enter(sk)
         FreeCADGui.runCommand("Sketcher_CreateLine")
         settle(0.5)
         gl().setFocus()
         settle(0.2)
+        m = mark()
         escape(gl())
-        check("Escape quitting a sketch tool shows no notice", not all_notices(),
-              len(all_notices()))
-        # The control first: the same drag without Escape moves the point,
-        # so the drag is real; undone, then the drag with Escape. (Not the
-        # other way round: without branch sketch-esc-drag-redraws, after an
-        # Escape-cancelled point drag the sketch drags no point until the
-        # edit ends -- the fault that branch fixes.)
+        check("Escape quitting a sketch tool: silent", not said_since(m), said_since(m))
+
+        start = sk.getPoint(0, 2)
         moved = point_drag(sk, with_escape=False)
         check("(the same drag without Escape moves the point: the drag is real)",
-              (moved - FreeCAD.Vector(10, 5, 0)).Length > 0.5, moved)
+              (moved - start).Length > 0.5, (start, moved))
         doc.undo()
         settle(0.5)
-        check("(undone)", (sk.getPoint(0, 2) - FreeCAD.Vector(10, 5, 0)).Length < 1e-6,
-              sk.getPoint(0, 2))
+        start = sk.getPoint(0, 2)
+        m = mark()
         end = point_drag(sk)
-        check("Escape cancels a point drag: the end point stays",
-              (end - FreeCAD.Vector(10, 5, 0)).Length < 1e-6, end)
-        check("and shows no notice", not all_notices(), len(all_notices()))
+        check("Escape cancelling a point drag: the point stays",
+              (end - start).Length < 1e-6, (start, end))
+        check("and silent", not said_since(m), said_since(m))
         check("and the edit is still on", in_edit())
+
+        # A box selection waiting for its corners (Std_BoxSelection): Escape
+        # ends it; the next Escape, nothing left to cancel, speaks
         gl().setFocus()
         settle(0.2)
-        had = focus()
+        FreeCADGui.runCommand("Std_BoxSelection")
+        settle(0.5)
+        m = mark()
         escape(gl())
-        found = notices()
-        check("a plain Escape with nothing to cancel shows the notice in the edit's view",
-              len(found) == 1, len(found))
-        check("and only there", len(all_notices()) == 1, len(all_notices()))
-        check("the count is 1", count() == 1, count())
-        if found:
-            n = found[0]
-            text = n.findChild(QtWidgets.QLabel, "text").text()
-            # The key as the platform writes it, as the notice does (NativeText):
-            # "Shift+Esc" on Linux and Windows, the modifier and key symbols on
-            # macOS.
-            key = QtGui.QKeySequence("Shift+Esc").toString(QtGui.QKeySequence.NativeText)
-            check("it names End edit's key", key in text, (key, text))
-            ok, geo = placed(n)
-            check("bottom-centre, clear of the corners", ok, geo)
-            check("the focus stays where it was", focus() is had,
-                  focus().metaObject().className() if focus() else None)
-            check("the edit is still on", in_edit())
-            mw.showNormal()
-            settle(0.3)
-            mw.resize(1000, 700)
-            settle(0.8)
-            ok, geo2 = placed(n)
-            check("it follows the view's resize", ok and geo2[4:] != geo[4:], (geo, geo2))
-            mw.showMaximized()
-            settle(0.8)
-            settle(10.0)
-            check("it hides after ten seconds", not notices(), len(notices()))
+        check("Escape ending a box selection: silent", not said_since(m), said_since(m))
+        m = mark()
         escape(gl())
-        check("a second Escape in the same edit shows it no more", not all_notices(),
-              len(all_notices()))
-        shift_escape()
-        check("Shift+Esc ends the edit", not in_edit())
+        check("(and it was ended: the next Escape speaks)", len(said_since(m)) >= 1,
+              said_since(m))
 
-        # -- 2: it goes with the edit ----------------------------------------
-        enter(sk)
-        escape(gl())
-        check("a new edit shows it again", len(notices()) == 1, count())
-        shift_escape()
-        check("and Shift+Esc takes it away with the edit", not in_edit() and not all_notices(),
-              (in_edit(), len(all_notices())))
+        menu = QtWidgets.QMenu(mw)
+        menu.addAction("one")
+        menu.addAction("two")
+        menu.popup(mw.mapToGlobal(QtCore.QPoint(300, 300)))
+        settle(0.5)
+        m = mark()
+        escape(menu)
+        check("Escape closing a popup menu: closed", not menu.isVisible())
+        check("and silent", not said_since(m), said_since(m))
+        menu.deleteLater()
 
-        # -- 3: through the task panel; Let Esc end edits again ---------------
-        enter(sk)
+        tv = task_view()
+        lists = [w for w in (tv.findChildren(QtWidgets.QListWidget) if tv else [])
+                 if w.objectName() == "listWidgetConstraints"]
+        editor = None
+        if lists and lists[0].count():
+            lists[0].setFocus()
+            lists[0].setCurrentItem(lists[0].item(0))
+            lists[0].editItem(lists[0].item(0))
+            settle(0.5)
+            editor = QtWidgets.QApplication.focusWidget()
+        opened = isinstance(editor, QtWidgets.QLineEdit)
+        m = mark()
+        if opened:
+            escape(editor)
+        try:
+            gone = opened and not editor.isVisible()
+        except RuntimeError:
+            gone = opened  # closed and deleted
+        check("Escape closing the constraint list's inline editor: closed", gone, opened)
+        check("and silent", not said_since(m), said_since(m))
+
+        # -- nothing to cancel: said, each time ---------------------------------
+        gl().setFocus()
+        settle(0.2)
+        before = report()
+        m = mark()
+        escape(gl())
+        got = said_since(m)
+        check("a plain Escape with nothing to cancel says it in the status bar", len(got) >= 1,
+              got)
+        msg = got[-1] if got else ""
+        note("INFO the message: %r" % msg)
+        ok, missing = names_all(msg, names, True)
+        check("it names End edit's key, the checkbox, the dialog, the group and the page", ok,
+              missing)
+        check("the edit is still on", in_edit())
+        check("nothing in the report view", report() == before,
+              report()[len(before):][-200:])
+        check("no in-view notice frame", not frames(), len(frames()))
+        m = mark()
+        escape(gl())
+        check("a second Escape says it again", len(said_since(m)) >= 1, said_since(m))
+
         tv = task_view()
         target = None
         if tv is not None:
             for w in tv.findChildren(QtWidgets.QWidget):
-                if w.isVisible() and w.focusPolicy() != QtCore.Qt.NoFocus:
+                if (w.isVisible() and w.focusPolicy() != QtCore.Qt.NoFocus
+                        and not isinstance(w, (QtWidgets.QLineEdit, QtWidgets.QAbstractItemView))):
                     target = w
                     break
         if target is not None:
             target.setFocus()
             settle(0.3)
-        had = focus()
+        m = mark()
         escape(tv)
-        found = notices()
-        check("an Escape in the edit's task panel shows it in the edit's view",
-              tv is not None and len(found) == 1, (tv is not None, len(found)))
-        check("the focus stays in the task panel", focus() is had,
-              focus().metaObject().className() if focus() else None)
-        check("the count is 3", count() == 3, count())
-        if found:
-            btn = found[0].findChild(QtWidgets.QPushButton, "letEscEnd")
-            QtTest.QTest.mouseClick(btn, QtCore.Qt.LeftButton)
-            settle(0.5)
-            check("Let Esc end edits again turns EscapeEndsEdit on",
-                  FreeCAD.ParamGet(VIEW).GetBool("EscapeEndsEdit", False))
-            check("and closes the notice", not all_notices(), len(all_notices()))
-            gl().setFocus()
-            settle(0.2)
-            escape(gl())
-            check("and the next Escape leaves the edit", not in_edit())
-        leave()
-        FreeCAD.ParamGet(VIEW).RemBool("EscapeEndsEdit")
+        check("an Escape in the edit's task panel says it too",
+              tv is not None and len(said_since(m)) >= 1, (tv is not None, said_since(m)))
+        check("the edit is still on", in_edit())
 
-        # -- 4: three shows, then none; Do not show again ---------------------
-        enter(sk)
+        # -- End edit bound to no key -------------------------------------------
+        cmd = FreeCADGui.Command.get("Std_ResetEdit")
+        state["shortcut"] = cmd.getShortcut()
+        cmd.setShortcut("")
+        settle(0.3)
+        gl().setFocus()
+        settle(0.2)
+        m = mark()
         escape(gl())
-        check("after three shows it shows no more", not all_notices() and count() == 3,
-              (len(all_notices()), count()))
-        leave()
-        FreeCAD.ParamGet(VIEW).SetInt(COUNT, 0)
-        enter(sk)
+        got = said_since(m)
+        msg = got[-1] if got else ""
+        note("INFO with no key: %r" % msg)
+        ok, missing = names_all(msg, names, False)
+        check("with no key it names the Edit menu and End edit instead", bool(got) and ok,
+              missing)
+        cmd.setShortcut(state["shortcut"])
+        state["shortcut"] = None
+        settle(0.3)
+
+        # -- the preference ticked: the edit ends, nothing said ------------------
+        FreeCAD.ParamGet(VIEW).SetBool("EscapeEndsEdit", True)
+        settle(0.3)
+        gl().setFocus()
+        settle(0.2)
+        m = mark()
         escape(gl())
-        found = notices()
-        if check("with the count reset it shows", len(found) == 1, len(found)):
-            btn = found[0].findChild(QtWidgets.QPushButton, "doNotShowAgain")
-            QtTest.QTest.mouseClick(btn, QtCore.Qt.LeftButton)
-            settle(0.5)
-            check("Do not show again sets the count to 3", count() == 3, count())
-            check("and closes it", not all_notices(), len(all_notices()))
-            check("leaving the preference as it was",
-                  not FreeCAD.ParamGet(VIEW).GetBool("EscapeEndsEdit", False))
+        settle(0.5)
+        check("with Escape ends the edit ticked, Escape ends the edit", not in_edit())
+        check("and says nothing", not said_since(m), said_since(m))
+        FreeCAD.ParamGet(VIEW).RemBool("EscapeEndsEdit")
         leave()
     except Exception:
         note("ABORT:\n" + traceback.format_exc())
@@ -331,7 +432,11 @@ def finish():
         return
     state["done"] = True
     FreeCAD.ParamGet(VIEW).RemBool("EscapeEndsEdit")
-    FreeCAD.ParamGet(VIEW).RemInt(COUNT)
+    if state["shortcut"] is not None:
+        try:
+            FreeCADGui.Command.get("Std_ResetEdit").setShortcut(state["shortcut"])
+        except Exception:
+            pass
     try:
         leave()
     except Exception:

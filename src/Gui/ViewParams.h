@@ -2331,20 +2331,6 @@ public:
 
     // Auto generated code (Tools/params_utils.py:declare_begin)
     //@{
-    /// Accessor for parameter EscapeEndsEditNoticeShown
-    ///
-    /// How many times the notice that Escape no longer ends an edit has
-    /// shown (Gui::EscapeEndsEditNotice). It shows while this is below 3;
-    /// its 'Do not show again' sets it to 3.
-    static long getEscapeEndsEditNoticeShown();
-    static const long & defaultEscapeEndsEditNoticeShown();
-    static void removeEscapeEndsEditNoticeShown();
-    static void setEscapeEndsEditNoticeShown(const long &v);
-    static const char *docEscapeEndsEditNoticeShown();
-    //@}
-
-    // Auto generated code (Tools/params_utils.py:declare_begin)
-    //@{
     /// Accessor for parameter EnableMenuBarCheckBox
     ///
     /// Show the entries of the toolbar and dock window menus of the menu

@@ -241,7 +241,6 @@ public:
     std::atomic<long> DefaultFontSize;
     std::atomic<bool> EnableTaskPanelKeyTranslate;
     std::atomic<bool> EscapeEndsEdit;
-    std::atomic<long> EscapeEndsEditNoticeShown;
     std::atomic<bool> EnableMenuBarCheckBox;
     std::atomic<bool> EnableBacklight;
     std::atomic<unsigned long> BacklightColor;
@@ -685,8 +684,6 @@ public:
         funcs["EnableTaskPanelKeyTranslate"] = &ViewParamsP::updateEnableTaskPanelKeyTranslate;
         EscapeEndsEdit = this->handle->GetBool("EscapeEndsEdit", false);
         funcs["EscapeEndsEdit"] = &ViewParamsP::updateEscapeEndsEdit;
-        EscapeEndsEditNoticeShown = this->handle->GetInt("EscapeEndsEditNoticeShown", 0);
-        funcs["EscapeEndsEditNoticeShown"] = &ViewParamsP::updateEscapeEndsEditNoticeShown;
         EnableMenuBarCheckBox = this->handle->GetBool("EnableMenuBarCheckBox", FC_ENABLE_MENUBAR_CHECKBOX);
         funcs["EnableMenuBarCheckBox"] = &ViewParamsP::updateEnableMenuBarCheckBox;
         EnableBacklight = this->handle->GetBool("EnableBacklight", false);
@@ -1616,10 +1613,6 @@ public:
     // Auto generated code (Tools/params_utils.py:define)
     static void updateEscapeEndsEdit(ViewParamsP *self) {
         self->EscapeEndsEdit = self->handle->GetBool("EscapeEndsEdit", false);
-    }
-    // Auto generated code (Tools/params_utils.py:define)
-    static void updateEscapeEndsEditNoticeShown(ViewParamsP *self) {
-        self->EscapeEndsEditNoticeShown = self->handle->GetInt("EscapeEndsEditNoticeShown", 0);
     }
     // Auto generated code (Tools/params_utils.py:define)
     static void updateEnableMenuBarCheckBox(ViewParamsP *self) {
@@ -2768,11 +2761,6 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
 "the Std_ResetEdit command (End edit, Shift+Esc). Off: Escape only\n"
 "cancels what is going on inside the edit, and a task dialog that is\n"
 "not an edit still takes its Cancel on it."),
-    App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "EscapeEndsEditNoticeShown", "EscapeEndsEditNoticeShown", App::ParamInfo::Int, 0)
-        .setTitle("Escape Ends Edit Notice Shown")
-        .setDoc("How many times the notice that Escape no longer ends an edit has\n"
-"shown (Gui::EscapeEndsEditNotice). It shows while this is below 3;\n"
-"its 'Do not show again' sets it to 3."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "EnableMenuBarCheckBox", "EnableMenuBarCheckBox", App::ParamInfo::Bool, FC_ENABLE_MENUBAR_CHECKBOX)
         .setTitle("Enable Menu Bar Check Box")
         .setDoc("Show the entries of the toolbar and dock window menus of the menu\n"
@@ -8220,36 +8208,6 @@ void ViewParams::setEscapeEndsEdit(const bool &v) {
 // Auto generated code (Tools/params_utils.py:define)
 void ViewParams::removeEscapeEndsEdit() {
     instance()->handle->RemoveBool("EscapeEndsEdit");
-}
-
-// Auto generated code (Tools/params_utils.py:define)
-const char *ViewParams::docEscapeEndsEditNoticeShown() {
-    return QT_TRANSLATE_NOOP("ViewParams",
-"How many times the notice that Escape no longer ends an edit has\n"
-"shown (Gui::EscapeEndsEditNotice). It shows while this is below 3;\n"
-"its 'Do not show again' sets it to 3.");
-}
-
-// Auto generated code (Tools/params_utils.py:define)
-long ViewParams::getEscapeEndsEditNoticeShown() {
-    return instance()->EscapeEndsEditNoticeShown.load();
-}
-
-// Auto generated code (Tools/params_utils.py:define)
-const long & ViewParams::defaultEscapeEndsEditNoticeShown() {
-    const static long def = 0;
-    return def;
-}
-
-// Auto generated code (Tools/params_utils.py:define)
-void ViewParams::setEscapeEndsEditNoticeShown(const long &v) {
-    instance()->handle->SetInt("EscapeEndsEditNoticeShown",v);
-    instance()->EscapeEndsEditNoticeShown = v;
-}
-
-// Auto generated code (Tools/params_utils.py:define)
-void ViewParams::removeEscapeEndsEditNoticeShown() {
-    instance()->handle->RemoveInt("EscapeEndsEditNoticeShown");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

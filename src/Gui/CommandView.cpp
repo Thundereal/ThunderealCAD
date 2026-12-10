@@ -3763,7 +3763,13 @@ static void selectionCallback(void * ud, SoEventCallback * cb)
 
     if(ev) {
         if(ev->isOfType(SoKeyboardEvent::getClassTypeId())) {
-            if(static_cast<const SoKeyboardEvent*>(ev)->getKey() == SoKeyboardEvent::ESCAPE) {
+            auto kev = static_cast<const SoKeyboardEvent*>(ev);
+            // Ended on the release, the press only taken: both halves of
+            // the key are the selection's. Ended on the press, the release
+            // went on to an edit as an Escape with nothing to cancel, and
+            // the status bar said Esc does not end the edit (338).
+            if(kev->getKey() == SoKeyboardEvent::ESCAPE
+                    && kev->getState() == SoButtonEvent::UP) {
                 view->stopSelection();
                 view->removeEventCallback(SoEvent::getClassTypeId(), selectionCallback, ud);
                 view->setEditing(false);

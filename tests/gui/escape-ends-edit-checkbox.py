@@ -7,15 +7,15 @@ Through the real Preferences dialog. Claims:
     Shift+Esc (End edit); it is the only one: no other page (Sketcher's
     had one) holds a checkbox for the parameter;
   - ticked and OK: the parameter is on, and a plain Escape in a sketch edit
-    ends it, with no notice;
-  - unticked and OK: off again, and Escape keeps the edit and shows the
-    notice;
-  - the notice's "Let Esc end edits again" ticks it: the page opened
-    afterwards shows it ticked, and a page already open follows at once;
+    ends it, with no status bar notice;
+  - unticked and OK: off again, and Escape keeps the edit and says so in
+    the status bar, naming the checkbox;
+  - ticked through its parameter: the page opened afterwards shows it
+    ticked, and a page already open follows at once;
   - End edit's tooltip names the page.
 The dialog is shut with close() where nothing is to be applied: reject()
 would put back what the dialog read when it opened (its revert), over the
-notice's change.
+parameter's change.
 """
 import os
 import time
@@ -29,7 +29,7 @@ OUT = os.environ["GT_OUT"]
 RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 DOC = "EscCheckbox"
 VIEW = "User parameter:BaseApp/Preferences/View"
-COUNT = "EscapeEndsEditNoticeShown"
+said = []
 state = {"done": False}
 
 
@@ -75,8 +75,8 @@ def gl():
 
 
 def notices():
-    return [w for w in FreeCADGui.getMainWindow().findChildren(
-        QtWidgets.QFrame, "EscapeEndsEditNotice") if w.isVisible()]
+    """The status bar's Escape notices so far (they name the checkbox)"""
+    return [m for m in said if "Escape ends the edit" in m]
 
 
 def escape():
@@ -162,7 +162,7 @@ def run():
 
         p = FreeCAD.ParamGet(VIEW)
         p.RemBool("EscapeEndsEdit")
-        p.RemInt(COUNT)
+        FreeCADGui.getMainWindow().statusBar().messageChanged.connect(said.append)
         mw = FreeCADGui.getMainWindow()
         mw.showMaximized()
         mw.activateWindow()
@@ -192,9 +192,10 @@ def run():
         ok(dlg)
         check("ticked and OK: EscapeEndsEdit is on", param())
         enter(sk)
+        del said[:]
         escape()
         check("a plain Escape in a sketch edit ends it", not in_edit())
-        check("with no notice", not notices(), len(notices()))
+        check("with no notice", not notices(), notices())
         leave()
 
         # -- 3: unticked -> Escape keeps the edit ---------------------------
@@ -205,17 +206,14 @@ def run():
         ok(dlg)
         check("unticked and OK: off again", not param())
         enter(sk)
+        del said[:]
         escape()
         check("a plain Escape keeps the edit", in_edit())
-        found = notices()
-        check("and shows the notice", len(found) == 1, len(found))
-
-        # -- 4: the notice's button ticks it ---------------------------------
-        btn = found[0].findChild(QtWidgets.QPushButton, "letEscEnd") if found else None
-        if btn is not None:
-            btn.click()
-            settle(0.5)
-        check("Let Esc end edits again turns it on", param())
+        check("and says so in the status bar", len(notices()) >= 1, notices())
+        # -- 4: ticked elsewhere (the parameter), the page follows ------------
+        p.SetBool("EscapeEndsEdit", True)
+        settle(0.3)
+        check("ticked through its parameter", param())
         leave()
         dlg = open_dialog()
         b = box(dlg)
@@ -244,7 +242,6 @@ def finish():
         return
     state["done"] = True
     FreeCAD.ParamGet(VIEW).RemBool("EscapeEndsEdit")
-    FreeCAD.ParamGet(VIEW).RemInt(COUNT)
     d = dialog()
     if d is not None:
         d.close()

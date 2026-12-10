@@ -4409,8 +4409,8 @@ fc_add_gui_test(GuiEscEndEditNotice_tests_run
 # Preferences > Display > Navigation, "Escape ends the edit": the one
 # control for View/EscapeEndsEdit (the Sketcher page has none any more);
 # ticked, a plain Escape ends a sketch
-# edit; unticked it keeps it; the notice's button ticks it, the page
-# follows; End edit's tooltip names the page.
+# edit; unticked it keeps it and the status bar says so; ticked through
+# its parameter, the page follows; End edit's tooltip names the page.
 fc_add_gui_test(GuiEscapeEndsEditCheckbox_tests_run
                 escape-ends-edit-checkbox.py --timeout 300)
 

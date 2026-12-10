@@ -33088,6 +33088,14 @@ assembly", and of the transition aids, the first (a notice).
   (View/EscapeEndsEditNoticeShown), gone after ten seconds or with the
   edit; never for an Escape that quits a tool or cancels a drag; takes no
   focus; a child widget, so not in a render dump; none in a served view.
+  Replaced by 338 (2026-12-11, the user: "show it whenever the user press
+  ESC with nothing to cancel while edit task is open"): a status bar
+  message every time, "Esc does not end the edit. Press <key>, or tick
+  '<Escape ends the edit>' in <Preferences> > <Display> > <Navigation>."
+  (no key: "Use <Edit> > <End edit>, ..."), each name through the same
+  translation as where it is shown; no frame, no buttons, no count --
+  View/EscapeEndsEditNoticeShown is out of the cog table, a stored value
+  left alone and ignored.
 - The one control has a place: Preferences > Display > Navigation,
   "Escape ends the edit". View/EscapeEndsEdit was only on the Sketcher
   page ("Esc key can leave edit mode", since entry 203), a setting of every

@@ -167,7 +167,6 @@ def run():
         mw.showMaximized()
         mw.activateWindow()
         FreeCAD.ParamGet(VIEW).RemBool("EscapeEndsEdit")
-        FreeCAD.ParamGet(VIEW).SetInt("EscapeEndsEditNoticeShown", 3)
         doc = FreeCAD.newDocument(DOC)
         sk = doc.addObject("Sketcher::SketchObject", "Sketch")
         sk.addGeometry(Part.LineSegment(V(0, 0, 0), V(20, 0, 0)), False)
@@ -201,7 +200,6 @@ def finish():
     state["done"] = True
     try:
         FreeCAD.ParamGet(VIEW).RemBool("EscapeEndsEdit")
-        FreeCAD.ParamGet(VIEW).RemInt("EscapeEndsEditNoticeShown")
         if gdoc() and gdoc().getInEdit():
             gdoc().resetEdit()
     except Exception:

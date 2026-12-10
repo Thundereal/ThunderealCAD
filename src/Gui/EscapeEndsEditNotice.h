@@ -20,63 +20,49 @@
 
 #pragma once
 
-#include <QFrame>
-#include <QPointer>
-#include <QTimer>
+#include <QCoreApplication>
+#include <QString>
 
 #include <FCGlobal.h>
-
-class QLabel;
 
 namespace Gui
 {
 
 class View3DInventorViewer;
 
-/** The one-line notice a plain Escape gets in an edit it no longer ends.
+/** What a plain Escape in an edit says when it cancels nothing.
  *
  * Escape stopped ending edits (Std_ResetEdit, Shift+Esc, ends them;
- * docs/HandsOnQueue.md entry 203), and a user used to the old key presses
- * it and sees nothing happen. This says so, in the edit's own 3D view,
- * bottom-centre: what the key is now, read live from Std_ResetEdit, and
- * two buttons -- "Let Esc end edits again" turns View/EscapeEndsEdit on,
- * "Do not show again" stops it.
+ * docs/HandsOnQueue.md entry 203). A plain Escape in an edit that nothing
+ * took -- no tool, drag, box selection, popup or editor -- says so in the
+ * status bar, every time (338; the user: "show it whenever the user press
+ * ESC with nothing to cancel while edit task is open"): End edit's key,
+ * read live from Std_ResetEdit, and the preference that gives the old
+ * Escape back. Never with that preference on (the edit ends instead).
  *
- * Shown at most once per edit session and three times in all
- * (View/EscapeEndsEditNoticeShown); never while Escape cancelled something
- * inside the edit -- a tool, a drag, a selection rectangle -- because those
- * take the key before it gets here. Hidden after ten seconds, or when the
- * edit ends.
+ * The status bar's action message, as every command hint: the same text
+ * again only restarts its timer, and nothing goes to the report view.
  *
- * A child widget of the desktop viewer that takes no focus: the focus stays
- * where it was, a render dump (which reads the GL frame) does not see it,
- * and a served view, having no desktop viewer, gets none.
+ * It replaces an in-view notice that showed once per edit and three times
+ * in all; its count (View/EscapeEndsEditNoticeShown) is gone, and a stored
+ * value is left alone and ignored.
  */
-class GuiExport EscapeEndsEditNotice: public QFrame
+class GuiExport EscapeEndsEditNotice
 {
-    Q_OBJECT
+    Q_DECLARE_TR_FUNCTIONS(Gui::EscapeEndsEditNotice)
 
 public:
-    /// Escape ended no edit in `viewer`'s; shows the notice there if due.
+    /// Escape ended no edit in `viewer`'s and cancelled nothing: say so
     static void offer(View3DInventorViewer* viewer);
     /// Escape came through the task panel of an edit of `docName`: the
     /// active view, if it is that document's and in edit.
     static void offerInActiveView(const char* docName);
 
-    /// How many times the notice may show in all
-    static constexpr long MaxShows = 3;
-
-protected:
-    bool eventFilter(QObject* obj, QEvent* ev) override;
-
-private:
-    explicit EscapeEndsEditNotice(View3DInventorViewer* viewer);
-    void place();
-    static void watchEdits();
-
-    QPointer<View3DInventorViewer> viewer;
-    QLabel* label = nullptr;
-    QTimer timer;
+    /// The message. Every name in it is the one the user sees, through the
+    /// same translation as where it is shown: the checkbox's text and its
+    /// page's and group's titles in the preferences dialog, the Edit menu,
+    /// End edit and its key.
+    static QString text();
 };
 
 }  // namespace Gui

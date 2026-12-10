@@ -4489,6 +4489,12 @@ fc_add_gui_test(GuiTdViewDragAbort_tests_run td-view-drag-abort.py --timeout 400
 fc_add_gui_test(GuiTdDecorationDragOneStep_tests_run td-decoration-drag-one-step.py
                 --timeout 300)
 
+# The step a section symbol's or a detail letter's drag leaves carries the
+# drag's own name in another object's edit too, as a dimension's and a
+# balloon's do (register 362)
+fc_add_gui_test(GuiTdDecorationDragStepName_tests_run td-decoration-drag-step-name.py
+                --timeout 300)
+
 # A constraint label drag is aborted by Escape, the right or the middle
 # button: the labels, the undo list and the picture as at the press
 # (docs/DragAbort.md; ViewProviderSketch::abortConstraintDrag).

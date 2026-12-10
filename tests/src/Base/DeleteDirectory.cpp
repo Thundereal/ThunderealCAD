@@ -179,13 +179,21 @@ namespace
 /// A junction at `link` to `target` (mklink /J needs no privilege)
 bool junction(const fs::path& link, const fs::path& target)
 {
-    std::wstring cmd = L"cmd.exe /c mklink /J \"" + link.wstring() + L"\" \""
-        + target.wstring() + L"\" >nul";
+    std::wstring cmd =
+        L"cmd.exe /c mklink /J \"" + link.wstring() + L"\" \"" + target.wstring() + L"\" >nul";
     STARTUPINFOW si {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi {};
-    if (!::CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
-                          nullptr, nullptr, &si, &pi)) {
+    if (!::CreateProcessW(nullptr,
+                          cmd.data(),
+                          nullptr,
+                          nullptr,
+                          FALSE,
+                          CREATE_NO_WINDOW,
+                          nullptr,
+                          nullptr,
+                          &si,
+                          &pi)) {
         return false;
     }
     ::WaitForSingleObject(pi.hProcess, 30000);
@@ -198,9 +206,13 @@ bool junction(const fs::path& link, const fs::path& target)
 /// Whether `path` is open somewhere without delete sharing
 bool heldWithoutDeleteSharing(const fs::path& path)
 {
-    HANDLE h = ::CreateFileW(path.wstring().c_str(), DELETE,
-                             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE h = ::CreateFileW(path.wstring().c_str(),
+                             DELETE,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                             nullptr,
+                             OPEN_EXISTING,
+                             FILE_ATTRIBUTE_NORMAL,
+                             nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         return ::GetLastError() == ERROR_SHARING_VIOLATION;
     }
@@ -217,8 +229,16 @@ HANDLE holdInAnotherProcess(const fs::path& path)
     STARTUPINFOW si {};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi {};
-    if (!::CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW,
-                          nullptr, nullptr, &si, &pi)) {
+    if (!::CreateProcessW(nullptr,
+                          cmd.data(),
+                          nullptr,
+                          nullptr,
+                          FALSE,
+                          CREATE_NO_WINDOW,
+                          nullptr,
+                          nullptr,
+                          &si,
+                          &pi)) {
         return nullptr;
     }
     ::CloseHandle(pi.hThread);
@@ -303,9 +323,13 @@ TEST(DeleteDirectory, aFileHeldWithDeleteSharingNeitherThrowsNorMisreports)
     const fs::path root = temp.path() / "tree";
     fs::create_directories(root);
     write(root / "held");
-    HANDLE h = ::CreateFileW((root / "held").wstring().c_str(), GENERIC_READ,
-                             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
-                             OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE h = ::CreateFileW((root / "held").wstring().c_str(),
+                             GENERIC_READ,
+                             FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                             nullptr,
+                             OPEN_EXISTING,
+                             FILE_ATTRIBUTE_NORMAL,
+                             nullptr);
     ASSERT_NE(h, INVALID_HANDLE_VALUE);
     bool removed = false;
     EXPECT_NO_THROW(removed = Base::FileInfo(root.string()).deleteDirectoryRecursive());

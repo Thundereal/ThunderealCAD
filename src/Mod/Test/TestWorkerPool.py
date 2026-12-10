@@ -2127,13 +2127,14 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertIn("TestWorkerPool._OnlyHere", info["Reason"])
         self.assertIn("cannot be restored in a worker", info["Reason"])
 
-    def testAClassThisProcessCannotMakeIsNotHandedOver(self):
+    def testAClassThisProcessCannotMakeIsHandedOverAllTheSame(self):
         """A document opened here without the module of one of its Python
-        objects (an addon not installed): the worker's copy fails the same
-        import and is answered unfit, after the copy was saved, a worker
-        started and the copy opened. Known here, so no worker is started:
-        the recompute is refused with the class and the import's error, and
-        made in process (docs/WorkerProcess.md sec 93)"""
+        objects (an addon not installed): made by its base class here, and
+        so in a worker, whose copy fails the same import. The pool tells the
+        worker which objects it could not make itself, so that copy is not
+        unfit: the recompute goes to a worker and is put in, with the result
+        the same as made here (docs/WorkerProcess.md sec 93 as amended,
+        report 294 -- one such object had sent every recompute here)"""
         folder = _temp.mkdtemp(prefix="fc-unmade-")
         self.addCleanup(shutil.rmtree, folder, True)
         module = "fc_unmade_%d" % os.getpid()
@@ -2174,20 +2175,24 @@ class TestWorkerRecompute(unittest.TestCase):
 
         self.doc.getObject("Plain").Input = 3
         before = self.pool.recomputeInfo()
-        self.assertFalse(self.pool.recompute())
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        self.assertTrue(self.pool.waitRecompute(120), self.pool.recomputeInfo())
         info = self.pool.recomputeInfo()
-        self.assertEqual(info["Started"], before["Started"], info)
-        self.assertEqual(self.pool.info()["Workers"], 0, self.pool.info())
-        self.assertIn("Gone (%s.Kept)" % module, info["Reason"])
-        self.assertIn("cannot be made in this process, nor in a worker", info["Reason"])
-        self.assertIn("No module named", info["Reason"])
-        # Asked again: refused again, with the same reason
-        self.assertFalse(self.pool.recompute())
-        self.assertEqual(self.pool.recomputeInfo()["Reason"], info["Reason"])
-        # Made here
-        self.doc.recompute()
+        self.assertEqual(info["Started"], before["Started"] + 1, info)
+        self.assertEqual((info["Applied"] - before["Applied"], info["Unfit"] - before["Unfit"],
+                          info["Failed"]), (1, 0, 0), info)
+        self.assertNotIn("nor in a worker", info["Reason"])
         self.assertEqual(self.doc.getObject("Plain").Result, 6)
         self.assertEqual(self.touched(), [])
+        # The same edit made in this process gives the same state: the object
+        # without its class is made by its base class here as there
+        byWorker = {o.Name: (o.State, o.isValid()) for o in self.doc.Objects}
+        self.doc.getObject("Plain").Input = 4
+        self.doc.recompute()
+        self.doc.getObject("Plain").Input = 3
+        self.doc.recompute()
+        self.assertEqual({o.Name: (o.State, o.isValid()) for o in self.doc.Objects}, byWorker)
+        self.assertEqual(self.doc.getObject("Plain").Result, 6)
 
     _KEPT = (
         "class Kept:\n"

@@ -1402,6 +1402,10 @@ struct WorkerPool::Private
     /// Copies before this one, gone once no worker is on one
     std::vector<std::string> oldCopies;
     std::vector<std::string> proxies;
+    /// Objects whose Python class this process could not make (an import
+    /// failed): made by their base class here, and so by a worker -- not
+    /// unfit there (docs/WorkerProcess.md sec 93, report 294)
+    std::vector<std::string> unmadeHere;
     std::string program;
     std::deque<JobId> queue;
     std::map<JobId, Entry> jobs;
@@ -1816,12 +1820,25 @@ bool WorkerPool::Private::takeCopy()
     // The objects with a Python class here: one a worker has not got would
     // recompute to nothing there
     proxies.clear();
+    unmadeHere.clear();
     {
         Base::PyGILStateLocker lock;
+        std::vector<Property*> props;
         for (auto obj : doc.getObjects()) {
             auto proxy = freecad_cast<PropertyPythonObject*>(obj->getPropertyByName("Proxy"));
             if (proxy && !proxy->getValue().isNone()) {
                 proxies.emplace_back(obj->getNameInDocument());
+            }
+            // Its class not made here (WorkerRecompute's unmadeHere()): the
+            // worker's copy fails the same import, and is fit all the same
+            props.clear();
+            obj->getPropertyList(props);
+            for (auto prop : props) {
+                auto py = freecad_cast<PropertyPythonObject*>(prop);
+                if (py && !py->restoreError().empty()) {
+                    unmadeHere.emplace_back(obj->getNameInDocument());
+                    break;
+                }
             }
         }
     }
@@ -1941,6 +1958,7 @@ json WorkerPool::Private::setupFor(Proc& proc)
     // (docs/WorkerProcess.md sec 24)
     json setup {{"type", "setup"},
                 {"proxies", proxies},
+                {"unmadeHere", unmadeHere},
                 {"name", doc.getName()},
                 {"label", doc.Label.getStrValue()},
                 {"relayLog", App::WorkerParams::getRelayLog()}};
@@ -4903,14 +4921,28 @@ int WorkerPool::serve()
             // copy is answered unfit, whatever the pool's list of objects
             // with a class says (docs/WorkerProcess.md sec 72). The list
             // is the pool's view of its own document; this is the copy's
+            // ...unless the pool could not make it either ("unmadeHere"):
+            // there and here it is made by its base class, the same result
+            // (sec 93, report 294). Only a class that fails HERE alone --
+            // an addon whose import needs the GUI -- makes the copy unfit
+            std::set<std::string> unmadeThere;
+            for (const auto& n : header.value("unmadeHere", json::array())) {
+                if (n.is_string()) {
+                    unmadeThere.insert(n.get<std::string>());
+                }
+            }
             std::string unmade;
             PropertyPythonObject::setRestoreFailed(
-                [&unmade](const PropertyPythonObject& prop, const std::string& cls,
-                          const std::string& error) {
+                [&unmade, &unmadeThere](const PropertyPythonObject& prop, const std::string& cls,
+                                        const std::string& error) {
                     if (!unmade.empty()) {
                         return;
                     }
                     auto owner = freecad_cast<DocumentObject*>(prop.getContainer());
+                    if (owner && owner->getNameInDocument()
+                        && unmadeThere.count(owner->getNameInDocument())) {
+                        return;
+                    }
                     unmade = (owner ? std::string(owner->getFullName()) : std::string("an object"))
                         + (cls.empty() ? std::string() : " (" + cls + ")")
                         + " cannot be restored in a worker: " + error;

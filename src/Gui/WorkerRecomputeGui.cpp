@@ -48,6 +48,7 @@
 #include "Control.h"
 #include "MainWindow.h"
 #include "ProgressBar.h"
+#include "WorkerIndicator.h"
 #include "WorkerRecomputeGui.h"
 #include <App/WorkerParams.h>
 
@@ -542,6 +543,34 @@ void onChanged(const App::Document& doc)
 namespace
 {
 
+/// A recompute made here although workers are on: said in the report view
+/// once a document and reason, and the last on the worker button's tool tip
+/// (report 294). Not for nothing to recompute, nor while workers are off
+void saidMadeHere(const App::Document& doc, const std::string& why)
+{
+    // Not the passing ones either: a document busy, or its recompute with
+    // the workers already, is no recompute made here instead
+    if (why.empty() || why == "nothing to recompute" || why == "the document is busy"
+        || why == "a recompute is with the workers already" || !App::WorkerPool::supported()) {
+        return;
+    }
+    static std::map<std::string, std::string> told;
+    static fastsignals::scoped_connection forget =
+        App::GetApplication().signalDeleteDocument.connect([](const App::Document& d) {
+            told.erase(d.getName());
+        });
+    const QString text = QObject::tr("%1: recomputed in this process, not by a worker: %2")
+                             .arg(QString::fromUtf8(doc.Label.getValue()),
+                                  QString::fromStdString(why));
+    WorkerIndicator::noteMadeHere(text);
+    auto& last = told[doc.getName()];
+    if (last == why) {
+        return;
+    }
+    last = why;
+    Base::Console().warning("%s\n", text.toUtf8().constData());
+}
+
 bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
 {
     static fastsignals::scoped_connection conn =
@@ -566,6 +595,7 @@ bool handOver(App::Document& doc, bool force = false, bool warnErrors = false)
     std::string why;
     if (!App::WorkerRecompute::start(doc, {}, &why, force)) {
         FC_LOG(doc.getName() << ": not recomputed by a worker: " << why);
+        saidMadeHere(doc, why);
         return false;
     }
     Watch watch = watchOf(App::WorkerRecompute::info(doc));

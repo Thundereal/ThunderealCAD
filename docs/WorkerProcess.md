@@ -6157,10 +6157,34 @@ stays the worker's to answer (sec 72). A class made here and failed only in
 a worker (an addon whose import needs the GUI) is the worker's to answer as
 before.
 
-Tests: `TestWorkerPool.TestWorkerRecompute.testAClassThisProcessCannotMakeIsNotHandedOver`
-(a document saved with a Python object, reopened with its module gone: no
-worker started, the reason names the class and the import's error, asked
-again the same, made here) and `testAClassMadeHereIsHandedOver`.
+**Amended 2026-12-10 (report 294): handed over all the same.** The refusal
+sent every recompute of such a document here, where the object is made no
+better: here and in a worker alike it is made by its base class, its own
+code gone. The scanner without its addons made all of its migration
+recompute in this process for one lens. Now:
+
+- the pool lists, with the setup it sends a worker for a copy, the
+  objects this process could not make (`"unmadeHere"`, beside `"proxies"`);
+- a worker whose copy's restore fails for one of those carries on: the
+  same failure as here, the same result. The copy is unfit (sec 72) only
+  for a class that fails in the worker alone -- an addon whose import
+  needs the GUI;
+- `WorkerRecompute::start()` no longer refuses. It says once per document
+  and set of classes, as a warning, "<doc>: <obj> (<module.Class>): its
+  class is missing (<error>); it is made by its base class";
+- and, apart from that, any recompute made in this process although
+  workers are on is said once per document and reason (a warning) by the
+  GUI's hand-over, and the last of them is on the tooltip of the status
+  bar's worker button (sec 106). Passing reasons -- nothing to recompute,
+  the document busy, a recompute with the workers already -- are not said.
+
+No setting was added.
+
+Tests: `TestWorkerPool.TestWorkerRecompute.testAClassThisProcessCannotMakeIsHandedOverAllTheSame`
+(a document saved with a Python object, reopened with its module gone: the
+recompute goes to a worker and is put in, not unfit, and gives the state
+the same edit gives made here), `testAClassAWorkerCannotRestoreMakesTheRecomputeUnfit`
+(sec 72 unchanged) and `testAClassMadeHereIsHandedOver`.
 
 ## 94. A group's mirror of its children's visibility is not an edit (2026-12-08)
 

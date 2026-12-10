@@ -61,13 +61,34 @@ public:
     int keys = 0;
 
 protected:
-    void mousePressEvent(QMouseEvent*) override { ++presses; }
-    void mouseReleaseEvent(QMouseEvent*) override { ++releases; }
-    void mouseMoveEvent(QMouseEvent*) override { ++moves; }
-    void wheelEvent(QWheelEvent*) override { ++wheels; }
-    void contextMenuEvent(QContextMenuEvent*) override { ++menus; }
-    void keyPressEvent(QKeyEvent*) override { ++keys; }
-    void keyReleaseEvent(QKeyEvent*) override { ++keys; }
+    void mousePressEvent(QMouseEvent*) override
+    {
+        ++presses;
+    }
+    void mouseReleaseEvent(QMouseEvent*) override
+    {
+        ++releases;
+    }
+    void mouseMoveEvent(QMouseEvent*) override
+    {
+        ++moves;
+    }
+    void wheelEvent(QWheelEvent*) override
+    {
+        ++wheels;
+    }
+    void contextMenuEvent(QContextMenuEvent*) override
+    {
+        ++menus;
+    }
+    void keyPressEvent(QKeyEvent*) override
+    {
+        ++keys;
+    }
+    void keyReleaseEvent(QKeyEvent*) override
+    {
+        ++keys;
+    }
 };
 
 class DragAbortTest: public ::testing::Test
@@ -100,32 +121,55 @@ protected:
     DragAbort::Token beginDrag(bool otherButtonsAbort = true, QObject* owner = nullptr)
     {
         press(view.get(), Qt::LeftButton, Qt::LeftButton);
-        return DragAbort::begin(
-            {Qt::LeftButton, otherButtonsAbort, [this] { ++aborts; }, "test", owner});
+        return DragAbort::begin({Qt::LeftButton,
+                                 otherButtonsAbort,
+                                 [this] {
+                                     ++aborts;
+                                 },
+                                 "test",
+                                 owner});
     }
 
     static void press(QWidget* w, Qt::MouseButton button, Qt::MouseButtons buttons)
     {
-        QMouseEvent ev(QEvent::MouseButtonPress, QPointF(5, 5), QPointF(5, 5), button, buttons,
+        QMouseEvent ev(QEvent::MouseButtonPress,
+                       QPointF(5, 5),
+                       QPointF(5, 5),
+                       button,
+                       buttons,
                        Qt::NoModifier);
         QApplication::sendEvent(w, &ev);
     }
     static void release(QWidget* w, Qt::MouseButton button, Qt::MouseButtons buttons)
     {
-        QMouseEvent ev(QEvent::MouseButtonRelease, QPointF(5, 5), QPointF(5, 5), button,
-                       buttons, Qt::NoModifier);
+        QMouseEvent ev(QEvent::MouseButtonRelease,
+                       QPointF(5, 5),
+                       QPointF(5, 5),
+                       button,
+                       buttons,
+                       Qt::NoModifier);
         QApplication::sendEvent(w, &ev);
     }
     static void move(QWidget* w, Qt::MouseButtons buttons)
     {
-        QMouseEvent ev(QEvent::MouseMove, QPointF(9, 9), QPointF(9, 9), Qt::NoButton, buttons,
+        QMouseEvent ev(QEvent::MouseMove,
+                       QPointF(9, 9),
+                       QPointF(9, 9),
+                       Qt::NoButton,
+                       buttons,
                        Qt::NoModifier);
         QApplication::sendEvent(w, &ev);
     }
     static void wheel(QWidget* w)
     {
-        QWheelEvent ev(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, 120), Qt::LeftButton,
-                       Qt::NoModifier, Qt::NoScrollPhase, false);
+        QWheelEvent ev(QPointF(5, 5),
+                       QPointF(5, 5),
+                       QPoint(),
+                       QPoint(0, 120),
+                       Qt::LeftButton,
+                       Qt::NoModifier,
+                       Qt::NoScrollPhase,
+                       false);
         QApplication::sendEvent(w, &ev);
     }
     static void menu(QWidget* w)
@@ -202,8 +246,8 @@ TEST_F(DragAbortTest, escAbortsForAnyReceiverAndTakesTheRest)
     // the context menu Windows shows with the last release
     menu(view.get());
     EXPECT_EQ(view->moves + view->wheels + view->presses - 1 + view->menus + view->releases, 0)
-        << view->moves << " " << view->wheels << " " << view->presses << " " << view->menus
-        << " " << view->releases;
+        << view->moves << " " << view->wheels << " " << view->presses << " " << view->menus << " "
+        << view->releases;
     QCoreApplication::processEvents();
     EXPECT_FALSE(DragAbort::watching()) << "gone once the gesture is over";
     // the next Esc and click mean what they always meant
@@ -262,7 +306,13 @@ TEST_F(DragAbortTest, aSecondDragPutsTheFirstBack)
 {
     auto first = beginDrag();
     int second = 0;
-    auto token = DragAbort::begin({Qt::LeftButton, true, [&second] { ++second; }, "second", {}});
+    auto token = DragAbort::begin({Qt::LeftButton,
+                                   true,
+                                   [&second] {
+                                       ++second;
+                                   },
+                                   "second",
+                                   {}});
     EXPECT_EQ(aborts, 1);
     EXPECT_TRUE(DragAbort::dragging());
     DragAbort::end(first);  // no-op: not the registered drag
@@ -335,8 +385,7 @@ public:
     int taken = 0;
     bool eventFilter(QObject*, QEvent* e) override
     {
-        if (e->type() == QEvent::KeyPress
-            && static_cast<QKeyEvent*>(e)->key() == Qt::Key_Escape) {
+        if (e->type() == QEvent::KeyPress && static_cast<QKeyEvent*>(e)->key() == Qt::Key_Escape) {
             ++taken;
             return true;
         }

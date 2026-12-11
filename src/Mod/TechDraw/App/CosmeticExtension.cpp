@@ -82,11 +82,13 @@ TechDraw::DrawViewPart*  CosmeticExtension::getOwner()
 void CosmeticExtension::clearCosmeticVertexes()
 {
     std::vector<TechDraw::CosmeticVertex*> cVerts = CosmeticVertexes.getValues();
+    std::vector<CosmeticVertex*> noVerts;
+    // set first, deleted after: the transaction copies the list as it is
+    // set, and a record deleted before would be copied deleted (389)
+    CosmeticVertexes.setValues(noVerts);
     for (auto& vert : cVerts) {
         delete vert;
     }
-    std::vector<CosmeticVertex*> noVerts;
-    CosmeticVertexes.setValues(noVerts);
 }
 
 /// add the cosmetic verts in the property list to view's vertex geometry list
@@ -230,15 +232,21 @@ void CosmeticExtension::removeCosmeticVertex(const std::string& delTag)
 {
 //    Base::Console().Message("DVP::removeCV(%s)\n", delTag.c_str());
     std::vector<CosmeticVertex*> cVerts = CosmeticVertexes.getValues();
+    std::vector<CosmeticVertex*> gone;
     std::vector<CosmeticVertex*> newVerts;
     for (auto& cv: cVerts) {
         if (cv->getTagAsString() == delTag)  {
-            delete cv;
+            gone.push_back(cv);
         } else {
             newVerts.push_back(cv);
         }
     }
+    // set first, deleted after: the transaction copies the list as it is
+    // set, and a record deleted before would be copied deleted (389)
     CosmeticVertexes.setValues(newVerts);
+    for (auto& cv : gone) {
+        delete cv;
+    }
 }
 
 /// remove the cosmetic vertices with the given tags from the list property
@@ -256,11 +264,13 @@ void CosmeticExtension::removeCosmeticVertex(const std::vector<std::string>& del
 void CosmeticExtension::clearCosmeticEdges()
 {
     std::vector<TechDraw::CosmeticEdge*> cEdges = CosmeticEdges.getValues();
+    std::vector<CosmeticEdge*> noEdges;
+    // set first, deleted after: the transaction copies the list as it is
+    // set, and a record deleted before would be copied deleted (389)
+    CosmeticEdges.setValues(noEdges);
     for (auto& edge : cEdges) {
         delete edge;
     }
-    std::vector<CosmeticEdge*> noEdges;
-    CosmeticEdges.setValues(noEdges);
 }
 
 /// add the cosmetic edges to geometry edge list
@@ -387,15 +397,21 @@ void CosmeticExtension::removeCosmeticEdge(const std::string& delTag)
 {
 //    Base::Console().Message("DVP::removeCE(%s)\n", delTag.c_str());
     std::vector<CosmeticEdge*> cEdges = CosmeticEdges.getValues();
+    std::vector<CosmeticEdge*> gone;
     std::vector<CosmeticEdge*> newEdges;
     for (auto& ce: cEdges) {
         if (ce->getTagAsString() == delTag)  {
-            delete ce;
+            gone.push_back(ce);
         } else {
             newEdges.push_back(ce);
         }
     }
+    // set first, deleted after: the transaction copies the list as it is
+    // set, and a record deleted before would be copied deleted (389)
     CosmeticEdges.setValues(newEdges);
+    for (auto& ce : gone) {
+        delete ce;
+    }
 }
 
 
@@ -413,11 +429,13 @@ void CosmeticExtension::removeCosmeticEdge(const std::vector<std::string>& delTa
 void CosmeticExtension::clearCenterLines()
 {
     std::vector<TechDraw::CenterLine*> cLines = CenterLines.getValues();
+    std::vector<CenterLine*> noLines;
+    // set first, deleted after: the transaction copies the list as it is
+    // set, and a record deleted before would be copied deleted (389)
+    CenterLines.setValues(noLines);
     for (auto& line : cLines) {
         delete line;
     }
-    std::vector<CenterLine*> noLines;
-    CenterLines.setValues(noLines);
 }
 
 int CosmeticExtension::add1CLToGE(const std::string& tag)
@@ -770,15 +788,21 @@ void CosmeticExtension::removeCenterLine(const std::string& delTag)
 {
 //    Base::Console().Message("DVP::removeCL(%s)\n", delTag.c_str());
     std::vector<CenterLine*> cLines = CenterLines.getValues();
+    std::vector<CenterLine*> gone;
     std::vector<CenterLine*> newLines;
     for (auto& cl: cLines) {
         if (cl->getTagAsString() == delTag)  {
-            delete cl;
+            gone.push_back(cl);
         } else {
             newLines.push_back(cl);
         }
     }
+    // set first, deleted after: the transaction copies the list as it is
+    // set, and a record deleted before would be copied deleted (389)
     CenterLines.setValues(newLines);
+    for (auto& cl : gone) {
+        delete cl;
+    }
 }
 
 void CosmeticExtension::removeCenterLine(const std::vector<std::string>& delTags)

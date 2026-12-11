@@ -1167,6 +1167,7 @@ Preferences/Workers/BootSandbox be7bc17f21
 Preferences/Workers/CheckCommand 67e257b05b
 Preferences/Workers/Command 47b059b937
 Preferences/Workers/CopyDelaySeconds 43af91009b
+Preferences/Workers/CopyDelaySeconds 809e3ea5dd
 Preferences/Workers/CopyInBackground bd90f08e40
 Preferences/Workers/CrashLines b7c6c0601f
 Preferences/Workers/DelayFirstReadySeconds 5520d5b54b
@@ -1189,6 +1190,7 @@ Preferences/Workers/KeepOpenMemoryUse 4daa436ceb
 Preferences/Workers/KeepOpenPressure 1fcd6a0a31
 Preferences/Workers/MeshInWorker 532b2624c7
 Preferences/Workers/MeshTimeout db94f0a14c
+Preferences/Workers/MoveBesideJobs 40fdc6a767
 Preferences/Workers/MoveWhenIdleSeconds bc17d340be
 Preferences/Workers/NoteGuiUp 8c76cfbf46
 Preferences/Workers/PutInFault 890196caca

@@ -157,6 +157,12 @@ PyMethodDef Application::Methods[] = {
      "Get the directory of the documentation"},
     {"getHomePath",    (PyCFunction) Application::sGetHomePath, METH_VARARGS,
      "Get the home path, i.e. the parent directory of the executable"},
+    {"ensureCoreApplication", (PyCFunction) Application::sEnsureCoreApplication, METH_VARARGS,
+     "ensureCoreApplication() -> bool\n\n"
+     "A Qt application for this process, which the workers and the helpers need: the\n"
+     "GUI's, or one made here -- only on the main thread. A console script whose\n"
+     "first worker or helper use is on a thread of its own calls this on the main\n"
+     "thread first. False on another thread with none yet."},
 
     {"loadFile",       (PyCFunction) Application::sLoadFile, METH_VARARGS,
      "loadFile(string=filename,[string=module]) -> None\n\n"
@@ -1328,6 +1334,13 @@ PyObject* Application::sGetHelpPath(PyObject * /*self*/, PyObject *args)
 
     Py::String user_macro_dir(Application::getHelpDir(),"utf-8");
     return Py::new_reference_to(user_macro_dir);
+}
+
+PyObject* Application::sEnsureCoreApplication(PyObject * /*self*/, PyObject *args)
+{
+    if (!PyArg_ParseTuple(args, ""))
+        return nullptr;
+    return Py::new_reference_to(Py::Boolean(Application::ensureCoreApplication()));
 }
 
 PyObject* Application::sGetHomePath(PyObject * /*self*/, PyObject *args)

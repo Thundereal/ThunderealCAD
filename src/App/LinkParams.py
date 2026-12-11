@@ -57,9 +57,8 @@ Stores the last user choice of whether to apply CopyOnChange setup to all link
 that links to the same configurable object'''),
     ParamBool('ShowElement', True,
         title = 'Show array element in Link array',
-        doc = 'Default value of the "ShowElement" property in an App::Link object,\n'
-              'which specifies whether to show the link array element as individual\n'
-              'object in the tree view.'),
+        doc = "Default of the Show Element property of a new link: whether the elements of a "
+              "link array are listed as their own items in the tree view."),
 ]
 
 def declare():

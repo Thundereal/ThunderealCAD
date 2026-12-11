@@ -228,7 +228,7 @@ void DlgSettingsObjects::retranslateUi()
     // Auto generated code (Gui/PreferencePages/DlgSettingsObjects.py:retranslate)
     buttonCreateOrigin->setText(tr("Apply to existing objects"));
     GeoGroupAllowCrossLink->setToolTip(QApplication::translate("GroupParams", App::GroupParams::docGeoGroupAllowCrossLink()));
-    GeoGroupAllowCrossLink->setText(QObject::tr("Allow cross coordinate links in GeoFeatureGroup (App::Part)"));
+    GeoGroupAllowCrossLink->setText(QObject::tr("Allow links out of a Part"));
     CreateGroupInGroup->setToolTip(QApplication::translate("GroupParams", App::GroupParams::docCreateGroupInGroup()));
     CreateGroupInGroup->setText(QObject::tr("Create new group inside current selected group"));
     groupAppLink->setTitle(QObject::tr("App::Link"));

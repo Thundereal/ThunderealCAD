@@ -147,9 +147,7 @@ static const App::ParamRegistry::Registrar _LinkParamsRegistrar({
 "that links to the same configurable object"),
     App::ParamInfo("App", "LinkParams", "User parameter:BaseApp/Preferences/Link", "ShowElement", "ShowElement", App::ParamInfo::Bool, true)
         .setTitle("Show array element in Link array")
-        .setDoc("Default value of the \"ShowElement\" property in an App::Link object,\n"
-"which specifies whether to show the link array element as individual\n"
-"object in the tree view."),
+        .setDoc("Default of the Show Element property of a new link: whether the elements of a link array are listed as their own items in the tree view."),
 }, [] { (void)instance(); }, false);
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -311,9 +309,7 @@ void LinkParams::removeCopyOnChangeApplyToAll() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *LinkParams::docShowElement() {
     return QT_TRANSLATE_NOOP("LinkParams",
-"Default value of the \"ShowElement\" property in an App::Link object,\n"
-"which specifies whether to show the link array element as individual\n"
-"object in the tree view.");
+"Default of the Show Element property of a new link: whether the elements of a link array are listed as their own items in the tree view.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

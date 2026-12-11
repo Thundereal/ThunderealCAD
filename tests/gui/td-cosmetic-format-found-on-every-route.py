@@ -1,0 +1,463 @@
+"""A cosmetic edge and a centre line keep their format on every route that
+puts a stored projection back (371).
+
+The user, on a TechDraw page of the Windows stage: "there is an edge
+selected in Techdraw. two problems. 1, the selected edge is rendered
+thinner than the unselected state. 2, I cannot hide this edge, even though
+I double click and set it to invisible. Other edges can."
+
+Read from the code (dwin): CosmeticEdge and CenterLine are given a new tag
+at each restore, CosmeticVertex keeps its own; the stored projection keeps
+each edge's cosmetic tag. A projection put back from the store -- an open
+that reuses it, an undo or a redo, a worker's result put in -- then names
+records that are not there: the page draws the edge with no format, and
+the line-decor dialog has none to change.
+
+A box seen from above, a diagonal cosmetic line and a centre line on its
+face. Per route, read off the page and the view:
+  - the cosmetic edge, and the centre line, are found by selection
+    (getCosmeticEdgeBySelection, getCenterLineBySelection);
+  - its page item is drawn at its format's width, and the same width when
+    selected;
+  - double-clicked, "Visible" set to False in the line-decor dialog, OK:
+    its page item is hidden.
+  - an edge saved hidden stays off the page.
+And once: a cosmetic edge and a centre line made in the same second have
+ids of their own (each class seeds its random tags by the second).
+Routes: as made (the control); saved and opened again; an older file
+(no ids saved, the edge and the centre line sharing a tag) and one whose
+stored projection names tags no record has (the stored
+projection reused); an undo and a redo of a change of the view's scale; a worker's
+recompute put in.
+"""
+import os
+import time
+import traceback
+
+import FreeCAD
+import FreeCADGui
+from PySide import QtCore, QtGui, QtWidgets
+
+try:
+    from PySide6 import QtTest
+except ImportError:
+    from PySide2 import QtTest
+
+OUT = os.path.realpath(os.environ["GT_OUT"])
+RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
+WORKERS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Workers")
+TDGEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General")
+V = FreeCAD.Vector
+EDGE = QtWidgets.QGraphicsItem.UserType + 103
+KEEP = []
+WEIGHT = 0.7  # the cosmetic edge's own width, mm: unlike the view's lines
+
+
+def note(msg):
+    with open(RESULT, "a", encoding="utf-8") as f:
+        f.write(str(msg) + "\n")
+
+
+def check(name, cond, detail=""):
+    note(("PASS " if cond else "FAIL ") + name + (" | " + str(detail) if detail else ""))
+    return cond
+
+
+def pump(seconds):
+    end = time.time() + seconds
+    while time.time() < end:
+        QtWidgets.QApplication.processEvents()
+        time.sleep(0.01)
+
+
+def making(doc):
+    return any(getattr(o, "waitingForResult", lambda: False)() for o in doc.Objects
+               if hasattr(o, "waitingForResult"))
+
+
+def settle(doc, seconds=60):
+    end = time.time() + seconds
+    pump(0.5)
+    while (making(doc) or doc.Recomputing) and time.time() < end:
+        pump(0.1)
+    pump(1.0)
+
+
+def page_view():
+    for gv in FreeCADGui.getMainWindow().findChildren(QtWidgets.QGraphicsView):
+        if gv.isVisible() and gv.metaObject().className() == "TechDrawGui::QGVPage":
+            return gv
+    return None
+
+
+def items(gv):
+    """the page's edge items: (item, scene rect)"""
+    found = []
+    its = gv.scene().items()
+    KEEP.append(its)
+    for it in its:
+        if it.type() == EDGE and it.isVisible():
+            found.append((it, it.sceneBoundingRect()))
+    return found
+
+
+def diagonals(gv):
+    return [(p, r) for p, r in items(gv) if r.width() > 20 and r.height() > 20]
+
+
+def diagonal(gv):
+    """the cosmetic line: the largest edge neither horizontal nor vertical"""
+    found = diagonals(gv)
+    return max(found, key=lambda pr: pr[1].width())[0] if found else None
+
+
+def centre(gv):
+    """the centre line: the vertical edge midway between the box's two
+    vertical sides -- where it was found as made (cl_x)"""
+    verticals = [(p, r) for p, r in items(gv) if r.width() < 15 and r.height() > 50]
+    want = STATE.get("cl_x")
+    if want is None:
+        if len(verticals) < 3:
+            return None
+        verticals.sort(key=lambda pr: pr[1].center().x())
+        return verticals[len(verticals) // 2][0]
+    for p, r in verticals:
+        if abs(r.center().x() - want) < 2:
+            return p
+    return None
+
+
+def width(item):
+    """how wide the page draws `item`: its ink -- pixels unlike the page's
+    paper -- over its scene rectangle, per pixel of its length. The pen is
+    not reachable from Python (a QGraphicsPathItem is not a QObject)"""
+    gv = page_view()
+    rect = item.sceneBoundingRect()
+    gv.centerOn(rect.center())
+    pump(0.5)
+    port = gv.viewport()
+    port.repaint()
+    pump(0.2)
+    img = port.grab().toImage()
+    tl = gv.mapFromScene(rect.topLeft())
+    br = gv.mapFromScene(rect.bottomRight())
+    ratio = img.devicePixelRatio()
+    x0, x1 = int(min(tl.x(), br.x()) * ratio) - 3, int(max(tl.x(), br.x()) * ratio) + 3
+    y0, y1 = int(min(tl.y(), br.y()) * ratio) - 3, int(max(tl.y(), br.y()) * ratio) + 3
+    paper = QtGui.QColor(img.pixel(max(0, x0 - 6), max(0, y0 - 6)))
+    ink = 0
+    for y in range(max(0, y0), min(img.height(), y1 + 1)):
+        for x in range(max(0, x0), min(img.width(), x1 + 1)):
+            c = QtGui.QColor(img.pixel(x, y))
+            if abs(c.red() - paper.red()) + abs(c.green() - paper.green()) \
+                    + abs(c.blue() - paper.blue()) > 120:
+                ink += 1
+    length = max(1.0, ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5)
+    return round(ink / length, 2)
+
+
+def double_click(gv, item):
+    """a double click on the line itself, clear of any other: a fifth of the
+    way along the diagonal (its middle is where it crosses the centre line),
+    and near the end of a vertical one, past the box it runs through"""
+    r = item.sceneBoundingRect()
+    if r.width() < 15:
+        point = QtCore.QPointF(r.center().x(), r.top() + min(10.0, 0.02 * r.height()))
+    else:
+        point = item.mapToScene(item.shape().pointAtPercent(0.2))
+    QtTest.QTest.mouseDClick(gv.viewport(), QtCore.Qt.LeftButton, QtCore.Qt.NoModifier,
+                             gv.mapFromScene(point))
+    pump(1.0)
+
+
+def decor_panel():
+    for w in FreeCADGui.getMainWindow().findChildren(QtWidgets.QComboBox, "cb_Visible"):
+        if w.isVisible():
+            return w
+    return None
+
+
+def accept_panel():
+    for box in FreeCADGui.getMainWindow().findChildren(QtWidgets.QDialogButtonBox):
+        ok = box.button(QtWidgets.QDialogButtonBox.Ok)
+        if ok is not None and ok.isVisible():
+            ok.click()
+            pump(1.5)
+            return True
+    return False
+
+
+def index_of(view, finder):
+    for i in range(400):
+        try:
+            if finder("Edge%d" % i) is not None:
+                return "Edge%d" % i
+        except Exception:
+            pass
+    return None
+
+
+def make_scratch():
+    doc = FreeCAD.newDocument("Same371")
+    box = doc.addObject("Part::Box", "Box")
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    template.Template = os.path.join(
+        FreeCAD.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg")
+    page.Template = template
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    page.addView(view)
+    view.Source = [box]
+    view.Direction = V(0, 0, 1)
+    doc.recompute()
+    settle(doc)
+    return doc
+
+
+def make(path):
+    doc = FreeCAD.newDocument("Format371")
+    box = doc.addObject("Part::Box", "Box")
+    box.Length, box.Width, box.Height = 40, 30, 20
+    page = doc.addObject("TechDraw::DrawPage", "Page")
+    template = doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+    template.Template = os.path.join(
+        FreeCAD.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg")
+    page.Template = template
+    view = doc.addObject("TechDraw::DrawViewPart", "View")
+    page.addView(view)
+    view.Source = [box]
+    view.Direction = V(0, 0, 1)
+    view.X, view.Y = 120, 120
+    doc.recompute()
+    settle(doc)
+    # each made a second after the other: their tags are seeded by the
+    # second (the collision row is its own, below)
+    tag = view.makeCosmeticLine(V(-15, -10, 0), V(15, 10, 0))
+    ce = view.getCosmeticEdge(tag)
+    fmt = dict(ce.Format)
+    fmt["weight"] = WEIGHT
+    ce.Format = fmt
+    pump(1.2)
+    cl_tag = view.makeCenterLine(["Face0"], 0)
+    pump(1.2)
+    # a short one, saved hidden: it stays off the page on every route
+    hidden = view.makeCosmeticLine(V(-18, -13, 0), V(-12, -8, 0))
+    hf = view.getCosmeticEdge(hidden)
+    fmt = dict(hf.Format)
+    fmt["visible"] = False
+    hf.Format = fmt
+    doc.recompute()
+    settle(doc)
+    STATE["tags"] = (tag, cl_tag, hidden)
+    note("INFO tags: %s" % (STATE["tags"],))
+    # deflate, which zipfile reads, for the older files made from it
+    doc.BlobCompression = "Deflate"
+    doc.saveAs(path)
+    return doc
+
+
+def look(doc, route):
+    """the route's claims, on the document as it is"""
+    view = doc.getObject("View")
+    FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
+    pump(2.0)
+    gv = page_view()
+    if not check(route + ": the page is open", gv is not None):
+        return
+    ce_name = index_of(view, view.getCosmeticEdgeBySelection)
+    cl_name = index_of(view, view.getCenterLineBySelection)
+    check(route + ": the cosmetic edge is found by selection", ce_name is not None, ce_name)
+    check(route + ": the edge saved hidden stays hidden", len(diagonals(gv)) == 1,
+          [r for _, r in diagonals(gv)])
+    check(route + ": the centre line is found by selection", cl_name is not None, cl_name)
+    for what, find in (("the cosmetic edge", diagonal), ("the centre line", centre)):
+        item = find(gv)
+        if not check(route + ": " + what + " is on the page", item is not None):
+            continue
+        before = width(item)
+        FreeCADGui.Selection.clearSelection()
+        item.setSelected(True)
+        pump(0.5)
+        selected = width(item)
+        item.setSelected(False)
+        FreeCADGui.Selection.clearSelection()
+        pump(0.3)
+        note("INFO %s: %s width %.2f, selected %.2f" % (route, what, before, selected))
+        if what == "the cosmetic edge":
+            made = STATE.get("made") or before
+            check(route + ": " + what + " is drawn at its own width, as made",
+                  before > 0 and abs(before - made) <= 0.15 * made, (before, made))
+        check(route + ": " + what + " is as wide selected as not",
+              before > 0 and abs(before - selected) <= 0.15 * before, (before, selected))
+        double_click(gv, item)
+        combo = decor_panel()
+        if not check(route + ": " + what + ": the line-decor dialog opens", combo is not None):
+            FreeCADGui.Control.closeDialog()
+            pump(0.5)
+            continue
+        combo.setCurrentIndex(combo.findText("False"))
+        note("INFO %s: %s: the dialog's Visible %r (items %s)" % (
+            route, what, combo.currentText(), [combo.itemText(i) for i in range(combo.count())]))
+        accepted = accept_panel()
+        name = ce_name if what == "the cosmetic edge" else cl_name
+        rec = None
+        try:
+            if name:
+                rec = (view.getCosmeticEdgeBySelection(name) if what == "the cosmetic edge"
+                       else view.getCenterLineBySelection(name))
+        except Exception:
+            rec = None
+        note("INFO %s: %s: OK pressed %s, dialog open after %s, record's format %s" % (
+            route, what, accepted, decor_panel() is not None,
+            dict(rec.Format) if rec is not None else None))
+        doc.recompute()
+        settle(doc)
+        again = find(page_view())
+        check(route + ": " + what + ": set invisible, it is hidden on the page",
+              again is None or not again.isVisible(),
+              None if again is None else again.isVisible())
+
+
+STATE = {}
+
+OLD_EDGE = "6a1f0c2e-1111-4a5b-9c3d-0e1f2a3b4c5d"
+OLD_HIDDEN = "6a1f0c2e-3333-4a5b-9c3d-0e1f2a3b4c5d"
+OLD_STALE = "6a1f0c2e-9999-4a5b-9c3d-0e1f2a3b4c5d"
+
+
+def older(path, out, stale):
+    """The file as a build before 371 wrote it: no <Tag> in a cosmetic edge
+    or a centre line, each record's geometry and the stored projection
+    naming it by a random tag -- the edge and the centre line by the SAME
+    one, as two classes first used in the same second gave them. `stale`:
+    the stored projection names tags no record has, as one made in a later
+    session did (each open gave the records new tags)."""
+    import re
+    import shutil
+    import zipfile as zf
+
+    with zf.ZipFile(path) as z:
+        items_ = [(i, z.read(i.filename)) for i in z.infolist()]
+    files = {i.filename: d for i, d in items_}
+    text = files["Document.xml"].decode("utf-8")
+    edge, line, hidden = STATE["tags"]
+    text = re.sub(r'\n\s*<Tag value="[0-9]+"/>', "", text)
+    cut = text.find('name="ProjectedGeometry"')
+    head, tail = text[:cut], text[cut:]
+    names = {edge: OLD_EDGE, line: OLD_EDGE, hidden: OLD_HIDDEN}
+    for new, old in names.items():
+        head = head.replace('CosmeticTag value="%s"' % new, 'CosmeticTag value="%s"' % old)
+        tail = tail.replace('CosmeticTag value="%s"' % new, 'CosmeticTag value="%s"' % (
+            OLD_STALE if stale else old))
+    files["Document.xml"] = (head + tail).encode("utf-8")
+    with zf.ZipFile(out, "w", zf.ZIP_DEFLATED) as z:
+        for i, _ in items_:
+            z.writestr(i, files[i.filename])
+
+
+
+
+def run():
+    try:
+        TDGEN.SetBool("StoreProjectedGeometry", True)
+        # made in the same second: a cosmetic edge and a centre line of one view
+        scratch = make_scratch()
+        view = scratch.getObject("View")
+        a = view.makeCosmeticLine(V(-15, -10, 0), V(15, 10, 0))
+        b = view.makeCenterLine(["Face0"], 0)
+        check("made in the same second, a cosmetic edge and a centre line have ids of their own",
+              a != b, (a, b))
+        FreeCAD.closeDocument(scratch.Name)
+        pump(0.5)
+        path = os.path.join(OUT, "format371.FCStd")
+        doc = make(path)
+        # the control, as made; its own width, to judge the others by
+        FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
+        pump(2.0)
+        gv = page_view()
+        item = diagonal(gv) if gv else None
+        STATE["made"] = width(item) if item else None
+        cl = centre(gv) if gv else None
+        STATE["cl_x"] = cl.sceneBoundingRect().center().x() if cl else None
+        note("INFO as made: the centre line at x %s, %s long" % (
+            STATE["cl_x"], cl.sceneBoundingRect().height() if cl else None))
+        note("INFO as made: the cosmetic edge's width %s" % STATE["made"])
+        look(doc, "as made")
+        FreeCAD.closeDocument(doc.Name)
+        pump(1.0)
+
+        # saved and opened again: the stored projection reused
+        doc = FreeCAD.openDocument(path)
+        settle(doc)
+        look(doc, "opened again")
+        FreeCAD.closeDocument(doc.Name)
+        pump(1.0)
+
+        # older files: the stored projection put back over records that had
+        # no ids saved -- one whose tags the records share, and one whose
+        # projection names tags no record has (the first open makes the
+        # view's cosmetics again from the records)
+        for name, stale in (("an older file", False),
+                            ("an older file, its projection a later session's", True)):
+            out = os.path.join(OUT, "older-%d.FCStd" % stale)
+            older(path, out, stale)
+            doc = FreeCAD.openDocument(out)
+            settle(doc)
+            view = doc.getObject("View")
+            ids = ([e.Tag for e in view.CosmeticEdges] if hasattr(view, "CosmeticEdges") else [])
+            note("INFO %s: the edges' ids after the open %s" % (name, ids))
+            look(doc, name)
+            FreeCAD.closeDocument(doc.Name)
+            pump(1.0)
+
+        # an undo and a redo of a change of the view's scale
+        doc = FreeCAD.openDocument(path)
+        settle(doc)
+        view = doc.getObject("View")
+        # a change that projects again: the undo puts the stored projection
+        # back (onUndoRedoFinished), and so does the redo
+        doc.openTransaction("Scale View")
+        view.Scale = 1.5
+        doc.commitTransaction()
+        doc.recompute()
+        settle(doc)
+        doc.undo()
+        settle(doc)
+        doc.redo()
+        settle(doc)
+        look(doc, "undone and redone")
+        FreeCAD.closeDocument(doc.Name)
+        pump(1.0)
+
+        # a worker's recompute put in
+        WORKERS.SetBool("RecomputeCommand", True)
+        doc = FreeCAD.openDocument(path)
+        settle(doc)
+        box = doc.getObject("Box")
+        box.Height = 25
+        pool = FreeCAD.workerPool(doc)
+        # the GUI's recompute, which goes to a worker (the console's does not)
+        FreeCADGui.runCommand("Std_Refresh")
+        pump(0.5)
+        end = time.time() + 120
+        while (pool.recomputing() or making(doc)) and time.time() < end:
+            pump(0.1)
+        settle(doc)
+        info = pool.recomputeInfo()
+        check("by a worker: made there and put in", info.get("Applied", 0) >= 1,
+              {k: info.get(k) for k in ("Applied", "Cancelled", "Failed", "Reason")})
+        look(doc, "by a worker")
+        FreeCAD.closeDocument(doc.Name)
+        pump(1.0)
+    except Exception:
+        note("ABORT " + traceback.format_exc().replace("\n", " | "))
+    finally:
+        WORKERS.RemBool("RecomputeCommand")
+        TDGEN.RemBool("StoreProjectedGeometry")
+        for name in list(FreeCAD.listDocuments().keys()):
+            FreeCAD.closeDocument(name)
+        note("DONE")
+        QtCore.QTimer.singleShot(300, FreeCADGui.getMainWindow().close)
+
+
+QtCore.QTimer.singleShot(3000, run)

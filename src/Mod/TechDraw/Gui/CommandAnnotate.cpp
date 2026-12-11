@@ -1360,6 +1360,33 @@ void CmdTechDrawCosmeticEraser::activated(int iMsg)
         }
     }
 
+    // The drawing names each cosmetic by its record's id: one whose record is
+    // not there is not erased -- said, once for the command, not silently
+    // left to be drawn again (389)
+    QStringList missing;
+    for (auto& tag : ce2Delete) {
+        if (!objFeat->getCosmeticEdge(tag)) {
+            missing << QObject::tr("a cosmetic edge");
+        }
+    }
+    for (auto& tag : cl2Delete) {
+        if (!objFeat->getCenterLine(tag)) {
+            missing << QObject::tr("a centre line");
+        }
+    }
+    for (auto& tag : cv2Delete) {
+        if (!tag.empty() && !objFeat->getCosmeticVertex(tag)) {
+            missing << QObject::tr("a cosmetic vertex");
+        }
+    }
+    if (!missing.isEmpty()) {
+        missing.removeDuplicates();
+        const QString said = QObject::tr("Could not erase %1: it is no longer part of the view")
+                                 .arg(missing.join(QStringLiteral(", ")));
+        Base::Console().Warning("%s\n", said.toUtf8().constData());
+        Gui::getMainWindow()->showMessage(said);
+    }
+
     if (!cv2Delete.empty()) {
         objFeat->removeCosmeticVertex(cv2Delete);
     }

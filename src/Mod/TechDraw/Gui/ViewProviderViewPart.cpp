@@ -463,16 +463,22 @@ std::vector<std::string> ViewProviderViewPart::getSelectedCosmetics(std::vector<
 void ViewProviderViewPart::deleteCosmeticElements(std::vector<std::string> removables)
 {
 //    Base::Console().Message("VPVP::deleteCosmeticElements(%d removables)\n", removables.size());
+    // one whose record is not there is not erased: said, once (389)
+    QStringList missing;
     for (auto& name : removables) {
         if (DU::getGeomTypeFromName(name) == "Vertex") {
             CosmeticVertex* vert = getViewObject()->getCosmeticVertexBySelection(name);
-            getViewObject()->removeCosmeticVertex(vert->getTagAsString());
+            if (vert) {
+                getViewObject()->removeCosmeticVertex(vert->getTagAsString());
+            }
+            else {
+                missing << QObject::tr("a cosmetic vertex");
+            }
             continue;
         }
         if (DU::getGeomTypeFromName(name) == "Edge") {
             CosmeticEdge* edge = getViewObject()->getCosmeticEdgeBySelection(name);
             if (edge) {
-                // if not edge, something has gone very wrong!
                 getViewObject()->removeCosmeticEdge(edge->getTagAsString());
                 continue;
             }
@@ -481,7 +487,15 @@ void ViewProviderViewPart::deleteCosmeticElements(std::vector<std::string> remov
                 getViewObject()->removeCenterLine(line->getTagAsString());
                 continue;
             }
+            missing << QObject::tr("a cosmetic edge or centre line");
         }
+    }
+    if (!missing.isEmpty()) {
+        missing.removeDuplicates();
+        const QString said = QObject::tr("Could not erase %1: it is no longer part of the view")
+                                 .arg(missing.join(QStringLiteral(", ")));
+        Base::Console().Warning("%s\n", said.toUtf8().constData());
+        Gui::getMainWindow()->showMessage(said);
     }
 }
 

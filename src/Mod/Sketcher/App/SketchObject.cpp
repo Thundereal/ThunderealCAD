@@ -142,6 +142,8 @@ SketchObject::SketchObject()
                       "Sketch",
                       (App::PropertyType)(App::Prop_None),
                       "Sketch constraints");
+    // The constraints' ids are the sketch's count 0 (docs/ConstraintIds.md)
+    Constraints.setIdKind(0);
     ADD_PROPERTY_TYPE(ExternalGeometry,
                       (nullptr, nullptr),
                       "Sketch",
@@ -1604,6 +1606,12 @@ void SketchObject::migrateSketch()
                         newConstr->FirstPos = Sketcher::PointPos::none;
                         newConstr->Second = focuscoincidentfound->second;// parabola geoid
                         newConstr->SecondPos = Sketcher::PointPos::none;
+                        // In the coincident's place, with its id: this runs
+                        // as the file is read, so what it holds must be what
+                        // every process reading the file comes to -- an id
+                        // given here from the count would not be
+                        // (docs/ConstraintIds.md)
+                        newConstr->Id = c->Id;
                         newconstraints.push_back(newConstr);
 
                         addGeometryState(newConstr);

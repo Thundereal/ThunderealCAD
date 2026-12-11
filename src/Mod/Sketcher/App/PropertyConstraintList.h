@@ -96,6 +96,16 @@ public:
     */
     void setValues(std::vector<Constraint*>&&);
 
+    /** The constraints are given ids (Constraint::Id, docs/ConstraintIds.md)
+     * from the owner's count `kind` (App::Document::nextObjectCount()): set
+     * by the sketch that holds the list. Without it -- a detached copy, a
+     * list of no object's -- the ids are kept as they come.
+     */
+    void setIdKind(int kind)
+    {
+        idKind = kind;
+    }
+
     /*!
      Index operator
      \note If the geometry is invalid then the index operator
@@ -180,8 +190,15 @@ private:
     bool invalidGeometry;
     bool restoreFromTransaction;
     bool invalidIndices;
+    /// The owner's count the ids come from; -1: none given here
+    int idKind {-1};
 
     void applyValues(std::vector<Constraint*>&&);
+    /// Give an id to each constraint of `list` that has none or one held
+    /// before it in the list; `reading`: the list is a value read
+    void giveIds(std::vector<Constraint*>& list, bool reading);
+    /// A new id of the owner's, above `floor`
+    long nextId(long floor) const;
     void applyValidGeometryKeys(const std::vector<unsigned int>& keys);
 
     static std::vector<Constraint*> _emptyValueList;

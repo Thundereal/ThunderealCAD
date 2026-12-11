@@ -1077,6 +1077,9 @@ int SketchObject::addConstraints(const std::vector<Constraint*>& ConstraintList)
     for (std::size_t i = newVals.size() - ConstraintList.size(); i < newVals.size(); i++) {
         Constraint* cnew = newVals[i]->clone();
         newVals[i] = cnew;
+        // A constraint added is a new one, whatever it was read off
+        // (docs/ConstraintIds.md)
+        cnew->Id = 0;
 
         if (cnew->Type == Tangent || cnew->Type == Perpendicular) {
             AutoLockTangencyAndPerpty(cnew);
@@ -1158,6 +1161,9 @@ int SketchObject::addConstraint(std::unique_ptr<Constraint> constraint)
     std::vector<Constraint*> newVals(vals);
 
     Constraint* constNew = constraint.release();
+    // A constraint added is a new one, whatever it was read off
+    // (docs/ConstraintIds.md)
+    constNew->Id = 0;
 
     if (constNew->Type == Tangent || constNew->Type == Perpendicular)
         AutoLockTangencyAndPerpty(constNew);

@@ -18,7 +18,8 @@ face. Per route, read off the page and the view:
   - the cosmetic edge, and the centre line, are found by selection
     (getCosmeticEdgeBySelection, getCenterLineBySelection);
   - its page item is drawn at its format's width, and the same width when
-    selected;
+    selected -- on both layers: Qt's items, and the page renderer's (read
+    back with its compositor off, as a grab of a GL viewport reads nothing);
   - double-clicked, "Visible" set to False in the line-decor dialog, OK:
     its page item is hidden.
   - an edge saved hidden stays off the page.
@@ -274,21 +275,31 @@ def look(doc, route):
         item = find(gv)
         if not check(route + ": " + what + " is on the page", item is not None):
             continue
-        before = width(item)
-        FreeCADGui.Selection.clearSelection()
-        item.setSelected(True)
-        pump(0.5)
-        selected = width(item)
-        item.setSelected(False)
-        FreeCADGui.Selection.clearSelection()
-        pump(0.3)
-        note("INFO %s: %s width %.2f, selected %.2f" % (route, what, before, selected))
-        if what == "the cosmetic edge":
-            made = STATE.get("made") or before
-            check(route + ": " + what + " is drawn at its own width, as made",
-                  before > 0 and abs(before - made) <= 0.15 * made, (before, made))
-        check(route + ": " + what + " is as wide selected as not",
-              before > 0 and abs(before - selected) <= 0.15 * before, (before, selected))
+        for layer in LAYERS:
+            use_layer(layer)
+            item = find(page_view())
+            if item is None:
+                check(route + ": " + what + " is on the page, " + layer, False)
+                continue
+            before = width(item)
+            FreeCADGui.Selection.clearSelection()
+            item.setSelected(True)
+            pump(0.5)
+            selected = width(item)
+            item.setSelected(False)
+            FreeCADGui.Selection.clearSelection()
+            pump(0.3)
+            note("INFO %s: %s width %.2f, selected %.2f, %s" % (route, what, before, selected,
+                                                                layer))
+            if what == "the cosmetic edge":
+                made = STATE.get("made", {}).get(layer) or before
+                check(route + ": " + what + " is drawn at its own width, as made, " + layer,
+                      before > 0 and abs(before - made) <= 0.15 * made, (before, made))
+            check(route + ": " + what + " is as wide selected as not, " + layer,
+                  before > 0 and abs(before - selected) <= 0.15 * before, (before, selected))
+        use_layer(LAYERS[0])
+        gv = page_view()
+        item = find(gv)
         double_click(gv, item)
         combo = decor_panel()
         if not check(route + ": " + what + ": the line-decor dialog opens", combo is not None):
@@ -319,6 +330,33 @@ def look(doc, route):
 
 
 STATE = {}
+
+#: what draws the page: Qt's items, or the page renderer's layer -- read back
+#: into a raster viewport (its compositor off), as a widget grab reads it; a
+#: composited, GL viewport grabs as nothing
+LAYERS = ("drawn by Qt", "drawn by the page renderer")
+HAD = {}
+
+
+def use_layer(layer):
+    if not HAD:
+        HAD["vg"] = (TDGEN.GetBool("PageRendererVg", False), "PageRendererVg" in TDGEN.GetBools())
+        HAD["comp"] = (TDGEN.GetBool("PageRendererVgComposite", True),
+                       "PageRendererVgComposite" in TDGEN.GetBools())
+    TDGEN.SetBool("PageRendererVgComposite", False)
+    TDGEN.SetBool("PageRendererVg", layer == LAYERS[1])
+    pump(2.0)
+
+
+def put_back_layers():
+    for key, name in (("vg", "PageRendererVg"), ("comp", "PageRendererVgComposite")):
+        if key in HAD:
+            value, there = HAD[key]
+            if there:
+                TDGEN.SetBool(name, value)
+            else:
+                TDGEN.RemBool(name)
+
 
 OLD_EDGE = "6a1f0c2e-1111-4a5b-9c3d-0e1f2a3b4c5d"
 OLD_HIDDEN = "6a1f0c2e-3333-4a5b-9c3d-0e1f2a3b4c5d"
@@ -375,13 +413,18 @@ def run():
         FreeCADGui.getDocument(doc.Name).getObject("Page").doubleClicked()
         pump(2.0)
         gv = page_view()
-        item = diagonal(gv) if gv else None
-        STATE["made"] = width(item) if item else None
+        STATE["made"] = {}
+        for layer in LAYERS:
+            use_layer(layer)
+            item = diagonal(page_view())
+            STATE["made"][layer] = width(item) if item else None
+        use_layer(LAYERS[0])
+        gv = page_view()
+        note("INFO as made: the cosmetic edge's width %s" % (STATE["made"],))
         cl = centre(gv) if gv else None
         STATE["cl_x"] = cl.sceneBoundingRect().center().x() if cl else None
         note("INFO as made: the centre line at x %s, %s long" % (
             STATE["cl_x"], cl.sceneBoundingRect().height() if cl else None))
-        note("INFO as made: the cosmetic edge's width %s" % STATE["made"])
         look(doc, "as made")
         FreeCAD.closeDocument(doc.Name)
         pump(1.0)
@@ -454,6 +497,7 @@ def run():
     finally:
         WORKERS.RemBool("RecomputeCommand")
         TDGEN.RemBool("StoreProjectedGeometry")
+        put_back_layers()
         for name in list(FreeCAD.listDocuments().keys()):
             FreeCAD.closeDocument(name)
         note("DONE")

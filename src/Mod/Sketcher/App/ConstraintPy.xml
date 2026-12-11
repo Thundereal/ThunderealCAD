@@ -66,8 +66,11 @@
     </Attribute>
     <Attribute Name="Id" ReadOnly="true">
       <Documentation>
-        <UserDocu>What the constraint is, kept by the file: unique in its sketch, and given to
-no other in any version of the file. 0 for a constraint not in a sketch yet.</UserDocu>
+        <UserDocu>A number that stays with this constraint for good. It is unique in its sketch,
+is saved with the file, and is never given to another constraint of the sketch, even
+after this one is deleted. Use it rather than the constraint's index to find the same
+constraint after others are added or removed. 0 until the constraint is added to a
+sketch.</UserDocu>
       </Documentation>
       <Parameter Name="Id" Type="Long"/>
     </Attribute>

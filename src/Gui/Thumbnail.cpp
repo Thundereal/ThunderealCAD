@@ -38,12 +38,23 @@
 #include <Base/Tools.h>
 #include <Base/Writer.h>
 
+#include <atomic>
+
 #include "Thumbnail.h"
 #include "BitmapFactory.h"
 #include "View3DInventorViewer.h"
 
 
 using namespace Gui;
+
+namespace {
+std::atomic<unsigned long long> renders{0};
+}
+
+unsigned long long Thumbnail::renderCount()
+{
+    return renders.load();
+}
 
 Thumbnail::Thumbnail(int s) : size(s)
 {
@@ -121,6 +132,7 @@ void Thumbnail::SaveDocFile (Base::Writer &writer) const
         QColor bgcolor;
         if (App::DocumentParams::getThumbnailNoBackground())
             bgcolor = QColor(0,0,0,0);
+        ++renders;
         this->viewer->imageFromFramebuffer(imageSize, imageSize,
                 App::DocumentParams::getThumbnailSampleSize(), bgcolor, img);
 

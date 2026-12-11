@@ -11,6 +11,20 @@ items" (a task panel's OK). Claims:
   - a sketch's edit left after a change: the sketch made here, the rest
     by a worker the same way;
   - with nothing long after it, OK makes it all here at once.
+
+Register 406 (2026-12-11): each hand-over to a worker took a snapshot of
+the document to the log, and that snapshot drew a new thumbnail from the
+3D view on the GUI thread -- a framebuffer readback no worker reads; on a
+Windows box it was most of the OK's second. Claims:
+  - the Pad's OK and the sketch's edit left draw no thumbnail;
+  - the Pad's OK takes no more than 2.5 times the sketch's leave of the
+    same run: the two hand the same work over (on Windows the OK took 1.2
+    to 1.9 times as long without the thumbnail; with it 1.7 to 3.8 times,
+    as cheap as the readback happens to be -- the counts are what fail
+    first);
+  - a version taken right after a hand-over still carries its thumbnail,
+    drawn once, where the workers' own version has none;
+  - a save still draws the file's thumbnail, once, and the file has it.
 """
 import os
 import time
@@ -100,12 +114,22 @@ def run():
         pump(1.0)
         typeInto("lengthEdit", "7")
         pump(1.0)  # the panel's preview made
+        # The versions there are before it, and the workers' rows: a
+        # version's own kind is named or unnamed, the row it was taken by
+        # says what took it
+        def workerRows():
+            return len([r for r in doc.getTransactionLog() if r["kind"] == "workers"])
+
+        before = {v["num"] for v in doc.getTransactionVersions()}
+        rowsBefore = workerRows()
+        drawn = FreeCADGui.thumbnailRenders()
         began = time.time()
         FreeCADGui.Control.activeTaskDialog().accept()
-        took = time.time() - began
+        padTook = time.time() - began
+        drawn = FreeCADGui.thumbnailRenders() - drawn
         pump(0.2)
-        check("the Pad's OK closed the dialog at once",
-              FreeCADGui.Control.activeDialog() is False and took < 0.6, took)
+        check("the Pad's OK closed the dialog", FreeCADGui.Control.activeDialog() is False)
+        check("... and drew no thumbnail", drawn == 0, drawn)
         check("... the Pad made here", abs(pad.Shape.Volume - 700) < 1e-6
               and "Touched" not in pad.State, (pad.Shape.Volume, pad.State))
         check("... what reads it with a worker", pool.recomputing() and slow.Result == 1000,
@@ -116,16 +140,40 @@ def run():
               and not [o.Name for o in doc.Objects if "Touched" in o.State],
               (slow.Result, slow.MadeBy, [o.State for o in doc.Objects]))
 
+        # A version taken right after: a user's, which keeps its thumbnail
+        THUMB = "thumbnails/Thumbnail.png"
+
+        def entries(num):
+            return [e[0] for v in doc.getTransactionVersions() if v["num"] == num
+                    for e in v["manifest"]]
+
+        workers = sorted(v["num"] for v in doc.getTransactionVersions()
+                         if v["num"] not in before)
+        rows = workerRows() - rowsBefore
+        drawn = FreeCADGui.thumbnailRenders()
+        num = doc.snapshotTransactionLog()
+        drawn = FreeCADGui.thumbnailRenders() - drawn
+        check("a version taken after the hand-over drew its thumbnail once and has it",
+              num > 0 and drawn == 1 and THUMB in entries(num), (num, drawn))
+        check("... where the version the workers were handed has none",
+              rows == 1 and len(workers) == 1 and THUMB not in entries(workers[0]),
+              (rows, workers, [THUMB in entries(n) for n in workers]))
+
         # A sketch's edit left
         FreeCADGui.ActiveDocument.setEdit(sketch.Name)
         pump(1.0)
         sketch.setDatum(4, FreeCAD.Units.Quantity("12 mm"))
         pump(0.3)
+        drawn = FreeCADGui.thumbnailRenders()
         began = time.time()
         FreeCADGui.ActiveDocument.resetEdit()
         took = time.time() - began
+        drawn = FreeCADGui.thumbnailRenders() - drawn
         pump(0.2)
         check("leaving the sketch came back at once", took < 0.6, took)
+        check("... and drew no thumbnail", drawn == 0, drawn)
+        check("the Pad's OK took no more than 2.5 times as long as leaving the sketch",
+              padTook <= 2.5 * took, (round(padTook, 3), round(took, 3)))
         check("... the sketch made here", "Touched" not in sketch.State
               and abs(sketch.Shape.BoundBox.XLength - 12) < 1e-6, sketch.State)
         check("... the rest with a worker", pool.recomputing(), pool.recomputeInfo())
@@ -151,6 +199,18 @@ def run():
               not pool.recomputing() and slow.Result == 2 * round(pad.Shape.Volume)
               and slow.MadeBy == os.getpid() and pad.Length.Value == 9,
               (slow.Result, slow.MadeBy))
+
+        # A save draws the file's thumbnail, once
+        import zipfile
+
+        path = os.path.join(OUT, "Saved.FCStd")
+        drawn = FreeCADGui.thumbnailRenders()
+        doc.saveAs(path)
+        drawn = FreeCADGui.thumbnailRenders() - drawn
+        with zipfile.ZipFile(path) as z:
+            has = "thumbnails/Thumbnail.png" in z.namelist()
+        check("a save drew the file's thumbnail once, and the file has it",
+              drawn == 1 and has, (drawn, has))
     except Exception:
         note("ABORT " + traceback.format_exc().replace("\n", " | "))
     finally:

@@ -157,10 +157,7 @@ static const App::ParamRegistry::Registrar _AssemblyParamsRegistrar({
 "redrawn during the drag. Takes effect at the next drag."),
     App::ParamInfo("Assembly", "AssemblyParams", "User parameter:BaseApp/Preferences/Mod/Assembly", "DragCollision", "DragCollision", App::ParamInfo::Int, 0)
         .setTitle("Collision while dragging")
-        .setDoc("What a drag does when it brings two components into collision\n"
-"(docs/AssemblyInterference.md): 0 nothing, 1 highlights them,\n"
-"2 stops the drag before they collide. Components interfering\n"
-"when the drag starts are left out. Takes effect at the next drag."),
+        .setDoc("What a drag does when it brings two components into collision: 0 nothing, 1 highlights them, 2 stops the drag just before they collide. Components already interfering when the drag starts are left out. Takes effect at the next drag."),
     App::ParamInfo("Assembly", "AssemblyParams", "User parameter:BaseApp/Preferences/Mod/Assembly", "DragCollisionTolerance", "DragCollisionTolerance", App::ParamInfo::Float, 0.0)
         .setTitle("Collision tolerance")
         .setDoc("mm. Components closer than this touch while dragging, and only\n"
@@ -180,9 +177,7 @@ static const App::ParamRegistry::Registrar _AssemblyParamsRegistrar({
         .setTransparency(false),
     App::ParamInfo("Assembly", "AssemblyParams", "User parameter:BaseApp/Preferences/Mod/Assembly", "SolverBackend", "SolverBackend", App::ParamInfo::String, "Ondsel")
         .setTitle("Solver backend")
-        .setDoc("The solver backend assemblies are solved with, by name\n"
-"(AssemblyApp.getAvailableSolvers()). An assembly's own SolverBackend\n"
-"property, when set, takes precedence. Takes effect at the next solve."),
+        .setDoc("The solver assemblies are solved with: Ondsel (the default), Reference (meant for checking the others) or Chrono when the program is built with it. An assembly's own Solver Backend property, when set, takes precedence. A name not available falls back to Ondsel with a warning. Takes effect at the next solve."),
     App::ParamInfo("Assembly", "AssemblyParams", "User parameter:BaseApp/Preferences/Mod/Assembly", "LogSolverDebug", "LogSolverDebug", App::ParamInfo::Bool, false)
         .setTitle("Log dragging steps")
         .setDoc("Writes the dragging steps of the solver to the files\n"
@@ -262,10 +257,7 @@ void AssemblyParams::removeSolveOnMove() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docDragCollision() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
-"What a drag does when it brings two components into collision\n"
-"(docs/AssemblyInterference.md): 0 nothing, 1 highlights them,\n"
-"2 stops the drag before they collide. Components interfering\n"
-"when the drag starts are left out. Takes effect at the next drag.");
+"What a drag does when it brings two components into collision: 0 nothing, 1 highlights them, 2 stops the drag just before they collide. Components already interfering when the drag starts are left out. Takes effect at the next drag.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -383,9 +375,7 @@ void AssemblyParams::removeJointHighlightColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *AssemblyParams::docSolverBackend() {
     return QT_TRANSLATE_NOOP("AssemblyParams",
-"The solver backend assemblies are solved with, by name\n"
-"(AssemblyApp.getAvailableSolvers()). An assembly's own SolverBackend\n"
-"property, when set, takes precedence. Takes effect at the next solve.");
+"The solver assemblies are solved with: Ondsel (the default), Reference (meant for checking the others) or Chrono when the program is built with it. An assembly's own Solver Backend property, when set, takes precedence. A name not available falls back to Ondsel with a warning. Takes effect at the next solve.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

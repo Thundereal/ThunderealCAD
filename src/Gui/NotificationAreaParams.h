@@ -192,7 +192,7 @@ public:
     //@{
     /// Accessor for parameter DeveloperErrorSubscriptionEnabled
     ///
-    /// Show errors meant for developers in the notification area too.
+    /// For diagnosis: also show in the notification area the errors meant for developers and those whose text is not translated. Leave it off in normal use; on, the notification area also lists technical errors that otherwise appear only in the Report view.
     static bool getDeveloperErrorSubscriptionEnabled();
     static const bool & defaultDeveloperErrorSubscriptionEnabled();
     static void removeDeveloperErrorSubscriptionEnabled();
@@ -204,7 +204,7 @@ public:
     //@{
     /// Accessor for parameter DeveloperWarningSubscriptionEnabled
     ///
-    /// Show warnings meant for developers in the notification area too.
+    /// For diagnosis: also show in the notification area the warnings meant for developers and those whose text is not translated. Leave it off in normal use; on, the notification area also lists technical warnings that otherwise appear only in the Report view.
     static bool getDeveloperWarningSubscriptionEnabled();
     static const bool & defaultDeveloperWarningSubscriptionEnabled();
     static void removeDeveloperWarningSubscriptionEnabled();

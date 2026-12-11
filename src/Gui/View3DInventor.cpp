@@ -161,8 +161,9 @@ View3DInventor::View3DInventor(Gui::Document* pcDocument, QWidget* parent,
             "name (the object anywhere in this view); value: a display\n"
             "mode name, with 'As Is' pinning the object to its own mode.");
     ADD_PROPERTY_TYPE(OnTopObjects, (), nullptr, App::Prop_Hidden,
-            "Objects this view draws on top of everything else.\n"
-            "One entry per object, as '<internal name>.<subname path>'.");
+            "Objects this view draws on top of everything else, as set with Toggle show on top. "
+            "Each item names one object by internal names, from the top-level object down to it, "
+            "joined by dots, such as Part.Body.Pad.");
     ADD_PROPERTY_TYPE(PerViewVisibilities, (false), nullptr, App::Prop_None,
             "Let this view show and hide objects on its own, independent\n"
             "of their Visibility.");

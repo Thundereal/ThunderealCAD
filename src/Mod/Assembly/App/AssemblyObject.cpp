@@ -299,8 +299,9 @@ AssemblyObject::AssemblyObject()
         (""),
         "Solver",
         App::Prop_None,
-        "The solver backend this assembly is solved with, by name\n"
-        "(AssemblyApp.getAvailableSolvers()). Empty: the one the preferences name."
+        "The solver this assembly is solved with: Ondsel, Reference (meant for checking the "
+        "others) or Chrono when the program is built with it. Empty: the one named by the Solver "
+        "backend preference. A name not available falls back to Ondsel with a warning."
     );
     ADD_PROPERTY_TYPE(
         Freeze,

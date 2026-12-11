@@ -101,10 +101,7 @@ public:
     //@{
     /// Accessor for parameter DragCollision
     ///
-    /// What a drag does when it brings two components into collision
-    /// (docs/AssemblyInterference.md): 0 nothing, 1 highlights them,
-    /// 2 stops the drag before they collide. Components interfering
-    /// when the drag starts are left out. Takes effect at the next drag.
+    /// What a drag does when it brings two components into collision: 0 nothing, 1 highlights them, 2 stops the drag just before they collide. Components already interfering when the drag starts are left out. Takes effect at the next drag.
     static long getDragCollision();
     static const long & defaultDragCollision();
     static void removeDragCollision();
@@ -158,9 +155,7 @@ public:
     //@{
     /// Accessor for parameter SolverBackend
     ///
-    /// The solver backend assemblies are solved with, by name
-    /// (AssemblyApp.getAvailableSolvers()). An assembly's own SolverBackend
-    /// property, when set, takes precedence. Takes effect at the next solve.
+    /// The solver assemblies are solved with: Ondsel (the default), Reference (meant for checking the others) or Chrono when the program is built with it. An assembly's own Solver Backend property, when set, takes precedence. A name not available falls back to Ondsel with a warning. Takes effect at the next solve.
     static std::string getSolverBackend();
     static const std::string & defaultSolverBackend();
     static void removeSolverBackend();

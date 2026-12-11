@@ -581,8 +581,7 @@ static const App::ParamRegistry::Registrar _GeneralParamsRegistrar({
 "by the program."),
     App::ParamInfo("Gui", "GeneralParams", "User parameter:BaseApp/Preferences/General", "OffscreenImageBackground", "OffscreenImageBackground", App::ParamInfo::Int, 0)
         .setTitle("Last background of Save picture")
-        .setDoc("The background last chosen in the options of the Save picture\n"
-"dialog, as the number of its entry. Stored by the program."),
+        .setDoc("The background last chosen in the options of the Save picture dialog, which it opens with: 0 Current, 1 White, 2 Black, 3 Transparent. Stored by the program."),
     App::ParamInfo("Gui", "GeneralParams", "User parameter:BaseApp/Preferences/General", "ConfirmAll", "ConfirmAll", App::ParamInfo::Bool, false)
         .setTitle("Last 'Apply answer to all' of the save question")
         .setDoc("The state the box 'Apply answer to all' was last left in, in the\n"
@@ -599,10 +598,7 @@ static const App::ParamRegistry::Registrar _GeneralParamsRegistrar({
 "lists. Stored by the program."),
     App::ParamInfo("Gui", "GeneralParams", "User parameter:BaseApp/Preferences/General", "UserEditMode", "UserEditMode", App::ParamInfo::Int, 0)
         .setTitle("Edit mode")
-        .setDoc("What a double click on an object in the tree does, as the number\n"
-"of the entry of Edit > Edit mode: 0 the object's default, 1\n"
-"transform, 2 cutting, 3 colour. Stored when the menu is used and\n"
-"read at start."),
+        .setDoc("How an object is edited when double-clicked in the tree, as picked in Edit > Edit mode: 0 Default, the object's own edit; 1 Transform; 2 Cutting; 3 Color. Stored when that menu is used and read at start."),
 }, [] { (void)instance(); }, true);
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1682,8 +1678,7 @@ void GeneralParams::removeOffscreenImageFormat() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *GeneralParams::docOffscreenImageBackground() {
     return QT_TRANSLATE_NOOP("GeneralParams",
-"The background last chosen in the options of the Save picture\n"
-"dialog, as the number of its entry. Stored by the program.");
+"The background last chosen in the options of the Save picture dialog, which it opens with: 0 Current, 1 White, 2 Black, 3 Transparent. Stored by the program.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1800,10 +1795,7 @@ void GeneralParams::removeObjectSelectionShowDeps() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *GeneralParams::docUserEditMode() {
     return QT_TRANSLATE_NOOP("GeneralParams",
-"What a double click on an object in the tree does, as the number\n"
-"of the entry of Edit > Edit mode: 0 the object's default, 1\n"
-"transform, 2 cutting, 3 colour. Stored when the menu is used and\n"
-"read at start.");
+"How an object is edited when double-clicked in the tree, as picked in Edit > Edit mode: 0 Default, the object's own edit; 1 Transform; 2 Cutting; 3 Color. Stored when that menu is used and read at start.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

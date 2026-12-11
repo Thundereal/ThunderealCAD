@@ -22,6 +22,8 @@
 
 #include "PreCompiled.h"
 #ifndef _PreComp_
+ #include <algorithm>
+
  #include <QMessageBox>
  #include <QTextStream>
 #endif
@@ -116,8 +118,16 @@ bool ViewProviderProjGroupItem::doubleClicked()
     return true;
 }
 
-bool ViewProviderProjGroupItem::onDelete(const std::vector<std::string> &)
+bool ViewProviderProjGroupItem::onDelete(const std::vector<std::string> &subNames)
 {
+    // Only cosmetics of the view selected, not the view itself: they are deleted as such,
+    // as a plain view's are (register 394); what follows is about deleting the view
+    const bool wholeView = subNames.empty()
+        || std::find(subNames.begin(), subNames.end(), std::string()) != subNames.end();
+    if (!wholeView && !getSelectedCosmetics(subNames).empty()) {
+        return ViewProviderViewPart::onDelete(subNames);
+    }
+
     // we cannot delete the anchor view, thus check if the item is the front item
     // we also cannot delete if the item has a section or detail view
 

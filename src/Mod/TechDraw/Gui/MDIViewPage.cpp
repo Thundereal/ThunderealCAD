@@ -782,6 +782,11 @@ void MDIViewPage::refreshSelectedFrames()
         for (QGIView* view : self->m_scene->getViews()) {
             view->drawBorder();
         }
+        // a view's dots and centre marks on the page renderer follow its
+        // frame (register 373)
+        if (QGVPage* page = self->m_vpPage->getQGVPage()) {
+            page->vgFrameStatesChanged();
+        }
     });
 }
 

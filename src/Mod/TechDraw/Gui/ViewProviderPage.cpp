@@ -529,6 +529,11 @@ void ViewProviderPage::setFrameState(bool state)
 {
     Base::StateLocker guard(m_quietFrames);
     ShowFrames.setValue(state);
+    // the page renderer's dots and centre marks, fed meanwhile, follow
+    // when it is put back (register 373)
+    if (m_graphicsView) {
+        m_graphicsView->vgFrameStatesChanged();
+    }
 }
 
 void ViewProviderPage::toggleFrameState() { ShowFrames.setValue(!ShowFrames.getValue()); }
@@ -541,6 +546,11 @@ void ViewProviderPage::refreshFrames()
     }
     m_graphicsScene->refreshViews();
     setTemplateMarkers(getFrameState());
+    // the page renderer's dots and centre marks are fed with a view's
+    // geometry: those of another frame state fed again (register 373)
+    if (m_graphicsView) {
+        m_graphicsView->vgFrameStatesChanged();
+    }
 }
 
 void ViewProviderPage::setTemplateMarkers(bool state)

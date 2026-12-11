@@ -119,6 +119,11 @@ public:
     void hideFrame();               //used by derived classes that don't display a frame
 
     virtual bool getFrameState();
+    /// getFrameState() of \a dv's item, asked of the view itself: the
+    /// page's frames, or with them hidden whether anything of the view is
+    /// selected. What the page renderer feeds a view's dots and centre
+    /// marks by, as Qt draws them (register 373).
+    static bool frameStateOf(TechDraw::DrawView* dv);
     /// Whether anything of \a dv -- of its projection group, for a group's
     /// view -- is selected: with the page's frames hidden, its frame shows
     /// then (getFrameState(), docs/HandsOnQueue.md entry 155)

@@ -79,6 +79,11 @@ public:
     virtual void drawAllFaces();
     virtual void drawAllEdges();
     virtual void drawAllVertexes();
+    /// The frame, and with the page's frames hidden the dots and centre
+    /// marks that come and go with it (a view with something of it
+    /// selected shows them, register 373): those items only, made again
+    /// only when its frame state is not the one they were made for
+    void drawBorder() override;
     virtual void drawShadedUnderlay();
     //! whether the shaded raster underlay is active on this view
     bool hasShadedUnderlay() const { return m_underlay != nullptr; }
@@ -145,6 +150,8 @@ protected:
     bool showVertices();
 
 private:
+    /// The frame state the dots and centre marks were made for; -1 none
+    int m_vertexFrames = -1;
     QList<QGraphicsItem*> deleteItems;
     QGCustomImage* m_underlay = nullptr;
     std::unordered_map<const App::DocumentObject*, std::vector<QGIFace*>> m_hatchedFaces;

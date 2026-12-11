@@ -103,6 +103,9 @@ class TechDrawGuiExport QGVPage: public QGraphicsView
     /// how many views the layer was fed again, in full or their state
     /// only, since the page view was made
     Q_PROPERTY(int vgViewFeeds READ vgViewFeeds)
+    /// how many of those were of a view's geometry (in full): what a
+    /// selection's highlight does not need
+    Q_PROPERTY(int vgGeometryFeeds READ vgGeometryFeeds)
 
 public:
     enum RendererType
@@ -124,6 +127,14 @@ public:
     int vgItemsCovered() const { return m_vgItemsCovered; }
     int vgItemsPainted() const { return m_vgItemsPainted; }
     int vgViewFeeds() const { return m_vgViewFeeds; }
+    int vgGeometryFeeds() const { return m_vgGeometryFeeds; }
+    /** The views' frame states may have changed -- the page's frames
+     * toggled or switched quietly (print, export), or the selection
+     * changed with them hidden: a view whose dots and centre marks were
+     * fed for another frame state is fed again at the next paint, and
+     * only that one (register 373).
+     */
+    void vgFrameStatesChanged();
 
     QGSPage* getScene() { return m_scene; }
 
@@ -259,6 +270,9 @@ private:
         float fedY = 0.0f;
         // Visibility carries no signal either; -1 = not fed yet.
         int8_t fedVisible = -1;
+        // The frame state its geometry was fed with (its dots and centre
+        // marks follow it); -1 = not fed yet
+        int8_t fedFrames = -1;
         fastsignals::scoped_connection repaint;
         // The view's Qt item, found again when it went away (a page
         // redrawn makes new ones), and where it stood in the scene when
@@ -305,6 +319,10 @@ private:
     int m_vgItemsCovered = 0;
     int m_vgItemsPainted = 0;
     int m_vgViewFeeds = 0;
+    int m_vgGeometryFeeds = 0;
+    // vgFrameStatesChanged() since the last paint: compare the views'
+    // frame states with the ones they were fed with
+    bool m_vgFramesChanged = false;
     size_t m_vgPageStructure = 0;
     size_t m_vgTemplateStamp = 0;
     // The GL compositor's state: the blitter lives in the viewport's

@@ -995,8 +995,11 @@ void QGIView::removeChild(QGIView* child)
 
 bool QGIView::getFrameState()
 {
-//    Base::Console().Message("QGIV::getFrameState() - %s\n", getViewName());
-    TechDraw::DrawView* dv = getViewObject();
+    return frameStateOf(getViewObject());
+}
+
+bool QGIView::frameStateOf(TechDraw::DrawView* dv)
+{
     if (!dv) return true;
 
     TechDraw::DrawPage* page = dv->findParentPage();

@@ -23,6 +23,7 @@
 #ifndef PARTGUI_VIEWPROVIDERPARTEXT_H
 #define PARTGUI_VIEWPROVIDERPARTEXT_H
 
+#include <tuple>
 #include <array>
 #include <map>
 #include <memory>
@@ -323,6 +324,10 @@ public:
     /// kind of view provider adds -- as the nodes hold them, which need not
     /// be what the properties say
     virtual void getDrawnColors(std::map<std::string, std::vector<App::Color>> &colors) const;
+    /// For testing: the order in which a drain would claim this compound's
+    /// distinct leaves (claimInstancedLeaves, run dry): (faces, on screen,
+    /// instances) per leaf. Submits nothing, changes nothing.
+    std::vector<std::tuple<int, bool, int>> leafClaimOrder();
 
     void enableFullSelectionHighlight(bool face=true, bool line=true, bool point=true);
 
@@ -538,6 +543,14 @@ protected:
     /// shape or environment does not qualify -- the caller then runs the
     /// flattened build exactly as before.
     bool buildInstanced();
+    /// A drain build the instanced build would take: hand the distinct
+    /// leaves whose resident mesh does not answer the build's ask to the
+    /// pre-mesh as claims, those on screen first. True when a claim is in
+    /// flight, and the build parks (register 298 step 3). With \a dryRun,
+    /// for tests: nothing is submitted and no leaf is skipped for a mesh
+    /// it holds; the claims' order goes there, as (faces, on screen,
+    /// instances) per distinct leaf.
+    bool claimInstancedLeaves(std::vector<std::tuple<int, bool, int>>* dryRun = nullptr);
     /// Cheap pre-check whether the current shape could instance at all
     /// (environment gate + compound) -- used to schedule lazy rebuilds on
     /// color-divergence transitions.
@@ -901,7 +914,11 @@ protected:
         /// mesh still not answering this same ask meshes as it always did,
         /// rather than claiming again for ever; a new ask -- a Deviation
         /// changed meanwhile -- claims again. Reset with the rest on rebind:
-        /// a new shape has claimed nothing.
+        /// a new shape has claimed nothing. A drain build the instanced
+        /// build takes records its claim for the leaves here too, as the
+        /// sum of the leaves' asks (claimInstancedLeaves): the two never
+        /// claim for one build -- a shape the instanced build refuses
+        /// claims no leaf, one it takes never reaches the flat claim.
         double drainClaimDeflection = 0.0;
         /// Which rebuild owns the display arrays. Bumped by every
         /// updateVisual that reaches its fill and by every decimation

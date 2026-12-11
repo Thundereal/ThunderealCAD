@@ -2802,6 +2802,17 @@ fc_add_gui_test(GuiShapeInstancingNested_tests_run shape-instancing-nested.py
 # the helper killed, each 50 ms after the claim went out. 3 of 8 -> 14 of 14.
 fc_add_gui_test(GuiDrainClaimStaleness_tests_run drain-claim-staleness.py
                 --timeout 400)
+# The same ends with an instanced compound's leaves claimed (register 298
+# step 3): Nest is [[A, B], [A moved]] (GT_NEST=nested)
+fc_add_gui_test(GuiDrainClaimStalenessNested_tests_run drain-claim-staleness.py
+                --timeout 400)
+set_property(TEST GuiDrainClaimStalenessNested_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_NEST=nested")
+# The drain claims an instanced compound's distinct leaves and meshes none of
+# them itself; a leaf two objects share is claimed once; the claims go on
+# screen first, judged against every visible 3D view (register 298 step 3)
+fc_add_gui_test(GuiDrainClaimsInstancedLeaves_tests_run drain-claims-instanced-leaves.py
+                --timeout 400)
 # A GUI-thread wait on the mesh workers lets the GIL go (WorkerProcess.md
 # sec 110): an open from Python with ProgressiveLoad off, a Python console
 # observer, the claim's helper killed. The open took 121.11 s (the wait's
@@ -2829,6 +2840,10 @@ set_property(TEST GuiDrainClaimQuitClose_tests_run APPEND PROPERTY ENVIRONMENT
 fc_add_gui_test(GuiDrainClaimQuitStdQuit_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitStdQuit_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_QUIT_HOW=quit")
+# Std_Quit with an instanced compound's leaves claimed (register 298 step 3)
+fc_add_gui_test(GuiDrainClaimQuitStdQuitNested_tests_run drain-claim-quit.py --timeout 300)
+set_property(TEST GuiDrainClaimQuitStdQuitNested_tests_run APPEND PROPERTY ENVIRONMENT
+             "GT_QUIT_HOW=quit" "GT_NEST=nested")
 fc_add_gui_test(GuiDrainClaimQuitCtrlQ_tests_run drain-claim-quit.py --timeout 300)
 set_property(TEST GuiDrainClaimQuitCtrlQ_tests_run APPEND PROPERTY ENVIRONMENT
              "GT_QUIT_HOW=ctrlq")

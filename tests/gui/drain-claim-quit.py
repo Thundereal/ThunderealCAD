@@ -37,7 +37,8 @@ of two plates of GT_HOLES round holes, the first again, moved, and one face
 of the first -- which the open's pre-mesh leaves to the instanced build (a
 part repeats) and the build refuses (the loose face is numbered inside the
 first plate already, so the leaves' numbering is not contiguous), so the
-drain claims it; for "none", also 200 small boxes, so
+drain claims it (with GT_NEST=nested, its own row, Nest is [[A, B], [A
+moved]], which the instanced build takes: the drain claims its leaves); for "none", also 200 small boxes, so
 the drain has slices to quit between. Render/CoarseDeferFaces is raised for
 the run, or a shape of this size is drawn as a box and meshed elsewhere.
 
@@ -74,6 +75,9 @@ RESULT = os.environ.get("GT_RESULT", os.path.join(OUT, "result.txt"))
 PATH = os.path.join(OUT, "claim-quit.FCStd")
 HOLES = int(os.environ.get("GT_HOLES", "3000"))
 HOW = os.environ.get("GT_QUIT_HOW", "exit")
+# "nested" (its own row): Nest is [[A, B], [A moved]], which the instanced
+# build takes, so the drain claims its distinct leaves (register 298 step 3)
+NEST = os.environ.get("GT_NEST", "loose-face")
 BOXES = 200 if HOW == "none" else 0
 BOUND = 10.0
 # how long a refused quit is given to show it was refused
@@ -88,6 +92,7 @@ import FreeCAD, Part
 
 HOLES = %d
 BOXES = %d
+NEST = %r
 
 
 def plate(index):
@@ -109,8 +114,12 @@ def plate(index):
 doc = FreeCAD.newDocument("ClaimQuit")
 obj = doc.addObject("Part::Feature", "Nest")
 first = plate(0)
-obj.Shape = Part.makeCompound([first, plate(1), first.translated(FreeCAD.Vector(0, 0, 10)),
-                               first.Faces[0]])
+if NEST == "nested":
+    obj.Shape = Part.makeCompound([Part.makeCompound([first, plate(1)]),
+                                   Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10))])])
+else:
+    obj.Shape = Part.makeCompound([first, plate(1), first.translated(FreeCAD.Vector(0, 0, 10)),
+                                   first.Faces[0]])
 for k in range(BOXES):
     box = doc.addObject("Part::Feature", "Box%%d" %% k)
     box.Shape = Part.makeCylinder(2 + 0.001 * k, 5, FreeCAD.Vector(30 * (k %% 20), -40 - 30 * (k // 20), 0))
@@ -292,7 +301,7 @@ def build():
         from freecad import hiddenprocess
         script = os.path.join(OUT, "make_claim_quit.py")
         with open(script, "w", encoding="utf-8") as f:
-            f.write(MAKER % (HOLES, BOXES, PATH))
+            f.write(MAKER % (HOLES, BOXES, NEST, PATH))
         cmd = FreeCAD.ConfigGet("ExeName") + "Cmd"
         exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd + ".exe")
         if not os.path.exists(exe):

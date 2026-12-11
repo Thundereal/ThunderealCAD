@@ -22,10 +22,13 @@ namespace Gui
  * so by switching, every 500 ms, between its own text and another one
  * ("Selecting").
  *
- * A button, a label or a line edit's placeholder. A button keeps the width
- * it grew to while it blinks, so the panel does not jump with the texts, and
- * is given back its own (or the one PartDesign's fitTaskWidgets() set
- * meanwhile, property "fitMinWidth") once it stops.
+ * A button, a label or a line edit's placeholder, or the item a combo box
+ * shows (a pattern's "Select reference..."). A button or a combo box keeps
+ * the width it grew to while it blinks, so the panel does not jump with the
+ * texts, and is given back its own (or the one PartDesign's fitTaskWidgets()
+ * set meanwhile, property "fitMinWidth") once it stops. A combo box follows
+ * the item it shows -- a Path pattern's, refilled after each pick, shows the
+ * path taken so far -- and does not blink while its list is open.
  *
  * A widget added with an `onEscape` is armed: escapeArmed() -- what an
  * Escape in an edit asks before anything else does with it -- calls it, so
@@ -74,6 +77,8 @@ private:
         QString altText;
         /// the widget's own minimum width, back once it stops blinking
         int minWidth = 0;
+        /// a combo box's item blinking, -1 for another widget
+        int index = -1;
         std::function<void()> onEscape;
         void setText(const QString& text);
     };

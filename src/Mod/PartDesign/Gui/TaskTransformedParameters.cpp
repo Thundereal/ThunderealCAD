@@ -64,6 +64,7 @@
 #include <Gui/DlgPropertyLink.h>
 #include <Gui/Placement.h>
 #include <Gui/WaitCursor.h>
+#include <Gui/WidgetBlinker.h>
 #include <Gui/MetaTypes.h>
 
 #include <Mod/Part/Gui/PartParams.h>
@@ -836,8 +837,24 @@ App::DocumentObject* TaskTransformedParameters::getSketchObject() const {
     return feature ? feature->getSketchObject() : nullptr;
 }
 
+void TaskTransformedParameters::blinkWhileSelecting(QComboBox *combo)
+{
+    if (!blinker)
+        blinker = new Gui::WidgetBlinker(this);
+    if (blinking && blinking != combo)
+        blinker->remove(blinking);
+    blinking = combo;
+    blinker->add(combo, tr("Selecting"), [this]() {
+        exitSelectionMode();
+        onPickEscaped();
+    });
+}
+
 void TaskTransformedParameters::exitSelectionMode()
 {
+    if (blinker && blinking)
+        blinker->remove(blinking);
+    blinking = nullptr;
     try {
         selectionMode = none;
         Gui::Selection().rmvSelectionGate();

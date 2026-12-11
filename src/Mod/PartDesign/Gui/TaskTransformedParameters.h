@@ -28,6 +28,7 @@
 #include <fastsignals/signal.h>
 
 #include <QComboBox>
+#include <QPointer>
 
 #include <Gui/DocumentObserver.h>
 #include <Gui/Selection.h>
@@ -47,6 +48,7 @@ class QTimer;
 
 namespace Gui {
 class EditSteps;
+class WidgetBlinker;
 namespace Dialog {
 class DlgPropertyLink;
 class Placement;
@@ -205,6 +207,17 @@ protected:
     void changeEvent(QEvent *e) override = 0;
     void onSelectionChanged(const Gui::SelectionChanges& msg) override;
     virtual void updateUI() = 0;
+    /** While a pick for \a combo's "Select reference..." waits, the entry
+     * blinks "Selecting", and Esc ends the picking with the combo back on
+     * the reference as it stands; exitSelectionMode() stops it (register
+     * 369)
+     */
+    void blinkWhileSelecting(QComboBox *combo);
+    /// Esc ended a pick: the panel shows the references as they stand
+    virtual void onPickEscaped()
+    {
+        updateUI();
+    }
     void setupBaseUI();
 
     void fillAxisCombo(ComboLinks &combolinks, Part::Part2DObject *sketch);
@@ -265,6 +278,10 @@ protected:
     std::unique_ptr<Gui::PatternInstanceMarkers> instanceMarkers;
 
 private:
+    /// The reference combo blinking while a pick waits, null for none
+    Gui::WidgetBlinker *blinker = nullptr;
+    QPointer<QComboBox> blinking;
+
     /// The markers and labels follow a recompute the panel did not ask for
     void watchRecompute();
     fastsignals::scoped_connection connRecomputedObject;

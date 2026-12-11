@@ -43,7 +43,16 @@ until the section's first making has ended, and nowhere else (bounded at
     against the first drawing;
   - by a worker (the migration recompute handed to it): the same end. The
     route does not exist there: the worker makes inline, so the section's
-    first making ends inside the worker's open, as with MakeInline.
+    first making ends inside the worker's open, as with MakeInline;
+  - the exception is self-limiting: after the migration every entry has its
+    centre, and the section touched and recomputed, each dimension is made
+    exactly once -- by the making's end, the recompute passing over it;
+  - and bounded: an entry with no centre after its dimension's first
+    measure since the open -- one whose element is gone keeps none -- does
+    not bring it back (that dimension made exactly once again);
+  - a current file -- its dimensions' entries with their centres and
+    names, the same route taken -- never takes it: each section dimension
+    made exactly once from the migration recompute on.
 """
 import os
 import time
@@ -121,18 +130,18 @@ def ended_of(doc):
     return ended
 
 
-def make(path):
+def make(path, older=True):
     # with no projection stored, as the scanner's sections: the open draws
     # nothing until its own making ends. Kept when each projection is made,
     # so off from the start
     TD.SetBool("StoreProjectedGeometry", False)
     try:
-        make_stored_off(path)
+        make_stored_off(path, older)
     finally:
         TD.RemBool("StoreProjectedGeometry")
 
 
-def make_stored_off(path):
+def make_stored_off(path, older):
     DOCPARAM.SetBool("ContentStringIds", False)
     try:
         doc = FreeCAD.newDocument("Migrated297")
@@ -219,8 +228,9 @@ def make_stored_off(path):
     # against a drawing of its view
     # and no names of the elements, written before names were kept
     for dim in dimensions(doc):
-        dim.SavedGeometryCentres = []
-        dim.SavedNames = []
+        if older:
+            dim.SavedGeometryCentres = []
+            dim.SavedNames = []
     for obj in doc.Objects:
         if obj not in (a, fuse):
             obj.purgeTouched()
@@ -239,16 +249,22 @@ class Replay:
         self.reached = False
         self.endedInside = False
         self.done = False
+        # each section dimension's makings, from the first recompute on
+        self.counting = False
+        self.counts = {}
 
     def section(self, doc):
         return doc.getObject("Section") if doc is not None else None
 
     def slotBeforeRecomputeDocument(self, doc):
+        self.counting = True
         sec = self.section(doc)
         if self.atStart is None and sec is not None:
             self.atStart = sec.waitingForResult()
 
     def slotRecomputedObject(self, obj):
+        if self.counting and obj.Name.startswith("SDim"):
+            self.counts[obj.Name] = self.counts.get(obj.Name, 0) + 1
         if self.done or obj.Name != "Fuse" or not obj.Document.Recomputing:
             return
         self.done = True
@@ -263,7 +279,7 @@ class Replay:
         self.endedInside = not sec.waitingForResult() and obj.Document.Recomputing
 
 
-def migrated(path, worker, inline):
+def migrated(path, worker, inline, after=None):
     """Opened with the page shown, the migration accepted; what each
     dimension ended with, and the pool's account"""
     WORKERS.SetBool("RecomputeCommand", worker)
@@ -305,6 +321,8 @@ def migrated(path, worker, inline):
                                           sec.getRenumbering() if sec else None))
         ended = ended_of(doc)
         info = pool.recomputeInfo()
+        if after is not None:
+            after(doc, replay)
         FreeCAD.closeDocument(doc.Name)
         pump(1)
         return st["yes"], ended, info, replay
@@ -315,11 +333,43 @@ def migrated(path, worker, inline):
         TD.RemBool("MakeInline")
 
 
+def centred(doc):
+    """section dimensions with an entry that has no centre"""
+    out = []
+    for d in dimensions(doc):
+        if d.Name.startswith("SDim"):
+            centres = list(d.SavedGeometryCentres)
+            if len(centres) < len(d.SavedGeometry) or not all(centres):
+                out.append(d.Name)
+    return out
+
+
+def recompute_once(doc, replay, touch):
+    """the section touched and recomputed: each section dimension's makings"""
+    replay.counts = {}
+    for name in touch:
+        doc.getObject(name).touch()
+    doc.recompute()
+    settle(doc)
+    pump(1)
+    return dict(replay.counts)
+
+
 def run():
     try:
         path = os.path.join(OUT, "migrated297.FCStd")
         make(path)
-        asked, threaded, _, rp = migrated(path, False, False)
+        later = {}
+
+        def afterwards(doc, replay):
+            later["uncentred"] = centred(doc)
+            later["again"] = recompute_once(doc, replay, ["Section"])
+            # an entry with no centre after the first measure: as one whose
+            # element is gone, which keeps none
+            doc.getObject("SDim00").SavedGeometryCentres = []
+            later["bounded"] = recompute_once(doc, replay, ["Section"])
+
+        asked, threaded, _, rp = migrated(path, False, False, afterwards)
         check("threaded: the migration asked and accepted", asked)
         check("threaded: the section's first making was running when the recompute began",
               rp.atStart is True, rp.atStart)
@@ -341,6 +391,26 @@ def run():
         check("threaded, the section's dimensions end as with MakeInline (references, value, "
               "error)", not differ, (len(differ), differ[:3]))
         check("... and some of them are valid", any(not v[2] for v in inline.values()))
+        check("self-limiting: after the migration every entry of a section dimension has "
+              "its centre", not later.get("uncentred"), later.get("uncentred"))
+        again = later.get("again", {})
+        check("... and the section recomputed again, each made exactly once (passed over, "
+              "made by the making's end)",
+              len(again) == len(threaded) and set(again.values()) == {1}, again)
+        bounded = later.get("bounded", {})
+        check("bounded: an entry left with no centre after the first measure since the open "
+              "does not bring the exception back -- made exactly once",
+              bounded.get("SDim00") == 1 and set(bounded.values()) == {1}, bounded)
+
+        current = os.path.join(OUT, "current297.FCStd")
+        make(current, older=False)
+        asked, _, _, rp = migrated(current, False, False)
+        check("a current file: the migration asked and accepted, the route taken",
+              asked and rp.atStart is True and rp.reached and rp.endedInside,
+              (asked, rp.atStart, rp.reached, rp.endedInside))
+        check("a current file never takes the exception: each section dimension made exactly "
+              "once from the migration recompute on",
+              len(rp.counts) == len(threaded) and set(rp.counts.values()) == {1}, rp.counts)
         asked, byWorker, info, rp = migrated(path, True, False)
         check("by a worker: the migration asked and accepted, made by the worker",
               asked and info.get("Applied", 0) >= 1, {k: info.get(k) for k in

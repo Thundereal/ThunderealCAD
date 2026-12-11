@@ -298,6 +298,9 @@ protected:
     void setSavedCentres(const std::vector<std::string>& entries);
     //! the centres stored, one per SavedGeometry entry ("" where none)
     std::vector<std::string> savedCentres() const;
+    //! an entry of SavedGeometry with no centre it was written under: an
+    //! older file's, given one when it is matched against a drawing
+    bool hasUncentredEntry() const;
     //! the untagged entries, which have just matched in the frame of now,
     //! given the centre of now
     void tagMatchedCentres();
@@ -343,6 +346,9 @@ private:
     //! saved geometry is only checked for the pre-rotation-independent
     //! frame once per session, on the first execute after a restore
     bool m_savedGeometryFrameChecked {false};
+    //! measured against a drawing of its view since it was opened or made:
+    //! bounds waitsForInputs()'s exception for an older file's entries
+    bool m_measuredSinceOpen {false};
 };
 
 } //namespace TechDraw

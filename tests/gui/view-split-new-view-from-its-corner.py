@@ -159,15 +159,21 @@ def views():
     """The document's 3D views, but one closed a moment ago"""
     res = []
     for v in FreeCADGui.getDocument(DOC).mdiViewsOfType("Gui::View3DInventor"):
+        gv = None
         try:
-            if shiboken6.isValid(v.graphicsView()):
+            gv = v.graphicsView()
+            if shiboken6.isValid(gv):
                 res.append(v)
         except RuntimeError:
             pass
+        finally:
+            if gv is not None:
+                shiboken6.invalidate(gv)  # see cell_of
     return res
 
 
 def cell_of(view):
+    gv = None
     try:
         gv = view.graphicsView()
         for c in cells():
@@ -175,6 +181,12 @@ def cell_of(view):
                 return c
     except RuntimeError:
         pass  # a view closed a moment ago, its widgets gone before it
+    finally:
+        # PySide keeps one wrapper per address: a view closed, and a new
+        # one made at the same address, got the old, dead wrapper
+        # ("already deleted"); dropped after each use, it is made afresh
+        if gv is not None:
+            shiboken6.invalidate(gv)
     return None
 
 

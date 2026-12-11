@@ -62,7 +62,8 @@ public:
     void activatedDocument(const std::string&);
     void revertTransformation();
     void applyPlacement(const Base::Placement& p, bool incremental);
-    void applyPlacement(const QString& p, bool incremental);
+    /// False when the edit guard refused it: a document still loading.
+    bool applyPlacement(const QString& p, bool incremental);
 
 private:
     std::vector<App::DocumentObject*> getObjects(Gui::Document*) const;

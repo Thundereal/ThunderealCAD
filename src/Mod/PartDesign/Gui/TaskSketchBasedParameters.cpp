@@ -1810,8 +1810,12 @@ void TaskSketchBasedParameters::onSelectReference(QWidget *blinkWidget,
         if (prop.isValid())
             altText = prop.toString();
         // Esc ends the selecting, the references as they are (register
-        // 369); the reference widgets follow the mode and come up
-        addBlinkWidget(blinkWidget, altText, [this]() { exitSelectionMode(); });
+        // 369); the reference widgets follow the mode and come up, and a
+        // combo left on "Select reference..." goes back on the reference
+        addBlinkWidget(blinkWidget, altText, [this]() {
+            exitSelectionMode();
+            refresh();
+        });
         this->blinkWidget = blinkWidget;
     }
     std::unique_ptr<Gui::SelectionFilterGate> gateRefPtr(new ReferenceSelection(prevSolid, conf));

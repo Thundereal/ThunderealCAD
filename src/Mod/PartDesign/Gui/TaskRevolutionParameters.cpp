@@ -673,6 +673,12 @@ void TaskRevolutionParameters::onAxisChanged(int num)
         oldRefName = oldSubRefAxis.front();
 
     App::PropertyLinkSub &lnk = *(axesInList[num]);
+    if (!lnk.getValue()) {
+        // "Select reference...": the axis picked in the view, as the Axis
+        // button does (register 369); it chose nothing before
+        onAxisButton(true);
+        return;
+    }
     if (lnk.getValue()) {
         if (!pcRevolution->getDocument()->isIn(lnk.getValue())){
             Base::Console().Error("Object was deleted\n");

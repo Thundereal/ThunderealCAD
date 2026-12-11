@@ -777,6 +777,7 @@ SET(Dock_Windows_CPP_SRCS
     ReportView.cpp
     DragInProgress.cpp
     TransactionLogView.cpp
+    TransactionListModel.cpp
     TransactionLogViewParams.cpp
     TransactionLogViewParams.cog.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/TransactionLogViewParams.inl
@@ -800,6 +801,7 @@ SET(Dock_Windows_HPP_SRCS
     ReportView.h
     DragInProgress.h
     TransactionLogView.h
+    TransactionListModel.h
     TransactionLogViewParams.cog.h
     ${CMAKE_CURRENT_BINARY_DIR}/TransactionLogViewParams.h
     AnimationTimeline.h

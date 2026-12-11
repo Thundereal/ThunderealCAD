@@ -30,6 +30,12 @@ GEN = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/General"
 KEYS = (("PageRendererVg", False), ("PageRendererVgComposite", True),
         ("PageRendererVgVerify", False))
 HAD = [GEN.GetBool(k, d) for k, d in KEYS]
+# The claims compare filled faces: a face is drawn in its colour, as the
+# default has it. "Transparent faces" (Colors/ClearFace) on in the profile
+# leaves them unfilled; off for the run, put back after
+COLORS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/TechDraw/Colors")
+CLEAR = COLORS.GetBool("ClearFace") if "ClearFace" in COLORS.GetBools() else None
+COLORS.SetBool("ClearFace", False)
 # the box seen from the front: 60 wide, 40 high, its middle 10 mm right of
 # the sheet's left edge -- 20 mm of it past the edge
 VIEW_X, VIEW_Y = 10.0, 100.0
@@ -256,6 +262,10 @@ def finish():
         note("FAIL the comparison ran | " + traceback.format_exc().replace("\n", " | "))
     for (k, d), had in zip(KEYS, HAD):
         GEN.SetBool(k, had)
+    if CLEAR is None:
+        COLORS.RemBool("ClearFace")
+    else:
+        COLORS.SetBool("ClearFace", CLEAR)
     try:
         FreeCAD.closeDocument(DOC)
     except Exception:

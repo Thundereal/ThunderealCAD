@@ -247,8 +247,12 @@ def make(path):
     fmt = dict(hf.Format)
     fmt["visible"] = False
     hf.Format = fmt
+    # a cosmetic vertex: saved and opened again on every route, it is there,
+    # where it was made
+    STATE["vertex"] = (view.makeCosmeticVertex(V(10, -8, 0)), None)
     doc.recompute()
     settle(doc)
+    STATE["vertex"] = (STATE["vertex"][0], view.getCosmeticVertex(STATE["vertex"][0]).Point)
     STATE["tags"] = (tag, cl_tag, hidden)
     note("INFO tags: %s" % (STATE["tags"],))
     # deflate, which zipfile reads, for the older files made from it
@@ -271,6 +275,24 @@ def look(doc, route):
     check(route + ": the edge saved hidden stays hidden", len(diagonals(gv)) == 1,
           [r for _, r in diagonals(gv)])
     check(route + ": the centre line is found by selection", cl_name is not None, cl_name)
+    cv_tag, cv_point = STATE["vertex"]
+    cvs = list(view.CosmeticVertexes)
+    check(route + ": the cosmetic vertex is still there, where it was made",
+          len(cvs) == 1 and cvs[0].Point.isEqual(cv_point, 1e-6),
+          [(c.Tag, c.Point) for c in cvs])
+    if not route.startswith("an older file"):
+        # an older file's vertex has the uuid its record saved for its id
+        check(route + ": the cosmetic vertex keeps its id", [c.Tag for c in cvs] == [cv_tag],
+              [c.Tag for c in cvs])
+    cv_name = None
+    for i in range(400):
+        try:
+            if view.getCosmeticVertexBySelection("Vertex%d" % i) is not None:
+                cv_name = "Vertex%d" % i
+                break
+        except Exception:
+            pass
+    check(route + ": the cosmetic vertex is found by selection", cv_name is not None, cv_name)
     for what, find in (("the cosmetic edge", diagonal), ("the centre line", centre)):
         item = find(gv)
         if not check(route + ": " + what + " is on the page", item is not None):
@@ -380,6 +402,8 @@ def older(path, out, stale):
     text = files["Document.xml"].decode("utf-8")
     edge, line, hidden = STATE["tags"]
     text = re.sub(r'\n\s*<Tag value="[0-9]+"/>', "", text)
+    # a cosmetic vertex's id after its uuids: an older build wrote none
+    text = re.sub(r'\n\s*<CosmeticId value="[^"]*"/>', "", text)
     cut = text.find('name="ProjectedGeometry"')
     head, tail = text[:cut], text[cut:]
     names = {edge: OLD_EDGE, line: OLD_EDGE, hidden: OLD_HIDDEN}

@@ -15,6 +15,13 @@ hidden and shown, and the first paint after it is grabbed and compared with
 the first picture. Then the window is hidden, the main window made smaller,
 the page's window shown, and its first paint compared with a paint asked
 for after everything settled at the new size.
+
+The layer's counters (vgItemsCovered, vgItemsPainted) are set anew by every
+paint, and a later partial repaint that holds no item -- a strip of a large
+window, or under a transparent overlay -- leaves them at 0: they are read
+right after a whole repaint of the viewport, not after update() and a wait.
+The view's ink is counted around the view, on the white sheet: past the
+sheet the page's background is the profile's, which may be dark.
 """
 import os
 import time
@@ -32,6 +39,8 @@ KEYS = (("PageRendererVg", False), ("PageRendererVgComposite", True),
         ("PageRendererVgVerify", False))
 HAD = [GEN.GetBool(k, d) for k, d in KEYS]
 VIEW_X, VIEW_Y = 150.0, 105.0
+# around the view, all on the sheet: the part is 80 x 50 seen from the front
+INK_HALF_W, INK_HALF_H = 50.0, 35.0
 ZOOM = 2.0  # pixels to the millimetre
 
 
@@ -123,10 +132,16 @@ def differ(a, b):
 
 
 def ink(img):
-    """dark pixels: the view's edges"""
+    """dark pixels around the view, on the white sheet: the view's edges"""
+    v = page_view()
+    a = v.mapFromScene(QtCore.QPointF((VIEW_X - INK_HALF_W) * 10.0,
+                                      -(VIEW_Y + INK_HALF_H) * 10.0))
+    b = v.mapFromScene(QtCore.QPointF((VIEW_X + INK_HALF_W) * 10.0,
+                                      -(VIEW_Y - INK_HALF_H) * 10.0))
+    r = QtCore.QRect(a, b).normalized().intersected(img.rect())
     n = 0
-    for y in range(0, img.height()):
-        for x in range(0, img.width()):
+    for y in range(r.top(), r.bottom() + 1):
+        for x in range(r.left(), r.right() + 1):
             p = img.pixel(x, y)
             if max((p >> 16) & 255, (p >> 8) & 255, p & 255) < 80:
                 n += 1
@@ -146,8 +161,8 @@ def run():
         look()
         pump(1.0)
         v = page_view()
-        v.viewport().update()
-        pump(1.5)
+        # a whole paint, read at once: a later partial one resets the counts
+        v.viewport().repaint()
         if not check("the backend draws the page: the layer covers the view's items",
                      int(v.property("vgItemsCovered") or 0) > 0,
                      v.property("vgItemsCovered")):

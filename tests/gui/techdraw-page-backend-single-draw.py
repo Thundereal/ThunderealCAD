@@ -25,6 +25,15 @@ is what a session not on OpenGL gets anyway):
   - a selected edge and a preselected one are in the highlight colours on
     the page, with the Qt items still not painting, and the page is back
     to what it was, pixel for pixel, when the selection is cleared;
+  - a second edge of a view already selected is lit as well, and one of
+    two selected edges taken away goes out while the other stays lit.
+    Neither changes the view's frame, and a change of selection reaches
+    the scene's changed() with no area: the page's layer was not fed
+    again, the second edge was not lit and the one taken away stayed lit
+    (register 403; from a profile with an overlay at the bottom and the
+    tree and property views as docks, the registered second run, no
+    whole-scene update hides it, and before register 373 the first
+    selection was not lit either);
   - nothing is fed again while nothing happens;
   - a group moved takes its picture with it: after the move the page is
     again the Qt-painted one.
@@ -317,6 +326,42 @@ def unpreselected():
     v = page_view()
     n = differing(STATE["layer"], pixels(v))
     check("preselection gone: the page is what it was", n == 0, "%d pixels differ" % n)
+    FreeCADGui.Selection.addSelection(DOC, STATE["anchor"], "Edge1")
+
+
+@step(2000)
+def one_selected():
+    STATE["one"] = pixels(page_view(), "9-one-selected")
+    FreeCADGui.Selection.addSelection(DOC, STATE["anchor"], "Edge2")
+
+
+@step(2000)
+def two_selected():
+    now = pixels(page_view(), "10-two-selected")
+    n = differing(STATE["one"], now)
+    more = coloured(now) - coloured(STATE["one"])
+    check("a second edge of a view already selected is lit as well",
+          n > 20 and more > 20, "%d pixels differ, %d more coloured" % (n, more))
+    STATE["two"] = now
+    FreeCADGui.Selection.removeSelection(DOC, STATE["anchor"], "Edge1")
+
+
+@step(2000)
+def one_taken_away():
+    now = pixels(page_view(), "11-one-taken-away")
+    n = differing(STATE["two"], now)
+    fewer = coloured(STATE["two"]) - coloured(now)
+    check("one of two selected edges taken away goes out",
+          n > 20 and fewer > 20, "%d pixels differ, %d fewer coloured" % (n, fewer))
+    check("... and the other stays lit", coloured(now) > STATE["plain"] + 20,
+          "%d coloured pixels, %d with none selected" % (coloured(now), STATE["plain"]))
+    FreeCADGui.Selection.clearSelection()
+
+
+@step(2000)
+def all_cleared():
+    n = differing(STATE["layer"], pixels(page_view()))
+    check("all cleared: the page is what it was", n == 0, "%d pixels differ" % n)
     group = FreeCAD.getDocument(DOC).getObject("Group")
     group.X = 170
     FreeCAD.getDocument(DOC).recompute()

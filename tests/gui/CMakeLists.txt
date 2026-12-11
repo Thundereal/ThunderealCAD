@@ -1845,6 +1845,12 @@ fc_add_gui_test(GuiPdPickButtonBlinks_tests_run
                 pd-pick-button-blinks.py
                 --timeout 180)
 
+# Esc ends a PartDesign pick button's selecting, the panel and the edit
+# going on; a second Esc is a plain one (register 369).
+fc_add_gui_test(GuiPdPickEscEndsSelecting_tests_run
+                pd-pick-esc-ends-selecting.py
+                --timeout 300)
+
 # A dimension's drawing follows its constraint under the bgfx renderer: the
 # label's companion shapes feed the capture, and nothing told it they had
 # changed, so a changed value kept its old number at the old place.

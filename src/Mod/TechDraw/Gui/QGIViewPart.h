@@ -146,8 +146,10 @@ protected:
     bool formatGeomFromCosmetic(std::string cTag, QGIEdge* item);
     bool formatGeomFromCenterLine(std::string cTag, QGIEdge* item);
 
-    bool showCenterMarks();
-    bool showVertices();
+    bool vertexMade();
+    bool vertexShown();
+    bool centerMarkMade();
+    bool centerMarkShown();
 
 private:
     /// The frame state the dots and centre marks were made for; -1 none

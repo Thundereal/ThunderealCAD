@@ -21,6 +21,21 @@ undo steps, the selection and the edit.
   - an assembly in edit takes deletions (it says so itself): an object of
     it selected is deleted;
   - no edit open: the object selected is deleted.
+
+Only an editor that deletes elements is handed the elements selected of its
+object (Gui::ViewProvider::deletesElementsInEdit): a sketch, and a TechDraw
+view for its cosmetic elements. The others read onDelete() as their object
+being deleted -- a PartDesign feature in edit, a face of it selected, left
+its body, the next feature losing its base. Rows:
+  - a Pad in edit, a face of it: the body, the tip, the next feature's base
+    and the panel as they were, no undo step; the same for a Pocket, the tip;
+  - a MultiTransform in edit, a face of it: its transformations stay;
+  - a TechDraw view in edit: a cosmetic vertex of it goes, an edge of it
+    that is not cosmetic is refused;
+  - a Python view provider whose proxy says yes (deletesElementsInEdit) is
+    handed the elements; one with no such method is not;
+  - with no edit open, a PartDesign feature deleted goes as before (its
+    body takes the tip back).
 """
 import os
 import time
@@ -106,7 +121,11 @@ def edit_name():
     """what is in edit, whichever window asks: the edit the document
     describes (InEditInfo), not the active window's (getInEdit())"""
     info = gdoc().InEditInfo
-    return info[0].Name if info else None
+    if not info:
+        return None
+    # a feature edited in its body: the body, and the feature by subname
+    obj = info[0].getSubObject(info[1], 1) if info[1] else info[0]
+    return obj.Name if obj is not None else info[0].Name
 
 
 def selected():
@@ -150,6 +169,18 @@ def kept(tag, before, after, edit_before, panel_in=None):
         after["panel"] = FreeCADGui.Control.activeDialog()
     check("%s: the edit is still open" % tag,
           after["panel"] and edit_name() == edit_before, (edit_before, edit_name()))
+
+
+def undo_damage(d, b, a):
+    """a row that failed by changing the document: taken back, so that the
+    next row starts from what it expects"""
+    if a["undo"] > b["undo"]:
+        end_edit()
+        for _ in range(a["undo"] - b["undo"]):
+            d.undo()
+        d.recompute()
+        settle(0.8)
+        note("INFO taken back: %d undo step(s)" % (a["undo"] - b["undo"]))
 
 
 def end_edit():
@@ -197,6 +228,83 @@ def make():
 
 NAMES = ["Box", "Cylinder", "Cone", "Sphere", "Sketch", "View", "View001", "Dimension",
          "Part2"]
+CALLS = {}
+
+
+class ProxyVP:
+    """a Python view provider that takes an edit; says yes to elements in
+    edit when \a yes, has no deletesElementsInEdit at all otherwise"""
+
+    def __init__(self, vobj, tag):
+        self.tag = tag
+        vobj.Proxy = self
+
+    def setEdit(self, vobj, mode=0):
+        return True
+
+    def unsetEdit(self, vobj, mode=0):
+        return True
+
+    def onDelete(self, vobj, subelements):
+        CALLS.setdefault(self.tag, []).append(list(subelements))
+        return False
+
+
+class YesVP(ProxyVP):
+    def deletesElementsInEdit(self, subelements):
+        return True
+
+
+def make_body(d):
+    body = d.addObject("PartDesign::Body", "Body")
+    body.Placement.Base = FreeCAD.Vector(0, -80, 0)
+    sk = body.newObject("Sketcher::SketchObject", "Profile")
+    sk.AttachmentSupport = (body.Origin.OriginFeatures[3], [""])
+    sk.MapMode = "FlatFace"
+    pts = [FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(20, 0, 0),
+           FreeCAD.Vector(20, 20, 0), FreeCAD.Vector(0, 20, 0)]
+    for i in range(4):
+        sk.addGeometry(Part.LineSegment(pts[i], pts[(i + 1) % 4]))
+    pad = body.newObject("PartDesign::Pad", "Pad")
+    pad.Profile = sk
+    pad.Length = 10
+    sk2 = body.newObject("Sketcher::SketchObject", "Hole")
+    sk2.AttachmentSupport = (body.Origin.OriginFeatures[3], [""])
+    sk2.MapMode = "FlatFace"
+    sk2.addGeometry(Part.Circle(FreeCAD.Vector(5, 5, 0), FreeCAD.Vector(0, 0, 1), 2))
+    pocket = body.newObject("PartDesign::Pocket", "Pocket")
+    pocket.Profile = sk2
+    pocket.Type = "ThroughAll"
+    pocket.Reversed = True
+    d.recompute()
+    return body
+
+
+def body_state(d):
+    body = d.getObject("Body")
+    pocket = d.getObject("Pocket")
+    return {"group": [o.Name for o in body.Group],
+            "tip": body.Tip.Name if body.Tip else None,
+            "pocket base": pocket.BaseFeature.Name if pocket and pocket.BaseFeature else None}
+
+
+def face_rows(d, target):
+    """\a target in edit, a face of it selected through the body"""
+    activate(windows("3d")[0])
+    gdoc().setEdit(target)
+    settle(1.5)
+    if not check("%s: in edit" % target, edit_name() == target, edit_name()):
+        end_edit()
+        return
+    s0 = body_state(d)
+    select([("Body", "%s.Face1" % target)])
+    b, a = press(NAMES + ["Body", "Pad", "Pocket", "MultiTransform"])
+    s1 = body_state(d)
+    check("%s in edit, a face of it: the body, its tip and the next feature's base are as "
+          "they were" % target, s1 == s0, (s0, s1))
+    kept("%s in edit, a face of it" % target, b, a, target)
+    end_edit()
+    undo_damage(d, b, a)
 
 
 def run():
@@ -304,6 +412,111 @@ def run():
             end_edit()
         except ImportError as e:
             note("INFO no assembly: %s" % e)
+
+        # -- element deletes go only to an editor that deletes elements ------
+        d.clearUndos()
+        make_body(d)
+        settle(1.0)
+        face_rows(d, "Pad")
+        face_rows(d, "Pocket")
+        try:
+            body = d.getObject("Body")
+            mt = body.newObject("PartDesign::MultiTransform", "MultiTransform")
+            mt.Originals = [d.getObject("Pocket")]
+            mir = body.newObject("PartDesign::Mirrored", "Mirrored")
+            mir.MirrorPlane = (body.Origin.OriginFeatures[4], [""])
+            mt.Transformations = [mir]
+            body.Tip = mt
+            d.recompute()
+            note("INFO MultiTransform: valid %s, transformations %s, in body %s" % (
+                mt.isValid(), [o.Name for o in mt.Transformations],
+                [o.Name for o in body.Group]))
+            activate(windows("3d")[0])
+            gdoc().setEdit(mt)
+            settle(1.5)
+            if check("MultiTransform: in edit", edit_name() == "MultiTransform", edit_name()):
+                select([("Body", "MultiTransform.Face1")])
+                b, a = press(NAMES + ["MultiTransform", "Mirrored"])
+                check("MultiTransform in edit, a face of it: its transformations stay",
+                      d.getObject("Mirrored") is not None
+                      and [o.Name for o in mt.Transformations] == ["Mirrored"],
+                      (d.getObject("Mirrored"), [o.Name for o in mt.Transformations]))
+                kept("MultiTransform in edit, a face of it", b, a, "MultiTransform")
+                undo_damage(d, b, a)
+            end_edit()
+        except Exception:
+            note("ABORT MultiTransform " + traceback.format_exc().replace("\n", " | "))
+
+        # a TechDraw view in edit: a cosmetic vertex of it, and a plain edge
+        view = d.getObject("View")
+        view.makeCosmeticVertex(FreeCAD.Vector(5, 5, 0))
+        d.recompute()
+        settle(1.0)
+        cosmetic = None
+        for i in range(64):
+            if view.getCosmeticVertexBySelection("Vertex%d" % i) is not None:
+                cosmetic = "Vertex%d" % i
+                break
+        activate(windows("page")[0])
+        gdoc().setEdit(view)
+        settle(1.5)
+        td_panel = FreeCADGui.Control.activeDialog()
+        note("INFO TechDraw view in edit: a task panel %s" % td_panel)
+        if check("the TechDraw view is in edit, with a cosmetic vertex",
+                 edit_name() == "View" and cosmetic is not None, (edit_name(), cosmetic)):
+            n0 = len(view.CosmeticVertexes)
+            select([("View", cosmetic)])
+            b, a = press(NAMES)
+            check("TechDraw view in edit, a cosmetic vertex of it: it goes, the view stays",
+                  len(view.CosmeticVertexes) == n0 - 1 and "View" in a["exist"],
+                  (n0, len(view.CosmeticVertexes), a["exist"]))
+            select([("View", "Edge1")])
+            b, a = press(NAMES)
+            if not td_panel:
+                # an edit with no panel of its own: what is kept is the edit
+                a["panel"] = b["panel"] = True
+            kept("TechDraw view in edit, an edge of it that is not cosmetic", b, a, "View")
+            undo_damage(d, b, a)
+        end_edit()
+
+        # Python view providers: a yes from the proxy, and no such method
+        for tag, cls in (("PyYes", YesVP), ("PySilent", ProxyVP)):
+            obj = d.addObject("Part::FeaturePython", tag)
+            obj.Shape = Part.makeBox(5, 5, 5, FreeCAD.Vector(60, 60, 0))
+            cls(obj.ViewObject, tag)
+            d.recompute()
+            activate(windows("3d")[0])
+            gdoc().setEdit(obj)
+            settle(1.0)
+            if not check("%s: in edit" % tag, edit_name() == tag, edit_name()):
+                end_edit()
+                continue
+            select([(tag, "Edge1")])
+            u0 = d.UndoCount
+            FreeCADGui.runCommand("Std_Delete", 0)
+            settle(0.8)
+            got = CALLS.get(tag, [])
+            if tag == "PyYes":
+                check("a Python editor that says yes is handed the element",
+                      got == [["Edge1"]] and d.getObject(tag) is not None, got)
+            else:
+                check("a Python editor with no deletesElementsInEdit is not handed it",
+                      got == [] and d.getObject(tag) is not None and d.UndoCount == u0,
+                      (got, d.UndoCount - u0))
+            end_edit()
+
+        # with no edit open, a PartDesign feature deleted goes as before
+        activate(windows("3d")[0])
+        s0 = body_state(d)
+        tip = s0["tip"]
+        if not check("the body has a tip", tip is not None, s0):
+            return
+        select([("Body", "%s." % tip)])
+        b, a = press([tip])
+        s1 = body_state(d) if d.getObject("Pocket") else {"group": [], "tip": None}
+        check("no edit: a PartDesign feature deleted goes, its body takes the tip back",
+              d.getObject(tip) is None and tip not in s1["group"] and s1["tip"] != tip,
+              (s0, s1, BOXES))
 
         # -- no edit --------------------------------------------------------
         activate(three[0])

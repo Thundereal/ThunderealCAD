@@ -4,7 +4,8 @@
 add_executable(TechDrawRestore_tests_run
     ${CMAKE_CURRENT_SOURCE_DIR}/App/RestoreOwnership.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/App/FormatOwnership.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/App/FaceHoles.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/FaceHoles.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/App/CosmeticCopyOwnership.cpp)
 target_include_directories(TechDrawRestore_tests_run PUBLIC
     ${CMAKE_SOURCE_DIR}
     ${CMAKE_SOURCE_DIR}/src

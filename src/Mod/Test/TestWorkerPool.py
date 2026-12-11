@@ -294,6 +294,34 @@ if not getattr(sys.modules.get("FreeCADGui"), "_worker_stand_in", False):
         addon whose import fails in a worker (docs/WorkerProcess.md sec 72)"""
 
 
+class _Marking:
+    """A Python feature whose execute() draws a cosmetic line on the TechDraw
+    view it names: the view gives the line its id (371)"""
+
+    def __init__(self, obj):
+        obj.addProperty("App::PropertyLink", "View")
+        obj.addProperty("App::PropertyInteger", "Input")
+        obj.addProperty("App::PropertyInteger", "MadeBy")
+        obj.Proxy = self
+
+    def execute(self, obj):
+        if obj.View:
+            obj.View.makeCosmeticLine(App.Vector(-5, obj.Input, 0), App.Vector(5, obj.Input, 0))
+        obj.MadeBy = os.getpid()
+
+    def dumps(self):
+        return None
+
+    def loads(self, state):
+        return None
+
+    def __getstate__(self):
+        return None
+
+    def __setstate__(self, state):
+        return None
+
+
 class _Polygon:
     """A Part Python feature: a face of Sides sides"""
 
@@ -3575,6 +3603,46 @@ class TestWorkerRecompute(unittest.TestCase):
         there = self.externalIds(sketch)
         self.assertEqual(len(there), 6, there)
         self.assertGreater(min(set(there) - set(held)), max(here), (held, here, there))
+
+    def testCosmeticIdsAWorkerGivesAreNotGivenAgain(self):
+        """A TechDraw view gives each cosmetic record an id of its own, from
+        one count for all its kinds (Document::nextObjectCount). Lines a
+        worker's recompute draws on it -- two, by two features -- come back
+        with the ids the worker gave, none twice, and the next one given
+        here counts on above them (371)"""
+        import TechDraw  # noqa: F401
+
+        box = self.doc.addObject("Part::Box", "Box")
+        page = self.doc.addObject("TechDraw::DrawPage", "Page")
+        template = self.doc.addObject("TechDraw::DrawSVGTemplate", "Template")
+        template.Template = os.path.join(
+            App.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg")
+        page.Template = template
+        view = self.doc.addObject("TechDraw::DrawViewPart", "View")
+        page.addView(view)
+        view.Source = [box]
+        view.Direction = App.Vector(0, 0, 1)
+        self.doc.recompute()
+        first = view.makeCosmeticLine(App.Vector(-5, -5, 0), App.Vector(5, 5, 0))
+        centre = view.makeCenterLine(["Face0"], 0)
+        self.assertNotEqual(first, centre)
+        for name, at in (("MarkA", 1), ("MarkB", 2)):
+            mark = self.doc.addObject("App::FeaturePython", name)
+            _Marking(mark)
+            mark.View = view
+            mark.Input = at
+        info = self.byWorker()
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertNotEqual(self.doc.getObject("MarkA").MadeBy, os.getpid())
+        # each feature's line written to the view touches the view, and the
+        # features after it run again: some lines are drawn twice -- each
+        # with an id of its own
+        ids = [e.Tag for e in view.CosmeticEdges] + [c.Tag for c in view.CenterLines]
+        self.assertGreaterEqual(len(ids), 4, ids)
+        self.assertEqual(len(set(ids)), len(ids), ids)
+        here = view.makeCosmeticLine(App.Vector(-5, 9, 0), App.Vector(5, 9, 0))
+        self.assertNotIn(here, ids)
+        self.assertGreater(int(here), max(int(i) for i in ids), (ids, here))
 
     def testAQuietDocumentsWorkersMoveBeforeTheNextJob(self):
         """A recompute made here leaves the workers' copy behind. Once the

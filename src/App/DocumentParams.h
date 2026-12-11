@@ -657,11 +657,7 @@ public:
     //@{
     /// Accessor for parameter UndoGroupByInput
     ///
-    /// Close the undo step an input's handling opened and left open once the
-    /// work it queued has run, unless something holds it: a command, a task
-    /// dialog, an edit, an editor that keeps it (persist), a mouse button
-    /// held down (docs/MultiViewEdit.md sec 12.2 rule 1). Off, it stays open
-    /// until the next step is set, as before; for A/B checks.
+    /// For testing: closes the undo step a click or key press opened once its work is done. Leave it on. A step is kept open while a command, a task panel or an edit is active or a mouse button is held. Off, the step stays open until the next one starts, so later changes can end up in it.
     static bool getUndoGroupByInput();
     static const bool & defaultUndoGroupByInput();
     static void removeUndoGroupByInput();
@@ -686,10 +682,7 @@ public:
     //@{
     /// Accessor for parameter UndoImplicitLogOff
     ///
-    /// With the transaction log off (TransactionLog 0), a write with no undo
-    /// step open is recorded too, as an implicit step that goes with the
-    /// step under it, as with the log on (docs/MultiViewEdit.md sec 12.2
-    /// rule 7). Off, such a write is not recorded, as before; for A/B checks.
+    /// For testing: keeps changes made outside an undo step undoable when the 'Where the change history is kept' setting is 0. Leave it on. Such a change is then taken back together with the undo step before it. Off, it is not recorded and cannot be undone.
     static bool getUndoImplicitLogOff();
     static const bool & defaultUndoImplicitLogOff();
     static void removeUndoImplicitLogOff();
@@ -896,10 +889,7 @@ public:
     //@{
     /// Accessor for parameter TransactionLogVerify
     ///
-    /// A composed snapshot (sec 23.3) serialises the properties it
-    /// would have taken from the log anyway and compares: a mismatch
-    /// names a value changed without aboutToSetValue (sec 23.6). Always
-    /// on in a debug build.
+    /// For diagnosing the document history: checks each version it records against a fresh save. Leave it off. On, recording a version takes longer, and a property that changed without the history noticing is reported as an error in the report view. Always on in a debug build.
     static bool getTransactionLogVerify();
     static const bool & defaultTransactionLogVerify();
     static void removeTransactionLogVerify();

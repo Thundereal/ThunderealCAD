@@ -365,8 +365,7 @@ public:
     //@{
     /// Accessor for parameter CommandRedirect
     ///
-    /// Prefix for marking python command in message to be redirected to Python console
-    /// This is used as a debug help for output command from external libraries
+    /// For developers: text printed to the report view that starts with this prefix is run as a Python command. Leave it off (empty); with it on, text printed to the report view can run commands. Such a line is not shown, and the command is recorded like one typed in the console.
     static QString getCommandRedirect();
     static const QString & defaultCommandRedirect();
     static void removeCommandRedirect();

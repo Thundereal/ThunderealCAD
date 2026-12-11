@@ -485,11 +485,11 @@ Params = [
     # of the plan never executed at all and nothing said so.
     # The FC_LEVEL_DEBUG environment variable also turns it on. Read
     # once, at the first plan.
-    ParamBool('LevelDebug',  False, title='Level plan debug',
-        doc="Diagnostic. Logs what each mesh level plan decides: the GPU budget and\n"
-            "the memory in use, how many objects are coarse or exact, and how many\n"
-            "refines and downgrades it ordered. The FC_LEVEL_DEBUG environment\n"
-            "variable turns it on too. Read at the first plan."),
+    ParamBool('LevelDebug',  False, title="Diagnostic: mesh detail log",
+        doc="For diagnosing the render engine: logs how it picks coarse or exact meshes for "
+            "objects. Leave it off. On, the report view gets lines on the GPU memory budget and "
+            "use, how many objects are coarse or exact, and what was refined or made coarser. "
+            "The environment variable FC_LEVEL_DEBUG does the same."),
     # The long form, kept here; the documentation shown is the short one below.
     # Pretend the system ran out of memory for exact re-tessellation
     # (docs/SceneStreaming.md #13), so the CPU-side half of the level
@@ -711,10 +711,11 @@ Params = [
     # names the receiver of any single event-loop dispatch this
     # slow -- the net that catches a stall no timer above
     # bracketed. 0 turns both lines off.
-    ParamInt('LevelSlowBuildMS',  200, title='Slow visual build report (ms)',
-        doc="Diagnostic, with LevelDebug: a display rebuild, or a single event,\n"
-            "that takes longer than this many milliseconds is logged with where the\n"
-            "time went. 0 turns it off."),
+    ParamInt('LevelSlowBuildMS',  200, title="Diagnostic: report slow display work (ms)",
+        doc="For diagnosing slow display: logs display work slower than this many milliseconds. "
+            "Leave it at 200. Works only with the 'Diagnostic: mesh detail log' setting on: a "
+            "display rebuild, an event or a paint that takes longer is reported in the report "
+            "view with where its time went. 0 turns it off."),
     # The long form, kept here; the documentation shown is the short one below.
     # How many descents (demotes/downgrades) one plan pass may
     # order, free tier and priced tier together; 0 removes the cap.
@@ -1451,11 +1452,11 @@ Params = [
     # mode to leave on. The verdict gates nothing yet; it is the
     # number the wire-or-delete decision for CullBenefitEstimator
     # reads.
-    ParamBool('OcclusionBenefitProbe',  False, title='Occlusion benefit probe',
-        doc="Diagnostic. Measures whether occlusion culling pays for itself on this\n"
-            "scene and camera, by turning it on and off for stretches of frames and\n"
-            "comparing their cost. It disturbs the frames it measures; not for\n"
-            "normal use."),
+    ParamBool('OcclusionBenefitProbe',  False, title="Diagnostic: measure occlusion culling gain",
+        doc="For diagnosing occlusion culling: measures whether it saves time on this model and "
+            "view. Leave it off. With the 'Occlusion culling' setting on, it turns culling off "
+            "and on for stretches of frames, which makes the frame rate uneven, and logs in the "
+            "report view whether culling is worth it."),
     ParamBool('AO',  False, title='Ambient occlusion',
         doc="Enable screen space ambient occlusion of the experimental render\n"
         "engine (render cache mode 3 with a selected renderer type)."),
@@ -2086,27 +2087,24 @@ Params = [
     # nothing has ever struck).
     # 0 renders normally. The on-top, highlight and overlay passes
     # still draw on top so the view stays navigable.
-    ParamInt('DebugViewMode',  0, title='Debug view mode',
+    ParamInt('DebugViewMode',  0, title="Diagnostic: show an intermediate render picture",
         proxy=ParamComboBox(items=['Off', 'Depth', 'Normal', 'AO', 'Shadow',
                                    'ShadowTile', 'Overdraw', 'ShadowFilter',
                                    'UV', 'Reflection', 'ImpactMap']),
-        doc="Diagnostic. Shows an intermediate buffer instead of the shaded scene:\n"
-            "1 depth, 2 normals, 3 ambient occlusion, 4 shadow, 5 shadow map\n"
-            "coverage, 6 overdraw, 7 shadow precision, 8 texture coordinates,\n"
-            "9 reflection target, 10 particle impact map. 0 renders normally."),
-    ParamBool('DebugFreezeFrame',  False, title='Debug freeze frame',
-        doc="Freeze every intentionally time- or history-dependent render\n"
-        "input: temporal accumulation and per-frame sampling jitter, and\n"
-        "time-driven animation (water waves, fire). Two frames of the same\n"
-        "scene, camera and parameters then render identically -- the\n"
-        "determinism switch for golden-image comparison\n"
-        "(docs/RenderDebug.md)."),
-    ParamBool('DebugLabel',  False, title='Debug capture label',
-        doc="Burn a self-describing label into a corner of the rendered\n"
-        "frame while render debugging: the active debug view mode, the\n"
-        "freeze-frame state and any custom RenderDebug_* parameter values.\n"
-        "A captured PNG then documents its own settings without its\n"
-        "sidecar (docs/RenderDebug.md)."),
+        doc="For diagnosing the render engine: shows an intermediate picture instead of the "
+            "scene. Leave it at 0 (Off). 1 depth, 2 normals, 3 ambient occlusion, 4 shadow, 5 "
+            "shadow map coverage, 6 overdraw, 7 shadow precision, 8 texture coordinates, 9 "
+            "reflection target, 10 particle impact map."),
+    ParamBool('DebugFreezeFrame',  False, title="Testing: freeze animated rendering",
+        doc="For testing the render engine: stops everything that changes from frame to frame. "
+            "Leave it off. On, water waves, fire and other animated effects stand still and "
+            "smoothing over several frames is off, so the same scene and camera always give the "
+            "same picture."),
+    ParamBool('DebugLabel',  False, title="Diagnostic: label the view with debug settings",
+        doc="For diagnosing the render engine: writes the debug settings in a corner of the 3D "
+            "view. Leave it off. The label names the debug view mode, whether frames are frozen, "
+            "and the values of any view properties named RenderDebug_..., so a screenshot "
+            "records its own settings."),
     # The long form, kept here; the documentation shown is the short one below.
     # Log where the time of a rendered frame goes, by pipeline
     # stage: the Coin traversal, the flattening of the vertex caches,
@@ -2120,18 +2118,15 @@ Params = [
     # pair per draw call (docs/FarFieldProxies.md §10.1). Which of the
     # two a scene is bound by is what decides whether a culling scheme
     # has to remove the draw or may leave it to the GPU to reject.
-    ParamBool('DebugTiming',  False, title='Render stage timing',
-        doc="Diagnostic. Logs once a second where the time of a rendered frame\n"
-            "goes, by pipeline stage, and what the frame costs on the CPU against\n"
-            "the GPU."),
-    ParamBool('DebugDelta',  False, title='Publish change set',
-        doc="Log what each published frame actually changed: how many of\n"
-        "the scene cache's children the publish reused, how many it added\n"
-        "or dropped, and how many separators the traversal below it reused\n"
-        "against how many it rebuilt. One summary line per second. A\n"
-        "publish rebuilds the whole scene however little moved, and these\n"
-        "counts are how much of that rebuild was avoidable\n"
-        "(docs/IncrementalPublish.md §5)."),
+    ParamBool('DebugTiming',  False, title="Diagnostic: log render stage timing",
+        doc="For diagnosing render speed: logs once a second where the time of a frame goes. "
+            "Leave it off. On, the report view gets the time of each rendering stage and what a "
+            "frame costs the processor against the graphics card."),
+    ParamBool('DebugDelta',  False, title="Diagnostic: log scene rebuild reuse",
+        doc="For diagnosing render speed: logs how much of the scene each change makes it "
+            "rebuild. Leave it off. On, the report view gets one line a second counting the "
+            "parts of the scene reused, added, dropped or rebuilt, showing how much of the "
+            "rebuilding could have been avoided."),
     # The long form, kept here; the documentation shown is the short one below.
     # Log how much of the screen each drawn object actually covers,
     # as a histogram over its projected size in pixels. A camera that
@@ -2140,10 +2135,10 @@ Params = [
     # how much of the model is in that state, which is what decides
     # whether aggregating distant parts is worth building
     # (docs/FarFieldProxies.md §9).
-    ParamBool('DebugCoverage',  False, title='Screen coverage histogram',
-        doc="Diagnostic. Logs how much of the screen each drawn object covers,\n"
-        "as a histogram over its size in pixels. Shows how much of a model is\n"
-        "drawn only a few pixels large."),
+    ParamBool('DebugCoverage',  False, title="Diagnostic: log object sizes on screen",
+        doc="For diagnosing render speed: logs how much of the screen each drawn object covers. "
+            "Leave it off. On, the report view gets a count of objects by their size in pixels, "
+            "showing how much of a model is drawn only a few pixels large."),
     # The long form, kept here; the documentation shown is the short one below.
     # Log what a far-field cut would cost this camera, without
     # generating anything: the drawn instances are partitioned into the
@@ -2154,10 +2149,10 @@ Params = [
     # number that says whether generating proxies is worth building
     # (§11.1). Also reports the distributions that size the partition:
     # instances and material buckets per cell, per level.
-    ParamBool('DebugProxyCut',  False, title='Far-field cut estimate',
-        doc="Diagnostic. Logs how many draw calls replacing distant parts by\n"
-            "far-field proxies would save for the current camera, without building\n"
-            "any."),
+    ParamBool('DebugProxyCut',  False, title="Diagnostic: estimate far-part simplification",
+        doc="For diagnosing render speed: estimates the draw calls saved by simplifying distant "
+            "parts. Leave it off. On, the report view gets, once a second, how many draw calls "
+            "simple stand-ins for far-away parts would save in the current view; none is built."),
     # The long form, kept here; the documentation shown is the short one below.
     # Measure how much of what the frame draws could not have
     # reached the screen (docs/FarFieldProxies.md §10.1). Bounding
@@ -2171,10 +2166,10 @@ Params = [
     # an estimate. A GPU offers 256 queries at a time, so a large model
     # takes several frames to walk and a line is printed per completed
     # walk, never for a partial one.
-    ParamBool('DebugOcclusion',  False, title='Occluded fraction',
-        doc="Diagnostic. Measures how much of what a frame draws is hidden behind\n"
-            "something else, using GPU occlusion queries. A large model takes\n"
-            "several frames per report."),
+    ParamBool('DebugOcclusion',  False, title="Diagnostic: log the hidden share of a frame",
+        doc="For diagnosing render speed: measures how much of each frame is drawn but hidden. "
+            "Leave it off. On, the report view gets the share of what is drawn that ends up "
+            "behind something else; a large model takes several frames per report."),
     # The long form, kept here; the documentation shown is the short one below.
     # Generate real proxies for a sample of the nodes a far-field
     # cut stops on, and report what they cost and what they commit
@@ -2189,10 +2184,10 @@ Params = [
     # clustering deletes geometry smaller than a cell rather than
     # shrinking it. Expensive: it builds meshes. Samples a bounded
     # number of nodes and reports how many it skipped.
-    ParamBool('DebugProxyGen',  False, title='Far-field proxy generation',
-        doc="Diagnostic. Builds real far-field proxies for a sample of nodes and\n"
-            "reports their triangle cost and the error they introduce. Expensive:\n"
-            "it builds meshes."),
+    ParamBool('DebugProxyGen',  False, title="Diagnostic: build sample far-part stand-ins",
+        doc="For diagnosing render speed: builds simple stand-ins for a sample of distant parts. "
+            "Leave it off. On, the report view gets their triangle count and how far they stray "
+            "from the real shape, at most every five seconds. Slow: it builds meshes."),
     # The long form, kept here; the documentation shown is the short one below.
     # Check what the occlusion culling skipped against what the
     # geometry actually put on screen (docs/FarFieldProxies.md §12.9).
@@ -2208,11 +2203,11 @@ Params = [
     # back to the CPU once a second, so it costs a full-resolution
     # transfer on the frames it reports and nothing while off. Needs a
     # backend with texture readback, which WebGL2 is not.
-    ParamBool('DebugCullAudit',  False, title='Occlusion cull audit',
-        doc="Diagnostic. Checks what occlusion culling skipped against what really\n"
-            "reaches the screen, by drawing every object once more with its\n"
-            "identity as its colour, and reports objects culled by mistake. Reads\n"
-            "the image back once a second. Not available on WebGL2."),
+    ParamBool('DebugCullAudit',  False, title="Diagnostic: occlusion cull audit",
+        doc="For diagnosing occlusion culling: finds objects it hid by mistake. Leave it off. "
+            "On, every object is drawn once more in a colour of its own and the picture read "
+            "back once a second; objects culled though visible are logged in the report view. "
+            "Not available in a web browser."),
     # The long form, kept here; the documentation shown is the short one below.
     # Measure whether a tighter occludee volume would cull more
     # (docs/FarFieldProxies.md §12.19). After per-instance testing, 90%
@@ -2232,11 +2227,11 @@ Params = [
     # occluder pass, which owns the buffer being asked. Runs on the
     # audit's frame only, and costs far more than a frame: it is a
     # measurement, not a mode to leave on.
-    ParamBool('DebugCullBounds',  False, title='Occludee bound diagnostic',
-        doc="Diagnostic. Measures whether tighter bounds around objects would let\n"
-            "occlusion culling hide more, by asking again about every object still\n"
-            "drawn in three ways. Reports only, changes nothing on screen. Needs\n"
-            "the cull audit and CPU occlusion, and is far too slow to leave on."),
+    ParamBool('DebugCullBounds',  False, title="Diagnostic: tighter bounds for occlusion culling",
+        doc="For diagnosing occlusion culling: measures whether tighter object bounds would hide "
+            "more. Leave it off. Needs the 'Occlusion culling', 'Occlusion on the CPU' and "
+            "'Diagnostic: occlusion cull audit' settings on. It logs its findings and changes "
+            "nothing on screen, but is far too slow to leave on."),
 
     # Which open views a change on the Render page reaches, as the Draw
     # Styles page's Synchronize does for its sections (ViewParams

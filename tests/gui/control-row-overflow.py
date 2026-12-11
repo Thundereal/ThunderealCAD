@@ -51,8 +51,15 @@ def check(name, cond, detail=""):
 
 
 def pump(seconds):
+    # The timer is the loop's child and goes with it. QTimer.singleShot with
+    # a Python callable makes a timer of its own that deletes itself later,
+    # in the NEXT pump's loop, and PySide crashed there now and then
+    # (shiboken's releaseWrapper, about 1 run in 10).
     loop = QtCore.QEventLoop()
-    QtCore.QTimer.singleShot(int(seconds * 1000), loop.quit)
+    timer = QtCore.QTimer(loop)
+    timer.setSingleShot(True)
+    timer.timeout.connect(loop.quit)
+    timer.start(int(seconds * 1000))
     loop.exec()
 
 

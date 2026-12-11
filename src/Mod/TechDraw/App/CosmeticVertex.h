@@ -81,15 +81,18 @@ public:
     int            style;
     bool           visible;              //base class vertex also has visible property
 
-    boost::uuids::uuid getTag() const;
+    /// Its id in its view: a number its view gave it, or the tag a file
+    /// saved (CosmeticExtension::assignIds)
+    std::string getTag() const;
     std::string getTagAsString() const override;
+    void setTag(const std::string& id) { tag = id; }
 
 protected:
     //Uniqueness
     void createNewTag();
     void assignTag(const TechDraw::CosmeticVertex* cv);
 
-    boost::uuids::uuid tag;
+    std::string tag;
 
     Py::Object PythonObject;
 

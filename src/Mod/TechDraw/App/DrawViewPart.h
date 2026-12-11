@@ -567,6 +567,9 @@ private:
     void noteMade();
     /// The stored projection drawn: true if there was one to install
     bool installStored();
+    //! a stored projection's cosmetics made again from the records where
+    //! they do not name them one for one (371)
+    void refreshStoredCosmetics();
     bool m_waitingForFaces = false;
     bool m_waitingForHlr = false;
 

@@ -23,11 +23,14 @@
 #include "PreCompiled.h"
 
 #include <algorithm>
+#include <cctype>
+#include <set>
 
 #include <QCoreApplication>
 #include <QStringList>
 
 #include <Base/Console.h>
+#include <App/Document.h>
 
 #include "CenterLine.h"
 #include "CosmeticExtension.h"
@@ -362,7 +365,8 @@ TechDraw::CosmeticEdge* CosmeticExtension::getCosmeticEdgeBySelection(const std:
     }
     int idx = DrawUtil::getIndexFromName(name);
     TechDraw::BaseGeomPtr base = dvp->getGeomByIndex(idx);
-    if (!base || base->getCosmeticTag().empty()) {
+    // a cosmetic edge's own geometry: a centre line's is not one (371)
+    if (!base || base->source() != SourceType::COSEDGE || base->getCosmeticTag().empty()) {
         return nullptr;
     }
 
@@ -746,7 +750,8 @@ TechDraw::CenterLine* CosmeticExtension::getCenterLineBySelection(const std::str
     }
     int idx = DrawUtil::getIndexFromName(name);
     TechDraw::BaseGeomPtr base = dvp->getGeomByIndex(idx);
-    if (!base || base->getCosmeticTag().empty()) {
+    // a centre line's own geometry: a cosmetic edge's is not one (371)
+    if (!base || base->source() != SourceType::CENTERLINE || base->getCosmeticTag().empty()) {
         return nullptr;
     }
     return getCenterLine(base->getCosmeticTag());
@@ -895,4 +900,94 @@ namespace App {
   template class TechDrawExport ExtensionPythonT<TechDraw::CosmeticExtension>;
 }
 
+namespace
+{
+//! a number its view gave it
+bool isCount(const std::string& id, long& n)
+{
+    if (id.empty() || id.size() > 18 || id[0] == '0'
+        || id.find_first_not_of("0123456789") != std::string::npos) {
+        return false;
+    }
+    n = std::stol(id);
+    return true;
+}
 
+//! a tag an older file saved: 8-4-4-4-12 hexadecimal digits
+bool isOlderTag(const std::string& id)
+{
+    if (id.size() != 36) {
+        return false;
+    }
+    for (std::size_t i = 0; i < id.size(); ++i) {
+        const bool dash = i == 8 || i == 13 || i == 18 || i == 23;
+        if (dash ? id[i] != '-' : !std::isxdigit(static_cast<unsigned char>(id[i]))) {
+            return false;
+        }
+    }
+    return true;
+}
+}  // namespace
+
+void CosmeticExtension::assignIds()
+{
+    auto owner = getExtendedObject();
+    auto doc = owner ? owner->getDocument() : nullptr;
+    // the largest number held: the count goes on above it
+    long floor = 0;
+    auto held = [&floor](const std::string& id) {
+        long n = 0;
+        if (isCount(id, n) && n > floor) {
+            floor = n;
+        }
+    };
+    for (auto cv : CosmeticVertexes.getValues()) {
+        held(cv->getTagAsString());
+    }
+    for (auto ce : CosmeticEdges.getValues()) {
+        held(ce->getTagAsString());
+    }
+    for (auto cl : CenterLines.getValues()) {
+        held(cl->getTagAsString());
+    }
+    std::set<std::string> seen;
+    auto settle = [&](const char* kind, const std::string& id, auto give) {
+        long n = 0;
+        if ((isCount(id, n) || isOlderTag(id)) && seen.insert(id).second) {
+            return;
+        }
+        const long next = doc ? doc->nextObjectCount(*owner, CosmeticIdKind, floor) : floor + 1;
+        floor = std::max(floor, next);
+        const std::string fresh = std::to_string(next);
+        if (!id.empty()) {
+            Base::Console().Warning("%s: a %s's id %s is %s; it is given %s\n",
+                                    owner ? owner->getFullName().c_str() : "?", kind, id.c_str(),
+                                    seen.count(id) ? "another record's too" : "not an id",
+                                    fresh.c_str());
+        }
+        give(fresh);
+        seen.insert(fresh);
+    };
+    for (auto cv : CosmeticVertexes.getValues()) {
+        settle("cosmetic vertex", cv->getTagAsString(), [cv](const std::string& v) { cv->setTag(v); });
+    }
+    for (auto ce : CosmeticEdges.getValues()) {
+        settle("cosmetic edge", ce->getTagAsString(), [ce](const std::string& v) { ce->setTag(v); });
+    }
+    for (auto cl : CenterLines.getValues()) {
+        settle("centre line", cl->getTagAsString(), [cl](const std::string& v) { cl->setTag(v); });
+    }
+}
+
+void CosmeticExtension::extensionOnChanged(const App::Property* prop)
+{
+    // a record added -- by a command, a script -- has no id yet; one read
+    // from a file is given its id once the view is restored
+    // (DrawViewPart::onDocumentRestored)
+    auto owner = getExtendedObject();
+    if ((prop == &CosmeticVertexes || prop == &CosmeticEdges || prop == &CenterLines) && owner
+        && !owner->isRestoring()) {
+        assignIds();
+    }
+    App::DocumentObjectExtension::extensionOnChanged(prop);
+}

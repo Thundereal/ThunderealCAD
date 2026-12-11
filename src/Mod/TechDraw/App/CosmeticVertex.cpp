@@ -180,10 +180,8 @@ void CosmeticVertex::Restore(Base::XMLReader &reader)
     reader.readElement("Visible");
     visible = (int)reader.getAttributeAsInteger("value")==0?false:true;
     reader.readElement("Tag");
-    temp = reader.getAttribute("value");
-    boost::uuids::string_generator gen;
-    boost::uuids::uuid u1 = gen(temp);
-    tag = u1;
+    // a tag of an older file or a number its view gave it (371)
+    tag = reader.getAttribute("value");
 }
 
 Base::Vector3d CosmeticVertex::scaled(const double factor)
@@ -229,29 +227,22 @@ Base::Vector3d CosmeticVertex::makeCanonicalPoint(DrawViewPart* dvp, Base::Vecto
     return result;
 }
 
-boost::uuids::uuid CosmeticVertex::getTag() const
+std::string CosmeticVertex::getTag() const
 {
     return tag;
 }
 
 std::string CosmeticVertex::getTagAsString() const
 {
-    return boost::uuids::to_string(getTag());
+    return tag;
 }
 
+//! A record made has no id until its view gives it one, from the document's
+//! count of what the view numbers (CosmeticExtension::assignIds, 371): a
+//! random tag seeded by the clock repeated across the record classes
 void CosmeticVertex::createNewTag()
 {
-    // Initialize a random number generator, to avoid Valgrind false positives.
-    static boost::mt19937 ran;
-    static bool seeded = false;
-
-    if (!seeded) {
-        ran.seed(static_cast<unsigned int>(std::time(nullptr)));
-        seeded = true;
-    }
-    static boost::uuids::basic_random_generator<boost::mt19937> gen(&ran);
-
-    tag = gen();
+    tag.clear();
 }
 
 void CosmeticVertex::assignTag(const TechDraw::CosmeticVertex* cv)

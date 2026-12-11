@@ -202,9 +202,12 @@ public:
 
     TechDraw::BaseGeomPtr m_geometry;
 
-    //Uniqueness
-    boost::uuids::uuid getTag() const;
+    //Uniqueness: its id in its view, a number its view gave it or the tag an
+    //older file saved (CosmeticExtension::assignIds)
+    std::string getTag() const;
     virtual std::string getTagAsString() const;
+    /// The id, and the cosmetic tag of its geometry with it
+    void setTag(const std::string& id);
 
 protected:
     void initialize();
@@ -212,7 +215,7 @@ protected:
     void createNewTag();
     void assignTag(const TechDraw::CenterLine* cl);
 
-    boost::uuids::uuid tag;
+    std::string tag;
 
     Py::Object PythonObject;
 

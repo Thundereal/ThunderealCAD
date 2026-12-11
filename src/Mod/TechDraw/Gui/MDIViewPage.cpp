@@ -794,10 +794,19 @@ void MDIViewPage::onSelectionChanged(const Gui::SelectionChanges& msg)
 {
     //    Base::Console().Message("MDIVP::onSelectionChanged()\n");
     if (msg.Type == Gui::SelectionChanges::ClrSelection
-        || msg.Type == Gui::SelectionChanges::SetSelection
-        || msg.Type == Gui::SelectionChanges::AddSelection
-        || msg.Type == Gui::SelectionChanges::RmvSelection) {
+        || msg.Type == Gui::SelectionChanges::SetSelection) {
         refreshSelectedFrames();
+    }
+    else if (msg.Type == Gui::SelectionChanges::AddSelection
+             || msg.Type == Gui::SelectionChanges::RmvSelection) {
+        // A view of another page selected or let go changes nothing here:
+        // redrawing every frame of this page fed the page renderer again
+        // for nothing (register 403). Anything else -- a hatch, a weld
+        // tile, what is not a view -- is looked at as before.
+        auto dv = dynamic_cast<TechDraw::DrawView*>(msg.Object.getObject());
+        if (!dv || !m_vpPage || dv->findParentPage() == m_vpPage->getDrawPage()) {
+            refreshSelectedFrames();
+        }
     }
     if (msg.Type == Gui::SelectionChanges::ClrSelection) {
         clearSceneSelection();

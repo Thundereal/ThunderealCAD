@@ -179,6 +179,20 @@ Set them in the shell that runs the suite, or in a wrapper script. The
 suite's summary counts the rows skipped for an unset variable on a line of
 its own and names the variables. Keep `--out` short (above).
 
+**DONE with no claim fails (2026-12-12, register 409).** A result file that
+ends in DONE but holds neither a PASS nor a SKIP line judged nothing: a test
+that threw before its first claim, outside its per-case catch, and still wrote
+DONE from a `finally`. `scripts/gui-test.sh` and `scripts/gui-test.cmd` reported
+that "GUI TEST OK"; they now fail it ("DONE with no claim", exit 1).
+NOTE and INFO lines are not claims: a test that can judge nothing where it runs
+says SKIP (`titlebar-switch-maximized.py` wrote NOTE and was counted a pass).
+`GuiTestVerdict` (`tests/scripts/gui_test_verdict_test.sh`) runs the launcher
+whole on a stand-in for FreeCAD that only writes the result file, six results
+and their verdicts. Before landing, the newest result of each of the 691
+registered tests on this box was read: 657 had one, and the only ones with no
+PASS or SKIP line were that title-bar test and the two user-shader rows, which
+write no DONE at all.
+
 **A browser test under a deep work directory (Windows, 2026-11-29).** puppeteer
 makes the browser's profile in the temporary folder, and `scripts/gui-test.cmd`
 points TEMP at `<outdir>\tmp`. Under a deep `<outdir>` the profile's IndexedDB

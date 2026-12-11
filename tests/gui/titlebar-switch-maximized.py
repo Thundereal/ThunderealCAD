@@ -144,7 +144,7 @@ def run():
         settle(1.0)
         available = mw.screen().availableGeometry().getRect()
         if not mw.isMaximized() or geometry() != available:
-            note("NOTE the window does not maximize to the available geometry here: %s of %s"
+            note("SKIP the window does not maximize to the available geometry here: %s of %s"
                  % (geometry(), available))
             raise NothingToJudge()
         check("as started, Qt's geometry is the available geometry", True, geometry())

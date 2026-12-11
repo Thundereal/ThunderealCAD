@@ -3,10 +3,11 @@ rem gui-test.cmd <test.py> <outdir> [timeout seconds]
 rem
 rem The Windows GUI test driver, scripts/gui-test.sh's counterpart: runs one
 rem FreeCAD-driven test script (tests/gui) in a configuration of its own and
-rem judges it by the result file the script writes -- DONE and no FAIL or
-rem ABORT line passes, anything else fails (exit 1). The script gets GT_OUT,
-rem GT_RESULT and GT_TIMEOUT, and runs through scripts/gui-test-guard.py,
-rem which ends the session if the script fails to start or hangs.
+rem judges it by the result file the script writes -- DONE, a PASS or SKIP
+rem line and no FAIL or ABORT line passes, anything else fails (exit 1).
+rem The script gets GT_OUT, GT_RESULT and GT_TIMEOUT, and runs through
+rem scripts/gui-test-guard.py, which ends the session if the script fails
+rem to start or hangs.
 rem
 rem Where it runs, GT_DESKTOP:
 rem   hidden    (default) a desktop of its own (scripts/run-on-hidden-desktop.ps1):
@@ -193,6 +194,10 @@ type "%GT_RESULT%"
 findstr /b /c:"FAIL" /c:"ABORT" "%GT_RESULT%" > nul && goto :failed
 findstr /b /c:"DONE" "%GT_RESULT%" > nul || goto :no_done
 if not "%RC%"=="0" echo gui-test: the process exited %RC% after DONE
+rem DONE and no claim, neither a PASS nor a SKIP line: a test that threw
+rem before its first claim and still wrote DONE judged nothing (register
+rem 409); NOTE and INFO lines are not claims
+findstr /b /c:"PASS" /c:"SKIP" "%GT_RESULT%" > nul || goto :no_claim
 rem A skip: SKIP lines and nothing else (no PASS; a FAIL went to :failed
 rem above). Exit 77, as gui-test.sh, which ctest counts as skipped
 findstr /b /c:"SKIP" "%GT_RESULT%" > nul || goto :passed
@@ -205,6 +210,9 @@ exit /b 0
 
 :failed
 echo gui-test: FAIL (exit %RC%), see %OUT%
+exit /b 1
+:no_claim
+echo gui-test: FAIL, DONE with no claim (no PASS or SKIP line), see %OUT%\run.log
 exit /b 1
 :no_done
 echo gui-test: FAIL, no DONE (exit %RC%), see %OUT%\run.log

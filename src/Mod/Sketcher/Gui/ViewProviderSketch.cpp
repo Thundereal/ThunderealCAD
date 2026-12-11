@@ -10820,6 +10820,12 @@ bool ViewProviderSketch::onDelete(const std::vector<std::string> &subList)
 {
     if (edit) {
         std::vector<std::string> SubNames = getSketchObject()->checkSubNames(subList);
+        // what there was before: a delete that removed nothing (the origin,
+        // a point with no coincidence) neither solves nor recomputes, and
+        // leaves no undo step (register 405)
+        const int geoBefore = getSketchObject()->Geometry.getSize();
+        const int extBefore = getSketchObject()->getExternalGeometryCount();
+        const int conBefore = getSketchObject()->Constraints.getSize();
 
         Gui::Selection().clearSelection();
         resetPreselectPoint();
@@ -10938,6 +10944,12 @@ bool ViewProviderSketch::onDelete(const std::vector<std::string> &subList)
             catch (const Base::Exception& e) {
                 Base::Console().Error("%s\n", e.what());
             }
+        }
+
+        if (getSketchObject()->Geometry.getSize() == geoBefore
+            && getSketchObject()->getExternalGeometryCount() == extBefore
+            && getSketchObject()->Constraints.getSize() == conBefore) {
+            return false;
         }
 
         // The deletions above do not solve, each of them (upstream 36786d4794):

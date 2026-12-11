@@ -38,6 +38,7 @@
 #include <gp_Pln.hxx>
 #include <gp_Pnt.hxx>
 #include <Precision.hxx>
+#include <ShapeFix_Face.hxx>
 #include <Standard_Failure.hxx>
 #include <TopExp.hxx>
 #include <TopoDS_Vertex.hxx>
@@ -813,7 +814,14 @@ TopoDS_Face DrawGeomHatch::faceFromWires(const std::vector<TopoDS_Wire>& faceWir
     if (!mkFace.IsDone()) {
         return TopoDS_Face();
     }
-    return mkFace.Face();
+    if (faceWires.size() < 2) {
+        return mkFace.Face();
+    }
+    // the wire joiner's faces have holes, each run as the joiner left it:
+    // cut out, not hatched over (as TechDraw::Face::toOccFace, register 381)
+    ShapeFix_Face fix(mkFace.Face());
+    fix.FixOrientation();
+    return fix.Face();
 }
 
 TopoDS_Face DrawGeomHatch::extractFace(DrawViewPart* source, int iface )

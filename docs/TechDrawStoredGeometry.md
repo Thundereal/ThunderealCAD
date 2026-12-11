@@ -623,3 +623,43 @@ views, 23-25 s, with workers off.
 Tests: `TDTest/DrawStoredGeometryTest.py` (TestTechDrawGui) -- a view saved
 up to date is not projected by the open, a view saved touched is and the
 other is not, a view with nothing stored is.
+
+## 11. The cosmetics name their records by ids that last (371, 2026-12-11)
+
+The stored projection names each cosmetic -- vertex, edge, centre line --
+by its record's id (BaseGeom::cosmeticTag). Until 371 a cosmetic edge's and
+a centre line's id was a random tag made again at every restore, and each
+class seeded its generator with the clock at its first use, so two classes
+first used in the same second (an open uses them so) handed out the same
+tags. An open that reused the store, or a worker's result put in, drew
+cosmetics whose records it could not find: no format (no width, drawn
+faintly; edges saved hidden drawn again), not found by selection, nothing
+for the line-decor dialog to change.
+
+- An id is a string: a number the view gives, or a tag an older file
+  saved. A record is made with none; the view gives the next of ONE count
+  for all its cosmetic kinds (Document::nextObjectCount, kind
+  CosmeticExtension::CosmeticIdKind), so ids are unique in the view across
+  kinds and a worker gives the numbers this process would.
+  CosmeticExtension::assignIds keeps an id that is well formed and no
+  other record of the view has; else gives a new one, said once per view.
+- A cosmetic edge and a centre line save `<Tag>`, last; an older file's
+  record takes the tag its geometry saved (`<CosmeticTag>`).
+- Every install of a stored projection matches its cosmetics to the
+  records kind by kind (DrawViewPart::refreshStoredCosmetics): where they
+  are not one for one, that kind's cosmetics are added again from the
+  records. The projection is not made again.
+
+Other readers, measured: the build before 371 (stage e1e9f45e49) opens a
+file written after it with every cosmetic and its format, reading past
+`<Tag>`; it gives the records new tags, their geometry keeping the ids,
+and a file it saves comes back into this build with every id as it was.
+Upstream, by reading, not measured: its CosmeticEdge::Restore reads one
+optional trailing element expecting LineNumber and takes our `<Tag>` as "no
+LineNumber" (harmless); its CenterLine::Restore reads LineNumber and leaves
+`<Tag>` to the list's readEndElement -- that list property's code not
+checked against upstream.
+
+Tests: `tests/gui/td-cosmetic-format-found-on-every-route.py`
+(GuiTdCosmeticFormatFoundOnEveryRoute), TestWorkerPool's
+testCosmeticIdsAWorkerGivesAreNotGivenAgain.

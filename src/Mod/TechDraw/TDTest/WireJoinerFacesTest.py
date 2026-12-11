@@ -21,7 +21,10 @@ view with the joiner on. Claims:
     to the outline's, the plate's and the pocket's what is left of them;
   - a section of the plate across the pocket and the inner holes: what its
     cut opened is the cut's own, not the face finder's -- the same faces
-    with the joiner on and off.
+    with the joiner on and off;
+  - the same profile drawn in a sketch makes the same faces as its internal
+    faces (SketchObject::buildInternals): the two are one rule, Part's
+    FaceMakerRing on the joiner's wires -- the same count and wires.
 """
 
 import math
@@ -39,24 +42,28 @@ INNER = ((42.0, 30.0), (58.0, 30.0))
 OUTER = ((15.0, 10.0), (85.0, 10.0))
 
 
-def roundedRectangle(cx, cy, w, h, r, z):
+def roundedGeometry(cx, cy, w, h, r, z):
+    """a rounded rectangle's lines and arcs, in order"""
     x0, x1, y0, y1 = cx - w / 2, cx + w / 2, cy - h / 2, cy + h / 2
     up = V(0, 0, 1)
 
     def arc(c, a0, a1):
-        return Part.ArcOfCircle(Part.Circle(c, up, r), a0, a1).toShape()
+        return Part.ArcOfCircle(Part.Circle(c, up, r), a0, a1)
 
-    edges = [
-        Part.LineSegment(V(x0 + r, y0, z), V(x1 - r, y0, z)).toShape(),
+    return [
+        Part.LineSegment(V(x0 + r, y0, z), V(x1 - r, y0, z)),
         arc(V(x1 - r, y0 + r, z), -math.pi / 2, 0.0),
-        Part.LineSegment(V(x1, y0 + r, z), V(x1, y1 - r, z)).toShape(),
+        Part.LineSegment(V(x1, y0 + r, z), V(x1, y1 - r, z)),
         arc(V(x1 - r, y1 - r, z), 0.0, math.pi / 2),
-        Part.LineSegment(V(x1 - r, y1, z), V(x0 + r, y1, z)).toShape(),
+        Part.LineSegment(V(x1 - r, y1, z), V(x0 + r, y1, z)),
         arc(V(x0 + r, y1 - r, z), math.pi / 2, math.pi),
-        Part.LineSegment(V(x0, y1 - r, z), V(x0, y0 + r, z)).toShape(),
+        Part.LineSegment(V(x0, y1 - r, z), V(x0, y0 + r, z)),
         arc(V(x0 + r, y0 + r, z), math.pi, 1.5 * math.pi),
     ]
-    return Part.Wire(edges)
+
+
+def roundedRectangle(cx, cy, w, h, r, z):
+    return Part.Wire([g.toShape() for g in roundedGeometry(cx, cy, w, h, r, z)])
 
 
 def plateShape():
@@ -67,6 +74,22 @@ def plateShape():
     for x, y in INNER + OUTER:
         plate = plate.cut(Part.makeCylinder(HOLE, 10, V(x, y, -2)))
     return plate.removeSplitter()
+
+
+def profileSketch(doc):
+    """the plate's top seen from above, drawn: its outline, the pocket's and
+    the four holes"""
+    sk = doc.addObject("Sketcher::SketchObject", "Profile")
+    for a, b in ((V(0, 0, 0), V(100, 0, 0)), (V(100, 0, 0), V(100, 60, 0)),
+                 (V(100, 60, 0), V(0, 60, 0)), (V(0, 60, 0), V(0, 0, 0))):
+        sk.addGeometry(Part.LineSegment(a, b))
+    cx, cy, w, h, r = POCKET
+    for g in roundedGeometry(cx, cy, w, h, r, 0.0):
+        sk.addGeometry(g)
+    for x, y in INNER + OUTER:
+        sk.addGeometry(Part.Circle(V(x, y, 0), V(0, 0, 1), HOLE))
+    sk.MakeInternals = True
+    return sk
 
 
 def pocketArea():
@@ -114,6 +137,17 @@ class WireJoinerFacesTest(unittest.TestCase):
                                msg="the plate, less the pocket and its two holes")
         self.assertAlmostEqual(sum(areas), 6000.0, delta=1.0,
                                msg="the faces tile the plate's outline, each region once")
+
+    def testTheSketchOfTheProfileMakesTheSameFaces(self):
+        sk = profileSketch(self.doc)
+        view = self.view(True)
+        self.doc.recompute()
+        sketched = sorted(len(f.Wires) for f in sk.InternalShape.Faces)
+        drawn = sorted(len(f.Wires) for f in self.faces(view))
+        self.assertEqual(sketched, drawn, "the sketch's internal faces and the view's faces")
+        self.assertEqual(sorted(round(f.Area, 1) for f in sk.InternalShape.Faces),
+                         sorted(round(f.Area, 1) for f in self.faces(view)),
+                         "... the same regions")
 
     def testASectionsCutIsNotTheFaceFinders(self):
         cut = {}

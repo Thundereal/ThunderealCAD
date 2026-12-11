@@ -35,6 +35,7 @@
 
 class TopoDS_Edge;
 class TopoDS_Face;
+class TopoDS_Wire;
 class Bnd_Box;
 
 namespace TechDraw
@@ -137,6 +138,7 @@ public:
     static TopoDS_Edge makeLine(Base::Vector3d s, Base::Vector3d e);
     static std::vector<PATLineSpec> getDecodedSpecsFromFile(std::string fileSpec, std::string myPattern);
     static TopoDS_Face extractFace(DrawViewPart* source, int iface );
+    static TopoDS_Face faceFromWires(const std::vector<TopoDS_Wire>& faceWires);
     static std::string prefGeomHatchFile(void);
     static std::string prefGeomHatchName();
     static App::Color prefGeomHatchColor();

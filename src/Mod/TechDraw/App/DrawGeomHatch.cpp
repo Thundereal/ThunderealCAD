@@ -798,24 +798,30 @@ std::vector<LineSet> DrawGeomHatch::getFaceOverlay(int fdx)
 /* static */
 //! get TopoDS_Face(iface) from DVP
 //! TODO: DVP can serve these up ready to use
-TopoDS_Face DrawGeomHatch::extractFace(DrawViewPart* source, int iface )
+//! the face on the XY plane bounded by  faceWires: the first the outer
+//! wire, the others its holes
+TopoDS_Face DrawGeomHatch::faceFromWires(const std::vector<TopoDS_Wire>& faceWires)
 {
-    std::vector<TopoDS_Wire> faceWires = source->getWireForFace(iface);
-
-    //build face(s) from geometry
-    gp_Pnt gOrg(0.0, 0.0, 0.0);
-    gp_Dir gDir(0.0, 0.0, 1.0);
-    gp_Pln plane(gOrg, gDir);
-
+    if (faceWires.empty()) {
+        return TopoDS_Face();
+    }
+    gp_Pln plane(gp_Pnt(0.0, 0.0, 0.0), gp_Dir(0.0, 0.0, 1.0));
     BRepBuilderAPI_MakeFace mkFace(plane, faceWires.front(), true);
-    std::vector<TopoDS_Wire>::iterator itWire = ++faceWires.begin();            //starting with second wire
-    for (; itWire != faceWires.end(); itWire++) {
+    for (auto itWire = ++faceWires.begin(); itWire != faceWires.end(); ++itWire) {
         mkFace.Add(*itWire);
     }
     if (!mkFace.IsDone()) {
-         return TopoDS_Face();
+        return TopoDS_Face();
     }
-    TopoDS_Face face = mkFace.Face();
+    return mkFace.Face();
+}
+
+TopoDS_Face DrawGeomHatch::extractFace(DrawViewPart* source, int iface )
+{
+    TopoDS_Face face = faceFromWires(source->getWireForFace(iface));
+    if (face.IsNull()) {
+        return face;
+    }
 
     TopoDS_Shape temp;
     try {

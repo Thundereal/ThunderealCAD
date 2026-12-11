@@ -1823,7 +1823,7 @@ void PageFeed::feedViewPart(TechDraw::DrawViewPart* dvp, Page2D& out,
         vp ? vp->VertexScale.getValue() : TechDraw::Preferences::vertexScale();
     const double lineWidthMm = vp ? vp->lineWidthScaled() : 0.42;
     const bool showVerts = !dvp->CoarseView.getValue() && frames;
-    // QGIViewPart::showCenterMarks: with frames off, only if they print
+    // QGIViewPart::centerMarkShown: with frames off, only if they print
     const bool showCenters = vp && vp->ArcCenterMarks.getValue()
         && (frames
             || TechDraw::Preferences::getPreferenceGroup("Decorations")

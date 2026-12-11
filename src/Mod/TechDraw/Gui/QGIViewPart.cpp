@@ -240,21 +240,21 @@ void QGIViewPart::drawBorder()
     if (framesNow == m_vertexFrames) {
         return;
     }
-    // the dots and centre marks alone, as drawAllVertexes() makes them
-    std::vector<QGraphicsItem*> old;
-    for (QGraphicsItem* child : childItems()) {
-        if (dynamic_cast<QGIVertex*>(child) || dynamic_cast<QGICMark*>(child)) {
-            old.push_back(child);
-        }
-    }
-    for (QGraphicsItem* item : old) {
-        if (item->scene()) {
-            item->scene()->removeItem(item);
-        }
-        delete item;
-    }
+    // The dots and centre marks shown or hidden, never made again here: a
+    // view's frame flips with its selection (frames hidden: a view shows
+    // its frame while anything of it is selected), and a scene clearing its
+    // selection walks a copy of what was selected -- a dot of this view
+    // freed by the view's deselect was still in that copy, and its turn
+    // came after (register 415). Hiding a selected dot deselects it.
     m_vertexFrames = framesNow;
-    drawAllVertexes();
+    for (QGraphicsItem* child : childItems()) {
+        if (dynamic_cast<QGIVertex*>(child)) {
+            child->setVisible(vertexShown());
+        }
+        else if (dynamic_cast<QGICMark*>(child)) {
+            child->setVisible(centerMarkShown());
+        }
+    }
 }
 
 //! The shaded-view hybrid's raster underlay (doc sec 26): capture (or
@@ -538,7 +538,7 @@ void QGIViewPart::drawAllVertexes()
     std::vector<TechDraw::VertexPtr>::const_iterator vert = verts.begin();
     for (int i = 0; vert != verts.end(); ++vert, i++) {
         if ((*vert)->isCenter()) {
-            if (showCenterMarks()) {
+            if (centerMarkMade()) {
                 QGICMark* cmItem = new QGICMark(i);
                 addToGroup(cmItem);
                 cmItem->setPos(Rez::guiX((*vert)->x()), Rez::guiX((*vert)->y()));
@@ -546,10 +546,11 @@ void QGIViewPart::drawAllVertexes()
                 cmItem->setSize(lineWidth * vertexScaleFactor * vp->CenterScale.getValue());
                 cmItem->setPrettyNormal();
                 cmItem->setZValue(ZVALUE::VERTEX);
+                cmItem->setVisible(centerMarkShown());
             }
         } else {
             //regular Vertex
-            if (showVertices()) {
+            if (vertexMade()) {
                 QGIVertex* item = new QGIVertex(i);
                 addToGroup(item);
                 item->setPos(Rez::guiX((*vert)->x()), Rez::guiX((*vert)->y()));
@@ -558,6 +559,7 @@ void QGIViewPart::drawAllVertexes()
                 item->setRadius(lineWidth * vertexScaleFactor);
                 item->setPrettyNormal();
                 item->setZValue(ZVALUE::VERTEX);
+                item->setVisible(vertexShown());
             }
         }
     }
@@ -598,48 +600,35 @@ bool QGIViewPart::showThisEdge(BaseGeomPtr geom)
     return false;
 }
 
-// returns true if vertex dots should be shown
-bool QGIViewPart::showVertices()
+// A vertex dot is made for every vertex but in a coarse view; it shows while
+// the view's frame does. Made whatever the frame, so a frame flipping with
+// the selection only shows or hides it (drawBorder(), register 415)
+bool QGIViewPart::vertexMade()
 {
     // dvp and vp already validated
     auto dvp(static_cast<TechDraw::DrawViewPart*>(getViewObject()));
-
-    if (dvp->CoarseView.getValue()) {
-        // never show vertices in CoarseView
-        return false;
-    }
-    if (!getFrameState()) {
-        // frames are off, don't show vertices
-        return false;
-    }
-
-    return true;
+    // never in CoarseView
+    return !dvp->CoarseView.getValue();
 }
 
+bool QGIViewPart::vertexShown()
+{
+    return getFrameState();
+}
 
-// returns true if arc center marks should be shown
-bool QGIViewPart::showCenterMarks()
+// An arc's centre mark is made where the view asks for them; it shows while
+// the view's frame does, or always with Print Center Marks
+bool QGIViewPart::centerMarkMade()
 {
     // dvp and vp already validated
     auto dvp(static_cast<TechDraw::DrawViewPart*>(getViewObject()));
     auto vp(static_cast<ViewProviderViewPart*>(getViewProvider(dvp)));
+    return vp->ArcCenterMarks.getValue();
+}
 
-    if (!vp->ArcCenterMarks.getValue()) {
-        // no center marks if view property is false
-        return false;
-    }
-
-    if (getFrameState()) {
-        // frames are on and view property is true
-        return true;
-    }
-
-    if (prefPrintCenters()) {
-        // frames are off, view property is true and Print Center Marks is true
-        return true;
-    }
-
-    return false;
+bool QGIViewPart::centerMarkShown()
+{
+    return getFrameState() || prefPrintCenters();
 }
 
 bool QGIViewPart::formatGeomFromCosmetic(std::string cTag, QGIEdge* item)

@@ -24,6 +24,7 @@
 #define GUI_DOCKWND_TRANSACTIONLOGVIEW_H
 
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 #include <fastsignals/signal.h>
@@ -46,6 +47,7 @@ class QAction;
 class QPlainTextEdit;
 class QPushButton;
 class QSplitter;
+class QTimer;
 class QStackedWidget;
 class QTabWidget;
 class QTreeView;
@@ -58,6 +60,7 @@ class TransactionLog;
 }
 
 namespace Gui {
+class TransactionListModel;
 namespace DockWnd {
 
 class TransactionDiffBar;
@@ -118,8 +121,19 @@ private Q_SLOTS:
     void applyVisibility();
     /// Lay the graph out over the rows shown (docs/TransactionLogJournal.md sec 26).
     void layoutGraph();
-    /// The transaction row's context menu, at `global`.
-    void transactionMenu(QTreeWidgetItem* item, const QPoint& global);
+    /// The context menu of the row showing `seq`, at `global`.
+    void transactionMenu(int64_t seq, const QPoint& global);
+    /// The seqs of the rows selected, in the order they were picked
+    std::vector<int64_t> selectedSeqs() const;
+    /// What row `seq` shows in `column`, empty where it is not shown
+    QString rowText(int64_t seq, int column) const;
+    /// Row `seq` made current, selected and scrolled to; false where it
+    /// is not shown
+    bool selectSeq(int64_t seq);
+    /// The seq of the row at the top of the list, 0 for none
+    int64_t topSeq() const;
+    /// The list's columns sized to what they show, the name's stretched
+    void fitColumns();
 
 public Q_SLOTS:
     /// Merge branch `name` into the one the document is on
@@ -202,6 +216,19 @@ protected:
     void resizeEvent(QResizeEvent*) override;
 
 private:
+    /// Where the list stands, by seq: the rows selected, the row current
+    /// and the row at the top -- what a reset or a document left and come
+    /// back to keeps (register 343)
+    struct Place
+    {
+        std::vector<int64_t> selected;
+        int64_t current {0};
+        int64_t top {0};
+    };
+    Place placeNow() const;
+    /// `place` put back where its rows are shown; `quiet`, with no new
+    /// selection said -- the panes keep what they show
+    void restorePlace(const Place& place, bool quiet);
     /// The three panes side by side when the panel is wide, one above the
     /// other when it is tall (334): judged by its shape, wherever it is --
     /// docked on any side, floating, tabbed, an overlay -- and only past a
@@ -215,7 +242,10 @@ private:
     void reload();
     void appendTransactions(int64_t fromSeq);
     /// The row's summary in words, the Name's tooltip (register 649 item 8)
-    QString rowSummary(QTreeWidgetItem* row);
+    QString rowSummary(int64_t seq);
+    /// The rows' summaries made so far (rowSummary), let go of on a reload
+    /// or a rename
+    std::map<int64_t, QString> _summaries;
     bool eventFilter(QObject* obj, QEvent* ev) override;
     /// The ops of the rows (seq, parent) as a tree by owner (register 649)
     void showOps(const std::vector<std::pair<int64_t, int64_t>>& rows);
@@ -356,7 +386,22 @@ private:
     bool _dockWatched {false};
     QTabWidget* _tabs {nullptr};
     QStackedWidget* _detail {nullptr};
-    QTreeWidget* _transactions {nullptr};
+    /// The transaction rows: a view on a model over the store, which keeps
+    /// a skeleton of every row and the texts of those shown (register 343)
+    QTreeView* _transactions {nullptr};
+    Gui::TransactionListModel* _txnModel {nullptr};
+    /// Across a reset of the rows: where the list stood
+    Place _keep;
+    /// Off while the rows are another document's
+    bool _keepPlace {true};
+    /// The document whose rows the model holds
+    const App::Document* _modelDoc {nullptr};
+    /// A filter text's scan longer than a moment says so on the status line
+    QTimer* _scanCue {nullptr};
+    bool _scanCueShown {false};
+    /// Where each document's list stood when the panel left it, put back
+    /// when it comes back (by name; dropped with it)
+    std::map<std::string, Place> _placeOf;
     /// The graph, a pane of its own beside the list (sec 26.7): a second
     /// view on the list's model and selection, scrolled with it.
     QTreeView* _graphView {nullptr};

@@ -44,6 +44,23 @@ Qt = QtCore.Qt
 state = {"done": False}
 
 
+def txn_list(log):
+    """the transactions list: a view over the panel's model whose column 1,
+    Seq, is shown (the graph beside it shares the model, Seq hidden)"""
+    for v in log.findChildren(QtWidgets.QTreeView):
+        m = v.model()
+        if m is None or m.columnCount() < 2 or v.isColumnHidden(1):
+            continue
+        if m.headerData(1, QtCore.Qt.Horizontal) == "Seq":
+            return v
+    return None
+
+
+def current_seq(view):
+    i = view.currentIndex()
+    return i.sibling(i.row(), 1).data() if i.isValid() else None
+
+
 def note(msg):
     with open(RESULT, "a", encoding="utf-8") as f:
         f.write(str(msg) + "\n")
@@ -165,14 +182,12 @@ def run():
         if not check("its panes' splitter is there", split is not None and split.count() == 3,
                      split.count() if split else None):
             return
-        lists = [t for t in log.findChildren(QtWidgets.QTreeWidget)
-                 if t.headerItem() is not None and t.headerItem().text(1) == "Seq"]
-        lst = lists[0] if lists else None
+        lst = txn_list(log)
         end = time.time() + 20
-        while lst is not None and time.time() < end and lst.topLevelItemCount() < STEPS:
+        while lst is not None and time.time() < end and lst.model().rowCount() < STEPS:
             pump(0.2)
-        check("the list has the steps", lst is not None and lst.topLevelItemCount() >= STEPS,
-              lst.topLevelItemCount() if lst else None)
+        check("the list has the steps", lst is not None and lst.model().rowCount() >= STEPS,
+              lst.model().rowCount() if lst else None)
 
         # every list of the panel stripes its rows (335, the user: "also use
         # alternative item background for the lists in the transaction panel")
@@ -234,15 +249,17 @@ def run():
 
         # a flip keeps the selection, the scroll and the tab
         if lst is not None:
-            lst.setCurrentItem(lst.topLevelItem(5))
+            lst.setCurrentIndex(lst.model().index(5, 1))
             lst.verticalScrollBar().setValue(lst.verticalScrollBar().maximum())
             pump(0.2)
-            seq = lst.currentItem().text(1)
+            seq = current_seq(lst)
             scroll = lst.verticalScrollBar().value()
             shape(dock, log, 1500, 450)
-            check("flipped: the row still selected", lst.currentItem() is not None
-                  and lst.currentItem().text(1) == seq and lst.currentItem().isSelected(),
-                  (seq, lst.currentItem().text(1) if lst.currentItem() else None))
+            now = lst.currentIndex()
+            check("flipped: the row still selected", now.isValid()
+                  and current_seq(lst) == seq
+                  and lst.selectionModel().isRowSelected(now.row(), now.parent()),
+                  (seq, current_seq(lst)))
             check("flipped: the list's scroll kept",
                   lst.verticalScrollBar().value() == min(scroll, lst.verticalScrollBar().maximum()),
                   (scroll, lst.verticalScrollBar().value()))
@@ -261,7 +278,7 @@ def run():
         group.RemString("PanesSideBySide")
         group.RemString("PanesStacked")
         if lst is not None:
-            lst.setCurrentItem(lst.topLevelItem(3))
+            lst.setCurrentIndex(lst.model().index(3, 1))
             lst.scrollToTop()
         dock.setFloating(False)
         hidden = alone(dock)

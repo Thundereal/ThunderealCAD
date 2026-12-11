@@ -192,6 +192,17 @@ void TransactionListModel::setFilters(const Filters& filters)
     endResetModel();
 }
 
+void TransactionListModel::refilter()
+{
+    std::vector<int64_t> order = computeOrder();
+    if (order == _order) {
+        return;
+    }
+    beginResetModel();
+    _order = std::move(order);
+    endResetModel();
+}
+
 void TransactionListModel::startScan()
 {
     _scan.running = true;
@@ -200,6 +211,7 @@ void TransactionListModel::startScan()
     _scan.next = 0;
     _scan.found.clear();
     QTimer::singleShot(0, this, [this, generation] { scanSlice(generation); });
+    Q_EMIT scanStarted();
 }
 
 void TransactionListModel::scanSlice(int generation)
@@ -212,13 +224,23 @@ void TransactionListModel::scanSlice(int generation)
         try {
             const auto rows = _store->transactionsBetween(_heads[_scan.next].seq,
                                                           _heads[end - 1].seq, true);
+            std::vector<Texts> made(end - _scan.next);
+            std::vector<QString> scripts(made.size());
+            std::vector<bool> read(made.size(), false);
             for (const auto& t : rows) {
                 const std::size_t i = indexOf(t.seq);
-                if (i >= _heads.size()) {
+                if (i < _scan.next || i >= end) {
                     continue;
                 }
-                if (matches(_heads[i], makeTexts(t), QString::fromStdString(t.script))) {
-                    _scan.found.insert(t.seq);
+                made[i - _scan.next] = makeTexts(t);
+                scripts[i - _scan.next] = QString::fromStdString(t.script);
+                read[i - _scan.next] = true;
+            }
+            readObjects(made, _scan.next, end - 1);
+            for (std::size_t k = 0; k < made.size(); ++k) {
+                const std::size_t i = _scan.next + k;
+                if (read[k] && matches(_heads[i], made[k], scripts[k])) {
+                    _scan.found.insert(_heads[i].seq);
                 }
             }
         }
@@ -260,6 +282,18 @@ std::vector<int64_t> TransactionListModel::computeOrder() const
             FC_ERR("transaction list: " << e.what());
         }
     }
+    // the rows naming an object selected, asked of the store (649)
+    std::set<int64_t> touching;
+    if (_filters.onlySelection && _store) {
+        try {
+            const auto seqs = _store->rowsTouching(
+                std::vector<long>(_filters.selected.begin(), _filters.selected.end()));
+            touching.insert(seqs.begin(), seqs.end());
+        }
+        catch (Base::Exception& e) {
+            FC_ERR("transaction list: " << e.what());
+        }
+    }
     const bool byText = !_filters.text.isEmpty();
     // a text not matched yet shows what the last one matched, which is
     // none for a first text: the rows stay until the scan is done
@@ -278,6 +312,9 @@ std::vector<int64_t> TransactionListModel::computeOrder() const
             continue;
         }
         if (_filters.hideRecords && h.record) {
+            continue;
+        }
+        if (_filters.onlySelection && touching.count(h.seq) == 0) {
             continue;
         }
         // a login is hidden unless asked for (sec 30.6 U2)
@@ -359,7 +396,104 @@ TransactionListModel::Texts TransactionListModel::makeTexts(const App::LogTransa
     x.time = QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(t.time * 1000))
                  .toString(QStringLiteral("HH:mm:ss.zzz"));
     x.inverts = t.inverts;
+    x.view = QString::fromStdString(t.view);
     return x;
+}
+
+void TransactionListModel::readObjects(std::vector<Texts>& made, std::size_t first,
+                                       std::size_t last) const
+{
+    // once an object a row: its view provider only where the object itself
+    // did not change (the column's "(view)")
+    for (const auto& o : _store->rowObjectsBetween(_heads[first].seq, _heads[last].seq)) {
+        const std::size_t i = indexOf(o.txn);
+        if (i < first || i > last) {
+            continue;
+        }
+        auto& objects = made[i - first].objects;
+        auto it = std::find_if(objects.begin(), objects.end(),
+                               [&](const RowObject& r) { return r.cid == o.cid; });
+        if (it == objects.end()) {
+            objects.push_back({o.cid, o.ckind == "view", o.cname});
+            continue;
+        }
+        if (o.ckind == "obj") {
+            it->viewOnly = false;
+        }
+        if (it->cname.empty()) {
+            it->cname = o.cname;
+        }
+    }
+}
+
+QString TransactionListModel::objectsText(const Texts& t, bool all) const
+{
+    if (!_namer.object) {
+        return {};
+    }
+    QStringList shown;
+    for (const auto& o : t.objects) {
+        if (!all && shown.size() >= ObjectsShown) {
+            break;
+        }
+        QString text = _namer.object(o.cid, o.cname, nullptr);
+        if (o.viewOnly) {
+            text = tr("%1 (view)").arg(text);
+        }
+        shown << text;
+    }
+    if (all) {
+        return shown.join(QLatin1Char('\n'));
+    }
+    QString cell = shown.join(QStringLiteral(", "));
+    if (t.objects.size() > static_cast<std::size_t>(shown.size())) {
+        cell += tr(", +%1").arg(static_cast<int>(t.objects.size()) - shown.size());
+    }
+    return cell;
+}
+
+QString TransactionListModel::objectNames(const Texts& t) const
+{
+    if (!_namer.object) {
+        return {};
+    }
+    QStringList names;
+    for (const auto& o : t.objects) {
+        QString name;
+        names << _namer.object(o.cid, o.cname, &name) << name;
+    }
+    return names.join(QLatin1Char('\n'));
+}
+
+QString TransactionListModel::viewText(const Texts& t) const
+{
+    return _namer.view ? _namer.view(t.view) : QString();
+}
+
+std::vector<TransactionListModel::RowObject> TransactionListModel::rowObjects(int64_t seq) const
+{
+    const std::size_t i = indexOf(seq);
+    const Texts* t = i < _heads.size() ? texts(i) : nullptr;
+    return t ? t->objects : std::vector<RowObject>();
+}
+
+QString TransactionListModel::rowView(int64_t seq) const
+{
+    const std::size_t i = indexOf(seq);
+    const Texts* t = i < _heads.size() ? texts(i) : nullptr;
+    return t ? t->view : QString();
+}
+
+void TransactionListModel::relabel()
+{
+    if (!_order.empty()) {
+        Q_EMIT dataChanged(index(0, ColObjects), index(rowCount() - 1, ColView));
+    }
+    // a text matched against names that changed is matched again
+    if (!_filters.text.isEmpty()) {
+        _scan.running = false;
+        startScan();
+    }
 }
 
 const TransactionListModel::Texts* TransactionListModel::texts(std::size_t index) const
@@ -381,6 +515,7 @@ const TransactionListModel::Texts* TransactionListModel::texts(std::size_t index
                     made[i - first] = makeTexts(t);
                 }
             }
+            readObjects(made, first, last);
         }
         catch (Base::Exception& e) {
             FC_ERR("transaction list: " << e.what());
@@ -426,6 +561,10 @@ QString TransactionListModel::columnText(const App::LogRowHead& h, const Texts& 
             auto b = _branches.find(h.branch);
             return b != _branches.end() ? b->second : QString();
         }
+        case ColObjects:
+            return objectsText(t, false);
+        case ColView:
+            return viewText(t);
         default:
             return {};
     }
@@ -441,7 +580,11 @@ bool TransactionListModel::matches(const App::LogRowHead& h, const Texts& t,
             return true;
         }
     }
-    return script.contains(_scan.running ? _scan.text : _filters.text, Qt::CaseInsensitive);
+    const QString& text = _scan.running ? _scan.text : _filters.text;
+    // the placeholder says object: every object the row's ops name, by
+    // label and by internal name, not only those its column shows (649)
+    return script.contains(text, Qt::CaseInsensitive)
+        || objectNames(t).contains(text, Qt::CaseInsensitive);
 }
 
 int TransactionListModel::rowCount(const QModelIndex& parent) const
@@ -486,6 +629,14 @@ QVariant TransactionListModel::data(const QModelIndex& index, int role) const
             if (column == ColName) {
                 const QString s = script(seq);
                 return s.isEmpty() ? QVariant() : QVariant(s);
+            }
+            if (column == ColObjects) {
+                const Texts* t = texts(i);
+                return t ? objectsText(*t, true) : QString();
+            }
+            if (column == ColView) {
+                const Texts* t = texts(i);
+                return !t ? QString() : t->view.isEmpty() ? tr("not recorded") : t->view;
             }
             return {};
         case Qt::ForegroundRole:
@@ -561,6 +712,10 @@ QVariant TransactionListModel::headerData(int section, Qt::Orientation orientati
             return tr("Merged");
         case ColBranch:
             return tr("Branch");
+        case ColObjects:
+            return tr("Objects");
+        case ColView:
+            return tr("View");
         default:
             return {};
     }

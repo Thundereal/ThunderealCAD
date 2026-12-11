@@ -1080,13 +1080,11 @@ public:
     {
         // the script column read only when asked: a row's script is the
         // one text that can be long
-        auto s = prepare(withScript
-                             ? "SELECT seq,parent,id,kind,origin,name,time,script,session,inverts,"
-                               "branch,merge_from,ord,grp FROM txn WHERE seq>=? AND seq<=?"
-                               " ORDER BY seq"
-                             : "SELECT seq,parent,id,kind,origin,name,time,NULL,session,inverts,"
-                               "branch,merge_from,ord,grp FROM txn WHERE seq>=? AND seq<=?"
-                               " ORDER BY seq");
+        // the columns every read takes, the view among them (register 649)
+        std::string columns = txnColumns();
+        if (!withScript)
+            columns.replace(columns.find("script"), 6, "NULL");
+        auto s = prepare("SELECT " + columns + " FROM txn WHERE seq>=? AND seq<=? ORDER BY seq");
         sqlite3_bind_int64(s, 1, first);
         sqlite3_bind_int64(s, 2, last);
         std::vector<LogTransaction> out;
@@ -1145,10 +1143,37 @@ public:
 
     std::vector<LogRowObject> rowObjects(int64_t from) override
     {
+        return rowObjectsBetween(from, INT64_MAX);
+    }
+
+    std::vector<int64_t> rowsTouching(const std::vector<long>& cids) override
+    {
+        // by the op_container index, one lookup an object; in chunks, well
+        // under SQLite's bound on parameters
+        std::set<int64_t> found;
+        constexpr std::size_t Chunk = 500;
+        for (std::size_t at = 0; at < cids.size(); at += Chunk) {
+            const std::size_t n = std::min(Chunk, cids.size() - at);
+            std::string sql = "SELECT DISTINCT txn FROM op WHERE ckind IN ('obj','view') AND cid IN (";
+            for (std::size_t i = 0; i < n; ++i)
+                sql += i ? ",?" : "?";
+            sql += ")";
+            Statement s(db, sql);
+            for (std::size_t i = 0; i < n; ++i)
+                sqlite3_bind_int64(s.stmt, static_cast<int>(i) + 1, cids[at + i]);
+            while (stepRow(s.stmt))
+                found.insert(sqlite3_column_int64(s.stmt, 0));
+        }
+        return {found.begin(), found.end()};
+    }
+
+    std::vector<LogRowObject> rowObjectsBetween(int64_t first, int64_t last) override
+    {
         auto s = prepare("SELECT txn,ckind,cid,MAX(cname),MIN(idx) AS first FROM op"
-                         " WHERE txn>=? AND ckind IN ('obj','view')"
+                         " WHERE txn>=? AND txn<=? AND ckind IN ('obj','view')"
                          " GROUP BY txn,ckind,cid ORDER BY txn,first");
-        sqlite3_bind_int64(s, 1, from);
+        sqlite3_bind_int64(s, 1, first);
+        sqlite3_bind_int64(s, 2, last);
         std::vector<LogRowObject> out;
         while (stepRow(s)) {
             LogRowObject o;

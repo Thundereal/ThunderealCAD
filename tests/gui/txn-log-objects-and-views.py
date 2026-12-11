@@ -92,20 +92,96 @@ def panel():
     return None, None
 
 
+def titles(tree):
+    m = tree.model()
+    return [m.headerData(c, QtCore.Qt.Horizontal) for c in range(m.columnCount())]
+
+
 def tree_with(log, column, text):
-    for t in log.findChildren(QtWidgets.QTreeWidget):
-        h = t.headerItem()
-        if h is not None and h.columnCount() > column and h.text(column) == text:
-            return t
+    # the panel's lists are views over models (registers 343 and 649 item 11)
+    for t in log.findChildren(QtWidgets.QTreeView):
+        if t.model() is not None:
+            h = titles(t)
+            if len(h) > column and h[column] == text:
+                return t
     return None
 
 
 def column_of(tree, title):
-    h = tree.headerItem()
-    for c in range(h.columnCount()):
-        if h.text(c) == title:
-            return c
-    return -1
+    h = titles(tree)
+    return h.index(title) if title in h else -1
+
+
+class Node:
+    """A row of a list or tree over a model, read as the user sees it"""
+
+    def __init__(self, view, index):
+        self.view = view
+        self.pindex = QtCore.QPersistentModelIndex(index)
+
+    def ix(self, c=0):
+        i = QtCore.QModelIndex(self.pindex)
+        return i.sibling(i.row(), c)
+
+    def text(self, c):
+        v = self.ix(c).data(QtCore.Qt.DisplayRole)
+        return "" if v is None else str(v)
+
+    def toolTip(self, c):
+        v = self.ix(c).data(QtCore.Qt.ToolTipRole)
+        return "" if v is None else str(v)
+
+    def childCount(self):
+        m = self.view.model()
+        while m.canFetchMore(self.ix()):
+            m.fetchMore(self.ix())
+        return m.rowCount(self.ix())
+
+    def child(self, k):
+        return Node(self.view, self.view.model().index(k, 0, self.ix()))
+
+    def isExpanded(self):
+        return self.view.isExpanded(self.ix())
+
+    def rect(self):
+        # by a column shown: the list hides its first, the graph's
+        c = next((c for c in range(self.view.model().columnCount())
+                  if not self.view.isColumnHidden(c)), 0)
+        return self.view.visualRect(self.ix(c))
+
+    def select(self):
+        self.view.selectionModel().select(
+            self.ix(), QtCore.QItemSelectionModel.Select | QtCore.QItemSelectionModel.Rows)
+
+    def setCurrent(self):
+        self.view.setCurrentIndex(self.ix())
+
+
+def top_nodes(view):
+    m = view.model()
+    while m.canFetchMore(QtCore.QModelIndex()):
+        m.fetchMore(QtCore.QModelIndex())
+    return [Node(view, m.index(i, 0)) for i in range(m.rowCount())]
+
+
+def walk(node):
+    """every node under `node`, depth first, loading what is not loaded"""
+    out = []
+    for k in range(node.childCount()):
+        c = node.child(k)
+        out.append(c)
+        out += walk(c)
+    return out
+
+
+def settle(log, wait=0.3):
+    # a filter text is matched by a scan from the event loop (register 343)
+    pump(wait)
+    end = time.time() + 10
+    while time.time() < end and any(
+            t.model() is not None and t.model().property("scanning")
+            for t in log.findChildren(QtWidgets.QTreeView)):
+        pump(0.1)
 
 
 def step(doc, name, fn):
@@ -139,13 +215,12 @@ def in_view(widget, fn):
 
 
 def rows_named(tree, name):
-    return [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())
-            if tree.topLevelItem(i).text(4) == name]
+    return [n for n in top_nodes(tree) if n.text(4) == name]
 
 
 def shown_names(tree):
-    return sorted(tree.topLevelItem(i).text(4) for i in range(tree.topLevelItemCount())
-                  if not tree.topLevelItem(i).isHidden())
+    # the rows a filter leaves are those the model has (register 343)
+    return sorted(n.text(4) for n in top_nodes(tree))
 
 
 def run():
@@ -241,8 +316,7 @@ def run():
             found = rows_named(rows, name)
             return found[0].text(c) if found and c >= 0 else None
 
-        check("1. an Objects column", objc >= 0, [rows.headerItem().text(c)
-                                                    for c in range(rows.headerItem().columnCount())])
+        check("1. an Objects column", objc >= 0, titles(rows))
         header = rows.header()
         check("1. shown beside Name", objc >= 0
               and header.visualIndex(objc) == header.visualIndex(4) + 1,
@@ -274,39 +348,38 @@ def run():
         # 3. the filter
         flt = log.findChild(QtWidgets.QLineEdit)
         flt.setText("Cube number E")
-        pump(0.3)
+        settle(log)
         check("3. the filter finds a row by an object its column does not show",
               shown_names(rows) == ["Five cubes", "Five cubes taller"], shown_names(rows))
         flt.setText("Cylinder")
-        pump(0.3)
+        settle(log)
         check("3. and by an internal name whose label differs", "Make" in shown_names(rows)
               and "Taller plate" not in shown_names(rows), shown_names(rows))
         flt.setText("")
-        pump(0.3)
+        settle(log)
 
         # 4. the Container
         taller = rows_named(rows, "Taller plate")
         container = None
         if taller:
-            rows.setCurrentItem(taller[0])
+            taller[0].setCurrent()
             pump(0.5)
-            it = QtWidgets.QTreeWidgetItemIterator(ops)
-            while it.value():
-                if it.value().text(3) == "Height":
-                    container = it.value().text(2)
-                it += 1
+            for n in top_nodes(ops):
+                for c in [n] + walk(n):
+                    if c.text(3) == "Height":
+                        container = c.text(2)
         check("4. the height op's container reads Plate (Box)", container == "Plate (Box)",
               container)
 
         # 6. the tree by owner
         def tops():
-            return [ops.topLevelItem(i) for i in range(ops.topLevelItemCount())]
+            return top_nodes(ops)
 
         def choose(*names):
             rows.clearSelection()
             for n in names:
                 for r in rows_named(rows, n):
-                    r.setSelected(True)
+                    r.select()
             pump(0.6)
 
         choose("Taller plate")
@@ -336,7 +409,7 @@ def run():
         shaft = [x for x in t if "Shaft (Cylinder)" in x.text(0)]
         if shaft:
             FreeCADGui.Selection.clearSelection()
-            ops.setCurrentItem(shaft[0])
+            shaft[0].setCurrent()
             pump(0.4)
         picked = [o.Name for o in FreeCADGui.Selection.getSelection(DOC)]
         check("6. a click on an owner's node selects the object", picked == [cyl.Name], picked)
@@ -387,7 +460,7 @@ def run():
             found = rows_named(rows, name)
             if not found:
                 return ""
-            r = rows.visualItemRect(found[0])
+            r = found[0].rect()
             nx = rows.header().sectionViewportPosition(4) + 5
             pos = QtCore.QPoint(nx, r.center().y())
             ev = QtGui.QHelpEvent(QtCore.QEvent.ToolTip, pos, rows.viewport().mapToGlobal(pos))
@@ -418,7 +491,7 @@ def run():
             only.setChecked(True)
             FreeCADGui.Selection.clearSelection()
             FreeCADGui.Selection.addSelection(DOC, cyl.Name)
-            pump(0.5)
+            settle(log, 0.5)
             check("5. Shaft selected: only the rows naming it", shown_names(rows) == ["Make"],
                   shown_names(rows))
             FreeCADGui.Selection.clearSelection()
@@ -457,13 +530,11 @@ def run():
               and "view propert" in gone[0].text(0), [x.text(0) for x in t])
         kids = []
         if gone:
-            it = QtWidgets.QTreeWidgetItemIterator(gone[0])
-            while it.value():
-                kids.append(it.value().text(1))
-                it += 1
+            closed = not gone[0].isExpanded()
+            kids = [c.text(1) for c in walk(gone[0])]
         check("10. ... closed, the remove not listed again under it",
-              bool(gone) and not gone[0].isExpanded() and "remove" not in kids,
-              gone and (gone[0].isExpanded(), sorted(set(kids))))
+              bool(gone) and closed and "remove" not in kids,
+              gone and (closed, sorted(set(kids))))
         t = tip("Delete the shaft")
         note("INFO the delete's tip: %s" % t.replace("\n", " / "))
         check("10. its tip: 'Deleted Shaft (Cylinder)', no line of its kept display",

@@ -72,8 +72,15 @@
 # include <QVBoxLayout>
 #endif
 
+#include <QItemSelectionModel>
+#include <QSignalBlocker>
+#include <QTimer>
+#include <algorithm>
+#include <optional>
 #include <map>
 #include <set>
+#include <unordered_map>
+#include <unordered_set>
 
 #include <App/Application.h>
 #include <App/Document.h>
@@ -92,6 +99,7 @@
 
 #include "ControlRow.h"
 #include "TransactionLogView.h"
+#include "TransactionListModel.h"
 #include "TransactionLogViewParams.h"
 #include "Application.h"
 #include "Document.h"
@@ -125,24 +133,8 @@ constexpr int RoleParent = Qt::UserRole + 1;   // on TxnParent: the parent seq
 constexpr int RoleBranch = Qt::UserRole + 2;   // on TxnBranch: the branch id
 constexpr int RoleRecord = Qt::UserRole + 3;   // on TxnKind: true for a row with no ops
 constexpr int RoleMerged = Qt::UserRole + 4;   // on TxnMerged: a merge's second parent
-// On TxnObjects (register 649): the ids of the objects the row's ops name,
-// and their labels and internal names, for the filter
-// and, kept to name them again when one is renamed or deleted, the kind of
-// each ("obj", or "view" for its view provider) and the internal name a
-// create or remove op carried
-constexpr int RoleObjectIds = Qt::UserRole + 5;
-constexpr int RoleObjectNames = Qt::UserRole + 6;
-constexpr int RoleObjectKinds = Qt::UserRole + 7;
-constexpr int RoleObjectCnames = Qt::UserRole + 8;
-// On TxnView: the view the row was made in as stored (LogTransaction::view)
-constexpr int RoleView = Qt::UserRole + 9;
-// On TxnName: the row's summary in words, made when first asked for
-constexpr int RoleSummary = Qt::UserRole + 10;
 /// The owners a summary has a line for; the rest are counted
 constexpr int SummaryOwners = 8;
-/// The objects a row lists in its column; the rest are counted, and all are
-/// in the tooltip
-constexpr int ObjectsShown = 3;
 enum OpColumn { OpIdx, OpOp, OpContainer, OpProp, OpType, OpBefore, OpAfter, OpDerived, OpColumns };
 // The ops pane is a tree by owner (register 649): on an owner's node, on
 // OpIdx, the object's id (0 for the document); on an op, the row it is of
@@ -261,46 +253,13 @@ QString logObjectText(App::Document* doc, long cid, const std::string& cname,
     return QObject::tr("%1 (deleted)").arg(internal);
 }
 
-/** A row's Objects cell from the objects kept on it (register 649): the
- * first few as the user knows them, a view provider marked, the rest
- * counted, every one in the tooltip; and the labels and internal names the
- * filter matches.
- */
-void labelRowObjects(QTreeWidgetItem* item, App::Document* doc)
-{
-    const QVariantList ids = item->data(TxnObjects, RoleObjectIds).toList();
-    const QStringList kinds = item->data(TxnObjects, RoleObjectKinds).toStringList();
-    const QStringList cnames = item->data(TxnObjects, RoleObjectCnames).toStringList();
-    QStringList shown;
-    QStringList all;
-    QStringList names;
-    for (int i = 0; i < ids.size() && i < kinds.size() && i < cnames.size(); ++i) {
-        QString name;
-        QString text = logObjectText(doc, static_cast<long>(ids[i].toLongLong()),
-                                     cnames[i].toStdString(), &name);
-        if (kinds[i] == QLatin1String("view"))
-            text = QObject::tr("%1 (view)").arg(text);
-        all << text;
-        if (shown.size() < ObjectsShown)
-            shown << text;
-        names << text << name;
-    }
-    QString cell = shown.join(QStringLiteral(", "));
-    if (all.size() > shown.size())
-        cell += QObject::tr(", +%1").arg(all.size() - shown.size());
-    item->setText(TxnObjects, cell);
-    item->setToolTip(TxnObjects, all.join(QLatin1Char('\n')));
-    item->setData(TxnObjects, RoleObjectNames, names.join(QLatin1Char('\n')));
-}
-
 /** A row's View cell from the view kept on it (register 649): the page's or
  * the spreadsheet's label while its object is in the document, said
  * deleted once it is not; "3D view"; "every view" for a step made in none;
  * nothing where the row did not record it (a record, a row from before).
  */
-void labelRowView(QTreeWidgetItem* item, App::Document* doc)
+QString viewLabel(const QString& view, App::Document* doc)
 {
-    const QString view = item->data(TxnView, RoleView).toString();
     QString text;
     if (view == QLatin1String("all")) {
         text = QObject::tr("every view");
@@ -323,8 +282,7 @@ void labelRowView(QTreeWidgetItem* item, App::Document* doc)
         else
             text = QObject::tr("a deleted object's view");
     }
-    item->setText(TxnView, text);
-    item->setToolTip(TxnView, view.isEmpty() ? QObject::tr("not recorded") : view);
+    return text;
 }
 
 /** The columns of one of the panel's lists, user-sized (register 649, the
@@ -349,7 +307,7 @@ void watchUserSizing(QTreeView* tree)
     });
 }
 
-void fitColumns(QTreeView* tree, int filler, std::initializer_list<int> skip = {})
+void fitTreeColumns(QTreeView* tree, int filler, std::initializer_list<int> skip = {})
 {
     if (tree->property(UserSized).toBool())
         return;
@@ -488,25 +446,33 @@ QString containerText(const App::LogOp& op, App::Document* doc)
  */
 struct TransactionLogView::GraphLayout
 {
+    // Kept for every row shown, so small (register 343): a row's lanes in
+    // one array for all, its labels -- few rows have any -- beside.
     struct Lane
     {
-        int lane;
-        int to;          // where its top half ends: itself, or the node it joins
-        int64_t branch;  // the colour
+        int16_t lane;
+        int16_t to;       // where its top half ends: itself, or the node it joins
+        int32_t branch;   // the colour
     };
     struct Row
     {
-        int lane {0};
-        int64_t branch {0};
+        int32_t lane {0};
+        int32_t branch {0};
+        uint32_t first {0};   // its lanes in `lanes`: top, then bottom, then out
+        uint8_t top {0};      // lanes coming in from above
+        uint8_t bottom {0};   // lanes going on below
+        uint8_t out {0};      // from this node down to another lane: a merge
         bool record {false};
-        std::vector<Lane> top;      // lanes coming in from above
-        std::vector<Lane> bottom;   // lanes going on below
-        std::vector<Lane> out;      // from this node down to another lane: a merge
-        QStringList heads;
         bool current {false};
+    };
+    struct Labels
+    {
+        QStringList heads;
         QStringList versions;
     };
-    std::unordered_map<qlonglong, Row> rows;
+    std::vector<Row> rows;               // by the list's row, top to bottom
+    std::vector<Lane> segments;
+    std::unordered_map<int, Labels> labels;   // by the list's row
     int lanes {0};
 };
 
@@ -534,9 +500,24 @@ public:
 
     const TransactionLogView::GraphLayout::Row* rowOf(const QModelIndex& index) const
     {
-        const qlonglong seq = index.sibling(index.row(), TxnSeq).data(Qt::UserRole).toLongLong();
-        auto it = _layout.rows.find(seq);
-        return it == _layout.rows.end() ? nullptr : &it->second;
+        // the graph's rows are the list's, the same model
+        const int r = index.row();
+        return r >= 0 && r < static_cast<int>(_layout.rows.size()) ? &_layout.rows[r] : nullptr;
+    }
+
+    const TransactionLogView::GraphLayout::Labels* labelsOf(const QModelIndex& index) const
+    {
+        auto it = _layout.labels.find(index.row());
+        return it == _layout.labels.end() ? nullptr : &it->second;
+    }
+
+    /// a row's lanes of one kind: `from` lanes on from its first, `count` of them
+    template<class F>
+    void eachLane(const TransactionLogView::GraphLayout::Row& row, int from, int count,
+                  F&& f) const
+    {
+        for (int i = 0; i < count; ++i)
+            f(_layout.segments[row.first + from + i]);
     }
 
     static QFont labelFont(const QFont& base, bool bold)
@@ -550,13 +531,21 @@ public:
     QSize sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const override
     {
         // As tall as the list's rows, which carry text: the two views are
-        // scrolled together and a row must sit level in both.
-        QSize size = QStyledItemDelegate::sizeHint(option, index.sibling(index.row(), TxnSeq));
+        // scrolled together and a row must sit level in both. The rows are
+        // one height, so it is measured once for a font: the column's sizing
+        // asks up to 1,000 rows, and each measured a text's layout -- 250 ms
+        // of a main window's layout with 20,000 rows (register 343)
+        if (_rowHeight < 0 || option.font != _heightFont) {
+            _rowHeight = QStyledItemDelegate::sizeHint(option, index.sibling(index.row(), TxnSeq))
+                             .height();
+            _heightFont = option.font;
+        }
+        QSize size(0, _rowHeight);
         int width = LaneMargin * 2 + _layout.lanes * LaneWidth;
-        if (auto row = rowOf(index)) {
-            for (const auto& h : row->heads)
+        if (auto labels = labelsOf(index)) {
+            for (const auto& h : labels->heads)
                 width += QFontMetrics(labelFont(option.font, true)).horizontalAdvance(h) + 12;
-            for (const auto& v : row->versions)
+            for (const auto& v : labels->versions)
                 width += QFontMetrics(labelFont(option.font, false)).horizontalAdvance(v) + 12;
         }
         size.setWidth(width);
@@ -583,7 +572,7 @@ public:
             p.setWidthF(2.0);
             return p;
         };
-        for (const auto& l : row->top) {
+        eachLane(*row, 0, row->top, [&](const TransactionLogView::GraphLayout::Lane& l) {
             painter->setPen(pen(l.branch));
             if (l.to == l.lane) {
                 painter->drawLine(QPointF(x(l.lane), top), QPointF(x(l.lane), mid));
@@ -594,18 +583,19 @@ public:
                              QPointF(x(l.to), mid));
                 painter->drawPath(path);
             }
-        }
-        for (const auto& l : row->bottom) {
+        });
+        eachLane(*row, row->top, row->bottom, [&](const TransactionLogView::GraphLayout::Lane& l) {
             painter->setPen(pen(l.branch));
             painter->drawLine(QPointF(x(l.lane), mid), QPointF(x(l.lane), bottom));
-        }
-        for (const auto& l : row->out) {
+        });
+        eachLane(*row, row->top + row->bottom, row->out,
+                 [&](const TransactionLogView::GraphLayout::Lane& l) {
             painter->setPen(pen(l.branch));
             QPainterPath path(QPointF(x(l.lane), mid));
             path.cubicTo(QPointF(x(l.lane), bottom), QPointF(x(l.to), mid),
                          QPointF(x(l.to), bottom));
             painter->drawPath(path);
-        }
+        });
         // The node: filled for a change, hollow for a record.
         const QColor colour = branchColour(row->branch);
         painter->setPen(QPen(colour, 2.0));
@@ -629,17 +619,22 @@ public:
             painter->drawText(box, Qt::AlignCenter, text);
             lx += w + 4;
         };
-        for (int i = 0; i < row->heads.size(); ++i) {
-            const QColor fill = branchColour(row->branch);
-            label(row->heads[i], fill, Qt::white, row->current && i == 0);
+        if (auto labels = labelsOf(index)) {
+            for (int i = 0; i < labels->heads.size(); ++i) {
+                const QColor fill = branchColour(row->branch);
+                label(labels->heads[i], fill, Qt::white, row->current && i == 0);
+            }
+            for (const auto& v : labels->versions)
+                label(v, option.palette.alternateBase().color(), option.palette.text().color(),
+                      false);
         }
-        for (const auto& v : row->versions)
-            label(v, option.palette.alternateBase().color(), option.palette.text().color(), false);
         painter->restore();
     }
 
 private:
     const TransactionLogView::GraphLayout& _layout;
+    mutable int _rowHeight {-1};
+    mutable QFont _heightFont;
 };
 
 /** The graph's pane. Its one column is as wide as its lanes and labels
@@ -1827,19 +1822,26 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _tabs->addTab(txnSplitter, tr("Transactions"));
     auto graphView = new GraphView(txnSplitter);
     _graphView = graphView;
-    _transactions = new QTreeWidget(txnSplitter);
+    _transactions = new QTreeView(txnSplitter);
+    // The rows over the store, the texts made for those shown (register
+    // 343): a widget item per row held some 4.4 KB each, every row. The
+    // headers are the model's, the same words.
+    _txnModel = new Gui::TransactionListModel(this);
+    _transactions->setModel(_txnModel);
+    // the Objects and View cells name what a row kept as the document has
+    // it now (register 649)
+    _txnModel->setNamer({[this](long cid, const std::string& cname, QString* name) {
+                             return logObjectText(_doc, cid, cname, name);
+                         },
+                         [this](const QString& view) { return viewLabel(view, _doc); }});
     // one row across the two (register 649 item 9)
     graphView->partner = _transactions;
     txnSplitter->graph = graphView;
-    _transactions->setColumnCount(TxnColumns);
-    _transactions->setHeaderLabels({tr("Graph"), tr("Seq"), tr("Kind"), tr("Origin"), tr("Name"),
-                                    tr("Author"), tr("Time"), tr("Parent"), tr("Inverts"),
-                                    tr("Merged"), tr("Branch"), tr("Objects"), tr("View")});
     // what each step touched and where, beside its name (register 649)
     _transactions->header()->moveSection(TxnObjects, TxnName + 1);
     _transactions->header()->moveSection(TxnView, TxnName + 2);
     _transactions->hideColumn(TxnGraph);
-    _graphView->setModel(_transactions->model());
+    _graphView->setModel(_txnModel);
     _graphView->setSelectionModel(_transactions->selectionModel());
     _graphView->setItemDelegateForColumn(TxnGraph, new GraphDelegate(*_graph, _graphView));
     for (int c = 0; c < TxnColumns; ++c)
@@ -1870,7 +1872,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     connect(_graphView, &QWidget::customContextMenuRequested, this, [this](const QPoint& pos) {
         const QModelIndex index = _graphView->indexAt(pos);
         if (index.isValid())
-            transactionMenu(_transactions->topLevelItem(index.row()),
+            transactionMenu(_txnModel->seqAt(index.row()),
                             _graphView->viewport()->mapToGlobal(pos));
     });
     txnSplitter->setChildrenCollapsible(true);
@@ -1980,10 +1982,54 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
     _refreshTimer.setInterval(0);
     connect(&_refreshTimer, &QTimer::timeout, this, &TransactionLogView::refresh);
 
-    connect(_transactions, &QTreeWidget::itemSelectionChanged,
-            this, &TransactionLogView::onTransactionSelected);
-    connect(_transactions, &QTreeWidget::customContextMenuRequested,
+    connect(_transactions->selectionModel(), &QItemSelectionModel::selectionChanged,
+            this, [this]() { onTransactionSelected(); });
+    connect(_transactions, &QWidget::customContextMenuRequested,
             this, &TransactionLogView::onTransactionContextMenu);
+    // A reset of the rows -- a filter text matched, a branch's chain moved,
+    // the store started over -- keeps the rows selected and the row at the
+    // top, by seq (register 343)
+    connect(_txnModel, &QAbstractItemModel::modelAboutToBeReset, this, [this]() {
+        if (_keepPlace)
+            _keep = placeNow();
+    });
+    connect(_txnModel, &QAbstractItemModel::modelReset, this, [this]() {
+        if (!_keepPlace)
+            return;
+        // the same rows selected again are no new pick: the panes keep
+        // what they show, not made again (a scan's end held the GUI 100 ms
+        // and more re-reading the row's ops and diff)
+        const Place keep = std::move(_keep);
+        _keep = Place();
+        restorePlace(keep, true);
+    });
+    // a filter text's rows shown: the graph over them
+    // A scan longer than a moment -- 20,000 rows take some 0.15 s, more with
+    // the display paced -- says so, the rows shown meanwhile the old ones.
+    _scanCue = new QTimer(this);
+    _scanCue->setSingleShot(true);
+    _scanCue->setInterval(250);
+    connect(_scanCue, &QTimer::timeout, this, [this]() {
+        if (!_txnModel->scanning())
+            return;
+        if (auto main = getMainWindow()) {
+            main->showMessage(tr("Matching \"%1\" over %n transaction(s)...", nullptr,
+                                 static_cast<int>(_txnModel->rowHeads().size()))
+                                  .arg(_filter->text().trimmed()));
+            _scanCueShown = true;
+        }
+    });
+    connect(_txnModel, &Gui::TransactionListModel::scanStarted, _scanCue,
+            qOverload<>(&QTimer::start));
+    connect(_txnModel, &Gui::TransactionListModel::scanFinished, this, [this]() {
+        _scanCue->stop();
+        if (_scanCueShown) {
+            _scanCueShown = false;
+            if (auto main = getMainWindow())
+                main->showMessage(QString());
+        }
+        layoutGraph();
+    });
     connect(_ops, &QTreeWidget::itemSelectionChanged, this, &TransactionLogView::onOpSelected);
     connect(_ops, &QTreeWidget::customContextMenuRequested,
             this, &TransactionLogView::onOpContextMenu);
@@ -2052,6 +2098,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
                 if (_mergeDialog)
                     _mergeDialog->reject();
             }
+            _placeOf.erase(doc.getName());
             if (&doc == _doc)
                 detach();
         });
@@ -2127,6 +2174,9 @@ void TransactionLogView::attach(App::Document* doc)
 
 void TransactionLogView::detach()
 {
+    if (_doc && _txnModel && _txnModel->rowCount() > 0)
+        _placeOf[_doc->getName()] = placeNow();
+    _modelDoc = nullptr;
     _connections.clear();
     // A merge being looked at stays open while another document is the
     // panel's (sec 32.15's "in reach", ruled 37.7 item 15): it is of its own
@@ -2139,7 +2189,10 @@ void TransactionLogView::detach()
     _requests->hide();
     _lastSeq = 0;
     _lastVersion = 0;
-    _transactions->clear();
+    _keepPlace = false;
+    _txnModel->setStore(nullptr);
+    _txnModel->reload();
+    _keepPlace = true;
     _ops->clear();
     _versions->clear();
     _manifest->clear();
@@ -2171,11 +2224,10 @@ void TransactionLogView::relabelRows()
     _relabelWanted = false;
     if (!_doc)
         return;
-    for (int i = 0; i < _transactions->topLevelItemCount(); ++i) {
-        labelRowObjects(_transactions->topLevelItem(i), _doc);
-        labelRowView(_transactions->topLevelItem(i), _doc);
-    }
-    if (_onlySelection->isChecked() || !_filter->text().trimmed().isEmpty())
+    // the names a summary says are those of now
+    _summaries.clear();
+    _txnModel->relabel();
+    if (_onlySelection->isChecked())
         applyVisibility();
 }
 
@@ -2322,7 +2374,10 @@ void TransactionLogView::hideEvent(QHideEvent* ev)
 void TransactionLogView::reload()
 {
     _reloadWanted = false;
-    _transactions->clear();
+    // the same document read again -- a branch switched, the store changed
+    // under it -- keeps its place as one the panel came back to does
+    if (_doc && _modelDoc == _doc && _txnModel->rowCount() > 0)
+        _placeOf[_doc->getName()] = placeNow();
     _ops->clear();
     _versions->clear();
     _manifest->clear();
@@ -2331,9 +2386,38 @@ void TransactionLogView::reload()
     _kept->clear();
     _keptSaid.clear();
     _value->clear();
-    _lastSeq = 0;
+    // The rows read again: what the model has is the store's whole, and
+    // refresh() then has nothing to add
+    _keepPlace = false;
+    auto l = log();
+    _txnModel->setRecordColour(_transactions->palette().color(QPalette::Disabled,
+                                                              QPalette::Text));
+    _txnModel->setStore(l ? &l->store() : nullptr, [this]() {
+        auto lg = log();
+        return lg ? lg->head() : int64_t(0);
+    });
+    try {
+        _txnModel->reload();
+    }
+    catch (Base::Exception& e) {
+        FC_ERR("transaction log view: " << e.what());
+    }
+    _keepPlace = true;
+    _modelDoc = _doc;
+    _lastSeq = _txnModel->lastSeq();
     _lastVersion = 0;
     refresh();
+    fitColumns();
+    // this document's place, as the panel left it
+    if (_doc) {
+        auto it = _placeOf.find(_doc->getName());
+        if (it != _placeOf.end()) {
+            const Place place = std::move(it->second);
+            _placeOf.erase(it);
+            // the panes were cleared with the rows: the pick said again
+            restorePlace(place, false);
+        }
+    }
 }
 
 template<class F>
@@ -2377,8 +2461,8 @@ void TransactionLogView::refresh()
         int64_t last = l->store().lastSeq();
         if (last < _lastSeq) {
             // Truncated or replaced underneath us: start over.
-            _transactions->clear();
-            _lastSeq = 0;
+            _txnModel->reload();
+            _lastSeq = _txnModel->lastSeq();
         }
         if (last > _lastSeq)
             appendTransactions(_lastSeq + 1);
@@ -2469,7 +2553,7 @@ void TransactionLogView::refreshVersions()
         for (int c : {VerNum, VerSeq, VerSchema, VerEntries})
             item->setTextAlignment(c, Qt::AlignRight | Qt::AlignVCenter);
     }
-    fitColumns(_versions, VerComment);
+    fitTreeColumns(_versions, VerComment);
 }
 
 void TransactionLogView::onTabChanged(int index)
@@ -2625,7 +2709,7 @@ void TransactionLogView::refreshKept()
             again = item;
     }
     _kept->expandAll();
-    fitColumns(_kept, KeptObject);
+    fitTreeColumns(_kept, KeptObject);
     _tabs->setTabText(TabKept, kept ? tr("Kept (%1)").arg(kept) : tr("Kept"));
     if (again)
         _kept->setCurrentItem(again);
@@ -2725,14 +2809,9 @@ void TransactionLogView::onKeptContextMenu(const QPoint& pos)
         keepValue(seq, cid, prop, !keptAlone);
     }
     else if (chosen == row) {
-        for (int i = 0; i < _transactions->topLevelItemCount(); ++i) {
-            auto found = _transactions->topLevelItem(i);
-            if (found->data(TxnSeq, Qt::UserRole).toLongLong() != seq)
-                continue;
+        if (_txnModel->rowOf(seq) >= 0) {
             _tabs->setCurrentIndex(TabTransactions);
-            _transactions->setCurrentItem(found);
-            _transactions->scrollToItem(found);
-            break;
+            selectSeq(seq);
         }
     }
 }
@@ -2821,7 +2900,7 @@ void TransactionLogView::showManifest(int64_t num)
             item->setText(ManSource, QString::fromStdString(what));
             item->setText(ManHash, QString::fromStdString(e.hash));
         }
-        fitColumns(_manifest, ManEntry);
+        fitTreeColumns(_manifest, ManEntry);
     }
     catch (Base::Exception& e) {
         FC_ERR("transaction log view: " << e.what());
@@ -2880,140 +2959,42 @@ void TransactionLogView::onManifestSelected()
 
 void TransactionLogView::appendTransactions(int64_t fromSeq)
 {
-    auto l = log();
-    if (!l)
+    // the rows beyond those the model has: put in at the top where that
+    // is all that changed, a reset else (TransactionListModel::append)
+    (void)fromSeq;
+    if (!log())
         return;
-    QTreeWidgetItem* lastItem = nullptr;
-    std::map<int64_t, QString> branches;
-    for (const auto& b : l->store().branches())
-        branches[b.id] = QString::fromStdString(b.name);
-    const QColor recordColour = _transactions->palette().color(QPalette::Disabled, QPalette::Text);
-    // The author of a row is its session's user (sec 30.6).
-    std::map<int64_t, App::LogUser> users;
-    for (auto& u : l->store().users())
-        users[u.id] = u;
-    std::map<int64_t, App::LogSession> sessions;
-    for (auto& s : l->store().sessions())
-        sessions[s.id] = s;
-    // Which rows change something, in one query (sec 37.7 item 14): reading
-    // each row's ops to learn it decoded the whole log on every reload.
-    std::set<int64_t> changing;
-    for (int64_t seq : l->store().rowsWithOps(fromSeq))
-        changing.insert(seq);
-    // The objects each row names, also in one query (register 649)
-    std::map<int64_t, std::vector<App::LogRowObject>> rowObjects;
-    for (auto& o : l->store().rowObjects(fromSeq))
-        rowObjects[o.txn].push_back(std::move(o));
-    // Newest first, as git lists history: the new rows go on top, put in
-    // in one go.
-    QList<QTreeWidgetItem*> made;
-    for (const auto& t : l->store().transactions(fromSeq, 0)) {
-        auto item = new QTreeWidgetItem();
-        made.prepend(item);
-        item->setText(TxnSeq, QString::number(t.seq));
-        item->setData(TxnSeq, Qt::UserRole, QVariant::fromValue(static_cast<qlonglong>(t.seq)));
-        item->setText(TxnKind, QString::fromStdString(t.kind));
-        item->setText(TxnOrigin, QString::fromStdString(t.origin));
-        item->setText(TxnName, QString::fromStdString(t.name));
-        {
-            // A name a login verified, or the desktop's, stands alone; one
-            // nothing verified says so beside it.
-            const App::LogSession& session = sessions[t.session];
-            const App::LogUser& author = users[session.user];
-            QString name = QString::fromStdString(author.name);
-            if (author.kind == "invited" || author.kind == "declared"
-                    || author.kind == "enrolled")
-                name += QStringLiteral(" (%1)").arg(QString::fromStdString(author.kind));
-            item->setText(TxnAuthor, name);
-            QString tip = tr("%1 user, session %2")
-                              .arg(QString::fromStdString(author.kind))
-                              .arg(session.id);
-            if (!session.access.empty())
-                tip += tr(", admitted with %1 access").arg(QString::fromStdString(session.access));
-            item->setToolTip(TxnAuthor, tip);
-        }
-        item->setText(TxnTime, QDateTime::fromMSecsSinceEpoch(static_cast<qint64>(t.time * 1000))
-                                   .toString(QStringLiteral("HH:mm:ss.zzz")));
-        item->setText(TxnParent, QString::number(t.parent));
-        item->setData(TxnParent, RoleParent, QVariant::fromValue(static_cast<qlonglong>(t.parent)));
-        item->setData(TxnBranch, RoleBranch, QVariant::fromValue(static_cast<qlonglong>(t.branch)));
-        // A record changed nothing (sec 11): greyed, and hidden on request.
-        const bool record = changing.count(t.seq) == 0;
-        item->setData(TxnKind, RoleRecord, record);
-        if (record) {
-            for (int c = 0; c < TxnColumns; ++c)
-                item->setForeground(c, recordColour);
-        }
-        item->setData(TxnName, Qt::UserRole, QString::fromStdString(t.script));
-        item->setTextAlignment(TxnSeq, Qt::AlignRight | Qt::AlignVCenter);
-        item->setTextAlignment(TxnParent, Qt::AlignRight | Qt::AlignVCenter);
-        if (t.inverts > 0) {
-            item->setText(TxnInverts, QString::number(t.inverts));
-            item->setTextAlignment(TxnInverts, Qt::AlignRight | Qt::AlignVCenter);
-        }
-        // A merge's second parent (sec 28.2): the head merged in.
-        item->setData(TxnMerged, RoleMerged,
-                      QVariant::fromValue(static_cast<qlonglong>(t.mergeFrom)));
-        if (t.mergeFrom > 0) {
-            item->setText(TxnMerged, QString::number(t.mergeFrom));
-            item->setTextAlignment(TxnMerged, Qt::AlignRight | Qt::AlignVCenter);
-        }
-        // The Name's tooltip is the row's summary in words, made when it
-        // is asked for (eventFilter); the script stays under Copy script
-        // (register 649 item 8)
-        item->setText(TxnBranch, branches[t.branch]);
-        {
-            // What the step touched (register 649): the objects its ops
-            // name, kept on the row and named from there
-            // once per object: "obj" where the object itself changed (its
-            // display with it or not), "view" where only its display did
-            QVariantList ids;
-            QStringList kinds;
-            QStringList cnames;
-            for (const auto& o : rowObjects[t.seq]) {
-                const auto id = QVariant::fromValue(static_cast<qlonglong>(o.cid));
-                const int at = ids.indexOf(id);
-                if (at < 0) {
-                    ids << id;
-                    kinds << QString::fromStdString(o.ckind);
-                    cnames << QString::fromStdString(o.cname);
-                    continue;
-                }
-                if (o.ckind == "obj")
-                    kinds[at] = QStringLiteral("obj");
-                if (cnames[at].isEmpty())
-                    cnames[at] = QString::fromStdString(o.cname);
-            }
-            item->setData(TxnObjects, RoleObjectIds, ids);
-            item->setData(TxnObjects, RoleObjectKinds, kinds);
-            item->setData(TxnObjects, RoleObjectCnames, cnames);
-            labelRowObjects(item, _doc);
-            item->setData(TxnView, RoleView, QString::fromStdString(t.view));
-            labelRowView(item, _doc);
-        }
-        lastItem = item;
-    }
-    _transactions->insertTopLevelItems(0, made);
-    if (lastItem)
-        _transactions->scrollToItem(lastItem);
-    fitColumns(_transactions, TxnName);
+    _txnModel->setRecordColour(_transactions->palette().color(QPalette::Disabled,
+                                                              QPalette::Text));
+    const int before = _txnModel->rowCount();
+    _txnModel->append();
+    // Newest first, as git lists history: the newest row in view
+    if (_txnModel->rowCount() > before)
+        _transactions->scrollTo(_txnModel->index(0, TxnSeq));
+    fitColumns();
 }
 
-QString TransactionLogView::rowSummary(QTreeWidgetItem* row)
+void TransactionLogView::fitColumns()
+{
+    // as the ops pane: sized to the rows shown, the Name given the rest,
+    // until the user sizes one (register 649)
+    fitTreeColumns(_transactions, TxnName, {TxnGraph});
+}
+
+QString TransactionLogView::rowSummary(int64_t seq)
 {
     // The step in words (register 649 item 8, the user: "make it use human
     // readable words to describe the operations ... at least tell user which
     // objects/views involved, and what type of operation"): what it was and
     // where, a line for each object it changed -- made, deleted, changed, its
     // display -- and its recompute in one.
-    const QVariant cached = row->data(TxnName, RoleSummary);
-    if (cached.isValid())
-        return cached.toString();
+    auto cached = _summaries.find(seq);
+    if (cached != _summaries.end())
+        return cached->second;
     auto l = log();
     if (!l)
         return {};
-    const int64_t seq = row->data(TxnSeq, Qt::UserRole).toLongLong();
-    const QString kind = row->text(TxnKind);
+    const QString kind = rowText(seq, TxnKind);
     QString what;
     if (kind == QLatin1String("user")) {
         what = tr("your step");
@@ -3027,11 +3008,15 @@ QString TransactionLogView::rowSummary(QTreeWidgetItem* row)
     else if (kind == QLatin1String("undo") || kind == QLatin1String("redo")) {
         // what it undid or redid, by its name
         QString of;
-        const qlonglong inverts = row->text(TxnInverts).toLongLong();
-        for (int i = 0; inverts && i < _transactions->topLevelItemCount(); ++i) {
-            auto other = _transactions->topLevelItem(i);
-            if (other->data(TxnSeq, Qt::UserRole).toLongLong() == inverts)
-                of = other->text(TxnName);
+        const qlonglong inverts = rowText(seq, TxnInverts).toLongLong();
+        // from the store: the row it undid may be filtered out of the list
+        try {
+            for (const auto& t : inverts ? l->store().transactionsBetween(inverts, inverts, false)
+                                         : std::vector<App::LogTransaction>())
+                of = QString::fromStdString(t.name);
+        }
+        catch (Base::Exception& e) {
+            FC_ERR("transaction log view: " << e.what());
         }
         what = of.isEmpty() ? (kind == QLatin1String("undo") ? tr("an undo") : tr("a redo"))
             : kind == QLatin1String("undo") ? tr("undo of '%1'").arg(of)
@@ -3040,12 +3025,12 @@ QString TransactionLogView::rowSummary(QTreeWidgetItem* row)
     else {
         what = kind;
     }
-    const QString view = row->text(TxnView);
+    const QString view = rowText(seq, TxnView);
     if (view == tr("3D view"))
         what += tr(", in the 3D view");
     else if (!view.isEmpty() && view != tr("every view"))
         what += tr(", in %1").arg(view);
-    QStringList lines {QStringLiteral("%1 -- %2").arg(row->text(TxnName), what)};
+    QStringList lines {QStringLiteral("%1 -- %2").arg(rowText(seq, TxnName), what)};
     try {
         struct Owner
         {
@@ -3174,7 +3159,7 @@ QString TransactionLogView::rowSummary(QTreeWidgetItem* row)
         FC_ERR("transaction log view: " << e.what());
     }
     const QString text = wrapToolTip(lines.join(QLatin1Char('\n')), true);
-    row->setData(TxnName, RoleSummary, text);
+    _summaries[seq] = text;
     return text;
 }
 
@@ -3184,13 +3169,90 @@ bool TransactionLogView::eventFilter(QObject* obj, QEvent* ev)
     // asked for -- a long log is not read whole for tips no one hovers
     if (ev->type() == QEvent::ToolTip && obj == _transactions->viewport()) {
         auto help = static_cast<QHelpEvent*>(ev);
-        auto item = _transactions->itemAt(help->pos());
-        if (item && _transactions->columnAt(help->pos().x()) == TxnName) {
-            QToolTip::showText(help->globalPos(), rowSummary(item), _transactions->viewport());
+        const QModelIndex index = _transactions->indexAt(help->pos());
+        const int64_t seq = index.isValid() ? _txnModel->seqAt(index.row()) : 0;
+        if (seq && index.column() == TxnName) {
+            QToolTip::showText(help->globalPos(), rowSummary(seq), _transactions->viewport());
             return true;
         }
     }
     return DockWindow::eventFilter(obj, ev);
+}
+
+std::vector<int64_t> TransactionLogView::selectedSeqs() const
+{
+    std::vector<int64_t> out;
+    if (!_transactions || !_transactions->selectionModel())
+        return out;
+    for (const QModelIndex& index : _transactions->selectionModel()->selectedRows(TxnSeq)) {
+        const int64_t seq = _txnModel->seqAt(index.row());
+        if (seq)
+            out.push_back(seq);
+    }
+    return out;
+}
+
+QString TransactionLogView::rowText(int64_t seq, int column) const
+{
+    const int row = _txnModel->rowOf(seq);
+    return row < 0 ? QString() : _txnModel->index(row, column).data().toString();
+}
+
+bool TransactionLogView::selectSeq(int64_t seq)
+{
+    const int row = _txnModel->rowOf(seq);
+    if (row < 0)
+        return false;
+    const QModelIndex index = _txnModel->index(row, TxnSeq);
+    _transactions->setCurrentIndex(index);
+    _transactions->scrollTo(index);
+    return true;
+}
+
+int64_t TransactionLogView::topSeq() const
+{
+    const QModelIndex top = _transactions->indexAt(QPoint(1, 1));
+    return top.isValid() ? _txnModel->seqAt(top.row()) : 0;
+}
+
+TransactionLogView::Place TransactionLogView::placeNow() const
+{
+    Place place;
+    place.selected = selectedSeqs();
+    const QModelIndex current = _transactions->currentIndex();
+    place.current = current.isValid() ? _txnModel->seqAt(current.row()) : 0;
+    place.top = topSeq();
+    return place;
+}
+
+void TransactionLogView::restorePlace(const Place& place, bool quiet)
+{
+    if (place.top && _txnModel->rowOf(place.top) >= 0)
+        _transactions->scrollTo(_txnModel->index(_txnModel->rowOf(place.top), TxnSeq),
+                                QAbstractItemView::PositionAtTop);
+    auto sel = _transactions->selectionModel();
+    {
+        std::optional<QSignalBlocker> blocker;
+        if (quiet)
+            blocker.emplace(sel);
+        // the current row first, moving nothing selected: keys go on from
+        // it as they did before the reset
+        const int current = place.current ? _txnModel->rowOf(place.current) : -1;
+        if (current >= 0)
+            sel->setCurrentIndex(_txnModel->index(current, TxnSeq),
+                                 QItemSelectionModel::NoUpdate);
+        QItemSelection rows;
+        for (int64_t seq : place.selected) {
+            const int row = _txnModel->rowOf(seq);
+            if (row >= 0)
+                rows.select(_txnModel->index(row, 0),
+                            _txnModel->index(row, _txnModel->columnCount() - 1));
+        }
+        if (!rows.isEmpty())
+            sel->select(rows, QItemSelectionModel::Select);
+    }
+    _transactions->viewport()->update();
+    _graphView->viewport()->update();
 }
 
 void TransactionLogView::onTransactionSelected()
@@ -3199,25 +3261,24 @@ void TransactionLogView::onTransactionSelected()
     _whole->clear();
     _value->clear();
     _diffBar->clear();
-    auto items = _transactions->selectedItems();
-    if (items.isEmpty())
+    const auto seqs = selectedSeqs();
+    if (seqs.empty())
         return;
-    auto item = items.front();
-    int64_t seq = item->data(TxnSeq, Qt::UserRole).toLongLong();
+    const int64_t seq = seqs.front();
     // the ops of every row chosen, in one tree, oldest first (register 649)
     std::vector<std::pair<int64_t, int64_t>> rows;
-    for (auto row : items) {
-        rows.emplace_back(row->data(TxnSeq, Qt::UserRole).toLongLong(),
-                          row->data(TxnParent, RoleParent).toLongLong());
+    for (int64_t s : seqs) {
+        const auto* head = _txnModel->rowHead(s);
+        rows.emplace_back(s, head ? head->parent : 0);
     }
     std::sort(rows.begin(), rows.end());
     showOps(rows);
-    if (items.size() == 1)
+    if (seqs.size() == 1)
         showRowDiff(seq);
     // A transaction with no ops -- the recompute record -- carries its
     // payload in the script column; show it where a value would go.
     if (_ops->topLevelItemCount() == 0)
-        _value->setPlainText(item->data(TxnName, Qt::UserRole).toString());
+        _value->setPlainText(_txnModel->script(seq));
 }
 
 void TransactionLogView::showRowDiff(int64_t seq)
@@ -3323,7 +3384,7 @@ void TransactionLogView::showVersionDiff(int64_t seq)
                               {{true, c.a.empty() ? TransactionDiffBar::NoValue : c.a,
                                 std::string(), seq}}});
         }
-        fitColumns(_changes, ChgObject);
+        fitTreeColumns(_changes, ChgObject);
         *_whole = Whole {tr("the version against now"), std::move(values),
                   gone ? tr("%n object(s) of the version are not in the document", "", gone)
                        : QString()};
@@ -3540,7 +3601,7 @@ void TransactionLogView::showOps(const std::vector<std::pair<int64_t, int64_t>>&
             _ops->expandAll();
         for (auto node : folded)
             node->setExpanded(false);
-        fitColumns(_ops, OpProp, {OpIdx});
+        fitTreeColumns(_ops, OpProp, {OpIdx});
     }
     catch (Base::Exception& e) {
         FC_ERR("transaction log view: " << e.what());
@@ -3601,64 +3662,28 @@ void TransactionLogView::onFilterChanged(const QString&)
 void TransactionLogView::applyVisibility()
 {
     // A row shows when it matches the filter and, unless every branch is
-    // asked for, lies on the current branch's chain (sec 26).
-    const QString filter = _filter->text().trimmed();
-    std::set<int64_t> chain;
-    const bool all = _allBranches->isChecked();
-    auto l = log();
-    if (!all && l) {
-        try {
-            for (const auto& t : l->store().chain(l->head()))
-                chain.insert(t.seq);
-        }
-        catch (Base::Exception& e) {
-            FC_ERR("transaction log view: " << e.what());
-        }
-    }
+    // asked for, lies on the current branch's chain (sec 26); records and
+    // logins as the boxes say. The model computes the rows shown; a filter
+    // text is matched by a scan of the store from the event loop.
+    Gui::TransactionListModel::Filters f;
+    f.text = _filter->text().trimmed();
+    f.allBranches = _allBranches->isChecked();
+    f.hideRecords = _hideRecords->isChecked();
+    f.showLogins = _showLogins->isChecked();
     // The objects selected in this document (register 649): their ids, the
     // object picked and the sub-object it resolves to alike
-    std::set<qlonglong> selected;
-    const bool onlySelection = _onlySelection->isChecked();
-    if (onlySelection && _doc) {
+    f.onlySelection = _onlySelection->isChecked();
+    if (f.onlySelection && _doc) {
         for (const auto& sel : Gui::Selection().getSelection(_doc->getName())) {
             for (auto obj : {sel.pObject, sel.pResolvedObject}) {
                 if (obj && obj->getDocument() == _doc)
-                    selected.insert(obj->getID());
+                    f.selected.insert(obj->getID());
             }
         }
     }
-    for (int i = 0; i < _transactions->topLevelItemCount(); ++i) {
-        auto item = _transactions->topLevelItem(i);
-        bool match = filter.isEmpty();
-        for (int c = 0; c < TxnColumns && !match; ++c)
-            match = item->text(c).contains(filter, Qt::CaseInsensitive);
-        if (!match)
-            match = item->data(TxnName, Qt::UserRole).toString().contains(filter, Qt::CaseInsensitive);
-        // the placeholder says object: every object the row's ops name, by
-        // label and by internal name, not only those its column shows
-        if (!match)
-            match = item->data(TxnObjects, RoleObjectNames).toString().contains(
-                filter, Qt::CaseInsensitive);
-        if (match && onlySelection) {
-            bool touches = false;
-            for (const auto& id : item->data(TxnObjects, RoleObjectIds).toList()) {
-                if (selected.count(id.toLongLong())) {
-                    touches = true;
-                    break;
-                }
-            }
-            match = touches;
-        }
-        if (match && !all && l)
-            match = chain.count(item->data(TxnSeq, Qt::UserRole).toLongLong()) != 0;
-        if (match && _hideRecords->isChecked())
-            match = !item->data(TxnKind, RoleRecord).toBool();
-        // A login is hidden unless asked for (sec 30.6 U2).
-        if (match && !_showLogins->isChecked())
-            match = item->text(TxnKind) != QLatin1String("login");
-        item->setHidden(!match);
-        _graphView->setRowHidden(i, QModelIndex(), !match);
-    }
+    _txnModel->setFilters(f);
+    // the head may have moved with the filters the same
+    _txnModel->refilter();
     layoutGraph();
 }
 
@@ -3666,6 +3691,8 @@ void TransactionLogView::layoutGraph()
 {
     auto& layout = *_graph;
     layout.rows.clear();
+    layout.segments.clear();
+    layout.labels.clear();
     layout.lanes = 0;
     auto l = log();
     if (!l)
@@ -3673,24 +3700,14 @@ void TransactionLogView::layoutGraph()
 
     // Every row's parent, and which rows show; a row's graph parent is its
     // nearest ancestor that shows, so a filter keeps the graph whole.
-    std::unordered_map<qlonglong, qlonglong> parentOf;
-    std::unordered_map<qlonglong, QTreeWidgetItem*> shown;
-    std::vector<QTreeWidgetItem*> order;   // top to bottom: newest first
-    for (int i = 0; i < _transactions->topLevelItemCount(); ++i) {
-        auto item = _transactions->topLevelItem(i);
-        const qlonglong seq = item->data(TxnSeq, Qt::UserRole).toLongLong();
-        parentOf[seq] = item->data(TxnParent, RoleParent).toLongLong();
-        if (!item->isHidden()) {
-            shown[seq] = item;
-            order.push_back(item);
-        }
-    }
+    const std::vector<int64_t>& order = _txnModel->visibleSeqs();   // top to bottom
+    std::unordered_set<qlonglong> shown(order.begin(), order.end());
     auto visibleParent = [&](qlonglong seq) -> qlonglong {
         for (int guard = 0; guard < 1000000; ++guard) {
-            auto it = parentOf.find(seq);
-            if (it == parentOf.end() || it->second <= 0)
+            const auto* h = _txnModel->rowHead(seq);
+            if (!h || h->parent <= 0)
                 return 0;
-            seq = it->second;
+            seq = h->parent;
             if (shown.count(seq))
                 return seq;
         }
@@ -3746,11 +3763,20 @@ void TransactionLogView::layoutGraph()
     // The lanes, top to bottom.
     std::vector<qlonglong> waiting;    // the row each lane waits for, 0: free
     std::vector<int64_t> colour;       // the branch that set it going
-    for (auto item : order) {
-        const qlonglong seq = item->data(TxnSeq, Qt::UserRole).toLongLong();
+    layout.rows.reserve(order.size());
+    std::vector<GraphLayout::Lane> rowTop, rowBottom, rowOut;
+    auto makeLane = [](size_t i, int to, int64_t branch) {
+        return GraphLayout::Lane {static_cast<int16_t>(i), static_cast<int16_t>(to),
+                                  static_cast<int32_t>(branch)};
+    };
+    for (int64_t seq : order) {
+        const auto* head = _txnModel->rowHead(seq);
         GraphLayout::Row row;
-        row.branch = item->data(TxnBranch, RoleBranch).toLongLong();
-        row.record = item->data(TxnKind, RoleRecord).toBool();
+        rowTop.clear();
+        rowBottom.clear();
+        rowOut.clear();
+        row.branch = head ? static_cast<int32_t>(head->branch) : 0;
+        row.record = head && head->record;
         int node = -1;
         for (size_t i = 0; i < waiting.size(); ++i) {
             if (waiting[i] == seq) {
@@ -3775,7 +3801,7 @@ void TransactionLogView::layoutGraph()
             if (!waiting[i])
                 continue;
             const int to = waiting[i] == seq ? node : static_cast<int>(i);
-            row.top.push_back({static_cast<int>(i), to, colour[i]});
+            rowTop.push_back(makeLane(i, to, colour[i]));
             if (waiting[i] == seq)
                 waiting[i] = 0;   // joined here
         }
@@ -3789,7 +3815,7 @@ void TransactionLogView::layoutGraph()
         // waiting for it, when the branch went on after the merge.
         int started = -1;
         const qlonglong merged
-            = all ? nearestShown(item->data(TxnMerged, RoleMerged).toLongLong()) : 0;
+            = all && head ? nearestShown(head->mergeFrom) : 0;
         if (merged && merged != parent) {
             int lane = -1;
             for (size_t i = 0; i < waiting.size() && lane < 0; ++i) {
@@ -3807,20 +3833,37 @@ void TransactionLogView::layoutGraph()
                     colour.push_back(0);
                 }
                 waiting[lane] = merged;
-                colour[lane] = shown[merged]->data(TxnBranch, RoleBranch).toLongLong();
+                const auto* mergedHead = _txnModel->rowHead(merged);
+                colour[lane] = mergedHead ? mergedHead->branch : 0;
                 started = lane;
             }
-            row.out.push_back({node, lane, colour[lane]});
+            rowOut.push_back(GraphLayout::Lane {static_cast<int16_t>(node),
+                                                static_cast<int16_t>(lane),
+                                                static_cast<int32_t>(colour[lane])});
         }
         for (size_t i = 0; i < waiting.size(); ++i) {
             if (waiting[i] && static_cast<int>(i) != started)
-                row.bottom.push_back({static_cast<int>(i), static_cast<int>(i), colour[i]});
+                rowBottom.push_back(makeLane(i, static_cast<int>(i), colour[i]));
         }
-        row.heads = heads[seq];
+        row.first = static_cast<uint32_t>(layout.segments.size());
+        row.top = static_cast<uint8_t>(std::min<size_t>(rowTop.size(), 255));
+        row.bottom = static_cast<uint8_t>(std::min<size_t>(rowBottom.size(), 255));
+        row.out = static_cast<uint8_t>(std::min<size_t>(rowOut.size(), 255));
+        layout.segments.insert(layout.segments.end(), rowTop.begin(), rowTop.begin() + row.top);
+        layout.segments.insert(layout.segments.end(), rowBottom.begin(),
+                               rowBottom.begin() + row.bottom);
+        layout.segments.insert(layout.segments.end(), rowOut.begin(), rowOut.begin() + row.out);
         row.current = current[seq];
-        row.versions = versions[seq];
+        auto h = heads.find(seq);
+        auto v = versions.find(seq);
+        if ((h != heads.end() && !h->second.isEmpty())
+            || (v != versions.end() && !v->second.isEmpty())) {
+            layout.labels[static_cast<int>(layout.rows.size())] = {
+                h != heads.end() ? h->second : QStringList(),
+                v != versions.end() ? v->second : QStringList()};
+        }
         layout.lanes = std::max<int>(layout.lanes, static_cast<int>(waiting.size()));
-        layout.rows.emplace(seq, std::move(row));
+        layout.rows.push_back(row);
     }
     _graphView->resizeColumnToContents(TxnGraph);
     _graphView->viewport()->update();
@@ -5868,29 +5911,31 @@ void TransactionLogView::undoRows(const QString& seqs)
 
 void TransactionLogView::onTransactionContextMenu(const QPoint& pos)
 {
-    transactionMenu(_transactions->itemAt(pos), _transactions->viewport()->mapToGlobal(pos));
+    const QModelIndex index = _transactions->indexAt(pos);
+    if (index.isValid())
+        transactionMenu(_txnModel->seqAt(index.row()),
+                        _transactions->viewport()->mapToGlobal(pos));
 }
 
-void TransactionLogView::transactionMenu(QTreeWidgetItem* item, const QPoint& global)
+void TransactionLogView::transactionMenu(int64_t seq, const QPoint& global)
 {
-    if (!item)
+    if (seq <= 0 || _txnModel->rowOf(seq) < 0)
         return;
     QMenu menu(this);
     auto copyScript = menu.addAction(tr("Copy script"));
-    copyScript->setEnabled(!item->data(TxnName, Qt::UserRole).toString().isEmpty());
+    copyScript->setEnabled(!_txnModel->script(seq).isEmpty());
     auto copyRow = menu.addAction(tr("Copy row"));
     // Sec 24.4: undo this row though it is not the last step. Only a row
     // with ops has anything to undo.
-    const int64_t seq = item->data(TxnSeq, Qt::UserRole).toLongLong();
     // The rows selected, or this one where it is not among them.
-    QList<QTreeWidgetItem*> rows = _transactions->selectedItems();
-    if (!rows.contains(item))
-        rows = {item};
+    std::vector<int64_t> rows = selectedSeqs();
+    if (std::find(rows.begin(), rows.end(), seq) == rows.end())
+        rows = {seq};
     QStringList picked;
     bool undoable = _doc != nullptr;
-    for (auto row : rows) {
-        picked << QString::number(row->data(TxnSeq, Qt::UserRole).toLongLong());
-        const QString kind = row->text(TxnKind);
+    for (int64_t rowSeq : rows) {
+        picked << QString::number(rowSeq);
+        const QString kind = rowText(rowSeq, TxnKind);
         undoable = undoable
             && (kind == QLatin1String("user") || kind == QLatin1String("implicit")
                 || kind == QLatin1String("undo") || kind == QLatin1String("redo")
@@ -5944,12 +5989,11 @@ void TransactionLogView::transactionMenu(QTreeWidgetItem* item, const QPoint& gl
                                 "(sec 31.21)").arg(QString::fromStdString(undone.branch)));
     }
     // Read before the menu runs: a refresh inside its event loop (a commit
-    // from a client, the snapshot cadence) rebuilds the list and `item`.
-    const QString script = item->data(TxnName, Qt::UserRole).toString();
+    // from a client, the snapshot cadence) changes the rows.
+    const QString script = _txnModel->script(seq);
     QStringList cells;
     for (int c = 0; c < TxnColumns; ++c)
-        cells << item->text(c);
-    item = nullptr;
+        cells << rowText(seq, c);
     pinMenu(menu, {copyScript, copyRow});
     auto chosen = menu.exec(global);
     if (chosen == branchHere) {

@@ -4540,3 +4540,10 @@ fc_add_gui_test(GuiTDMigrationRoutesAgree_tests_run
 fc_add_gui_test(GuiTechDrawRecomputeOnce_tests_run
                 techdraw-recompute-once.py
                 --timeout 300)
+
+# A cosmetic edge and a centre line keep their format on every route that puts
+# a stored projection back: found by selection, drawn at their width, hidden by
+# the line-decor dialog, an edge saved hidden kept hidden; ids of their own (371)
+fc_add_gui_test(GuiTdCosmeticFormatFoundOnEveryRoute_tests_run
+                td-cosmetic-format-found-on-every-route.py
+                --timeout 600)

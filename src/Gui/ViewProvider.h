@@ -295,6 +295,17 @@ public:
      * @return true if the removal is approved by the view provider.
      */
     virtual bool canDelete(App::DocumentObject* obj) const;
+    /**
+     * @brief Whether the elements \a subNames of the object, selected
+     * while it is in edit, are this view provider's to delete -- a
+     * sketch's lines and points, a TechDraw view's cosmetic elements.
+     *
+     * Std_Delete hands them to onDelete() only then. No by default: most
+     * view providers take onDelete() to mean that the object itself is
+     * being deleted, whatever is selected of it, and a PartDesign feature
+     * in edit left its body over a face of it (register 405).
+     */
+    virtual bool deletesElementsInEdit(const std::vector<std::string>& subNames) const;
     //@}
 
 

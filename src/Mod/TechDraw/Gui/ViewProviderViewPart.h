@@ -80,6 +80,8 @@ public:
     void attach(App::DocumentObject *) override;
     bool useNewSelectionModel(void) const override {return false;}
     bool onDelete(const std::vector<std::string> &) override;
+    /// cosmetic elements selected while the view is in edit are onDelete()'s
+    bool deletesElementsInEdit(const std::vector<std::string>& subNames) const override;
     bool canDelete(App::DocumentObject* obj) const override;
     bool setEdit(int ModNum) override;
     bool doubleClicked(void) override;

@@ -1658,9 +1658,14 @@ void StdCmdDelete::activated(int iMsg)
             for (auto &sel : Selection().getSelectionEx("*")) {
                 if (sel.getSubNames().empty())
                     continue;
+                // Only an editor that deletes elements is handed them: most
+                // read onDelete() as their object being deleted, and a
+                // PartDesign feature in edit left its body over a face of it
+                // (register 405)
                 for (auto &edit : edits) {
                     if (sel.getObject() == edit.second->getObject()
-                        && !edit.second->acceptDeletionsInEdit()) {
+                        && !edit.second->acceptDeletionsInEdit()
+                        && edit.second->deletesElementsInEdit(sel.getSubNames())) {
                         edit.second->onDelete(sel.getSubNames());
                         docs[edit.first->getDocument()];
                         break;

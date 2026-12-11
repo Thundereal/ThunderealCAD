@@ -12,7 +12,9 @@ read of a deleted record fails every time, and a crash is this row's
 failure and not the suite's:
 the record is gone after the erase, and back after the undo with its id,
 its format and its geometry; and the same after a worker's recompute was
-put in, after which the transaction copies the list at the erase itself.
+put in, after which the transaction copies the list at the erase itself;
+and g1pro's loops, forty rounds each: a line made in a step and removed
+in another, and a line made outside any step and removed inside one.
 """
 import json
 import os
@@ -92,6 +94,49 @@ with open(os.environ["ERASE_OUT"], "w") as out:
 '''
 
 
+#: g1pro's loops (Windows, main ada201bb90), 40 rounds: a line made, removed
+#: in a step of its own, a vertex made. Every make in a step of its own too
+#: (LOOP_STEPS): the step's copy of the list is the log's cached one, which
+#: shared the records with the list. The makes in no step: the step copies the
+#: list at the erase, the record already deleted in it
+LOOP = r'''
+import json, os
+import FreeCAD as App, TechDraw
+V = App.Vector
+doc = App.newDocument("EraseLoop")
+doc.UndoMode = 1
+box = doc.addObject("Part::Box", "Box")
+page = doc.addObject("TechDraw::DrawPage", "Page")
+t = doc.addObject("TechDraw::DrawSVGTemplate", "T")
+t.Template = os.path.join(App.getHomePath(), "Mod", "TechDraw", "TDTest", "TestTemplate.svg")
+page.Template = t
+v = doc.addObject("TechDraw::DrawViewPart", "View")
+page.addView(v)
+v.Source = [box]
+doc.recompute()
+rounds = 0
+steps = os.environ.get("LOOP_STEPS") == "1"
+for i in range(40):
+    if steps:
+        doc.openTransaction("Add line")
+    tag = v.makeCosmeticLine(V(-4, i * 0.1, 0), V(4, i * 0.1, 0))
+    if steps:
+        doc.commitTransaction()
+    doc.openTransaction("Remove line")
+    v.removeCosmeticEdge(tag)
+    doc.commitTransaction()
+    if steps:
+        doc.openTransaction("Add vertex")
+    v.makeCosmeticVertex(V(1, i * 0.1, 0))
+    if steps:
+        doc.commitTransaction()
+    doc.recompute()
+    rounds += 1
+with open(os.environ["ERASE_OUT"], "w") as out:
+    json.dump({"rounds": rounds, "edges": len(v.CosmeticEdges),
+               "vertices": len(v.CosmeticVertexes)}, out)
+'''
+
 def consoleExe():
     ext = ".exe" if sys.platform == "win32" else ""
     base = os.path.splitext(os.path.basename(sys.executable))[0]
@@ -109,6 +154,33 @@ class CosmeticEraseUndoTest(unittest.TestCase):
             self.skipTest("no console program beside this build")
         self.root = tempfile.mkdtemp(prefix="fc-erase-undo-")
         self.addCleanup(shutil.rmtree, self.root, True)
+
+    def child(self, code, name, **extra):
+        """runs `code` in a console process of its own, freed memory scrambled;
+        what it wrote to ERASE_OUT"""
+        home = os.path.join(self.root, "home-" + name)
+        os.makedirs(home)
+        script = os.path.join(self.root, name + ".py")
+        with open(script, "w", encoding="utf-8") as f:
+            f.write(code)
+        out = os.path.join(self.root, name + ".json")
+        env = dict(os.environ, ERASE_OUT=out, FREECAD_USER_HOME=home, MALLOC_PERTURB_="165",
+                   **extra)
+        done = subprocess.run([self.exe, script], env=env, capture_output=True, timeout=300,
+                              stdin=subprocess.DEVNULL)
+        tail = (done.stdout + done.stderr)[-800:].decode(errors="replace")
+        self.assertTrue(os.path.isfile(out),
+                        "the child ended (%d) before it could tell: %s" % (done.returncode, tail))
+        with open(out, encoding="utf-8") as f:
+            return json.load(f)
+
+    def testARecordMadeOutsideAStepAndRemovedInsideOneFortyTimes(self):
+        got = self.child(LOOP, "loop")
+        self.assertEqual(got, {"rounds": 40, "edges": 0, "vertices": 40}, got)
+
+    def testARecordMadeInAStepAndRemovedInAnotherFortyTimes(self):
+        got = self.child(LOOP, "loop-steps", LOOP_STEPS="1")
+        self.assertEqual(got, {"rounds": 40, "edges": 0, "vertices": 40}, got)
 
     def erasedAndUndone(self, kind, worker=False):
         home = os.path.join(self.root, "home-%s-%d" % (kind, worker))

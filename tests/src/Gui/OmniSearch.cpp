@@ -7,6 +7,8 @@
 #include <QSpinBox>
 #include <QTest>
 
+#include <algorithm>
+#include <cctype>
 #include <regex>
 #include <set>
 #include <string>
@@ -339,15 +341,10 @@ private Q_SLOTS:
             "Preferences/Document/TransactionLogVerify",
             "Preferences/Document/UndoGroupByInput",
             "Preferences/Document/UndoImplicitLogOff",
-            "Preferences/View/BacklightIntensity",
-            "Preferences/View/NavigationStyle",
-            "Preferences/View/Render/CoarseDeferFaces",
             "Preferences/View/Render/DebugDelta",
             "Preferences/View/Render/DebugFreezeFrame",
             "Preferences/View/Render/DebugLabel",
-            "Preferences/View/Render/LevelThreads",
             "Preferences/View/TestDrainHoldMS",
-            "Preferences/View/UnifiedCanvas",
             "Preferences/Workers/CopyDelaySeconds",
             "Preferences/Workers/DelayFirstReadySeconds",
             "Preferences/Workers/DelayHelloSeconds",
@@ -383,6 +380,46 @@ private Q_SLOTS:
             }
         }
         QVERIFY2(bad.isEmpty(), qPrintable(bad.join(QStringLiteral("\n"))));
+    }
+
+    // As BaseTests' testQuotedSettingTitlesExist, with the Gui classes
+    // registered: a doc that names another setting as "the 'Its title'
+    // setting" (or "the 'A' and 'B' settings") names a title some setting
+    // has; a unit in parentheses at the end of a title may be left out.
+    void test_quotedSettingTitlesExist()  // NOLINT
+    {
+        auto norm = [](std::string title) {
+            title = std::regex_replace(title, std::regex(R"(\s*\([^)]*\)\s*$)"), "");
+            std::transform(title.begin(), title.end(), title.begin(), [](unsigned char c) {
+                return static_cast<char>(std::tolower(c));
+            });
+            return title;
+        };
+        std::set<std::string> titles;
+        for (const ParamInfo* info : ParamRegistry::instance().entries()) {
+            titles.insert(norm(info->title ? info->title : ""));
+        }
+        const std::regex quoted(R"(((?:'[^']+'(?:, | and | or ))*'[^']+') settings?\b)");
+        const std::regex one(R"('([^']+)')");
+        QStringList missing;
+        for (const ParamInfo* info : ParamRegistry::instance().entries()) {
+            const std::string doc = info->doc ? info->doc : "";
+            for (auto m = std::sregex_iterator(doc.begin(), doc.end(), quoted);
+                 m != std::sregex_iterator();
+                 ++m) {
+                const std::string list = (*m)[1].str();
+                for (auto t = std::sregex_iterator(list.begin(), list.end(), one);
+                     t != std::sregex_iterator();
+                     ++t) {
+                    if (!titles.count(norm((*t)[1].str()))) {
+                        missing << QStringLiteral("%1: '%2'")
+                                       .arg(QString::fromStdString(info->displayPath()),
+                                            QString::fromStdString((*t)[1].str()));
+                    }
+                }
+            }
+        }
+        QVERIFY2(missing.isEmpty(), qPrintable(missing.join(QStringLiteral("\n"))));
     }
 
     void test_paramListModelAndFilter()  // NOLINT

@@ -132,8 +132,11 @@ Params = [
             'from the first repeat rather than the last, so a continuous storm still\n'
             'reports at this interval. Set to 0 to hold until another line arrives.'),
     ParamQString('CommandRedirect', '',
-        doc='Prefix for marking python command in message to be redirected to Python console\n'
-            'This is used as a debug help for output command from external libraries'),
+        title="Developers: report view command prefix",
+        doc="For developers: text printed to the report view that starts with this prefix is run "
+            "as a Python command. Leave it off (empty); with it on, text printed to the report "
+            "view can run commands. Such a line is not shown, and the command is recorded like "
+            "one typed in the console."),
 ]
 
 def declare():

@@ -330,8 +330,7 @@ public:
     //@{
     /// Accessor for parameter PageRendererVgVerify
     ///
-    /// Also paint the Qt scene items over the backend's picture of the
-    /// page, so that differences between the two show. Applies at once.
+    /// For testing the page renderer: also draws TechDraw pages the usual way, on top of it. Leave it off. On, while the 'Page Renderer Vg' setting is on, any difference between the two drawings shows on the page. Applies at once.
     static bool getPageRendererVgVerify();
     static const bool & defaultPageRendererVgVerify();
     static void removePageRendererVgVerify();
@@ -1142,8 +1141,7 @@ public:
     //@{
     /// Accessor for parameter allowCrazyEdge
     ///
-    /// Keep edges of unreasonable length that projection sometimes
-    /// produces instead of dropping them. For developers.
+    /// For diagnosing TechDraw views: keeps projected edges that look broken, not dropping them. Leave it off. Dropped are edges shorter than 0.00001 mm or longer than 10 m on the page and very stretched curves; on, they are drawn, often as stray lines. Hatch lines too.
     static bool getallowCrazyEdge();
     static const bool & defaultallowCrazyEdge();
     static void removeallowCrazyEdge();
@@ -1155,8 +1153,7 @@ public:
     //@{
     /// Accessor for parameter debugDetail
     ///
-    /// Write the intermediate shapes of a detail view to files while it
-    /// is recomputed. For developers.
+    /// For developers: writes a detail view's intermediate shapes to files as it recomputes. Leave it off. On, each recompute of a detail view writes BREP files whose names start with DVD into the current working folder, replacing the last ones.
     static bool getdebugDetail();
     static const bool & defaultdebugDetail();
     static void removedebugDetail();
@@ -1168,8 +1165,7 @@ public:
     //@{
     /// Accessor for parameter debugSection
     ///
-    /// Write the intermediate shapes of a section view to files while it
-    /// is recomputed. For developers.
+    /// For developers: writes a section view's intermediate shapes to files as it recomputes. Leave it off. On, each recompute of a section view writes BREP files whose names start with DVS (DCS for a complex section) into the current working folder, replacing the last ones.
     static bool getdebugSection();
     static const bool & defaultdebugSection();
     static void removedebugSection();

@@ -373,9 +373,8 @@ static const App::ParamRegistry::Registrar _ReportViewParamsRegistrar({
 "from the first repeat rather than the last, so a continuous storm still\n"
 "reports at this interval. Set to 0 to hold until another line arrives."),
     App::ParamInfo("Gui", "ReportViewParams", "User parameter:BaseApp/Preferences/OutputWindow", "CommandRedirect", "CommandRedirect", App::ParamInfo::String, "")
-        .setTitle("Command Redirect")
-        .setDoc("Prefix for marking python command in message to be redirected to Python console\n"
-"This is used as a debug help for output command from external libraries"),
+        .setTitle("Developers: report view command prefix")
+        .setDoc("For developers: text printed to the report view that starts with this prefix is run as a Python command. Leave it off (empty); with it on, text printed to the report view can run commands. Such a line is not shown, and the command is recorded like one typed in the console."),
 }, [] { (void)instance(); }, true);
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1055,8 +1054,7 @@ void ReportViewParams::removeDuplicateTimeout() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ReportViewParams::docCommandRedirect() {
     return QT_TRANSLATE_NOOP("ReportViewParams",
-"Prefix for marking python command in message to be redirected to Python console\n"
-"This is used as a debug help for output command from external libraries");
+"For developers: text printed to the report view that starts with this prefix is run as a Python command. Leave it off (empty); with it on, text printed to the report view can run commands. Such a line is not shown, and the command is recorded like one typed in the console.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

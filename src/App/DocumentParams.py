@@ -321,19 +321,20 @@ Params = [
         doc = "Allow several objects of one document to carry the same label. When\n"
               "off a label already in use gets a number added to make it unique."),
     ParamBool('UndoGroupByInput', True,
-        doc = "Close the undo step an input's handling opened and left open once the\n"
-              "work it queued has run, unless something holds it: a command, a task\n"
-              "dialog, an edit, an editor that keeps it (persist), a mouse button\n"
-              "held down (docs/MultiViewEdit.md sec 12.2 rule 1). Off, it stays open\n"
-              "until the next step is set, as before; for A/B checks."),
+        title="Testing: close the undo step after each input",
+        doc = "For testing: closes the undo step a click or key press opened once its work is "
+              "done. Leave it on. A step is kept open while a command, a task panel or an edit "
+              "is active or a mouse button is held. Off, the step stays open until the next one "
+              "starts, so later changes can end up in it."),
     ParamBool('TransactionOnRecompute', False,
         doc = "Record a recompute started with the Refresh command as an undo step.\n"
               "When off, refreshing leaves the undo and redo history alone."),
     ParamBool('UndoImplicitLogOff', True,
-        doc = "With the transaction log off (TransactionLog 0), a write with no undo\n"
-              "step open is recorded too, as an implicit step that goes with the\n"
-              "step under it, as with the log on (docs/MultiViewEdit.md sec 12.2\n"
-              "rule 7). Off, such a write is not recorded, as before; for A/B checks."),
+        title="Testing: undo stray changes with the log off",
+        doc = "For testing: keeps changes made outside an undo step undoable when the 'Where the "
+              "change history is kept' setting is 0. Leave it on. Such a change is then taken "
+              "back together with the undo step before it. Off, it is not recorded and cannot be "
+              "undone."),
     ParamBool('RecomputeOnUndo', False,
         title="Recompute after undo and redo",
         doc = "Recompute the document after an undo or redo that leaves objects needing a "
@@ -418,10 +419,11 @@ Params = [
             "older value as its difference from the newer one. A larger difference keeps the "
             "older value in full."),
     ParamBool('TransactionLogVerify', False,
-        doc='A composed snapshot (sec 23.3) serialises the properties it\n'
-            'would have taken from the log anyway and compares: a mismatch\n'
-            'names a value changed without aboutToSetValue (sec 23.6). Always\n'
-            'on in a debug build.'),
+        title="Diagnostic: check history versions against a save",
+        doc="For diagnosing the document history: checks each version it records against a fresh "
+            "save. Leave it off. On, recording a version takes longer, and a property that "
+            "changed without the history noticing is reported as an error in the report view. "
+            "Always on in a debug build."),
     ParamInt('MergeConflictSide', 0,
         title="Starting side for merge conflicts",
         doc="The side each conflict starts on when a merge, or applying rows, is previewed. 0 "

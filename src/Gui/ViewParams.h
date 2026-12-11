@@ -3465,10 +3465,7 @@ public:
     //@{
     /// Accessor for parameter TestDrainHoldMS
     ///
-    /// Test only: the view providers parked by a load are handed to the
-    /// event loop this much later, so the document stays loading for that
-    /// long on any box (tests/gui/revert-asks-migration.py). 0 or less,
-    /// none; at most 30000.
+    /// For testing: an opened document's objects show in the 3D view this many milliseconds late. Leave it at 0. Until then the document counts as still loading and Refresh stays greyed out. 0 or less, no delay; at most 30000.
     static long getTestDrainHoldMS();
     static const long & defaultTestDrainHoldMS();
     static void removeTestDrainHoldMS();

@@ -5260,3 +5260,9 @@ set_property(TEST GuiParamImportKeepsKeys_tests_run APPEND PROPERTY ENVIRONMENT
 # 4.5 to 1 against its face in Classic, Light and Dark, and with a palette
 # whose Window is light under white text (the Dark look on Linux, 576)
 fc_add_gui_test(GuiTdCompassDialLooks_tests_run td-compass-dial-looks.py --timeout 240)
+# The transaction panel's list scales with the history: a model over the
+# store, 1,000 and 20,000 transactions -- memory, reload time, rows read,
+# commits under a filter, the scan's hold on the GUI, a branch switched
+# (register 343).
+fc_add_gui_test(GuiTxnListScales_tests_run txn-list-scales.py
+                --timeout 600)

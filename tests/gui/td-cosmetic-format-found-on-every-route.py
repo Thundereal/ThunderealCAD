@@ -52,6 +52,13 @@ V = FreeCAD.Vector
 EDGE = QtWidgets.QGraphicsItem.UserType + 103
 KEEP = []
 WEIGHT = 0.7  # the cosmetic edge's own width, mm: unlike the view's lines
+#: two strokes are drawn the same width when they measure within this, in
+#: device pixels (width): the same pen measures within 0.05 here, and a
+#: 0.5 mm pen in place of the cosmetic edge's 0.7 mm one over 1 px narrower
+SAME_WIDTH = 0.4
+#: the page's zoom while a width is measured: the centre line's 0.5 mm pen
+#: measures some 3 device pixels, the slanted cosmetic edge's 0.7 mm some 4.7
+ZOOM = 4
 
 
 def note(msg):
@@ -129,32 +136,65 @@ def centre(gv):
 
 
 def width(item):
-    """how wide the page draws `item`: its ink -- pixels unlike the page's
-    paper -- over its scene rectangle, per pixel of its length. The pen is
-    not reachable from Python (a QGraphicsPathItem is not a QObject)"""
+    """how wide the page draws `item`'s stroke, in device pixels, by scans
+    across it: one per pixel of the middle third of its scene rectangle's
+    longer side (a row across a line that runs more down than across, a
+    column across one that runs more across). A scan counts the pixels at
+    least half as unlike the page's paper as the stroke's core in that scan
+    -- half covered or more, whatever the stroke's colour, so the selection
+    colour is measured as black is. The result is the median of the scans
+    the stroke crosses, refined to the mean of the scans within a pixel of
+    it: a dash's gap, a scan through another line or through the frame a
+    selected view shows do not count. (A slanted line measures wider than
+    its pen, by the same factor every time.) The pen is not reachable from
+    Python (a QGraphicsPathItem is not a QObject). Measured with the page
+    zoomed in ZOOM times, for pixels enough to tell a pen from another, and
+    the zoom put back after"""
     gv = page_view()
     rect = item.sceneBoundingRect()
+    was = gv.transform()
+    gv.scale(ZOOM, ZOOM)
     gv.centerOn(rect.center())
-    pump(0.5)
+    pump(1.0)
     port = gv.viewport()
     port.repaint()
-    pump(0.2)
+    pump(0.3)
     img = port.grab().toImage()
     tl = gv.mapFromScene(rect.topLeft())
     br = gv.mapFromScene(rect.bottomRight())
+    gv.setTransform(was)
+    pump(0.3)
     ratio = img.devicePixelRatio()
-    x0, x1 = int(min(tl.x(), br.x()) * ratio) - 3, int(max(tl.x(), br.x()) * ratio) + 3
-    y0, y1 = int(min(tl.y(), br.y()) * ratio) - 3, int(max(tl.y(), br.y()) * ratio) + 3
-    paper = QtGui.QColor(img.pixel(max(0, x0 - 6), max(0, y0 - 6)))
-    ink = 0
-    for y in range(max(0, y0), min(img.height(), y1 + 1)):
-        for x in range(max(0, x0), min(img.width(), x1 + 1)):
-            c = QtGui.QColor(img.pixel(x, y))
-            if abs(c.red() - paper.red()) + abs(c.green() - paper.green()) \
-                    + abs(c.blue() - paper.blue()) > 120:
-                ink += 1
-    length = max(1.0, ((x1 - x0) ** 2 + (y1 - y0) ** 2) ** 0.5)
-    return round(ink / length, 2)
+    x0, x1 = int(min(tl.x(), br.x()) * ratio), int(max(tl.x(), br.x()) * ratio)
+    y0, y1 = int(min(tl.y(), br.y()) * ratio), int(max(tl.y(), br.y()) * ratio)
+    paper = QtGui.QColor(img.pixel(max(0, x0 - 9), max(0, y0 - 9)))
+
+    def unlike(x, y):
+        if x < 0 or y < 0 or x >= img.width() or y >= img.height():
+            return 0
+        c = QtGui.QColor(img.pixel(x, y))
+        return (abs(c.red() - paper.red()) + abs(c.green() - paper.green())
+                + abs(c.blue() - paper.blue()))
+
+    if y1 - y0 >= x1 - x0:
+        third = (y1 - y0) // 3
+        scans = [[unlike(x, y) for x in range(x0 - 3, x1 + 4)]
+                 for y in range(y0 + third, y1 - third + 1)]
+    else:
+        third = (x1 - x0) // 3
+        scans = [[unlike(x, y) for y in range(y0 - 3, y1 + 4)]
+                 for x in range(x0 + third, x1 - third + 1)]
+    runs = []
+    for scan in scans:
+        core = max(scan) if scan else 0
+        if core < 60:
+            continue  # a dash's gap
+        runs.append(sum(1 for d in scan if 2 * d >= core))
+    if not runs:
+        return 0.0
+    median = sorted(runs)[len(runs) // 2]
+    near = [r for r in runs if abs(r - median) <= 1]
+    return round(sum(near) / len(near), 2)
 
 
 def double_click(gv, item):
@@ -316,9 +356,9 @@ def look(doc, route):
             if what == "the cosmetic edge":
                 made = STATE.get("made", {}).get(layer) or before
                 check(route + ": " + what + " is drawn at its own width, as made, " + layer,
-                      before > 0 and abs(before - made) <= 0.15 * made, (before, made))
+                      before > 0 and abs(before - made) <= SAME_WIDTH, (before, made))
             check(route + ": " + what + " is as wide selected as not, " + layer,
-                  before > 0 and abs(before - selected) <= 0.15 * before, (before, selected))
+                  before > 0 and abs(before - selected) <= SAME_WIDTH, (before, selected))
         use_layer(LAYERS[0])
         gv = page_view()
         item = find(gv)

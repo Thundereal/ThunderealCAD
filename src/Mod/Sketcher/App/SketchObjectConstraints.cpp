@@ -143,6 +143,44 @@ int SketchObject::hasConflicts() const
     return 0;
 }
 
+void SketchObject::storeSolverState()
+{
+    // Each one every solve, the same value or not: a worker's copy holds
+    // none of them (they are never saved), so one left unwritten there would
+    // leave this process's old value standing after the put-in
+    Base::StateLocker lock(storingSolverState);
+    SolverDoF.setValue(lastDoF);
+    auto store = [](App::PropertyIntegerList& prop, const std::vector<int>& values) {
+        prop.setValues(std::vector<long>(values.begin(), values.end()));
+    };
+    store(SolverConflicting, lastConflicting);
+    store(SolverRedundant, lastRedundant);
+    store(SolverPartiallyRedundant, lastPartiallyRedundant);
+    store(SolverMalformed, lastMalformedConstraints);
+    // Every solve, and last: a worker's recompute puts its values in in the
+    // order they were written, so a view that updates on this one sees the
+    // others already in
+    SolverStatus.setValue(static_cast<long>(lastSolverStatus));
+}
+
+void SketchObject::takeSolverState()
+{
+    auto take = [](const App::PropertyIntegerList& prop) {
+        const auto& values = prop.getValues();
+        return std::vector<int>(values.begin(), values.end());
+    };
+    lastDoF = static_cast<int>(SolverDoF.getValue());
+    lastConflicting = take(SolverConflicting);
+    lastRedundant = take(SolverRedundant);
+    lastPartiallyRedundant = take(SolverPartiallyRedundant);
+    lastMalformedConstraints = take(SolverMalformed);
+    lastHasConflict = !lastConflicting.empty();
+    lastHasRedundancies = !lastRedundant.empty();
+    lastHasPartialRedundancies = !lastPartiallyRedundant.empty();
+    lastHasMalformedConstraints = !lastMalformedConstraints.empty();
+    lastSolverStatus = static_cast<GCS::SolveStatus>(SolverStatus.getValue());
+}
+
 void SketchObject::retrieveSolverDiagnostics()
 {
     lastHasConflict = solvedSketch.hasConflicts();
@@ -311,6 +349,7 @@ SketchSolveStatus SketchObject::solve(bool updateGeoAfterSolving /*=true*/)
         // this->Constraints.touch();
     }
 
+    storeSolverState();
     signalSolverUpdate();
 
     return status;

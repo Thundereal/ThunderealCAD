@@ -9150,6 +9150,12 @@ void ViewProviderSketch::updateData(const App::Property *prop)
 
     auto sketch = getSketchObject();
 
+    // The last solve's state, put in by a worker's recompute or an undo: once
+    // per solve, on the value written last. A solve here says so by its
+    // signal instead (slotSolverUpdate), so nothing updates twice
+    if (prop == &sketch->SolverStatus && !sketch->isStoringSolverState())
+        slotSolverUpdate();
+
     // A colour set by hand under the object's name -- what the property
     // editor shows of a sketch's colours under Data, and what a script
     // writes -- turns the automatic colours off as one set here does

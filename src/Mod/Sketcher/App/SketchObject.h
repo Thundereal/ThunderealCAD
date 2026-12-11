@@ -105,6 +105,15 @@ public:
     App     ::PropertyLinkListHidden Exports;
     Part    ::PropertyGeometryList   ExternalGeo;
     App     ::PropertyBool           FullyConstrained;
+    // The last solve's state: never saved, brought back with a worker's
+    // recompute (App::Prop_WorkerResult); the getLast*() members follow them
+    App     ::PropertyInteger        SolverDoF;
+    App     ::PropertyIntegerList    SolverConflicting;
+    App     ::PropertyIntegerList    SolverRedundant;
+    App     ::PropertyIntegerList    SolverPartiallyRedundant;
+    App     ::PropertyIntegerList    SolverMalformed;
+    /// Written last, every solve: a view of the sketch updates on it
+    App     ::PropertyInteger        SolverStatus;
     App     ::PropertyPrecision      ArcFitTolerance;
     App     ::PropertyInteger        ExternalBSplineMaxDegree;
     App     ::PropertyPrecision      ExternalBSplineTolerance;
@@ -774,6 +783,15 @@ public:
     /// Checks if support is valid
     bool evaluateSupport();
 
+    /** True while a solve here writes its state into the Solver* properties:
+     * a view updates on the solve's signal then, and on SolverStatus
+     * otherwise -- a worker's recompute put in, an undo
+     */
+    bool isStoringSolverState() const
+    {
+        return storingSolverState;
+    }
+
     /// gets DoF of last solver execution
     inline int getLastDoF() const
     {
@@ -1224,6 +1242,12 @@ private:
        (movePoint), the geometry must be updated first.
     */
     bool solverNeedsUpdate;
+
+    /// The members above into the Solver* properties, SolverStatus last
+    void storeSolverState();
+    /// The Solver* properties into the members: put in from elsewhere
+    void takeSolverState();
+    bool storingSolverState {false};
 
     int lastDoF;
     bool lastHasConflict;

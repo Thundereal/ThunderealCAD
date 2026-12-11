@@ -3361,6 +3361,12 @@ fc_add_gui_test(GuiTechDrawPageBackendLineWidths_tests_run
                 techdraw-page-backend-line-widths.py
                 --timeout 180)
 
+# With the page renderer the vertex dots and centre marks follow Show
+# Frames, a geometry feed while frames were off included (register 373).
+fc_add_gui_test(GuiTdVgFramesFollowToggle_tests_run
+                td-vg-frames-follow-toggle.py
+                --timeout 300)
+
 # A TechDraw page drawn by the backend has the Qt page's hatch on a cut face:
 # zoomed out most of its lines were dropped and the rest drawn at full
 # strength, zoomed in it went soft.

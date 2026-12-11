@@ -278,6 +278,26 @@ DocumentObjectExecReturn *FeatureTestPlacement::execute()
 
 // ----------------------------------------------------------------------------
 
+PROPERTY_SOURCE(App::FeatureTestWorkerResult, App::DocumentObject)
+
+FeatureTestWorkerResult::FeatureTestWorkerResult()
+{
+    ADD_PROPERTY_TYPE(Input, (0), "Test", Prop_None, "");
+    ADD_PROPERTY_TYPE(Result, (0), "Test", PropertyType(Prop_Output | Prop_ReadOnly), "");
+    ADD_PROPERTY_TYPE(Solved, (0), "Test",
+                      PropertyType(Prop_Output | Prop_ReadOnly | Prop_Hidden | Prop_WorkerResult),
+                      "");
+}
+
+DocumentObjectExecReturn *FeatureTestWorkerResult::execute()
+{
+    Result.setValue(Input.getValue() * 2);
+    Solved.setValue(Input.getValue() * 3);
+    return nullptr;
+}
+
+// ----------------------------------------------------------------------------
+
 PROPERTY_SOURCE(App::FeatureTestAttribute, App::DocumentObject)
 
 

@@ -55,6 +55,7 @@ enum PropertyType
   Prop_NoRecompute = 16,/*!< Modified property doesn't touch its container for recompute */
   Prop_NoPersist   = 32,/*!< Property won't be saved to file at all */
   Prop_OwnerValue  = 64,/*!< Part of a value the container's owner holds: put back with that even where the container's own values are not (a view provider's look for each element its object names) */
+  Prop_WorkerResult = 128,/*!< What execute() leaves beside the design -- a solver's state, say: never in a file (it implies Prop_NoPersist, and a file's element by its name is not read), but brought back with a worker's recompute like any value execute() wrote. A static property's: a dynamic one is not in the worker's copy (docs/WorkerProcess.md sec 114) */
 };
 
 struct AppExport PropertyData

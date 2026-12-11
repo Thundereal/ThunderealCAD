@@ -657,6 +657,19 @@ ViewProviderFeaturePythonImp::canDelete(App::DocumentObject *obj) const
     return ret;
 }
 
+// The proxy's deletesElementsInEdit(subs), when it has one: whether the
+// elements selected of its object in edit are its onDelete()'s to delete
+// (register 405). Without one, the C++ base answers: no.
+ViewProviderFeaturePythonImp::ValueT
+ViewProviderFeaturePythonImp::deletesElementsInEdit(const std::vector<std::string> & sub) const
+{
+    ValueT ret = NotImplemented;
+    if (callHook(HookDeletesElementsInEdit, App::pyHookDecodeValueT(ret), sub)
+        == PyHookState::Failed)
+        return Rejected;
+    return ret;
+}
+
 ViewProviderFeaturePythonImp::ValueT
 ViewProviderFeaturePythonImp::canAddToSceneGraph() const
 {

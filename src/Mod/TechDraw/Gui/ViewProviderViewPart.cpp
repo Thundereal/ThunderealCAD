@@ -443,6 +443,13 @@ bool ViewProviderViewPart::onDelete(const std::vector<std::string> & subNames)
     return true;
 }
 
+bool ViewProviderViewPart::deletesElementsInEdit(const std::vector<std::string>& subNames) const
+{
+    // onDelete() removes the cosmetic ones among them, and reads anything
+    // else as the view being deleted (register 405)
+    return !const_cast<ViewProviderViewPart*>(this)->getSelectedCosmetics(subNames).empty();
+}
+
 bool ViewProviderViewPart::canDelete(App::DocumentObject *obj) const
 {
 //    Base::Console().Message("VPVP::canDelete()\n");

@@ -10809,6 +10809,13 @@ void ViewProviderSketch::deleteSelected()
     }
 }
 
+bool ViewProviderSketch::deletesElementsInEdit(const std::vector<std::string>& subNames) const
+{
+    // onDelete() deletes the sketch's own elements while it is in edit
+    // (register 405)
+    return !subNames.empty();
+}
+
 bool ViewProviderSketch::onDelete(const std::vector<std::string> &subList)
 {
     if (edit) {

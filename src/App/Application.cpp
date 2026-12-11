@@ -3013,6 +3013,7 @@ void Application::initTypes()
     App::FeatureTestRow            ::init();
     App::FeatureTestAbsAddress     ::init();
     App::FeatureTestPlacement      ::init();
+    App::FeatureTestWorkerResult   ::init();
     App::FeatureTestAttribute      ::init();
 
     // Feature class

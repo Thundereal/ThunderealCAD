@@ -5132,6 +5132,135 @@ class TestWorkerRecompute(unittest.TestCase):
         self.assertEqual(box.Shape.BoundBox.ZLength, 14)
         self.assertEqual(Counter.n, 1)
 
+    # -- what execute() leaves beside the design (Prop_WorkerResult, sec 114)
+
+    def keptBeside(self, value=2):
+        """An object whose execute() writes Result (Input times two, a saved
+        output) and Solved (Input times three, a worker result), made here"""
+        obj = self.doc.addObject("App::FeatureTestWorkerResult", "Kept")
+        obj.Input = value
+        self.doc.recompute()
+        self.assertEqual((obj.Result, obj.Solved), (value * 2, value * 3))
+        return obj
+
+    def testAWorkerResultComesBackWithTheRecompute(self):
+        """A value execute() leaves beside the design comes back with a
+        worker's recompute, as the outputs it saves do"""
+        obj = self.keptBeside()
+        obj.Input = 5
+        info = self.byWorker()
+        self.assertEqual(info["Applied"], 1, info)
+        self.assertEqual(info["ExecutedHere"], 0, info)
+        self.assertEqual((obj.Result, obj.Solved), (10, 15))
+
+    def testAWorkerResultComesBackFromARetriedJob(self):
+        """A worker ended from outside during the job, the job made the
+        second time: the value comes back from that one"""
+        before = self.counted("Before", Input=2, Sleep=3.0)
+        obj = self.keptBeside()
+        obj.setExpression("Input", "Before.Result")
+        self.doc.recompute()
+        self.assertEqual(obj.Solved, 12)
+        before.Input = 3
+        self.assertTrue(self.pool.recompute(), self.pool.recomputeInfo()["Reason"])
+        deadline = time.time() + 30
+        while self.pool.info()["Busy"] == 0 and time.time() < deadline:
+            self.pool.poll(50)
+        time.sleep(0.5)
+        for pid in self.pool.info()["Pids"]:
+            os.kill(pid, 9)
+        self.pool.waitRecompute(60)
+        info = self.pool.recomputeInfo()
+        self.assertEqual(info["Crashed"], [], info)
+        self.assertEqual(info["Applied"], 1, info)
+        self.assertEqual((obj.Result, obj.Solved), (12, 18))
+
+    def savedXml(self):
+        import zipfile
+
+        path = os.path.join(_temp.mkdtemp(prefix="fc-workerresult-"), "kept.FCStd")
+        self.doc.saveAs(path)
+        with zipfile.ZipFile(path) as z:
+            return path, z.read("Document.xml").decode("utf-8")
+
+    def testAWorkerResultIsNeverInAFile(self):
+        """Saved: the object's Result is in the file, Solved is not -- no
+        element, not even its name"""
+        self.keptBeside()
+        path, xml = self.savedXml()
+        self.assertIn('name="Result"', xml)
+        self.assertNotIn('name="Solved"', xml)
+
+    def testAWorkerResultInAFileIsNotRead(self):
+        """A file that has an element by its name -- an older build's, or
+        another program's -- opens with it unread, and without a word"""
+        import zipfile
+
+        # deflate, which zipfile reads and writes (zstd it does not)
+        params = App.ParamGet("User parameter:BaseApp/Preferences/Document")
+        if "BlobCompression" in params.GetInts():
+            self.addCleanup(params.SetInt, "BlobCompression", params.GetInt("BlobCompression"))
+        else:
+            self.addCleanup(params.RemInt, "BlobCompression")
+        params.SetInt("BlobCompression", 1)
+        mine = App.newDocument("WorkerResultFile")
+        try:
+            obj = mine.addObject("App::FeatureTestWorkerResult", "Kept")
+            obj.Input = 2
+            mine.recompute()
+            path = os.path.join(_temp.mkdtemp(prefix="fc-workerresult-"), "kept.FCStd")
+            mine.saveAs(path)
+        finally:
+            App.closeDocument(mine.Name)
+        with zipfile.ZipFile(path) as z:
+            xml = z.read("Document.xml").decode("utf-8")
+        start = xml.index('<Object name="Kept"')
+        props = xml.index("<Properties Count=", start)
+        end = xml.index(">", props)
+        head = xml[props:end]
+        count = int(head.split('Count="')[1].split('"')[0])
+        element = ('<Property name="Solved" type="App::PropertyInteger" status="0">'
+                   '<Integer value="99"/></Property>')
+        xml = (xml[:props] + head.replace('Count="%d"' % count, 'Count="%d"' % (count + 1))
+               + ">" + element + xml[end + 1:])
+        foreign = path.replace("kept.FCStd", "foreign.FCStd")
+        with zipfile.ZipFile(path) as src, zipfile.ZipFile(foreign, "w") as dst:
+            for item in src.infolist():
+                data = src.read(item.filename)
+                if item.filename == "Document.xml":
+                    data = xml.encode("utf-8")
+                dst.writestr(item, data)
+        heard = []
+
+        def observer(notifier, message, level):
+            if level in ("Warning", "Error") and "Solved" in message:
+                heard.append(message)
+
+        App.Console.AttachObserver(observer)
+        self.addCleanup(App.Console.DetachObserver, observer)
+        other = App.openDocument(foreign)
+        try:
+            kept = other.getObject("Kept")
+            self.assertEqual(kept.Result, 4)
+            self.assertEqual(kept.Solved, 0)
+            self.assertEqual(heard, [])
+        finally:
+            App.closeDocument(other.Name)
+
+    def testAWorkerResultMakesNoUndoStep(self):
+        """Put in by a worker's recompute: no undo step of its own, nothing
+        left open"""
+        self.doc.UndoMode = 1
+        obj = self.keptBeside()
+        self.doc.openTransaction("Edit")
+        obj.Input = 4
+        self.doc.commitTransaction()
+        names = self.doc.UndoNames
+        self.byWorker()
+        self.assertEqual(obj.Solved, 12)
+        self.assertEqual(self.doc.UndoNames, names)
+        self.assertFalse(self.doc.HasPendingTransaction)
+
     def testAFailureTheWorkerSawIsSaidOnce(self):
         """The worker's "Failed to recompute" is not said here: the put-in
         says it, as a recompute here does (docs/WorkerProcess.md sec 27)"""

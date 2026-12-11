@@ -61,6 +61,7 @@
 #include "Command.h"
 #include "WorkerRecomputeGui.h"
 #include "Control.h"
+#include "TaskView/TaskDialog.h"
 #include "FileDialog.h"
 #include "MainWindow.h"
 #include "Selection.h"
@@ -1614,6 +1615,24 @@ std::vector<ViewProviderDocumentObject*> openEdits(Gui::Document* gdoc)
     }
     return vps;
 }
+
+/// Whether a task panel is open for the edit of \a vp, in any view: one
+/// of the dialogs shown works on it, or -- one dialog at a time, nobody's
+/// -- the one shown is (the edit that opened it is the only one there is)
+bool panelOpenFor(const ViewProvider* vp)
+{
+    auto dialogs = Control().shownDialogs();
+    for (auto dlg : dialogs) {
+        const auto& content = dlg->getDialogContent();
+        if (!content.empty() && Control().editViewProviderOf(content.front()) == vp)
+            return true;
+    }
+    if (dialogs.size() == 1) {
+        const auto& content = dialogs.front()->getDialogContent();
+        return content.empty() || !Control().editViewProviderOf(content.front());
+    }
+    return false;
+}
 }  // namespace
 
 void StdCmdDelete::activated(int iMsg)
@@ -1655,22 +1674,57 @@ void StdCmdDelete::activated(int iMsg)
             }
         }
         if (intercepted) {
+            // What is refused is said, naming the edit: a Delete that did
+            // nothing and said nothing read as a broken key (register 405)
+            const ViewProviderDocumentObject *refusedBy = nullptr;
+            bool refused = false;
             for (auto &sel : Selection().getSelectionEx("*")) {
-                if (sel.getSubNames().empty())
-                    continue;
+                bool handed = false;
                 // Only an editor that deletes elements is handed them: most
                 // read onDelete() as their object being deleted, and a
                 // PartDesign feature in edit left its body over a face of it
                 // (register 405)
                 for (auto &edit : edits) {
-                    if (sel.getObject() == edit.second->getObject()
+                    if (!sel.getSubNames().empty()
+                        && sel.getObject() == edit.second->getObject()
                         && !edit.second->acceptDeletionsInEdit()
                         && edit.second->deletesElementsInEdit(sel.getSubNames())) {
+                        auto doc = edit.first->getDocument();
                         edit.second->onDelete(sel.getSubNames());
-                        docs[edit.first->getDocument()];
+                        // recomputed only when the editor changed something:
+                        // one that deleted nothing leaves no undo step
+                        if (!doc->isTransactionEmpty())
+                            docs[doc];
+                        handed = true;
                         break;
                     }
                 }
+                if (handed)
+                    continue;
+                refused = true;
+                for (auto &edit : edits) {
+                    if (edit.second->acceptDeletionsInEdit())
+                        continue;
+                    // the edit of the selection's own document, if it has one
+                    if (!refusedBy || edit.first->getDocument() == sel.getObject()->getDocument())
+                        refusedBy = edit.second;
+                    if (edit.first->getDocument() == sel.getObject()->getDocument())
+                        break;
+                }
+            }
+            if (refused && refusedBy && refusedBy->getObject()) {
+                // a button named only where there is one: some edits open
+                // no task panel (a TechDraw view's)
+                const QString label = QString::fromUtf8(refusedBy->getObject()->Label.getValue());
+                QString said = panelOpenFor(refusedBy)
+                    ? qApp->translate("Std_Delete",
+                        "Delete is not available while editing %1. "
+                        "Press OK or Cancel in the task panel first.").arg(label)
+                    : qApp->translate("Std_Delete",
+                        "Delete is not available while editing %1. "
+                        "Finish the edit first.").arg(label);
+                getMainWindow()->showMessage(said, 5000);
+                Base::Console().warning("%s\n", said.toUtf8().constData());
             }
         } else {
             std::set<QString> affectedLabels;

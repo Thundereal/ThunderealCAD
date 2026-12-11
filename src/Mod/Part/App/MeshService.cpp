@@ -966,11 +966,14 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
     try {
         ok = apply(shape, reply.body, why, faces);
     }
-    catch (const std::exception& e) {
-        why = e.what();
-    }
+    // the kernel's own first: from OCCT 8 Standard_Failure is a
+    // std::exception, and caught after it the clause was never reached
+    // (MSVC C4286, register 367)
     catch (const Standard_Failure& e) {
         why = e.GetMessageString();
+    }
+    catch (const std::exception& e) {
+        why = e.what();
     }
     const double applied = now();
     {

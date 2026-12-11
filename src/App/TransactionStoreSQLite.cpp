@@ -1052,6 +1052,75 @@ public:
         return out;
     }
 
+    std::vector<LogRowHead> rowHeads(int64_t from) override
+    {
+        // a record has no op (rowsWithOps); `op` is keyed by its txn
+        auto s = prepare("SELECT t.seq,t.parent,t.merge_from,t.branch,t.session,"
+                         "t.kind='login',NOT EXISTS(SELECT 1 FROM op o WHERE o.txn=t.seq)"
+                         " FROM txn t WHERE t.seq>=? ORDER BY t.seq");
+        sqlite3_bind_int64(s, 1, from);
+        std::vector<LogRowHead> out;
+        while (stepRow(s)) {
+            LogRowHead h;
+            h.seq = sqlite3_column_int64(s, 0);
+            h.parent = sqlite3_column_int64(s, 1);
+            h.mergeFrom = sqlite3_column_int64(s, 2);
+            h.branch = sqlite3_column_int64(s, 3);
+            h.session = sqlite3_column_int64(s, 4);
+            h.login = sqlite3_column_int(s, 5) != 0;
+            h.record = sqlite3_column_int(s, 6) != 0;
+            out.push_back(h);
+        }
+        sqlite3_reset(s);
+        return out;
+    }
+
+    std::vector<LogTransaction> transactionsBetween(int64_t first, int64_t last,
+                                                    bool withScript) override
+    {
+        // the script column read only when asked: a row's script is the
+        // one text that can be long
+        auto s = prepare(withScript
+                             ? "SELECT seq,parent,id,kind,origin,name,time,script,session,inverts,"
+                               "branch,merge_from,ord,grp FROM txn WHERE seq>=? AND seq<=?"
+                               " ORDER BY seq"
+                             : "SELECT seq,parent,id,kind,origin,name,time,NULL,session,inverts,"
+                               "branch,merge_from,ord,grp FROM txn WHERE seq>=? AND seq<=?"
+                               " ORDER BY seq");
+        sqlite3_bind_int64(s, 1, first);
+        sqlite3_bind_int64(s, 2, last);
+        std::vector<LogTransaction> out;
+        while (stepRow(s))
+            out.push_back(readTransaction(s));
+        sqlite3_reset(s);
+        return out;
+    }
+
+    std::vector<int64_t> chainSeqs(int64_t head, int64_t from) override
+    {
+        auto s = prepare(FC_TXN_CHAIN
+                         "SELECT seq FROM txn WHERE seq IN (SELECT seq FROM chain)"
+                         " AND seq>=?2 ORDER BY seq");
+        sqlite3_bind_int64(s, 1, head);
+        sqlite3_bind_int64(s, 2, from);
+        std::vector<int64_t> out;
+        while (stepRow(s))
+            out.push_back(sqlite3_column_int64(s, 0));
+        sqlite3_reset(s);
+        return out;
+    }
+
+    std::string script(int64_t seq) override
+    {
+        auto s = prepare("SELECT script FROM txn WHERE seq=?");
+        sqlite3_bind_int64(s, 1, seq);
+        std::string out;
+        if (stepRow(s))
+            out = columnScript(s, 0);
+        sqlite3_reset(s);
+        return out;
+    }
+
     void setGroup(const std::vector<int64_t>& seqs, int64_t group) override
     {
         auto s = prepare("UPDATE txn SET grp=? WHERE seq=?");

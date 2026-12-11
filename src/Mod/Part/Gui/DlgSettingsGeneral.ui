@@ -450,7 +450,7 @@ Holes in files made before the choice existed keep circles and arcs.</string>
          <string>Snap to the step</string>
         </property>
         <property name="toolTip">
-         <string>A drag snaps to the step shown at the top of the view. Off, it moves by a tenth of the step from where it began.</string>
+         <string>Dragging a handle snaps its value to the step shown at the top of the view. Off, a drag moves freely in tenths of the step. Turn it off to place a handle by eye.</string>
         </property>
         <property name="checked">
          <bool>true</bool>
@@ -475,7 +475,7 @@ Holes in files made before the choice existed keep circles and arcs.</string>
         <item>
          <widget class="Gui::PrefComboBox" name="fineSnapModifier">
           <property name="toolTip">
-           <string>The key that, held, makes a drag snap to a tenth of the step</string>
+           <string>Holding this key while dragging a handle snaps to a tenth of the step.</string>
           </property>
           <property name="prefEntry" stdset="0">
            <cstring>FineSnapModifier</cstring>
@@ -502,7 +502,7 @@ Holes in files made before the choice existed keep circles and arcs.</string>
         <item>
          <widget class="Gui::PrefUnitSpinBox" name="linearDragStep">
           <property name="toolTip">
-           <string>The length a drag of a handle snaps to; the modifier key held, a tenth of it. 0 follows the zoom. Also set by typing in the step shown at the top of the view.</string>
+           <string>Dragging a length handle changes its value in steps of this length; holding the fine snap key, in tenths. 0 follows the zoom. You can also type it in the step shown at the top of the view.</string>
           </property>
           <property name="unit" stdset="0">
            <string notr="true">mm</string>
@@ -538,7 +538,7 @@ Holes in files made before the choice existed keep circles and arcs.</string>
         <item>
          <widget class="Gui::PrefUnitSpinBox" name="angularDragStep">
           <property name="toolTip">
-           <string>The angle a drag of a rotation handle snaps to; the modifier key held, a tenth of it. Also set by typing in the step shown at the top of the view.</string>
+           <string>Dragging an angle handle changes its value in steps of this angle; holding the fine snap key, in tenths. You can also type it in the step shown at the top of the view.</string>
           </property>
           <property name="unit" stdset="0">
            <string notr="true">deg</string>

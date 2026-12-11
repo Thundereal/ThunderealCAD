@@ -13,14 +13,26 @@ assembly in one feature -- was taken by neither (register 298): a 972-face
 compound held the GUI thread for 0.8 to 1.0 s at each open, the whole of the
 open's longest gap.
 
+And whatever the pre-mesh did not take for any reason, the drain meshed
+itself. "Nest" is such a shape: a compound of two compounds, a plate
+repeated across them. It qualifies for the instanced build by its shape,
+so the pre-mesh leaves it, but the build refuses it (its leaves come out
+of the walk in an order that is not the element numbering's) and builds
+it flat. Now a drain build that would mesh hands its shape to the
+pre-mesh as a claim of its own and parks until the mesh has landed.
+
 What is done: three files are made by a headless FreeCADCmd, so that no view
 has meshed anything they hold, of four plates -- one face with GT_HOLES
 round holes, extruded, 486 faces and about a second to mesh, under the face
 count at which a shape takes the stand-in path instead -- "Pair", a
-Part::Feature holding a compound of two more such plates, and ten spheres.
-They are opened one after another in one process, the first to warm up;
-fresh files every time, because a parse is kept for a while under the hash
-of a file's bytes (docs/TransactionLogJournal.md sec 27.25). The test runs
+Part::Feature holding a compound of two more such plates, "Nest" (four
+leaves of three smaller plates, 624 faces) and ten spheres. They are
+opened one after another in one process, the first to warm up, the last
+with Workers/MeshInWorker off; fresh files every time, because a parse is
+kept for a while under the hash of a file's bytes
+(docs/TransactionLogJournal.md sec 27.25). The last file has the same
+shapes as the one before it, each in a compound of its own (the same bytes
+would be the same parse, meshed already), so their meshes can be compared. The test runs
 with the defaults that matter: progressive load, the pre-mesh, render cache
 mode 3 with the bgfx renderer, shape instancing on.
 
@@ -28,9 +40,15 @@ What is asserted of each load after the first, from the mesh service's
 count of calls by what was meshed and the drain's own lines:
   - the drain meshed nothing itself: no call "a shape a view shows" between
     the open and the drain's end;
-  - the pre-mesh meshed Pair: a call "a shape pre-meshed at an open" for
-    each of the document's distinct shapes;
-  - every visual is built at the end.
+  - the pre-mesh meshed Pair and Nest: a call "a shape pre-meshed at an
+    open" for each of the document's distinct shapes;
+  - the GUI thread was not held: a 5 ms timer, from openDocument's return
+    to the drain's end, saw no gap longer than 0.3 s or the open itself,
+    whichever is longer (the open is the GUI thread's own work, and says
+    how loaded the box is);
+  - every visual is built at the end;
+  - the meshes are the same with MeshInWorker on and off (Part.meshDigest
+    of each object's shape, the last two loads).
 
 Run through scripts/gui-test.sh (xvfb, isolated configuration, external
 timeout). Scored against the tree before the change: see the commit
@@ -52,11 +70,13 @@ PATH = os.path.join(OUT, "drain-meshes-%d.FCStd")
 PLATES = 4
 HOLES = int(os.environ.get("GT_HOLES", "480"))
 SPHERES = 10
-LOADS = 3
-# The plates, Pair and the spheres
-COUNT = PLATES + 1 + SPHERES
-# What the pre-mesh has to mesh: each plate, Pair, each sphere
-DISTINCT = PLATES + 1 + SPHERES
+NEST_HOLES = int(os.environ.get("GT_NEST_HOLES", "150"))
+LOADS = 4
+# The plates, Pair, Nest and the spheres
+COUNT = PLATES + 2 + SPHERES
+# What the pre-mesh has to mesh: each plate, Pair, Nest, each sphere
+DISTINCT = PLATES + 2 + SPHERES
+GAP = 0.3
 VIEW = "a shape a view shows"
 PREMESH = "a shape pre-meshed at an open"
 
@@ -67,16 +87,17 @@ import math, sys
 import FreeCAD, Part
 
 HOLES = %d
+NEST_HOLES = %d
 
 
-def plate(index, load):
-    side = int(math.ceil(math.sqrt(HOLES)))
+def plate(index, load, holes=HOLES):
+    side = int(math.ceil(math.sqrt(holes)))
     pitch = 10.0 + 0.01 * index + 0.001 * load
     size = pitch * (side + 1)
     wires = [Part.makePolygon([FreeCAD.Vector(0, 0, 0), FreeCAD.Vector(size, 0, 0),
                                FreeCAD.Vector(size, size, 0), FreeCAD.Vector(0, size, 0),
                                FreeCAD.Vector(0, 0, 0)])]
-    for k in range(HOLES):
+    for k in range(holes):
         circle = Part.Circle(FreeCAD.Vector(pitch * (k %% side + 1), pitch * (k // side + 1), 0),
                              FreeCAD.Vector(0, 0, 1), 3.0)
         hole = Part.Wire([circle.toShape()])
@@ -86,17 +107,33 @@ def plate(index, load):
 
 
 for load in range(%d):
+    # the last file: the shapes of the one before it, each in a compound of
+    # its own. Wrapped, because a parse is shared by the bytes of a shape --
+    # the same bytes in another file are the same TShape, meshed already
+    # (moving the object does not do it: the placement is not in the
+    # shape's bytes) -- and a compound of one is meshed as its one shape is
+    shapes = min(load, %d)
+    wrap = (lambda shape: Part.makeCompound([shape])) if load > shapes else (lambda shape: shape)
     doc = FreeCAD.newDocument("DrainMeshes")
+    doc.Comment = "load %%d" %% load
     for i in range(%d):
         obj = doc.addObject("Part::Feature", "Plate%%d" %% i)
-        obj.Shape = plate(i, load)
+        obj.Shape = wrap(plate(i, shapes))
         obj.Placement.Base = FreeCAD.Vector(0, 0, 40 * (i + 1))
     pair = doc.addObject("Part::Feature", "Pair")
-    pair.Shape = Part.makeCompound([plate(10, load), plate(11, load)])
+    pair.Shape = wrap(Part.makeCompound([plate(10, shapes), plate(11, shapes)]))
     pair.Placement.Base = FreeCAD.Vector(-500, 0, 0)
+    # a plate repeated (one TShape, two placements) in two sub-compounds
+    first = plate(20, shapes, NEST_HOLES)
+    nest = doc.addObject("Part::Feature", "Nest")
+    nest.Shape = wrap(Part.makeCompound([
+        Part.makeCompound([first, plate(21, shapes, NEST_HOLES)]),
+        Part.makeCompound([first.translated(FreeCAD.Vector(0, 0, 10)),
+                           plate(22, shapes, NEST_HOLES)])]))
+    nest.Placement.Base = FreeCAD.Vector(-1000, 0, 0)
     for i in range(%d):
-        obj = doc.addObject("Part::Sphere", "S%%d" %% i)
-        obj.Radius = 8 + 0.01 * i + 0.001 * load
+        obj = doc.addObject("Part::Feature", "S%%d" %% i)
+        obj.Shape = wrap(Part.makeSphere(8 + 0.01 * i + 0.001 * shapes))
         obj.Placement.Base = FreeCAD.Vector(30 * i, -40, 0)
     doc.recompute()
     doc.saveAs(%r %% load)
@@ -105,6 +142,32 @@ print("MADE")
 '''
 
 state = {"done": False, "load": -1, "cur": None, "runs": []}
+WORKERS = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Workers")
+
+
+class Beat:
+    """The GUI thread's gaps: a 5 ms timer, and the longest wait between two
+    of its turns"""
+
+    def __init__(self):
+        self.timer = QtCore.QTimer()
+        self.timer.setInterval(5)
+        self.timer.timeout.connect(self.tick)
+        self.last = None
+        self.longest = 0.0
+
+    def start(self):
+        self.last = time.monotonic()
+        self.timer.start()
+
+    def tick(self):
+        now = time.monotonic()
+        self.longest = max(self.longest, now - self.last)
+        self.last = now
+
+    def stop(self):
+        self.timer.stop()
+        self.tick()
 
 
 def note(msg):
@@ -144,9 +207,15 @@ def next_load():
         if state["load"] >= LOADS:
             verdict()
             return
-        cur = {"before": calls()}
+        last = state["load"] == LOADS - 1
+        if last:
+            WORKERS.SetBool("MeshInWorker", False)
+        cur = {"before": calls(), "worker": not last, "beat": Beat()}
         state["cur"] = cur
+        t0 = time.monotonic()
         doc = FreeCAD.openDocument(PATH % state["load"])
+        cur["open"] = time.monotonic() - t0
+        cur["beat"].start()
         cur["name"] = doc.Name
         load = state["load"]
         QtCore.QTimer.singleShot(120000, lambda: unfinished(load))
@@ -166,21 +235,26 @@ def loaded():
     if cur is None or state["done"]:
         return
     state["cur"] = None
+    cur["beat"].stop()
     try:
+        cur["gap"] = cur["beat"].longest
         after = calls()
         cur["calls"] = {k: after.get(k, 0) - cur["before"].get(k, 0) for k in after}
         doc = FreeCAD.getDocument(cur["name"])
         made = 0
+        cur["digests"] = {}
         for obj in doc.Objects:
             box = obj.ViewObject.getBoundingBox()
             if box.isValid() and box.DiagonalLength > 0:
                 made += 1
+            cur["digests"][obj.Name] = Part.meshDigest(obj.Shape)
         cur["made"] = made
         cur["objects"] = len(doc.Objects)
         state["runs"].append(cur)
-        note("INFO load %d: %d built of %d popped | mesh calls %s"
-             % (state["load"], cur["built"], cur["popped"],
-                {k: v for k, v in cur["calls"].items() if v}))
+        note("INFO load %d (MeshInWorker %s): %d built of %d popped | open %.3f s, longest "
+             "gap after it %.3f s | mesh calls %s"
+             % (state["load"], cur["worker"], cur["built"], cur["popped"], cur["open"],
+                cur["gap"], {k: v for k, v in cur["calls"].items() if v}))
     except Exception:
         note("ABORT after load %d:\n%s" % (state["load"], traceback.format_exc()))
         finish()
@@ -196,14 +270,23 @@ def verdict():
             tag = "load %d: " % index
             check(tag + "the drain meshed nothing itself", run["calls"].get(VIEW, 0) == 0,
                   "%d calls '%s'" % (run["calls"].get(VIEW, 0), VIEW))
-            check(tag + "the pre-mesh meshed every distinct shape, Pair too",
+            check(tag + "the pre-mesh meshed every distinct shape, Pair and Nest too",
                   run["calls"].get(PREMESH, 0) >= DISTINCT,
                   "%d calls '%s' for %d shapes" % (run["calls"].get(PREMESH, 0), PREMESH,
                                                    DISTINCT))
+            bound = max(GAP, run["open"])
+            check(tag + "the GUI thread was not held", run["gap"] <= bound,
+                  "longest gap %.3f s, bound %.3f s (the open %.3f s)"
+                  % (run["gap"], bound, run["open"]))
             check(tag + "every visual is built",
                   run["objects"] == COUNT and run["made"] == COUNT,
                   "%d of %d objects, %d built" % (run["objects"], COUNT, run["made"]))
         check("every load was measured", len(state["runs"]) == LOADS, len(state["runs"]))
+        if len(state["runs"]) == LOADS:
+            on, off = state["runs"][-2]["digests"], state["runs"][-1]["digests"]
+            differ = sorted(k for k in on if on[k] != off.get(k))
+            check("the meshes are the same with MeshInWorker on and off",
+                  len(on) == COUNT and not differ, "differ: %s" % differ)
     except Exception:
         note("ABORT verdict:\n" + traceback.format_exc())
     finish()
@@ -213,6 +296,7 @@ def finish():
     if state["done"]:
         return
     state["done"] = True
+    WORKERS.RemBool("MeshInWorker")
     for name in list(FreeCAD.listDocuments().keys()):
         FreeCAD.closeDocument(name)
     note("DONE")
@@ -239,7 +323,7 @@ def build():
         from freecad import hiddenprocess
         script = os.path.join(OUT, "make_drain_files.py")
         with open(script, "w", encoding="utf-8") as f:
-            f.write(MAKER % (HOLES, LOADS, PLATES, SPHERES, PATH))
+            f.write(MAKER % (HOLES, NEST_HOLES, LOADS, LOADS - 2, PLATES, SPHERES, PATH))
         cmd = FreeCAD.ConfigGet("ExeName") + "Cmd"
         exe = os.path.join(FreeCAD.getHomePath(), "bin", cmd + ".exe")
         if not os.path.exists(exe):
@@ -250,7 +334,7 @@ def build():
                      "rc %s %s" % (proc.returncode, proc.stderr[-500:])):
             finish()
             return
-        note("INFO %d plates of %d holes, Pair and %d spheres, %d files"
+        note("INFO %d plates of %d holes, Pair, Nest and %d spheres, %d files"
              % (PLATES, HOLES, SPHERES, LOADS))
     except Exception:
         note("ABORT build:\n" + traceback.format_exc())

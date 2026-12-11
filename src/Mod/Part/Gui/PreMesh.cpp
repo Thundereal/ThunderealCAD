@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <condition_variable>
 #include <deque>
 #include <map>
@@ -42,6 +43,8 @@
 #include <TopExp_Explorer.hxx>
 #include <Standard_Failure.hxx>
 
+#include <App/ServiceWorkers.h>
+#include <Base/Console.h>
 #include <Base/ThreadPool.h>
 #include <Gui/RenderParams.h>
 #include <Mod/Part/App/MeshService.h>
@@ -269,6 +272,23 @@ void wake()
     }, Qt::QueuedConnection);
 }
 
+/// The tests' way to kill a mesh helper on one shape of a load
+/// (tests/gui/drain-claim-staleness.py): FC_TEST_PREMESH_CRASH_FACES names a
+/// face count, and the twin of a shape with exactly that many faces is
+/// sent with Part::meshShape's crashForTest, which has the helper die of a
+/// segmentation fault making it. Read at each twin, so a test can set it
+/// for one case and take it away again.
+bool crashesForTest(const TopoDS_Shape &shape)
+{
+    const char *env = std::getenv("FC_TEST_PREMESH_CRASH_FACES");
+    if (!env || !*env)
+        return false;
+    int faces = 0;
+    for (TopExp_Explorer xp(shape, TopAbs_FACE); xp.More(); xp.Next())
+        ++faces;
+    return faces == std::atoi(env);
+}
+
 /// A worker's whole task: the twin, and nothing of the document's.
 void meshTwin(ClaimPtr claim)
 {
@@ -293,7 +313,8 @@ void meshTwin(ClaimPtr claim)
             // one is left as a shape the mesher failed on, and whoever
             // builds it asks for it again, which is refused
             failed = !Part::meshShape(claim->twin->shape(), params, "a shape pre-meshed at an open",
-                                      &claim->twin->original());
+                                      &claim->twin->original(), Part::MeshWhere::Setting,
+                                      crashesForTest(claim->twin->shape()));
         }
         catch (const Standard_Failure &) {
             // A shape OCCT cannot mesh is not an error here: the
@@ -711,18 +732,39 @@ void stopPreMesh()
                 publishLocked(claim, false);
         }
     }
-    // No timeout: what is waited for is each worker's twin in hand, and
-    // a process that left without waiting is the crash this is for
-    // (docs/DocumentLoad.md sec 18.8). A mesh that is ready is taken: it
-    // costs microseconds, and the stop is then no reason for a shape to
-    // be meshed again.
+    // What is waited for is each worker's twin in hand: a process that
+    // left without waiting is the crash this is for (docs/DocumentLoad.md
+    // sec 18.8). A mesh that is ready is taken: it costs microseconds, and
+    // the stop is then no reason for a shape to be meshed again.
+    //
+    // Bounded where it can be (register 298): a twin out to a mesh helper
+    // can take the helper's whole MeshTimeout, 120 s, for a quit to wait
+    // out -- and since the drain's own builds go to the pre-mesh too there
+    // are more of them out at any moment. Past kStopHelpersAfter the
+    // helpers are stopped: each such call comes back at once, unmeshed
+    // (Part::meshShape makes nothing of a stopped call), and its claim
+    // ends. A twin meshed in this process -- MeshInWorker off -- is a
+    // thread inside OCCT, and is still waited for to its end.
+    constexpr auto kStopHelpersAfter = std::chrono::seconds(5);
+    const auto helpersBy = std::chrono::steady_clock::now() + kStopHelpersAfter;
+    bool helpersStopped = false;
     for (;;) {
         std::vector<ClaimPtr> back;
         {
             std::unique_lock<std::mutex> lock(s_mutex);
-            s_handedBack.wait(lock, []() {
+            auto ready = []() {
                 return !s_finished.empty() || (s_out == 0 && s_freeing == 0);
-            });
+            };
+            if (!helpersStopped && !s_handedBack.wait_until(lock, helpersBy, ready)) {
+                helpersStopped = true;
+                lock.unlock();
+                Base::Console().Warning(
+                    "pre-mesh: meshes still out %d s into the quit; the mesh "
+                    "helpers are stopped\n", int(kStopHelpersAfter.count()));
+                App::ServiceWorkers::stop();
+                continue;
+            }
+            s_handedBack.wait(lock, ready);
             back.swap(s_finished);
             s_back.store(0, std::memory_order_release);
         }

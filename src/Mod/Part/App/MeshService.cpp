@@ -940,6 +940,16 @@ bool Part::meshShape(const TopoDS_Shape& shape, const IMeshTools_Parameters& par
     App::ServiceWorkers::Reply reply = App::ServiceWorkers::call(Kind, "Part", o.s, timeout);
     const double replied = now();
     if (!reply.ok) {
+        if (reply.stopped) {
+            // The helpers were stopped: the application is leaving. Meshed
+            // here instead, this would be a thread inside OCCT as the
+            // process goes, which is what the waits at the exit are for --
+            // and what the bounded ones there stop the helpers to end
+            // (PartGui's stopPreMesh, shutdownMeshLevelWorkers). Nothing is
+            // wrong with the shape: not counted against it.
+            FC_LOG("meshing " << name << ": " << reply.error << "; not meshed");
+            return false;
+        }
         if (reply.died) {
             FC_ERR("meshing " << name << ": " << reply.error
                               << "; not meshed, and not meshed here either");

@@ -66,6 +66,8 @@ SET(Features_SRCS
     SketchMerge.cpp
     SketchAnalysis.h
     SketchAnalysis.cpp
+    SketchDiff.h
+    SketchDiff.cpp
     Analyse.h
     PythonConverter.cpp
     PythonConverter.h

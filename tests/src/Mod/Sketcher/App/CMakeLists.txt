@@ -8,6 +8,7 @@ target_sources(
             ${CMAKE_CURRENT_SOURCE_DIR}/SketchObject.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/SketchObjectChanges.cpp
             ${CMAKE_CURRENT_SOURCE_DIR}/SketchObjectSymmetric.cpp
+            ${CMAKE_CURRENT_SOURCE_DIR}/SketchDiff.cpp
 )
 
 add_subdirectory(planegcs)

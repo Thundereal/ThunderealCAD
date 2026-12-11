@@ -4233,7 +4233,8 @@ since the same day (below).
 UPDATE 2026-12-10 (register 298): a load's drain no longer calls it on the
 GUI thread. A drain build that would mesh hands its shape to the pre-mesh as
 a claim and parks until the claim lands (DocumentLoad.md sec 18.21). The
-quit's waits on the helpers are bounded (sec 110).
+quit's waits on the helpers are bounded, and every GUI-thread wait on them
+lets the GIL go (sec 110).
 
 **The helpers** (`App::ServiceWorkers`, `App/ServiceWorkers.h`) are not a
 document's pool. A WorkerPool's worker holds a copy of a document and moves
@@ -7147,6 +7148,18 @@ the two waits at the quit that had no bound have one (B2, B3 below):
   waits exist for.
 - A twin meshed here, with MeshInWorker off, is still waited for to its
   end: nothing interrupts OCCT.
+- Every one of these GUI-thread waits lets the GIL go while it waits
+  (`GilReleased` in PreMesh.cpp, the same in `shutdownMeshLevelWorkers`). A
+  worker that has something to say -- its helper died, its call was
+  stopped -- says it through the console, which hands each message to the
+  Python observers (`FreeCAD.Console.AttachObserver`) and takes the GIL to
+  do it. Reached from Python with the GIL held -- an `openDocument` with
+  ProgressiveLoad off (B1), a script's exit (B2) -- the GUI thread waited
+  for a worker that waited for it. Found as a quit that never ended: the
+  GUI thread in `stopPreMesh`, the worker in `PyGILState_Ensure` under
+  `Part::meshShape`'s log line. Without a quit, B1 held the open for its
+  whole 120 s cap. Tests: `drain-claim-quit.py` (exit),
+  `premesh-wait-releases-gil.py`.
 
 The rest are the user's to rule on; none is started.
 
@@ -7170,6 +7183,25 @@ The rest are the user's to rule on; none is started.
 | I | Application::destruct :2249/:2258/:2263 | flushLiveLogs 60 s, helpers, thread pool 120 s | bounded | stays (exit) |
 | TD | TechDraw startMaking (QtConcurrent + QFutureWatcher) | -- | -- | already async; inline only with makeInline or no GUI. Its late finish arms E1 |
 | Asm | AssemblyObject.cpp:1259-1265 finishSimulation joins the simulation thread | thread end | on Done/cancel | stays (joins a finished thread) |
+
+Register 307, parked (found 2026-12-10 while making the GIL test's file,
+not fixed): with ProgressiveLoad off, the eager pre-mesh
+(`preMeshUndeferredLoad`, DocumentLoad.md sec 18.6) claims nothing for a
+file written headless.
+- The batch takes only views that are shown.
+- `ViewProviderDocumentObject::startRestoring()` hides every view, and a
+  view stays hidden until its own `finishRestoring()` reads the shown flag.
+- A file saved from the GUI carries that flag in GuiDocument.xml, which is
+  restored ahead of the batch. A file written by FreeCADCmd has no
+  GuiDocument.xml: the flag is the object's own (Document.xml), read only at
+  that view's `finishRestoring()`.
+- Measured on one file, a box then a 1500-hole plate (gdb on
+  `submitPreMesh`):
+  - written headless: 0 items submitted, and the plate was meshed by its
+    own build;
+  - the same file saved from the GUI: 1 item, and the plate was waited
+    for (`premesh-wait-releases-gil.py` reopens a GUI-saved copy for that
+    reason).
 
 How this relates to register 284 (the background copy):
 - The same shape of solution. The GUI thread takes what it must (commit, an

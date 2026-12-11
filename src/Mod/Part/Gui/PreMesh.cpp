@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <optional>
 #include <cstdlib>
 #include <condition_variable>
 #include <deque>
@@ -45,6 +46,7 @@
 
 #include <App/ServiceWorkers.h>
 #include <Base/Console.h>
+#include <Base/Interpreter.h>
 #include <Base/ThreadPool.h>
 #include <Gui/RenderParams.h>
 #include <Mod/Part/App/MeshService.h>
@@ -288,6 +290,26 @@ bool crashesForTest(const TopoDS_Shape &shape)
         ++faces;
     return faces == std::atoi(env);
 }
+
+/// The GIL let go for as long as this lives, if this thread has it -- for
+/// the GUI thread's waits on the workers. A worker says what happened
+/// through the console (Part::meshShape: a helper died, a call was
+/// stopped), and the console hands every message to the Python observers
+/// too, taking the GIL to do it. The GUI thread holds the GIL whenever the
+/// wait was reached from Python -- an openDocument of a script with
+/// ProgressiveLoad off (waitPreMesh), a script's exit (stopPreMesh) -- and
+/// was then waiting for a worker that was waiting for it: found as a quit
+/// that never ended, the GUI thread in stopPreMesh and the worker in
+/// PyGILState_Ensure under Part::meshShape's log line (register 298).
+struct GilReleased
+{
+    std::optional<Base::PyGILStateRelease> release;
+    GilReleased()
+    {
+        if (Py_IsInitialized() && PyGILState_Check())
+            release.emplace();
+    }
+};
 
 /// A worker's whole task: the twin, and nothing of the document's.
 void meshTwin(ClaimPtr claim)
@@ -553,6 +575,7 @@ bool flyingLocked(const void *tshape)
 template<typename Flying>
 bool waitUntil(std::chrono::steady_clock::time_point deadline, Flying flying)
 {
+    GilReleased released;
     for (;;) {
         service();
         std::unique_lock<std::mutex> lock(s_mutex);
@@ -723,6 +746,7 @@ std::uint64_t preMeshEnded()
 
 void stopPreMesh()
 {
+    GilReleased released;
     s_stopping.store(true, std::memory_order_release);
     {
         // What no worker has: ended unmeshed, here.

@@ -231,10 +231,10 @@ Params = [
             "run on a thread of their own, only the commit and the snapshot here.\n"
             "Off: made whole on the GUI thread, as before."),
     ParamFloat('CopyDelaySeconds', 0.0,
-        title='Background copy delay (s)',
-        doc="Test only: the copy thread waits this long before it writes a\n"
-            "background copy's blobs, so a test can cut the copy short (at most\n"
-            "30 s; 0 or below, none)."),
+        title="Testing: delay the workers' background copy (s)",
+        doc="For testing: holds back the workers' background copy of the document by this many "
+            "seconds. Leave it at 0. Has no effect in this version. At most 30; 0 or less, no "
+            "delay."),
     ParamInt('IdBlock', 16384,
         title='String id block per worker',
         doc="Size of the first block of string ids lent to each worker; it\n"
@@ -260,30 +260,38 @@ Params = [
         doc="Workers also send their log messages to this process; warnings and\n"
             "errors are always sent. Sent to a worker with each setup."),
     ParamBool('NoteGuiUp', False,
-        title='Note GuiUp reads in workers',
-        doc="Test only: in a worker, each read of FreeCAD.GuiUp inside an execute\n"
-            "is reported, to find code that skips work without a GUI. Read as\n"
-            "the worker starts."),
+        title="Testing: catch GuiUp checks in workers",
+        doc="For testing: finds recompute code that checks FreeCAD.GuiUp inside a worker "
+            "process. Leave it off. On, an object whose recompute reads it is recomputed in the "
+            "main program instead of by a worker, with a warning in the report view. Read when a "
+            "worker starts."),
     ParamFloat('DelayHelloSeconds', 0.0,
-        title='Delay worker hello (s)',
-        doc="Test only: a worker says hello this many seconds late, so its start\n"
-            "can be seen. Read in the worker; 0 or less, none; at most 30."),
+        title="Testing: delay a worker's start (s)",
+        doc="For testing: each worker process waits this many seconds before saying it has "
+            "started. Leave it at 0. Meanwhile the progress bar shows the worker as starting. At "
+            "most 30; 0 or less, no delay. Read by each worker as it starts."),
     ParamFloat('DelayFirstReadySeconds', 0.0,
-        title='Delay first worker ready (s)',
-        doc="Test only: a worker's first ready is sent this many seconds late, a\n"
-            "slow start on demand. Read in the worker; 0 or less, none; at most 30."),
+        title="Testing: delay a worker's first job (s)",
+        doc="For testing: each worker process waits this many seconds before taking its first "
+            "job. Leave it at 0. Work that waits for that worker is held up as long. At most 30; "
+            "0 or less, no delay. Read by each worker as it starts."),
     ParamFloat('WeighStartSeconds', 0.0,
-        title='Assumed worker start time (s)',
-        doc="Test only: the worker start time weighed when deciding a split, in\n"
-            "place of the measured one. 0 or less: the measured one."),
+        title="Testing: assumed worker start time (s)",
+        doc="For testing: replaces the measured worker start time when deciding to split a "
+            "recompute. Leave it at 0. A split that needs a new worker is made only if it still "
+            "saves the time of the 'Split recompute saving threshold' setting after this many "
+            "seconds. 0 or less uses the measured time."),
     ParamString('PutInFault', '',
-        title='Fault injection object',
-        doc="Test only: names an object whose execute hook throws, as a real\n"
-            "fault would, once it was put in from a worker's result. Empty: none."),
+        title="Testing: object whose worker result fails",
+        doc="For testing: a worker's result fails on purpose once the object of this name is "
+            "taken in. Leave it empty. The recompute by workers is then counted as failed and "
+            "that object is left to be recomputed. The value <older format> instead makes every "
+            "worker result look like one from another version of the program."),
     ParamBool('SwitchOffFault', False,
-        title='Fault injection on switch-off',
-        doc="Test only: the pool's listener of the switch throws once it has let\n"
-            "its workers go, as a failure in it would (docs/WorkerProcess.md sec 108)."),
+        title="Testing: fail when workers are switched off",
+        doc="For testing: turning off the 'Use worker processes' setting reports a made-up "
+            "error. Leave it off. On, once each open document's workers are let go, the report "
+            "view shows an error for that document as if the switch-off had failed."),
 ]
 
 

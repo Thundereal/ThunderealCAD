@@ -737,10 +737,8 @@ static const App::ParamRegistry::Registrar _PartParamsRegistrar({
 "after the exact search fails, and taken only when one element matches.\n"
 "0 turns it off."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Part", "WarnUnnamedInput", "WarnUnnamedInput", App::ParamInfo::Int, 0)
-        .setTitle("Warn Unnamed Input")
-        .setDoc("Report shape operations whose inputs carry no element names, so the\n"
-"result cannot be named either. For workbench developers. 0 off, 1 once\n"
-"per operation and recompute, 2 every occurrence."),
+        .setTitle("Developers: warn about unnamed shape inputs")
+        .setDoc("For workbench developers: warns when a shape operation gets inputs with no element names. Leave it at 0. Its result then cannot be named either. The warning goes to the report view: 0 off, 1 once per kind of operation in each recompute, 2 every time."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/Mod/Part", "MapFaceColor", "MapFaceColor", App::ParamInfo::Bool, true)
         .setTitle("Map Face Color")
         .setDoc("Let new shapes take their face colours from the shapes they were\n"
@@ -919,13 +917,11 @@ static const App::ParamRegistry::Registrar _PartParamsRegistrar({
 "The Sketcher has a setting of its own for its grid. On no page.\n"
 "Takes effect when a grid is next built."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/WireJoiner", "WireJoinerObjectName", "ObjectName", App::ParamInfo::String, "")
-        .setTitle("Wire joiner: object to trace")
-        .setDoc("For development: the name of the object whose wire joining is\n"
-"traced. Empty, none is."),
+        .setTitle("Diagnostic: wire joiner step to flag")
+        .setDoc("For developers debugging wire joining: logs \"found\" when a step shape of this name is made. Leave it empty. Step shapes are added to the active document only while the 'Diagnostic: wire joiner steps from iteration' setting is above 0; this picks one of them, a place to stop a debugger."),
     App::ParamInfo("Part", "PartParams", "User parameter:BaseApp/Preferences/WireJoiner", "WireJoinerIteration", "Iteration", App::ParamInfo::Int, 0)
-        .setTitle("Wire joiner: iteration to show from")
-        .setDoc("For development: the iteration from which the wire joiner shows\n"
-"its intermediate shapes for the traced object; 0 for never."),
+        .setTitle("Diagnostic: wire joiner steps from iteration")
+        .setDoc("For developers debugging wire joining: adds the joiner's step shapes to the document. Leave it at 0. From this iteration on, every wire joining adds the shapes of its steps as new objects of the active document and names them in the report view; 0 never."),
 }, [] { (void)instance(); }, false);
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -1709,9 +1705,7 @@ void PartParams::removeReferenceSearchTolerance() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docWarnUnnamedInput() {
     return QT_TRANSLATE_NOOP("PartParams",
-"Report shape operations whose inputs carry no element names, so the\n"
-"result cannot be named either. For workbench developers. 0 off, 1 once\n"
-"per operation and recompute, 2 every occurrence.");
+"For workbench developers: warns when a shape operation gets inputs with no element names. Leave it at 0. Its result then cannot be named either. The warning goes to the report view: 0 off, 1 once per kind of operation in each recompute, 2 every time.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2969,8 +2963,7 @@ void PartParams::removeGridLinePattern() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docWireJoinerObjectName() {
     return QT_TRANSLATE_NOOP("PartParams",
-"For development: the name of the object whose wire joining is\n"
-"traced. Empty, none is.");
+"For developers debugging wire joining: logs \"found\" when a step shape of this name is made. Leave it empty. Step shapes are added to the active document only while the 'Diagnostic: wire joiner steps from iteration' setting is above 0; this picks one of them, a place to stop a debugger.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3002,8 +2995,7 @@ void PartParams::removeWireJoinerObjectName() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *PartParams::docWireJoinerIteration() {
     return QT_TRANSLATE_NOOP("PartParams",
-"For development: the iteration from which the wire joiner shows\n"
-"its intermediate shapes for the traced object; 0 for never.");
+"For developers debugging wire joining: adds the joiner's step shapes to the document. Leave it at 0. From this iteration on, every wire joining adds the shapes of its steps as new objects of the active document and names them in the report view; 0 never.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

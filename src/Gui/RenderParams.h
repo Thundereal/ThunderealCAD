@@ -322,10 +322,7 @@ public:
     //@{
     /// Accessor for parameter LevelDebug
     ///
-    /// Diagnostic. Logs what each mesh level plan decides: the GPU budget and
-    /// the memory in use, how many objects are coarse or exact, and how many
-    /// refines and downgrades it ordered. The FC_LEVEL_DEBUG environment
-    /// variable turns it on too. Read at the first plan.
+    /// For diagnosing the render engine: logs how it picks coarse or exact meshes for objects. Leave it off. On, the report view gets lines on the GPU memory budget and use, how many objects are coarse or exact, and what was refined or made coarser. The environment variable FC_LEVEL_DEBUG does the same.
     static bool getLevelDebug();
     static const bool & defaultLevelDebug();
     static void removeLevelDebug();
@@ -521,9 +518,7 @@ public:
     //@{
     /// Accessor for parameter LevelSlowBuildMS
     ///
-    /// Diagnostic, with LevelDebug: a display rebuild, or a single event,
-    /// that takes longer than this many milliseconds is logged with where the
-    /// time went. 0 turns it off.
+    /// For diagnosing slow display: logs display work slower than this many milliseconds. Leave it at 200. Works only with the 'Diagnostic: mesh detail log' setting on: a display rebuild, an event or a paint that takes longer is reported in the report view with where its time went. 0 turns it off.
     static long getLevelSlowBuildMS();
     static const long & defaultLevelSlowBuildMS();
     static void removeLevelSlowBuildMS();
@@ -1145,10 +1140,7 @@ public:
     //@{
     /// Accessor for parameter OcclusionBenefitProbe
     ///
-    /// Diagnostic. Measures whether occlusion culling pays for itself on this
-    /// scene and camera, by turning it on and off for stretches of frames and
-    /// comparing their cost. It disturbs the frames it measures; not for
-    /// normal use.
+    /// For diagnosing occlusion culling: measures whether it saves time on this model and view. Leave it off. With the 'Occlusion culling' setting on, it turns culling off and on for stretches of frames, which makes the frame rate uneven, and logs in the report view whether culling is worth it.
     static bool getOcclusionBenefitProbe();
     static const bool & defaultOcclusionBenefitProbe();
     static void removeOcclusionBenefitProbe();
@@ -2306,10 +2298,7 @@ public:
     //@{
     /// Accessor for parameter DebugViewMode
     ///
-    /// Diagnostic. Shows an intermediate buffer instead of the shaded scene:
-    /// 1 depth, 2 normals, 3 ambient occlusion, 4 shadow, 5 shadow map
-    /// coverage, 6 overdraw, 7 shadow precision, 8 texture coordinates,
-    /// 9 reflection target, 10 particle impact map. 0 renders normally.
+    /// For diagnosing the render engine: shows an intermediate picture instead of the scene. Leave it at 0 (Off). 1 depth, 2 normals, 3 ambient occlusion, 4 shadow, 5 shadow map coverage, 6 overdraw, 7 shadow precision, 8 texture coordinates, 9 reflection target, 10 particle impact map.
     static long getDebugViewMode();
     static const long & defaultDebugViewMode();
     static void removeDebugViewMode();
@@ -2321,12 +2310,7 @@ public:
     //@{
     /// Accessor for parameter DebugFreezeFrame
     ///
-    /// Freeze every intentionally time- or history-dependent render
-    /// input: temporal accumulation and per-frame sampling jitter, and
-    /// time-driven animation (water waves, fire). Two frames of the same
-    /// scene, camera and parameters then render identically -- the
-    /// determinism switch for golden-image comparison
-    /// (docs/RenderDebug.md).
+    /// For testing the render engine: stops everything that changes from frame to frame. Leave it off. On, water waves, fire and other animated effects stand still and smoothing over several frames is off, so the same scene and camera always give the same picture.
     static bool getDebugFreezeFrame();
     static const bool & defaultDebugFreezeFrame();
     static void removeDebugFreezeFrame();
@@ -2338,11 +2322,7 @@ public:
     //@{
     /// Accessor for parameter DebugLabel
     ///
-    /// Burn a self-describing label into a corner of the rendered
-    /// frame while render debugging: the active debug view mode, the
-    /// freeze-frame state and any custom RenderDebug_* parameter values.
-    /// A captured PNG then documents its own settings without its
-    /// sidecar (docs/RenderDebug.md).
+    /// For diagnosing the render engine: writes the debug settings in a corner of the 3D view. Leave it off. The label names the debug view mode, whether frames are frozen, and the values of any view properties named RenderDebug_..., so a screenshot records its own settings.
     static bool getDebugLabel();
     static const bool & defaultDebugLabel();
     static void removeDebugLabel();
@@ -2354,9 +2334,7 @@ public:
     //@{
     /// Accessor for parameter DebugTiming
     ///
-    /// Diagnostic. Logs once a second where the time of a rendered frame
-    /// goes, by pipeline stage, and what the frame costs on the CPU against
-    /// the GPU.
+    /// For diagnosing render speed: logs once a second where the time of a frame goes. Leave it off. On, the report view gets the time of each rendering stage and what a frame costs the processor against the graphics card.
     static bool getDebugTiming();
     static const bool & defaultDebugTiming();
     static void removeDebugTiming();
@@ -2368,13 +2346,7 @@ public:
     //@{
     /// Accessor for parameter DebugDelta
     ///
-    /// Log what each published frame actually changed: how many of
-    /// the scene cache's children the publish reused, how many it added
-    /// or dropped, and how many separators the traversal below it reused
-    /// against how many it rebuilt. One summary line per second. A
-    /// publish rebuilds the whole scene however little moved, and these
-    /// counts are how much of that rebuild was avoidable
-    /// (docs/IncrementalPublish.md §5).
+    /// For diagnosing render speed: logs how much of the scene each change makes it rebuild. Leave it off. On, the report view gets one line a second counting the parts of the scene reused, added, dropped or rebuilt, showing how much of the rebuilding could have been avoided.
     static bool getDebugDelta();
     static const bool & defaultDebugDelta();
     static void removeDebugDelta();
@@ -2386,9 +2358,7 @@ public:
     //@{
     /// Accessor for parameter DebugCoverage
     ///
-    /// Diagnostic. Logs how much of the screen each drawn object covers,
-    /// as a histogram over its size in pixels. Shows how much of a model is
-    /// drawn only a few pixels large.
+    /// For diagnosing render speed: logs how much of the screen each drawn object covers. Leave it off. On, the report view gets a count of objects by their size in pixels, showing how much of a model is drawn only a few pixels large.
     static bool getDebugCoverage();
     static const bool & defaultDebugCoverage();
     static void removeDebugCoverage();
@@ -2400,9 +2370,7 @@ public:
     //@{
     /// Accessor for parameter DebugProxyCut
     ///
-    /// Diagnostic. Logs how many draw calls replacing distant parts by
-    /// far-field proxies would save for the current camera, without building
-    /// any.
+    /// For diagnosing render speed: estimates the draw calls saved by simplifying distant parts. Leave it off. On, the report view gets, once a second, how many draw calls simple stand-ins for far-away parts would save in the current view; none is built.
     static bool getDebugProxyCut();
     static const bool & defaultDebugProxyCut();
     static void removeDebugProxyCut();
@@ -2414,9 +2382,7 @@ public:
     //@{
     /// Accessor for parameter DebugOcclusion
     ///
-    /// Diagnostic. Measures how much of what a frame draws is hidden behind
-    /// something else, using GPU occlusion queries. A large model takes
-    /// several frames per report.
+    /// For diagnosing render speed: measures how much of each frame is drawn but hidden. Leave it off. On, the report view gets the share of what is drawn that ends up behind something else; a large model takes several frames per report.
     static bool getDebugOcclusion();
     static const bool & defaultDebugOcclusion();
     static void removeDebugOcclusion();
@@ -2428,9 +2394,7 @@ public:
     //@{
     /// Accessor for parameter DebugProxyGen
     ///
-    /// Diagnostic. Builds real far-field proxies for a sample of nodes and
-    /// reports their triangle cost and the error they introduce. Expensive:
-    /// it builds meshes.
+    /// For diagnosing render speed: builds simple stand-ins for a sample of distant parts. Leave it off. On, the report view gets their triangle count and how far they stray from the real shape, at most every five seconds. Slow: it builds meshes.
     static bool getDebugProxyGen();
     static const bool & defaultDebugProxyGen();
     static void removeDebugProxyGen();
@@ -2442,10 +2406,7 @@ public:
     //@{
     /// Accessor for parameter DebugCullAudit
     ///
-    /// Diagnostic. Checks what occlusion culling skipped against what really
-    /// reaches the screen, by drawing every object once more with its
-    /// identity as its colour, and reports objects culled by mistake. Reads
-    /// the image back once a second. Not available on WebGL2.
+    /// For diagnosing occlusion culling: finds objects it hid by mistake. Leave it off. On, every object is drawn once more in a colour of its own and the picture read back once a second; objects culled though visible are logged in the report view. Not available in a web browser.
     static bool getDebugCullAudit();
     static const bool & defaultDebugCullAudit();
     static void removeDebugCullAudit();
@@ -2457,10 +2418,7 @@ public:
     //@{
     /// Accessor for parameter DebugCullBounds
     ///
-    /// Diagnostic. Measures whether tighter bounds around objects would let
-    /// occlusion culling hide more, by asking again about every object still
-    /// drawn in three ways. Reports only, changes nothing on screen. Needs
-    /// the cull audit and CPU occlusion, and is far too slow to leave on.
+    /// For diagnosing occlusion culling: measures whether tighter object bounds would hide more. Leave it off. Needs the 'Occlusion culling', 'Occlusion on the CPU' and 'Diagnostic: occlusion cull audit' settings on. It logs its findings and changes nothing on screen, but is far too slow to leave on.
     static bool getDebugCullBounds();
     static const bool & defaultDebugCullBounds();
     static void removeDebugCullBounds();

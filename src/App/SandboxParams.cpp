@@ -260,11 +260,8 @@ static const App::ParamRegistry::Registrar _SandboxParamsRegistrar({
 "environment variable FCX_PYODIDE_PACKAGES is used, and then the\n"
 "folder packages of the Pyodide user folder."),
     App::ParamInfo("App", "SandboxParams", "User parameter:BaseApp/Preferences/Expression/Sandbox", "PyodideUnpinned", "PyodideUnpinned", App::ParamInfo::Bool, false)
-        .setTitle("Accept an unpinned Pyodide release")
-        .setDoc("For development only: boots a Pyodide release that is not in the\n"
-"table of releases the program was pinned to, or whose files differ\n"
-"from it, and says so at every boot. The environment variable\n"
-"FCX_PYODIDE_UNPINNED does the same. Read when the sandbox starts."),
+        .setTitle("Developers: accept an unchecked Pyodide release")
+        .setDoc("For developers: lets the sandbox start a Pyodide release this version of the program was not checked with. Leave it off. On, a release missing from the program's list, or whose files differ from it, starts anyway, with a warning in the report view each time. The environment variable FCX_PYODIDE_UNPINNED does the same. Read when the sandbox starts."),
     App::ParamInfo("App", "SandboxParams", "User parameter:BaseApp/Preferences/Expression/Security", "Enforce", "Enforce", App::ParamInfo::Bool, true)
         .setTitle("Enforce document permissions")
         .setDoc("The permission rules of a document are enforced: what its\n"
@@ -670,10 +667,7 @@ void SandboxParams::removePyodidePackages() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SandboxParams::docPyodideUnpinned() {
     return QT_TRANSLATE_NOOP("SandboxParams",
-"For development only: boots a Pyodide release that is not in the\n"
-"table of releases the program was pinned to, or whose files differ\n"
-"from it, and says so at every boot. The environment variable\n"
-"FCX_PYODIDE_UNPINNED does the same. Read when the sandbox starts.");
+"For developers: lets the sandbox start a Pyodide release this version of the program was not checked with. Leave it off. On, a release missing from the program's list, or whose files differ from it, starts anyway, with a warning in the report view each time. The environment variable FCX_PYODIDE_UNPINNED does the same. Read when the sandbox starts.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

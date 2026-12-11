@@ -941,22 +941,15 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
         .setDoc("Allow several objects of one document to carry the same label. When\n"
 "off a label already in use gets a number added to make it unique."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "UndoGroupByInput", "UndoGroupByInput", App::ParamInfo::Bool, true)
-        .setTitle("Undo Group By Input")
-        .setDoc("Close the undo step an input's handling opened and left open once the\n"
-"work it queued has run, unless something holds it: a command, a task\n"
-"dialog, an edit, an editor that keeps it (persist), a mouse button\n"
-"held down (docs/MultiViewEdit.md sec 12.2 rule 1). Off, it stays open\n"
-"until the next step is set, as before; for A/B checks."),
+        .setTitle("Testing: close the undo step after each input")
+        .setDoc("For testing: closes the undo step a click or key press opened once its work is done. Leave it on. A step is kept open while a command, a task panel or an edit is active or a mouse button is held. Off, the step stays open until the next one starts, so later changes can end up in it."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionOnRecompute", "TransactionOnRecompute", App::ParamInfo::Bool, false)
         .setTitle("Transaction On Recompute")
         .setDoc("Record a recompute started with the Refresh command as an undo step.\n"
 "When off, refreshing leaves the undo and redo history alone."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "UndoImplicitLogOff", "UndoImplicitLogOff", App::ParamInfo::Bool, true)
-        .setTitle("Undo Implicit Log Off")
-        .setDoc("With the transaction log off (TransactionLog 0), a write with no undo\n"
-"step open is recorded too, as an implicit step that goes with the\n"
-"step under it, as with the log on (docs/MultiViewEdit.md sec 12.2\n"
-"rule 7). Off, such a write is not recorded, as before; for A/B checks."),
+        .setTitle("Testing: undo stray changes with the log off")
+        .setDoc("For testing: keeps changes made outside an undo step undoable when the 'Where the change history is kept' setting is 0. Leave it on. Such a change is then taken back together with the undo step before it. Off, it is not recorded and cannot be undone."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "RecomputeOnUndo", "RecomputeOnUndo", App::ParamInfo::Bool, false)
         .setTitle("Recompute after undo and redo")
         .setDoc("Recompute the document after an undo or redo that leaves objects needing a recompute, such as a TechDraw view whose projection an undo cannot restore. Off, they stay marked until the next recompute."),
@@ -1009,11 +1002,8 @@ static const App::ParamRegistry::Registrar _DocumentParamsRegistrar({
         .setTitle("Largest stored difference (percent)")
         .setDoc("Percent of a value's full compressed size up to which the transaction log stores an older value as its difference from the newer one. A larger difference keeps the older value in full."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "TransactionLogVerify", "TransactionLogVerify", App::ParamInfo::Bool, false)
-        .setTitle("Transaction Log Verify")
-        .setDoc("A composed snapshot (sec 23.3) serialises the properties it\n"
-"would have taken from the log anyway and compares: a mismatch\n"
-"names a value changed without aboutToSetValue (sec 23.6). Always\n"
-"on in a debug build."),
+        .setTitle("Diagnostic: check history versions against a save")
+        .setDoc("For diagnosing the document history: checks each version it records against a fresh save. Leave it off. On, recording a version takes longer, and a property that changed without the history noticing is reported as an error in the report view. Always on in a debug build."),
     App::ParamInfo("App", "DocumentParams", "User parameter:BaseApp/Preferences/Document", "MergeConflictSide", "MergeConflictSide", App::ParamInfo::Int, 0)
         .setTitle("Starting side for merge conflicts")
         .setDoc("The side each conflict starts on when a merge, or applying rows, is previewed. 0 (default): ours. 1: theirs. 2: none, so a side must be picked for each conflict before anything is merged. The side shown is what is merged unless another is picked."),
@@ -2386,11 +2376,7 @@ void DocumentParams::removeDuplicateLabels() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docUndoGroupByInput() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"Close the undo step an input's handling opened and left open once the\n"
-"work it queued has run, unless something holds it: a command, a task\n"
-"dialog, an edit, an editor that keeps it (persist), a mouse button\n"
-"held down (docs/MultiViewEdit.md sec 12.2 rule 1). Off, it stays open\n"
-"until the next step is set, as before; for A/B checks.");
+"For testing: closes the undo step a click or key press opened once its work is done. Leave it on. A step is kept open while a command, a task panel or an edit is active or a mouse button is held. Off, the step stays open until the next one starts, so later changes can end up in it.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2447,10 +2433,7 @@ void DocumentParams::removeTransactionOnRecompute() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docUndoImplicitLogOff() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"With the transaction log off (TransactionLog 0), a write with no undo\n"
-"step open is recorded too, as an implicit step that goes with the\n"
-"step under it, as with the log on (docs/MultiViewEdit.md sec 12.2\n"
-"rule 7). Off, such a write is not recorded, as before; for A/B checks.");
+"For testing: keeps changes made outside an undo step undoable when the 'Where the change history is kept' setting is 0. Leave it on. Such a change is then taken back together with the undo step before it. Off, it is not recorded and cannot be undone.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2929,10 +2912,7 @@ void DocumentParams::removeTransactionLogDeltaRatio() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *DocumentParams::docTransactionLogVerify() {
     return QT_TRANSLATE_NOOP("DocumentParams",
-"A composed snapshot (sec 23.3) serialises the properties it\n"
-"would have taken from the log anyway and compares: a mismatch\n"
-"names a value changed without aboutToSetValue (sec 23.6). Always\n"
-"on in a debug build.");
+"For diagnosing the document history: checks each version it records against a fresh save. Leave it off. On, recording a version takes longer, and a property that changed without the history noticing is reported as an error in the report view. Always on in a debug build.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

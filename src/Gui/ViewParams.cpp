@@ -3141,11 +3141,8 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setDoc("Fourth component of the rotation of the dragger of the Light\n"
 "sources page."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "TestDrainHoldMS", "TestDrainHoldMS", App::ParamInfo::Int, 0)
-        .setTitle("Hold the view restore after a load (ms)")
-        .setDoc("Test only: the view providers parked by a load are handed to the\n"
-"event loop this much later, so the document stays loading for that\n"
-"long on any box (tests/gui/revert-asks-migration.py). 0 or less,\n"
-"none; at most 30000."),
+        .setTitle("Testing: delay showing an opened document (ms)")
+        .setDoc("For testing: an opened document's objects show in the 3D view this many milliseconds late. Leave it at 0. Until then the document counts as still loading and Refresh stays greyed out. 0 or less, no delay; at most 30000."),
 }, [] { (void)instance(); }, true);
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -10758,10 +10755,7 @@ void ViewParams::removeHeadlightRotationW() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docTestDrainHoldMS() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Test only: the view providers parked by a load are handed to the\n"
-"event loop this much later, so the document stays loading for that\n"
-"long on any box (tests/gui/revert-asks-migration.py). 0 or less,\n"
-"none; at most 30000.");
+"For testing: an opened document's objects show in the 3D view this many milliseconds late. Leave it at 0. Until then the document counts as still loading and Refresh stays greyed out. 0 or less, no delay; at most 30000.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -25,6 +25,8 @@
 #include <Mod/TechDraw/App/TechDrawParams.h>
 
 #ifndef _PreComp_
+#include <algorithm>
+
 #include <QMessageBox>
 #include <QTextStream>
 # ifdef FC_OS_WIN32
@@ -391,8 +393,12 @@ bool ViewProviderViewPart::onDelete(const std::vector<std::string> & subNames)
 {
 //    Base::Console().Message("VPVP::onDelete() - subs: %d\n", subNames.size());
     // if a cosmetic subelement is in the list of selected subNames then we treat this
-    // as a delete of the subelement and not a delete of the DVP
-    std::vector<std::string> removables = getSelectedCosmetics(subNames);
+    // as a delete of the subelement and not a delete of the DVP -- unless the view itself
+    // is selected too: the whole selection decides then, as Delete on the view alone
+    const bool wholeView =
+        std::find(subNames.begin(), subNames.end(), std::string()) != subNames.end();
+    std::vector<std::string> removables =
+        wholeView ? std::vector<std::string>() : getSelectedCosmetics(subNames);
     if (!removables.empty()) {
         // we have cosmetics, so remove them and tell Std_Delete not to remove the DVP
         deleteCosmeticElements(removables);
@@ -436,6 +442,9 @@ std::vector<std::string> ViewProviderViewPart::getSelectedCosmetics(std::vector<
     std::vector<std::string> result;
     // pick out any cosmetic vertices or edges in the selection
     for (auto& sub : subNames) {
+        if (sub.empty()) {
+            continue;   // the view itself, no element of it (getGeomTypeFromName throws on it)
+        }
         if (DU::getGeomTypeFromName(sub) == "Vertex") {
             if (DU::isCosmeticVertex(getViewObject(), sub)) {
                 result.emplace_back(sub);

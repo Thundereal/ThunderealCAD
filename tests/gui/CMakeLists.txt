@@ -4525,3 +4525,9 @@ fc_add_gui_test(GuiTdVgFramesFollowToggle_tests_run
 fc_add_gui_test(GuiTDMigrationRoutesAgree_tests_run
                 td-migration-routes-agree.py
                 --timeout 840)
+
+# A worker's put-in of a shape equal to the one there is told once, and the
+# view still draws it (register 412)
+fc_add_gui_test(GuiPutInSameShapeDrawn_tests_run
+                put-in-same-shape-drawn.py
+                --timeout 300)

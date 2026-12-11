@@ -185,7 +185,7 @@ OverlayProxyWidget::HitTest OverlayProxyWidget::hitTest(const QPoint &globalPt, 
                 QSize size = owner->tabBar()->size();
                 QPoint pt = owner->tabBar()->mapToGlobal(
                                 QPoint(size.width(), size.height()));
-                QPoint pos = QCursor::pos();
+                QPoint pos = OverlayManager::pointerPos();
                 switch(this->dockArea) {
                 case Qt::LeftDockWidgetArea:
                 case Qt::RightDockWidgetArea:
@@ -221,7 +221,7 @@ OverlayProxyWidget::HitTest OverlayProxyWidget::hitTest(const QPoint &globalPt, 
 
 void OverlayProxyWidget::onTimer()
 {
-    hitTest(QCursor::pos(), false);
+    hitTest(OverlayManager::pointerPos(), false);
 }
 
 #if QT_VERSION < QT_VERSION_CHECK(6,0,0)
@@ -2515,14 +2515,14 @@ void OverlaySplitterHandle::refreshIcons()
 
 void OverlaySplitterHandle::onTimer()
 {
-    if (isVisible() && qApp->widgetAt(QCursor::pos()) != this)
+    if (isVisible() && qApp->widgetAt(OverlayManager::pointerPos()) != this)
         showTitle(false);
 }
 
 void OverlaySplitterHandle::showEvent(QShowEvent *ev)
 {
     if (OverlayParams::getDockOverlaySplitterHandleTimeout() > 0
-            && qApp->widgetAt(QCursor::pos()) != this)
+            && qApp->widgetAt(OverlayManager::pointerPos()) != this)
         timer.start(OverlayParams::getDockOverlaySplitterHandleTimeout());
     QSplitterHandle::showEvent(ev);
 }
@@ -2610,7 +2610,7 @@ void OverlaySplitterHandle::showTitle(bool enable)
         setCursor(this->orientation() == Qt::Horizontal
                 ?  Qt::SizeHorCursor : Qt::SizeVerCursor);
         if (OverlayParams::getDockOverlaySplitterHandleTimeout() > 0
-                && qApp->widgetAt(QCursor::pos()) != this)
+                && qApp->widgetAt(OverlayManager::pointerPos()) != this)
             timer.start(OverlayParams::getDockOverlaySplitterHandleTimeout());
     }
     _showTitle = enable;

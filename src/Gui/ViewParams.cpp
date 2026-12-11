@@ -2027,12 +2027,7 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setOnChange(),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "UnifiedCanvas", "UnifiedCanvas", App::ParamInfo::Bool, false)
         .setTitle("Unified split-view canvas")
-        .setDoc("Draw all the 3D cells of a split view (ViewArea) into ONE\n"
-"canvas widget, as sub-views of a single render backend, instead\n"
-"of composing each cell's own widget. One backend instance and\n"
-"one copy of the GPU scene serve every cell (the browser tier's\n"
-"model). Experimental; needs the render engine (render cache\n"
-"mode 3). See docs/SplitViews.md sec 13.")
+        .setDoc("Experimental: draw all the 3D views of a split view through one shared drawing surface, which keeps one copy of the scene in graphics memory for all of them. Off: each part of the split view draws on its own. Has an effect only when the 'Renderer type' setting is not Legacy. Applies at once.")
         .setOnChange(),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "RandomColor", "RandomColor", App::ParamInfo::Bool, false)
         .setTitle("Random Color")
@@ -2592,8 +2587,8 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setTitle("Show object on top when editing its color.")
         .setDoc("Show object on top when editing its color."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "AutoSortWBList", "AutoSortWBList", App::ParamInfo::Bool, false)
-        .setTitle("Sort workbench entries by their names in the combo box.")
-        .setDoc("Sort workbench entries by their names in the combo box."),
+        .setTitle("Sort workbenches by name")
+        .setDoc("Sort the workbenches by name in the workbench selector and in View > Workbench. Off: they keep the order set on the Workbenches preference page."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "MaxCameraAnimatePeriod", "MaxCameraAnimatePeriod", App::ParamInfo::Int, 3000)
         .setTitle("Maximum camera move animation duration in milliseconds.")
         .setDoc("Maximum camera move animation duration in milliseconds."),
@@ -2698,10 +2693,8 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setTitle("Minimum hierarchy depth that the cache merge can happen.")
         .setDoc("Minimum hierarchy depth that the cache merge can happen."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "RenderCacheKeepMax", "RenderCacheKeepMax", App::ParamInfo::Int, 32)
-        .setTitle("Render Cache Keep Max")
-        .setDoc("Largest render cache, in entries, an object keeps after its parent has\n"
-"merged it. Keeping the small ones avoids rebuilding them every frame.\n"
-"0 keeps none."),
+        .setTitle("Render cache kept per object")
+        .setDoc("Performance tuning, used only while the 'Render Cache Incremental' setting is 0: the largest drawing cache, counted in pieces of geometry, an object keeps after its container has merged it. Keeping the small ones spares rebuilding them every frame, at a little memory each. 0 keeps none."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "RenderCacheIncremental", "RenderCacheIncremental", App::ParamInfo::Int, 1)
         .setTitle("Render Cache Incremental")
         .setDoc("Update a container's render cache from its previous one instead of\n"
@@ -2762,10 +2755,8 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
 "cancels what is going on inside the edit, and a task dialog that is\n"
 "not an edit still takes its Cancel on it."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "EnableMenuBarCheckBox", "EnableMenuBarCheckBox", App::ParamInfo::Bool, FC_ENABLE_MENUBAR_CHECKBOX)
-        .setTitle("Enable Menu Bar Check Box")
-        .setDoc("Show the entries of the toolbar and dock window menus of the menu\n"
-"bar as checkboxes, the way the right-click menu of the main window\n"
-"shows them. Off by default on macOS."),
+        .setTitle("Menu bar check boxes")
+        .setDoc("Show the items of View > Toolbars and View > Panels as check boxes, the way the right-click menu of the main window shows them; the panels then also get their numbered shortcuts. Off by default on macOS."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "EnableBacklight", "EnableBacklight", App::ParamInfo::Bool, false)
         .setTitle("Enable Backlight")
         .setDoc("Turn on the backlight of the 3D view, a second light that shines on\n"
@@ -2775,12 +2766,8 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
         .setDoc("Colour of the backlight, the light that shines on the faces turned\n"
 "away from the viewer."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "BacklightIntensity", "BacklightIntensity", App::ParamInfo::Int, 100)
-        .setTitle("Backlight Intensity")
-        .setDoc("Backlight intensity, as a percentage. An integer because that is the\n"
-"slot everything else uses: the Clipping dialog's slider, the 3D view\n"
-"preference page and the viewer, which divides it by a hundred. This\n"
-"class used to read a Float fraction from the same name -- a second,\n"
-"separate slot that nothing ever wrote; see ViewParams::migrate()."),
+        .setTitle("Backlight intensity (%)")
+        .setDoc("Brightness of the backlight, in percent, 0 to 100. Applies at once to every 3D view that has no backlight setting of its own. Also set by the slider of the Clipping dialog and on the 3D View preference page."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "OverrideSelectability", "OverrideSelectability", App::ParamInfo::Bool, false)
         .setTitle("Override object selectability to enable selection")
         .setDoc("Override object selectability to enable selection"),
@@ -2995,9 +2982,7 @@ static const App::ParamRegistry::Registrar _ViewParamsRegistrar({
 "100. Applies at once."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "NavigationStyle", "NavigationStyle", App::ParamInfo::String, "Gui::CADNavigationStyle")
         .setTitle("3D navigation style")
-        .setDoc("Mouse navigation style of the 3D views, as a class name such as\n"
-"Gui::CADNavigationStyle. Applies at once to all open 3D views;\n"
-"TechDraw pages follow it as well."),
+        .setDoc("Mouse navigation style of the 3D views, as picked in the preferences or from the navigation indicator: CAD, Blender, Gesture, OpenInventor and the others listed there. Applies at once to all open 3D views; TechDraw pages follow it as well."),
     App::ParamInfo("Gui", "ViewParams", "User parameter:BaseApp/Preferences/View", "SameStyleForAllViews", "SameStyleForAllViews", App::ParamInfo::Bool, true)
         .setTitle("Same navigation style for all views")
         .setDoc("A navigation style picked from a 3D view's context menu becomes\n"
@@ -3349,12 +3334,7 @@ void ViewParams::removeRenderCache() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docUnifiedCanvas() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Draw all the 3D cells of a split view (ViewArea) into ONE\n"
-"canvas widget, as sub-views of a single render backend, instead\n"
-"of composing each cell's own widget. One backend instance and\n"
-"one copy of the GPU scene serve every cell (the browser tier's\n"
-"model). Experimental; needs the render engine (render cache\n"
-"mode 3). See docs/SplitViews.md sec 13.");
+"Experimental: draw all the 3D views of a split view through one shared drawing surface, which keeps one copy of the scene in graphics memory for all of them. Off: each part of the split view draws on its own. Has an effect only when the 'Renderer type' setting is not Legacy. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -7027,7 +7007,7 @@ void ViewParams::removeColorOnTop() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docAutoSortWBList() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Sort workbench entries by their names in the combo box.");
+"Sort the workbenches by name in the workbench selector and in View > Workbench. Off: they keep the order set on the Workbenches preference page.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -7852,9 +7832,7 @@ void ViewParams::removeRenderCacheMergeDepthMin() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docRenderCacheKeepMax() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Largest render cache, in entries, an object keeps after its parent has\n"
-"merged it. Keeping the small ones avoids rebuilding them every frame.\n"
-"0 keeps none.");
+"Performance tuning, used only while the 'Render Cache Incremental' setting is 0: the largest drawing cache, counted in pieces of geometry, an object keeps after its container has merged it. Keeping the small ones spares rebuilding them every frame, at a little memory each. 0 keeps none.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -8213,9 +8191,7 @@ void ViewParams::removeEscapeEndsEdit() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docEnableMenuBarCheckBox() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Show the entries of the toolbar and dock window menus of the menu\n"
-"bar as checkboxes, the way the right-click menu of the main window\n"
-"shows them. Off by default on macOS.");
+"Show the items of View > Toolbars and View > Panels as check boxes, the way the right-click menu of the main window shows them; the panels then also get their numbered shortcuts. Off by default on macOS.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -8301,11 +8277,7 @@ void ViewParams::removeBacklightColor() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docBacklightIntensity() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Backlight intensity, as a percentage. An integer because that is the\n"
-"slot everything else uses: the Clipping dialog's slider, the 3D view\n"
-"preference page and the viewer, which divides it by a hundred. This\n"
-"class used to read a Float fraction from the same name -- a second,\n"
-"separate slot that nothing ever wrote; see ViewParams::migrate().");
+"Brightness of the backlight, in percent, 0 to 100. Applies at once to every 3D view that has no backlight setting of its own. Also set by the slider of the Clipping dialog and on the 3D View preference page.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -9660,9 +9632,7 @@ void ViewParams::removeAmbientLightIntensity() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *ViewParams::docNavigationStyle() {
     return QT_TRANSLATE_NOOP("ViewParams",
-"Mouse navigation style of the 3D views, as a class name such as\n"
-"Gui::CADNavigationStyle. Applies at once to all open 3D views;\n"
-"TechDraw pages follow it as well.");
+"Mouse navigation style of the 3D views, as picked in the preferences or from the navigation indicator: CAD, Blender, Gesture, OpenInventor and the others listed there. Applies at once to all open 3D views; TechDraw pages follow it as well.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

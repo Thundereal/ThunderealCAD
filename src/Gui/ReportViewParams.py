@@ -122,10 +122,11 @@ Params = [
             "that can be clicked to expand. 0 shows every line. Affects the Report\n"
             "view only; the log file and other consoles get every message."),
     ParamInt("DuplicateKeyLength", 100,
-        doc='How many leading non-digit characters two messages must share to count\n'
-            'as the same message. Digits are skipped rather than compared, so the same\n'
-            'sentence carrying a different source line, element index or coordinate\n'
-            'collapses into one entry instead of one entry per number.'),
+        title="Characters compared for repeats",
+        doc="How many characters at the start of two messages are compared to decide they are "
+            "the same message, in the Report view and the notification area. Digits count toward "
+            "the length but are ignored in the comparison, so a message repeated with only a "
+            "number changed is folded into one line."),
     ParamInt("DuplicateTimeout", 1000,
         doc='Milliseconds a held duplicate line waits before it is shown anyway, timed\n'
             'from the first repeat rather than the last, so a continuous storm still\n'

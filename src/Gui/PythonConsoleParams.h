@@ -101,9 +101,7 @@ public:
     //@{
     /// Accessor for parameter SavePythonHistory
     ///
-    /// Keep the Python console's command history between sessions: the
-    /// last 100 entries, written when the program ends and read at the
-    /// next start. Also in the console's context menu.
+    /// Keep the Python console's command history from one run of the program to the next: the last 100 commands are written when the program closes and read back at the next start. Also in the console's context menu.
     static bool getSavePythonHistory();
     static const bool & defaultSavePythonHistory();
     static void removeSavePythonHistory();

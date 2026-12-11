@@ -1024,8 +1024,7 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
         .setDoc("Number of macros the recent macros menu lists."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/RecentMacros", "ShortcutCount", "ShortcutCount", App::ParamInfo::Int, 3)
         .setTitle("Recent macros with a shortcut")
-        .setDoc("Number of entries of the recent macros menu that get a keyboard\n"
-"shortcut, the modifiers below and a digit. At most 9."),
+        .setDoc("How many of the macros in Macro > Recent macros get a keyboard shortcut, from the top of the list: the keys of the 'Recent macro shortcut modifiers' setting followed by the macro's number. At most 9."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/RecentMacros", "ShortcutModifiers", "ShortcutModifiers", App::ParamInfo::String, "Ctrl+Shift+")
         .setTitle("Recent macro shortcut modifiers")
         .setDoc("Modifier keys of the shortcuts of the recent macros menu, written\n"
@@ -1228,8 +1227,7 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
 "icons are used. On no page. Read at start."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Bitmaps/Theme", "IconThemeSearchPath", "SearchPath", App::ParamInfo::String, "")
         .setTitle("Icon theme search path")
-        .setDoc("A folder put in front of the places Qt looks for icon themes in.\n"
-"On no page. Read at start."),
+        .setDoc("A folder searched first for icon themes, before the usual places. Not on any preferences page. Read at start."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Bitmaps/Theme", "IconThemeSearchPaths", "_ThemeSearchPaths", App::ParamInfo::Bool, false)
         .setTitle("Use the desktop's icon themes")
         .setDoc("Linux only: leaves the desktop's icon theme and its search paths\n"
@@ -1271,8 +1269,7 @@ static const App::ParamRegistry::Registrar _MiscParamsRegistrar({
 "leaves it to the layout. Stored by the program."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/Placement", "PlacementRotationMethod", "RotationMethod", App::ParamInfo::Int, 0)
         .setTitle("Placement dialog: last rotation input")
-        .setDoc("The way of giving a rotation the Placement dialog was last on, as\n"
-"the number of its entry. Stored by the dialog."),
+        .setDoc("The rotation input the Placement dialog last showed, which it opens with: 0 Rotation axis with angle, 1 Euler angles. Stored by the dialog."),
     App::ParamInfo("Gui", "MiscParams", "User parameter:BaseApp/Preferences/SceneShare", "SharePort", "Port", App::ParamInfo::Int, 8210)
         .setTitle("Share: port")
         .setDoc("The port the scene server listens on when a document is shared."),
@@ -1569,8 +1566,7 @@ void MiscParams::removeRecentMacros() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docShortcutCount() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"Number of entries of the recent macros menu that get a keyboard\n"
-"shortcut, the modifiers below and a digit. At most 9.");
+"How many of the macros in Macro > Recent macros get a keyboard shortcut, from the top of the list: the keys of the 'Recent macro shortcut modifiers' setting followed by the macro's number. At most 9.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2899,8 +2895,7 @@ void MiscParams::removeIconThemeName() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docIconThemeSearchPath() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"A folder put in front of the places Qt looks for icon themes in.\n"
-"On no page. Read at start.");
+"A folder searched first for icon themes, before the usual places. Not on any preferences page. Read at start.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -3171,8 +3166,7 @@ void MiscParams::removeComboViewPropertyViewSize() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *MiscParams::docPlacementRotationMethod() {
     return QT_TRANSLATE_NOOP("MiscParams",
-"The way of giving a rotation the Placement dialog was last on, as\n"
-"the number of its entry. Stored by the dialog.");
+"The rotation input the Placement dialog last showed, which it opens with: 0 Rotation axis with angle, 1 Euler angles. Stored by the dialog.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

@@ -1360,8 +1360,7 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
 "edited."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher", "ExtendedConstraintInformation", "ExtendedConstraintInformation", App::ParamInfo::Bool, false)
         .setTitle("Extended constraint information")
-        .setDoc("Show extended information for each entry of the constraint list.\n"
-"Applies at once."),
+        .setDoc("Show after each constraint in the constraint list, in brackets, the numbers of the elements it binds and of their points. Also in the list's settings menu as Extended information. Applies at once."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher", "HideInternalAlignment", "HideInternalAlignment", App::ParamInfo::Bool, false)
         .setTitle("Hide internal alignment constraints")
         .setDoc("Hide internal alignment constraints in the constraint list.\n"
@@ -2030,9 +2029,7 @@ static const App::ParamRegistry::Registrar _SketcherParamsRegistrar({
 "last on. Stored when its box is toggled."),
     App::ParamInfo("Sketcher", "SketcherParams", "User parameter:BaseApp/Preferences/Mod/Sketcher/General", "ElementFilterState", "ElementFilterState", App::ParamInfo::Int, 2147483647)
         .setTitle("Element list: filter")
-        .setDoc("Which kinds of elements the element list of the sketch task panel\n"
-"last showed, a bit for each entry of its filter; all of them\n"
-"while it has not been used. Stored when the filter changes."),
+        .setDoc("Which kinds of elements the element list of the sketch task panel last showed, as ticked in its filter; the list opens with them. All kinds until the filter is first used. Kept as one number, a bit per item of the filter in list order. Stored when the filter changes."),
 }, [] { (void)instance(); }, false);
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2452,8 +2449,7 @@ void SketcherParams::removeRecalculateInitialSolutionWhileDragging() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docExtendedConstraintInformation() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Show extended information for each entry of the constraint list.\n"
-"Applies at once.");
+"Show after each constraint in the constraint list, in brackets, the numbers of the elements it binds and of their points. Also in the list's settings menu as Extended information. Applies at once.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -6895,9 +6891,7 @@ void SketcherParams::removeConstraintFilterEnabled() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *SketcherParams::docElementFilterState() {
     return QT_TRANSLATE_NOOP("SketcherParams",
-"Which kinds of elements the element list of the sketch task panel\n"
-"last showed, a bit for each entry of its filter; all of them\n"
-"while it has not been used. Stored when the filter changes.");
+"Which kinds of elements the element list of the sketch task panel last showed, as ticked in its filter; the list opens with them. All kinds until the filter is first used. Kept as one number, a bit per item of the filter in list order. Stored when the filter changes.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

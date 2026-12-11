@@ -164,12 +164,7 @@ public:
     //@{
     /// Accessor for parameter UnifiedCanvas
     ///
-    /// Draw all the 3D cells of a split view (ViewArea) into ONE
-    /// canvas widget, as sub-views of a single render backend, instead
-    /// of composing each cell's own widget. One backend instance and
-    /// one copy of the GPU scene serve every cell (the browser tier's
-    /// model). Experimental; needs the render engine (render cache
-    /// mode 3). See docs/SplitViews.md sec 13.
+    /// Experimental: draw all the 3D views of a split view through one shared drawing surface, which keeps one copy of the scene in graphics memory for all of them. Off: each part of the split view draws on its own. Has an effect only when the 'Renderer type' setting is not Legacy. Applies at once.
     static bool getUnifiedCanvas();
     static const bool & defaultUnifiedCanvas();
     static void removeUnifiedCanvas();
@@ -1806,7 +1801,7 @@ public:
     //@{
     /// Accessor for parameter AutoSortWBList
     ///
-    /// Sort workbench entries by their names in the combo box.
+    /// Sort the workbenches by name in the workbench selector and in View > Workbench. Off: they keep the order set on the Workbenches preference page.
     static bool getAutoSortWBList();
     static const bool & defaultAutoSortWBList();
     static void removeAutoSortWBList();
@@ -2161,9 +2156,7 @@ public:
     //@{
     /// Accessor for parameter RenderCacheKeepMax
     ///
-    /// Largest render cache, in entries, an object keeps after its parent has
-    /// merged it. Keeping the small ones avoids rebuilding them every frame.
-    /// 0 keeps none.
+    /// Performance tuning, used only while the 'Render Cache Incremental' setting is 0: the largest drawing cache, counted in pieces of geometry, an object keeps after its container has merged it. Keeping the small ones spares rebuilding them every frame, at a little memory each. 0 keeps none.
     static long getRenderCacheKeepMax();
     static const long & defaultRenderCacheKeepMax();
     static void removeRenderCacheKeepMax();
@@ -2333,9 +2326,7 @@ public:
     //@{
     /// Accessor for parameter EnableMenuBarCheckBox
     ///
-    /// Show the entries of the toolbar and dock window menus of the menu
-    /// bar as checkboxes, the way the right-click menu of the main window
-    /// shows them. Off by default on macOS.
+    /// Show the items of View > Toolbars and View > Panels as check boxes, the way the right-click menu of the main window shows them; the panels then also get their numbered shortcuts. Off by default on macOS.
     static bool getEnableMenuBarCheckBox();
     static const bool & defaultEnableMenuBarCheckBox();
     static void removeEnableMenuBarCheckBox();
@@ -2373,11 +2364,7 @@ public:
     //@{
     /// Accessor for parameter BacklightIntensity
     ///
-    /// Backlight intensity, as a percentage. An integer because that is the
-    /// slot everything else uses: the Clipping dialog's slider, the 3D view
-    /// preference page and the viewer, which divides it by a hundred. This
-    /// class used to read a Float fraction from the same name -- a second,
-    /// separate slot that nothing ever wrote; see ViewParams::migrate().
+    /// Brightness of the backlight, in percent, 0 to 100. Applies at once to every 3D view that has no backlight setting of its own. Also set by the slider of the Clipping dialog and on the 3D View preference page.
     static long getBacklightIntensity();
     static const long & defaultBacklightIntensity();
     static void removeBacklightIntensity();
@@ -2980,9 +2967,7 @@ public:
     //@{
     /// Accessor for parameter NavigationStyle
     ///
-    /// Mouse navigation style of the 3D views, as a class name such as
-    /// Gui::CADNavigationStyle. Applies at once to all open 3D views;
-    /// TechDraw pages follow it as well.
+    /// Mouse navigation style of the 3D views, as picked in the preferences or from the navigation indicator: CAD, Blender, Gesture, OpenInventor and the others listed there. Applies at once to all open 3D views; TechDraw pages follow it as well.
     static std::string getNavigationStyle();
     static const std::string & defaultNavigationStyle();
     static void removeNavigationStyle();

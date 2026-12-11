@@ -1676,9 +1676,7 @@ static const App::ParamRegistry::Registrar _TechDrawParamsRegistrar({
 "follows it. Applies to dimensions created afterwards."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "DiameterSymbol", "DiameterSymbol", App::ParamInfo::String, "\342\214\200")
         .setTitle("Diameter symbol")
-        .setDoc("Character put in front of diameter dimensions; the diameter sign\n"
-"unless another is given. Takes effect when dimensions are\n"
-"recomputed."),
+        .setDoc("Character placed in front of the value of new diameter dimensions, by default the diameter sign. It is written into a dimension's Format Spec when the dimension is made or its Type changes, so existing dimensions keep theirs."),
     App::ParamInfo("TechDraw", "TechDrawParams", "User parameter:BaseApp/Preferences/Mod/TechDraw/Dimensions", "StandardAndStyle", "StandardAndStyle", App::ParamInfo::Int, 0)
         .setTitle("Dimension standard and style")
         .setDoc("Standard and text placement of new dimensions: 0 ISO oriented, 1\n"
@@ -5414,9 +5412,7 @@ void TechDrawParams::removeFontSize() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *TechDrawParams::docDiameterSymbol() {
     return QT_TRANSLATE_NOOP("TechDrawParams",
-"Character put in front of diameter dimensions; the diameter sign\n"
-"unless another is given. Takes effect when dimensions are\n"
-"recomputed.");
+"Character placed in front of the value of new diameter dimensions, by default the diameter sign. It is written into a dimension's Format Spec when the dimension is made or its Type changes, so existing dimensions keep theirs.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

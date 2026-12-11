@@ -74,9 +74,7 @@ public:
     //@{
     /// Accessor for parameter AsymptoteWidth
     ///
-    /// Width of the picture in an exported Asymptote (.asy) file, as
-    /// written to its size() command, in points. Leave empty to write no
-    /// size at all.
+    /// Width of the picture in an exported Asymptote (.asy) file, in points, written as the picture's size. Leave empty to write no size at all.
     static std::string getAsymptoteWidth();
     static const std::string & defaultAsymptoteWidth();
     static void removeAsymptoteWidth();

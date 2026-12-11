@@ -1312,12 +1312,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "a shape is tessellated again."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "CoarseDeferFaces", "CoarseDeferFaces", App::ParamInfo::Int, 1000)
         .setTitle("Coarse defer face threshold")
-        .setDoc("During a progressive import on the bgfx renderer, a shape with\n"
-"more faces than this gets a bounding-box stand-in immediately and\n"
-"even its coarse tessellation is built on the refine worker pool,\n"
-"swapped in when it arrives (docs/SceneStreaming.md #13) - the\n"
-"import stall otherwise scales with the largest single part. -1\n"
-"disables the stand-in so every shape tessellates inline."),
+        .setDoc("While a file is imported or opened, a shape with more faces than this is shown at once as its bounding box and meshed in the background, so one large part does not hold up the rest. -1 turns this off: every shape is meshed before it is shown. Needs the 'Coarse tessellation level' setting at 0 or more."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "CoarseDeferAtLeisure", "CoarseDeferAtLeisure", App::ParamInfo::Bool, true)
         .setTitle("Mesh a bounding-box stand-in out of view")
         .setDoc("A shape drawn as a bounding box (CoarseDeferFaces) gets its mesh in the\n"
@@ -1361,12 +1356,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
 "keeps the window more responsive."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "LevelThreads", "LevelThreads", App::ParamInfo::Int, 0)
         .setTitle("Level build threads")
-        .setDoc("How many mesh level builds (the scene server's on-demand\n"
-"re-tessellations, docs/SceneStreaming.md #7) may run at once.\n"
-"0 sizes the pool automatically - modest, because each BRepMesh\n"
-"build already parallelizes internally over OCCT's shared thread\n"
-"pool. The FC_LEVEL_THREADS environment variable overrides it.\n"
-"Read when the server spawns its first level worker."),
+        .setDoc("How many finer meshes may be built at once in the background, for the 3D view's levels of detail and for viewers of a shared scene. 0 chooses automatically: a quarter of the processor cores, from 1 to 4. At most 64. The FC_LEVEL_THREADS environment variable, when set, overrides it. Applies to builds not yet started."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "LevelMemoryFloorMB", "LevelMemoryFloorMB", App::ParamInfo::Int, 0)
         .setTitle("Level memory floor (MB)")
         .setDoc("Free system memory, in megabytes, below which no exact\n"
@@ -1731,10 +1721,7 @@ static const App::ParamRegistry::Registrar _RenderParamsRegistrar({
         .setItems({{"SSAO (hemisphere)", "", nullptr}, {"GTAO (horizon)", "", nullptr}}, false, true),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "AOSlices", "AOSlices", App::ParamInfo::Int, 9)
         .setTitle("GTAO slices")
-        .setDoc("GTAO only: number of screen-space slice directions per pixel\n"
-"(XeGTAO High preset = 9). The dominant quality/cost dial —\n"
-"direction variance shows as blotchy grain the denoiser cannot\n"
-"fully flatten. Cost scales linearly."),
+        .setDoc("With the GTAO (horizon) ambient occlusion method only: how many directions each pixel looks in for nearby surfaces, 1 to 32; 0 means 9. The main quality versus speed setting: too few shows as blotchy grain, and the cost grows in step with the number."),
     App::ParamInfo("Gui", "RenderParams", "User parameter:BaseApp/Preferences/View/Render", "AOSteps", "AOSteps", App::ParamInfo::Int, 3)
         .setTitle("GTAO steps")
         .setDoc("GTAO only: horizon-march samples per slice side. More steps\n"
@@ -2449,12 +2436,7 @@ void RenderParams::removeCoarseTessellation() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docCoarseDeferFaces() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"During a progressive import on the bgfx renderer, a shape with\n"
-"more faces than this gets a bounding-box stand-in immediately and\n"
-"even its coarse tessellation is built on the refine worker pool,\n"
-"swapped in when it arrives (docs/SceneStreaming.md #13) - the\n"
-"import stall otherwise scales with the largest single part. -1\n"
-"disables the stand-in so every shape tessellates inline.");
+"While a file is imported or opened, a shape with more faces than this is shown at once as its bounding box and meshed in the background, so one large part does not hold up the rest. -1 turns this off: every shape is meshed before it is shown. Needs the 'Coarse tessellation level' setting at 0 or more.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -2698,12 +2680,7 @@ void RenderParams::removeProgressiveLoadBudgetMS() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docLevelThreads() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"How many mesh level builds (the scene server's on-demand\n"
-"re-tessellations, docs/SceneStreaming.md #7) may run at once.\n"
-"0 sizes the pool automatically - modest, because each BRepMesh\n"
-"build already parallelizes internally over OCCT's shared thread\n"
-"pool. The FC_LEVEL_THREADS environment variable overrides it.\n"
-"Read when the server spawns its first level worker.");
+"How many finer meshes may be built at once in the background, for the 3D view's levels of detail and for viewers of a shared scene. 0 chooses automatically: a quarter of the processor cores, from 1 to 4. At most 64. The FC_LEVEL_THREADS environment variable, when set, overrides it. Applies to builds not yet started.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)
@@ -4591,10 +4568,7 @@ void RenderParams::removeAOMethod() {
 // Auto generated code (Tools/params_utils.py:define)
 const char *RenderParams::docAOSlices() {
     return QT_TRANSLATE_NOOP("RenderParams",
-"GTAO only: number of screen-space slice directions per pixel\n"
-"(XeGTAO High preset = 9). The dominant quality/cost dial —\n"
-"direction variance shows as blotchy grain the denoiser cannot\n"
-"fully flatten. Cost scales linearly.");
+"With the GTAO (horizon) ambient occlusion method only: how many directions each pixel looks in for nearby surfaces, 1 to 32; 0 means 9. The main quality versus speed setting: too few shows as blotchy grain, and the cost grows in step with the number.");
 }
 
 // Auto generated code (Tools/params_utils.py:define)

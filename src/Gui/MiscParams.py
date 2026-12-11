@@ -47,8 +47,9 @@ Params = [
         doc = "Number of macros the recent macros menu lists."),
     ParamInt('ShortcutCount', 3, subpath='RecentMacros',
         title = 'Recent macros with a shortcut',
-        doc = "Number of entries of the recent macros menu that get a keyboard\n"
-              "shortcut, the modifiers below and a digit. At most 9."),
+        doc = "How many of the macros in Macro > Recent macros get a keyboard shortcut, from the "
+              "top of the list: the keys of the 'Recent macro shortcut modifiers' setting "
+              "followed by the macro's number. At most 9."),
     ParamString('ShortcutModifiers', 'Ctrl+Shift+', subpath='RecentMacros',
         title = 'Recent macro shortcut modifiers',
         doc = "Modifier keys of the shortcuts of the recent macros menu, written\n"
@@ -283,8 +284,8 @@ Params = [
               "icons are used. On no page. Read at start."),
     ParamString('IconThemeSearchPath', '', subpath='Bitmaps/Theme', param_name='SearchPath',
         title = 'Icon theme search path',
-        doc = "A folder put in front of the places Qt looks for icon themes in.\n"
-              "On no page. Read at start."),
+        doc = "A folder searched first for icon themes, before the usual places. Not on any "
+              "preferences page. Read at start."),
     ParamBool('IconThemeSearchPaths', False, subpath='Bitmaps/Theme',
         param_name='_ThemeSearchPaths',
         title = "Use the desktop's icon themes",
@@ -336,8 +337,8 @@ Params = [
     # --- Preferences/Placement
     ParamInt('PlacementRotationMethod', 0, subpath='Placement', param_name='RotationMethod',
         title = 'Placement dialog: last rotation input',
-        doc = "The way of giving a rotation the Placement dialog was last on, as\n"
-              "the number of its entry. Stored by the dialog."),
+        doc = "The rotation input the Placement dialog last showed, which it opens with: 0 "
+              "Rotation axis with angle, 1 Euler angles. Stored by the dialog."),
     # --- Preferences/SceneShare: the fields of the Share dialog, stored
     # when it is accepted. The share token, which is a secret, the doors,
     # the grants and the clients are kept beside them and are not listed.

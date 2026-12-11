@@ -54,10 +54,29 @@ def settle(seconds):
         time.sleep(0.02)
 
 
+def c_runtime():
+    """The C runtime whose streams the program's printf()s write to.
+
+    Elsewhere, the process's own symbols. On Windows there is no such
+    handle (ctypes.CDLL(None) raises): a module built with MSVC reaches
+    stdio through the universal CRT's api set, which resolves to the one
+    ucrtbase.dll of the process -- the renderer imports its printf and
+    fflush from it, so its fflush(NULL) flushes the renderer's stdout."""
+    if os.name == "nt":
+        return ctypes.CDLL("api-ms-win-crt-stdio-l1-1-0")
+    return ctypes.CDLL(None)
+
+
+def same_runtime():
+    """On Windows, that the fflush called is ucrtbase's, the renderer's"""
+    address = lambda f: ctypes.cast(f, ctypes.c_void_p).value
+    return address(c_runtime().fflush) == address(ctypes.CDLL("ucrtbase").fflush)
+
+
 def terminal():
     """What the process wrote to its stdout and stderr so far: run.log,
     after C's buffers are flushed"""
-    ctypes.CDLL(None).fflush(None)
+    c_runtime().fflush(None)
     try:
         with open(os.path.join(OUT, "run.log"), encoding="utf-8", errors="replace") as f:
             return f.read()
@@ -98,6 +117,9 @@ def run():
         prefs.SetInt("RenderCache", 3)
         prefs.GetGroup("Render").SetString("Type", GL)
         out.SetBool("checkLogging", True)
+        if os.name == "nt":
+            check("the flush reaches the C runtime the renderer prints through",
+                  same_runtime())
         before = len(terminal())
         doc = a_view("Plain")
         view = FreeCADGui.ActiveDocument.ActiveView

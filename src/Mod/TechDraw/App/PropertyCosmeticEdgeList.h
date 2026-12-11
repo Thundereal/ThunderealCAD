@@ -87,6 +87,10 @@ public:
 
 private:
     std::vector<CosmeticEdge*> _lValueList;
+    /// A copy's (Copy()): the records are its own, deleted with it -- an
+    /// undo's and the transaction log's value of the list, which the
+    /// list's records being erased must not take from under them (389)
+    bool _ownsValues = false;
 };
 
 } // namespace TechDraw

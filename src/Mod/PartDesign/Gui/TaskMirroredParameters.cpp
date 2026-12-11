@@ -176,6 +176,7 @@ void TaskMirroredParameters::onPlaneChanged(int /*num*/)
             selectionMode = reference;
             Gui::Selection().clearSelection();
             addReferenceSelectionGate(AllowSelection::FACE | AllowSelection::PLANAR);
+            blinkWhileSelecting(&planeLinks.combo());
         } else {
             exitSelectionMode();
             pcMirrored->MirrorPlane.Paste(planeLinks.getCurrentLink());

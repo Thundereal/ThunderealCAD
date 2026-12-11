@@ -76,6 +76,7 @@ private:
     PartDesign::PatternFeature* getPattern() const;
     App::Pattern::Type getPatternType() const;
     void updateUI() override;
+    void onPickEscaped() override;
     void retranslate();
     bool isPolar() const;
     void fillReferenceCombo(Gui::ComboLinks& links);

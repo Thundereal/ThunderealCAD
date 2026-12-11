@@ -7,6 +7,8 @@
 #include <vector>
 
 #include <QAbstractButton>
+#include <QAbstractItemView>
+#include <QComboBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QTimerEvent>
@@ -42,7 +44,12 @@ void WidgetBlinker::add(QWidget* widget, const QString& altText,
                         std::function<void()> onEscape)
 {
     QString text;
-    if (auto w = qobject_cast<QLineEdit*>(widget)) {
+    int index = -1;
+    if (auto w = qobject_cast<QComboBox*>(widget)) {
+        index = w->currentIndex();
+        text = w->itemText(index);
+    }
+    else if (auto w = qobject_cast<QLineEdit*>(widget)) {
         text = w->placeholderText();
     }
     else if (auto w = qobject_cast<QLabel*>(widget)) {
@@ -60,8 +67,12 @@ void WidgetBlinker::add(QWidget* widget, const QString& altText,
         info.minWidth = widget->minimumWidth();
     }
     info.widget = widget;
+    if (!added && info.index >= 0 && info.index != index) {
+        info.setText(info.text);  // the item it blinked before, back
+    }
     info.text = text;
     info.altText = altText;
+    info.index = index;
     info.onEscape = std::move(onEscape);
     if (timerId == 0) {
         timerId = startTimer(500);
@@ -70,7 +81,18 @@ void WidgetBlinker::add(QWidget* widget, const QString& altText,
 
 void WidgetBlinker::Info::setText(const QString& text)
 {
-    if (auto w = qobject_cast<QLineEdit*>(widget)) {
+    if (auto w = qobject_cast<QComboBox*>(widget)) {
+        // the item, unless a refill made it another one: then its text is
+        // its own already
+        if (index < 0 || index >= w->count()
+            || (w->itemText(index) != this->text && w->itemText(index) != altText)) {
+            return;
+        }
+        int width = w->width();
+        w->setItemText(index, text);
+        w->setMinimumWidth(std::max(width, w->sizeHint().width()));
+    }
+    else if (auto w = qobject_cast<QLineEdit*>(widget)) {
         w->setPlaceholderText(text);
     }
     else if (auto w = qobject_cast<QLabel*>(widget)) {
@@ -139,7 +161,23 @@ void WidgetBlinker::timerEvent(QTimerEvent* ev)
 {
     if (ev->timerId() == timerId) {
         for (auto& v : widgets) {
-            v.second.setText(blink ? v.second.altText : v.second.text);
+            Info& info = v.second;
+            if (auto w = qobject_cast<QComboBox*>(info.widget.data())) {
+                if (w->view() && w->view()->isVisible()) {
+                    info.setText(info.text);  // the list open: still
+                    continue;
+                }
+                const QString shown = w->itemText(w->currentIndex());
+                if (w->currentIndex() != info.index
+                    || (shown != info.text && shown != info.altText)) {
+                    // another item shown, or the list refilled: the one it
+                    // blinked back, this one blinks
+                    info.setText(info.text);
+                    info.index = w->currentIndex();
+                    info.text = w->itemText(info.index);
+                }
+            }
+            info.setText(blink ? info.altText : info.text);
         }
         blink = !blink;
     }

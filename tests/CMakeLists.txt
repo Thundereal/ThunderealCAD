@@ -165,6 +165,11 @@ if(NOT WIN32)
     add_test(NAME GuiTestSweep_tests_run
              COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_sweep_test.sh
                      ${Python3_EXECUTABLE})
+    # The launcher's verdict, end to end on a stand-in for FreeCAD that only
+    # writes the result file: PASS, SKIP, FAIL, no DONE, and DONE with no
+    # claim (register 409). POSIX: gui-test.cmd is the Windows launcher
+    add_test(NAME GuiTestVerdict_tests_run
+             COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/scripts/gui_test_verdict_test.sh)
 endif()
 # The browser GUI tests' stale-viewer check (scripts/wasm-viewer-source.py),
 # on a git tree of its own: builds nothing, runs no browser

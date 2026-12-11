@@ -39,6 +39,7 @@
 # include <BRepLib.hxx>
 # include <BRepLProp_CLProps.hxx>
 # include <BRepTools.hxx>
+# include <ShapeFix_Face.hxx>
 # include <GC_MakeArcOfCircle.hxx>
 # include <GC_MakeEllipse.hxx>
 # include <gce_MakeCirc.hxx>
@@ -161,7 +162,16 @@ TopoDS_Face Face::toOccFace() const
         }
     }
     if (mkFace.IsDone())  {
-        return mkFace.Face();
+        if (wires.size() < 2) {
+            return mkFace.Face();
+        }
+        // A face of the wire joiner's finder has its holes as further wires,
+        // each oriented as the joiner left it: one running the way the outer
+        // one does would be counted in, not cut out -- an area dimension on
+        // the face, or its area, said outline plus hole (register 376)
+        ShapeFix_Face fix(mkFace.Face());
+        fix.FixOrientation();
+        return fix.Face();
     }
     return TopoDS_Face();
 }

@@ -1322,7 +1322,7 @@ TransactionLogView::TransactionLogView(Gui::Document* pcDocument, QWidget* paren
 
     // Branches (sec 26): the one the document is on, switched here; a new
     // one from the head; and whether rows of other branches show.
-    // scrolled sideways when the dock is narrower than the row (ControlRow.h):
+    // what has no room goes under an overflow button (ControlRow.h):
     // laid out flat it was the dock's minimum width, 1045 px
     auto branchRow = new ControlRow(this);
     auto branchWidget = new QWidget(branchRow);

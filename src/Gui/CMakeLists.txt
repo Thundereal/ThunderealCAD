@@ -781,6 +781,7 @@ SET(Dock_Windows_CPP_SRCS
     TransactionLogViewParams.cog.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/TransactionLogViewParams.inl
     AnimationTimeline.cpp
+    ControlRow.cpp
     PieMenu.cpp
     ToolBox.cpp
     Tree.cpp

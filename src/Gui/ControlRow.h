@@ -14,77 +14,86 @@
 #ifndef GUI_CONTROLROW_H
 #define GUI_CONTROLROW_H
 
-#include <QFrame>
-#include <QResizeEvent>
-#include <QScrollArea>
-#include <QScrollBar>
+#include <set>
+#include <vector>
+
+#include <QPointer>
+#include <QWidget>
+
+class QFrame;
+class QToolButton;
 
 namespace Gui
 {
 
-/** A dock's row of controls, scrolled sideways when the dock is narrower
- * than the row.
+/** A dock's row of controls that never leaves a control out of reach.
  *
  * Laid out flat in a QHBoxLayout, such a row is the dock's minimum width:
  * the Animation timeline's (some twenty widgets) asked for 1446 px and the
  * Transaction log's branch row for 1045, and docked side by side the main
  * window asked for 3000 px on a 1920 screen (docs/SmokeTesting.md, step 1).
+ * So the row asks for little. Where it is narrower than its controls, those
+ * that do not fit -- from the end, a label with the control after it -- are
+ * hidden and a button at the row's end opens them in a popup: the controls
+ * themselves, so what they show and do is theirs, put back in their places
+ * when the popup closes (363). It used to scroll sideways, and as an
+ * overlay its scroll bar was the overlay's, hidden at rest: the controls
+ * past the edge were out of sight with nothing to say so.
  *
- * As high as the row, and the scroll bar's height more only while there is
- * something to scroll: the height changes when the dock is resized across
- * the row's width, never with what the row shows.
+ * Where everything fits the row is as it was: no button, the controls laid
+ * out by their own layout, the row as high as they are. A control its owner
+ * hides stays hidden, in the row and out of the popup.
  *
  *   auto row = new ControlRow(parent);
  *   auto inner = new QWidget(row);
  *   auto bar = new QHBoxLayout(inner);   // the controls, as before
  *   row->setWidget(inner);
  */
-class ControlRow: public QScrollArea
+class ControlRow: public QWidget
 {
 public:
-    explicit ControlRow(QWidget* parent)
-        : QScrollArea(parent)
+    explicit ControlRow(QWidget* parent);
+    ~ControlRow() override;
+
+    void setWidget(QWidget* inner);
+    QWidget* widget() const
     {
-        setFrameShape(QFrame::NoFrame);
-        setWidgetResizable(true);
-        setHorizontalScrollBarPolicy(Qt::ScrollBarAsNeeded);
-        setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-        setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        return inner;
     }
 
-    QSize sizeHint() const override
-    {
-        return {widget() ? widget()->sizeHint().width() : 0, rowHeight()};
-    }
-
-    QSize minimumSizeHint() const override
-    {
-        return {80, rowHeight()};
-    }
+    QSize sizeHint() const override;
+    QSize minimumSizeHint() const override;
 
 protected:
-    void resizeEvent(QResizeEvent* event) override
-    {
-        QScrollArea::resizeEvent(event);
-        const bool scrolls =
-            widget() && widget()->minimumSizeHint().width() > event->size().width();
-        if (scrolls != scrolling) {
-            scrolling = scrolls;
-            updateGeometry();
-        }
-    }
+    void resizeEvent(QResizeEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
-    int rowHeight() const
-    {
-        int h = widget() ? widget()->sizeHint().height() : 0;
-        if (scrolling) {
-            h += horizontalScrollBar()->sizeHint().height();
-        }
-        return h;
-    }
+    void watch(QWidget* child);
+    int rowHeight() const;
+    void relayout();
+    void scheduleRelayout();
+    void place();
+    void openPopup();
+    void closePopup();
 
-    bool scrolling = false;
+    QWidget* inner = nullptr;
+    QToolButton* more = nullptr;
+    QPointer<QFrame> popup;
+    // hidden by the row for want of room, in their order
+    std::vector<QPointer<QWidget>> overflowed;
+    // hidden by their owner: not the row's to show
+    std::set<QWidget*> ownerHidden;
+    // in the popup, with where they stood in the row's layout
+    struct Moved
+    {
+        QPointer<QWidget> widget;
+        int index;
+    };
+    std::vector<Moved> moved;
+    bool busy = false;
+    bool pending = false;
+    bool focusWasIn = false;
 };
 
 }  // namespace Gui

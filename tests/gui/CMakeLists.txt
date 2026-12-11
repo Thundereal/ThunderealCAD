@@ -5560,3 +5560,9 @@ set_property(TEST GuiTdCentreLineStyleDefault_tests_run APPEND PROPERTY ENVIRONM
 # the Panels menu lists every panel, two with the same title included -- a second, empty
 # "Transaction log" dock had taken the real one's entry
 fc_add_gui_test(GuiPanelsMenuSameTitle_tests_run panels-menu-same-title.py --timeout 120)
+# The transaction panel's list scales with the history: a model over the
+# store, 1,000 and 20,000 transactions -- memory, reload time, rows read,
+# commits under a filter, the scan's hold on the GUI, a branch switched
+# (register 343).
+fc_add_gui_test(GuiTxnListScales_tests_run txn-list-scales.py
+                --timeout 600)

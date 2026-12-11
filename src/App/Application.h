@@ -581,6 +581,17 @@ public:
      * document's string table (docs/TransactionLogJournal.md sec 31.29).
      */
     static bool isMainThread();
+    /** A Qt application for this process, which the workers' and helpers'
+     * sockets need (docs/WorkerProcess.md sec 110). A GUI has one; a
+     * console process gets a QCoreApplication here, made only on the main
+     * thread: made on another, it is that thread's, and when the thread
+     * ends its event dispatcher goes with it and no timer fires again.
+     * False on another thread with none yet: said once, and the caller
+     * goes on without (helpers make it here, workers are not started).
+     */
+    static bool ensureCoreApplication();
+    /// What ensureCoreApplication() says when it cannot make one
+    static const char* noCoreApplicationReason();
     static void processCmdLineFiles();
     static std::list<std::string> getCmdLineFiles();
     static std::list<std::string> processFiles(const std::list<std::string>&);
@@ -769,6 +780,7 @@ private:
     static PyObject* sGetUserMacroPath  (PyObject *self, PyObject *args);
     static PyObject* sGetHelpPath       (PyObject *self, PyObject *args);
     static PyObject* sGetHomePath       (PyObject *self, PyObject *args);
+    static PyObject* sEnsureCoreApplication(PyObject *self, PyObject *args);
 
     static PyObject* sLoadFile          (PyObject *self,PyObject *args);
     static PyObject* sOpenDocument      (PyObject *self,PyObject *args, PyObject *kwd);

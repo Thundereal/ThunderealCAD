@@ -6985,3 +6985,50 @@ Tests: `TestWorkerPool.testADroppedJobNamesAnObjectAdded`,
 `testAHeldResultDroppedNamesAnObjectAddedOrDeleted` (the recompute's, a
 result held: polled in, its put-in a timer no event loop runs).
 `testAnEditDropsItForTheEditsOwnRecompute` matches the reason's prefix.
+
+## 110. The Qt application is made on the main thread, or not at all (2026-12-11)
+
+Register 318. A console process (ThunderealCmd, or FreeCAD imported into a
+plain Python) has no Qt application until something needs one, and the
+workers' and the helpers' sockets do. Both used to make it themselves, each
+with its own `ensureCore()`, on whatever thread first used them -- and a
+QCoreApplication made on a thread is that thread's: when the thread ended,
+the application's event dispatcher went with it. Every timer after that
+warned "QObject::startTimer: current thread's event dispatcher has already
+been destroyed" and never fired.
+
+Measured in fresh console processes: a first `Part.meshShape(..., 'worker')`
+or a first worker pool start on the main thread made it on the main thread;
+the same on a Python thread made it on that thread. In a `-t 0` run that
+was `MeshServiceTest.testACallIsMetWhenTheFreeHelperDiedIdle` (calls from
+threads): after it the run logged millions of those lines, and three tests
+that wait on a timer failed (TestWorkerPool's
+`testAKeptWorkerIsLetGoOfWhenMemoryIsShort` and
+`testAKeptWorkerIsLetGoOfWhenNoneIdleIsAskedFor`, TestWorkerRecompute's
+`testAQuietDocumentsWorkersMoveBeforeTheNextJob`); alone they pass.
+
+Now one function makes it, `Application::ensureCoreApplication()`
+(`FreeCAD.ensureCoreApplication()` from Python), and only on the main
+thread. On another thread with none yet it says once what to do -- make the
+first helper or worker call on the main thread, or call that function there
+first -- and the caller goes on without: a helper call is meshed here
+(counted as a fallback), a worker pool start fails with that Reason and the
+work is made here. The pool is not marked unavailable by it: a start from
+the main thread later has workers.
+
+A test run (`-t`) makes it at the start, on the main thread, so no test's
+call from a thread decides where it is for the tests after it.
+
+Not made at the start of every console process: `FreeCADGui` imported from
+one makes the GUI's QApplication only when there is no application yet
+(src/Main/FreeCADGuiPy.cpp), and a plain QCoreApplication made first stops
+it -- `showMainWindow()` then raises "Cannot create widget when no GUI is
+being used" (measured). That route is not one to use (it paints a window
+that never answers, DevEnvironment.md), but it worked, and still does. The
+GUI is untouched: its QApplication is there before anything asks.
+
+Tests: `MeshServiceTest.testAConsolesFirstCallFromAThreadMakesNoApplicationThere`,
+`testAConsoleThatEnsuresItsApplicationFirstHasHelpersOnAThread`,
+`testASuiteRunsWithTheApplicationOnTheMainThread`;
+`TestWorkerPool.testAConsolesFirstPoolStartFromAThreadMakesNoApplicationThere`;
+`GuiEnsureCoreApplication` (the GUI's application is the GUI's own).

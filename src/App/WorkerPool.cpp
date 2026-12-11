@@ -394,18 +394,6 @@ bool noEventLoop()
     return QThread::currentThread()->loopLevel() == 0;
 }
 
-/// A console program has no QCoreApplication, which a socket wants for
-/// its notifiers
-void ensureCore()
-{
-    if (!QCoreApplication::instance()) {
-        static int argc = 1;
-        static char name[] = "ThunderealCmd";
-        static char* argv[] = {name, nullptr};
-        new QCoreApplication(argc, argv);  // NOLINT: lives as long as the process
-    }
-}
-
 void put32(QByteArray& out, std::uint32_t v)
 {
     const char bytes[4] = {static_cast<char>(v & 0xff), static_cast<char>((v >> 8) & 0xff),
@@ -987,7 +975,11 @@ private:
         if (server && server->isListening()) {
             return true;
         }
-        ensureCore();
+        // A socket wants a Qt application, made only on the main thread
+        // (docs/WorkerProcess.md sec 110)
+        if (!Application::ensureCoreApplication()) {
+            return false;
+        }
         server = std::make_unique<QLocalServer>();
         server->setSocketOptions(QLocalServer::UserAccessOption);
         token = randomToken();
@@ -1564,7 +1556,15 @@ bool WorkerPool::Private::listen()
     if (server && server->isListening()) {
         return true;
     }
-    ensureCore();
+    // A socket wants a Qt application, made only on the main thread: with
+    // none, on another thread, the work is made here and the pool says so
+    // -- not unavailable, a start from the main thread still has workers
+    // (docs/WorkerProcess.md sec 110)
+    if (!Application::ensureCoreApplication()) {
+        reason = std::string("cannot listen for workers: ")
+            + Application::noCoreApplicationReason();
+        return false;
+    }
     server = std::make_unique<QLocalServer>();
     // Only this user's processes may connect, and only those told the token
     server->setSocketOptions(QLocalServer::UserAccessOption);
@@ -4659,7 +4659,7 @@ private:
 
 int WorkerPool::serve()
 {
-    ensureCore();
+    Application::ensureCoreApplication();
     // A crash says where it was, what was on the stack, to the pool (sec 35)
     WorkerCrash::install();
     const QByteArray name = qgetenv(ServerVariable);

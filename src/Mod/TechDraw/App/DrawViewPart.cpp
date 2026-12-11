@@ -1092,9 +1092,16 @@ void DrawViewPart::findFacesNew(const ExtractFaceParams &params,
 // TechDraw's fuzzy tolerance, splits them where they cross and merges what
 // overlaps within it -- the joiner finds an overlap only within 1e-10 -- and
 // the joiner drops what the fuse hands back twice. It then finds the
-// smallest closed wires, and each is a face with the wires directly inside
-// it as its holes; a wire inside a hole is a face again. The old finders
-// made a face of every wire alone, a hole's too, and none had holes.
+// smallest closed wires, and Part's FaceMakerRing makes the faces of them,
+// as a sketch's internal faces are made (SketchObject::buildInternals):
+// every closed wire a face, the wires directly inside it its holes, and
+// each of those a face again -- a projected view shows each closed region
+// it draws (entry 148's ruling: "each region a face, a closed loop inside
+// it a hole"). The faces were made here by the wires' nesting before, and
+// only at an even depth, as material is: a pocket's outline in a plate and
+// the holes beside it had no face, the holes inside it had (register 376).
+// The old finders made a face of every wire alone, a hole's too, and none
+// had holes.
 void DrawViewPart::findFacesJoined(const ExtractFaceParams &params,
                                    const std::vector<BaseGeomPtr> &goEdges)
 {
@@ -1125,67 +1132,39 @@ void DrawViewPart::findFacesJoined(const ExtractFaceParams &params,
     params.progress->setProgress(20);
 
     constexpr double minWireArea = 0.000001;//arbitrary very small face size
-    struct Loop {
-        TopoDS_Wire wire;
-        TopoDS_Face face;
-        Bnd_Box box;
-        gp_Pnt probe;
-        double area = 0.0;
-        int depth = 0;
-        int parent = -1;
-    };
-    std::vector<Loop> loops;
+    std::vector<Part::TopoShape> closed;
     for (const auto& w : wires.getSubTopoShapes(TopAbs_WIRE)) {
         const TopoDS_Wire& wire = TopoDS::Wire(w.getShape());
-        if (!BRep_Tool::IsClosed(wire)) {
+        if (!BRep_Tool::IsClosed(wire)
+            || std::fabs(ShapeAnalysis::ContourArea(wire)) <= minWireArea) {
             continue;
         }
-        Loop loop;
-        loop.area = std::fabs(ShapeAnalysis::ContourArea(wire));
-        if (loop.area <= minWireArea) {
-            continue;
-        }
-        BRepBuilderAPI_MakeFace mkFace(wire, true);
-        TopExp_Explorer xp(wire, TopAbs_EDGE);
-        if (!mkFace.IsDone() || !xp.More()) {
-            continue;
-        }
-        loop.wire = wire;
-        loop.face = mkFace.Face();
-        BRepBndLib::Add(wire, loop.box);
-        // a point of the wire: the middle of its first edge
-        BRepAdaptor_Curve curve(TopoDS::Edge(xp.Current()));
-        loop.probe = curve.Value((curve.FirstParameter() + curve.LastParameter()) / 2.0);
-        loops.push_back(std::move(loop));
+        closed.push_back(w);
     }
-    // biggest first: a wire's parent, the smallest wire around it, comes
-    // before it
-    std::stable_sort(loops.begin(), loops.end(),
-                     [](const Loop& a, const Loop& b) { return a.area > b.area; });
-    for (std::size_t i = 0; i < loops.size(); ++i) {
-        for (std::size_t j = i; j-- > 0;) {
-            if (loops[j].box.IsOut(loops[i].probe)) {
-                continue;
-            }
-            BRepClass_FaceClassifier classifier(loops[j].face, loops[i].probe, EWTOLERANCE);
-            if (classifier.State() == TopAbs_IN) {
-                loops[i].parent = static_cast<int>(j);
-                loops[i].depth = loops[j].depth + 1;
-                break;
-            }
-        }
+    if (closed.empty()) {
+        return;
+    }
+    Part::TopoShape made;
+    try {
+        made.makEFace(closed, /*op*/ "", /*maker*/ "Part::FaceMakerRing");
+    }
+    catch (Standard_Failure& e) {
+        THROWM(Base::RuntimeError, e.GetMessageString())
     }
     params.progress->setProgress(40);
 
-    for (std::size_t i = 0; i < loops.size(); ++i) {
-        if (loops[i].depth % 2) {
-            continue;   // a hole
+    for (const auto& shape : made.getSubTopoShapes(TopAbs_FACE)) {
+        const TopoDS_Face& face = TopoDS::Face(shape.getShape());
+        const TopoDS_Wire outer = BRepTools::OuterWire(face);
+        if (outer.IsNull()) {
+            continue;
         }
         TechDraw::FacePtr f(std::make_shared<TechDraw::Face>());
-        f->wires.push_back(new TechDraw::Wire(loops[i].wire, params.allowCrazyEdges));
-        for (const auto& hole : loops) {
-            if (hole.parent == static_cast<int>(i)) {
-                f->wires.push_back(new TechDraw::Wire(hole.wire, params.allowCrazyEdges));
+        f->wires.push_back(new TechDraw::Wire(outer, params.allowCrazyEdges));
+        for (TopExp_Explorer xp(face, TopAbs_WIRE); xp.More(); xp.Next()) {
+            const TopoDS_Wire& hole = TopoDS::Wire(xp.Current());
+            if (!hole.IsSame(outer)) {
+                f->wires.push_back(new TechDraw::Wire(hole, params.allowCrazyEdges));
             }
         }
         params.faces->push_back(f);

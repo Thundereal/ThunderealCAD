@@ -48,6 +48,7 @@ class Property;
 
 namespace Gui {
 class MDIView;
+class WidgetBlinker;
 class OnViewValueSet;
 class PrefCheckBox;
 }
@@ -162,10 +163,9 @@ protected Q_SLOTS:
 protected:
     virtual void _refresh();
 
+    /// Blink a pick button while it waits for a selection (Gui::WidgetBlinker)
     void addBlinkWidget(QWidget *, const QString &txt=QString());
     void removeBlinkWidget(QWidget *);
-
-    void timerEvent(QTimerEvent *);
 
     virtual void finishedRecomputeFeature() {}
 
@@ -232,19 +232,10 @@ protected:
     Gui::PrefCheckBox * checkBoxUpdateView = nullptr;
     QTimer *updateViewTimer = nullptr;
     int transactionID = 0;
-    int blinkTimerId = 0;
-    bool blink = false;
     bool draggerHintsShown = false;
 
-    struct BlinkInfo {
-        QPointer<QWidget> widget;
-        QString text;
-        QString altText;
-        /// the widget's own minimum width, back once it stops blinking
-        int minWidth = 0;
-        void setText(const QString &text);
-    };
-    std::unordered_map<void*, BlinkInfo> blinkWidgets;
+    /// The pick buttons blinking, made on the first
+    Gui::WidgetBlinker *blinker = nullptr;
 
 private:
     void saveComputedInput();
